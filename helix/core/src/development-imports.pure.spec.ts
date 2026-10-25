@@ -33,6 +33,7 @@ describe('the development-only audits in the published files', () => {
     expect(Object.keys(pkg.imports).sort()).toEqual([
       '#audit-children',
       '#audit-glass',
+      '#audit-description',
       '#audit-name',
       '#audit-nesting',
       '#audit-number',
@@ -44,6 +45,7 @@ describe('the development-only audits in the published files', () => {
     for (const [key, subpath] of [
       ['#audit-children', './audits/children'],
       ['#audit-glass', './audits/glass'],
+      ['#audit-description', './audits/description'],
       ['#audit-name', './audits/name'],
       ['#audit-nesting', './audits/nesting'],
       ['#audit-number', './audits/number'],
