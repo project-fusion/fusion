@@ -22,6 +22,7 @@ import {
   MixinControllerValue,
   MixinField,
   onApple,
+  over,
   PopoverController,
   reportValues,
   type SheetController,
@@ -43,7 +44,6 @@ import type { HelixHeadlessOption } from '../../option/root/option-root.js'
 /* The list the panel draws. The options are the page's to import, from
    `@fusion.dev/helix-headless/option`: see `auditChildren`. */
 import '../../listbox/index.js'
-import { over } from '../align.js'
 
 /**
  * @summary A control that opens a list of options to choose from.
