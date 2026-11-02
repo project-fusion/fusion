@@ -73,6 +73,7 @@ import {
   wordsLocale,
   writtenList,
 } from '@fusion.dev/helix-core'
+import { type Grown, grow, toggledOpen } from '@fusion.dev/helix-core/data-table'
 import { tracksOf } from '@fusion.dev/helix-core/table'
 import { caretDown, dotsSixVertical } from '@fusion.dev/helix-icons'
 import { nothing, type PropertyValues, type TemplateResult } from 'lit'
@@ -130,8 +131,6 @@ import {
   type Grouped,
   groupRows,
 } from '../group.js'
-import { toggledOpen } from '../keys.js'
-import { type Grown, grow } from '../tree.js'
 import {
   type ColumnType,
   type DataTableView,
