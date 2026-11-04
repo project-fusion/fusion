@@ -3,21 +3,18 @@ import {
   customElement,
   formatWords,
   HelixElement,
-  PopoverController,
+  isHidden,
+  namesIn,
   requestValue,
   type Series,
   type SheetController,
   SourceController,
   seriesIndex,
   ToolbarController,
-  words,
+  toggledNames,
 } from '@fusion.dev/helix-core'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
-import { property, state } from 'lit/decorators.js'
-import { isHidden, namesIn, toggledNames } from '../hidden-series.js'
-import { drawMoreList, fitEntries, type ListedEntry } from '../overflow.js'
-import '../../button/index.js'
-import '../../checkbox/index.js'
+import { property } from 'lit/decorators.js'
 
 /**
  * @summary A list of the series in a chart, each name beside the color it is drawn in.
