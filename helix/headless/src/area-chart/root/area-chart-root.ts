@@ -1,5 +1,11 @@
 import {
-  boundedDomain,
+  type AreaStack,
+  areaBand,
+  areaDomain,
+  areaStack,
+  areaTallied,
+  areaTipY,
+  axisScales,
   CategoryAxisController,
   CHART_ABOUT,
   CHART_KEYS,
@@ -14,29 +20,20 @@ import {
   HelixElement,
   HelixReadingChangeEvent,
   HelixReadingPressEvent,
-  headroom,
-  heldInside,
-  lazyRows,
-  levelsOf,
-  linear,
-  linePath,
+  latestShares,
+  levelRules,
   MIRROR_RULE,
   MixinChartSource,
   MixinChartStatus,
   overviewOf,
   PLOT_HEIGHT,
   PLOT_WIDTH,
-  PlotLevelsController,
-  type Point,
+  percentIn,
   type Row,
   type RowCell,
   type RowHeading,
   repeat,
   reportRuntime,
-  rowLabels,
-  rowShape,
-  rowValues,
-  ScaleMemory,
   seriesIndex,
   words,
   wordsLocale,
@@ -45,52 +42,8 @@ import { html, nothing, svg, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
 import '../../tooltip/index.js'
 
-/**
- * The largest of some numbers, or zero for none or for none above it. A loop,
- * because spread into `Math.max` four layers of 100,000 readings are more
- * arguments than a call can take.
- */
-const highest = (values: readonly number[]): number => {
-  let top = 0
-  for (const value of values) {
-    top = Math.max(top, value)
-  }
-  return top
-}
-
-/* Built once per locale and kept, `Intl.NumberFormat` being expensive to
-   construct and cheap to call. */
-const PERCENTS = new Map<string, Intl.NumberFormat>()
-
-/** A share from 0 to 1 as a whole percentage, the way the locale writes one. */
-const percentIn = (locale: string): Intl.NumberFormat => {
-  let found = PERCENTS.get(locale)
-  if (!found) {
-    found = new Intl.NumberFormat(locale || undefined, {
-      maximumFractionDigits: 0,
-      style: 'percent',
-    })
-    PERCENTS.set(locale, found)
-  }
-  return found
-}
-
-/** The table as parts of a total: which columns, what each holds, and the running sums. */
-export interface AreaStack {
-  /** The table's columns that hold numbers, by their place among its cells. */
-  columns: number[]
-  /**
-   * Each column's top edge at each reading: its running sum, or its own
-   * reading under `overlap`.
-   */
-  layers: number[][]
-  /** Each column's heading. */
-  names: string[]
-  /** Every reading's total. */
-  totals: number[]
-  /** Each column's own reading, not yet summed. */
-  values: number[][]
-}
+/** The table as parts of a total, as core reads it: which columns, what each holds, and the running sums. */
+export type { AreaStack }
 
 /** The id of the `overview` part, which the plot names with `aria-describedby`. */
 const CHART_OVERVIEW = 'helix-chart-overview'
@@ -225,19 +178,15 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  *
  * @csspart about - What the chart is, how many series and readings it draws, and the ends of its value axis, in `about-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart area - One part's band.
- * @csspart area-hidden - The band of a part a legend hid, closed to nothing where it stood and hidden, so a stylesheet can fade it as it closes. Set alongside `area`.
  * @csspart axis - The numbers of the scale beside the plot, unless `value-axis` is `none`.
  * @csspart baseline - The rule at zero, which is the floor of the drawing.
  * @csspart empty - The words in place of the drawing when the table has no readings: the `empty` slot, falling back to `empty-text`. Not drawn while the table cannot be read yet, on the server and during hydration.
  * @csspart error - The words in place of the drawing while `error-text` is set and there are no readings, followed by the `error` slot. Announced as it appears.
  * @csspart gridline - One rule across the plot, unless `gridlines` is `none`.
- * @csspart gridline-leaving - A rule at a level the scale no longer has, kept hidden at its place on the new scale, so a stylesheet can fade it out as it moves. Set alongside `gridline`.
- * @csspart guide - A rule down the reading a pointer is resting on, moved to it with `translate`, so a stylesheet can glide it from one to the next.
- * @csspart keys - What the keys do on the plot, in `keys-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
+ * @csspart guide - A rule down the reading a pointer is resting on.
  * @csspart label - One reading's name, placed along the row by `--chart-label-start` and `--chart-label-size` with its text centered. Only the names that fit are drawn, the first and the last always.
  * @csspart labels - The row of reading names, which the names share: lay it out as one grid cell they all stand in.
  * @csspart line - The top edge of one part's band.
- * @csspart line-hidden - The top edge of a part a legend hid, hidden. Set alongside `line`.
  * @csspart live - The readout: a polite live region that says the reading the keys moved to. Hide it visually.
  * @csspart loading - The words in place of the drawing while `loading` is set and there are no readings: the `loading` slot, falling back to `loading-text`.
  * @csspart mark - The invisible point the tooltip is anchored to.
@@ -250,7 +199,6 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @csspart table - The readings as a table, for a screen reader, rendered only where they were drawn from `data`, a page of them at a time past a few hundred. Hide it visually.
  * @csspart table-pages - Which readings a page of the `table` holds, and the buttons that show the previous and the next page, rendered only while it holds a page. Hide it visually.
  * @csspart tick - One number on the axis, placed with `inset-block-start` at its level.
- * @csspart tick-leaving - A number the scale no longer has, kept `hidden` at its place on the new scale, held inside the plot, so a stylesheet can fade it out as it moves. Set alongside `tick`.
  * @csspart tooltip-anchor - The `Tooltip` element itself.
  * @csspart tooltip-arrow - The bubble's point, forwarded from `Tooltip`.
  * @csspart tooltip-arrow-bottom - The point while the bubble is below the reading, so on its top edge, beside `tooltip-arrow`.
@@ -422,12 +370,6 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
 
   private warnedAboutNegatives = false
 
-  /** The scale drawn before this one, whose levels the axis and the rules leave from. */
-  private readonly scaleBefore = new ScaleMemory()
-
-  /** The scale before the one this render draws, from `scaleBefore`. */
-  private domainBefore: readonly [number, number] | undefined
-
   /**
    * Measures the axis and says which reading names fit on it, which are the
    * names drawn and the readings `category` gridlines rule.
@@ -486,43 +428,14 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     /* A part a legend hid is none of the total, so its band closes and the
        top edge is the sum of the parts still drawn. It keeps its place, and so
        its color. */
-    const values = columns.map((column, depth) => {
-      const shown = this.showsSeries(names[depth] ?? '')
-      return rowValues(rows, column).map((one) => {
-        if (!shown) {
-          return 0
-        }
-        const value = one ?? 0
-        if (value < 0) {
-          this.warnNegative()
-        }
-        return Math.max(0, value)
-      })
-    })
-    const totals = Array.from({ length: rows.length }, (_, index) =>
-      values.reduce((sum, column) => sum + (column[index] ?? 0), 0),
-    )
-    const drawn = this.share
-      ? values.map((column) =>
-          column.map((value, index) => {
-            const total = totals[index] ?? 0
-            return total > 0 ? value / total : 0
-          }),
-        )
-      : values
-    const layers: number[][] = []
-    let running: number[] = new Array(rows.length).fill(0)
-    for (const column of drawn) {
-      running = this.overlap ? column : running.map((sum, index) => sum + (column[index] ?? 0))
-      layers.push(running)
-    }
-    return {
+    return areaStack(
+      rows,
       columns,
-      layers,
       names,
-      totals,
-      values,
-    }
+      (name) => this.showsSeries(name),
+      { overlap: this.overlap, share: this.share },
+      () => this.warnNegative(),
+    )
   }
 
   /**
@@ -558,98 +471,17 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     if (rows.length === 0 || stack.columns.length === 0) {
       return html`${this.renderEmpty()}${LABELS_KEPT}`
     }
-    const top = this.topOf(stack)
-    /* Room above the highest total wherever the scale is drawn, for the
-       reason `LineChart` gives. A share fills the height by definition, and
-       its top is 100 percent, already a level. */
-    const extent: [number, number] = [0, top > 0 ? top : 1]
-    const pad = (span: [number, number]): [number, number] =>
-      !this.share && (this.drawsAxis || this.rulesValue) ? headroom(span, this.levels.count) : span
-    /* A share is the whole, from 0 to 1, whatever `min` and `max` say. */
-    const domain = this.share ? extent : boundedDomain(extent, this.min, this.max, pad)
-    const { x, y } = this.scalesOf(domain, rows.length)
-    this.domainBefore = this.scaleBefore.before(domain)
-    return html`${this.drawsAxis ? this.renderAxis(y, domain) : nothing}${this.renderPlot(stack, rows.length, x, y, domain)}
-      ${this.renderLabels(this.labelsOf(rows))} ${this.renderSummary(stack, rows)}${
-        /* A share's axis is the whole, which the summary already says. */
-        this.share
-          ? nothing
-          : this.renderAbout({
-              count: rows.length,
-              first: this.labelsOf(rows)[0] ?? '',
-              high: domain[1],
-              last: this.labelsOf(rows).at(-1) ?? '',
-              low: domain[0],
-              series: stack.names.filter((name) => this.showsSeries(name)).length,
-            })
-      }${this.renderOverview(stack, rows)}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
-  }
-
-  /** The highest edge of each stack, held by stack, since it is a walk over every reading. */
-  private readonly tops = new WeakMap<AreaStack, number>()
-
-  /** The highest a stack reaches: its largest part under `overlap`, all of it under `share`, and its largest total otherwise. */
-  private topOf(stack: AreaStack): number {
-    let top = this.tops.get(stack)
-    if (top === undefined) {
-      top = this.overlap
-        ? Math.max(0, ...stack.layers.map(highest))
-        : this.share
-          ? 1
-          : highest(stack.totals)
-      this.tops.set(stack, top)
-    }
-    return top
-  }
-
-  /** The reading names, held by rows, which a render the pointer asks for would map again. */
-  private labeled: { labels: string[]; rows: Row[] } | undefined
-
-  private labelsOf(rows: Row[]): string[] {
-    if (this.labeled?.rows !== rows) {
-      this.labeled = { labels: rowLabels(rows), rows }
-    }
-    return this.labeled.labels
-  }
-
-  /**
-   * The two scales, held while the domain and the count are the same, so a
-   * render the pointer asks for draws with the scales the bands were made
-   * with and every band's path is held.
-   */
-  private scales:
-    | {
-        count: number
-        domain: [number, number]
-        x: (value: number) => number
-        y: (value: number) => number
-      }
-    | undefined
-
-  private scalesOf(
-    domain: [number, number],
-    count: number,
-  ): { x: (value: number) => number; y: (value: number) => number } {
-    const held = this.scales
-    if (
-      held &&
-      held.count === count &&
-      held.domain[0] === domain[0] &&
-      held.domain[1] === domain[1]
-    ) {
-      return held
-    }
+    const domain = areaDomain(stack, {
+      overlap: this.overlap,
+      room: this.drawsAxis || this.rulesValue,
+      share: this.share,
+    })
     /* In the middle of each reading's slot, for the reason `LineChart` gives:
        the names underneath are a row of equal columns, and a reading at the
        edge of the box sits half a slot away from its own name. */
-    const slot = PLOT_WIDTH / count
-    this.scales = {
-      count,
-      domain,
-      x: linear([0, Math.max(count - 1, 1)], [slot / 2, PLOT_WIDTH - slot / 2]),
-      y: linear(domain, [PLOT_HEIGHT, 0]),
-    }
-    return this.scales
+    const { x, y } = axisScales(domain, rows.length)
+    return html`${this.drawsAxis ? this.renderAxis(y, domain) : nothing}${this.renderPlot(stack, rows.length, x, y, domain)}
+      ${this.renderLabels(rows.map((row) => row.label))} ${this.renderSummary(stack, rows)}${this.renderSonify()}${this.renderTable()}`
   }
 
   /**
@@ -665,8 +497,6 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
       (value) => (y(value) / PLOT_HEIGHT) * 100,
       this.share ? (value) => percent.format(value) : formatNumbers(locale),
       (widest) => `--area-chart-axis: ${widest}ch`,
-      this.domainBefore,
-      this.levels.count,
     )
   }
 
@@ -711,15 +541,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
         viewBox="0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}"
         xmlns="http://www.w3.org/2000/svg"
       >
-        ${order.map((depth) =>
-          this.renderLayer(
-            stack.layers[depth] ?? [],
-            depth,
-            x,
-            y,
-            !this.showsSeries(stack.names[depth] ?? ''),
-          ),
-        )}
+        ${order.map((depth) => this.renderLayer(stack.layers[depth] ?? [], depth, x, y))}
         ${this.renderGridlines(x, y, domain, count)}
         <line part="baseline" x1="0" x2=${PLOT_WIDTH} y1=${PLOT_HEIGHT} y2=${PLOT_HEIGHT} />
         ${this.renderGuide(x)}
@@ -728,39 +550,30 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     </div>`
   }
 
-  /**
-   * One band: everything under its top edge, and the edge itself.
-   *
-   * `hidden` is a part a legend hid, which the stack has already closed to
-   * nothing where it stood. Its band and edge stay, with `area-hidden` and
-   * `line-hidden` and `visibility="hidden"`, so a stylesheet can fade them as
-   * the band closes and the bands above settle onto it.
-   */
+  /** One band: everything under its top edge, and the edge itself. */
   protected renderLayer(
     layer: number[],
     depth: number,
     x: (value: number) => number,
     y: (value: number) => number,
-    hidden = false,
   ): TemplateResult | typeof nothing {
-    const { path, wash } = this.edgeOf(layer, x, y)
-    if (path === '') {
+    const band = areaBand(layer, { x, y }, this.curve ?? 'straight')
+    if (band === undefined) {
       return nothing
     }
     const index = seriesIndex(depth)
+    const { line: path, wash } = band
     return svg`<path
         d=${wash}
         data-series=${index}
-        part="area${hidden ? ' area-hidden' : ''}"
+        part="area"
         style="--chart-series: var(--chart-series-${index})"
-        visibility=${hidden ? 'hidden' : nothing}
       /><path
         d=${path}
         data-series=${index}
         fill="none"
-        part="line${hidden ? ' line-hidden' : ''}"
+        part="line"
         style="--chart-series: var(--chart-series-${index})"
-        visibility=${hidden ? 'hidden' : nothing}
       />`
   }
 
@@ -836,26 +649,11 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
       : []
     /* The floor is the baseline's, and a gridline drawn on top of it is the
        same rule twice. */
-    /* Keyed by level and moved by `translate`, so a rule a new scale keeps
-       moves to its new level, and one it drops stays hidden for its fade. */
     const across = this.rulesValue
-      ? repeat(
-          levelsOf(domain, this.domainBefore, this.levels.count).filter(
-            ({ level }) => level > domain[0],
-          ),
-          (one) => one.level,
-          ({ leaving, level }) =>
-            svg`<line
-              part="gridline${leaving ? ' gridline-leaving' : ''}"
-              style=${`translate: 0 ${leaving ? heldInside(y(level)) : y(level)}px`}
-              visibility=${leaving ? 'hidden' : nothing}
-              x1="0"
-              x2=${PLOT_WIDTH}
-              y1="0"
-              y2="0"
-            />`,
+      ? levelRules(domain, y, domain[0]).map(
+          (level) => svg`<line part="gridline" x1="0" x2=${PLOT_WIDTH} y1=${level} y2=${level} />`,
         )
-      : nothing
+      : []
     return svg`${down}${across}`
   }
 
@@ -870,16 +668,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     if (at < 0) {
       return nothing
     }
-    /* At the plot's start and moved by `translate`, a property a stylesheet
-       can transition in every engine, which the `x1` attribute is not. */
-    return svg`<line
-      part="guide"
-      style=${`translate: ${x(at)}px 0`}
-      x1="0"
-      x2="0"
-      y1="0"
-      y2=${PLOT_HEIGHT}
-    />`
+    return svg`<line part="guide" x1=${x(at)} x2=${x(at)} y1="0" y2=${PLOT_HEIGHT} />`
   }
 
   /**
@@ -912,13 +701,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     const last = rows.length - 1
     const total = stack.totals[last] ?? 0
     const locale = wordsLocale(this)
-    const shares = stack.names.flatMap((name, depth) =>
-      this.showsSeries(name)
-        ? [
-            `${name} ${percentIn(locale).format(total > 0 ? (stack.values[depth]?.[last] ?? 0) / total : 0)}`,
-          ]
-        : [],
-    )
+    const shares = latestShares(stack, (name) => this.showsSeries(name), percentIn(locale))
     const named = this.named ? `${this.named}, ` : ''
     /* One string and one text node: a space standing alone between two
        bindings is a text node of its own, which Chromium's description drops,
@@ -1014,31 +797,14 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
    */
   private tally(rows: Row[], stack: AreaStack): Row[] {
     const locale = wordsLocale(this)
-    const format = formatNumbers(locale)
-    const shape = rowShape(rows)
-    const cells = (index: number): RowCell[] => {
-      const row = rows[index] as Row
-      const total = stack.totals[index] ?? 0
-      return [
-        ...row.cells.map((cell, column) =>
-          this.share && cell.value !== undefined && stack.columns.includes(column) && total > 0
-            ? {
-                ...cell,
-                text: `${cell.text} (${percentIn(locale).format(Math.max(0, cell.value) / total)})`,
-              }
-            : cell,
-        ),
-        { name: this.totalLabel, text: format(total) },
-      ]
-    }
-    const heading = (index: number): RowHeading => {
-      const { label, when } = rows[index] as Row
-      return when ? { label, when } : { label }
-    }
-    return lazyRows(rows.length, heading, cells, {
-      names: [...shape.names, this.totalLabel],
-      numeric: [...shape.numeric, false],
-    })
+    return areaTallied(
+      rows,
+      stack,
+      this.share,
+      this.totalLabel,
+      formatNumbers(locale),
+      percentIn(locale),
+    )
   }
 
   /** What a pointer resting on a reading shows, above the top of the stack. */
@@ -1059,7 +825,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
       {
         placement: 'top',
         x: `${at * slot + slot / 2}%`,
-        y: `${y(Math.max(0, ...stack.layers.map((layer) => layer[at] ?? 0)))}%`,
+        y: areaTipY(stack, at, y),
       },
       (cell) => this.seriesOf(cell),
       this.pointer,
