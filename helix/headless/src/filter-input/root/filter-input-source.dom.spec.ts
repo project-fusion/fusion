@@ -57,6 +57,10 @@ const shown = (host: Field): string[] =>
 
 const live = (host: Field): string => part(host, 'live')?.textContent ?? ''
 
+const states = (host: Field) => ({
+  has: (name: string) => hasState(host as unknown as Element, name),
+})
+
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
 
 /** A source that answers at once from a list, and records what it was asked. */

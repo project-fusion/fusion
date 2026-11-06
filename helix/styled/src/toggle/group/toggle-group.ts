@@ -2,10 +2,7 @@ import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessToggleGroup } from '@fusion.dev/helix-headless/toggle'
 import type { CSSResultGroup, PropertyValues } from 'lit'
 import { property } from 'lit/decorators.js'
-import { styles as fieldStyles } from '../../shared/field/field.css.js'
-import { styles as fieldStackedStyles } from '../../shared/field/field-stacked.css.js'
-import { styles as focusRingStyles } from '../../shared/focus-ring/focus-ring.css.js'
-import { styles } from './toggle-group.css.js'
+import { styles } from './toggle-group.generated.css.js'
 
 /**
  * @summary A row of joined options with the selection marked by a moving indicator.
@@ -24,9 +21,15 @@ import { styles } from './toggle-group.css.js'
  * of flow and its width reflows nothing else. Scaling would distort the corner
  * radius.
  *
+ * **Toggle Group or Button Group.** A Toggle Group is a segmented control: one
+ * track, a marker on the choice, and Toggle items. For a row of joined Buttons
+ * and Icon Buttons that stay pressed, such as a formatting toolbar, with
+ * Button's tones, emphasis, sizes, and icon-only buttons, use a Button Group
+ * with `selection-mode`.
+ *
  * @since 0.1.0
  * @status stable
- * @aliases SegmentedControl, Segmented, Navigation, Switcher
+ * @aliases Segmented, Segmented picker, SegmentedControl
  * @documentation https://fusion.dev/design/components/toggle
  *
  * @slot - The group's items.
@@ -118,106 +121,7 @@ export class HelixToggleGroup extends HelixHeadlessToggleGroup {
   @property({ reflect: true })
   separation?: 'plain'
 
-  /** Watches what the room for an even row depends on, while `layout` asks for one. */
-  private room: ResizeObserver | undefined
-
-  /** The frame the row is measured again in. */
-  private measuring = 0
-
-  override connectedCallback(): void {
-    super.connectedCallback()
-    /* A group moved to a new parent has a new one to watch. */
-    if (this.hasUpdated) {
-      this.requestUpdate()
-    }
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback()
-    this.unwatch()
-  }
-
-  protected override updated(changed: PropertyValues): void {
-    super.updated(changed)
-    if (this.layout !== 'even' || this.orientation === 'vertical') {
-      this.unwatch()
-      this.track?.removeAttribute('data-uneven')
-      return
-    }
-    this.watch()
-    this.fitRow()
-  }
-
-  private get track(): HTMLElement | null {
-    return this.renderRoot?.querySelector<HTMLElement>('[part="track"]') ?? null
-  }
-
-  /**
-   * Observes the group, its items, its parent, and the page.
-   *
-   * **The group alone is not enough.** One that fell back is as wide as its
-   * words, so it keeps its width while the room around it grows, and it would
-   * never be even again. The page is for a parent that is itself as wide as
-   * what it holds. Read again on every update, as items come and go;
-   * observing an element twice does nothing.
-   */
-  private watch(): void {
-    if (typeof ResizeObserver === 'undefined') {
-      return
-    }
-    /* In a frame of its own: falling back changes the group's height, and a
-       size changed inside the callback that reported it raises the browser's
-       resize loop error on the page. */
-    this.room ??= new ResizeObserver(() => {
-      cancelAnimationFrame(this.measuring)
-      this.measuring = requestAnimationFrame(() => this.fitRow())
-    })
-    for (const one of [this, this.parentElement, document.documentElement, ...this.children]) {
-      if (one) {
-        this.room.observe(one)
-      }
-    }
-  }
-
-  private unwatch(): void {
-    cancelAnimationFrame(this.measuring)
-    this.room?.disconnect()
-    this.room = undefined
-  }
-
-  /**
-   * Keeps the row even where every item fits at the widest one's width, and
-   * marks the track `data-uneven` where one does not.
-   *
-   * **The sheet draws the even row without this**, so a server's first paint
-   * has it. What a sheet cannot do is wrap one: a grid keeps its
-   * columns in one row, and a flex row wraps and is as wide as its words. Always
-   * measured from the even row, whichever is shown, so the answer never
-   * depends on the last one.
-   */
-  private fitRow(): void {
-    const track = this.track
-    if (!track) {
-      return
-    }
-    track.removeAttribute('data-uneven')
-    const given = widthOf(track)
-    /* Nothing is laid out, as in a closed dialog. Its opening reports a size. */
-    if (given === 0) {
-      return
-    }
-    track.setAttribute('data-measuring', '')
-    const needed = widthOf(track)
-    track.removeAttribute('data-measuring')
-    track.toggleAttribute('data-uneven', given < needed - 0.5)
-  }
-
-  static override styles: CSSResultGroup = [
-    fieldStyles,
-    fieldStackedStyles,
-    focusRingStyles,
-    styles,
-  ]
+  static override styles: CSSResultGroup = styles
 }
 
 /** How wide a box is laid out, which a group drawn turned or scaled keeps. */

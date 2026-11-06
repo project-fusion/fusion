@@ -3,7 +3,7 @@ import { HelixHeadlessToast } from '@fusion.dev/helix-headless/toast'
 import type { CSSResultGroup } from 'lit'
 import '../../button/index.js'
 import { styles as liveStyles } from '../../shared/live/live.css.js'
-import { styles } from './toast-root.css.js'
+import { styles } from './toast-root.generated.css.js'
 
 /**
  * @summary The region that holds toast messages, and the only element that announces them.
@@ -14,16 +14,10 @@ import { styles } from './toast-root.css.js'
  * message stays clickable.
  *
  * Because the stack is in the top layer, an ancestor with `transform`,
- * `filter`, `contain`, or `overflow: hidden` does not move or clip it, and a
- * message that arrives while a modal dialog is open shows above the dialog.
- * Its actions cannot be pressed until the dialog closes, so for a message with
- * an action, render a second region inside the dialog.
- *
- * At most 3 messages show at once, the newest always among them, and
- * `max-visible` sets another number. An older message with a `duration` leaves
- * early to make room. An error, a message with no `duration`, and a message
- * with an action wait behind with their time stopped, and come back. The stack
- * says how many are waiting, such as "2 more".
+ * `filter`, `contain`, or `overflow: hidden` does not move or clip it, and
+ * while a modal dialog is open, the stack moves into it and shows above it,
+ * where its messages stay pressable. Below a window of 30rem, each message
+ * takes the whole width of the stack.
  *
  * @since 0.1.0
  * @status stable
@@ -40,7 +34,7 @@ import { styles } from './toast-root.css.js'
  * @documentation https://fusion.dev/design/components/toast
  *
  * @cssproperty --toast-gap - Space between one message and the next.
- * @cssproperty --toast-inline-size - Width of a message.
+ * @cssproperty --toast-inline-size - Width of a message, 22rem unless set, and the whole width of the stack below a window of 30rem.
  * @cssproperty --toast-inset - Distance from the edges of the window.
  */
 @customElement('helix-toast')

@@ -1,8 +1,7 @@
 import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessNavigation } from '@fusion.dev/helix-headless/navigation'
 import type { CSSResultGroup } from 'lit'
-import { property } from 'lit/decorators.js'
-import { styles } from './navigation-root.css.js'
+import { styles } from './navigation-root.generated.css.js'
 import '../../menu/index.js'
 
 /**

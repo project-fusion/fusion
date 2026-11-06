@@ -25,7 +25,7 @@ import {
   MixinTokens,
   onApple,
   PopoverController,
-  repeat,
+  placedStates,
   reportValues,
   type SheetController,
   StatusController,
@@ -221,6 +221,7 @@ const isInsertion = (event: Event): boolean =>
  * @cssproperty --combobox-release-duration - The longest a released sheet takes to go, or to go back to rest. Unset, it lands at once.
  * @cssproperty --combobox-release-easing - The curve a released sheet goes back to rest along, with the speed it was let go carried in.
  *
+ * @cssstate aligned-start - While the list lines up with the start of the field.
  * @cssstate blank - While nothing is chosen.
  * @cssstate dragging - From the moment a finger starts dragging a sheet until its release has come to rest.
  * @cssstate error - While `error-text` is set.
@@ -228,6 +229,8 @@ const isInsertion = (event: Event): boolean =>
  * @cssstate loading - While `loading` is set.
  * @cssstate no-results - What was typed hid every option of a list that has some.
  * @cssstate open - While the list is open.
+ * @cssstate placed-bottom - While the list sits below the field.
+ * @cssstate placed-top - While the list sits above the field, where there was no room below.
  * @cssstate sheet - The list opened as a sheet, from the moment it opens until it next opens, so a closing sheet leaves as one.
  */
 @customElement('helix-headless-combobox')
@@ -701,6 +704,16 @@ export class HelixHeadlessCombobox extends MixinControllerOpen(
     onDismiss: () => {
       this.commitEmptied()
       this.close()
+    },
+    /* The side the list landed on and the end it lines up on, which the
+       shared entrance grows it out of, as Popover records them. */
+    onPlace: (placement) => {
+      /* A panel that asks for `bottom-start` lands below or above, at the
+         start, so these three are the states it can be in. */
+      const placed = placedStates(placement)
+      this.toggleState('aligned-start', placed['aligned-start'] === true)
+      this.toggleState('placed-bottom', placed['placed-bottom'] === true)
+      this.toggleState('placed-top', placed['placed-top'] === true)
     },
     open: () => this.open,
     /* Not against the field while it is a sheet, which its stylesheet pins
