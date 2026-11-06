@@ -130,6 +130,11 @@ const isSection = (element: Element): element is HelixHeadlessMenuSection =>
  * right-to-left page. Left Arrow on the top page does nothing. Escape closes
  * the menu and returns focus to the trigger. Tab closes it and moves on.
  *
+ * **In a window narrower than 30rem the panel is a sheet** along the
+ * window's bottom edge, clear of the home indicator, as it is on a phone, and
+ * in a wider one a popover against its trigger. `presentation` draws either
+ * one at any width.
+ *
  * While it is open, the surface carries the trigger's width as
  * `--floating-anchor-inline-size` and the room left below it as
  * `--floating-available-block-size`, as Radix's dropdown menu publishes its
@@ -249,6 +254,8 @@ const isSection = (element: Element): element is HelixHeadlessMenuSection =>
  * @cssproperty --menu-release-easing - The curve a released sheet goes back to rest along, with the speed it was let go carried in.
  *
  * @cssstate dragging - From the moment a finger starts dragging a sheet until its release has come to rest.
+ * @cssstate aligned-end - While the open panel is aligned to the end of the side it sits on.
+ * @cssstate aligned-start - While the open panel is aligned to the start of the side it sits on.
  * @cssstate drilled - A submenu's page is showing, so content that is not a row can hide with the top page.
  * @cssstate entering - From the moment the panel shows until its entrance has finished.
  * @cssstate exiting - From the moment the panel hides until its exit has finished.
@@ -723,6 +730,8 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
        as Popover says it. */
     onPlace: (placement) => {
       const side = sideOf(placement)
+      this.toggleState('aligned-end', placement.endsWith('-end'))
+      this.toggleState('aligned-start', placement.endsWith('-start'))
       this.toggleState('placed-bottom', side === 'bottom')
       this.toggleState('placed-left', side === 'left')
       this.toggleState('placed-right', side === 'right')

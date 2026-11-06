@@ -5,7 +5,6 @@
 >
   <helix-toast
     id="stack"
-    label="Notifications"
     placement="bottom-end"
   >
     <helix-toast-item
@@ -49,7 +48,7 @@
     }
     const row = document.createElement('helix-list-item')
     row.textContent = name
-    const under = document.createElement('span')
+    const under = document.createElement('helix-text')
     under.slot = 'description'
     under.textContent = carried
     row.append(under)

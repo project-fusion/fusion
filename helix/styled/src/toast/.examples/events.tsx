@@ -27,7 +27,6 @@ export function Example() {
       gap="md"
     >
       <helix-toast
-        label="Notifications"
         onhelix-dismiss={dismissed}
         placement="bottom-end"
       >
@@ -52,7 +51,7 @@ export function Example() {
         {heard.map((one, at) => (
           <helix-list-item key={`${one.name}-${at}`}>
             {one.name}
-            {one.carried ? <span slot="description">{one.carried}</span> : null}
+            {one.carried ? <helix-text slot="description">{one.carried}</helix-text> : null}
           </helix-list-item>
         ))}
       </helix-list>
