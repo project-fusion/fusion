@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { ColorBytes } from '@fusion.dev/helix-core'
+import type { ColorBytes } from '../read-color/read-color.js'
 import {
   LIGHT_INK_ENERGY,
   paletteOf,
