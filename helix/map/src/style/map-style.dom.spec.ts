@@ -1,8 +1,13 @@
 import { describe, expect, test } from 'bun:test'
+import {
+  contrast,
+  FUSION_TILES,
+  MAP_LANDMARKS,
+  mapLibreStyle,
+  OPENFREEMAP_TILES,
+  parseColor,
+} from '@fusion.dev/helix-core/map'
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
-import { MAP_LANDMARKS, mapLibreStyle } from './map-style.js'
-import { contrast, parseColor } from './oklab.js'
-import { FUSION_TILES, OPENFREEMAP_TILES } from './tiles.js'
 
 const LIGHT = {
   foreground: '#111111',
