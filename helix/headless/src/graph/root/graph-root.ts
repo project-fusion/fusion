@@ -44,8 +44,6 @@ import '../../button/index.js'
 import '../../checkbox/index.js'
 import '../../icon-button/index.js'
 import '../../tooltip/index.js'
-import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
-import { drawMoreList, fitEntries } from '../../legend/overflow.js'
 import {
   type Adjacency,
   adjacencyOf,
@@ -60,7 +58,9 @@ import {
   sortedOf,
   within,
   withoutGroups,
-} from './graph-model.js'
+} from '@fusion.dev/helix-core/graph'
+import { repeat } from 'lit/directives/repeat.js'
+import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 
 /** How long a layout runs before the frame offers to stop it, in milliseconds: WCAG 2.2.2's five seconds. */
 const LONG_LAYOUT = 5000
