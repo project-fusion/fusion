@@ -15,9 +15,9 @@
  * where the preview is `restricted`.
  */
 
+export * from './events/index.js'
 export { registerCompilerWorker } from './compile.js'
 export * from './console/sandbox-console.js'
-export * from './events/index.js'
 export {
   dressFloating,
   isRender,
