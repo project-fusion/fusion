@@ -28,7 +28,7 @@ export function StandingCopy() {
         showLabel
         tooltip="copy"
         tooltipPlacement="bottom"
-        value="https://fusion.dev/helix"
+        value="https://fusion.dev/design"
       />
     </>
   )

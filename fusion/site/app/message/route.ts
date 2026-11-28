@@ -7,7 +7,7 @@ import { upgradeWebSocket } from '@vercel/functions'
  * Any other answer, a socket that closes included, brings another attempt two
  * seconds later. Measured on October 11, 2026, in Expo Go 58.0.2 on iOS 27,
  * over two minutes: 56 requests for a 404 and 1 for a socket kept open. The
- * gallery is at `/helix/app`, from `scripts/copy-helix-app.mjs`.
+ * gallery is at `/design/app`, from `scripts/copy-helix-app.mjs`.
  *
  * **Held until the function's time limit**, when Vercel closes it and Expo Go
  * opens another. Nothing is sent and what arrives is dropped: the gallery is

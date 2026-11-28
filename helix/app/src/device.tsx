@@ -74,7 +74,7 @@ export function Device() {
         <HelixButton
           onPress={() => {
             void share()
-              .share({ text: 'Helix components', title: 'Helix', url: 'https://fusion.dev/helix' })
+              .share({ text: 'Helix components', title: 'Helix', url: 'https://fusion.dev/design' })
               .then((shared) => setHeard(`Share a link: ${shared}`))
           }}
         >

@@ -32,10 +32,10 @@ describe('an a in shared code', () => {
   }
 
   test('opens its link as it is pressed', async () => {
-    await drawn(jsx('a', { children: 'Docs', href: 'https://fusion.dev/helix' }))
+    await drawn(jsx('a', { children: 'Docs', href: 'https://fusion.dev/design' }))
     hearing()
     await fireEvent.press(screen.getByText('Docs'))
-    expect(opened).toEqual(['https://fusion.dev/helix'])
+    expect(opened).toEqual(['https://fusion.dev/design'])
   })
 
   test('under data-button opens its link as it is pressed', async () => {

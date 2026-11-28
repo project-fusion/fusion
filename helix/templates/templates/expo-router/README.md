@@ -94,6 +94,6 @@ platforms draw the same colors.
 
 ## Learn more
 
-- [Helix documentation](https://fusion.dev/helix/docs)
-- [Routing with Expo Router](https://fusion.dev/helix/docs/routing)
+- [Helix documentation](https://fusion.dev/design/docs)
+- [Routing with Expo Router](https://fusion.dev/design/docs/routing)
 - [Expo Router documentation](https://docs.expo.dev/router/introduction/)

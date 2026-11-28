@@ -48,8 +48,8 @@ routes draw are under `src`.
 
 | Script | Does |
 |---|---|
-| `bundle` | Writes the website into `dist`, for the base URL `/helix/app/proof` |
-| `start` | Starts Metro, for Expo Go on a simulator or a phone, and the website at `/helix/app/proof` |
+| `bundle` | Writes the website into `dist`, for the base URL `/design/app/proof` |
+| `start` | Starts Metro, for Expo Go on a simulator or a phone, and the website at `/design/app/proof` |
 | `test` | Draws the route tree with the native runtime and presses through it |
 | `theme` | Writes the `theme` of `helix.json` into `src/theme.css` for the web and `src/theme.ts` for a phone |
 | `typecheck` | Checks that `src/theme.css` and `src/theme.ts` are what `helix.json` builds, then checks the shared and web files as the web's, the `.native.tsx` files as React Native's, and Metro's config |
@@ -64,8 +64,8 @@ bun run --filter @fusion.dev/helix-proof start
 
 ## Where it runs
 
-- **The site serves the website at `/helix/app/proof`.** Its build copies
-  `dist` into `public/helix/app/proof`, and `fusion/site/next.config.ts`
+- **The site serves the website at `/design/app/proof`.** Its build copies
+  `dist` into `public/design/app/proof`, and `fusion/site/next.config.ts`
   answers each route with the export's one page.
 - **The Helix gallery draws the app at `helix://proof`**, as
   `helix/app/README.md` says, at the route the rest of the link names.
