@@ -45,7 +45,7 @@ export type MegamenuItemCurrent = 'date' | 'location' | 'page' | 'step' | 'time'
  * @status experimental
  * @category navigation
  * @aliases Mega menu link, Flyout link
- * @documentation https://fusion.dev/helix/components/megamenu
+ * @documentation https://fusion.dev/design/components/megamenu
  *
  * @slot - The destination's name.
  * @slot description - A line about the destination, drawn under its name.

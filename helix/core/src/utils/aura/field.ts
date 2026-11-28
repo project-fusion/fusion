@@ -129,7 +129,7 @@ export class AuraField {
    * 33ms a frame the entire response is one or two samples and the follow reads
    * as a lag rather than a lightness. Every field on the landing page leaves
    * `interactive` unset; the only one that sets it is the lab on
-   * `/helix/aura`, where it is a toggle a reader chose. So the cap applies where
+   * `/design/aura`, where it is a toggle a reader chose. So the cap applies where
    * nothing is being followed and lifts where something is.
    *
    * **The cost scales with the count.** Three fields run on the landing page,

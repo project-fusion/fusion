@@ -40,7 +40,7 @@ export function OpenInExpoGo({
 
   useEffect(() => {
     const scheme = window.location.protocol === 'https:' ? 'exps' : 'exp'
-    const link = `${scheme}://${window.location.host}/helix/app/--/${family}/${example}`
+    const link = `${scheme}://${window.location.host}/design/app/--/${family}/${example}`
     const phone = onPhone()
     setTarget(link)
     setHere(window.location.href)

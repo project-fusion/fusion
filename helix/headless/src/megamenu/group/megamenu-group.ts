@@ -16,7 +16,7 @@ import { property, state } from 'lit/decorators.js'
  * @status experimental
  * @category navigation
  * @aliases Mega menu column, Flyout section
- * @documentation https://fusion.dev/helix/components/megamenu
+ * @documentation https://fusion.dev/design/components/megamenu
  *
  * @slot - The destinations: Megamenu Items.
  * @slot label - The heading, in place of `label`, such as an icon and words.

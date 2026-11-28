@@ -1,24 +1,24 @@
 #!/usr/bin/env bun
 /**
- * Puts the Helix gallery where Expo Go opens it, `public/helix/app`, and the
- * proof app's website beside it, `public/helix/app/proof`.
+ * Puts the Helix gallery where Expo Go opens it, `public/design/app`, and the
+ * proof app's website beside it, `public/design/app/proof`.
  *
  * `@fusion.dev/helix-app`'s `bundle` writes the bundles and their assets,
  * which name no address. This copies them and writes the two manifests beside
  * the copy for the address this deploy is served from, so one cached bundle
  * serves production and every preview:
  *
- * - **production**: `https://<VERCEL_PROJECT_PRODUCTION_URL>/helix/app`,
+ * - **production**: `https://<VERCEL_PROJECT_PRODUCTION_URL>/design/app`,
  *   the gallery's address on the site's own domain;
- * - **a preview**: `https://<VERCEL_URL>/helix/app`, the deployment's own
+ * - **a preview**: `https://<VERCEL_URL>/design/app`, the deployment's own
  *   address;
  * - **anywhere else**: `--base`, or `HELIX_APP_BASE`, or
- *   `http://127.0.0.1:3000/helix/app` for `next start`.
+ *   `http://127.0.0.1:3000/design/app` for `next start`.
  *
  * `next.config.ts` answers the base address with the manifest for the
  * platform Expo Go names, and `app/message/route.ts` holds the socket Expo Go
  * opens. The proof app's website is `@fusion.dev/helix-proof`'s `bundle`, a
- * web export for the base URL `/helix/app/proof`, which needs no address of
+ * web export for the base URL `/design/app/proof`, which needs no address of
  * its own: `next.config.ts` answers each of its routes with its page.
  * Ignored by git, like the other copies under `public`.
  */
@@ -32,7 +32,7 @@ const APP = join(ROOT, 'helix', 'app')
 const DIST = join(APP, 'dist')
 const PROOF = join(ROOT, 'helix', 'proof', 'dist')
 const SERVED = join(import.meta.dirname, '..', 'public', 'helix', 'app')
-const PATH = '/helix/app'
+const PATH = '/design/app'
 
 /** The address this deploy serves the gallery from. */
 const baseOf = () => {
