@@ -27,7 +27,10 @@ from_cache() {
   local files=(~/.cache/playwright-deps/*.deb)
   echo "${#files[@]} packages from the cache"
   if [ "${#files[@]}" -gt 0 ]; then
-    sudo dpkg -i "${files[@]}"
+    # `--auto-deconfigure` lets a cached package that breaks an older one on
+    # the image, such as `libasound2-data` and `libasound2t64`, deconfigure it
+    # until the cached upgrade of that one is installed in the same call.
+    sudo dpkg --auto-deconfigure -i "${files[@]}"
   fi
 }
 
