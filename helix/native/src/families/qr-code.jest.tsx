@@ -29,9 +29,9 @@ const Scheme = () => <Text>{useTheme().mode}</Text>
 
 describe('the generated QR Code', () => {
   test('is a picture named by the word for a code and the address it opens', async () => {
-    await render(themed(<HelixQrCode value="https://fusion.dev/helix" />))
+    await render(themed(<HelixQrCode value="https://fusion.dev/design" />))
     const named = all().find((node) => node.props.accessibilityRole === 'image')
-    expect(named?.props.accessibilityLabel).toBe('QR code, https://fusion.dev/helix')
+    expect(named?.props.accessibilityLabel).toBe('QR code, https://fusion.dev/design')
   })
 
   test('never reads a value that is no web address', async () => {

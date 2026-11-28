@@ -314,7 +314,7 @@
       "outputs": []
     },
     // The proof app's website: the web export of its route tree, under the
-    // base URL `/helix/app/proof` its Expo config names, which the site
+    // base URL `/design/app/proof` its Expo config names, which the site
     // serves. It bundles what its workspace packages export, so it waits on
     // their builds.
     "@fusion.dev/helix-proof#bundle": {
@@ -545,9 +545,9 @@
       ],
       "persistent": true
     },
-    // **The gallery Expo Go opens, copied into `public/helix/app` with
+    // **The gallery Expo Go opens, copied into `public/design/app` with
     // manifests for this deploy's own address, and the proof app's website
-    // into `public/helix/app/proof`.** Uncached, because the address
+    // into `public/design/app/proof`.** Uncached, because the address
     // differs on every preview and the manifests take a second to write; the
     // bundling it waits on is the cached part. Beside `build`, which does not
     // wait for it: `vercel.json` runs both, and Vercel reads `public` after.

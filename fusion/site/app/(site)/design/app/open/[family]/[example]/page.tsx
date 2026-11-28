@@ -40,7 +40,7 @@ export async function generateMetadata({
   const found = find(family, example)
   return pageMetadata({
     description: 'One Helix example, drawn on your phone in Expo Go.',
-    path: `/helix/app/open/${family}/${example}`,
+    path: `/design/app/open/${family}/${example}`,
     title: found ? `${found.family.label}, ${found.listed.label}, in Expo Go` : 'Helix in Expo Go',
   })
 }
@@ -69,12 +69,12 @@ export default async function Page({
         </helix-text>
         <OpenInExpoGo
           example={example}
-          fallback={`exps://${PRODUCTION}/helix/app/--/${family}/${example}`}
+          fallback={`exps://${PRODUCTION}/design/app/--/${family}/${example}`}
           family={family}
         />
         {/* In a box of its own, so the column does not stretch the button to its width. */}
         <div data-density="lg">
-          <Link data-button="subtle" href={`/helix/components/${family}`}>
+          <Link data-button="subtle" href={`/design/components/${family}`}>
             {found.family.label} reference
           </Link>
         </div>

@@ -7,7 +7,7 @@
    `404`, `410`, `200` with no body, `close` to accept the socket and close it,
    `hold` to accept it and keep it open, and `hang` to answer nothing.
 
-   bun run export -- --base http://127.0.0.1:8093/helix/app
+   bun run export -- --base http://127.0.0.1:8093/design/app
    bun scripts/serve.ts */
 import { join, normalize } from 'node:path'
 import type { MessageAnswer } from './host'

@@ -1,7 +1,7 @@
 {
   "expo": {
     "experiments": {
-      "baseUrl": "/helix/app/proof"
+      "baseUrl": "/design/app/proof"
     },
     "name": "Helix proof",
     "orientation": "portrait",

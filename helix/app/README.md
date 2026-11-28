@@ -58,9 +58,9 @@ The app reaches the workspace packages through what each one exports, so they
 are built first:
 
 ```sh
-bunx turbo run export --filter @fusion.dev/helix-app -- --base http://127.0.0.1:8093/helix/app
+bunx turbo run export --filter @fusion.dev/helix-app -- --base http://127.0.0.1:8093/design/app
 bun run --filter @fusion.dev/helix-app serve
-xcrun simctl openurl booted exp://127.0.0.1:8093/helix/app
+xcrun simctl openurl booted exp://127.0.0.1:8093/design/app
 ```
 
 ## What `dist` holds
@@ -107,9 +107,9 @@ your computer does not stand in for the one on the site.
 `bun run serve` does each of these. `MESSAGE=404 bun run serve` answers
 `/message` another way, to measure it.
 
-**The site serves the gallery at `/helix/app`.** Its build runs `bundle`, then
+**The site serves the gallery at `/design/app`.** Its build runs `bundle`, then
 `fusion/site/scripts/copy-helix-app.mjs` copies `dist` into the site's
-`public/helix/app` and writes the manifests there for the deploy's own
+`public/design/app` and writes the manifests there for the deploy's own
 address, with `scripts/manifests.ts --dist`. `fusion/site/next.config.ts`
 answers the base address, and `fusion/site/app/message/route.ts` holds the
 socket.
