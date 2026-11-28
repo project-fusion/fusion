@@ -10,9 +10,9 @@ afterEach(() => {
 describe('nativeOpenLink', () => {
   test('opens a URL through Linking', () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValueOnce(undefined)
-    nativeOpenLink.open('https://fusion.dev/helix')
+    nativeOpenLink.open('https://fusion.dev/design')
     expect(open).toHaveBeenCalledTimes(1)
-    expect(open).toHaveBeenCalledWith('https://fusion.dev/helix')
+    expect(open).toHaveBeenCalledWith('https://fusion.dev/design')
   })
 
   test('catches the rejection of a destination nothing opens', async () => {

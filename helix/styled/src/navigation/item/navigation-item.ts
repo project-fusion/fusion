@@ -16,7 +16,7 @@ import { styles } from './navigation-item.generated.css.js'
  * @status experimental
  * @category navigation
  * @aliases NavItem, NavLink
- * @documentation https://fusion.dev/helix/components/navigation
+ * @documentation https://fusion.dev/design/components/navigation
  *
  * @cssproperty --navigation-item-color - Text color of a destination that is not the current one.
  * @cssproperty --navigation-item-current-color - Text color of the current destination, the one marked `current="page"`.

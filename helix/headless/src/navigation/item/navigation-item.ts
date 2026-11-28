@@ -37,7 +37,7 @@ export type NavigationItemCurrent = 'date' | 'location' | 'page' | 'step' | 'tim
  * @status experimental
  * @category navigation
  * @aliases NavItem, NavLink
- * @documentation https://fusion.dev/helix/components/navigation
+ * @documentation https://fusion.dev/design/components/navigation
  *
  * @slot - The destination's name.
  *

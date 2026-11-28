@@ -14,7 +14,7 @@ import { styles } from './outline-section.generated.css.js'
  * @since 0.224.0
  * @status experimental
  * @category navigation
- * @documentation https://fusion.dev/helix/components/outline
+ * @documentation https://fusion.dev/design/components/outline
  *
  * @slot - The section's content.
  */

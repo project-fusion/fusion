@@ -208,11 +208,11 @@
         - text: Button This page
       - listitem:
         - 'link "Icon Button: an action shown as an icon alone, such as Settings in a toolbar."':
-          - /url: /helix/components/icon-button
+          - /url: /design/components/icon-button
           - text: An action shown as an icon alone, such as Settings in a toolbar. Icon Button
       - listitem:
         - 'link "Copy Button: a value you copy to the clipboard, such as an install command."':
-          - /url: /helix/components/copy-button
+          - /url: /design/components/copy-button
           - text: A value you copy to the clipboard, such as an install command. Copy Button
     - heading "Using Button" [level=3]
     - list:

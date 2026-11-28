@@ -56,20 +56,20 @@ describe('trailOf', () => {
 
 describe('withBase and withoutBase', () => {
   test('put a route under the base URL and take it out again', () => {
-    expect(withBase('/helix/app/proof', '/projects')).toBe('/helix/app/proof/projects')
-    expect(withBase('/helix/app/proof/', '/')).toBe('/helix/app/proof/')
+    expect(withBase('/design/app/proof', '/projects')).toBe('/design/app/proof/projects')
+    expect(withBase('/design/app/proof/', '/')).toBe('/design/app/proof/')
     expect(withBase(undefined, '/projects')).toBe('/projects')
     expect(withBase('', 'projects')).toBe('/projects')
-    expect(withoutBase('/helix/app/proof', '/helix/app/proof/projects?sort=due')).toBe(
+    expect(withoutBase('/design/app/proof', '/design/app/proof/projects?sort=due')).toBe(
       '/projects?sort=due',
     )
-    expect(withoutBase('/helix/app/proof', '/helix/app/proof')).toBe('/')
-    expect(withoutBase('/helix/app/proof', '/helix/app/proof#top')).toBe('/#top')
+    expect(withoutBase('/design/app/proof', '/design/app/proof')).toBe('/')
+    expect(withoutBase('/design/app/proof', '/design/app/proof#top')).toBe('/#top')
     expect(withoutBase(undefined, '/projects')).toBe('/projects')
   })
 
   test('name no route for an address outside the base URL', () => {
-    expect(withoutBase('/helix/app/proof', '/helix/app/proofs')).toBeUndefined()
-    expect(withoutBase('/helix/app/proof', '/pricing')).toBeUndefined()
+    expect(withoutBase('/design/app/proof', '/design/app/proofs')).toBeUndefined()
+    expect(withoutBase('/design/app/proof', '/pricing')).toBeUndefined()
   })
 })
