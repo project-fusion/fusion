@@ -1693,7 +1693,7 @@ export function SandboxWorkbench({ families, findable = [], floating = [], nativ
                   correction="H"
                   label={`Open ${family.label}, ${listed.label}, in Expo Go`}
                   shape="square"
-                  value={`${origin}/helix/app/open/${family.slug}/${listed.slug}`}
+                  value={`${origin}/design/app/open/${family.slug}/${listed.slug}`}
                 >
                   <helix-icon class={mark.mark} name="fusion" slot="logo"></helix-icon>
                 </helix-qr-code>
@@ -1708,7 +1708,7 @@ export function SandboxWorkbench({ families, findable = [], floating = [], nativ
                     Install Expo Go
                     {/* No links here: the dialog focuses its first control as it
                         opens, and that is the action below. The page the code
-                        opens, `/helix/app/open`, links to both stores. */}
+                        opens, `/design/app/open`, links to both stores. */}
                     <span slot="description">Free on the App Store and Google Play.</span>
                   </helix-list-item>
                   <helix-list-item>
@@ -1732,7 +1732,7 @@ export function SandboxWorkbench({ families, findable = [], floating = [], nativ
                   <a
                     data-button="solid"
                     data-button-tone="primary"
-                    href={`${origin}/helix/app/open/${family.slug}/${listed.slug}`}
+                    href={`${origin}/design/app/open/${family.slug}/${listed.slug}`}
                   >
                     Open in Expo Go
                   </a>
@@ -1746,7 +1746,7 @@ export function SandboxWorkbench({ families, findable = [], floating = [], nativ
                   <helix-button
                     onClick={async () => {
                       await navigator.clipboard.writeText(
-                        `${origin}/helix/app/open/${family.slug}/${listed.slug}`,
+                        `${origin}/design/app/open/${family.slug}/${listed.slug}`,
                       )
                       setPhoneCopied(true)
                       window.setTimeout(() => setPhoneCopied(false), 2000)

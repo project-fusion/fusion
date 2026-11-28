@@ -132,7 +132,7 @@ fusion/site/public/design/theme.wasm
 fusion/site/public/helix-speech/
 # The Helix gallery Expo Go opens, copied from `helix/app/dist` with manifests
 # for the deploy's own address by `scripts/copy-helix-app.mjs`.
-fusion/site/public/helix/app/
+fusion/site/public/design/app/
 # MapLibre's worker and its shared module, copied from the installed package by
 # `scripts/copy-maplibre.mjs`.
 fusion/site/public/maplibre/

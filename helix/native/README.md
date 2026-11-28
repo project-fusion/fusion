@@ -594,7 +594,7 @@ the platform does not say whether you shared anything. Call it from a press:
 ```tsx
 import { share } from '@fusion.dev/helix-core/capabilities/share'
 
-const shared = await share().share({ title: 'Helix', url: 'https://fusion.dev/helix' })
+const shared = await share().share({ title: 'Helix', url: 'https://fusion.dev/design' })
 ```
 
 - **On a phone**, words and an address go through React Native's `Share`, which
@@ -2052,7 +2052,7 @@ item's request first, and the link opens unless a handler refused the request. A
 scheme, such as `https:` or `mailto:`, opens with the phone's own handler, and a
 path goes nowhere. In an app on Expo Router, `HelixAppRoot` from
 `@fusion.dev/helix/expo-router` draws `HelixRoot` and opens each path through
-the router, as [Routing and navigation](https://fusion.dev/helix/docs/routing)
+the router, as [Routing and navigation](https://fusion.dev/design/docs/routing)
 says. With another router, call `setOpenLink` from
 `@fusion.dev/helix-core/capabilities/open-link` with an `open` of your own,
 after `HelixRoot` first draws, since the root installs the phone's.
@@ -2556,7 +2556,7 @@ A list draws its rows as plain views while `reorderable` is off. Turning it on
 or off draws each row's views again, so a component inside a row starts again
 with fresh state.
 
-[Documentation](https://fusion.dev/helix) · [Components](https://fusion.dev/helix/components)
+[Documentation](https://fusion.dev/design) · [Components](https://fusion.dev/design/components)
 
 MIT
 

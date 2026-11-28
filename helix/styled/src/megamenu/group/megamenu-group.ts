@@ -15,7 +15,7 @@ import { styles } from './megamenu-group.generated.css.js'
  * @status experimental
  * @category navigation
  * @aliases Mega menu column, Flyout section
- * @documentation https://fusion.dev/helix/components/megamenu
+ * @documentation https://fusion.dev/design/components/megamenu
  */
 @customElement('helix-megamenu-group')
 export class HelixMegamenuGroup extends HelixHeadlessMegamenuGroup {
