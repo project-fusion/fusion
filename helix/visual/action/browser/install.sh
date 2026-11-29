@@ -23,11 +23,18 @@ case "${BROWSER:-chromium}" in
     ;;
 esac
 
+# **`--auto-deconfigure`, because the image can move under the cache.** The key
+# names the image and the Playwright version, and an image keeps its name while
+# its own packages are updated. On November 29, 2026 the image held
+# libasound2t64 1.2.15.3-1ubuntu1.1 and the cache 1.2.15.3-1ubuntu1.2, and
+# `dpkg -i` refused to install the cached libasound2-data first because it
+# would break the installed library, which the same run was about to upgrade.
+# Deconfiguring it lets that run unpack and configure both.
 from_cache() {
   local files=(~/.cache/playwright-deps/*.deb)
   echo "${#files[@]} packages from the cache"
   if [ "${#files[@]}" -gt 0 ]; then
-    sudo dpkg -i "${files[@]}"
+    sudo dpkg -i --auto-deconfigure "${files[@]}"
   fi
 }
 
@@ -81,8 +88,15 @@ CONF
   fi
 }
 
+# A cache that still will not install over the image's packages is installed
+# from the mirror, as a miss is, so a stale entry costs a job the mirror's time
+# and does not fail it.
 if [ "${HIT:-}" = 'true' ]; then
-  from_cache
+  if ! from_cache; then
+    echo "::warning::The cached system packages did not install over this image's, so they come from the mirror."
+    sudo dpkg --configure -a || true
+    from_mirror
+  fi
 else
   from_mirror
 fi
