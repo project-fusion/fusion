@@ -539,7 +539,7 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
     boundary: (): readonly (Element | null | undefined)[] => [
       this.partNamed('surface'),
       this.partNamed('trigger'),
-      this.partNamed('backdrop'),
+      this.sheeter?.backdrop,
     ],
     offset: () => 4,
     onDismiss: () => this.close(),

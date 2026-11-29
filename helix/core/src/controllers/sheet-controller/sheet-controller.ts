@@ -175,8 +175,12 @@ export class SheetController implements ReactiveController {
     return drawSheet(part, this.options.presentation(), this.sheet)
   }
 
-  /** The backdrop the host drew. */
-  private get backdrop(): HTMLElement | null | undefined {
+  /**
+   * The backdrop the host drew, for a host whose dismissal counts what is
+   * inside it by a list, as Select's does: a press on the backdrop is the
+   * backdrop's to answer.
+   */
+  get backdrop(): HTMLElement | null | undefined {
     return this.host.shadowRoot?.querySelector<HTMLElement>('#backdrop')
   }
 
