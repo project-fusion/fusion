@@ -494,6 +494,7 @@ const isControl = (element: HTMLElement): boolean =>
  * @csspart loading - Shown while the rows are loading.
  * @csspart menu-back - Forwarded from the column's menu, on the column. Not shown in the table, whose menu has no submenu.
  * @csspart menu-back-mark - Forwarded from the column's menu, on the column. Not shown in the table, whose menu has no submenu.
+ * @csspart menu-backdrop - Forwarded from the column's menu, on the column. Not shown in the table, whose menu opens as a popover.
  * @csspart menu-divider - The line between groups of rows in a column's menu, on the column.
  * @csspart menu-divider-content - Forwarded from the divider, on the column. Not shown in the table.
  * @csspart menu-divider-line - The line inside `menu-divider`, on the column.
@@ -508,6 +509,7 @@ const isControl = (element: HTMLElement): boolean =>
  * @csspart menu-entry-shortcut-separator - Forwarded from the row, on the column. Not shown in the table.
  * @csspart menu-entry-start - The leading column of a row in a column's menu, on the column.
  * @csspart menu-entry-surface - Forwarded from the row, on the column. Not shown in the table.
+ * @csspart menu-grip - Forwarded from the column's menu, on the column. Not shown in the table, whose menu opens as a popover.
  * @csspart menu-header - Forwarded from the column's menu, on the column. Not shown in the table, whose menu has no submenu.
  * @csspart menu-highlight - Forwarded from the menu: the wash on the row with focus, which glides from row to row.
  * @csspart menu-live - Forwarded from the column's menu, on the column. Not shown in the table, whose menu has no loading or empty text.
@@ -3457,7 +3459,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       }`,
     ].filter((group) => group !== nothing)
     return html`<${menu}
-      exportparts="back: menu-back, back-mark: menu-back-mark, empty: menu-empty, header: menu-header, highlight: menu-highlight,
+      exportparts="back: menu-back, back-mark: menu-back-mark, backdrop: menu-backdrop, empty: menu-empty, grip: menu-grip, header: menu-header, highlight: menu-highlight,
         live: menu-live, loading: menu-loading, search-field: menu-search-field, surface: menu-surface,
         title: menu-title"
       @helix-before-check=${this.keepMenuCheck}

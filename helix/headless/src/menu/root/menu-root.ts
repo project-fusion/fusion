@@ -4,7 +4,6 @@ import {
   auditEntry,
   auditWrapped,
   customElement,
-  DRAGS_RULE,
   DrilldownController,
   deepActiveElement,
   deepContains,
@@ -212,8 +211,7 @@ const isSection = (element: Element): element is HelixHeadlessMenuSection =>
  * @anatomy item
  * @practice Put each row directly in the menu, in a `Menu.Section`, or in another row's `submenu` slot. - The menu reads rows in those places only.
  * @practice {sections} Group rows under a heading with `Menu.Section`, and divide runs of rows with Divider. - A section is a group named by its heading, and a divider is a separator a screen reader announces.
- * @practice Import `@fusion.dev/helix/menu/filter` beside Menu to set `filterable`. - The filter field is a separate import, so a menu that never filters carries none of its code.
- * @practice {sheet} Import `@fusion.dev/helix/menu/sheet` beside Menu to set `presentation`. - The sheet is a separate import, so a menu that always opens as a popover carries none of its code.
+ * @practice {sheet} Import `@fusion.dev/helix/menu/filter` beside Menu to set `filterable`, and `@fusion.dev/helix/menu/sheet` to set `presentation`. - Each is a separate import, so a menu that never filters or never opens as a sheet carries none of that code.
  * @documentation https://fusion.dev/design/components/menu
  *
  * @slot - The items.
@@ -266,7 +264,7 @@ const isSection = (element: Element): element is HelixHeadlessMenuSection =>
  */
 @customElement('helix-headless-menu')
 export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(HelixElement)) {
-  protected static override markRules = [MIRROR_RULE, DRAGS_RULE]
+  protected static override markRules = [MIRROR_RULE]
 
   /**
    * The key this family's words are registered under, its styled tag:
@@ -1634,6 +1632,10 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
        only by asking the host, and an attribute inside the shadow root is not
        something it can ask. */
     this.toggleState('drilled', !this.flies && !this.drilldown.atRoot)
+    /* Recorded here, from what `menu/sheet` decided as the menu opened, so
+       the menu that documents both states is the one that records them. */
+    this.toggleState('sheet', this.sheeted)
+    this.toggleState('dragging', this.sheeter?.dragging ?? false)
     this.markColumns()
     this.nameSurface()
     this.filterer?.updated()
@@ -1856,7 +1858,7 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
             style="position: fixed; left: 0; top: 0; translate: ${point.x}px ${point.y}px"
           ></span>`
         : nothing
-    }${this.sheeter?.drawScrim() ?? nothing}
+    }${this.sheeter?.drawBackdrop() ?? nothing}
       <div
         part="surface"
         popover="manual"
