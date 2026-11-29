@@ -232,8 +232,9 @@ once and the two sides crossfade over `--helix-duration-fade`.
 
 ## Swipes that carry through
 
-A touch or a pen drags a `Toast` toward the edge its stack sits at, and a
-`Drawer` toward the edge it came from. The surface follows the finger, and past
+A touch or a pen drags a `Toast` toward the edge its stack sits at, a
+`Drawer` toward the edge it came from, and a `Menu` that opened as a sheet down
+toward the bottom of the window. The surface follows the finger, and past
 its open end it gives less and less. On release it keeps the speed it had. A
 quick flick dismisses from any distance and carries the surface off the window
 at that speed. A slow drag past halfway dismisses too, and the surface gathers
@@ -241,12 +242,14 @@ pace as it goes. A shorter drag springs back to rest along
 `--helix-easing-spring`, with its speed carried in. A dismissal goes through
 the component's own close, so a page that cancels `helix-before-close` or
 `helix-dismiss` sends the surface back to rest. While a drag and its release
-run, the component has `:state(dragging)`, and a drawer's backdrop fades with
-`--drawer-drag-progress`. Under reduced motion the surface still follows the
-finger, and then goes or returns at once. `--drawer-release-duration` and
+run, the component has `:state(dragging)`. A drawer's backdrop fades with
+`--drawer-drag-progress`, and a menu's scrim with `--menu-drag-progress`. Under
+reduced motion the surface still follows the finger, and then goes or returns
+at once. `--drawer-release-duration`, `--menu-release-duration`, and
 `--toast-release-duration` set the longest a release takes, and `0ms` ends it
 at once. `DragDismissController` in `@fusion.dev/helix-core` gives a component
-of your own the same gesture.
+of your own the same gesture, and `SheetController` gives a floating surface of
+your own the whole sheet: the scrim, the drag, and the page held still.
 
 ## Figures that count
 
