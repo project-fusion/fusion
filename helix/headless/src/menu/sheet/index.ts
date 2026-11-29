@@ -9,4 +9,4 @@ import { sheetMenu } from './menu-sheet.js'
 
 sheetMenu(HelixHeadlessMenu)
 
-export { MenuSheetController, sheetMenu } from './menu-sheet.js'
+export { sheetMenu } from './menu-sheet.js'
