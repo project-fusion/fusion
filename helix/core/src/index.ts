@@ -177,6 +177,12 @@ export {
   requestReorder,
 } from './controllers/reorder-controller/reorder-controller.js'
 export {
+  SHEET_QUERY,
+  SheetController,
+  type SheetOptions,
+  type SheetPresentation,
+} from './controllers/sheet-controller/sheet-controller.js'
+export {
   SourceController,
   type SourceHost,
 } from './controllers/source-controller/source-controller.js'
