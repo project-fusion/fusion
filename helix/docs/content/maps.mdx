@@ -859,11 +859,12 @@ the largest:
 | Pace | Duration | Curve | `connectMap` uses it for |
 |---|---|---|---|
 | `step` | `--helix-duration-normal` | `--helix-easing-standard` | A pan, a zoom, a turn, or a tilt from one press |
-| `travel` | `--helix-duration-slow` | `--helix-easing-emphasized` | Bringing a marker that is off screen into view |
+| `travel` | `--helix-duration-slow` | `--helix-easing-standard` | Bringing a marker that is off screen into view |
 | `journey` | `--helix-duration-journey` | `--helix-easing-standard` | The 3D button's tilt, `connection.fit()`, and zooming in to a cluster |
 
-Use `journey` for a large camera move of your own, such as a fly to a search
-result. Its curve settles on the target without passing it.
+All three use the standard curve, which settles on the target without passing
+it. Use `journey` for a large camera move of your own, such as a fly to a
+search result.
 
 ### Test a driver
 
