@@ -29,6 +29,15 @@ describe('millisecondsOf', () => {
     expect(millisecondsOf('')).toBeNull()
     expect(millisecondsOf('var(--x)')).toBeNull()
   })
+
+  test('a time times a number, which is how a browser hands back the journey token', () => {
+    expect(millisecondsOf('calc(320ms * 2)')).toBe(640)
+    expect(millisecondsOf(' calc( 2 * 0.32s ) ')).toBe(640)
+    expect(millisecondsOf('calc(0ms * 2)')).toBe(0)
+    expect(millisecondsOf('calc(2 * 3)')).toBeNull()
+    expect(millisecondsOf('calc(320ms * 2ms)')).toBeNull()
+    expect(millisecondsOf('calc(320ms + 2ms)')).toBeNull()
+  })
 })
 
 describe('easingOf', () => {
@@ -87,15 +96,39 @@ describe('motionOf', () => {
     expect(motionOf(bare, 'travel')?.duration).toBe(480)
   })
 
+  test('a journey is twice the slow duration, along a curve that does not pass its end', () => {
+    const bare = document.createElement('div')
+    document.body.append(bare)
+    const shipped = motionOf(bare, 'journey')
+    expect(shipped?.duration).toBe(640)
+    const samples = Array.from({ length: 51 }, (_, at) => shipped?.easing(at / 50) ?? Number.NaN)
+    expect(Math.max(...samples)).toBe(1)
+    expect(Math.min(...samples)).toBe(0)
+
+    // A page with a slow duration and no journey token gets twice its own.
+    bare.style.setProperty('--helix-duration-slow', '480ms')
+    expect(motionOf(bare, 'journey')?.duration).toBe(960)
+
+    // The token as the stylesheet writes it, and as a page overrides it.
+    bare.style.setProperty('--helix-duration-journey', 'calc(400ms * 2)')
+    expect(motionOf(bare, 'journey')?.duration).toBe(800)
+    bare.style.setProperty('--helix-duration-journey', '1s')
+    expect(motionOf(bare, 'journey')?.duration).toBe(1000)
+  })
+
   test('a duration of zero is a jump, and so is a reader asking for less motion', () => {
     const themed = document.createElement('div')
     document.body.append(themed)
     themed.style.setProperty('--helix-duration-normal', '0ms')
     expect(motionOf(themed, 'step')).toBeNull()
+    // The `instant` character's 0, doubled.
+    themed.style.setProperty('--helix-duration-journey', 'calc(0ms * 2)')
+    expect(motionOf(themed, 'journey')).toBeNull()
 
     ;(globalThis as { matchMedia?: unknown }).matchMedia = (query: string) => ({
       matches: query.includes('reduce'),
     })
     expect(motionOf(document.body, 'travel')).toBeNull()
+    expect(motionOf(document.body, 'journey')).toBeNull()
   })
 })
