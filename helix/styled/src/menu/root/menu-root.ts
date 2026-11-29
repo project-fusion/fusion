@@ -31,6 +31,7 @@ import { styles } from './menu-root.css.js'
  * @practice Put each row directly in the menu, in a `Menu.Section`, or in another row's `submenu` slot. - The menu reads rows in those places only.
  * @practice {sections} Group rows under a heading with `Menu.Section`, and divide runs of rows with Divider. - A section is a group named by its heading, and a divider is a separator a screen reader announces.
  * @practice Import `@fusion.dev/helix/menu/filter` beside Menu to set `filterable`. - The filter field is a separate import, so a menu that never filters carries none of its code.
+ * @practice {sheet} Import `@fusion.dev/helix/menu/sheet` beside Menu to set `presentation`. - The sheet is a separate import, so a menu that always opens as a popover carries none of its code.
  * @documentation https://fusion.dev/design/components/menu
  *
  * @cssproperty --menu-backdrop - Filter applied behind a `frosted` or `glass` panel.
@@ -39,8 +40,9 @@ import { styles } from './menu-root.css.js'
  * @cssproperty --menu-bleed - How far a item's fill reaches past its words unless `bleed` is `none`. Defaults to `--helix-space-row-bleed`, which follows the density.
  * @cssproperty --menu-border-color - Color of the panel's edge.
  * @cssproperty --menu-border-width - Width of the panel's edge. Defaults to `--helix-border-floating`, a hairline, so the panel has an edge as well as its shadow over a dark page. Set it to `0` for the shadow alone.
- * @cssproperty --menu-max-block-size - The tallest the menu grows before it scrolls.
+ * @cssproperty --menu-max-block-size - The tallest the menu grows before it scrolls. As a sheet, it defaults to the window's height less a step at the top.
  * @cssproperty --menu-min-inline-size - The narrowest the menu gets.
+ * @cssproperty --menu-scrim-color - With the sheet imported, the color of the scrim behind an open sheet. Defaults to `--helix-color-overlay`, as Drawer's scrim does.
  * @cssproperty --menu-shadow - Shadow under the panel. Defaults to `--helix-shadow-floating`, so the panel keeps a shadow over any content below it.
  */
 @customElement('helix-menu')
