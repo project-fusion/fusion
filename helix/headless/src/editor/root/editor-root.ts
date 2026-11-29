@@ -353,7 +353,9 @@ const commandWith = (event: KeyboardEvent, key: string): boolean =>
  * @csspart block-menu - The menu of block types.
  * @csspart block-menu-back - The control that returns from a submenu.
  * @csspart block-menu-back-mark - The glyph on the back control of a submenu.
+ * @csspart block-menu-backdrop - The box that covers the page behind the menu when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart block-menu-empty - The text shown when the menu has no items.
+ * @csspart block-menu-grip - The bar at the top of the menu when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart block-menu-header - The bar above a submenu, holding the way back and its name.
  * @csspart block-menu-highlight - Forwarded from the menu: the wash on the row with focus, which glides from row to row.
  * @csspart block-menu-live - The block menu's live region, which repeats the empty and loading text for screen readers.
@@ -510,10 +512,12 @@ const commandWith = (event: KeyboardEvent, key: string): boolean =>
  * @csspart overflow - The menu of the tools that do not fit on the toolbar.
  * @csspart overflow-back - The control that returns from the block types' submenu.
  * @csspart overflow-back-mark - The glyph on the back control of a submenu.
+ * @csspart overflow-backdrop - The box that covers the page behind the menu when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart overflow-divider - The rule between two groups of tools in the overflow menu.
  * @csspart overflow-divider-content - The content set into that rule, which the editor sets none into.
  * @csspart overflow-divider-line - The line of that rule.
  * @csspart overflow-empty - The text shown when the menu has no items.
+ * @csspart overflow-grip - The bar at the top of the menu when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart overflow-header - The bar above a submenu, holding the way back and its name.
  * @csspart overflow-highlight - Forwarded from the menu: the wash on the row with focus, which glides from row to row.
  * @csspart overflow-live - The overflow menu's live region, which repeats the empty and loading text for screen readers.
@@ -1535,7 +1539,7 @@ export class HelixHeadlessEditor extends HelixElement {
       part="block-menu"
       data-fold="block"
       ?hidden=${this.allFolded(['block'])}
-      exportparts="back: block-menu-back, back-mark: block-menu-back-mark, empty: block-menu-empty,
+      exportparts="back: block-menu-back, back-mark: block-menu-back-mark, backdrop: block-menu-backdrop, empty: block-menu-empty, grip: block-menu-grip,
         header: block-menu-header, highlight: block-menu-highlight, live: block-menu-live, loading: block-menu-loading,
         search-field: block-menu-search-field, surface: block-menu-surface,
         title: block-menu-title"
@@ -1695,7 +1699,7 @@ export class HelixHeadlessEditor extends HelixElement {
     )
     return html`<${menu}
       part="overflow"
-      exportparts="back: overflow-back, back-mark: overflow-back-mark, empty: overflow-empty,
+      exportparts="back: overflow-back, back-mark: overflow-back-mark, backdrop: overflow-backdrop, empty: overflow-empty, grip: overflow-grip,
         header: overflow-header, highlight: overflow-highlight, live: overflow-live, loading: overflow-loading,
         search-field: overflow-search-field, surface: overflow-surface,
         title: overflow-title"

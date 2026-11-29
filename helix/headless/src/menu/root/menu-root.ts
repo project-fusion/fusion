@@ -23,6 +23,7 @@ import {
   onUnlessFalse,
   type Placement,
   PopoverController,
+  type SheetController,
   scrollItemIntoView,
   sideOf,
   slottedWords,
@@ -178,6 +179,26 @@ const isSection = (element: Element): element is HelixHeadlessMenuSection =>
  * showing and narrow the rows yourself, such as by replacing them with rows
  * from a server.
  *
+ * **A sheet on a phone.** With the sheet imported and `presentation` set to
+ * `sheet`, the menu opens from the bottom of the window over a scrim, with a
+ * grip at its top, as a phone's action sheet does. `auto` opens it so where
+ * the window is narrower than 640 pixels and the pointer is coarse, and as a
+ * popover elsewhere, decided each time the menu opens.
+ *
+ * ```js
+ * import '@fusion.dev/helix/menu'
+ * import '@fusion.dev/helix/menu/sheet'
+ * ```
+ *
+ * The sheet is the same `menu`, with the same rows, keys, sections, and
+ * `helix-select`. Choosing a row, Escape, a press on the scrim, and a touch
+ * or a pen dragging it down each close it, and focus returns to the trigger.
+ * A drag starts on the grip, or anywhere on a sheet whose rows do not
+ * scroll, and past halfway or at a flick it closes the menu through
+ * `helix-before-close` like every other way out. While it is open the page
+ * behind it does not scroll. A sheet drills into submenus whatever `submenus`
+ * says, and `placement` and `offset` do not apply to it.
+ *
  * @since 0.1.0
  * @status stable
  * @category overlays
@@ -190,7 +211,7 @@ const isSection = (element: Element): element is HelixHeadlessMenuSection =>
  * @anatomy item
  * @practice Put each row directly in the menu, in a `Menu.Section`, or in another row's `submenu` slot. - The menu reads rows in those places only.
  * @practice {sections} Group rows under a heading with `Menu.Section`, and divide runs of rows with Divider. - A section is a group named by its heading, and a divider is a separator a screen reader announces.
- * @practice Import `@fusion.dev/helix/menu/filter` beside Menu to set `filterable`. - The filter field is a separate import, so a menu that never filters carries none of its code.
+ * @practice {sheet} Import `@fusion.dev/helix/menu/filter` beside Menu to set `filterable`, and `@fusion.dev/helix/menu/sheet` to set `presentation`. - Each is a separate import, so a menu that never filters or never opens as a sheet carries none of that code.
  * @documentation https://fusion.dev/design/components/menu
  *
  * @slot - The items.
@@ -210,7 +231,9 @@ const isSection = (element: Element): element is HelixHeadlessMenuSection =>
  *
  * @csspart back - The control that returns from a submenu.
  * @csspart back-mark - The glyph on the back control of a submenu.
+ * @csspart backdrop - With the sheet imported and `presentation` set, the box that covers the page behind an open sheet. A press on it closes the menu.
  * @csspart empty - The text shown when the menu has no items.
+ * @csspart grip - With the sheet imported, the bar at the top of an open sheet that a finger drags down. Hidden from screen readers, and hidden while the menu opens as a popover.
  * @csspart header - The bar above a submenu, holding the way back and its name.
  * @csspart highlight - The wash on the row with focus, which glides from row to row as the pointer or the keys move focus. It carries the row's place and size as an indicator does, `data-placed` while it is on one, `data-gliding` from the frame after it arrives, and `data-tone` with the row's `tone`. Hidden until a stylesheet shows it, so the headless tier lays out as it did without it.
  * @csspart live - A live region that repeats the empty and loading text, so screen readers announce it when it changes. Visually hidden in the styled tier.
@@ -221,7 +244,11 @@ const isSection = (element: Element): element is HelixHeadlessMenuSection =>
  *
  * @cssproperty --floating-anchor-inline-size - The trigger's width, written on the panel while it is open, as in `min-inline-size: var(--floating-anchor-inline-size)`. Read it; a value set here is written over.
  * @cssproperty --floating-available-block-size - The room between the panel and the edge of the screen it opens toward, written on the panel while it is open. Read it; a value set here is written over.
+ * @cssproperty --menu-drag-progress - How far a drag, and the glide after it, has taken a sheet toward the bottom edge, from `0` to `1` at its own height. Written on the backdrop only while the host has `:state(dragging)`.
+ * @cssproperty --menu-release-duration - The longest a released sheet takes to go, or to go back to rest. Unset, it lands at once.
+ * @cssproperty --menu-release-easing - The curve a released sheet goes back to rest along, with the speed it was let go carried in.
  *
+ * @cssstate dragging - From the moment a finger starts dragging a sheet until its release has come to rest.
  * @cssstate drilled - A submenu's page is showing, so content that is not a row can hide with the top page.
  * @cssstate entering - From the moment the panel shows until its entrance has finished.
  * @cssstate exiting - From the moment the panel hides until its exit has finished.
@@ -232,6 +259,7 @@ const isSection = (element: Element): element is HelixHeadlessMenuSection =>
  * @cssstate placed-left - While the open panel sits to the left of its trigger.
  * @cssstate placed-right - While the open panel sits to the right of its trigger.
  * @cssstate placed-top - While the open panel sits above its trigger.
+ * @cssstate sheet - The menu opened as a sheet, from the moment it opens until it next opens, so a closing sheet leaves as one.
  * @cssstate start - A row on the current page has content in its leading column, so every row keeps that column.
  */
 @customElement('helix-headless-menu')
@@ -330,9 +358,9 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
   @property()
   label = ''
 
-  /** Whether submenus open beside their rows. */
+  /** Whether submenus open beside their rows, which a sheet has no room for. */
   private get flies(): boolean {
-    return this.submenus === 'flyout'
+    return this.submenus === 'flyout' && !this.sheeted
   }
 
   /**
@@ -492,6 +520,31 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
    */
   @property()
   placement: Placement = 'bottom-start'
+
+  /**
+   * How the menu opens: `popover`, against its trigger, or `sheet`, from the
+   * bottom of the window over a scrim. `auto` opens a sheet where the window
+   * is narrower than 640 pixels and the pointer is coarse, such as on a phone,
+   * and a popover elsewhere, decided each time the menu opens.
+   *
+   * `sheet` and `auto` need `@fusion.dev/helix/menu/sheet` (or
+   * `@fusion.dev/helix-headless/menu/sheet`) imported. Without that import the
+   * menu opens as a popover, and a development build says which import is
+   * missing.
+   */
+  @property()
+  presentation: 'auto' | 'popover' | 'sheet' = 'popover'
+
+  /**
+   * The sheet `menu/sheet` gives this menu, which `presentation` turns on.
+   * Declared and never initialized, for the reason `filterer` gives.
+   */
+  declare private sheeter: SheetController | undefined
+
+  /** Whether the menu opened as a sheet, which holds until it next opens. */
+  private get sheeted(): boolean {
+    return this.sheeter?.active ?? false
+  }
 
   /**
    * What a screen reader hears when the filter narrows the rows. `{count}` is
@@ -676,6 +729,9 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
       this.toggleState('placed-top', side === 'top')
     },
     open: () => this.open,
+    /* Not against the trigger while it is a sheet, which its stylesheet pins
+       to the bottom edge, as Megamenu's band is pinned under its bar. */
+    place: () => !this.sheeted,
     placement: () => this.placement,
     surface: () => this.partNamed('surface'),
   })
@@ -973,7 +1029,11 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
     this.point = point
     if (this.open) {
       this.requestUpdate()
-      this.updateComplete.then(() => this.panel.reposition())
+      this.updateComplete.then(() => {
+        if (!this.sheeted) {
+          this.panel.reposition()
+        }
+      })
       return
     }
     const active = deepActiveElement()
@@ -1572,6 +1632,10 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
        only by asking the host, and an attribute inside the shadow root is not
        something it can ask. */
     this.toggleState('drilled', !this.flies && !this.drilldown.atRoot)
+    /* Recorded here, from what `menu/sheet` decided as the menu opened, so
+       the menu that documents both states is the one that records them. */
+    this.toggleState('sheet', this.sheeted)
+    this.toggleState('dragging', this.sheeter?.dragging ?? false)
     this.markColumns()
     this.nameSurface()
     this.filterer?.updated()
@@ -1582,6 +1646,15 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
         'menu/filter',
         'it shows no filter field',
         () => this.filterable && !this.filterer,
+      )
+    }
+    if (this.presentation !== 'popover' && !this.sheeter) {
+      auditEntry(
+        this,
+        'presentation',
+        'menu/sheet',
+        'it opens as a popover',
+        () => this.presentation !== 'popover' && !this.sheeter,
       )
     }
   }
@@ -1785,7 +1858,7 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
             style="position: fixed; left: 0; top: 0; translate: ${point.x}px ${point.y}px"
           ></span>`
         : nothing
-    }
+    }${this.sheeter?.drawSheet('backdrop') ?? nothing}
       <div
         part="surface"
         popover="manual"
@@ -1796,7 +1869,7 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
         data-filtered=${filters?.filtering ? '' : nothing}
         ?hidden=${!this.open}
       >
-        <div part="highlight" aria-hidden="true" hidden></div>
+        ${this.sheeter?.drawSheet('grip') ?? nothing}<div part="highlight" aria-hidden="true" hidden></div>
         ${filters ? filters.drawFilter(rows, busy) : rows}
       </div>${this.renderLive(this.hasRows)}`
   }

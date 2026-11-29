@@ -91,6 +91,27 @@ const item = (host: Element, value: string): Host =>
 const partOf = (host: Element, name: string): HTMLElement =>
   host.shadowRoot?.querySelector(`[part~="${name}"]`) as HTMLElement
 
+/**
+ * The wash a highlighted row shows, read where it rests once every transition
+ * on the way has finished.
+ *
+ * **On the highlight while the menu glides, and on the row otherwise.** A row
+ * lights itself as it is highlighted, and a frame later the menu's highlight
+ * takes the wash over and the row's own fades out over `fast`. Read a few
+ * frames in, the row was partway through that fade, so the reading depended
+ * on how fast the machine was: measured in WebKit on November 28, 2026, its
+ * alpha was 0.12 on the first frame, 0.017 on the fourth, and 0 by 130
+ * milliseconds, while the highlight held 0.12 throughout.
+ */
+const washOf = (host: Element, row: Element): string => {
+  const mark = partOf(host, 'highlight')
+  const own = partOf(row, 'item')
+  for (const animation of [...mark.getAnimations(), ...own.getAnimations()]) {
+    animation.finish()
+  }
+  return getComputedStyle(host.matches(':state(gliding)') ? mark : own).backgroundColor
+}
+
 /** The page behind the menu, then the menu's own surface painted over it. */
 const surfaceOf = (host: Element): number[] => {
   const page = paint(getComputedStyle(document.body).backgroundColor)
@@ -146,7 +167,7 @@ describe('a menu item', () => {
         const host = await menu('filterable filter="rev"')
         const danger = item(host, 'revoke')
         const surface = surfaceOf(host)
-        const wash = paint(getComputedStyle(partOf(danger, 'item')).backgroundColor, rgb(surface))
+        const wash = paint(washOf(host, danger), rgb(surface))
         const [r = 0, g = 0, b = 0] = wash
         /* Its hue, not the neutral highlight's gray. */
         expect(r).toBeGreaterThan(g + 4)

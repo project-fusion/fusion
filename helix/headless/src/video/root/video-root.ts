@@ -194,7 +194,9 @@ const clock = (seconds: number): string => {
  * @csspart captions-menu - The menu of caption languages, when the video has more than one track.
  * @csspart captions-menu-back - The control that returns from a submenu.
  * @csspart captions-menu-back-mark - The glyph on the back control of a submenu.
+ * @csspart captions-menu-backdrop - The box that covers the page behind the menu when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart captions-menu-empty - The text shown when the menu has no items.
+ * @csspart captions-menu-grip - The bar at the top of the menu when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart captions-menu-header - The bar above a submenu, holding the way back and its name.
  * @csspart captions-menu-highlight - Forwarded from the menu: the wash on the row with focus, which glides from row to row.
  * @csspart captions-menu-live - The inner menu's `live` part, a live region that repeats the empty and loading text for screen readers.
@@ -229,7 +231,9 @@ const clock = (seconds: number): string => {
  * @csspart overflow - The menu that holds the controls kept off the bar.
  * @csspart overflow-back - The control that returns from a submenu.
  * @csspart overflow-back-mark - The glyph on the back control of a submenu.
+ * @csspart overflow-backdrop - The box that covers the page behind the menu when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart overflow-empty - The text shown when the menu has no items.
+ * @csspart overflow-grip - The bar at the top of the menu when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart overflow-header - The bar above a submenu, holding the way back and its name.
  * @csspart overflow-highlight - Forwarded from the menu: the wash on the row with focus, which glides from row to row.
  * @csspart overflow-live - The inner menu's `live` part, a live region that repeats the empty and loading text for screen readers.
@@ -1799,7 +1803,7 @@ export class HelixHeadlessVideo extends HelixElement {
       </button>`
     }
     return html`<${this.tag('menu')} part="captions-menu"
-    exportparts="back: captions-menu-back, back-mark: captions-menu-back-mark, empty: captions-menu-empty,
+    exportparts="back: captions-menu-back, back-mark: captions-menu-back-mark, backdrop: captions-menu-backdrop, empty: captions-menu-empty, grip: captions-menu-grip,
       header: captions-menu-header, highlight: captions-menu-highlight, live: captions-menu-live, loading: captions-menu-loading,
       search-field: captions-menu-search-field, surface: captions-menu-surface,
       title: captions-menu-title" label=${this.subtitlesLabel} placement="top-end"
@@ -2036,7 +2040,7 @@ export class HelixHeadlessVideo extends HelixElement {
         this.overflow.length === 0
           ? nothing
           : html`<${this.tag('menu')} part="overflow"
-          exportparts="back: overflow-back, back-mark: overflow-back-mark, empty: overflow-empty,
+          exportparts="back: overflow-back, back-mark: overflow-back-mark, backdrop: overflow-backdrop, empty: overflow-empty, grip: overflow-grip,
             header: overflow-header, highlight: overflow-highlight, live: overflow-live, loading: overflow-loading,
             search-field: overflow-search-field, surface: overflow-surface,
             title: overflow-title" label=${this.moreLabel} placement="top-end"

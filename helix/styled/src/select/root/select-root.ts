@@ -46,9 +46,10 @@ import '../../listbox/index.js'
  *   `--helix-border-floating`, a hairline, so the panel has an edge as well as its shadow over a dark page. Set it to `0` for the shadow alone.
  * @cssproperty --select-ghost-align - Where a `ghost` value sits in its field at rest: `start`, `center`, or `end`. A `DataTable` sets it to its column's edge.
  * @cssproperty --select-ghost-underline - The color of the round dots under a `ghost` value at rest, which say it can be edited. None by default, and the subtle foreground on a touch screen. A `DataTable` sets it on every editable cell.
+ * @cssproperty --select-scrim-color - With the sheet imported, the color of the backdrop behind an open sheet. Defaults to `--helix-color-overlay`, as Drawer's scrim does.
  * @cssproperty --select-shadow - Shadow under the panel. Defaults to
  *   `--helix-shadow-floating`, because the panel can sit over any content.
- * @cssproperty --select-surface-max-block-size - Maximum height of the panel.
+ * @cssproperty --select-surface-max-block-size - Maximum height of the panel. As a sheet, it defaults to the window's height less four steps at the top.
  *
  * @replaces select
  */

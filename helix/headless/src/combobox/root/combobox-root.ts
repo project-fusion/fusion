@@ -2,6 +2,7 @@ import {
   AriaForwardController,
   afterLinkFollowed,
   auditChildren,
+  auditEntry,
   chosenValues,
   countLabel,
   customElement,
@@ -24,6 +25,7 @@ import {
   onApple,
   PopoverController,
   reportValues,
+  type SheetController,
   StatusController,
   submitImplicitly,
   timeConverter,
@@ -117,6 +119,24 @@ const isInsertion = (event: Event): boolean =>
  * In development, a combobox holding an option nobody registered says so once
  * the page has loaded, with the line to add.
  *
+ * **A sheet on a phone.** With the sheet imported and `presentation` set to
+ * `sheet`, the list opens from the bottom of the window over a backdrop, with
+ * a grip at its top. `auto` opens it so where the window is narrower than 640
+ * pixels and the pointer is coarse, and as a popover elsewhere, decided each
+ * time the list opens.
+ *
+ * ```js
+ * import '@fusion.dev/helix/combobox'
+ * import '@fusion.dev/helix/combobox/sheet'
+ * ```
+ *
+ * Focus stays in the field, as it does with a popover, so the on-screen
+ * keyboard stays up. The sheet sits above the keyboard, no taller than the
+ * room between the field and the keyboard, and the backdrop starts under the
+ * field, so the words being typed are not dimmed. Choosing an option, Escape,
+ * a press on the backdrop, and a touch or a pen dragging the grip down each
+ * close the list. While it is open the page behind it does not scroll.
+ *
  * @since 0.1.0
  * @status stable
  * @category forms
@@ -155,11 +175,13 @@ const isInsertion = (event: Event): boolean =>
  * @event {Event} input - Fired after the value changes.
  * @event {ToggleEvent} toggle - Fired when the panel opens or closes, with `newState` and `oldState`.
  *
+ * @csspart backdrop - With the sheet imported and `presentation` set, the box that covers the page under the field while the list is open as a sheet. A press on it closes the list.
  * @csspart control - The text field itself.
  * @csspart create - The row offering to add what was typed.
  * @csspart create-active - The create row while the keyboard is on it. Set alongside `create`.
  * @csspart feedback - The message that explains what is wrong with the value.
  * @csspart field - The box around the text and its marks.
+ * @csspart grip - With the sheet imported, the bar at the top of an open sheet that a finger drags down. Hidden from screen readers, and hidden while the list opens as a popover.
  * @csspart hint - Help text under the field, shown while there is no error.
  * @csspart indicator - The caret.
  * @csspart label - The label above the field.
@@ -193,12 +215,18 @@ const isInsertion = (event: Event): boolean =>
  * @csspart tag-start - The category before the label.
  * @csspart tags - The row of chosen options, when `multiple` is set.
  *
+ * @cssproperty --combobox-drag-progress - How far a drag, and the glide after it, has taken a sheet toward the bottom edge, from `0` to `1` at its own height. Written on the backdrop only while the host has `:state(dragging)`.
+ * @cssproperty --combobox-release-duration - The longest a released sheet takes to go, or to go back to rest. Unset, it lands at once.
+ * @cssproperty --combobox-release-easing - The curve a released sheet goes back to rest along, with the speed it was let go carried in.
+ *
  * @cssstate blank - While nothing is chosen.
+ * @cssstate dragging - From the moment a finger starts dragging a sheet until its release has come to rest.
  * @cssstate error - While `error-text` is set.
  * @cssstate invalid - The control has an error to show, from the browser's validation or from your `feedback`.
  * @cssstate loading - While `loading` is set.
  * @cssstate no-results - What was typed hid every option of a list that has some.
  * @cssstate open - While the list is open.
+ * @cssstate sheet - The list opened as a sheet, from the moment it opens until it next opens, so a closing sheet leaves as one.
  */
 @customElement('helix-headless-combobox')
 export class HelixHeadlessCombobox extends MixinControllerOpen(
@@ -439,6 +467,34 @@ export class HelixHeadlessCombobox extends MixinControllerOpen(
   placeholder = ''
 
   /**
+   * How the list opens: `popover`, from the field, or `sheet`, from the
+   * bottom of the window over a backdrop, above the on-screen keyboard. `auto`
+   * opens a sheet where the window is narrower than 640 pixels and the pointer
+   * is coarse, such as on a phone, and a popover elsewhere, decided each time
+   * the list opens.
+   *
+   * `sheet` and `auto` need `@fusion.dev/helix/combobox/sheet` (or
+   * `@fusion.dev/helix-headless/combobox/sheet`) imported. Without that import
+   * the list opens as a popover, and a development build says which import is
+   * missing.
+   */
+  @property()
+  presentation: 'auto' | 'popover' | 'sheet' = 'popover'
+
+  /**
+   * The sheet `combobox/sheet` gives this combobox, which `presentation`
+   * turns on. Declared and never initialized, because the entry sets it from
+   * the constructor Lit runs initializers in, which is before this class's
+   * own fields: an initializer here would set it back to `undefined`.
+   */
+  declare private sheeter: SheetController | undefined
+
+  /** Whether the list opened as a sheet, which holds until it next opens. */
+  private get sheeted(): boolean {
+    return this.sheeter?.active ?? false
+  }
+
+  /**
    * Whether the choice is locked. A read-only combobox still submits its value.
    *
    * The field can be read and focused, the list does not open, and the tags of
@@ -634,6 +690,9 @@ export class HelixHeadlessCombobox extends MixinControllerOpen(
     boundary: (): readonly (Element | null | undefined)[] => [
       this.partNamed('surface'),
       this.partNamed('field'),
+      /* And a sheet's backdrop, whose own press closes the list, as Select
+         counts it. */
+      this.sheeter?.backdrop,
     ],
     offset: () => 4,
     onDismiss: () => {
@@ -641,6 +700,9 @@ export class HelixHeadlessCombobox extends MixinControllerOpen(
       this.close()
     },
     open: () => this.open,
+    /* Not against the field while it is a sheet, which its stylesheet pins
+       above the keyboard. */
+    place: () => !this.sheeted,
     placement: 'bottom-start',
     surface: () => this.partNamed('surface'),
   })
@@ -1492,6 +1554,20 @@ export class HelixHeadlessCombobox extends MixinControllerOpen(
     super.updated?.(changed)
     this.sync()
     this.linkActive()
+    /* Recorded here, from what `combobox/sheet` decided as the list opened,
+       so the combobox that documents both states is the one that records
+       them. */
+    this.toggleState('sheet', this.sheeted)
+    this.toggleState('dragging', this.sheeter?.dragging ?? false)
+    if (this.presentation !== 'popover' && !this.sheeter) {
+      auditEntry(
+        this,
+        'presentation',
+        'combobox/sheet',
+        'its list opens as a popover',
+        () => this.presentation !== 'popover' && !this.sheeter,
+      )
+    }
     void (this.listbox?.updateComplete ?? Promise.resolve()).then(() => this.markStatus())
     /* After the render, not during it: the input's value is a binding, so
        selecting a range of it before Lit has written it selects a range of the
@@ -1739,8 +1815,9 @@ export class HelixHeadlessCombobox extends MixinControllerOpen(
         <slot name="end"></slot>
         ${this.renderIndicator()}
       </div>
+      ${this.sheeter?.drawSheet('backdrop') ?? nothing}
       <div part="surface" popover="manual" ?hidden=${!this.open}>
-        ${this.renderListbox()}
+        ${this.sheeter?.drawSheet('grip') ?? nothing}${this.renderListbox()}
         ${this.renderCreate()}
       </div>
       ${this.renderHint()}${this.renderFeedback()}${drawStatus(this.status)}
