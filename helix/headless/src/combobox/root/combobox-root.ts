@@ -215,6 +215,10 @@ const isInsertion = (event: Event): boolean =>
  * @csspart tag-start - The category before the label.
  * @csspart tags - The row of chosen options, when `multiple` is set.
  *
+ * @cssproperty --combobox-drag-progress - How far a drag, and the glide after it, has taken a sheet toward the bottom edge, from `0` to `1` at its own height. Written on the backdrop only while the host has `:state(dragging)`.
+ * @cssproperty --combobox-release-duration - The longest a released sheet takes to go, or to go back to rest. Unset, it lands at once.
+ * @cssproperty --combobox-release-easing - The curve a released sheet goes back to rest along, with the speed it was let go carried in.
+ *
  * @cssstate blank - While nothing is chosen.
  * @cssstate dragging - From the moment a finger starts dragging a sheet until its release has come to rest.
  * @cssstate error - While `error-text` is set.
@@ -223,10 +227,6 @@ const isInsertion = (event: Event): boolean =>
  * @cssstate no-results - What was typed hid every option of a list that has some.
  * @cssstate open - While the list is open.
  * @cssstate sheet - The list opened as a sheet, from the moment it opens until it next opens, so a closing sheet leaves as one.
- *
- * @cssproperty --combobox-drag-progress - How far a drag, and the glide after it, has taken a sheet toward the bottom edge, from `0` to `1` at its own height. Written on the backdrop only while the host has `:state(dragging)`.
- * @cssproperty --combobox-release-duration - The longest a released sheet takes to go, or to go back to rest. Unset, it lands at once.
- * @cssproperty --combobox-release-easing - The curve a released sheet goes back to rest along, with the speed it was let go carried in.
  */
 @customElement('helix-headless-combobox')
 export class HelixHeadlessCombobox extends MixinControllerOpen(

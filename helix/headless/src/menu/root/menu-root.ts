@@ -244,7 +244,7 @@ const isSection = (element: Element): element is HelixHeadlessMenuSection =>
  *
  * @cssproperty --floating-anchor-inline-size - The trigger's width, written on the panel while it is open, as in `min-inline-size: var(--floating-anchor-inline-size)`. Read it; a value set here is written over.
  * @cssproperty --floating-available-block-size - The room between the panel and the edge of the screen it opens toward, written on the panel while it is open. Read it; a value set here is written over.
- * @cssproperty --menu-drag-progress - How far a drag, and the glide after it, has taken a sheet toward the bottom edge, from `0` to `1` at its own height. Written on the scrim only while the host has `:state(dragging)`.
+ * @cssproperty --menu-drag-progress - How far a drag, and the glide after it, has taken a sheet toward the bottom edge, from `0` to `1` at its own height. Written on the backdrop only while the host has `:state(dragging)`.
  * @cssproperty --menu-release-duration - The longest a released sheet takes to go, or to go back to rest. Unset, it lands at once.
  * @cssproperty --menu-release-easing - The curve a released sheet goes back to rest along, with the speed it was let go carried in.
  *
