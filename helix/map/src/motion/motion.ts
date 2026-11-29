@@ -33,22 +33,23 @@ const JOURNEY = 2
 const SHIPPED = {
   journey: { curve: 'cubic-bezier(0.2, 0, 0, 1)', duration: 320 * JOURNEY },
   step: { curve: 'cubic-bezier(0.2, 0, 0, 1)', duration: 200 },
-  travel: { curve: 'cubic-bezier(0.3, 0, 0, 1.2)', duration: 320 },
+  travel: { curve: 'cubic-bezier(0.2, 0, 0, 1)', duration: 320 },
 } as const
 
 /**
  * A step a press takes, a travel to a place, and a journey across the map.
  *
- * **A journey takes the standard curve.** The emphasized curve passes its end
+ * **Every pace takes the standard curve.** The emphasized curve passes its end
  * and comes back, which on a panel reads as arrival and on a camera reads as
  * the map bouncing past where it was going. The standard curve starts from
- * rest and settles without passing its end, so a long tilt or a far fit does
- * not lurch at the start or the finish.
+ * rest and settles without passing its end, so a pan to a marker, a long
+ * tilt, or a far fit does not lurch at the start or the finish. The paces
+ * differ in duration only.
  */
 const TOKENS = {
   journey: { curve: '--helix-easing-standard', duration: '--helix-duration-journey' },
   step: { curve: '--helix-easing-standard', duration: '--helix-duration-normal' },
-  travel: { curve: '--helix-easing-emphasized', duration: '--helix-duration-slow' },
+  travel: { curve: '--helix-easing-standard', duration: '--helix-duration-slow' },
 } as const
 
 /** One CSS time in milliseconds, or `null` where it is not one. */
@@ -256,12 +257,11 @@ const durationOf = (style: CSSStyleDeclaration, pace: MapPace): number => {
  * The motion a move should have, read off the page where the map is at the
  * moment it moves, so a theme that changes changes the next pan with it.
  *
- * **The motion comes from the page's tokens.** A step is the
- * standard duration and curve, and a travel the slow duration and the
- * emphasized curve, the same pair a panel sliding open takes. A journey is the
- * journey duration, twice the slow one, along the standard curve. A duration
- * of zero is a jump, which is how the `instant` character reads; a page with
- * no Helix tokens gets the shipped values, so it still moves.
+ * **The motion comes from the page's tokens.** Every pace takes the standard
+ * curve. A step is the normal duration, a travel the slow duration, and a
+ * journey the journey duration, twice the slow one. A duration of zero is a
+ * jump, which is how the `instant` character reads; a page with no Helix
+ * tokens gets the shipped values, so it still moves.
  *
  * **Every journey takes the same duration.** A duration scaled to the
  * distance needs the camera the move ends at, which only the renderer works
