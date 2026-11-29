@@ -91,7 +91,9 @@ import '../../menu/index.js'
  * @csspart menu - The menu the fields are offered in.
  * @csspart menu-back - The button that goes back from a field's page.
  * @csspart menu-back-mark - The icon on the back button.
+ * @csspart menu-backdrop - The box that covers the page behind the menu when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart menu-empty - Shown when there are no fields to offer.
+ * @csspart menu-grip - The bar at the top of the menu when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart menu-header - The bar above a field's page, with the back button and the field's name.
  * @csspart menu-highlight - Forwarded from the menu: the wash on the row with focus, which glides from row to row.
  * @csspart menu-live - The inner menu's `live` part: the region that screen readers announce the empty and loading messages from.
@@ -346,7 +348,7 @@ export class HelixHeadlessFilterMenu extends HelixElement {
     const item = this.tag('menu-item')
     return html`<${menu}
       part="menu"
-      exportparts="back: menu-back, back-mark: menu-back-mark, empty: menu-empty, header: menu-header, highlight: menu-highlight,
+      exportparts="back: menu-back, back-mark: menu-back-mark, backdrop: menu-backdrop, empty: menu-empty, grip: menu-grip, header: menu-header, highlight: menu-highlight,
         live: menu-live, loading: menu-loading, search-field: menu-search-field, surface: menu-surface, title: menu-title"
       label=${this.label || this.fallbackLabel}
       @helix-before-select=${this.handleSelect}

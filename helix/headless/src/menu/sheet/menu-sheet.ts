@@ -1,5 +1,12 @@
-import { SheetController } from '@fusion.dev/helix-core'
-import { type CSSResult, html, nothing, type ReactiveController, type TemplateResult } from 'lit'
+import { DRAGS_RULE, SheetController } from '@fusion.dev/helix-core'
+import {
+  type CSSResult,
+  html,
+  nothing,
+  type ReactiveController,
+  type TemplateResult,
+  unsafeCSS,
+} from 'lit'
 import { startsSwipe } from '../../drawer/swipe-start.js'
 import type { HelixHeadlessMenu } from '../root/menu-root.js'
 
@@ -9,8 +16,31 @@ import type { HelixHeadlessMenu } from '../root/menu-root.js'
 interface Inside {
   sheeter: MenuSheetController | undefined
   partNamed<T extends Element = HTMLElement>(name: string): T | null
-  toggleState(name: string, on: boolean): void
 }
+
+/**
+ * The backdrop, drawn before the surface while the menu can open as a sheet.
+ * A `popover="manual"` box, which the browser keeps hidden until it is shown,
+ * so the server's markup needs no `hidden` on it. The menu calls it through
+ * its sheet, so the parts this module writes are the menu's.
+ *
+ * **An id as well as a part**, which is what the styled sheet selects on: a
+ * sheet the menu adopts has no component of its own, so a part named there is
+ * one nothing can check the menu renders, as the filter's sheet says.
+ */
+export const drawBackdrop = (presentation: string): TemplateResult | typeof nothing =>
+  presentation === 'popover'
+    ? nothing
+    : html`<div part="backdrop" id="backdrop" popover="manual" aria-hidden="true"></div>`
+
+/**
+ * The grip at the top of an open sheet, which a finger drags down. Hidden
+ * from a screen reader, which closes the menu with its own gestures.
+ */
+export const drawGrip = (presentation: string, shown: boolean): TemplateResult | typeof nothing =>
+  presentation === 'popover'
+    ? nothing
+    : html`<div part="grip" id="grip" aria-hidden="true" ?hidden=${!shown}></div>`
 
 /**
  * Opens a menu whose `presentation` asks for it as a sheet from the bottom of
@@ -54,8 +84,8 @@ export class MenuSheetController implements ReactiveController {
         host.hide()
         return !host.open
       },
-      mark: (on) => this.inside.toggleState('sheet', on),
-      markDragging: (on) => this.inside.toggleState('dragging', on),
+      /* The menu records `dragging` from `dragging` below, as it updates. */
+      markDragging: () => host.requestUpdate(),
       moved: (progress) => {
         this.inside
           .partNamed('backdrop')
@@ -70,7 +100,7 @@ export class MenuSheetController implements ReactiveController {
       /* From the grip always, and from the rows while they do not scroll,
          so a long sheet's rows still scroll under a finger. */
       start: (target, event) =>
-        target.closest('[part~="grip"]') !== null ||
+        target.closest('#grip') !== null ||
         startsSwipe(target, event.pointerType, 'y', this.inside.partNamed('surface')),
       surface: () => this.inside.partNamed('surface'),
       timing: () => {
@@ -89,33 +119,37 @@ export class MenuSheetController implements ReactiveController {
     return this.controller.active
   }
 
+  /** Whether a drag or its release is under way. */
+  get dragging(): boolean {
+    return this.controller.dragging
+  }
+
   hostUpdated(): void {
-    adopt(this.host, this.sheet, this.host.presentation !== 'popover')
+    const on = this.host.presentation !== 'popover'
+    adopt(this.host, DRAGS, on)
+    adopt(this.host, this.sheet, on)
   }
 
-  /**
-   * The scrim, drawn before the surface while the menu can open as a sheet.
-   * A `popover="manual"` box, which the browser keeps hidden until it is
-   * shown, so the server's markup needs no `hidden` on it.
-   */
-  drawScrim(): TemplateResult | typeof nothing {
-    return this.host.presentation === 'popover'
-      ? nothing
-      : html`<div part="backdrop" popover="manual" aria-hidden="true"></div>`
+  /** The backdrop, for the menu's render. See `drawBackdrop`. */
+  drawBackdrop(): TemplateResult | typeof nothing {
+    return drawBackdrop(this.host.presentation)
   }
 
-  /**
-   * The grip at the top of an open sheet, which a finger drags down. Hidden
-   * from a screen reader, which closes the menu with its own gestures.
-   */
+  /** The grip, for the menu's render. See `drawGrip`. */
   drawGrip(): TemplateResult | typeof nothing {
-    return this.host.presentation === 'popover'
-      ? nothing
-      : html`<div part="grip" aria-hidden="true" ?hidden=${!this.active}></div>`
+    return drawGrip(this.host.presentation, this.active)
   }
 }
 
-/** Gives the menu the styled tier's sheet while it can open as a sheet, and takes it back after. */
+/**
+ * The rule that turns the surface's `data-drags` into a `touch-action`, which
+ * an element otherwise takes by naming `DRAGS_RULE` in its `markRules`. The
+ * menu does not start the drag, this entry does, so the entry adopts the rule
+ * beside the menu's own while the menu can open as a sheet.
+ */
+const DRAGS = unsafeCSS(DRAGS_RULE)
+
+/** Gives the menu a sheet while it can open as a sheet, and takes it back after. */
 const adopt = (element: Element, given: CSSResult | undefined, on: boolean): void => {
   const root = element.shadowRoot
   const sheet = given?.styleSheet

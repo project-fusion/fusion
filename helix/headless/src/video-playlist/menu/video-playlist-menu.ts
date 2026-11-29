@@ -48,7 +48,9 @@ import '../../menu/index.js'
  * @csspart menu - The menu that holds the entries.
  * @csspart menu-back - The button that goes back from a submenu.
  * @csspart menu-back-mark - The icon on a submenu's back button.
+ * @csspart menu-backdrop - The box that covers the page behind the menu when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart menu-empty - Shown when there are no items to show.
+ * @csspart menu-grip - The bar at the top of the menu when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart menu-header - The bar above a submenu, holding the back button and the submenu's name.
  * @csspart menu-highlight - Forwarded from the menu: the wash on the row with focus, which glides from row to row.
  * @csspart menu-live - The inner menu's `live` part, the region screen readers announce its empty and loading messages from.
@@ -246,7 +248,7 @@ export class HelixHeadlessVideoPlaylistMenu extends HelixElement {
   /** The menu itself, behind a method so a styled tier can render another one. */
   protected renderMenu(): TemplateResult {
     return html`<${this.tag('menu')} part="menu"
-    exportparts="back: menu-back, back-mark: menu-back-mark, empty: menu-empty, header: menu-header, highlight: menu-highlight,
+    exportparts="back: menu-back, back-mark: menu-back-mark, backdrop: menu-backdrop, empty: menu-empty, grip: menu-grip, header: menu-header, highlight: menu-highlight,
       live: menu-live, loading: menu-loading, search-field: menu-search-field, surface: menu-surface, title: menu-title" label=${this.label || this.fallbackLabel} placement=${this.placement}
       @toggle=${this.heardToggle}>
       <slot name="trigger" slot="trigger">

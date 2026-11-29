@@ -30,8 +30,7 @@ import { styles } from './menu-root.css.js'
  * @anatomy item
  * @practice Put each row directly in the menu, in a `Menu.Section`, or in another row's `submenu` slot. - The menu reads rows in those places only.
  * @practice {sections} Group rows under a heading with `Menu.Section`, and divide runs of rows with Divider. - A section is a group named by its heading, and a divider is a separator a screen reader announces.
- * @practice Import `@fusion.dev/helix/menu/filter` beside Menu to set `filterable`. - The filter field is a separate import, so a menu that never filters carries none of its code.
- * @practice {sheet} Import `@fusion.dev/helix/menu/sheet` beside Menu to set `presentation`. - The sheet is a separate import, so a menu that always opens as a popover carries none of its code.
+ * @practice {sheet} Import `@fusion.dev/helix/menu/filter` beside Menu to set `filterable`, and `@fusion.dev/helix/menu/sheet` to set `presentation`. - Each is a separate import, so a menu that never filters or never opens as a sheet carries none of that code.
  * @documentation https://fusion.dev/design/components/menu
  *
  * @cssproperty --menu-backdrop - Filter applied behind a `frosted` or `glass` panel.

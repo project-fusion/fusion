@@ -164,7 +164,9 @@ const warned = new WeakSet<HelixHeadlessNavigation>()
  * @csspart overflow - The menu of the destinations that do not fit on the row.
  * @csspart overflow-back - The control that returns from a submenu.
  * @csspart overflow-back-mark - The glyph on the back control of a submenu.
+ * @csspart overflow-backdrop - The box that covers the page behind the menu when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart overflow-empty - The text shown when the menu has no items.
+ * @csspart overflow-grip - The bar at the top of the menu when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart overflow-header - The bar above a submenu, holding the way back and its name.
  * @csspart overflow-highlight - Forwarded from the menu: the wash on the row with focus, which glides from row to row.
  * @csspart overflow-live - The overflow menu's live region, which repeats the empty and loading text for screen readers.
@@ -661,7 +663,7 @@ export class HelixHeadlessNavigation extends HelixElement {
     const rows = step > 0 ? this.foldable.filter((one) => folded.has(one)) : []
     return html`<${menu}
       part="overflow"
-      exportparts="back: overflow-back, back-mark: overflow-back-mark, empty: overflow-empty,
+      exportparts="back: overflow-back, back-mark: overflow-back-mark, backdrop: overflow-backdrop, empty: overflow-empty, grip: overflow-grip,
         header: overflow-header, highlight: overflow-highlight, live: overflow-live, loading: overflow-loading,
         search-field: overflow-search-field, surface: overflow-surface,
         title: overflow-title"
