@@ -26,6 +26,15 @@ export const SHEET_QUERY = '(max-width: 639.98px) and (pointer: coarse)'
 /** What a `SheetController` reads of its host, and what it tells it. */
 export interface SheetOptions {
   /**
+   * The field the sheet stays below, for a host whose focus stays in a field
+   * of its own while the sheet is open, such as Combobox's: the sheet is no
+   * taller than the room between the field and the on-screen keyboard, and
+   * the backdrop starts under the field, so the words being typed are not
+   * dimmed.
+   */
+  anchor?: () => Element | null | undefined
+
+  /**
    * The host's own close, called when a drag dismisses the sheet or the
    * backdrop is pressed, which returns whether it closed. A host whose page
    * refused it, by canceling its before-close event, answers false and the
@@ -98,10 +107,28 @@ const DRAGS = unsafeCSS(DRAGS_RULE)
  * closing slides down as a sheet. The drag is `DragDismissController`'s, as on
  * Drawer and Toast, toward the bottom edge.
  *
+ * **Lifted above the on-screen keyboard.** While the sheet is open, the
+ * controller follows the window's visual viewport, which shrinks under a
+ * keyboard where the page does not, and writes on the surface and the
+ * backdrop:
+ *
+ * - `--sheet-keyboard-inset`, how far the keyboard covers the bottom of the
+ *   window, which the stylesheet lifts the sheet by
+ * - `--sheet-available-block-size`, the room left for the sheet: the visible
+ *   window, or the part of it under `anchor`
+ * - `--sheet-anchor-block-end`, on the backdrop, the bottom of `anchor`, where
+ *   the backdrop starts
+ *
+ * All three are taken off as the sheet closes.
+ *
  * **A sheet whose rows scroll keeps the browser's vertical pan**, so its rows
  * scroll under a finger. `data-drags` comes off the surface while it scrolls,
  * watched as its size changes, and the drag starts on the grip instead, as
  * Drawer gives a scrolling body's drag to its header.
+ *
+ * @cssproperty --sheet-anchor-block-end - The bottom of the field, written on the backdrop while the element is open as a sheet with a field it stays below, where the backdrop starts. Read it; a value set here is written over.
+ * @cssproperty --sheet-available-block-size - The room left for the sheet, written on the panel while it is open as a sheet: the visible window, or the part of it under the field. Read it; a value set here is written over.
+ * @cssproperty --sheet-keyboard-inset - How far the on-screen keyboard covers the bottom of the window, written on the panel and the backdrop while it is open as a sheet, which lifts the sheet above the keyboard. Read it; a value set here is written over.
  */
 export class SheetController implements ReactiveController {
   private readonly host: ReactiveControllerHost & HTMLElement
@@ -124,6 +151,9 @@ export class SheetController implements ReactiveController {
 
   /** Watches the open sheet's size, which decides whether its rows scroll. */
   private sizes: ResizeObserver | undefined
+
+  /** The visual viewport the open sheet follows, while it does. */
+  private viewport: VisualViewport | undefined
 
   constructor(
     host: ReactiveControllerHost & HTMLElement,
@@ -212,6 +242,7 @@ export class SheetController implements ReactiveController {
     }
     this.showBackdrop()
     this.watchSize(up)
+    this.followViewport(up)
     if (up) {
       lockScroll(this.host)
     } else {
@@ -222,10 +253,66 @@ export class SheetController implements ReactiveController {
   hostDisconnected(): void {
     this.opened = false
     this.sizes?.disconnect()
+    this.followViewport(false)
     if (this.shownBackdrop) {
       this.dropBackdrop(this.shownBackdrop)
     }
     unlockScroll(this.host)
+  }
+
+  /** Follows the visual viewport while the sheet is open, and takes the lift off after. */
+  private followViewport(up: boolean): void {
+    const view = typeof window === 'undefined' ? undefined : (window.visualViewport ?? undefined)
+    if (!(up && view)) {
+      this.viewport?.removeEventListener('resize', this.lift)
+      this.viewport?.removeEventListener('scroll', this.lift)
+      this.viewport = undefined
+      for (const [element, name] of [
+        [this.options.surface(), '--sheet-keyboard-inset'],
+        [this.options.surface(), '--sheet-available-block-size'],
+        [this.backdrop, '--sheet-keyboard-inset'],
+        [this.backdrop, '--sheet-anchor-block-end'],
+      ] as const) {
+        element?.style.removeProperty(name)
+      }
+      return
+    }
+    if (this.viewport !== view) {
+      view.addEventListener('resize', this.lift)
+      view.addEventListener('scroll', this.lift)
+      this.viewport = view
+    }
+    this.lift()
+  }
+
+  /**
+   * Writes how far the on-screen keyboard covers the window, the room left
+   * for the sheet, and where the backdrop starts. The visual viewport's
+   * bottom, in the page's own coordinates, is the keyboard's top.
+   */
+  private readonly lift = (): void => {
+    const view = this.viewport
+    const surface = this.options.surface()
+    if (!(view && surface)) {
+      return
+    }
+    const bottom = view.offsetTop + view.height
+    const inset = Math.max(0, Math.round(window.innerHeight - bottom))
+    const anchor = this.options.anchor?.()?.getBoundingClientRect().bottom
+    const top = anchor ?? view.offsetTop
+    const room = Math.max(0, Math.round(bottom - top))
+    surface.style.setProperty('--sheet-keyboard-inset', `${inset}px`)
+    surface.style.setProperty('--sheet-available-block-size', `${room}px`)
+    const backdrop = this.backdrop
+    backdrop?.style.setProperty('--sheet-keyboard-inset', `${inset}px`)
+    if (anchor === undefined) {
+      backdrop?.style.removeProperty('--sheet-anchor-block-end')
+    } else {
+      backdrop?.style.setProperty(
+        '--sheet-anchor-block-end',
+        `${Math.max(0, Math.round(anchor))}px`,
+      )
+    }
   }
 
   /** Watches the open sheet's size, and stops when it closes. */

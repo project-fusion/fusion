@@ -43,7 +43,7 @@ interface Setup {
  * host runs its controllers by hand, in the order Lit does: `hostUpdate`
  * before the render, `hostUpdated` after it.
  */
-const setup = (presentation: SheetPresentation, refuse = false): Setup => {
+const setup = (presentation: SheetPresentation, refuse = false, anchor?: () => Element): Setup => {
   const host = document.createElement('div') as unknown as HTMLElement & ReactiveControllerHost
   const root = host.attachShadow({ mode: 'open' })
   const surface = document.createElement('div')
@@ -73,6 +73,7 @@ const setup = (presentation: SheetPresentation, refuse = false): Setup => {
   let open = false
   const closed: number[] = []
   const controller = new SheetController(host, {
+    ...(anchor ? { anchor } : {}),
     close: () => {
       closed.push(1)
       if (refuse) {
@@ -247,5 +248,65 @@ describe('drawing', () => {
     expect(controller.drawSheet('grip')).not.toBe(nothing)
     setOpen(true)
     expect(setup('popover').controller.drawSheet('backdrop')).toBe(nothing)
+  })
+})
+
+describe('the on-screen keyboard', () => {
+  /** A visual viewport `height` tall from the top of the window, as a keyboard leaves it. */
+  const keyboard = (height: number): EventTarget & { height: number; offsetTop: number } => {
+    const view = Object.assign(new EventTarget(), { height, offsetTop: 0 })
+    const was = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: view })
+    restores.push(() => {
+      if (was) {
+        Object.defineProperty(window, 'visualViewport', was)
+      } else {
+        delete (window as { visualViewport?: unknown }).visualViewport
+      }
+    })
+    return view
+  }
+
+  test('lifts the sheet above the keyboard, with the room the window leaves it', () => {
+    keyboard(window.innerHeight - 300)
+    const { scrim, setOpen, surface } = setup('sheet')
+    setOpen(true)
+    expect(surface.style.getPropertyValue('--sheet-keyboard-inset')).toBe('300px')
+    expect(surface.style.getPropertyValue('--sheet-available-block-size')).toBe(
+      `${window.innerHeight - 300}px`,
+    )
+    expect(scrim.style.getPropertyValue('--sheet-anchor-block-end')).toBe('')
+  })
+
+  test('keeps a sheet with a field under the field, and starts the backdrop there', () => {
+    keyboard(window.innerHeight - 300)
+    const field = document.createElement('input')
+    field.getBoundingClientRect = () => ({ bottom: 120 }) as DOMRect
+    const { scrim, setOpen, surface } = setup('sheet', false, () => field)
+    setOpen(true)
+    expect(surface.style.getPropertyValue('--sheet-available-block-size')).toBe(
+      `${window.innerHeight - 300 - 120}px`,
+    )
+    expect(scrim.style.getPropertyValue('--sheet-anchor-block-end')).toBe('120px')
+  })
+
+  test('follows the keyboard as it moves, and takes everything off as the sheet closes', () => {
+    const view = keyboard(window.innerHeight)
+    const { setOpen, surface } = setup('sheet')
+    setOpen(true)
+    expect(surface.style.getPropertyValue('--sheet-keyboard-inset')).toBe('0px')
+    view.height = window.innerHeight - 250
+    view.dispatchEvent(new Event('resize'))
+    expect(surface.style.getPropertyValue('--sheet-keyboard-inset')).toBe('250px')
+    setOpen(false)
+    expect(surface.style.getPropertyValue('--sheet-keyboard-inset')).toBe('')
+    expect(surface.style.getPropertyValue('--sheet-available-block-size')).toBe('')
+  })
+
+  test('writes nothing for a popover', () => {
+    keyboard(window.innerHeight - 300)
+    const { setOpen, surface } = setup('popover')
+    setOpen(true)
+    expect(surface.style.getPropertyValue('--sheet-keyboard-inset')).toBe('')
   })
 })
