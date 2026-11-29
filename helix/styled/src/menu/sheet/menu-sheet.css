@@ -3,6 +3,12 @@
    waits for `:state(sheet)`, so the same menu opening as a popover is drawn by
    its own sheet alone.
 
+   **By id and element, where the menu's own sheet says `backdrop`, `grip`,
+   and `surface`**, as the filter's sheet does: a sheet the menu adopts has no
+   component of its own, so a part named here is one nothing can check the
+   menu renders. The surface is the shadow root's one popover besides the
+   backdrop.
+
    **The menu's own surface, pinned to the bottom edge.** The fill, the edge,
    the shadow, and `material` are the ones `menu-root.css` and
    `shared/floating` already draw from the family's hooks, so
@@ -22,7 +28,7 @@
    the house shape's, on the top only, where the sheet meets the page. The
    window's own safe areas pad the rows away from a home indicator and a
    rounded corner, as Drawer's bottom sheet does. */
-:host(:state(sheet)) [part="surface"] {
+:host(:state(sheet)) [popover]:not(#backdrop) {
   border-block-end-width: 0;
   border-end-end-radius: var(--helix-radii-none);
   border-end-start-radius: var(--helix-radii-none);
@@ -57,7 +63,7 @@
     overlay var(--helix-duration-normal) allow-discrete;
 }
 
-:host(:state(sheet)) [part="surface"]:popover-open {
+:host(:state(sheet)) [popover]:not(#backdrop):popover-open {
   transform: none;
   transition:
     transform var(--helix-duration-normal) var(--helix-easing-decelerate),
@@ -69,7 +75,7 @@
    so the rise starts from here. After the rule above, which it has to follow
    to win the opening frame. */
 @starting-style {
-  :host(:state(sheet)) [part="surface"]:popover-open {
+  :host(:state(sheet)) [popover]:not(#backdrop):popover-open {
     transform: translateY(100%);
   }
 }
@@ -79,7 +85,7 @@
    so the rise is off. Closed by the drag, the surface stays where the glide
    has it, and leaves the top layer once the glide has had its time. As
    specific as the open rule above, which it follows and has to beat. */
-:host(:state(sheet):state(dragging)) [part="surface"] {
+:host(:state(sheet):state(dragging)) [popover]:not(#backdrop) {
   transform: none;
   transition:
     display var(--helix-duration-slow) allow-discrete,
@@ -90,7 +96,7 @@
 /* The grip a finger drags the sheet down by, held at the top as the rows
    scroll under it, on the surface's own fill. It takes every touch, so a drag
    on it moves the sheet where the rows scroll. */
-[part="grip"] {
+#grip {
   align-items: center;
   background-color: var(--_floating-background-color, var(--helix-color-surface-overlay));
   block-size: var(--helix-space-lg);
@@ -104,14 +110,15 @@
 }
 
 /* Restated, because the `display` above outranks the browser's own. */
-[part="grip"][hidden] {
+#grip[hidden] {
   display: none;
 }
 
-/* The grip itself: a short bar, a step of the ink, as wide as a thumb. */
-[part="grip"]::before {
+/* The grip itself: a short bar, a step of the ink, as wide as a thumb, and
+   half as thick as a progress bar's track. */
+#grip::before {
   background-color: color-mix(in oklab, var(--helix-color-foreground) 24%, transparent);
-  block-size: 4px;
+  block-size: calc(var(--helix-size-progress) / 2);
   border-radius: var(--helix-radii-full);
   content: "";
   inline-size: var(--helix-space-2xl);
@@ -121,7 +128,7 @@
    window under the sheet. The browser's own popover box is undone, as
    `shared/floating` undoes it for the surface: a `[popover]` is centered and
    as small as its content until told otherwise. */
-[part="backdrop"] {
+#backdrop {
   background-color: var(--menu-scrim-color, var(--helix-color-overlay));
   block-size: auto;
   border: none;
@@ -138,7 +145,7 @@
     overlay var(--helix-duration-normal) allow-discrete;
 }
 
-[part="backdrop"]:popover-open {
+#backdrop:popover-open {
   opacity: 1;
   transition:
     opacity var(--helix-duration-normal) var(--helix-easing-standard),
@@ -147,7 +154,7 @@
 }
 
 @starting-style {
-  [part="backdrop"]:popover-open {
+  #backdrop:popover-open {
     opacity: 0;
   }
 }
@@ -155,7 +162,7 @@
 /* **The scrim fades with the drag**, from whole at rest to gone at the
    sheet's own height down, and is held in the top layer while the glide
    after a release has its time. */
-:host(:state(dragging)) [part="backdrop"] {
+:host(:state(dragging)) #backdrop {
   opacity: calc(1 - var(--menu-drag-progress, 0));
   transition:
     display var(--helix-duration-slow) allow-discrete,
@@ -168,8 +175,8 @@
    there, so without this the sheet went from nothing to whole in one frame.
    A finger still moves it, through the script's `translate`. */
 @media (prefers-reduced-motion: reduce) {
-  :host(:state(sheet)) [part="surface"],
-  :host(:state(sheet)) [part="surface"]:popover-open {
+  :host(:state(sheet)) [popover]:not(#backdrop),
+  :host(:state(sheet)) [popover]:not(#backdrop):popover-open {
     opacity: 1;
     transform: none;
     transition:
@@ -178,12 +185,12 @@
       overlay var(--helix-duration-fade) allow-discrete;
   }
 
-  :host(:state(sheet)) [part="surface"]:not(:popover-open) {
+  :host(:state(sheet)) [popover]:not(#backdrop):not(:popover-open) {
     opacity: 0;
   }
 
-  [part="backdrop"],
-  [part="backdrop"]:popover-open {
+  #backdrop,
+  #backdrop:popover-open {
     transition:
       opacity var(--helix-duration-fade) var(--helix-easing-standard),
       display var(--helix-duration-fade) allow-discrete,
@@ -191,7 +198,7 @@
   }
 
   @starting-style {
-    :host(:state(sheet)) [part="surface"]:popover-open {
+    :host(:state(sheet)) [popover]:not(#backdrop):popover-open {
       opacity: 0;
       transform: none;
     }
@@ -203,8 +210,8 @@
    against the nearest ancestor with a filter or a transform. There it closes
    at once instead, and still rises in, as `shared/floating` does. */
 @supports not (overlay: auto) {
-  :host(:state(sheet)) [part="surface"],
-  [part="backdrop"] {
+  :host(:state(sheet)) [popover]:not(#backdrop),
+  #backdrop {
     transition-behavior: normal;
   }
 }

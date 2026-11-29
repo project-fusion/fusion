@@ -90,7 +90,9 @@ export interface SheetOptions {
  * **Decided as it opens, and kept until it next opens**, so a sheet that is
  * closing slides down as a sheet. The drag is `DragDismissController`'s, as on
  * Drawer and Toast, toward the bottom edge, and it carries `data-drags` on the
- * surface, so the host names `DRAGS_RULE` in its `markRules`.
+ * surface, so the host names `DRAGS_RULE` in its `markRules`, or adopts it
+ * where the controller is added from outside the element, as Menu's
+ * `menu/sheet` entry does.
  *
  * **A sheet whose rows scroll keeps the browser's vertical pan**, so its rows
  * scroll under a finger. `data-drags` comes off the surface while it scrolls,
