@@ -23,6 +23,7 @@ import {
   onUnlessFalse,
   type Placement,
   PopoverController,
+  type SheetController,
   scrollItemIntoView,
   sideOf,
   slottedWords,
@@ -40,7 +41,6 @@ import { LongPress } from '../../speed-dial/long-press.js'
 import type { MenuFilterController } from '../filter/menu-filter.js'
 import type { HelixHeadlessMenuItem } from '../item/menu-item.js'
 import type { HelixHeadlessMenuSection } from '../section/menu-section.js'
-import type { MenuSheetController } from '../sheet/menu-sheet.js'
 
 /** Whether an element is a `Menu.Item`, read by identity across both tiers. */
 const isItem = (element: Element): element is HelixHeadlessMenuItem =>
@@ -539,7 +539,7 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
    * The sheet `menu/sheet` gives this menu, which `presentation` turns on.
    * Declared and never initialized, for the reason `filterer` gives.
    */
-  declare private sheeter: MenuSheetController | undefined
+  declare private sheeter: SheetController | undefined
 
   /** Whether the menu opened as a sheet, which holds until it next opens. */
   private get sheeted(): boolean {
@@ -1858,7 +1858,7 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
             style="position: fixed; left: 0; top: 0; translate: ${point.x}px ${point.y}px"
           ></span>`
         : nothing
-    }${this.sheeter?.drawBackdrop() ?? nothing}
+    }${this.sheeter?.drawSheet('backdrop') ?? nothing}
       <div
         part="surface"
         popover="manual"
@@ -1869,7 +1869,7 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
         data-filtered=${filters?.filtering ? '' : nothing}
         ?hidden=${!this.open}
       >
-        ${this.sheeter?.drawGrip() ?? nothing}<div part="highlight" aria-hidden="true" hidden></div>
+        ${this.sheeter?.drawSheet('grip') ?? nothing}<div part="highlight" aria-hidden="true" hidden></div>
         ${filters ? filters.drawFilter(rows, busy) : rows}
       </div>${this.renderLive(this.hasRows)}`
   }

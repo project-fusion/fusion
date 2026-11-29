@@ -1,0 +1,32 @@
+/* What a select adopts beside `shared/sheet` while its `presentation` is
+   `sheet` or `auto`: the select's own hooks, pointed at the shared sheet's
+   privates. */
+
+/* **A released sheet goes back on the spring**, over at most the slow step, as
+   Drawer's does. Core's `SheetController` reads these from its script, and a
+   page setting either on the element wins over this rule. Reduced motion
+   takes the token to 0.01ms, and a release then lands at once. */
+:host {
+  --select-release-duration: var(--helix-duration-slow);
+  --select-release-easing: var(--helix-easing-spring);
+  --_sheet-scrim: var(--select-scrim-color, var(--helix-color-overlay));
+}
+
+/* **The list grows to most of the window as a sheet.** The list is what
+   scrolls in a select, and as a popover it stops at 14rem under the trigger.
+   As a sheet it rises to four steps short of the top, which leaves the page
+   in sight above it. A page setting `--select-surface-max-block-size` on the
+   element wins over this rule. */
+:host(:state(sheet)) {
+  --select-surface-max-block-size: calc(
+    100dvh -
+    var(--helix-space-2xl) *
+    4 -
+    env(safe-area-inset-top, 0px)
+  );
+}
+
+/* Written on the backdrop by the script while a drag runs. */
+#backdrop {
+  --_sheet-progress: var(--select-drag-progress, 0);
+}

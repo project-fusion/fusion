@@ -176,7 +176,9 @@ export {
   type ReorderWords,
   requestReorder,
 } from './controllers/reorder-controller/reorder-controller.js'
+export { drawSheet } from './controllers/sheet-controller/draw-sheet.js'
 export {
+  presentAsSheet,
   SHEET_QUERY,
   SheetController,
   type SheetOptions,
