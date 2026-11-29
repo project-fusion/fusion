@@ -168,7 +168,7 @@ export interface MapDriver {
 
 /** What a driver drawing layers tells the connector, and asks of it. */
 export interface MapLayerEvents {
-  /** The page's motion for a trip, for a cluster of points a press zooms in to. */
+  /** The page's motion for a journey, for a cluster of points a press zooms in to. */
   motion(): MapMotion | null
   /** A reader pressed a point: which points layer, by its spec's `id`, and which of its points. */
   press(id: string, index: number): void
@@ -680,7 +680,7 @@ export interface MapConnection {
   /**
    * Frames every place the frame holds, its markers and every point of its
    * routes and areas, inset by `padding`, 48 pixels by default, at the page's
-   * pace for a trip, or at once with `animate: false`, which is what framing
+   * pace for a journey, or at once with `animate: false`, which is what framing
    * a map that is still settling its size wants. Nothing where the frame
    * holds no place or the driver cannot frame.
    */
@@ -746,9 +746,11 @@ export const connectMap = (
     const { by, to } = (event as CustomEvent<{ by?: number; to?: number }>).detail
     driver.rotate?.({ by, to }, motionOf(frame, 'step'))
   }
+  /* A tilt to an angle is the 3D button, 50 degrees each way, and takes the
+     pace of a journey. A tilt by an angle is one press of Shift with an arrow. */
   const handleTilt = (event: Event): void => {
     const { by, to } = (event as CustomEvent<{ by?: number; to?: number }>).detail
-    driver.tilt?.({ by, to }, motionOf(frame, 'step'))
+    driver.tilt?.({ by, to }, motionOf(frame, to === undefined ? 'step' : 'journey'))
   }
   frame.addEventListener('helix-map-rotate' satisfies keyof HTMLElementEventMap, handleRotate)
   frame.addEventListener('helix-map-tilt' satisfies keyof HTMLElementEventMap, handleTilt)
@@ -1277,7 +1279,7 @@ export const connectMap = (
   /* **A point pressed is a place pressed**, reported as a marker's press is,
      from the points layer it belongs to, with its id or its name. */
   const drawn = driver.layers?.(readLayers, {
-    motion: () => motionOf(frame, 'travel'),
+    motion: () => motionOf(frame, 'journey'),
     press: (id, index) => {
       const layer = pointLayers.get(id)
       const value = layer ? pointsOf(layer).values[index] : undefined
@@ -1747,7 +1749,7 @@ export const connectMap = (
       place()
       return
     }
-    driver.fit(bounds, 96, motionOf(frame, 'travel'))
+    driver.fit(bounds, 96, motionOf(frame, 'journey'))
   }
   frame.addEventListener('helix-map-cluster' satisfies keyof HTMLElementEventMap, handleCluster)
 
@@ -1892,7 +1894,7 @@ export const connectMap = (
       driver.fit(
         reachOf(places, LEAST_REACH).bounds,
         options.padding ?? 48,
-        options.animate === false ? null : motionOf(frame, 'travel'),
+        options.animate === false ? null : motionOf(frame, 'journey'),
       )
     },
   }
