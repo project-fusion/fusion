@@ -1129,6 +1129,12 @@ export const TOKENS: Token[] = [
   ['duration-fast', 'var(--_helix-ms-120)'],
   ['duration-normal', 'var(--_helix-ms-200)'],
   ['duration-slow', 'var(--_helix-ms-320)'],
+  /* **A large camera move, twice `slow`**: a map tilting into 3D, or framing a
+     place far from the one in view. `slow` covers that distance so fast that
+     the view jumps. Written as a multiple of `slow`, so it follows everything
+     that sets `slow`: a theme's `motion` intent, the `instant` character's 0,
+     and the base layer's 0.01ms under reduced motion. */
+  ['duration-journey', 'calc(var(--helix-duration-slow) * 2)'],
   /* **A spinner's turn, and the same turn under reduced motion.** Off the scale
      above, whose longest rung answers a hand: 0.8s is the rate a ring reads as
      busy at. Button, Icon Button, Loader, and Video each wrote 0.8s and 4s for

@@ -819,7 +819,7 @@ describe('connectMap with routes and areas', () => {
     expect(stopped).toEqual([true])
   })
 
-  test('fitting frames every marker and every point of every route and area, at the pace of a trip', async () => {
+  test('fitting frames every marker and every point of every route and area, at the pace of a journey', async () => {
     const host = await frame(
       `<helix-headless-map-marker label="Depot" lat="-1" lng="10"></helix-headless-map-marker>
        <helix-headless-map-route label="R" points="1,2 3,4"></helix-headless-map-route>`,
@@ -829,8 +829,8 @@ describe('connectMap with routes and areas', () => {
     connection.fit()
     connection.fit({ padding: 12 })
     expect(fitted).toEqual([
-      '{"northEast":{"lat":3,"lng":10},"southWest":{"lat":-1,"lng":2}} 48 320ms',
-      '{"northEast":{"lat":3,"lng":10},"southWest":{"lat":-1,"lng":2}} 12 320ms',
+      '{"northEast":{"lat":3,"lng":10},"southWest":{"lat":-1,"lng":2}} 48 640ms',
+      '{"northEast":{"lat":3,"lng":10},"southWest":{"lat":-1,"lng":2}} 12 640ms',
     ])
   })
 })
@@ -1486,7 +1486,7 @@ describe('connectMap with rotate and tilt', () => {
       panBy: () => {},
       pitch: () => pitch,
       rotate: (turn) => asked.push(`rotate ${JSON.stringify(turn)}`),
-      tilt: (tilt) => asked.push(`tilt ${JSON.stringify(tilt)}`),
+      tilt: (tilt, motion) => asked.push(`tilt ${JSON.stringify(tilt)} ${motion?.duration}ms`),
       zoomBy: () => {},
     })
     expect(host.bearing).toBe(30)
@@ -1494,11 +1494,12 @@ describe('connectMap with rotate and tilt', () => {
     host.faceNorth()
     host.tilt(-10)
     host.tiltTo(0)
+    // A press of Shift with an arrow is a step, and the 3D button's tilt is a journey.
     expect(asked).toEqual([
       'rotate {"by":15}',
       'rotate {"to":0}',
-      'tilt {"by":-10}',
-      'tilt {"to":0}',
+      'tilt {"by":-10} 200ms',
+      'tilt {"to":0} 640ms',
     ])
     bearing = 45.04
     pitch = 49.96
