@@ -1,6 +1,9 @@
-import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import type { CSSResult, ReactiveController, ReactiveControllerHost, ReactiveElement } from 'lit'
+import { unsafeCSS } from 'lit'
+import { DRAGS_RULE } from '../../helix-element/mark-rules.js'
 import { lockScroll, unlockScroll } from '../../utils/scroll-lock/scroll-lock.js'
 import { DragDismissController } from '../drag-dismiss-controller/drag-dismiss-controller.js'
+import { drawSheet } from './draw-sheet.js'
 
 /**
  * How a floating surface opens: `popover` against its anchor, `sheet` from the
@@ -23,26 +26,20 @@ export const SHEET_QUERY = '(max-width: 639.98px) and (pointer: coarse)'
 /** What a `SheetController` reads of its host, and what it tells it. */
 export interface SheetOptions {
   /**
-   * The host's own close, called when a drag dismisses the sheet or the scrim
-   * is pressed, which returns whether it closed. A host whose page refused it,
-   * by canceling its before-close event, answers false and the sheet goes back
-   * to rest.
+   * The host's own close, called when a drag dismisses the sheet or the
+   * backdrop is pressed, which returns whether it closed. A host whose page
+   * refused it, by canceling its before-close event, answers false and the
+   * sheet goes back to rest.
    */
-  dismiss: () => boolean
-
-  /** Records on the host whether it opened as a sheet, decided each time it opens. */
-  mark?: (sheet: boolean) => void
-
-  /** Records the dragging state on the host, from the drag's start until its release lands. */
-  markDragging?: (dragging: boolean) => void
+  close: () => boolean
 
   /**
-   * Called each time a drag or its release moves the sheet, with how far it is
-   * toward the bottom edge, from `0` at rest to `1` its own height down, for a
-   * scrim that fades as the sheet goes. Called with `undefined` once the
-   * release has landed, so the host can take the value off.
+   * Writes how far a drag, and the glide after it, has taken the sheet toward
+   * the bottom edge, from `0` to `1` at its own height, on the backdrop as the
+   * family's hook, such as `--menu-drag-progress`. Given an empty string once
+   * the release has landed, which takes the hook off.
    */
-  moved?: (progress: number | undefined) => void
+  moved: (backdrop: HTMLElement, progress: string) => void
 
   /** Whether the host is open. */
   open: () => boolean
@@ -51,54 +48,60 @@ export interface SheetOptions {
   presentation: () => SheetPresentation
 
   /**
-   * The box that covers the page behind the sheet: a `popover="manual"`
-   * element the host draws. The controller shows it in the top layer under the
-   * surface while the sheet is open, and a press on it calls `dismiss`.
+   * Whether a press, on the element it landed on, may start a drag. A press on
+   * the grip always may.
    */
-  scrim: () => HTMLElement | null | undefined
-
-  /** Whether a press, on the element it landed on, may start a drag. */
   start?: (target: Element, event: PointerEvent) => boolean
 
   /** The surface that opens as a sheet, which a drag moves. */
   surface: () => HTMLElement | null | undefined
 
   /**
-   * How long a released sheet takes and the curve it settles back on, as the
-   * host's family hooks hold them. See `DragDismissController`.
+   * How long a released sheet takes and the curve it settles back on, read
+   * off the host from the family's hooks, such as `--menu-release-duration`
+   * and `--menu-release-easing`. See `DragDismissController`.
    */
   timing: () => { duration: string; easing: string }
 }
 
+/** The rule that turns `data-drags` into a `touch-action`, adopted beside a host's own. */
+const DRAGS = unsafeCSS(DRAGS_RULE)
+
 /**
  * Opens a floating surface as a sheet from the bottom of the window: decides
- * each time the host opens whether it is one, shows a scrim under it, holds
+ * each time the host opens whether it is one, shows a backdrop under it, holds
  * the page still behind it, and lets a touch or a pen drag it down to close.
  *
  * **What it leaves to the host is everything a popover already does.** The
  * surface stays the host's, with its role and its keys, and stays in the top
- * layer through the host's `PopoverController`. The host tells that controller
- * not to place the surface while `active` is true (`place: () => !sheet.active`),
- * and its stylesheet pins the surface to the bottom edge.
+ * layer through the host's `PopoverController`. The host does four things:
  *
- * **The scrim is shown before the render that opens the host**, from
- * `hostUpdate`, and the host's `PopoverController` shows the surface after
- * it, from `hostUpdated`. The top layer stacks in the order things enter it,
- * so the surface opens above the scrim whichever controller was added first.
- * A scrim the host had not drawn yet is shown after the render instead.
+ * - tells that controller not to place the surface while `active` is true
+ *   (`place: () => !sheet.active`)
+ * - draws `drawSheet('backdrop')` before its surface and `drawSheet('grip')`
+ *   first inside it
+ * - records `:state(sheet)` from `active` and `:state(dragging)` from
+ *   `dragging` as it updates, and documents both
+ * - documents the `backdrop` and `grip` parts and its family's hooks
+ *
+ * The stylesheets in `styles` pin the surface to the bottom edge. They are
+ * adopted, with `DRAGS_RULE`, while the host's `presentation` is not `popover`,
+ * so a host that always opens as a popover carries none of them.
+ *
+ * **The backdrop is shown before the render that opens the host**, from
+ * `hostUpdate`, and the host's `PopoverController` shows the surface after it,
+ * from `hostUpdated`. The top layer stacks in the order things enter it, so
+ * the surface opens above the backdrop whichever controller was added first. A
+ * backdrop the host had not drawn yet is shown after the render instead.
  *
  * **Decided as it opens, and kept until it next opens**, so a sheet that is
  * closing slides down as a sheet. The drag is `DragDismissController`'s, as on
- * Drawer and Toast, toward the bottom edge, and it carries `data-drags` on the
- * surface, so the host names `DRAGS_RULE` in its `markRules`, or adopts it
- * where the controller is added from outside the element, as Menu's
- * `menu/sheet` entry does.
+ * Drawer and Toast, toward the bottom edge.
  *
  * **A sheet whose rows scroll keeps the browser's vertical pan**, so its rows
  * scroll under a finger. `data-drags` comes off the surface while it scrolls,
- * watched as its size changes, and the host's `start` and its stylesheet give
- * the drag to a handle instead, as Drawer gives a scrolling body's drag to its
- * header.
+ * watched as its size changes, and the drag starts on the grip instead, as
+ * Drawer gives a scrolling body's drag to its header.
  */
 export class SheetController implements ReactiveController {
   private readonly host: ReactiveControllerHost & HTMLElement
@@ -107,31 +110,50 @@ export class SheetController implements ReactiveController {
 
   private readonly drags: DragDismissController
 
+  /** The stylesheets the host adopts while it can open as a sheet. */
+  styles: readonly CSSResult[]
+
   /** Whether the host was open at its last update, so an opening is seen once. */
   private opened = false
 
   /** Whether the host opened as a sheet. */
   private sheet = false
 
-  /** The scrim this controller showed, while it is showing. */
-  private shownScrim: HTMLElement | undefined
+  /** The backdrop this controller showed, while it is showing. */
+  private shownBackdrop: HTMLElement | undefined
 
   /** Watches the open sheet's size, which decides whether its rows scroll. */
   private sizes: ResizeObserver | undefined
 
-  constructor(host: ReactiveControllerHost & HTMLElement, options: SheetOptions) {
+  constructor(
+    host: ReactiveControllerHost & HTMLElement,
+    options: SheetOptions,
+    styles: readonly CSSResult[] = [],
+  ) {
     this.host = host
     this.options = options
+    this.styles = styles
+    const { moved, start } = options
     this.drags = new DragDismissController(host, {
-      dismiss: options.dismiss,
+      dismiss: options.close,
       edge: () => (this.sheet && options.open() ? 'bottom' : undefined),
-      landed: () => options.moved?.(undefined),
-      ...(options.markDragging ? { mark: options.markDragging } : {}),
-      moved: (travel, size) =>
-        options.moved?.(
-          size > 0 ? Math.round(Math.min(1, Math.max(0, travel / size)) * 1000) / 1000 : 0,
-        ),
-      ...(options.start ? { start: options.start } : {}),
+      landed: () => {
+        const backdrop = this.backdrop
+        if (backdrop) {
+          moved(backdrop, '')
+        }
+      },
+      /* The host records `dragging` from `dragging` as it updates. */
+      mark: () => host.requestUpdate(),
+      moved: (travel, size) => {
+        const backdrop = this.backdrop
+        const progress = size > 0 ? Math.min(1, Math.max(0, travel / size)) : 0
+        if (backdrop) {
+          moved(backdrop, String(Math.round(progress * 1000) / 1000))
+        }
+      },
+      start: (target, event) =>
+        target.closest('#grip') !== null || (start ? start(target, event) : true),
       surface: options.surface,
       timing: options.timing,
     })
@@ -148,33 +170,58 @@ export class SheetController implements ReactiveController {
     return this.drags.dragging
   }
 
+  /** The backdrop or the grip, for the host's render. See `drawSheet`. */
+  drawSheet(part: 'backdrop' | 'grip'): ReturnType<typeof drawSheet> {
+    return drawSheet(part, this.options.presentation(), this.sheet)
+  }
+
+  /** The backdrop the host drew. */
+  private get backdrop(): HTMLElement | null | undefined {
+    return this.host.shadowRoot?.querySelector<HTMLElement>('#backdrop')
+  }
+
   /**
    * Decides, before the render that opens the host, whether it opens as a
-   * sheet, and shows the scrim it already drew.
+   * sheet, and shows the backdrop it already drew.
    */
   hostUpdate(): void {
     const open = this.options.open()
     if (open && !this.opened) {
       this.sheet = opensAsSheet(this.options.presentation())
-      this.options.mark?.(this.sheet)
     }
     this.opened = open
-    this.showScrim()
+    this.showBackdrop()
   }
 
-  /** Shows the scrim and holds the page while the sheet is open, and lets go after. */
+  /**
+   * Shows the backdrop and holds the page while the sheet is open, lets go
+   * after, and adopts the stylesheets while the host can open as a sheet.
+   */
   hostUpdated(): void {
-    const up = this.sheet && this.options.open()
-    if (this.shownScrim && (!up || this.shownScrim !== this.options.scrim())) {
-      this.dropScrim(this.shownScrim)
+    const can = this.options.presentation() !== 'popover'
+    for (const sheet of [DRAGS, ...this.styles]) {
+      adopt(this.host, sheet, can)
     }
-    this.showScrim()
+    const up = this.sheet && this.options.open()
+    if (this.shownBackdrop && (!up || this.shownBackdrop !== this.backdrop)) {
+      this.dropBackdrop(this.shownBackdrop)
+    }
+    this.showBackdrop()
     this.watchSize(up)
     if (up) {
       lockScroll(this.host)
     } else {
       unlockScroll(this.host)
     }
+  }
+
+  hostDisconnected(): void {
+    this.opened = false
+    this.sizes?.disconnect()
+    if (this.shownBackdrop) {
+      this.dropBackdrop(this.shownBackdrop)
+    }
+    unlockScroll(this.host)
   }
 
   /** Watches the open sheet's size, and stops when it closes. */
@@ -207,51 +254,42 @@ export class SheetController implements ReactiveController {
     }
   }
 
-  hostDisconnected(): void {
-    this.opened = false
-    this.sizes?.disconnect()
-    if (this.shownScrim) {
-      this.dropScrim(this.shownScrim)
-    }
-    unlockScroll(this.host)
-  }
-
-  /** Shows the scrim while the sheet is open, where the host has drawn it. */
-  private showScrim(): void {
-    const scrim = this.options.scrim()
-    if (!(this.sheet && this.options.open()) || !scrim?.isConnected || this.shownScrim) {
+  /** Shows the backdrop while the sheet is open, where the host has drawn it. */
+  private showBackdrop(): void {
+    const backdrop = this.backdrop
+    if (!(this.sheet && this.options.open()) || !backdrop?.isConnected || this.shownBackdrop) {
       return
     }
-    scrim.addEventListener('click', this.handleScrimClick)
-    scrim.addEventListener('mousedown', this.handleScrimMouseDown)
-    scrim.showPopover?.()
-    this.shownScrim = scrim
+    backdrop.addEventListener('click', this.handleBackdropClick)
+    backdrop.addEventListener('mousedown', this.handleBackdropMouseDown)
+    backdrop.showPopover?.()
+    this.shownBackdrop = backdrop
   }
 
-  /** Hides the scrim and stops listening on it. */
-  private dropScrim(scrim: HTMLElement): void {
-    scrim.removeEventListener('click', this.handleScrimClick)
-    scrim.removeEventListener('mousedown', this.handleScrimMouseDown)
-    if (scrim.isConnected) {
-      scrim.hidePopover?.()
+  /** Hides the backdrop and stops listening on it. */
+  private dropBackdrop(backdrop: HTMLElement): void {
+    backdrop.removeEventListener('click', this.handleBackdropClick)
+    backdrop.removeEventListener('mousedown', this.handleBackdropMouseDown)
+    if (backdrop.isConnected) {
+      backdrop.hidePopover?.()
     }
-    this.shownScrim = undefined
+    this.shownBackdrop = undefined
   }
 
   /**
-   * A press on the scrim closes the sheet, and goes no further: the scrim is
-   * over the page, so the control under it is not pressed.
+   * A press on the backdrop closes the sheet, and goes no further: the
+   * backdrop is over the page, so the control under it is not pressed.
    */
-  private readonly handleScrimClick = (): void => {
-    this.options.dismiss()
+  private readonly handleBackdropClick = (): void => {
+    this.options.close()
   }
 
   /**
-   * Keeps focus where it is as the scrim is pressed. The scrim takes no focus,
-   * and a press on it would otherwise move focus to the page, so the host
-   * could not tell that focus was still its own to return to its trigger.
+   * Keeps focus where it is as the backdrop is pressed. The backdrop takes no
+   * focus, and a press on it would otherwise move focus to the page, so the
+   * host could not tell that focus was still its own to return to its trigger.
    */
-  private readonly handleScrimMouseDown = (event: MouseEvent): void => {
+  private readonly handleBackdropMouseDown = (event: MouseEvent): void => {
     event.preventDefault()
   }
 }
@@ -264,4 +302,73 @@ const opensAsSheet = (presentation: SheetPresentation): boolean => {
   return (
     presentation === 'auto' && typeof matchMedia === 'function' && matchMedia(SHEET_QUERY).matches
   )
+}
+
+/** Gives the host a stylesheet while `on`, and takes it back after. */
+const adopt = (element: Element, given: CSSResult, on: boolean): void => {
+  const root = element.shadowRoot
+  const sheet = given.styleSheet
+  if (!root || !sheet || root.adoptedStyleSheets.includes(sheet) === on) {
+    return
+  }
+  root.adoptedStyleSheets = on
+    ? [...root.adoptedStyleSheets, sheet]
+    : root.adoptedStyleSheets.filter((one) => one !== sheet)
+}
+
+/** The elements of a class already on the page, in the document and in every open shadow root in it. */
+const onPage = <T extends Element>(
+  of: abstract new (...args: never[]) => T,
+  root: ParentNode = document,
+): T[] =>
+  [...root.querySelectorAll('*')].flatMap((node) => [
+    ...(node instanceof of ? [node] : []),
+    ...(node.shadowRoot ? onPage(of, node.shadowRoot) : []),
+  ])
+
+/** An element a family's sheet entry gives a `SheetController`, which it keeps as `sheeter`. */
+interface Sheeted {
+  sheeter: SheetController | undefined
+}
+
+/**
+ * Gives every element of a class a `SheetController`, which its
+ * `presentation` turns on: what a family's own sheet entry, such as
+ * `menu/sheet`, runs, so a family that always opens as a popover carries none
+ * of it.
+ *
+ * The headless entry calls it with no stylesheets and the styled entry with
+ * its own, and the first to reach an element builds its controller, which the
+ * other hands its stylesheets to. **Elements already on the page are given one
+ * too**, and drawn again, as `filterMenu` does. The element declares
+ * `sheeter` and never initializes it, for the reason `filterMenu` gives.
+ */
+export const presentAsSheet = <T extends ReactiveElement>(
+  element: {
+    addInitializer(initializer: (instance: ReactiveElement) => void): void
+  } & (abstract new (
+    ...args: never[]
+  ) => T),
+  options: (host: T) => SheetOptions,
+  styles: readonly CSSResult[] = [],
+): void => {
+  const attach = (host: T): void => {
+    const held = host as unknown as Sheeted
+    if (held.sheeter) {
+      if (held.sheeter.styles.length === 0) {
+        held.sheeter.styles = styles
+      }
+      return
+    }
+    held.sheeter = new SheetController(host, options(host), styles)
+  }
+  element.addInitializer((instance) => attach(instance as T))
+  /* Asked of the method: under Lit's global DOM shim a server has a
+     `document` with no `querySelectorAll`, and the walk threw at import. */
+  if (typeof globalThis.document?.querySelectorAll === 'function') {
+    for (const host of onPage(element)) {
+      attach(host)
+      host.requestUpdate()
+    }
+  }
 }

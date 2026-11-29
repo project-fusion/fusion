@@ -2,6 +2,7 @@ import {
   AriaForwardController,
   afterLinkFollowed,
   auditChildren,
+  auditEntry,
   chosenValues,
   customElement,
   type DataOption,
@@ -23,6 +24,7 @@ import {
   onApple,
   PopoverController,
   reportValues,
+  type SheetController,
   StatusController,
   sideOf,
   typesCharacter,
@@ -97,6 +99,23 @@ import { over } from '../align.js'
  * In development, a select holding an option nobody registered says so once the
  * page has loaded, with the line to add.
  *
+ * **A sheet on a phone.** With the sheet imported and `presentation` set to
+ * `sheet`, the list opens from the bottom of the window over a backdrop, with
+ * a grip at its top. `auto` opens it so where the window is narrower than 640
+ * pixels and the pointer is coarse, and as a popover elsewhere, decided each
+ * time the list opens.
+ *
+ * ```js
+ * import '@fusion.dev/helix/select'
+ * import '@fusion.dev/helix/select/sheet'
+ * ```
+ *
+ * The sheet holds the same list, with the same keys and the same choosing.
+ * Choosing an option, Escape, a press on the backdrop, and a touch or a pen
+ * dragging the grip down each close it, and focus returns to the trigger.
+ * While it is open the page behind it does not scroll, and `position` does
+ * not apply to it.
+ *
  * @since 0.1.0
  * @status stable
  * @category forms
@@ -132,7 +151,9 @@ import { over } from '../align.js'
  * @event {Event} input - Fired after the value changes.
  * @event {ToggleEvent} toggle - Fired after the list opens or closes, with `newState` and `oldState`.
  *
+ * @csspart backdrop - With the sheet imported and `presentation` set, the box that covers the page behind an open sheet. A press on it closes the list.
  * @csspart feedback - The message that says what is wrong with the value.
+ * @csspart grip - With the sheet imported, the bar at the top of an open sheet that a finger drags down. Hidden from screen readers, and hidden while the list opens as a popover.
  * @csspart hint - Help under the trigger.
  * @csspart indicator - The caret that shows the control opens. Replaced by content in the `indicator` slot.
  * @csspart label - The label above the trigger.
@@ -161,12 +182,17 @@ import { over } from '../align.js'
  *
  * @cssproperty --floating-anchor-inline-size - The trigger's width, written on the panel while it is open, as in `min-inline-size: var(--floating-anchor-inline-size)`. Read it; a value set here is written over.
  * @cssproperty --floating-available-block-size - The room between the panel and the edge of the screen it opens toward, written on the panel while it is open. Read it; a value set here is written over.
+ * @cssproperty --select-drag-progress - How far a drag, and the glide after it, has taken a sheet toward the bottom edge, from `0` to `1` at its own height. Written on the backdrop only while the host has `:state(dragging)`.
+ * @cssproperty --select-release-duration - The longest a released sheet takes to go, or to go back to rest. Unset, it lands at once.
+ * @cssproperty --select-release-easing - The curve a released sheet goes back to rest along, with the speed it was let go carried in.
  *
+ * @cssstate dragging - From the moment a finger starts dragging a sheet until its release has come to rest.
  * @cssstate error - While `error-text` is set.
  * @cssstate invalid - The control has an error to show, from the browser's validation or from your `feedback`.
  * @cssstate open - While the list is open.
  * @cssstate placed-bottom - While the open list sits below the trigger.
  * @cssstate placed-top - While the open list sits above the trigger, where there was no room below.
+ * @cssstate sheet - The list opened as a sheet, from the moment it opens until it next opens, so a closing sheet leaves as one.
  */
 @customElement('helix-headless-select')
 export class HelixHeadlessSelect extends MixinControllerOpen(
@@ -338,6 +364,33 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
   position: 'floating' | 'item-aligned' = 'floating'
 
   /**
+   * How the list opens: `popover`, from the trigger, or `sheet`, from the
+   * bottom of the window over a backdrop. `auto` opens a sheet where the
+   * window is narrower than 640 pixels and the pointer is coarse, such as on a
+   * phone, and a popover elsewhere, decided each time the list opens.
+   *
+   * `sheet` and `auto` need `@fusion.dev/helix/select/sheet` (or
+   * `@fusion.dev/helix-headless/select/sheet`) imported. Without that import
+   * the list opens as a popover, and a development build says which import is
+   * missing.
+   */
+  @property()
+  presentation: 'auto' | 'popover' | 'sheet' = 'popover'
+
+  /**
+   * The sheet `select/sheet` gives this select, which `presentation` turns
+   * on. Declared and never initialized, because the entry sets it from the
+   * constructor Lit runs initializers in, which is before this class's own
+   * fields: an initializer here would set it back to `undefined`.
+   */
+  declare private sheeter: SheetController | undefined
+
+  /** Whether the list opened as a sheet, which holds until it next opens. */
+  private get sheeted(): boolean {
+    return this.sheeter?.active ?? false
+  }
+
+  /**
    * Whether the choice is locked. A read-only select still submits its value.
    *
    * The trigger can be read and focused, the list does not open, and the
@@ -476,10 +529,17 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
      * the panel can never be closed by the button that opened it.
      *
      * `DismissController` documents this exact failure and takes a list for
-     * it. */
+     * it.
+     *
+     * **And a sheet's backdrop**, whose own press closes the list. Counted as
+     * outside, a press on it closed the list as it went down, the backdrop
+     * went with it, and the press landed on the page under it: measured in
+     * Chromium, a tap on the backdrop over the select's label opened the list
+     * again. */
     boundary: (): readonly (Element | null | undefined)[] => [
       this.partNamed('surface'),
       this.partNamed('trigger'),
+      this.partNamed('backdrop'),
     ],
     offset: () => 4,
     onDismiss: () => this.close(),
@@ -492,8 +552,9 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
     },
     open: () => this.open,
     /* Placed here instead where the list opens over the trigger, which is
-       no side of it. */
-    place: () => this.position !== 'item-aligned',
+       no side of it, and not at all as a sheet, which its stylesheet pins to
+       the bottom edge. */
+    place: () => this.position !== 'item-aligned' && !this.sheeted,
     placement: 'bottom-start',
     surface: () => this.partNamed('surface'),
   })
@@ -663,7 +724,7 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
   private readonly alignOver = (): void => {
     const surface = this.partNamed('surface')
     const trigger = this.partNamed('trigger')
-    if (!this.open || this.position !== 'item-aligned' || !surface || !trigger) {
+    if (!this.open || this.position !== 'item-aligned' || this.sheeted || !surface || !trigger) {
       return
     }
     const margin = 8
@@ -943,6 +1004,19 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
     /* The list's `error` on the host too, as Combobox says it, so a page
        styles the whole control from it. */
     this.toggleState('error', Boolean(this.errorText))
+    /* Recorded here, from what `select/sheet` decided as the list opened, so
+       the select that documents both states is the one that records them. */
+    this.toggleState('sheet', this.sheeted)
+    this.toggleState('dragging', this.sheeter?.dragging ?? false)
+    if (this.presentation !== 'popover' && !this.sheeter) {
+      auditEntry(
+        this,
+        'presentation',
+        'select/sheet',
+        'its list opens as a popover',
+        () => this.presentation !== 'popover' && !this.sheeter,
+      )
+    }
     /* The panel follows `open` through the controller, which reads it after
        every update. What is left here is what only this element knows. */
     if (this.open) {
@@ -960,7 +1034,7 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
         this.listbox?.highlight(this.opening)
         this.opening = 'selected'
         this.listbox?.focus()
-        if (this.position === 'item-aligned') {
+        if (this.position === 'item-aligned' && !this.sheeted) {
           this.alignedTo = undefined
           void this.listbox?.updateComplete.then(() => this.alignOver())
           window.addEventListener('resize', this.alignOver)
@@ -1110,8 +1184,9 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
         ${this.renderIndicator()}
       </button>
 
+      ${this.sheeter?.drawSheet('backdrop') ?? nothing}
       <div part="surface" popover="manual" ?hidden=${!this.open}>
-        ${this.renderListbox()}
+        ${this.sheeter?.drawSheet('grip') ?? nothing}${this.renderListbox()}
       </div>
       ${this.renderHint()}${this.renderFeedback()}${drawStatus(this.status)}
       ${drawAutofill({

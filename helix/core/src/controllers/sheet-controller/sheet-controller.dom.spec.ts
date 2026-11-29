@@ -1,7 +1,7 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
 import { registerDom } from '@fusion.dev/helix-testing/dom'
-import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import { nothing, type ReactiveController, type ReactiveControllerHost } from 'lit'
 import { SHEET_QUERY, SheetController, type SheetPresentation } from './sheet-controller.js'
 
 beforeAll(() => {
@@ -31,7 +31,6 @@ const windowMatches = (matches: () => boolean): void => {
 interface Setup {
   closed: number[]
   controller: SheetController
-  marks: boolean[]
   scrim: HTMLElement
   scrimCalls: string[]
   setOpen: (open: boolean) => void
@@ -39,15 +38,17 @@ interface Setup {
 }
 
 /**
- * A host that is a real element, holding a surface 600 pixels tall and a
- * scrim whose popover calls are recorded. The host runs its controllers by
- * hand, in the order Lit does: `hostUpdate` before the render, `hostUpdated`
- * after it.
+ * A host that is a real element, with a shadow root holding the backdrop it
+ * draws, whose popover calls are recorded, and a surface 600 pixels tall. The
+ * host runs its controllers by hand, in the order Lit does: `hostUpdate`
+ * before the render, `hostUpdated` after it.
  */
 const setup = (presentation: SheetPresentation, refuse = false): Setup => {
   const host = document.createElement('div') as unknown as HTMLElement & ReactiveControllerHost
+  const root = host.attachShadow({ mode: 'open' })
   const surface = document.createElement('div')
   const scrim = document.createElement('div')
+  scrim.id = 'backdrop'
   scrim.setAttribute('popover', 'manual')
   const scrimCalls: string[] = []
   scrim.showPopover = () => {
@@ -56,21 +57,23 @@ const setup = (presentation: SheetPresentation, refuse = false): Setup => {
   scrim.hidePopover = () => {
     scrimCalls.push('hide')
   }
-  host.append(scrim, surface)
+  root.append(scrim, surface)
   document.body.append(host)
   surface.getBoundingClientRect = () =>
     ({ bottom: 800, height: 600, left: 0, right: 390, top: 200, width: 390 }) as DOMRect
   const controllers: ReactiveController[] = []
-  ;(host as unknown as { addController: (one: ReactiveController) => void }).addController = (
-    one,
-  ) => {
+  const shape = host as unknown as {
+    addController: (one: ReactiveController) => void
+    requestUpdate: () => void
+  }
+  shape.addController = (one) => {
     controllers.push(one)
   }
+  shape.requestUpdate = () => undefined
   let open = false
   const closed: number[] = []
-  const marks: boolean[] = []
   const controller = new SheetController(host, {
-    dismiss: () => {
+    close: () => {
       closed.push(1)
       if (refuse) {
         return false
@@ -78,10 +81,9 @@ const setup = (presentation: SheetPresentation, refuse = false): Setup => {
       setOpen(false)
       return true
     },
-    mark: (on) => marks.push(on),
+    moved: (backdrop, progress) => backdrop.style.setProperty('--spec-drag-progress', progress),
     open: () => open,
     presentation: () => presentation,
-    scrim: () => scrim,
     surface: () => surface,
     timing: () => ({ duration: '', easing: 'linear' }),
   })
@@ -104,7 +106,7 @@ const setup = (presentation: SheetPresentation, refuse = false): Setup => {
     host.remove()
   })
   setOpen(false)
-  return { closed, controller, marks, scrim, scrimCalls, setOpen, surface }
+  return { closed, controller, scrim, scrimCalls, setOpen, surface }
 }
 
 const touch = (type: string, y: number, at: number): PointerEvent => {
@@ -122,12 +124,11 @@ const touch = (type: string, y: number, at: number): PointerEvent => {
 }
 
 describe('deciding', () => {
-  test('`sheet` opens as a sheet, and says so as it opens', () => {
-    const { controller, marks, setOpen } = setup('sheet')
+  test('`sheet` opens as a sheet, decided as it opens', () => {
+    const { controller, setOpen } = setup('sheet')
     expect(controller.active).toBe(false)
     setOpen(true)
     expect(controller.active).toBe(true)
-    expect(marks).toEqual([true])
   })
 
   test('`popover` never does, whatever the window', () => {
@@ -140,14 +141,13 @@ describe('deciding', () => {
   test('`auto` opens as a sheet where the window is narrow with a coarse pointer', () => {
     let narrow = true
     windowMatches(() => narrow)
-    const { controller, marks, setOpen } = setup('auto')
+    const { controller, setOpen } = setup('auto')
     setOpen(true)
     expect(controller.active).toBe(true)
     setOpen(false)
     narrow = false
     setOpen(true)
     expect(controller.active).toBe(false)
-    expect(marks).toEqual([true, false])
   })
 
   test('holds what it decided while open, and through the close after it', () => {
@@ -163,8 +163,8 @@ describe('deciding', () => {
   })
 })
 
-describe('the scrim and the page', () => {
-  test('shows the scrim and holds the page while the sheet is open, and lets go after', () => {
+describe('the backdrop and the page', () => {
+  test('shows the backdrop and holds the page while the sheet is open, and lets go after', () => {
     const { scrimCalls, setOpen } = setup('sheet')
     setOpen(true)
     expect(scrimCalls).toEqual(['show'])
@@ -174,14 +174,14 @@ describe('the scrim and the page', () => {
     expect(document.documentElement.style.overflow).toBe('')
   })
 
-  test('shows no scrim and holds nothing for a popover', () => {
+  test('shows no backdrop and holds nothing for a popover', () => {
     const { scrimCalls, setOpen } = setup('popover')
     setOpen(true)
     expect(scrimCalls).toEqual([])
     expect(document.documentElement.style.overflow).toBe('')
   })
 
-  test('a press on the scrim closes the sheet, and keeps focus where it was', () => {
+  test('a press on the backdrop closes the sheet, and keeps focus where it was', () => {
     const { closed, scrim, setOpen } = setup('sheet')
     setOpen(true)
     const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
@@ -191,7 +191,7 @@ describe('the scrim and the page', () => {
     expect(closed).toEqual([1])
   })
 
-  test('a closed sheet does not listen on its scrim', () => {
+  test('a closed sheet does not listen on its backdrop', () => {
     const { closed, scrim, setOpen } = setup('sheet')
     setOpen(true)
     setOpen(false)
@@ -237,5 +237,15 @@ describe('dragging it down', () => {
     window.dispatchEvent(touch('pointermove', 600, 1000))
     window.dispatchEvent(touch('pointerup', 600, 2000))
     expect(closed).toEqual([])
+  })
+})
+
+describe('drawing', () => {
+  test('draws a backdrop and a grip while the host can open as a sheet, and nothing for a popover', () => {
+    const { controller, setOpen } = setup('auto')
+    expect(controller.drawSheet('backdrop')).not.toBe(nothing)
+    expect(controller.drawSheet('grip')).not.toBe(nothing)
+    setOpen(true)
+    expect(setup('popover').controller.drawSheet('backdrop')).toBe(nothing)
   })
 })

@@ -455,7 +455,9 @@ const isControl = (element: HTMLElement): boolean =>
  * @csspart checkbox-mark-indeterminate - Added to `checkbox-mark` while only some rows are selected.
  * @csspart drag-preview - A copy of the row a pointer drags by its grip, which follows the pointer in the top layer until the row is let go, with `reorderable-rows`. A column's grip moves the column itself. Hidden from assistive technology.
  * @csspart editor - The field an open cell edits in: an `Input`, a `NumberInput`, a `DateInput`, or a `Select`, as the column's `type` picks.
+ * @csspart editor-backdrop - Forwarded from the select an enum cell opens in. Not shown in the cell, whose select opens as a popover.
  * @csspart editor-feedback - Forwarded from the select an enum cell opens in. Not shown in the cell, whose select has no label, hint, search, or voice.
+ * @csspart editor-grip - Forwarded from the select an enum cell opens in. Not shown in the cell, whose select opens as a popover.
  * @csspart editor-hint - Forwarded from the select an enum cell opens in. Not shown in the cell, whose select has no label, hint, search, or voice.
  * @csspart editor-indicator - Forwarded from the select an enum cell opens in. Not shown in the cell, whose select has no label, hint, search, or voice.
  * @csspart editor-label - Forwarded from the select an enum cell opens in. Not shown in the cell, whose select has no label, hint, search, or voice.
@@ -3770,7 +3772,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       const items = this.distinctValues(column)
       return html`<${select}
         part="editor"
-        exportparts="feedback: editor-feedback, hint: editor-hint, indicator: editor-indicator, label: editor-label, listbox: editor-listbox, listbox-empty: editor-listbox-empty, listbox-error: editor-listbox-error, listbox-feedback: editor-listbox-feedback, listbox-filter-icon: editor-listbox-filter-icon, listbox-filter-mark: editor-listbox-filter-mark, listbox-hint: editor-listbox-hint, listbox-items: editor-listbox-items, listbox-label: editor-listbox-label, listbox-live: editor-listbox-live, listbox-loading: editor-listbox-loading, listbox-search: editor-listbox-search, listbox-search-field: editor-listbox-search-field, listbox-voice: editor-listbox-voice, listbox-voice-level: editor-listbox-voice-level, listbox-voice-level-canvas: editor-listbox-voice-level-canvas, listbox-voice-listening: editor-listbox-voice-listening, listbox-voice-status: editor-listbox-voice-status, live: editor-live, surface: editor-surface, trigger: editor-trigger, value: editor-value"
+        exportparts="backdrop: editor-backdrop, feedback: editor-feedback, grip: editor-grip, hint: editor-hint, indicator: editor-indicator, label: editor-label, listbox: editor-listbox, listbox-empty: editor-listbox-empty, listbox-error: editor-listbox-error, listbox-feedback: editor-listbox-feedback, listbox-filter-icon: editor-listbox-filter-icon, listbox-filter-mark: editor-listbox-filter-mark, listbox-hint: editor-listbox-hint, listbox-items: editor-listbox-items, listbox-label: editor-listbox-label, listbox-live: editor-listbox-live, listbox-loading: editor-listbox-loading, listbox-search: editor-listbox-search, listbox-search-field: editor-listbox-search-field, listbox-voice: editor-listbox-voice, listbox-voice-level: editor-listbox-voice-level, listbox-voice-level-canvas: editor-listbox-voice-level-canvas, listbox-voice-listening: editor-listbox-voice-listening, listbox-voice-status: editor-listbox-voice-status, live: editor-live, surface: editor-surface, trigger: editor-trigger, value: editor-value"
         aria-label=${name}
         .items=${items}
         .value=${live(String(draft ?? ''))}

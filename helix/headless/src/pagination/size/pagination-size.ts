@@ -64,7 +64,9 @@ import '../../select/index.js'
  * @event {Event} input - Fired after the size changes, with `change`.
  *
  * @csspart control - The select.
+ * @csspart control-backdrop - The box that covers the page behind the list when it opens as a sheet. Not shown, since this select opens as a popover.
  * @csspart control-feedback - The message that says what is wrong with the value.
+ * @csspart control-grip - The bar at the top of the list when it opens as a sheet. Not shown, since this select opens as a popover.
  * @csspart control-hint - Help under the trigger.
  * @csspart control-indicator - The caret that shows the control opens.
  * @csspart control-label - The label beside the number.
@@ -283,7 +285,7 @@ export class HelixHeadlessPaginationSize extends HelixFormElement {
     const named = this.isConnected ? hostWords(this) : ''
     return html`<${select}
       part="control"
-      exportparts="feedback: control-feedback, hint: control-hint, indicator: control-indicator,
+      exportparts="backdrop: control-backdrop, feedback: control-feedback, grip: control-grip, hint: control-hint, indicator: control-indicator,
         label: control-label, listbox: control-listbox, listbox-empty: control-listbox-empty,
         listbox-error: control-listbox-error, listbox-feedback: control-listbox-feedback, listbox-filter-icon: control-listbox-filter-icon,
         listbox-filter-mark: control-listbox-filter-mark, listbox-hint: control-listbox-hint,
