@@ -14,33 +14,71 @@ export interface MapMotion {
 
 /**
  * Which of the page's paces a move is: a step, a pan or a zoom a reader asked
- * for one press at a time, or a travel, the view carried to a place.
+ * for one press at a time; a travel, the view carried to a place nearby; or a
+ * journey, a large camera move such as a tilt into 3D or framing a far place.
  */
-export type MapPace = 'step' | 'travel'
+export type MapPace = 'journey' | 'step' | 'travel'
+
+/**
+ * How many slow durations a journey takes, which is how the token is written.
+ * A page that sets the slow duration and has no journey token of its own gets
+ * the same multiple of its own slow duration.
+ */
+const JOURNEY = 2
 
 /**
  * The shipped values, for a page with no Helix tokens on it, which still
  * wants the move animated rather than jumped.
  */
 const SHIPPED = {
+  journey: { curve: 'cubic-bezier(0.2, 0, 0, 1)', duration: 320 * JOURNEY },
   step: { curve: 'cubic-bezier(0.2, 0, 0, 1)', duration: 200 },
   travel: { curve: 'cubic-bezier(0.3, 0, 0, 1.2)', duration: 320 },
 } as const
 
-/** A step a press takes, and a travel to a place: the standard pace and the emphasized. */
+/**
+ * A step a press takes, a travel to a place, and a journey across the map.
+ *
+ * **A journey takes the standard curve.** The emphasized curve passes its end
+ * and comes back, which on a panel reads as arrival and on a camera reads as
+ * the map bouncing past where it was going. The standard curve starts from
+ * rest and settles without passing its end, so a long tilt or a far fit does
+ * not lurch at the start or the finish.
+ */
 const TOKENS = {
+  journey: { curve: '--helix-easing-standard', duration: '--helix-duration-journey' },
   step: { curve: '--helix-easing-standard', duration: '--helix-duration-normal' },
   travel: { curve: '--helix-easing-emphasized', duration: '--helix-duration-slow' },
 } as const
 
-/** A CSS time in milliseconds, or `null` where it is not one. */
-export const millisecondsOf = (css: string): number | null => {
+/** One CSS time in milliseconds, or `null` where it is not one. */
+const timeOf = (css: string): number | null => {
   const match = /^\s*(-?\d*\.?\d+)(ms|s)\s*$/i.exec(css)
   if (!match) {
     return null
   }
   const value = Number(match[1])
   return match[2]?.toLowerCase() === 's' ? value * 1000 : value
+}
+
+/**
+ * A CSS time in milliseconds, or `null` where it is not one.
+ *
+ * **A time times a number is read too**, as `calc(320ms * 2)`. That is what a
+ * browser hands back for the journey token, which is written as a multiple of
+ * the slow one: a custom property with no registered type keeps its `calc()`
+ * after the `var()` inside it is replaced.
+ */
+export const millisecondsOf = (css: string): number | null => {
+  const product = /^\s*calc\(\s*([^*()]+?)\s*\*\s*([^*()]+?)\s*\)\s*$/i.exec(css)
+  if (!product) {
+    return timeOf(css)
+  }
+  const [, left = '', right = ''] = product
+  const first = timeOf(left)
+  const time = first ?? timeOf(right)
+  const factor = Number(first === null ? left : right)
+  return time === null || Number.isNaN(factor) ? null : time * factor
 }
 
 /** A cubic Bézier from its two control points, solved for progress at each time. */
@@ -203,15 +241,32 @@ export const easingOf = (css: string): ((t: number) => number) => {
 export const reducedMotion = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
+/** A pace's duration on the page, from its own token, then from the slow one, then shipped. */
+const durationOf = (style: CSSStyleDeclaration, pace: MapPace): number => {
+  const own = millisecondsOf(style.getPropertyValue(TOKENS[pace].duration))
+  if (own !== null) {
+    return own
+  }
+  const slow =
+    pace === 'journey' ? millisecondsOf(style.getPropertyValue(TOKENS.travel.duration)) : null
+  return slow === null ? SHIPPED[pace].duration : slow * JOURNEY
+}
+
 /**
  * The motion a move should have, read off the page where the map is at the
  * moment it moves, so a theme that changes changes the next pan with it.
  *
- * **The page's tokens rather than the renderer's defaults.** A step is the
- * standard duration and curve and a travel the slow duration and the
- * emphasized curve, the same pair a panel sliding open takes. A duration of
- * zero is a jump, which is how the `instant` character reads; a page with no
- * Helix tokens gets the shipped values rather than a jump.
+ * **The motion comes from the page's tokens.** A step is the
+ * standard duration and curve, and a travel the slow duration and the
+ * emphasized curve, the same pair a panel sliding open takes. A journey is the
+ * journey duration, twice the slow one, along the standard curve. A duration
+ * of zero is a jump, which is how the `instant` character reads; a page with
+ * no Helix tokens gets the shipped values, so it still moves.
+ *
+ * **Every journey takes the same duration.** A duration scaled to the
+ * distance needs the camera the move ends at, which only the renderer works
+ * out once it has framed the bounds, and it would be a time no theme could
+ * set. The token keeps the pace a theme decision.
  */
 export const motionOf = (element: Element, pace: MapPace): MapMotion | null => {
   if (reducedMotion()) {
@@ -219,7 +274,7 @@ export const motionOf = (element: Element, pace: MapPace): MapMotion | null => {
   }
   const style = getComputedStyle(element)
   const tokens = TOKENS[pace]
-  const duration = millisecondsOf(style.getPropertyValue(tokens.duration)) ?? SHIPPED[pace].duration
+  const duration = durationOf(style, pace)
   if (duration <= 0) {
     return null
   }
