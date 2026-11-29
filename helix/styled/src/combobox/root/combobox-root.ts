@@ -45,6 +45,7 @@ import { styles } from './combobox-root.css.js'
  * @cssproperty --combobox-move-duration - How long a tag takes to fade in, to fade as it leaves, or to slide to its new place. Defaults to `--helix-duration-normal`. `0ms` moves nothing.
  * @cssproperty --combobox-move-easing - The curve a tag fades and slides along. Defaults to `--helix-easing-standard`.
  * @cssproperty --combobox-panel-size - Width of the panel. Follows the field by default.
+ * @cssproperty --combobox-scrim-color - With the sheet imported, the color of the backdrop under the field while the list is open as a sheet. Defaults to `--helix-color-overlay`, as Drawer's scrim does.
  * @cssproperty --combobox-shadow - Shadow under the panel. Follows `--helix-shadow-floating`.
  *   A floating panel can sit over any content, so it has a shadow by default.
  */

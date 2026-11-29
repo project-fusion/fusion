@@ -36,12 +36,17 @@
   border-inline-width: 0;
   box-sizing: border-box;
   inline-size: auto;
-  inset-block-end: 0;
+  /* Above the on-screen keyboard, and no taller than the room the controller
+     measures over it, under the field where the element has one. */
+  inset-block-end: var(--sheet-keyboard-inset, 0px);
   inset-block-start: auto;
   inset-inline: 0;
-  max-block-size: var(
-    --_sheet-max-block-size,
-    calc(100dvh - var(--helix-space-2xl) - env(safe-area-inset-top, 0px))
+  max-block-size: min(
+    var(
+      --_sheet-max-block-size,
+      calc(100dvh - var(--helix-space-2xl) - env(safe-area-inset-top, 0px))
+    ),
+    var(--sheet-available-block-size, 100dvh)
   );
   max-inline-size: none;
   min-inline-size: 0;
@@ -134,7 +139,9 @@
   block-size: auto;
   border: none;
   inline-size: auto;
-  inset: 0;
+  /* Under the field an element types into while its sheet is open, so the
+     words being typed are not dimmed, and the whole window otherwise. */
+  inset: var(--sheet-anchor-block-end, 0px) 0 0;
   margin: var(--helix-space-none);
   opacity: 0;
   padding: var(--helix-space-none);

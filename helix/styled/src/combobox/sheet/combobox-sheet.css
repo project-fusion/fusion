@@ -1,0 +1,27 @@
+/* What a combobox adopts beside `shared/sheet` while its `presentation` is
+   `sheet` or `auto`: the combobox's own hooks, pointed at the shared sheet's
+   privates. */
+
+/* **A released sheet goes back on the spring**, over at most the slow step, as
+   Drawer's does. Core's `SheetController` reads these from its script, and a
+   page setting either on the element wins over this rule. Reduced motion
+   takes the token to 0.01ms, and a release then lands at once. */
+:host {
+  --combobox-release-duration: var(--helix-duration-slow);
+  --combobox-release-easing: var(--helix-easing-spring);
+  --_sheet-scrim: var(--combobox-scrim-color, var(--helix-color-overlay));
+}
+
+/* Written on the backdrop by the script while a drag runs. */
+#backdrop {
+  --_sheet-progress: var(--combobox-drag-progress, 0);
+}
+
+/* **The list fits the room over the keyboard.** The list is what scrolls in a
+   combobox, and as a popover it stops at 14rem under the field. As a sheet it
+   takes the room the controller measures between the field and the keyboard,
+   less a step for the grip and the panel's inset, so its last row is never
+   cut off under the keyboard. On the panel, which the room is written on. */
+:host(:state(sheet)) [popover]:not(#backdrop) {
+  --listbox-max-block-size: calc(var(--sheet-available-block-size, 60dvh) - var(--helix-space-2xl));
+}
