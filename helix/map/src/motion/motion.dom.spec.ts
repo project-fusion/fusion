@@ -96,6 +96,19 @@ describe('motionOf', () => {
     expect(motionOf(bare, 'travel')?.duration).toBe(480)
   })
 
+  test('no pace passes its end, so the camera does not bounce past where it goes', () => {
+    const themed = document.createElement('div')
+    document.body.append(themed)
+    // The emphasized curve, which overshoots, is on the page and goes unread.
+    themed.style.setProperty('--helix-easing-emphasized', 'cubic-bezier(0.3, 0, 0, 1.2)')
+    for (const pace of ['step', 'travel', 'journey'] as const) {
+      const motion = motionOf(themed, pace)
+      const samples = Array.from({ length: 51 }, (_, at) => motion?.easing(at / 50) ?? Number.NaN)
+      expect(Math.max(...samples)).toBe(1)
+      expect(Math.min(...samples)).toBe(0)
+    }
+  })
+
   test('a journey is twice the slow duration, along a curve that does not pass its end', () => {
     const bare = document.createElement('div')
     document.body.append(bare)
