@@ -38,7 +38,7 @@ futures-util = "0.3"
 # **Typed extraction's validator.** No default features: they resolve a `$ref`
 # over HTTP and from files, and an extraction schema is one document that names
 # nothing outside itself.
-jsonschema = { version = "0.60", default-features = false }
+jsonschema = { version = "0.63", default-features = false }
 # **One dependency, not two.** `ratatui` re-exports the `crossterm` it was built
 # against, so depending on both would be two versions to keep in step and a
 # terminal backend that disagrees with the widgets drawing into it.
@@ -74,7 +74,7 @@ uuid = { version = "1", features = ["serde", "v4", "v7"] }
 # rule runs for milliseconds, so compiling to native buys nothing a portable
 # interpreter does not already give, and the artifact stays the same on every
 # platform.
-wasmtime = { version = "50", default-features = false, features = [
+wasmtime = { version = "51", default-features = false, features = [
   "component-model",
   "cranelift",
   "pulley",
