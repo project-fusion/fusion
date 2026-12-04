@@ -73,7 +73,9 @@ describe('graphSnapshot', () => {
       links,
     )
     const fills = elements(svg, 'circle').map((circle) => circle.style)
-    expect(fills[0]).toBe('fill:var(--helix-color-series-2)')
+    expect(fills[0]).toBe(
+      'fill:color-mix(in srgb, var(--helix-color-primary) 14%, color-mix(in srgb, var(--helix-color-foreground-muted) 30%, var(--helix-color-series-2)))',
+    )
     expect(fills[2]).toBe('fill:var(--helix-color-danger)')
   })
 

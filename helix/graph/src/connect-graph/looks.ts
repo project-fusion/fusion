@@ -161,6 +161,11 @@ export interface NodeLook {
   selected: boolean
   /** Its shape, where the note says. */
   shape?: 'circle' | 'diamond' | 'ring' | 'square' | undefined
+  /**
+   * Its color is a tone's, such as `danger`, which says something about the
+   * note, where a group's color only says which group it is in.
+   */
+  toned?: boolean | undefined
 }
 
 /** A tone from the `tone` axis. */
@@ -224,6 +229,22 @@ export interface GraphLooks {
 const FADED = 0.6
 
 /**
+ * How far a group's series color is moved toward the muted ink before a note
+ * is drawn in it. The series are chosen to be told apart in a bar chart, at
+ * full chroma, and a thousand notes in them at once read as confetti. At 0.3
+ * the groups stay apart, which is what they are for, and no group is a
+ * primary.
+ */
+export const TEMPER = 0.3
+
+/**
+ * How far a group's color is then moved toward the brand, so every group
+ * sits in one family and the graph takes the page's temperature: cool under
+ * the default brand, warm under a warm one. Small, so the groups stay apart.
+ */
+export const COOL = 0.14
+
+/**
  * How the graph is drawn for one selection.
  *
  * **The neighborhood stands out and the rest steps back**, which is what
@@ -265,7 +286,11 @@ export const looksOf = (options: {
     const at = group === undefined ? undefined : order.get(group)
     return at === undefined || colors.series.length === 0
       ? colors.muted
-      : (colors.series[at % colors.series.length] as string)
+      : mixRgb(
+          mixRgb(colors.series[at % colors.series.length] as string, colors.muted, TEMPER),
+          colors.primary,
+          COOL,
+        )
   }
   const focused = selected !== undefined
   const hidden = (id: string): boolean => shown !== undefined && !shown.has(id)
@@ -302,7 +327,12 @@ export const looksOf = (options: {
     },
     node: (id) => {
       const note = noteOf(id)
-      const facts = { emphasis: note?.emphasis, material: note?.material, shape: note?.shape }
+      const facts = {
+        emphasis: note?.emphasis,
+        material: note?.material,
+        shape: note?.shape,
+        toned: note?.tone ? true : undefined,
+      }
       /* **The selected note keeps its own color**, its tone or its group's,
          and is told apart by its glow, its size and its name: drawn in the
          brand color, an incident selected stopped looking like one. */

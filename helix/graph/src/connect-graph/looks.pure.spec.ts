@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { type GraphColors, looksOf, mixRgb } from './looks.js'
+import { COOL, type GraphColors, looksOf, mixRgb, TEMPER } from './looks.js'
 import { reachOf } from './reach.js'
 
 const colors: GraphColors = {
@@ -16,6 +16,9 @@ const colors: GraphColors = {
   success: 'rgb(0, 160, 0)',
   warning: 'rgb(220, 160, 0)',
 }
+
+const RED = mixRgb(mixRgb('rgb(255, 0, 0)', colors.muted, TEMPER), colors.primary, COOL)
+const GREEN = mixRgb(mixRgb('rgb(0, 255, 0)', colors.muted, TEMPER), colors.primary, COOL)
 
 const groups: Record<string, string | undefined> = { a: 'work', b: 'home', c: undefined, d: 'work' }
 
@@ -48,7 +51,7 @@ describe('looksOf', () => {
     })
     expect(drawn.keyed).toBe('d')
     expect(drawn.node('d')).toMatchObject({
-      color: 'rgb(0, 255, 0)',
+      color: GREEN,
       keyed: true,
       label: 'always',
       raised: true,
@@ -61,15 +64,15 @@ describe('looksOf', () => {
   })
 
   test('colors each group from the series in the order of the groups’ names', () => {
-    expect(looks().node('b').color).toBe('rgb(255, 0, 0)')
-    expect(looks().node('a').color).toBe('rgb(0, 255, 0)')
+    expect(looks().node('b').color).toBe(RED)
+    expect(looks().node('a').color).toBe(GREEN)
     expect(looks().node('c').color).toBe(colors.muted)
   })
 
   test('draws the selected note glowing in its own color, its neighbors named, and the rest faded', () => {
     const drawn = looks('a', ['b'])
     expect(drawn.node('a')).toMatchObject({
-      color: 'rgb(0, 255, 0)',
+      color: GREEN,
       glow: 1,
       hidden: false,
       label: 'always',
@@ -77,14 +80,14 @@ describe('looksOf', () => {
       selected: true,
     })
     expect(drawn.node('b')).toMatchObject({
-      color: 'rgb(255, 0, 0)',
+      color: RED,
       glow: 0,
       hidden: false,
       label: 'room',
       raised: true,
       selected: false,
     })
-    expect(drawn.node('d').color).toBe(mixRgb('rgb(0, 255, 0)', colors.ground, 0.6))
+    expect(drawn.node('d').color).toBe(mixRgb(GREEN, colors.ground, 0.6))
     expect(drawn.node('d').label).toBe('never')
   })
 
@@ -108,7 +111,7 @@ describe('looksOf', () => {
 
   test('raises the links that touch the selected note, and hides what depth leaves out', () => {
     const drawn = looks('a', ['b'], ['a', 'b'])
-    expect(drawn.link('a', 'b')).toEqual({ color: 'rgb(0, 255, 0)', hidden: false, raised: true })
+    expect(drawn.link('a', 'b')).toEqual({ color: GREEN, hidden: false, raised: true })
     expect(drawn.link('b', 'd').hidden).toBe(true)
     expect(drawn.node('d').hidden).toBe(true)
   })
@@ -142,6 +145,15 @@ describe('looksOf', () => {
       selected: undefined,
       shown: undefined,
     }).node('a')
-    expect(drawn).toMatchObject({ color: colors.danger, material: 'glass', shape: 'diamond' })
+    expect(drawn).toMatchObject({
+      color: colors.danger,
+      material: 'glass',
+      shape: 'diamond',
+      toned: true,
+    })
+  })
+
+  test('marks a note colored by its group as not toned', () => {
+    expect(looks().node('a').toned).toBeUndefined()
   })
 })
