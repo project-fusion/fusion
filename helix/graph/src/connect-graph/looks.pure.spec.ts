@@ -145,6 +145,15 @@ describe('looksOf', () => {
       selected: undefined,
       shown: undefined,
     }).node('a')
-    expect(drawn).toMatchObject({ color: colors.danger, material: 'glass', shape: 'diamond' })
+    expect(drawn).toMatchObject({
+      color: colors.danger,
+      material: 'glass',
+      shape: 'diamond',
+      toned: true,
+    })
+  })
+
+  test('marks a note colored by its group as not toned', () => {
+    expect(looks().node('a').toned).toBeUndefined()
   })
 })

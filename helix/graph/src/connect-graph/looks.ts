@@ -161,6 +161,11 @@ export interface NodeLook {
   selected: boolean
   /** Its shape, where the note says. */
   shape?: 'circle' | 'diamond' | 'ring' | 'square' | undefined
+  /**
+   * Its color is a tone's, such as `danger`, which says something about the
+   * note, where a group's color only says which group it is in.
+   */
+  toned?: boolean | undefined
 }
 
 /** A tone from the `tone` axis. */
@@ -225,10 +230,10 @@ const FADED = 0.6
 
 /**
  * How far a group's series color is moved toward the muted ink before a note
- * is drawn in it, so a graph reads as a product's and not a chart's. The
- * series are chosen to be told apart in a bar chart, at full chroma; a
- * thousand notes in them at once read as confetti. At 0.3 the groups stay
- * apart, which is what they are for, and no group is a primary.
+ * is drawn in it. The series are chosen to be told apart in a bar chart, at
+ * full chroma, and a thousand notes in them at once read as confetti. At 0.3
+ * the groups stay apart, which is what they are for, and no group is a
+ * primary.
  */
 export const TEMPER = 0.3
 
@@ -322,7 +327,12 @@ export const looksOf = (options: {
     },
     node: (id) => {
       const note = noteOf(id)
-      const facts = { emphasis: note?.emphasis, material: note?.material, shape: note?.shape }
+      const facts = {
+        emphasis: note?.emphasis,
+        material: note?.material,
+        shape: note?.shape,
+        toned: note?.tone ? true : undefined,
+      }
       /* **The selected note keeps its own color**, its tone or its group's,
          and is told apart by its glow, its size and its name: drawn in the
          brand color, an incident selected stopped looking like one. */
