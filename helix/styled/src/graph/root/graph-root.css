@@ -263,67 +263,131 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 9) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-9) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-9) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 [part~="legend-item"]:nth-child(24n + 10) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-10) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-10) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 [part~="legend-item"]:nth-child(24n + 11) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-11) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-11) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 [part~="legend-item"]:nth-child(24n + 12) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-12) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-12) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 [part~="legend-item"]:nth-child(24n + 13) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-13) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-13) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 [part~="legend-item"]:nth-child(24n + 14) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-14) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-14) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 [part~="legend-item"]:nth-child(24n + 15) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-15) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-15) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 [part~="legend-item"]:nth-child(24n + 16) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-16) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-16) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 [part~="legend-item"]:nth-child(24n + 17) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-17) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-17) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 [part~="legend-item"]:nth-child(24n + 18) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-18) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-18) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 [part~="legend-item"]:nth-child(24n + 19) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-19) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-19) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 [part~="legend-item"]:nth-child(24n + 20) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-20) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-20) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 [part~="legend-item"]:nth-child(24n + 21) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-21) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-21) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 [part~="legend-item"]:nth-child(24n + 22) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-22) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-22) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 [part~="legend-item"]:nth-child(24n + 23) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-23) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-23) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 [part~="legend-item"]:nth-child(24n + 24) {
-  --_graph-swatch: color-mix(in srgb, var(--helix-color-series-24) 70%, var(--helix-color-foreground-muted));
+  --_graph-swatch: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--helix-color-series-24) 70%, var(--helix-color-foreground-muted)) 86%,
+    var(--helix-color-primary)
+  );
 }
 
 /* A group whose every note has one tone is drawn in that tone, so its mark is too. */

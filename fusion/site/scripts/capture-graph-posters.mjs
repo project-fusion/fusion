@@ -34,6 +34,7 @@ const base = process.argv[2] ?? 'http://localhost:3211'
 await mkdir(OUT, { recursive: true })
 const browser = await chromium.launch({
   args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'],
+  channel: 'chrome',
 })
 for (const mode of ['dark', 'light']) {
   /* Wide, so the box is wider than it is tall and the graph is framed by its height. */
@@ -43,7 +44,7 @@ for (const mode of ['dark', 'light']) {
     reducedMotion: 'reduce',
     viewport: { height: 900, width: 1800 },
   })
-  await page.goto(`${base}/helix/graph`, { waitUntil: 'load' })
+  await page.goto(`${base}/design/graph`, { waitUntil: 'load' })
   await page.waitForFunction(() => document.querySelector('helix-graph')?.ready === true, null, {
     timeout: 60_000,
   })

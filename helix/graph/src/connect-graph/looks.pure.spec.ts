@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { type GraphColors, looksOf, mixRgb, TEMPER } from './looks.js'
+import { COOL, type GraphColors, looksOf, mixRgb, TEMPER } from './looks.js'
 import { reachOf } from './reach.js'
 
 const colors: GraphColors = {
@@ -17,8 +17,8 @@ const colors: GraphColors = {
   warning: 'rgb(220, 160, 0)',
 }
 
-const RED = mixRgb('rgb(255, 0, 0)', colors.muted, TEMPER)
-const GREEN = mixRgb('rgb(0, 255, 0)', colors.muted, TEMPER)
+const RED = mixRgb(mixRgb('rgb(255, 0, 0)', colors.muted, TEMPER), colors.primary, COOL)
+const GREEN = mixRgb(mixRgb('rgb(0, 255, 0)', colors.muted, TEMPER), colors.primary, COOL)
 
 const groups: Record<string, string | undefined> = { a: 'work', b: 'home', c: undefined, d: 'work' }
 

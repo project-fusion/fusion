@@ -125,7 +125,7 @@ const WASH = { dark: 0.09, full: 1.5, light: 0.11, notes: 6, reach: 3.5 }
  * one: light that falls off the note into the dark, and almost none on a
  * light ground, where a halo would read as a smudge.
  */
-const BLOOM = { dark: 0.14, light: 0 }
+const BLOOM = { dark: 0.07, light: 0 }
 
 /** Where the light falls from, fixed in the scene: above, to the left, and in front. */
 const LIGHT = new Vector3(-0.4, 0.8, 0.45).normalize()
@@ -1223,7 +1223,7 @@ export const threeDriver = (
         continue
       }
       solidShape.spots.forEach((spot, at) => {
-        const size = (drawnSizes[spot] ?? 1) * uniforms.unit.value * 0.5
+        const size = (drawnSizes[spot] ?? 1) * uniforms.unit.value * 0.38
         const turned = solidShape.turns[at] as Quaternion
         where.set(
           positions[spot * 3] as number,
