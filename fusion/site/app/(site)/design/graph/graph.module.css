@@ -77,6 +77,14 @@
   align-self: stretch;
 }
 
+/* **Stacked on a phone, each button takes the line**, as the Maps and home
+   heroes' do: measured at 390, this pair stood 200 wide against their 342. */
+@media (width < 30rem) {
+  .graphActions [data-button] {
+    flex-grow: 1;
+  }
+}
+
 .graphTitle {
   font-size: var(--site-text-title);
   letter-spacing: var(--helix-tracking-tight);
@@ -102,8 +110,11 @@
    and the bar under it, each in the page's own flow, and the drawing the
    whole width of the stage. */
 @media (max-width: 48rem) {
+  /* **A square stage**, as wide as the page: the brain is wider than it is
+     tall and is framed by the width, so a taller stage left an empty band
+     over it and pushed it under the fold. */
   .graphHero {
-    --_graph-hero-size: min(70svh, 34rem);
+    --_graph-hero-size: min(100cqi, 34rem);
   }
 
   .graphHeroCanvas {
