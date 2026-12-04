@@ -224,6 +224,15 @@ export interface GraphLooks {
 const FADED = 0.6
 
 /**
+ * How far a group's series color is moved toward the muted ink before a note
+ * is drawn in it, so a graph reads as a product's and not a chart's. The
+ * series are chosen to be told apart in a bar chart, at full chroma; a
+ * thousand notes in them at once read as confetti. At 0.3 the groups stay
+ * apart, which is what they are for, and no group is a primary.
+ */
+export const TEMPER = 0.3
+
+/**
  * How the graph is drawn for one selection.
  *
  * **The neighborhood stands out and the rest steps back**, which is what
@@ -265,7 +274,7 @@ export const looksOf = (options: {
     const at = group === undefined ? undefined : order.get(group)
     return at === undefined || colors.series.length === 0
       ? colors.muted
-      : (colors.series[at % colors.series.length] as string)
+      : mixRgb(colors.series[at % colors.series.length] as string, colors.muted, TEMPER)
   }
   const focused = selected !== undefined
   const hidden = (id: string): boolean => shown !== undefined && !shown.has(id)

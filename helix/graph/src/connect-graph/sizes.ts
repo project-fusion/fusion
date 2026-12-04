@@ -18,5 +18,5 @@
 export const sizeOf = (size: number | undefined, links: number): number =>
   Number.isFinite(size) ? (size as number) : 1 + Math.min(Math.sqrt(Math.max(links, 1)), 6)
 
-/** A note's drawn radius in pixels, from its relative size: a leaf about four, a busy hub about nine. */
-export const pixelsOf = (size: number): number => 1.6 + 1.35 * Math.max(size, 0)
+/** A note's drawn radius in pixels, from its relative size: a leaf about three and a half, a busy hub about eight. */
+export const pixelsOf = (size: number): number => 1.4 + 1.1 * Math.max(size, 0)

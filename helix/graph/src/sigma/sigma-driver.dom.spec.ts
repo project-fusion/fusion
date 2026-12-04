@@ -2,6 +2,7 @@ import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { registerDom } from '@fusion.dev/helix-testing/dom'
 import type { GraphLooks } from '../connect-graph/looks.js'
+import { pixelsOf } from '../connect-graph/sizes.js'
 import type { SigmaGraph, SigmaLayout, SigmaRenderer } from './sigma-driver.js'
 
 let sigmaDriver: typeof import('./sigma-driver.js').sigmaDriver
@@ -224,8 +225,8 @@ describe('sigmaDriver', () => {
         { id: 'b', label: 'Bravo', size: 1, x: 3, y: 4 },
       ],
     })
-    expect(graph.nodes.get('a')).toEqual({ label: 'Alpha', size: 7, x: 1, y: 2 })
-    expect(graph.nodes.get('b')?.size).toBe(2.95)
+    expect(graph.nodes.get('a')).toEqual({ label: 'Alpha', size: pixelsOf(4), x: 1, y: 2 })
+    expect(graph.nodes.get('b')?.size).toBe(pixelsOf(1))
     expect(graph.edgeMap.get('a>b')).toMatchObject({ from: 'a', to: 'b' })
   })
 
@@ -441,8 +442,8 @@ describe('sigmaDriver', () => {
       false,
     )
     expect([...graph.nodes.keys()].sort()).toEqual(['a', 'b', 'd'])
-    expect(graph.nodes.get('b')).toMatchObject({ label: 'Bravo two', size: 7 })
-    expect(graph.nodes.get('d')).toMatchObject({ size: 2.95, x: 3, y: 3 })
+    expect(graph.nodes.get('b')).toMatchObject({ label: 'Bravo two', size: pixelsOf(4) })
+    expect(graph.nodes.get('d')).toMatchObject({ size: pixelsOf(1), x: 3, y: 3 })
     expect([...graph.edgeMap.keys()]).toEqual(['a>d'])
   })
 
