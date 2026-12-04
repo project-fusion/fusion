@@ -298,16 +298,15 @@ void main() {
 
 /**
  * A note drawn as a mesh, a cube or an octahedron, one instance a note:
- * **a hologram**, faint faces with fine edges of light, the edges at the
- * back showing through. `frame` says how far a point is from its face's
- * edges, the least of its four numbers.
+ * **flat**, a faint face of one color and a fine edge, the edges at the back
+ * showing through. `frame` says how far a point is from its face's edges,
+ * the least of its four numbers.
  */
 // language=GLSL
 const SHAPE_VERTEX = /* glsl */ `
 ${FADE}
 attribute vec4 tone;
 attribute vec4 frame;
-varying vec3 vNormal;
 varying vec4 vTone;
 varying vec4 vFrame;
 varying float vFade;
@@ -315,7 +314,6 @@ varying float vFade;
 void main() {
   vec4 view = viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * view;
-  vNormal = normalize(normalMatrix * mat3(instanceMatrix) * normal);
   vTone = tone;
   vFrame = frame;
   vFade = fade(max(-view.z, 0.001));
@@ -325,7 +323,6 @@ void main() {
 // language=GLSL
 const SHAPE_FRAGMENT = /* glsl */ `
 uniform float dark;
-varying vec3 vNormal;
 varying vec4 vTone;
 varying vec4 vFrame;
 varying float vFade;
@@ -335,9 +332,8 @@ void main() {
   float w = fwidth(e);
   /* The edge as a line about a pixel and a half wide, whatever the size. */
   float line = 1.0 - smoothstep(w * 0.6, w * 2.2, e);
-  /* **Flat and one color**: the group's tone as a grey of its brightness, a
-     steady face and a fine edge, with no glow inside the face. */
-  vec3 base = vec3(dot(vTone.rgb, vec3(0.299, 0.587, 0.114)));
+  /* A steady face and a fine edge, with no glow inside the face. */
+  vec3 base = vTone.rgb;
   vec3 edge = dark > 0.5 ? mix(base, vec3(1.0), 0.35) : base * 0.8;
   float faceAlpha = dark > 0.5 ? 0.09 : 0.12;
   float alpha = mix(faceAlpha, 1.0, line) * vTone.a * vFade;
@@ -1035,6 +1031,8 @@ export const threeDriver = (
   /* Each note's tint, size, shape and glow, written in place on every paint,
      and made again only when the notes change. */
   let tints = new Float32Array()
+  /* Which notes are drawn in a tone's color, which a mesh keeps. */
+  let toned = new Uint8Array()
   let shapes = new Float32Array()
   let glows = new Float32Array()
   /* How each note's size is grown for the selection, before the pointer's own. */
@@ -1073,6 +1071,7 @@ export const threeDriver = (
     }
     if (tints.length !== ids.length * 4) {
       tints = new Float32Array(ids.length * 4)
+      toned = new Uint8Array(ids.length)
       drawnSizes = new Float32Array(ids.length)
       shapes = new Float32Array(ids.length)
       glows = new Float32Array(ids.length)
@@ -1086,6 +1085,7 @@ export const threeDriver = (
       const look = (looks as GraphLooks).node(id)
       const [red, green, blue] = channels(look.color)
       const alpha = look.hidden ? 0 : 1
+      toned[spot] = look.toned ? 1 : 0
       if (
         tints[spot * 4] !== red ||
         tints[spot * 4 + 1] !== green ||
@@ -1193,8 +1193,17 @@ export const threeDriver = (
       const mesh = solidShape.mesh
       if (mesh) {
         const tone = new Float32Array(spots.length * 4)
+        /* **A mesh is drawn in one color**: a group's as a gray of its
+           brightness, so a field of cubes reads as one set of marks, and a
+           tone's as it is, so an incident stays red. */
         spots.forEach((spot, at) => {
-          tone.set(tints.subarray(spot * 4, spot * 4 + 4), at * 4)
+          const own = tints.subarray(spot * 4, spot * 4 + 4)
+          tone.set(own, at * 4)
+          if (!toned[spot]) {
+            const gray =
+              0.299 * (own[0] as number) + 0.587 * (own[1] as number) + 0.114 * (own[2] as number)
+            tone.fill(gray, at * 4, at * 4 + 3)
+          }
         })
         mesh.geometry = solidShape.geometry
         mesh.geometry.setAttribute('tone', new InstancedBufferAttribute(tone, 4))
