@@ -335,14 +335,14 @@ void main() {
   float w = fwidth(e);
   /* The edge as a line about a pixel and a half wide, whatever the size. */
   float line = 1.0 - smoothstep(w * 0.6, w * 2.2, e);
-  float inner = exp(-e * 12.0);
-  float facing = abs(normalize(vNormal).z);
-  vec3 edge = dark > 0.5 ? mix(vTone.rgb, vec3(1.0), 0.35) : vTone.rgb * 0.8;
-  vec3 face = vTone.rgb * (dark > 0.5 ? 0.3 + 0.7 * inner : 1.0);
-  float faceAlpha = (dark > 0.5 ? 0.1 : 0.16) + 0.3 * inner + 0.12 * (1.0 - facing);
+  /* **Flat and one color**: the group's tone as a grey of its brightness, a
+     steady face and a fine edge, with no glow inside the face. */
+  vec3 base = vec3(dot(vTone.rgb, vec3(0.299, 0.587, 0.114)));
+  vec3 edge = dark > 0.5 ? mix(base, vec3(1.0), 0.35) : base * 0.8;
+  float faceAlpha = dark > 0.5 ? 0.09 : 0.12;
   float alpha = mix(faceAlpha, 1.0, line) * vTone.a * vFade;
   if (alpha < 0.01) discard;
-  gl_FragColor = vec4(mix(face, edge, line), alpha);
+  gl_FragColor = vec4(mix(base, edge, line), alpha);
 }
 `
 
