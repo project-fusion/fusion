@@ -233,6 +233,13 @@ const FADED = 0.6
 export const TEMPER = 0.3
 
 /**
+ * How far a group's color is then moved toward the brand, so every group
+ * sits in one family and the graph takes the page's temperature: cool under
+ * the default brand, warm under a warm one. Small, so the groups stay apart.
+ */
+export const COOL = 0.14
+
+/**
  * How the graph is drawn for one selection.
  *
  * **The neighborhood stands out and the rest steps back**, which is what
@@ -274,7 +281,11 @@ export const looksOf = (options: {
     const at = group === undefined ? undefined : order.get(group)
     return at === undefined || colors.series.length === 0
       ? colors.muted
-      : mixRgb(colors.series[at % colors.series.length] as string, colors.muted, TEMPER)
+      : mixRgb(
+          mixRgb(colors.series[at % colors.series.length] as string, colors.muted, TEMPER),
+          colors.primary,
+          COOL,
+        )
   }
   const focused = selected !== undefined
   const hidden = (id: string): boolean => shown !== undefined && !shown.has(id)
