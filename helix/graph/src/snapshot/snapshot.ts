@@ -1,4 +1,4 @@
-import type { GraphTone, NodeLook, NoteFacts } from '../connect-graph/looks.js'
+import { type GraphTone, type NodeLook, type NoteFacts, TEMPER } from '../connect-graph/looks.js'
 import { type GraphReach, reachOf } from '../connect-graph/reach.js'
 import { pixelsOf, sizeOf } from '../connect-graph/sizes.js'
 import { type Box, clearOf } from '../overlay/overlay.js'
@@ -185,7 +185,7 @@ export const graphSnapshot = (
   /* Groups take the series in the order of their names, as the drawing gives them. */
   const groups = [...new Set(nodes.flatMap((node) => (node.group ? [node.group] : [])))].sort()
   const series = new Map(
-    groups.map((group, index) => [group, token(`series-${(index % SERIES) + 1}`)]),
+    groups.map((group, index) => [group, mix(token(`series-${(index % SERIES) + 1}`), token('foreground-muted'), TEMPER * 100)]),
   )
   const own = (node: SnapshotNode): string =>
     node.tone

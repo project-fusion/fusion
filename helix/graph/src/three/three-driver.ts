@@ -118,20 +118,20 @@ const TURNING = 5000
  * how far it reaches for them, in the spacing of the notes; and how much
  * weight of notes makes the wash whole.
  */
-const WASH = { dark: 0.14, full: 1.5, light: 0.18, notes: 6, reach: 3.5 }
+const WASH = { dark: 0.09, full: 1.5, light: 0.11, notes: 6, reach: 3.5 }
 
 /**
  * How strong the halo every note carries is, on a dark ground and a light
  * one: light that falls off the note into the dark, and almost none on a
  * light ground, where a halo would read as a smudge.
  */
-const BLOOM = { dark: 0.28, light: 0 }
+const BLOOM = { dark: 0.14, light: 0 }
 
 /** Where the light falls from, fixed in the scene: above, to the left, and in front. */
 const LIGHT = new Vector3(-0.4, 0.8, 0.45).normalize()
 
 /** How wide links are drawn, in pixels on screen: all of them, and the ones the reader is on. */
-const WIDTH = { lit: 1.8, quiet: 0.8 }
+const WIDTH = { lit: 1.5, quiet: 0.6 }
 
 /** The field of view, in degrees. Narrow, so depth reads without the edges stretching. */
 const FOV = 40
