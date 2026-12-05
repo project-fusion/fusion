@@ -281,5 +281,8 @@
       round(calc(var(--helix-size-control) * 0.4), 2px),
       var(--helix-size-icon-sm)
     );
+    /* The steps derived from it follow, as `[data-density]` redeclares them. */
+    --helix-size-icon-loose: round(calc(var(--helix-size-icon) * 1.2), 2px);
+    --helix-size-icon-tight: round(calc(var(--helix-size-icon) * 0.8), 2px);
   }
 }

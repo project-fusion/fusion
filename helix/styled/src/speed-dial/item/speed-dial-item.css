@@ -50,7 +50,7 @@
      measured by two scorers in round 16. */
   border: var(--helix-border-floating) solid var(--helix-color-border-floating);
   border-radius: var(--helix-radii-full);
-  box-shadow: var(--helix-shadow-raised);
+  box-shadow: var(--speed-dial-item-shadow, var(--helix-shadow-raised));
   box-sizing: border-box;
   color: var(--speed-dial-item-color, var(--helix-color-foreground));
   display: inline-flex;
