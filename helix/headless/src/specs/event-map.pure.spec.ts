@@ -53,9 +53,9 @@ import type { HelixShortcutEvent } from '../kbd/events/index.js'
 import type { HelixActionEvent } from '../list/events/index.js'
 import type {
   HelixMapClusterEvent,
+  HelixMapErrorEvent,
   HelixMapPanEvent,
   HelixMapPartChangeEvent,
-  HelixMapErrorEvent,
   HelixMapReadyEvent,
   HelixMapRotateEvent,
   HelixMapTiltEvent,
