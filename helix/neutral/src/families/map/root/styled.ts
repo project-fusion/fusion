@@ -286,6 +286,31 @@ export default styles(
           ),
         ]),
       ]),
+      /* **One quiet line when the tiles could not load**, whatever stopped
+         them: a map with no basemap otherwise looks like it is still drawing.
+         Centered at the top of the viewport, on the credit's glass, and gone
+         once the map is drawn whole. */
+      on('notice', [
+        web([
+          rule({
+            backdropFilter: token('material-backdrop'),
+            backgroundColor: token('material-panel'),
+            borderRadius: token('radii-sm'),
+            color: hook.attributionColor,
+            fontSize: hook.attributionFontSize,
+            insetBlockStart: token('space-xs'),
+            insetInlineStart: '50%',
+            maxInlineSize: difference('100%', product(token('space-xs'), 2)),
+            overflow: 'hidden',
+            padding: [token('space-2xs'), token('space-xs')],
+            position: 'absolute',
+            textOverflow: 'ellipsis',
+            translate: ['-50%', 0],
+            whiteSpace: 'nowrap',
+            zIndex: 1,
+          }),
+        ]),
+      ]),
       /* Written out: the whole credit while it is pointed at or holds the
          focus. */
       on(
