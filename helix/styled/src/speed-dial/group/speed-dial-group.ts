@@ -19,6 +19,7 @@ import { styles } from './speed-dial-group.css.js'
  *
  * @cssproperty --speed-dial-group-label-color - Color of the group's name.
  * @cssproperty --speed-dial-group-label-font-size - Size of the group's name.
+ * @cssproperty --speed-dial-group-label-shadow - Lift under the chip holding the group's name, none by default beside its floating edge.
  */
 @customElement('helix-speed-dial-group')
 export class HelixSpeedDialGroup extends HelixHeadlessSpeedDialGroup {

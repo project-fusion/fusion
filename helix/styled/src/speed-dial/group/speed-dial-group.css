@@ -20,6 +20,7 @@
   /* The actions' edge, for the same reason: on black the chip had none. */
   border: var(--helix-border-floating) solid var(--helix-color-border-floating);
   border-radius: var(--helix-radii-sm);
+  box-shadow: var(--speed-dial-group-label-shadow, none);
   color: var(--speed-dial-group-label-color, var(--helix-color-foreground-muted));
   font-family: var(--helix-font-sans);
   font-size: var(--speed-dial-group-label-font-size, var(--helix-text-xs));
