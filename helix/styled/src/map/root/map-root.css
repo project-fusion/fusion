@@ -43,6 +43,28 @@
   position: relative;
 }
 
+/* **One quiet line when the tiles could not load**, as when a content blocker
+   cancels the request: a map with no basemap otherwise looks like it is still
+   drawing. Centered at the top of the viewport, on the credit's glass, and
+   gone once the map is drawn whole. */
+[part="notice"] {
+  backdrop-filter: var(--helix-material-backdrop);
+  background-color: var(--helix-material-panel);
+  border-radius: var(--helix-radii-sm);
+  color: var(--map-attribution-color, var(--helix-color-foreground-muted));
+  font-size: var(--map-attribution-font-size, var(--helix-text-xs));
+  inset-block-start: var(--helix-space-xs);
+  inset-inline-start: 50%;
+  max-inline-size: calc(100% - var(--helix-space-xs) * 2);
+  overflow: hidden;
+  padding: var(--helix-space-2xs) var(--helix-space-xs);
+  position: absolute;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 1;
+}
+
 /* **The routes and areas, said rather than shown.** The renderer draws them
    for a reader who can see the map, and this list names them for one who
    cannot, which is the part of it a sighted reader would only read twice.

@@ -24,6 +24,10 @@ import { drawMapImage, IMAGE_RATIO } from './map-images.js'
 
 /** What MapLibre hands a listener, as far as the driver reads it. */
 interface MapLibreEvent {
+  /** On `error`: what went wrong, with `status` 0 for a request that never got an answer. */
+  error?: { status?: number }
+  /** On `error`: the source it was loading, absent for the style's own glyphs and sprites. */
+  sourceId?: string
   /** On `styleimagemissing`: the image a layer names and the style has not got. */
   id?: string
   /** On a press or a move: where the pointer is, in the map's box. */
@@ -509,6 +513,7 @@ export interface MapLibreMap {
   off(
     type:
       | 'click'
+      | 'error'
       | 'idle'
       | 'load'
       | 'mousemove'
@@ -524,6 +529,7 @@ export interface MapLibreMap {
   on(
     type:
       | 'click'
+      | 'error'
       | 'idle'
       | 'load'
       | 'mousemove'
@@ -773,6 +779,19 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
         }
       },
     }
+  },
+  /* **A request that never got an answer**, `status` 0 as MapLibre says it for
+     a content blocker's cancel and for no network, on a source: its TileJSON
+     or one of its tiles. A 404 for a tile that does not exist has a status
+     and is the map being the map, and a glyph or a sprite has no source. */
+  failed: (unreached) => {
+    const heard = (event?: MapLibreEvent): void => {
+      if (event?.sourceId !== undefined && event.error?.status === 0) {
+        unreached()
+      }
+    }
+    map.on('error', heard)
+    return () => map.off('error', heard)
   },
   fit: ({ northEast, southWest }, padding, motion) => {
     map.fitBounds(

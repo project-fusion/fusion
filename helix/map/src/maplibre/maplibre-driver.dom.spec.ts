@@ -24,6 +24,7 @@ const stand = (): {
   fire(
     type:
       | 'click'
+      | 'error'
       | 'idle'
       | 'load'
       | 'mousemove'
@@ -32,7 +33,12 @@ const stand = (): {
       | 'resize'
       | 'sourcedata'
       | 'styledata',
-    event?: { point?: { x: number; y: number }; sourceDataType?: string },
+    event?: {
+      error?: { status?: number }
+      point?: { x: number; y: number }
+      sourceDataType?: string
+      sourceId?: string
+    },
   ): void
   map: MapLibreMap
   notReady(): void
@@ -43,7 +49,14 @@ const stand = (): {
   const asked: string[] = []
   const listeners = new Map<
     string,
-    Set<(event?: { point?: { x: number; y: number }; sourceDataType?: string }) => void>
+    Set<
+      (event?: {
+        error?: { status?: number }
+        point?: { x: number; y: number }
+        sourceDataType?: string
+        sourceId?: string
+      }) => void
+    >
   >()
   const container = document.createElement('div')
   container.innerHTML = '<div class="maplibregl-ctrl-attrib">MapLibre credit</div>'
@@ -151,6 +164,7 @@ const stand = (): {
   const fire = (
     type:
       | 'click'
+      | 'error'
       | 'idle'
       | 'load'
       | 'mousemove'
@@ -159,7 +173,12 @@ const stand = (): {
       | 'resize'
       | 'sourcedata'
       | 'styledata',
-    event?: { point?: { x: number; y: number }; sourceDataType?: string },
+    event?: {
+      error?: { status?: number }
+      point?: { x: number; y: number }
+      sourceDataType?: string
+      sourceId?: string
+    },
   ): void => {
     for (const listener of listeners.get(type) ?? []) {
       listener(event)
@@ -446,6 +465,24 @@ describe('mapLibreDriver', () => {
     stop?.()
     fire('move')
     expect(heard).toBe(2)
+  })
+
+  test('a source whose request never got an answer is unreached, and a tile that is not there is not', () => {
+    const { fire, map } = stand()
+    let heard = 0
+    const stop = maplibre.mapLibreDriver(map).failed?.(() => {
+      heard += 1
+    })
+    // A tile that does not exist has a status, and the style's glyphs have no source.
+    fire('error', { error: { status: 404 }, sourceId: 'base' })
+    fire('error', { error: { status: 0 } })
+    expect(heard).toBe(0)
+    // What a content blocker's cancel looks like: a source, and no status but 0.
+    fire('error', { error: { status: 0 }, sourceId: 'base' })
+    expect(heard).toBe(1)
+    stop?.()
+    fire('error', { error: { status: 0 }, sourceId: 'base' })
+    expect(heard).toBe(1)
   })
 
   test('the canvas is what it takes out of the tab order', () => {

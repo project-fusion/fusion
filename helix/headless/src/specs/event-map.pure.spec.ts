@@ -55,6 +55,7 @@ import type {
   HelixMapClusterEvent,
   HelixMapPanEvent,
   HelixMapPartChangeEvent,
+  HelixMapErrorEvent,
   HelixMapReadyEvent,
   HelixMapRotateEvent,
   HelixMapTiltEvent,
@@ -328,6 +329,10 @@ const listenToEveryEvent = (): void => {
     element.addEventListener('helix-map-cluster', (event) => {
       const detail: HelixMapClusterEvent['detail'] = event.detail
       seen.push(detail)
+    })
+    element.addEventListener('helix-map-error', (event) => {
+      const typed: HelixMapErrorEvent = event
+      seen.push(typed)
     })
     element.addEventListener('helix-map-pan', (event) => {
       const detail: HelixMapPanEvent['detail'] = event.detail

@@ -4,6 +4,7 @@
  */
 import { registerEventNames } from '@fusion.dev/helix-core'
 import { HelixMapClusterEvent } from './map-cluster.js'
+import { HelixMapErrorEvent } from './map-error.js'
 import { HelixMapPanEvent } from './map-pan.js'
 import { HelixMapPartChangeEvent } from './map-part-change.js'
 import { HelixMapReadyEvent } from './map-ready.js'
@@ -21,6 +22,7 @@ export type {
 } from './details.js'
 export {
   HelixMapClusterEvent,
+  HelixMapErrorEvent,
   HelixMapPanEvent,
   HelixMapPartChangeEvent,
   HelixMapReadyEvent,
@@ -31,6 +33,7 @@ export {
 
 const registry = {
   HelixMapClusterEvent,
+  HelixMapErrorEvent,
   HelixMapPanEvent,
   HelixMapPartChangeEvent,
   HelixMapReadyEvent,
