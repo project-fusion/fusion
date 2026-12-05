@@ -27,8 +27,8 @@
   padding-block: var(--helix-space-2xs);
   padding-inline: var(--_log-row-inset, var(--log-padding-inline, var(--helix-space-md)));
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
   white-space: nowrap;
 }
 
@@ -79,7 +79,7 @@
   order: var(--_log-caret-order, 0);
   rotate: -90deg;
   transition:
-    color var(--helix-duration-fast) var(--helix-easing-standard),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback),
     rotate var(--helix-duration-fast) var(--helix-easing-standard);
 }
 

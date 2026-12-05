@@ -180,8 +180,8 @@
   /* Hover, press, and the end of the slides, eased as Button's are, so
      reaching the last slide dims the control that can go no further. */
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    color var(--helix-duration-fast) var(--helix-easing-standard),
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback),
     opacity var(--helix-duration-fast) var(--helix-easing-standard);
 }
 

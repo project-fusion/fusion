@@ -82,9 +82,9 @@
   /* And the edge, so a page becoming the current one takes its frame over
      the same beat as its fill. */
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    border-color var(--helix-duration-fast) var(--helix-easing-standard),
-    color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    border-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part="first"]:hover,

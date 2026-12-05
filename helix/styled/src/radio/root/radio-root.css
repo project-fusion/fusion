@@ -55,7 +55,7 @@
   flex: 0 0 auto;
   inline-size: var(--_radio-size);
   place-items: center;
-  transition: border-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: border-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* The edge firms up and takes no color. A circle that turns brand-blue on hover
@@ -191,8 +191,8 @@ slot[name="indicator"]::slotted(*) {
   inline-size: 100%;
   padding: var(--radio-card-padding, var(--helix-space-md));
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    border-color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    border-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* The ground carries it and the edge goes, which is exactly what `Card` does
@@ -314,8 +314,8 @@ slot[name="indicator"]::slotted(*) {
   justify-content: center;
   padding: 0;
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    box-shadow var(--helix-duration-fast) var(--helix-easing-standard),
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    box-shadow var(--helix-duration-feedback) var(--helix-easing-feedback),
     translate var(--helix-duration-fast) var(--helix-easing-standard);
 }
 

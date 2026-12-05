@@ -87,7 +87,7 @@
   gap: var(--helix-space-xs);
   min-block-size: var(--helix-size-control-tight);
   padding-inline: var(--helix-space-md);
-  transition: background-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part~="preset"]:hover {

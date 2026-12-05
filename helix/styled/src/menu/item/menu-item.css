@@ -60,7 +60,7 @@
      the headings' column whichever it is. */
   margin-inline: calc(var(--helix-space-field) - var(--_menu-bleed, var(--helix-space-field)));
   padding-inline: var(--_menu-bleed, var(--helix-space-field));
-  transition: background-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* Relative to the menu's own surface. **One highlight in a menu, the row with

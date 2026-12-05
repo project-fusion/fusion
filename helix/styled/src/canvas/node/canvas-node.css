@@ -240,7 +240,7 @@
   opacity: 0;
   position: absolute;
   transform: translate(-50%, -50%);
-  transition: opacity var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: opacity var(--helix-duration-fast) var(--helix-easing-feedback);
 }
 
 /* A larger reach than the dot, since the dot shrinks with the board's zoom
@@ -268,7 +268,7 @@
 :host {
   outline: var(--helix-border-thick) solid transparent;
   outline-offset: calc(var(--helix-border-thin) * -1);
-  transition: outline-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: outline-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 :host(:state(selected)) {
@@ -406,7 +406,7 @@
   inset-inline-start: var(--canvas-move-inset, var(--helix-space-xs));
   opacity: 0;
   position: absolute;
-  transition: opacity var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: opacity var(--helix-duration-fast) var(--helix-easing-feedback);
 }
 
 /* A reach of 24 pixels around a mark of a few, the size WCAG 2.5.8 asks a

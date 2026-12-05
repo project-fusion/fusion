@@ -58,7 +58,7 @@
   min-inline-size: 0;
   justify-content: center;
   text-align: center;
-  transition: border-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: border-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* `:host(:not(:disabled))`, not `[disabled]`. The pseudo-class also matches an

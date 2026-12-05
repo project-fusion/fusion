@@ -228,7 +228,7 @@ slot[name="icon"]::slotted(*) {
   inline-size: var(--helix-size-control);
   place-content: center;
   place-items: center;
-  transition: color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part="dismiss"] svg {

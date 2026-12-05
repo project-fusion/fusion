@@ -10,8 +10,8 @@
   gap: var(--helix-space-2xs);
   padding: var(--code-input-padding, var(--helix-space-xs));
   transition:
-    border-color var(--helix-duration-fast) var(--helix-easing-standard),
-    background-color var(--helix-duration-fast) var(--helix-easing-standard);
+    border-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* The box that scrolls fills the field, and shrinks under a narrow host, so a
@@ -75,7 +75,7 @@ slot[name="end"]::slotted(*) {
   justify-content: center;
   min-block-size: var(--helix-size-icon-loose);
   min-inline-size: var(--helix-size-icon-loose);
-  transition: color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part="clear"]:hover,

@@ -463,7 +463,7 @@
   inline-size: var(--_drawer-dismiss);
   place-content: center;
   place-items: center;
-  transition: color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part="dismiss"] svg {

@@ -69,8 +69,8 @@
   inline-size: var(--_switch-width);
   position: relative;
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    border-color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    border-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* Traveling rather than appearing, which is the whole of what a switch says:
@@ -135,9 +135,9 @@
      its new colors. */
   transition:
     translate var(--helix-duration-fast) var(--helix-easing-emphasized),
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    border-color var(--helix-duration-fast) var(--helix-easing-standard),
-    color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    border-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* No hairline once it is on: the thumb is white on the accent, which separates

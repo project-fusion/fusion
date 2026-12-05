@@ -73,8 +73,8 @@
   inline-size: var(--_checkbox-size);
   margin: var(--helix-space-none);
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    border-color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    border-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* Monotone, for the reason under the checked rule: a box that turns brand-blue
@@ -252,8 +252,8 @@ slot[name="dash"]::slotted(*) {
   inset: 0;
   position: absolute;
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    border-color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    border-color var(--helix-duration-feedback) var(--helix-easing-feedback);
   z-index: var(--helix-layer-beneath);
 }
 

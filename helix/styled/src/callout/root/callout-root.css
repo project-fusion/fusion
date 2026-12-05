@@ -196,8 +196,8 @@ slot[name="icon"]::slotted(*) {
   place-content: center;
   place-items: center;
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* A well under the pointer, mixed from the foreground so it shows on the

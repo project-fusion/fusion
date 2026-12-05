@@ -40,8 +40,8 @@
   );
   padding-inline: var(--helix-space-field);
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    border-color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    border-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* One line where one date is held, so a narrow field keeps its calendar icon in
@@ -90,7 +90,7 @@ slot[name="end"]::slotted(*) {
   inline-size: var(--helix-size-icon-loose);
   margin: calc((var(--helix-size-icon-tight) - var(--helix-size-icon-loose)) / 2);
   place-items: center;
-  transition: color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part="trigger"]::after {
@@ -159,7 +159,7 @@ slot[name="trigger"]::slotted(*) {
   justify-content: center;
   min-block-size: var(--helix-size-icon-loose);
   min-inline-size: var(--helix-size-icon-loose);
-  transition: color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part="clear"]:hover {

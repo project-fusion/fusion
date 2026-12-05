@@ -127,7 +127,7 @@
   margin-inline-start: calc(var(--splitter-thickness, var(--helix-border-thin)) / -2);
   position: absolute;
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
     inline-size var(--helix-duration-fast) var(--helix-easing-standard);
 }
 
@@ -146,7 +146,7 @@
   inset-inline: 0;
   margin-block-start: calc(var(--splitter-thickness, var(--helix-border-thin)) / -2);
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
     block-size var(--helix-duration-fast) var(--helix-easing-standard);
 }
 
@@ -263,7 +263,7 @@
   border-radius: var(--helix-radii-full);
   content: "";
   position: absolute;
-  transition: background-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* Along the run, centered, and offset to the leading side of the line. */

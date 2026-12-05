@@ -25,7 +25,7 @@
      steppers, and that clipped their press boxes with them: on a touch screen
      each took 40 by 38 of a finger's 44. The steppers round their own outer
      corners below instead. */
-  transition: border-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: border-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 :host(:disabled) [part="field"] {
@@ -120,8 +120,8 @@ slot[name="end"]::slotted(*) {
   );
   justify-content: center;
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part="decrement"] {

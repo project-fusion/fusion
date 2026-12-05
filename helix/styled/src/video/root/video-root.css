@@ -547,7 +547,7 @@ slot[name$="-icon"]::slotted(*) {
   inset-inline-start: 50%;
   justify-content: center;
   position: absolute;
-  transition: background-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
   translate: -50% -50%;
 }
 

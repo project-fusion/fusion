@@ -10,9 +10,9 @@
   /* One offset, in both states. */
   text-underline-offset: 0.25em;
   transition:
-    color var(--helix-duration-fast) var(--helix-easing-standard),
-    text-decoration-color var(--helix-duration-fast) var(--helix-easing-standard),
-    text-decoration-thickness var(--helix-duration-fast) var(--helix-easing-standard);
+    color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    text-decoration-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    text-decoration-thickness var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [data-link]:hover {

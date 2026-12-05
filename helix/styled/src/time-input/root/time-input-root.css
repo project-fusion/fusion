@@ -38,8 +38,8 @@
   gap: var(--helix-space-2xs);
   padding-inline: var(--helix-space-field);
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    border-color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    border-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* The color goes on the slot, where whatever is assigned inherits it. Written
@@ -84,7 +84,7 @@ slot[name="end"]::slotted(*) {
   inline-size: var(--helix-size-icon-loose);
   justify-content: center;
   margin: calc((var(--helix-size-icon-tight) - var(--helix-size-icon-loose)) / 2);
-  transition: color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* **Wrapping is for the tags, and a field with none never needs it.**
@@ -161,7 +161,7 @@ slot[name="end"]::slotted(*) {
   justify-content: center;
   min-block-size: var(--helix-size-icon-loose);
   min-inline-size: var(--helix-size-icon-loose);
-  transition: color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part="clear"]:hover {

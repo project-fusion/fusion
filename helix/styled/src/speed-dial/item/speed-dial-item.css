@@ -54,8 +54,8 @@
      row off and leave this. */
   pointer-events: auto;
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    box-shadow var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    box-shadow var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part="item"]:not(:disabled):hover [part="icon"] {
