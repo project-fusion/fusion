@@ -1,4 +1,5 @@
 import { type ColorBytesAlpha, readColorAlpha } from '@fusion.dev/helix-core'
+import { COOL, TEMPER } from '@fusion.dev/helix-core/graph'
 
 /**
  * The colors a graph is drawn in, each `rgb()`, read from the page's tokens
@@ -235,28 +236,7 @@ export interface GraphLooks {
  */
 const FADED = 0.6
 
-/**
- * The same on a dark ground, where a note mixed 0.6 toward black fell to
- * about 1.3:1 and dropped out of the drawing (radial review, December 13,
- * 2026). At 0.42 it keeps about 2:1, still well under the neighborhood.
- */
-const FADED_DARK = 0.42
-
-/**
- * How far a group's series color is moved toward the muted ink before a note
- * is drawn in it. The series are chosen to be told apart in a bar chart, at
- * full chroma, and a thousand notes in them at once read as confetti. At 0.3
- * the groups stay apart, which is what they are for, and no group is a
- * primary.
- */
-export const TEMPER = 0.3
-
-/**
- * How far a group's color is then moved toward the brand, so every group
- * sits in one family and the graph takes the page's temperature: cool under
- * the default brand, warm under a warm one. Small, so the groups stay apart.
- */
-export const COOL = 0.14
+export { COOL, TEMPER } from '@fusion.dev/helix-core/graph'
 
 /**
  * Which colors the notes are drawn in: `series`, each group in its own, or
