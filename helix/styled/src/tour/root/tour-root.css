@@ -21,7 +21,7 @@
      3:1, which light does not need, its scrim darkening a white page. */
   box-shadow:
     0 0 0 var(--helix-border-thin)
-      var(--tour-spotlight-ring-color, light-dark(transparent, var(--helix-color-border-hover))),
+    var(--tour-spotlight-ring-color, light-dark(transparent, var(--helix-color-border-hover))),
     0 0 0 200vmax var(--tour-scrim-color, var(--helix-color-overlay));
   pointer-events: none;
   position: fixed;
