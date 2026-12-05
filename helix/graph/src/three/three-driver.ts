@@ -76,6 +76,13 @@ export interface ThreeDriverOptions {
   layoutLimit?: number | undefined
   /** A note's shape where it does not say: `circle` by default, `square` or `diamond`. A `ring` is drawn as a circle. */
   shape?: NodeLook['shape']
+  /**
+   * How much of a shape's surface is shaded, from 0 to 1, where the notes
+   * are on one: its notes' colors washed over it and the light on it. 1 by
+   * default. Less leaves a faint outline that still hides the far side's
+   * notes.
+   */
+  surfaceShade?: number | undefined
 }
 
 /** The shader's numbers for the shapes it draws. A ring has none, and is a circle. */
@@ -363,6 +370,7 @@ const SOLID_FRAGMENT = /* glsl */ `
 uniform vec3 ground;
 uniform vec3 ink;
 uniform float strength;
+uniform float shade;
 varying vec3 vNormal;
 varying vec3 vView;
 varying vec4 vWash;
@@ -377,9 +385,9 @@ void main() {
   if (dot(normal, view) < 0.0) normal = -normal;
   float edge = 1.0 - dot(normal, view);
   float lit = max(dot(normal, normalize(vec3(-0.4, 0.8, 0.45))), 0.0);
-  float washed = strength * vWash.a;
+  float washed = strength * vWash.a * shade;
   vec3 base = mix(ground, vWash.rgb, washed);
-  vec3 shaded = mix(base, ink, 0.1 * pow(edge, 2.0) + 0.17 * lit * lit);
+  vec3 shaded = mix(base, ink, (0.1 * pow(edge, 2.0) + 0.17 * lit * lit) * shade);
   vec3 rim = mix(shaded, vWash.rgb, washed * 1.6 * pow(edge, 3.0));
   gl_FragColor = vec4(rim, 1.0);
 }
@@ -668,6 +676,7 @@ export const threeDriver = (
       uniforms: {
         ground: { value: [0, 0, 0] },
         ink: { value: [1, 1, 1] },
+        shade: { value: Math.min(Math.max(options.surfaceShade ?? 1, 0), 1) },
         strength: { value: WASH.dark },
       },
       vertexShader: SOLID_VERTEX,
