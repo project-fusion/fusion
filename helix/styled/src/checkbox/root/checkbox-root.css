@@ -423,6 +423,18 @@ slot[name="dash"]::slotted(*) {
      20 from its bottom, measured by two scorers in round 16. */
   :host(:not([separation="filled"], [separation="outlined"])) [part="field"] {
     min-block-size: 0;
-    padding-block: max(0px, calc((var(--helix-size-target) - var(--_checkbox-size)) / 2));
+    /* Less the taller of the control and the label's first line, which sets
+       the row where it is the taller: at `sm` a 19.5 line beside a 16 control
+       made a 47.5 row, measured in round 17. */
+    padding-block: max(
+      0px,
+      calc(
+        (
+          var(--helix-size-target) -
+          max(var(--_checkbox-size), calc(var(--helix-text-control) * var(--helix-leading-normal)))
+        ) /
+        2
+      )
+    );
   }
 }

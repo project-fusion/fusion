@@ -158,7 +158,7 @@ Where the primary pointer is coarse, such as on a phone, these sizes change:
 - A Table row does not grow to the target. It keeps its density's height, and
   only its text takes the larger touch size. A selectable Data Table row is the
   exception: its checkbox takes the 44px press, so the row is 45px tall with its
-  rule.
+  rule at `sm` and `md`, and keeps its own taller row at `lg`.
 - A Navigation bar is 44px tall. Its links and its current-page pill keep the
   32px they are drawn at, and each link's press fills the bar.
 - At `sm`, the tight icon step is at least 16px, so an Icon Button, a field's
