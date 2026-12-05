@@ -282,6 +282,7 @@ const capsule = (x, y, z, a, b, r0, r1) => {
 const parts = (x, y, z) => {
   const outside = read(side, x, y)
   let cerebrum = Math.max(outside, Math.abs(z) - reach(x, outside))
+  const whole = cerebrum
   /* The fissure between the hemispheres, from the top down to where they join. */
   cerebrum = smax(cerebrum, -Math.max(Math.abs(z) - 2.4, y - fissureFloor(x)), 2.5)
   /* The grooves, carved only as deep as each goes from the surface. */
@@ -294,14 +295,19 @@ const parts = (x, y, z) => {
   if (cerebrum > -6 && cerebrum < 6) {
     cerebrum += 4.5 * folds(x, y, z)
   }
-  /* The cerebellum's two lobes, finely striped across. */
+  /* **The cerebellum tucked under the back of the cerebrum**, against the
+     brainstem: two lobes joined across the middle into one wide mass, its
+     top flattened where it meets the cerebrum above it, and finely striped
+     in arcs around its front, as its folia run. */
   let cerebellum = smin(
-    ellipsoid(x, y, z, 178, 138, 21, 31, 19, 27),
-    ellipsoid(x, y, z, 178, 138, -21, 31, 19, 27),
-    10,
+    ellipsoid(x, y, z, 170, 122, 19, 36, 21, 28),
+    ellipsoid(x, y, z, 170, 122, -19, 36, 21, 28),
+    14,
   )
+  cerebellum = smax(cerebellum, -(whole + 1), 4)
   if (cerebellum > -4 && cerebellum < 4) {
-    cerebellum += 0.9 * (1 - smoothstep(0, 0.5, Math.abs(Math.sin(0.8 * y + 0.12 * x))))
+    const arc = Math.hypot(x - 138, y - 118)
+    cerebellum += 0.9 * (1 - smoothstep(0, 0.5, Math.abs(Math.sin(0.9 * arc))))
   }
   /* The brainstem, and the pons swelling at its front. */
   const stem = smin(
