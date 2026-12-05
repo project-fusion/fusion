@@ -66,11 +66,28 @@ export interface GraphPictureOptions {
 }
 
 /**
- * A color, as theme tokens: the token `color-<base>`, moved toward the token
- * `color-<toward>` by `by` percent in sRGB where `toward` is given.
+ * How far a group's series color is moved toward the muted ink before a note
+ * is drawn in it. The series are chosen to be told apart in a bar chart, at
+ * full chroma, and a thousand notes in them at once read as confetti. At 0.3
+ * the groups stay apart, which is what they are for, and no group is a
+ * primary.
+ */
+export const TEMPER = 0.3
+
+/**
+ * How far a group's color is then moved toward the brand, so every group
+ * sits in one family and the graph takes the page's temperature: cool under
+ * the default brand, warm under a warm one. Small, so the groups stay apart.
+ */
+export const COOL = 0.14
+
+/**
+ * A color, as theme tokens: the token `color-<base>`, or the ink `base`, moved
+ * toward the token `color-<toward>` by `by` percent in sRGB where `toward` is
+ * given.
  */
 export interface GraphInk {
-  readonly base: string
+  readonly base: string | GraphInk
   readonly by?: number | undefined
   readonly toward?: string | undefined
 }
@@ -152,7 +169,7 @@ export const widthOf = (text: string, size: number): number => text.length * siz
 
 /** One ink moved toward a token by `by` percent, or the ink itself where `by` is none. */
 export const mixed = (from: GraphInk, toward: string, by: number): GraphInk =>
-  by <= 0 ? from : { base: from.base, by, toward }
+  by <= 0 ? from : { base: from.toward === undefined ? from.base : from, by, toward }
 
 /** A tone's ink, as `toneColor` reads it: `neutral` is the muted ink. */
 const toneOf = (tone: GraphNodeTone): GraphInk => ({
@@ -215,7 +232,11 @@ export const sceneOf = (
   const series = new Map(
     groups.map((group, index): [string, GraphInk] => [
       group,
-      { base: `series-${(index % SERIES) + 1}` },
+      mixed(
+        mixed({ base: `series-${(index % SERIES) + 1}` }, 'foreground-muted', TEMPER * 100),
+        'primary',
+        COOL * 100,
+      ),
     ]),
   )
   const own = (node: PictureNode): GraphInk =>
