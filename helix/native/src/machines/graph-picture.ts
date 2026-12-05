@@ -74,9 +74,13 @@ export interface GraphDrawing {
 /** A short number, so a path of thousands is not a page of decimals. */
 const short = (value: number): string => String(Math.round(value * 10) / 10)
 
-/** An ink in the theme's colors: a token, moved toward another in sRGB where the ink says. */
+/**
+ * An ink in the theme's colors: a token, or an ink of its own, moved toward
+ * another token in sRGB where the ink says.
+ */
 export const inkColor = (theme: Theme, ink: GraphInk): string => {
-  const base = colorOf(theme, `color-${ink.base}`)
+  const base =
+    typeof ink.base === 'string' ? colorOf(theme, `color-${ink.base}`) : inkColor(theme, ink.base)
   return ink.toward === undefined || ink.by === undefined
     ? base
     : mix(colorOf(theme, `color-${ink.toward}`), ink.by, base, 'srgb')

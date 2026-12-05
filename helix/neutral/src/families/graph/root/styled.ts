@@ -438,52 +438,228 @@ export default styles(
         ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 9)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-9') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-9'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 10)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-10') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-10'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 11)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-11') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-11'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 12)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-12') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-12'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 13)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-13') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-13'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 14)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-14') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-14'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 15)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-15') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-15'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 16)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-16') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-16'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 17)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-17') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-17'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 18)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-18') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-18'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 19)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-19') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-19'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 20)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-20') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-20'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 21)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-21') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-21'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 22)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-22') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-22'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 23)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-23') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-23'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 24)' }, [
-        web([rule({ own: { graphSwatch: token('color-series-24') } })]),
+        web([
+          rule({
+            own: {
+              graphSwatch: mix(
+                mix(token('color-series-24'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
+            },
+          }),
+        ]),
       ]),
       on('legend-swatch', [
         native([
