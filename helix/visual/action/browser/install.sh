@@ -30,7 +30,10 @@ from_cache() {
     # apt orders the files by their dependencies. `dpkg -i` takes them in name
     # order, so a newer data package that breaks the library already on the
     # image arrives before the library that replaces it, and dpkg refuses.
-    sudo apt-get install -y --no-install-recommends --no-download --allow-downgrades "${files[@]}"
+    # A package the cache lacks is fetched, after an update when the image's
+    # lists are too old to find it.
+    local apt=(sudo apt-get install -y --no-install-recommends --allow-downgrades "${files[@]}")
+    "${apt[@]}" || { sudo apt-get update && "${apt[@]}"; }
   fi
 }
 
