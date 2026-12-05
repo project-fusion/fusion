@@ -279,6 +279,7 @@ const SETTLES = 400
  * @csspart map-type-preview - The picture of the map on a map type's card.
  * @csspart map-types - The map-type cards at the top of the layers menu, where the map has imagery.
  * @csspart needle - The compass needle, turned to point north.
+ * @csspart notice - The line over the map that says its tiles could not load, shown while `:state(failed)`.
  * @csspart pan-down - The button that pans the map down.
  * @csspart pan-down-button - `pan-down`'s inner button.
  * @csspart pan-down-live - `pan-down`'s live region, which speaks while it is pending.
