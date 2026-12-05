@@ -166,7 +166,9 @@ const start = async (
       import('@fusion.dev/helix-graph/model'),
     ])
     const field = await shapeFromModel((await bytes) as ArrayBuffer)
-    connection = connectGraph(frame, threeDriver(box), {
+    /* The brain's surface a faint outline, so the notes on it are what is drawn. */
+    const driver = threeDriver(box, kind === 'mind' ? { surfaceShade: 0.35 } : {})
+    connection = connectGraph(frame, driver, {
       stencil: {
         ...field,
         place: 'surface',

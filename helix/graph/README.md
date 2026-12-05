@@ -358,6 +358,7 @@ connectGraph(frame, threeDriver(box), {
 | `shape` | `circle` | `square` or `diamond`, for every note that does not say; a `ring` is drawn as a circle |
 | `groupLabels` | `true` | `false` leaves each group unnamed |
 | `layoutLimit` | `10000` | The longest a layout runs, in milliseconds |
+| `surfaceShade` | `1` | From 0 to 1, how much of a shape's surface is shaded; less leaves a faint outline that still hides the far side |
 
 ## An isometric diagram
 
