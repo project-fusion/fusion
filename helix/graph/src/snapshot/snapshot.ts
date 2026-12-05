@@ -65,10 +65,12 @@ const short = (value: number): string => String(Math.round(value * 10) / 10)
 const token = (name: string): string => `var(--helix-color-${name})`
 
 /** An ink as CSS writes it: one token moved toward another in sRGB, as `mixRgb` moves it. */
-const color = (ink: GraphInk): string =>
-  ink.toward === undefined || ink.by === undefined
-    ? token(ink.base)
-    : `color-mix(in srgb, ${token(ink.toward)} ${short(ink.by)}%, ${token(ink.base)})`
+const color = (ink: GraphInk): string => {
+  const base = typeof ink.base === 'string' ? token(ink.base) : color(ink.base)
+  return ink.toward === undefined || ink.by === undefined
+    ? base
+    : `color-mix(in srgb, ${token(ink.toward)} ${short(ink.by)}%, ${base})`
+}
 
 /** A note's shape as markup, about `x` and `y`, `radius` across, as the node program draws it. */
 const shapeOf = (
