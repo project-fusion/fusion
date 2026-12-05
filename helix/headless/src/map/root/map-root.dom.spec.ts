@@ -170,7 +170,7 @@ describe('map frame, failed', () => {
     await host.updateComplete
     expect([heard, host.failed, hasState(host, 'failed')]).toEqual([1, true, true])
     expect(host.shadowRoot?.querySelector('[part="notice"]')?.textContent).toBe(
-      'Map tiles could not load. A content blocker may be stopping them.',
+      'Map tiles could not load.',
     )
     host.drawn()
     await host.updateComplete

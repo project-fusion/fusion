@@ -43,9 +43,8 @@
   position: relative;
 }
 
-/* **One quiet line when the tiles could not load**, as when a content blocker
-   cancels the request: a map with no basemap otherwise looks like it is still
-   drawing. Centered at the top of the viewport, on the credit's glass, and
+/* **One quiet line when the tiles could not load**, whatever stopped them:
+   a map with no basemap otherwise looks like it is still drawing. Centered at the top of the viewport, on the credit's glass, and
    gone once the map is drawn whole. */
 [part="notice"] {
   backdrop-filter: var(--helix-material-backdrop);
