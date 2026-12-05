@@ -41,7 +41,8 @@ import {
  *
  * **Web only:** the renderer the page connects and its events, the gestures
  * a page shares and their hints, fullscreen, the idle fade, clusters of
- * markers, the arrow keys, and the previews on the map-type cards.
+ * markers, the arrow keys, the previews on the map-type cards, and the line
+ * that says the tiles could not load.
  */
 export default headless('map', {
   props: {
@@ -52,6 +53,7 @@ export default headless('map', {
     controlsLabel: 'Map controls',
     controlsPlacement: oneOf(['top-start', 'top-end', 'bottom-start', 'bottom-end']),
     faceNorthLabel: 'Face north',
+    failedLabel: web('Map tiles could not load.'),
     fallbackLabel: 'Map',
     flatLabel: 'Looking straight down',
     fullscreenLabel: web('Fill the screen'),
@@ -97,6 +99,7 @@ export default headless('map', {
     change: bare(),
     check: web(['checked']),
     mapCluster: web(['key', 'labels']),
+    mapError: web([]),
     mapPan: ['by', 'to'],
     mapPartChange: web(['kind']),
     mapReady: [],
@@ -105,6 +108,7 @@ export default headless('map', {
     mapZoom: ['by'],
   },
   states: [
+    'failed',
     'fullscreen',
     'idle',
     'layersOpen',
@@ -163,6 +167,12 @@ export default headless('map', {
         />
         <View
           part="gesture-status"
+          platform="web"
+        />
+        {/* The web's line that says the tiles could not load, which the
+            element draws while `:state(failed)`. */}
+        <View
+          part="notice"
           platform="web"
         />
         {/* The controls over the map, in its box on a phone, so a bottom
