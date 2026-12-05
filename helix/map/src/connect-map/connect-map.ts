@@ -77,6 +77,8 @@ interface Marker extends HTMLElement {
 /** The frame, as far as the connector reads it: whether it gathers its markers. */
 interface Frame extends HTMLElement {
   cluster?: boolean | undefined
+  /** Says the tile source could not be reached, or with `false`, that it can be. */
+  fail?(unreached?: boolean): void
   /** Says the map has been drawn whole, or with `false`, that it no longer is. */
   drawn?(whole?: boolean): void
   /** Which gestures the renderer takes, from the frame's `gestures`. */
@@ -1420,6 +1422,7 @@ export const connectMap = (
   /* **Waited on whether or not there is a snapshot**, since the frame is told
      too: `helix-map-ready` and `:state(ready)` are what a page shows a
      finished map on. */
+  const stopFailing = driver.failed?.(() => (frame as Frame).fail?.())
   const stopWaiting = driver.ready?.(() => {
     /* **Placed again first**, so what stands on the map stands where the
        finished map puts it. A marker was last placed when the view last
@@ -1764,6 +1767,7 @@ export const connectMap = (
          the map on `:state(ready)` hides it until the next connection draws
          it whole again. */
       ;(frame as Frame).drawn?.(false)
+      ;(frame as Frame).fail?.(false)
       if (gestured !== 'free') {
         driver.gestures?.('free')
       }
@@ -1845,6 +1849,7 @@ export const connectMap = (
           focusable.setAttribute('tabindex', tabindex)
         }
       }
+      stopFailing?.()
       listening?.stop()
       credit?.remove()
     },
