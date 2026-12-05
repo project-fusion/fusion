@@ -249,7 +249,18 @@
   [part="field"] {
     box-sizing: border-box;
     min-block-size: var(--helix-size-target);
-    padding-block: max(0px, calc((var(--helix-size-target) - var(--_switch-height)) / 2));
+    /* Less the taller of the track and the label's first line, as Checkbox's
+       and Radio's rows. */
+    padding-block: max(
+      0px,
+      calc(
+        (
+          var(--helix-size-target) -
+          max(var(--_switch-height), calc(var(--helix-text-control) * var(--helix-leading-normal)))
+        ) /
+        2
+      )
+    );
   }
 }
 

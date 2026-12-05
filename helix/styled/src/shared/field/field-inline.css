@@ -12,10 +12,11 @@
 }
 
 /* **On a touch screen the hint keeps its place under the words.** The row
-   grows to the target there, and its words stay level with the top of the
-   mark, so the whole band it adds stood between them and the hint: on Switch
-   the hint's text sat 32 under the label's against 13 under a mouse. The hint
-   rises by that band, which lies over it as the row's own press. */
+   grows to the target there, evenly above and below the taller of the mark
+   and the first line, so the band below stood between the words and the hint.
+   The hint rises by that lower band, which lies over it as the row's own
+   press. Rising by the whole growth put Checkbox's hint 5 into its label,
+   measured in round 17. */
 @media (pointer: coarse) {
   [part="hint"],
   [part="feedback"] {
@@ -23,8 +24,14 @@
       var(--helix-space-2xs) -
       max(
         0px,
-        var(--helix-size-target) -
-        var(--_field-control-block-size, var(--helix-size-target))
+        (
+          var(--helix-size-target) -
+          max(
+            var(--_field-control-block-size, var(--helix-size-target)),
+            calc(var(--helix-text-control) * var(--helix-leading-normal))
+          )
+        ) /
+        2
       )
     );
   }
