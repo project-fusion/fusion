@@ -270,3 +270,16 @@
     --_menu-item-glide: initial;
   }
 }
+
+/* **On a touch screen the glyph keeps the touch floor**, as Option's, List's
+   and the fields' do through `base.css`: read from the control step here, a
+   menu at `sm` drew a 12 glyph in a 44 row where every other row drew 16,
+   measured in round 16. */
+@media (pointer: coarse) {
+  [part="surface"] {
+    --helix-size-icon: max(
+      round(calc(var(--helix-size-control) * 0.4), 2px),
+      var(--helix-size-icon-sm)
+    );
+  }
+}

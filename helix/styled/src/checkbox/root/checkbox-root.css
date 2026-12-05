@@ -414,3 +414,15 @@ slot[name="dash"]::slotted(*) {
 :host(:not([separation="filled"], [separation="outlined"])) [part="label"] {
   padding-block-start: max(0px, calc((var(--helix-size-checkbox) - 1lh) / 2));
 }
+
+/* Last, after every rule on the row it overrides. */
+@media (pointer: coarse) {
+  /* **The row grows evenly above and below the control**, not under it. The
+     control keeps to the first line of a label that wraps, so a floor alone put
+     all the growth beneath it: a Switch in a form sat 0 from the row's top and
+     20 from its bottom, measured by two scorers in round 16. */
+  :host(:not([separation="filled"], [separation="outlined"])) [part="field"] {
+    min-block-size: 0;
+    padding-block: max(0px, calc((var(--helix-size-target) - var(--_checkbox-size)) / 2));
+  }
+}

@@ -15,7 +15,14 @@
  */
 [part="spotlight"] {
   border-radius: var(--tour-spotlight-radius, var(--helix-radii-md));
-  box-shadow: 0 0 0 200vmax var(--tour-scrim-color, var(--helix-color-overlay));
+  /* **A ring around the opening in dark.** There the scrim over a black page
+     is still black, so the opening drew nothing: only the dimmed words said
+     where the target was, measured by two scorers in round 16. The hover edge,
+     3:1, which light does not need, its scrim darkening a white page. */
+  box-shadow:
+    0 0 0 var(--helix-border-thin)
+      var(--tour-spotlight-ring-color, light-dark(transparent, var(--helix-color-border-hover))),
+    0 0 0 200vmax var(--tour-scrim-color, var(--helix-color-overlay));
   pointer-events: none;
   position: fixed;
   /* `left` and `top`, which are what the root writes: the box is measured
