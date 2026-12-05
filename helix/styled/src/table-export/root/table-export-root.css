@@ -59,8 +59,13 @@
   align-items: center;
   block-size: 100%;
   border-radius: var(--helix-radii-inset);
+  box-sizing: border-box;
   inline-size: 100%;
   justify-content: center;
+  /* The segment is the track's height. A radio row's touch floor and padding
+     hung the chosen segment 8 below the track on a phone, measured in round 17. */
+  min-block-size: 0;
+  padding-block: 0;
 }
 
 :is([part="columns"], [part="values"], [part="format"]) [part~="choice"]::part(label) {
@@ -82,6 +87,14 @@
 :is([part="columns"], [part="values"], [part="format"]) [part~="choice"]::part(item):focus-visible {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
   outline-offset: var(--helix-size-focus-offset);
+}
+
+/* On a touch screen the track reaches the target, as segmented Tabs' does, so
+   each segment is a 44 press. */
+@media (pointer: coarse) {
+  :is([part="columns"], [part="values"], [part="format"])::part(items) {
+    block-size: max(var(--helix-size-control), var(--helix-size-target));
+  }
 }
 
 [part="actions"] {
