@@ -17,6 +17,8 @@
    over a page. */
 [part="label"] {
   background-color: var(--speed-dial-label-background-color, var(--helix-color-surface-overlay));
+  /* The actions' edge, for the same reason: on black the chip had none. */
+  border: var(--helix-border-floating) solid var(--helix-color-border-floating);
   border-radius: var(--helix-radii-sm);
   color: var(--speed-dial-group-label-color, var(--helix-color-foreground-muted));
   font-family: var(--helix-font-sans);

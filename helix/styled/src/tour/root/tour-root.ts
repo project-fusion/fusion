@@ -25,6 +25,7 @@ import { styles } from './tour-root.css.js'
  *
  * @cssproperty --tour-scrim-color - The color of the dimmed area outside the spotlight.
  * @cssproperty --tour-spotlight-radius - The corner radius of the spotlight.
+ * @cssproperty --tour-spotlight-ring-color - The ring around the spotlight's opening. Transparent in light and the hover edge in dark, where the dimmed page is as black as the page.
  */
 @customElement('helix-tour')
 export class HelixTour extends HelixHeadlessTour {

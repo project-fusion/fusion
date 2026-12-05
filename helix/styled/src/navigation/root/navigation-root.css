@@ -379,6 +379,19 @@
   :host(:not([orientation="vertical"])) [part="nav"] {
     block-size: var(--navigation-block-size, var(--helix-size-target));
   }
+
+  /* **The overflow button keeps its drawn height**, as the destinations do, and
+     reaches the target in a transparent box inside the taller bar. */
+  :host(:not([orientation="vertical"], [marker="segmented"])) [part="more"] {
+    block-size: var(--helix-size-control-sm);
+  }
+
+  :host(:not([orientation="vertical"], [marker="segmented"])) [part="more"]::after {
+    content: "";
+    inset-block: calc((var(--helix-size-target) - 100%) / -2);
+    inset-inline: 0;
+    position: absolute;
+  }
 }
 
 /* Forced colors paint every fill the page's Canvas, and the indicator behind the

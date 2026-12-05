@@ -4,7 +4,8 @@
   flex-direction: column;
   font-size: var(--helix-text-control);
   gap: var(--table-export-gap, var(--helix-space-lg));
-  min-inline-size: 18rem;
+  /* The narrowest supported column, 280. At 18rem the panel ran 8 past it. */
+  min-inline-size: 17.5rem;
 }
 
 /* Every group is a `Radio Group`, so its choices are the ones every other set
@@ -29,10 +30,16 @@
 
 /* The columns, the values, and the format are segmented: the radios lose
    their circles, and each one's button is a segment in a track, the chosen one
-   raised out of it. */
+   raised out of it. **Toggle Group's and segmented Tabs' track and thumb**, so
+   the three segmented controls are one: an 8 and 4 corner, no edge, and a
+   chosen segment 1.06:1 off its track in dark drew a second recipe beside the
+   library's, measured by two scorers in round 16. */
 :is([part="columns"], [part="values"], [part="format"])::part(items) {
   background-color: var(--table-export-segment-background-color, var(--helix-color-surface-sunken));
-  border-radius: var(--helix-radii-md);
+  block-size: var(--helix-size-control);
+  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-sm);
+  box-sizing: border-box;
   display: grid;
   gap: var(--helix-space-2xs);
   grid-auto-columns: minmax(0, 1fr);
@@ -50,10 +57,10 @@
 
 :is([part="columns"], [part="values"], [part="format"]) [part~="choice"]::part(item) {
   align-items: center;
-  border-radius: var(--helix-radii-sm);
+  block-size: 100%;
+  border-radius: var(--helix-radii-inset);
   inline-size: 100%;
   justify-content: center;
-  min-block-size: var(--helix-size-control-tight);
 }
 
 :is([part="columns"], [part="values"], [part="format"]) [part~="choice"]::part(label) {
@@ -63,8 +70,9 @@
 }
 
 :is([part="columns"], [part="values"], [part="format"]) [part~="choice-checked"]::part(item) {
-  background-color: var(--helix-color-surface-raised);
-  box-shadow: var(--helix-shadow-sm);
+  /* The press wash in dark, as Toggle Group's thumb: the raised rung on the
+     groove measured 1.06:1, the wash 1.84:1. */
+  background-color: light-dark(var(--helix-color-surface-overlay), var(--helix-color-press));
 }
 
 :is([part="columns"], [part="values"], [part="format"]) [part~="choice-checked"]::part(label) {

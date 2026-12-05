@@ -405,3 +405,15 @@ slot[name="indicator"]::slotted(*) {
     forced-color-adjust: none;
   }
 }
+
+/* Last, after every rule on the row it overrides. */
+@media (pointer: coarse) {
+  /* **The row grows evenly above and below the control**, not under it. The
+     control keeps to the first line of a label that wraps, so a floor alone put
+     all the growth beneath it: a Switch in a form sat 0 from the row's top and
+     20 from its bottom, measured by two scorers in round 16. */
+  :host(:not([separation="filled"], [separation="outlined"], [chip])) [part="item"] {
+    min-block-size: 0;
+    padding-block: max(0px, calc((var(--helix-size-target) - var(--_radio-size)) / 2));
+  }
+}

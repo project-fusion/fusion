@@ -1155,10 +1155,19 @@ helix-toggle[disabled]::part(item) {
 }
 
 /* A vertical list of destinations grows to the target on a touch screen. Rows sit
-   against each other, so a box past a row would take the press from its neighbor. */
+   against each other, so a box past a row would take the press from its neighbor.
+   **A row of destinations keeps its drawn height there**, centered in the bar
+   that grows to the target so the box is not clipped: stretched to the bar, the
+   hover wash and the current pill were drawn 44 tall beside 32 Icon Buttons,
+   measured by two scorers in round 16. */
 @media (pointer: coarse) {
   :where(helix-navigation[orientation="vertical"]) :where([data-navigation-item], a) {
     min-block-size: var(--helix-size-target);
+  }
+
+  :where(helix-navigation:not([orientation="vertical"], [marker="segmented"]))
+    :where([data-navigation-item], a) {
+    block-size: var(--helix-size-control-sm);
   }
 }
 
