@@ -2,6 +2,7 @@ import '@fusion.dev/helix-headless/map'
 
 export {
   HelixMapClusterEvent,
+  HelixMapErrorEvent,
   HelixMapPanEvent,
   HelixMapPartChangeEvent,
   HelixMapReadyEvent,

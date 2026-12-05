@@ -41,6 +41,7 @@ import { property, state } from 'lit/decorators.js'
 import { type StaticValue, html as staticHtml } from 'lit/static-html.js'
 import {
   HelixMapClusterEvent,
+  HelixMapErrorEvent,
   HelixMapPanEvent,
   HelixMapPartChangeEvent,
   HelixMapReadyEvent,
@@ -235,6 +236,7 @@ const SETTLES = 400
  * @event {HelixBeforeCheckEvent} helix-before-check - A layer's tile in the layers menu was pressed. Sent from the layer, with `checked` true when it is to be shown. Cancelable: cancel it to keep the layer as it is.
  * @event {HelixCheckEvent} helix-check - A layer's tile in the layers menu showed or hid it. Sent from the layer once its `hidden` attribute holds the choice, with `checked` true when it is shown.
  * @event {HelixMapClusterEvent} helix-map-cluster - A cluster was pressed. Sent from the marker that shows the cluster, with the names of its places.
+ * @event {HelixMapErrorEvent} helix-map-error - The map's tile source could not be reached, as when a content blocker cancels the request. The frame says so in a line over the map and matches `:state(failed)` until the map is drawn whole.
  * @event {HelixMapPanEvent} helix-map-pan - A pan button or arrow key was pressed. Move your map in response.
  * @event {HelixMapPartChangeEvent} helix-map-part-change - Clustering was turned on or off. Used by `connectMap`; pages do not need to listen for it.
  * @event {HelixMapReadyEvent} helix-map-ready - The map has been drawn whole: its style, every tile the view needs, and the ground where it has terrain. Sent once per connection. Show a map that is finished on it, where it would otherwise draw in stages.
@@ -337,6 +339,7 @@ const SETTLES = 400
  *
  * @cssproperty --map-needle-turn - How far the needle turns to point north, as an angle. The frame writes it from `bearing`.
  *
+ * @cssstate failed - The map's tile source could not be reached, after `helix-map-error`.
  * @cssstate fullscreen - The map fills the screen.
  * @cssstate idle - The user has been still long enough for the header and footer to fade.
  * @cssstate layers-open - The layers menu is open.
@@ -388,6 +391,11 @@ export class HelixHeadlessMap extends MixinViewport(HelixElement) {
   @words
   @property({ attribute: 'face-north-label' })
   faceNorthLabel = 'Face north'
+
+  /** What the map says when its tiles could not load. */
+  @words
+  @property({ attribute: 'failed-label' })
+  failedLabel = 'Map tiles could not load. A content blocker may be stopping them.'
 
   /** The map's name where `label` is empty and the host has no `aria-label`. */
   @words
@@ -601,6 +609,37 @@ export class HelixHeadlessMap extends MixinViewport(HelixElement) {
     return this.whole
   }
 
+  /**
+   * Whether the map's tile source could not be reached, which `fail()` says.
+   * For a page that connects after `helix-map-error` has been sent.
+   */
+  get failed(): boolean {
+    return this.unreached
+  }
+
+  /** What `failed` reads, and what draws the notice. */
+  @state()
+  private unreached = false
+
+  /**
+   * Says the map's tiles could not load, or with `false`, that they can again.
+   *
+   * **Called by whatever draws the map**, as `connectMap` does when its
+   * driver reports a source it could not reach, and with `false` once the map
+   * is drawn whole. The first call sends `helix-map-error`, turns on
+   * `:state(failed)` and shows the notice.
+   */
+  fail(unreached = true): void {
+    if (unreached === this.unreached) {
+      return
+    }
+    this.unreached = unreached
+    this.toggleState('failed', unreached)
+    if (unreached) {
+      this.dispatchEvent(new HelixMapErrorEvent())
+    }
+  }
+
   /** What `ready` reads, written by `drawn()`. */
   private whole = false
 
@@ -619,6 +658,9 @@ export class HelixHeadlessMap extends MixinViewport(HelixElement) {
       return
     }
     this.whole = whole
+    if (whole) {
+      this.fail(false)
+    }
     this.toggleState('ready', whole)
     if (whole) {
       this.dispatchEvent(new HelixMapReadyEvent())
@@ -1628,6 +1670,7 @@ export class HelixHeadlessMap extends MixinViewport(HelixElement) {
       <div part="viewport">
         <slot @slotchange=${this.handleSlotChange}></slot>
         ${this.renderGestures()}
+        ${this.unreached ? html`<span part="notice" role="status">${this.failedLabel}</span>` : nothing}
       </div>
       ${this.renderLayers()}
       ${this.renderControls()}

@@ -152,6 +152,33 @@ describe('map frame, drawn', () => {
   })
 })
 
+describe('map frame, failed', () => {
+  test('says it once, in an event, a state and a line over the map, until the map is drawn whole', async () => {
+    const host = (await map()) as Awaited<ReturnType<typeof map>> & {
+      drawn(whole?: boolean): void
+      fail(unreached?: boolean): void
+      failed: boolean
+    }
+    let heard = 0
+    host.addEventListener('helix-map-error', () => {
+      heard += 1
+    })
+    expect([host.failed, hasState(host, 'failed')]).toEqual([false, false])
+    expect(host.shadowRoot?.querySelector('[part="notice"]')).toBeNull()
+    host.fail()
+    host.fail()
+    await host.updateComplete
+    expect([heard, host.failed, hasState(host, 'failed')]).toEqual([1, true, true])
+    expect(host.shadowRoot?.querySelector('[part="notice"]')?.textContent).toBe(
+      'Map tiles could not load. A content blocker may be stopping them.',
+    )
+    host.drawn()
+    await host.updateComplete
+    expect([host.failed, hasState(host, 'failed')]).toEqual([false, false])
+    expect(host.shadowRoot?.querySelector('[part="notice"]')).toBeNull()
+  })
+})
+
 describe('map frame, updates', () => {
   /* The map heard its own news about its gestures, sent from `updated`, and
      asked for a second update, which Lit's development build warned about on

@@ -886,6 +886,38 @@ describe('connectMap with a snapshot drawn on the server', () => {
     expect(shown(own)).toEqual(['Ours'])
   })
 
+  test('the frame is told when the map cannot reach its tiles, and again when it is drawn whole', async () => {
+    const host = (await frame('<div id="canvas"></div>')) as Frame & {
+      failed: boolean
+      ready: boolean
+    }
+    let unreached = (): void => undefined
+    let done = (): void => undefined
+    let stopped = 0
+    const heard: string[] = []
+    host.addEventListener('helix-map-error', () => heard.push('error'))
+    const connection = connectMap(host, {
+      ...projecting().driver,
+      failed: (reach) => {
+        unreached = reach
+        return () => {
+          stopped += 1
+        }
+      },
+      ready: (whole) => {
+        done = whole
+        return () => undefined
+      },
+    })
+    expect(host.failed).toBe(false)
+    unreached()
+    expect([heard, host.failed]).toEqual([['error'], true])
+    done()
+    expect(host.failed).toBe(false)
+    connection.disconnect()
+    expect(stopped).toBe(1)
+  })
+
   test('the frame is told when the map is drawn whole, with what stands on it placed again first', async () => {
     const host = (await frame(
       '<div id="canvas"></div><helix-headless-map-marker label="Depot" lat="2" lng="3"></helix-headless-map-marker>',
