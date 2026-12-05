@@ -85,6 +85,21 @@ const menu = async (attributes = ''): Promise<Host> => {
   return host
 }
 
+/** The wash a highlighted row shows, read where it is drawn once its
+   transitions end. **The menu's highlight mark draws it** when the row is told
+   so through `--_menu-item-glide`, and the row's own background fades out
+   beneath the mark. Reading the row mid-fade measured how far that fade had
+   gone, which a faster curve changed. */
+const washOf = async (host: Element, row: Element): Promise<string> => {
+  const own = partOf(row, 'item')
+  const mark = host.shadowRoot?.querySelector('[part="highlight"]') as HTMLElement | null
+  await Promise.all(
+    [own, mark].flatMap((one) => one?.getAnimations().map((animation) => animation.finished) ?? []),
+  )
+  const glides = getComputedStyle(own).getPropertyValue('--_menu-item-glide').trim() !== ''
+  return getComputedStyle(glides && mark ? mark : own).backgroundColor
+}
+
 const item = (host: Element, value: string): Host =>
   host.querySelector(`helix-menu-item[value="${value}"]`) as Host
 
@@ -146,7 +161,7 @@ describe('a menu item', () => {
         const host = await menu('filterable filter="rev"')
         const danger = item(host, 'revoke')
         const surface = surfaceOf(host)
-        const wash = paint(getComputedStyle(partOf(danger, 'item')).backgroundColor, rgb(surface))
+        const wash = paint(await washOf(host, danger), rgb(surface))
         const [r = 0, g = 0, b = 0] = wash
         /* Its hue, not the neutral highlight's gray. */
         expect(r).toBeGreaterThan(g + 4)
