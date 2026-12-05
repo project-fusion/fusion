@@ -236,7 +236,7 @@ const SETTLES = 400
  * @event {HelixBeforeCheckEvent} helix-before-check - A layer's tile in the layers menu was pressed. Sent from the layer, with `checked` true when it is to be shown. Cancelable: cancel it to keep the layer as it is.
  * @event {HelixCheckEvent} helix-check - A layer's tile in the layers menu showed or hid it. Sent from the layer once its `hidden` attribute holds the choice, with `checked` true when it is shown.
  * @event {HelixMapClusterEvent} helix-map-cluster - A cluster was pressed. Sent from the marker that shows the cluster, with the names of its places.
- * @event {HelixMapErrorEvent} helix-map-error - The map's tile source could not be reached, as when a content blocker cancels the request. The frame says so in a line over the map and matches `:state(failed)` until the map is drawn whole.
+ * @event {HelixMapErrorEvent} helix-map-error - The map's tile source could not be reached: the request for its TileJSON or its tiles got no answer. The frame says so in a line over the map and matches `:state(failed)` until the map is drawn whole.
  * @event {HelixMapPanEvent} helix-map-pan - A pan button or arrow key was pressed. Move your map in response.
  * @event {HelixMapPartChangeEvent} helix-map-part-change - Clustering was turned on or off. Used by `connectMap`; pages do not need to listen for it.
  * @event {HelixMapReadyEvent} helix-map-ready - The map has been drawn whole: its style, every tile the view needs, and the ground where it has terrain. Sent once per connection. Show a map that is finished on it, where it would otherwise draw in stages.
@@ -395,7 +395,7 @@ export class HelixHeadlessMap extends MixinViewport(HelixElement) {
   /** What the map says when its tiles could not load. */
   @words
   @property({ attribute: 'failed-label' })
-  failedLabel = 'Map tiles could not load. A content blocker may be stopping them.'
+  failedLabel = 'Map tiles could not load.'
 
   /** The map's name where `label` is empty and the host has no `aria-label`. */
   @words
