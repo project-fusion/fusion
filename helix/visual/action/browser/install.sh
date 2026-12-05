@@ -30,7 +30,7 @@ from_cache() {
     # apt orders the files by their dependencies. `dpkg -i` takes them in name
     # order, so a newer data package that breaks the library already on the
     # image arrives before the library that replaces it, and dpkg refuses.
-    sudo apt-get install -y --no-download --allow-downgrades "${files[@]}"
+    sudo apt-get install -y --no-install-recommends --no-download --allow-downgrades "${files[@]}"
   fi
 }
 
