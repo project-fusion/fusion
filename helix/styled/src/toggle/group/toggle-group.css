@@ -163,8 +163,8 @@
    `fast` instead of in one frame. */
 :host([selection-mode="multiple"]) ::slotted(helix-toggle) {
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    box-shadow var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    box-shadow var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* One marker that travels. */
@@ -208,7 +208,7 @@
   opacity: 0;
   pointer-events: none;
   position: absolute;
-  transition: opacity var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: opacity var(--helix-duration-feedback) var(--helix-easing-feedback);
   translate: var(--indicator-x, 0px) var(--indicator-y, 0px);
   z-index: var(--helix-layer-base);
 }
@@ -217,12 +217,17 @@
   opacity: 1;
 }
 
+/* **It follows a pointer or a key, so it leaves at full speed and does not
+   overshoot.** A sweep across the strip restarts it on every item, and on
+   `normal` and `emphasized` each restart left at rest: the mark moved 4% of
+   the way in the first frame, and a sweep down a Menu left it 38px behind
+   on 32px rows. On `fast` and `feedback` it is 53% and 12px. */
 [part="highlight"][data-gliding] {
   transition:
-    translate var(--helix-duration-normal) var(--helix-easing-emphasized),
-    inline-size var(--helix-duration-normal) var(--helix-easing-emphasized),
-    block-size var(--helix-duration-normal) var(--helix-easing-emphasized),
-    opacity var(--helix-duration-fast) var(--helix-easing-standard);
+    translate var(--helix-duration-fast) var(--helix-easing-feedback),
+    inline-size var(--helix-duration-fast) var(--helix-easing-feedback),
+    block-size var(--helix-duration-fast) var(--helix-easing-feedback),
+    opacity var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* Wrong, and the strip says so. */

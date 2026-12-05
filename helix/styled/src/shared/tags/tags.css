@@ -81,7 +81,7 @@
 button[part="rest"] {
   border-radius: var(--helix-radii-sm);
   cursor: pointer;
-  transition: color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 button[part="rest"]:hover {

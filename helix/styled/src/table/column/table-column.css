@@ -115,7 +115,7 @@
 [part="sort-up"],
 [part="sort-down"] {
   stroke: var(--helix-color-foreground-subtle);
-  transition: stroke var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: stroke var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 :host(:state(sorted-ascending)) [part="sort"],
@@ -260,7 +260,7 @@
   [part="grip"],
   [part="menu-button"] {
     opacity: 0;
-    transition: opacity var(--helix-duration-fast) var(--helix-easing-standard);
+    transition: opacity var(--helix-duration-fast) var(--helix-easing-feedback);
   }
 
   :host(:hover) [part="grip"],

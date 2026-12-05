@@ -40,7 +40,7 @@
       )
       calc(var(--helix-space-field) + var(--helix-space-2xs))
   );
-  transition: background-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 :host([chevron-placement="start"]) [part="trigger"] {

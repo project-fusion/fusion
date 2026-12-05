@@ -26,12 +26,17 @@
   visibility: visible;
 }
 
+/* **It follows a pointer or a key, so it leaves at full speed and does not
+   overshoot.** A sweep across the strip restarts it on every item, and on
+   `normal` and `emphasized` each restart left at rest: the mark moved 4% of
+   the way in the first frame, and a sweep down a Menu left it 38px behind
+   on 32px rows. On `fast` and `feedback` it is 53% and 12px. */
 [part="focus"][data-gliding] {
   transition:
-    translate var(--helix-duration-normal) var(--helix-easing-emphasized),
-    inline-size var(--helix-duration-normal) var(--helix-easing-emphasized),
-    block-size var(--helix-duration-normal) var(--helix-easing-emphasized),
-    border-radius var(--helix-duration-normal) var(--helix-easing-emphasized);
+    translate var(--helix-duration-fast) var(--helix-easing-feedback),
+    inline-size var(--helix-duration-fast) var(--helix-easing-feedback),
+    block-size var(--helix-duration-fast) var(--helix-easing-feedback),
+    border-radius var(--helix-duration-fast) var(--helix-easing-feedback);
 }
 
 /* Each control's own ring goes while the strip draws it. The token is set on

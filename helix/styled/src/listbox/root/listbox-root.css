@@ -192,7 +192,7 @@ slot[name="filter-icon"]::slotted(*) {
   justify-content: center;
   min-block-size: var(--helix-size-icon-loose);
   min-inline-size: var(--helix-size-icon-loose);
-  transition: color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part~="voice"]:hover {

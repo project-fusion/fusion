@@ -145,9 +145,9 @@ helix-card > [slot="media"] {
   /* One offset, in both states. */
   text-underline-offset: 0.25em;
   transition:
-    color var(--helix-duration-fast) var(--helix-easing-standard),
-    text-decoration-color var(--helix-duration-fast) var(--helix-easing-standard),
-    text-decoration-thickness var(--helix-duration-fast) var(--helix-easing-standard);
+    color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    text-decoration-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    text-decoration-thickness var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 :where([data-prose] a):hover,
@@ -410,9 +410,9 @@ helix-text[tone="warning"][emphasis="muted"] {
   padding-inline: var(--button-padding-inline, var(--helix-space-control));
   text-decoration: none;
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    border-color var(--helix-duration-fast) var(--helix-easing-standard),
-    color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    border-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
   white-space: nowrap;
 }
 
@@ -1012,8 +1012,8 @@ helix-toggle::part(item) {
      surface, and this sits above it. */
   background-color: transparent;
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
   white-space: nowrap;
 }
 
@@ -1104,8 +1104,8 @@ helix-toggle[disabled]::part(item) {
   padding-inline: var(--navigation-item-padding-inline, var(--helix-space-sm));
   text-decoration: none;
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
   white-space: nowrap;
 }
 
@@ -1213,8 +1213,8 @@ helix-toggle[disabled]::part(item) {
   padding-inline: var(--outline-link-padding-inline, var(--helix-space-sm));
   text-decoration: none;
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* In the rail each title is on one line, as the flat links are. */
@@ -1354,7 +1354,7 @@ helix-toggle[disabled]::part(item) {
   padding: var(--helix-space-sm) var(--helix-space-sm);
   row-gap: var(--helix-space-2xs);
   text-decoration: none;
-  transition: background-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* Rows touch, so the band between two names belongs to one of them. Measured at
@@ -1468,7 +1468,7 @@ helix-toggle[disabled]::part(item) {
   cursor: pointer;
   display: block;
   text-decoration: none;
-  transition: background-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 :where([data-list-item]):hover {
@@ -1628,7 +1628,7 @@ helix-toggle[disabled]::part(item) {
   outline: var(--helix-border-thin) solid transparent;
   outline-offset: 0;
   text-decoration: none;
-  transition: outline-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: outline-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* Hover takes `border-hover`, the edge a field takes under the pointer: the
@@ -2281,6 +2281,9 @@ helix-toast:not([data-color-mode]) {
     --helix-duration-fast: 0.01ms;
     --helix-duration-normal: 0.01ms;
     --helix-duration-slow: 0.01ms;
+    /* It follows `fast` already. Said here as well, so a theme that writes its
+       own feedback duration still stops under the preference. */
+    --helix-duration-feedback: 0.01ms;
   }
 }
 

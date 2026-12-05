@@ -248,8 +248,8 @@
   position: absolute;
   inset-inline-end: var(--announcement-inset, var(--helix-space-lg));
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* A well under the pointer, the same one the toast's control gets. Mixed from

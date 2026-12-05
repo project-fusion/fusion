@@ -86,7 +86,7 @@
 [part="actions"] {
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: opacity var(--helix-duration-fast) var(--helix-easing-feedback);
 }
 
 :host(:hover) [part="actions"],

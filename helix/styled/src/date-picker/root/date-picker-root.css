@@ -164,7 +164,7 @@
   display: inline-flex;
   font-size: var(--helix-text-sm);
   justify-content: center;
-  transition: background-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part~="period"]:hover:not([aria-disabled]) {
@@ -282,7 +282,7 @@
   font-size: var(--helix-text-sm);
   inline-size: var(--_calendar-day);
   justify-content: center;
-  transition: background-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /*

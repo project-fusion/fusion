@@ -31,8 +31,8 @@
   gap: var(--helix-space-xs);
   padding-inline: var(--helix-space-field);
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    border-color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    border-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /*
@@ -254,7 +254,7 @@ slot[name="end"]::slotted(*) {
   inline-size: 100%;
   padding: var(--helix-space-xs) var(--helix-space-sm);
   text-align: start;
-  transition: background-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* The same wash a hovered option takes: a step on the surface ladder painted the

@@ -60,8 +60,8 @@
   );
   padding-inline: var(--filter-input-padding-inline, var(--helix-space-field));
   transition:
-    border-color var(--helix-duration-fast) var(--helix-easing-standard),
-    background-color var(--helix-duration-fast) var(--helix-easing-standard);
+    border-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* **Rows of chips stand a press apart on a touch screen.** A chip is 28 tall
@@ -198,7 +198,7 @@ slot[name="end"]::slotted(*) {
   justify-content: center;
   min-block-size: var(--helix-size-icon-loose);
   min-inline-size: var(--helix-size-icon-loose);
-  transition: color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part="clear"]:hover,

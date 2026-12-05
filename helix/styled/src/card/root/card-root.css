@@ -56,8 +56,8 @@
   overflow-wrap: anywhere;
   padding: var(--_card-inset);
   transition:
-    border-color var(--helix-duration-fast) var(--helix-easing-standard),
-    box-shadow var(--helix-duration-fast) var(--helix-easing-standard);
+    border-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    box-shadow var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* *A lift in the light, and a hairline in the dark, because a shadow is a

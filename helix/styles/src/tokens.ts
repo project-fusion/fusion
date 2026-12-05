@@ -1129,6 +1129,17 @@ export const TOKENS: Token[] = [
   ['duration-fast', 'var(--_helix-ms-120)'],
   ['duration-normal', 'var(--_helix-ms-200)'],
   ['duration-slow', 'var(--_helix-ms-320)'],
+  /* **The answer to a hand: a hover, a press, focus arriving.** Two thirds of
+     `fast`, 80ms, so it follows a theme's pace and goes to almost nothing
+     wherever `fast` does, under reduced motion and under the `instant`
+     character. Measured in Chrome on Button's hover, `fast` on `standard` drew
+     29% of the change in the first frame and 65% by the second; this draws
+     65% and 84%, so most of the change shows in the first frame. */
+  [
+    'duration-feedback',
+    'calc(var(--helix-duration-fast) * 2 / 3)',
+    'A change that follows a pointer, a key, or focus, such as a hover color or a press.',
+  ],
   /* **A spinner's turn, and the same turn under reduced motion.** Off the scale
      above, whose longest rung answers a hand: 0.8s is the rate a ring reads as
      busy at. Button, Icon Button, Loader, and Video each wrote 0.8s and 4s for
@@ -1156,6 +1167,17 @@ export const TOKENS: Token[] = [
   ['easing-emphasized', 'var(--_helix-curve-emphasized)'],
   ['easing-decelerate', 'cubic-bezier(0, 0, 0, 1)'],
   ['easing-accelerate', 'cubic-bezier(0.3, 0, 1, 1)'],
+  /* **A change that answers a hand starts at full speed.** `standard` and
+     `emphasized` both leave at rest, which is right for a panel and wrong
+     for a hover: a pointer crossing a strip restarts the transition on every
+     item, and a curve that leaves at rest restarts slow each time, so the
+     wash trailed the pointer. It is `decelerate`, so a theme's character
+     reaches it too. */
+  [
+    'easing-feedback',
+    'var(--helix-easing-decelerate)',
+    'The curve for a change that follows a pointer, a key, or focus, which starts at full speed.',
+  ],
   /* *A loop that eases in and out of each cycle**, such as a pulse, a sweep or
      the typing dots. It is `ease-in-out`, which five sheets wrote eight times
      as a literal. A loop has no arrival to decelerate into, so the curves above

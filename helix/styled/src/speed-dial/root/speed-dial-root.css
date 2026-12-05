@@ -180,7 +180,7 @@
   display: inline-flex;
   inline-size: var(--speed-dial-size, var(--helix-size-control));
   justify-content: center;
-  transition: box-shadow var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: box-shadow var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* Lifted under the pointer and set back down on the press, which is what

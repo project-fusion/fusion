@@ -16,6 +16,7 @@ title: Motion
 | `--helix-duration-fast` | `120ms` |
 | `--helix-duration-normal` | `200ms` |
 | `--helix-duration-slow` | `320ms` |
+| `--helix-duration-feedback` | `calc(var(--helix-duration-fast) * 2 / 3)` |
 | `--helix-duration-turn` | `0.8s` |
 | `--helix-duration-crawl` | `4s` |
 | `--helix-duration-fade` | `120ms` |
@@ -30,14 +31,17 @@ title: Motion
 | `--helix-easing-emphasized` | `cubic-bezier(0.3, 0, 0, 1.2)` |
 | `--helix-easing-decelerate` | `cubic-bezier(0, 0, 0, 1)` |
 | `--helix-easing-accelerate` | `cubic-bezier(0.3, 0, 1, 1)` |
+| `--helix-easing-feedback` | `var(--helix-easing-decelerate)` |
 | `--helix-easing-cycle` | `cubic-bezier(0.42, 0, 0.58, 1)` |
 | `--helix-easing-spring` | `linear(0, 0.006, 0.025, 0.101, 0.539, 0.826, 0.976, 1.037, 1.043, 1.026, 1.006, 0.997, 1)` |
 
 [//]: # (/tokens)
 
-Helix has seven durations and six curves. `instant`, `fast`, `normal`, and
-`slow` time a change that answers a hand. `fade` is the fade a panel keeps
-while motion is reduced. `turn` is one revolution of a spinner, and `crawl` is
+Helix has eight durations and seven curves. `instant`, `fast`, `normal`, and
+`slow` time movement. `feedback` times a change that answers a pointer, a key,
+or focus, such as a hover color, a press, or a field taking focus. It is two
+thirds of `fast`, so it follows the theme engine's pace. `fade` is the fade a
+panel keeps while motion is reduced. `turn` is one revolution of a spinner, and `crawl` is
 the same revolution while motion is reduced, so a busy ring still turns
 slowly.
 
@@ -45,6 +49,10 @@ Use each curve for one kind of movement:
 
 - `standard` for most movement
 - `decelerate` for something arriving, such as a Dialog, a Drawer, or a Toast
+- `feedback` for a change that answers a pointer, a key, or focus. It is
+  `decelerate`, which starts at full speed, so a control under a moving pointer
+  changes in the first frame. A hover wash that glides from item to item, and
+  the focus ring that travels along a toolbar, use it over `fast`
 - `accelerate` for something leaving
 - `cycle` for a loop that repeats, such as a pulse or a loading sweep
 - `emphasized` for a floating panel opening from its trigger, such as a

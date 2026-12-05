@@ -216,7 +216,7 @@
   justify-content: center;
   min-inline-size: var(--_time-row);
   padding-inline: var(--helix-space-2xs);
-  transition: background-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* Hover on the mark rather than the row, which has no ground of its own. */
@@ -314,7 +314,7 @@
   font-weight: var(--helix-weight-medium);
   margin-block-start: var(--helix-space-xs);
   padding-inline: var(--helix-space-xs);
-  transition: background-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part="now"]:not(:disabled):hover {

@@ -74,7 +74,7 @@
     (var(--tree-level, 1) - 1) *
     var(--tree-indent, calc(var(--_tree-chevron) + var(--helix-space-2xs)))
   );
-  transition: background-color var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
   user-select: none;
 }
 

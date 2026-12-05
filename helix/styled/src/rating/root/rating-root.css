@@ -87,7 +87,7 @@
   /* **The fill follows the pointer across the marks** rather than jumping from
      one to the next, and takes the preview's color the same way. */
   transition:
-    color var(--helix-duration-fast) var(--helix-easing-standard),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback),
     inline-size var(--helix-duration-fast) var(--helix-easing-standard);
 }
 

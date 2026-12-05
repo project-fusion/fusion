@@ -26,8 +26,8 @@
   position: relative;
   text-align: start;
   transition:
-    background-color var(--helix-duration-fast) var(--helix-easing-standard),
-    color var(--helix-duration-fast) var(--helix-easing-standard);
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* A wash of the ink rather than a fixed surface, for the reason the ghost
