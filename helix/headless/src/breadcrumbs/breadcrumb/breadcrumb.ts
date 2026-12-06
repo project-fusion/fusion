@@ -79,7 +79,9 @@ import '../../menu/index.js'
  * @csspart fold - The menu of the crumbs a folded slotted trail folded after this one.
  * @csspart fold-back - In the fold's menu, the way back over a page of it.
  * @csspart fold-back-mark - In the fold's menu, the caret on that way back.
+ * @csspart fold-backdrop - In the fold's menu, the box that covers the page behind it when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart fold-empty - In the fold's menu, the words it shows with no rows.
+ * @csspart fold-grip - In the fold's menu, the bar at the top of it when it opens as a sheet. Not shown, since this menu opens as a popover.
  * @csspart fold-header - In the fold's menu, the bar over a page of it.
  * @csspart fold-highlight - In the fold's menu, the wash that glides to the row with focus.
  * @csspart fold-item - Each row of that menu, a link to a folded crumb.
@@ -249,7 +251,7 @@ export class HelixHeadlessBreadcrumb extends HelixElement {
     return html`<span part="fold-separator" aria-hidden="true">${this.renderMark('fold')}</span
       >${staticHtml`<${menu}
         part="fold"
-        exportparts="back: fold-back, back-mark: fold-back-mark, empty: fold-empty, header: fold-header, highlight: fold-highlight, live: fold-live, loading: fold-loading, search-field: fold-search-field, surface: fold-surface, title: fold-title"
+        exportparts="back: fold-back, back-mark: fold-back-mark, backdrop: fold-backdrop, empty: fold-empty, grip: fold-grip, header: fold-header, highlight: fold-highlight, live: fold-live, loading: fold-loading, search-field: fold-search-field, surface: fold-surface, title: fold-title"
         label=${this.foldLabel}
         ><${button}
           part="expand"
