@@ -130,13 +130,6 @@ const isSection = (element: Element): element is HelixHeadlessMenuSection =>
  * right-to-left page. Left Arrow on the top page does nothing. Escape closes
  * the menu and returns focus to the trigger. Tab closes it and moves on.
  *
- * **In a window narrower than 30rem the panel is a sheet** along the
- * window's bottom edge, clear of the home indicator, as it is on a phone, and
- * in a wider one a popover against its trigger. `presentation` draws either
- * one at any width. A press beside the sheet closes it and stops at its
- * scrim, as a phone's does. A press beside the popover closes it and reaches
- * the page.
- *
  * While it is open, the surface carries the trigger's width as
  * `--floating-anchor-inline-size` and the room left below it as
  * `--floating-available-block-size`, as Radix's dropdown menu publishes its
