@@ -177,7 +177,7 @@ export default fragment(
           display: 'inline-flex',
           fontSize: token('text-sm'),
           justifyContent: 'center',
-          transition: ['background-color', token('duration-fast'), token('easing-standard')],
+          transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
         }),
         rule(
           { also: { 'period-current': true } },

@@ -304,8 +304,8 @@ export default styles(
           placeContent: 'center',
           placeItems: 'center',
           transition: list(
-            ['background-color', token('duration-fast'), token('easing-standard')],
-            ['color', token('duration-fast'), token('easing-standard')],
+            ['background-color', token('duration-feedback'), token('easing-feedback')],
+            ['color', token('duration-feedback'), token('easing-feedback')],
           ),
         }),
         rule(

@@ -45,7 +45,7 @@ export default styles(
   },
   ({ hook, include, on, own, rule }) => {
     const fast = token('duration-fast')
-    const ease = [fast, token('easing-standard')]
+    const feedback = [token('duration-feedback'), token('easing-feedback')]
     const swatch = measured('color-input-swatch', 'transparent')
     const line = [token('border-thin'), 'solid', token('color-border')]
     return [
@@ -62,7 +62,7 @@ export default styles(
           gap: token('space-2xs'),
           overflow: 'hidden',
           paddingInlineStart: token('space-field'),
-          transition: list(['background-color', ...ease], ['border-color', ...ease]),
+          transition: list(['background-color', ...feedback], ['border-color', ...feedback]),
         }),
       ]),
       include(fieldFrame),

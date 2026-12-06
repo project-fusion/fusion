@@ -71,7 +71,7 @@ export default styles(
         justifyContent: 'center',
         minInlineSize: 0,
         textAlign: 'center',
-        transition: ['border-color', token('duration-fast'), token('easing-standard')],
+        transition: ['border-color', token('duration-feedback'), token('easing-feedback')],
       }),
       /* The ring around the box the caret is in, against its edge. */
       rule(

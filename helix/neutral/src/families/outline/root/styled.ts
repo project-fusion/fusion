@@ -74,8 +74,8 @@ export default styles(
       paddingInline: padding,
       textDecoration: 'none',
       transition: list(
-        ['background-color', token('duration-fast'), token('easing-standard')],
-        ['color', token('duration-fast'), token('easing-standard')],
+        ['background-color', token('duration-feedback'), token('easing-feedback')],
+        ['color', token('duration-feedback'), token('easing-feedback')],
       ),
     }
     const current = {

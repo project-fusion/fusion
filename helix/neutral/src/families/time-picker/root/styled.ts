@@ -14,8 +14,6 @@ import {
 import { styles } from '../../../table.js'
 import root from './headless.js'
 
-const ease = [token('duration-fast'), token('easing-standard')] as const
-
 /** The row of a wheel, stated once and read by its height, its padding, and the wheel's. */
 const row = measured('_time-row', token('size-control'))
 
@@ -285,7 +283,7 @@ export default styles(
             minInlineSize: row,
             paddingInline: token('space-2xs'),
             textAlign: 'center',
-            transition: ['background-color', ...ease],
+            transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
           }),
         ]),
       ]),
@@ -369,7 +367,11 @@ export default styles(
           fontWeight: token('weight-medium'),
           marginBlockStart: token('space-xs'),
           paddingInline: token('space-xs'),
-          transition: web(['background-color', ...ease]),
+          transition: web([
+            'background-color',
+            token('duration-feedback'),
+            token('easing-feedback'),
+          ]),
         }),
         rule({ disabled: false, hover: true }, { backgroundColor: token('color-surface-raised') }),
         rule(

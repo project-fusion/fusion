@@ -192,7 +192,7 @@ export default styles(
     const inset = quotient(difference(own.sliderThumb, own.sliderTrack), 2)
     /* The halo grows round the thumb under the pointer and while it is held,
        instead of switching on. */
-    const halo = ['box-shadow', token('duration-fast'), token('easing-standard')]
+    const halo = ['box-shadow', token('duration-feedback'), token('easing-feedback')]
     const thumbLook = {
       backgroundColor: hook.thumbColor,
       blockSize: own.sliderThumb,

@@ -71,7 +71,7 @@ export default styles(
     const chevron = [
       rule({
         stroke: token('color-foreground-subtle'),
-        transition: ['stroke', token('duration-fast'), token('easing-standard')],
+        transition: ['stroke', token('duration-feedback'), token('easing-feedback')],
       }),
       native([
         rule({ fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: 1.9 }),
@@ -308,7 +308,7 @@ export default styles(
               { canHover: true },
               {
                 opacity: 0,
-                transition: ['opacity', token('duration-fast'), token('easing-standard')],
+                transition: ['opacity', token('duration-fast'), token('easing-feedback')],
               },
             ),
             rule(

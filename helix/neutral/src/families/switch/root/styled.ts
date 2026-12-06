@@ -113,8 +113,8 @@ export default styles(
         inlineSize: own.switchWidth,
         position: 'relative',
         transition: list(
-          ['background-color', token('duration-fast'), token('easing-standard')],
-          ['border-color', token('duration-fast'), token('easing-standard')],
+          ['background-color', token('duration-feedback'), token('easing-feedback')],
+          ['border-color', token('duration-feedback'), token('easing-feedback')],
         ),
       }),
       rule(
@@ -198,9 +198,9 @@ export default styles(
            arrives in its new colors. */
         transition: list(
           ['translate', token('duration-fast'), token('easing-emphasized')],
-          ['background-color', token('duration-fast'), token('easing-standard')],
-          ['border-color', token('duration-fast'), token('easing-standard')],
-          ['color', token('duration-fast'), token('easing-standard')],
+          ['background-color', token('duration-feedback'), token('easing-feedback')],
+          ['border-color', token('duration-feedback'), token('easing-feedback')],
+          ['color', token('duration-feedback'), token('easing-feedback')],
         ),
       }),
       /* No hairline once it is on: the thumb on the fill is distinct already. */

@@ -383,8 +383,8 @@ export default styles(
           /* Hover, press, and the end of the slides, eased as Button's are, so
              reaching the last slide dims the control that can go no further. */
           transition: list(
-            ['background-color', token('duration-fast'), token('easing-standard')],
-            ['color', token('duration-fast'), token('easing-standard')],
+            ['background-color', token('duration-feedback'), token('easing-feedback')],
+            ['color', token('duration-feedback'), token('easing-feedback')],
             ['opacity', token('duration-fast'), token('easing-standard')],
           ),
         }),
