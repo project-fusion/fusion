@@ -123,3 +123,43 @@ white in dark mode, a wash that takes the color of what shows through. Inside a
 glass or frosted surface, `border` and `border-floating` are `material-border`
 too, so the panel's edge and the lines inside it match. The quiet inks are
 raised inside it as well, so muted text stays readable over a busy page.
+
+## Liquid glass
+
+Set `data-glass="liquid"` on the page, or on any element, to draw every glass
+surface inside it as liquid glass:
+
+```html
+<helix-stage data-glass="liquid">
+  <helix-map fill label="Downtown deliveries">…</helix-map>
+  <helix-stage-panel label="Fleet" material="glass" slot="top-start">…</helix-stage-panel>
+</helix-stage>
+```
+
+Liquid glass changes four things. Each is a token, so a theme can set any of
+them alone:
+
+| Token | Helix glass | Liquid glass |
+| --- | --- | --- |
+| `--helix-material-backdrop` | A 16px blur, 1.5 times the saturation | An 8px blur, 1.8 times the saturation |
+| `--helix-material-highlight` | None | A lit top edge and a light rim, drawn as inset shadows |
+| `--helix-material-rim`, `--helix-material-rim-width` | None, 0 | Along an 8px rim, the ground fades out and the canvas shows with a light blur, more saturated and brighter |
+| `--helix-material-press-scale` | 1 | 1.06: a glass control grows a little while it is pressed and settles on the spring curve |
+
+The coverage stays the theme's, so text on liquid glass keeps the contrast it
+has on Helix glass. Stage Panel draws the rim. Icon Button draws the edge and
+the press, which reaches Map's and Graph's controls. Every other glass surface
+takes the new blur.
+
+**Liquid glass does not bend what is behind it.** Refraction, a light that
+follows the pointer, and shapes that merge need a shader that reads the
+pixels under the glass. CSS cannot draw them.
+
+## Less transparency and more contrast
+
+Glass and frosted surfaces turn solid when the reader asks the system for
+less transparency or for more contrast (`prefers-reduced-transparency` or
+`prefers-contrast: more`). Each ground becomes the overlay surface, and the
+blur, the rim, and the lit edge go. Chart washes keep their strength, since
+they are not surfaces. A glass control does not grow on a press when the reader
+asks for less motion.

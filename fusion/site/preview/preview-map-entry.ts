@@ -127,12 +127,25 @@ const start = (frame: HTMLElement, root: HTMLElement): (() => void) => {
      height when the map is made, and a resize keeps the center rather than
      the fit, so a reader dragging the builder's separator would push the
      places out of view. */
+  /* **Inside a Stage, the space its panels leave**: the stage's own figures
+     and a margin, and again whenever a panel arrives, leaves, or opens. */
+  const stage = frame.closest('helix-stage')
+  const padding = () =>
+    stage
+      ? {
+          bottom: stage.insets.bottom + 24,
+          left: stage.insets.left + 24,
+          right: stage.insets.right + 24,
+          top: stage.insets.top + 24,
+        }
+      : clearOf(box, panel)
   const frameAround = (): void => {
     if (view) {
       return
     }
-    connection.fit({ animate: false, padding: clearOf(box, panel) })
+    connection.fit({ animate: false, padding: padding() })
   }
+  stage?.addEventListener('helix-stage-insets', frameAround)
   frameAround()
   map.once('load', frameAround)
   let fitting = 0
@@ -149,6 +162,7 @@ const start = (frame: HTMLElement, root: HTMLElement): (() => void) => {
   window.addEventListener(RESTYLED, theme.update)
 
   return () => {
+    stage?.removeEventListener('helix-stage-insets', frameAround)
     window.removeEventListener(RESTYLED, theme.update)
     theme.stop()
     cancelAnimationFrame(fitting)

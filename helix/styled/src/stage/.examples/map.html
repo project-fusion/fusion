@@ -1,0 +1,88 @@
+<!-- @summary A map that fills the stage, with a title and a status line on liquid glass, a list of vans on a solid panel, and the map's buttons kept clear of the panels. -->
+<link
+  href="styles.css"
+  rel="stylesheet"
+/>
+
+<helix-stage
+  data-glass="liquid"
+  presentation="auto"
+>
+  <!-- Preview frame: data-preview-map has the frame connect MapLibre and frame the vans clear of the panels; on your page, connectMap and the stage's helix-stage-insets event do. -->
+  <helix-map
+    credit-placement="bottom-end"
+    data-preview-map
+    fill
+    label="Delivery vans in downtown Austin"
+    material="glass"
+  >
+    <div data-preview-map-canvas></div>
+
+    <helix-map-marker
+      label="Van 1, on time"
+      lat="30.2747"
+      lng="-97.7404"
+      tone="success"
+    ></helix-map-marker>
+    <helix-map-marker
+      label="Van 2, on time"
+      lat="30.2672"
+      lng="-97.7431"
+      tone="success"
+    ></helix-map-marker>
+    <helix-map-marker
+      label="Van 3, late"
+      lat="30.2601"
+      lng="-97.7385"
+      tone="warning"
+    ></helix-map-marker>
+    <helix-map-marker
+      label="Van 4, on time"
+      lat="30.2652"
+      lng="-97.7302"
+      tone="success"
+    ></helix-map-marker>
+    <helix-map-marker
+      label="Van 5, late"
+      lat="30.2711"
+      lng="-97.7516"
+      tone="warning"
+    ></helix-map-marker>
+
+    <helix-text slot="attribution">© OpenStreetMap contributors</helix-text>
+  </helix-map>
+
+  <helix-stage-panel
+    label="Fleet"
+    material="glass"
+    slot="top-start"
+  >
+    <helix-text
+      as="h2"
+      scale="title"
+    >Downtown deliveries</helix-text>
+    <helix-text scale="caption">5 vans on the road</helix-text>
+  </helix-stage-panel>
+
+  <helix-stage-panel
+    class="vans"
+    label="Vans"
+    slot="start"
+  >
+    <ul>
+      <li><span>Van 1</span><helix-tag tone="success">On time</helix-tag></li>
+      <li><span>Van 2</span><helix-tag tone="success">On time</helix-tag></li>
+      <li><span>Van 3</span><helix-tag tone="warning">Late</helix-tag></li>
+      <li><span>Van 4</span><helix-tag tone="success">On time</helix-tag></li>
+      <li><span>Van 5</span><helix-tag tone="warning">Late</helix-tag></li>
+    </ul>
+  </helix-stage-panel>
+
+  <helix-stage-panel
+    label="Status"
+    material="glass"
+    slot="bottom"
+  >
+    <helix-text scale="caption">Updated 2 minutes ago</helix-text>
+  </helix-stage-panel>
+</helix-stage>

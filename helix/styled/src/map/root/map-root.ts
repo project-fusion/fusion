@@ -50,6 +50,10 @@ import '../../tooltip/index.js'
  * @cssproperty --map-needle-south-color - The south half of the compass needle.
  * @cssproperty --map-radius - The frame's corners.
  * @cssproperty --viewport-control-background-color - The background of the pan and zoom buttons. Canvas uses the same property.
+ * @cssproperty --viewport-inset-bottom - The space a Stage's panels take at the bottom edge, which the controls sit clear of. The stage writes it.
+ * @cssproperty --viewport-inset-end - The space a Stage's panels take at the inline end, which the controls sit clear of. The stage writes it.
+ * @cssproperty --viewport-inset-start - The space a Stage's panels take at the inline start, which the controls sit clear of. The stage writes it.
+ * @cssproperty --viewport-inset-top - The space a Stage's panels take at the top edge, which the controls sit clear of. The stage writes it.
  */
 @customElement('helix-map')
 export class HelixMap extends HelixHeadlessMap {

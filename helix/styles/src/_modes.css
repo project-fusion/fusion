@@ -165,6 +165,7 @@
   helix-map-marker,
   helix-menu,
   helix-popover,
+  helix-stage-panel,
   helix-tooltip
 )[material="glass"],
 [data-material="glass"] {
@@ -194,6 +195,7 @@
   helix-map-marker,
   helix-menu,
   helix-popover,
+  helix-stage-panel,
   helix-tooltip
 )[material="frosted"],
 [data-material="frosted"] {

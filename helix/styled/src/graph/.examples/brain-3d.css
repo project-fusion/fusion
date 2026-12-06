@@ -1,0 +1,11 @@
+/* The graph is the stage's canvas, so it fills the stage. Its frame keeps
+   its edge and its corners, and the stage takes the same corners. */
+helix-stage {
+  --stage-block-size: 36rem;
+
+  border-radius: var(--helix-radii-md);
+}
+
+helix-graph {
+  --graph-block-size: 100%;
+}

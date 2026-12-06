@@ -125,6 +125,9 @@
    require it seen. */
 :host([credit-placement]) [part="attribution"] {
   inset-block-end: var(--helix-space-2xs);
+  /* Clear of a Stage's panels, as the controls are. */
+  margin-block-end: var(--viewport-inset-bottom, 0px);
+  margin-inline: var(--viewport-inset-start, 0px) var(--viewport-inset-end, 0px);
   max-inline-size: calc(100% - var(--helix-space-2xs) * 2);
   position: absolute;
 }
