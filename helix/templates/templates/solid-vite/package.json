@@ -12,7 +12,7 @@
   "dependencies": {
     "@fusion.dev/helix": "^__HELIX_VERSION__",
     "@fusion.dev/helix-styles": "^__HELIX_VERSION__",
-    "solid-js": "^2.0.4"
+    "solid-js": "^1.9.15"
   },
   "devDependencies": {
     "@fusion.dev/helix-cli": "^__HELIX_VERSION__",
