@@ -52,9 +52,11 @@ describe('a time picker on a page in another language', () => {
     expect(bubble(await picker('', 'value="nope" locale="en-US"'))).toBe(
       'Enter a time such as 2:30 PM.',
     )
-    expect(bubble(await picker('', 'value="nope" locale="de-DE" seconds mode="multiple"'))).toBe(
-      'Enter times such as 14:30:15, separated by commas.',
-    )
+    /* `step="900"`: at the default step of one second, `seconds` draws 86,400
+       rows, which took two to four seconds of a five-second timeout in CI. */
+    expect(
+      bubble(await picker('', 'value="nope" locale="de-DE" seconds step="900" mode="multiple"')),
+    ).toBe('Enter times such as 14:30:15, separated by commas.')
     registerWords('pl', {
       'helix-time-picker': {
         badInputMessage:

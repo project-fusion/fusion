@@ -36,9 +36,15 @@ interface Table extends Updatable {
   sort: string
 }
 
-/** A table in a container whose attributes set the page's language. */
+/**
+ * A table in a container whose attributes set the page's language.
+ *
+ * 1,500 rows, so the counts reach the thousands the locale groups, drawn ten
+ * to a page: what the table says counts every row, and drawing all of them
+ * cost two to six seconds a spec in CI, against a five-second timeout.
+ */
 const table = async (around = '', attrs = ''): Promise<Table> => {
-  document.body.innerHTML = `<div ${around}><helix-headless-data-table selectable row-key="id" ${attrs}>
+  document.body.innerHTML = `<div ${around}><helix-headless-data-table selectable row-key="id" page-size="10" ${attrs}>
     <helix-headless-table-column field="name" sortable>Name</helix-headless-table-column>
   </helix-headless-data-table></div>`
   const element = document.querySelector('helix-headless-data-table') as Table
@@ -95,7 +101,7 @@ describe('a data table on a page in another language', () => {
 
   test('speaks its `locale` before the nearest `lang`, and tells its pagination', async () => {
     registerWords('pl', POLISH)
-    const element = await table('lang="de"', 'locale="pl" page-size="10"')
+    const element = await table('lang="de"', 'locale="pl"')
     element.selected = 'r1,r2'
     await settle(element)
     expect(said(element)).toBe('2 wybrane')
@@ -103,7 +109,7 @@ describe('a data table on a page in another language', () => {
   })
 
   test('updates its drawn words once they are registered', async () => {
-    const element = await table('lang="de"', 'page-size="10"')
+    const element = await table('lang="de"')
     const pagination = (): Element | null => part(element as unknown as HTMLElement, 'pagination')
     expect(pagination()?.getAttribute('next-label')).toBe('Next page')
     registerWords('de', { 'helix-data-table': { nextLabel: 'Nächste Seite' } })
