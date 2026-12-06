@@ -41,7 +41,7 @@ export default fragment('tags', { parts: ['tags', 'rest'] }, ({ on, rule }) => [
       rule({
         borderRadius: token('radii-sm'),
         cursor: 'pointer',
-        transition: ['color', token('duration-fast'), token('easing-standard')],
+        transition: ['color', token('duration-feedback'), token('easing-feedback')],
       }),
     ]),
   ]),

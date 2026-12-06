@@ -57,6 +57,7 @@ export default styles(
   ({ hook, on, own, rule }) => {
     const fade = token('duration-fast')
     const ease = token('easing-standard')
+    const feedback = [token('duration-feedback'), token('easing-feedback')]
     const reach = fn('min', token('space-lg'), '50%')
     const fadeRight = {
       maskImage: fn(
@@ -146,7 +147,7 @@ export default styles(
           insetInlineStart: '50%',
           marginInlineStart: quotient(hook.thickness, '-2'),
           position: 'absolute',
-          transition: list(['background-color', fade, ease], ['inline-size', fade, ease]),
+          transition: list(['background-color', ...feedback], ['inline-size', fade, ease]),
         }),
         rule([{ orientation: 'vertical' }, { orientation: 'auto', vertical: true }], {
           blockSize: hook.thickness,
@@ -154,7 +155,7 @@ export default styles(
           insetBlockStart: '50%',
           insetInline: 0,
           marginBlockStart: quotient(hook.thickness, '-2'),
-          transition: list(['background-color', fade, ease], ['block-size', fade, ease]),
+          transition: list(['background-color', ...feedback], ['block-size', fade, ease]),
         }),
         rule({ 'data-flush': true }, { backgroundColor: 'transparent' }),
         rule(
@@ -230,7 +231,7 @@ export default styles(
             borderRadius: token('radii-full'),
             content: '""',
             position: 'absolute',
-            transition: ['background-color', fade, ease],
+            transition: ['background-color', ...feedback],
           },
         ),
         /* Along the run, centered, and to the leading side of the line. */

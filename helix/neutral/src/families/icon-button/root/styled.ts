@@ -171,8 +171,8 @@ export default styles(
         padding: token('space-none'),
         position: 'relative',
         transition: list(
-          ['background-color', token('duration-fast'), token('easing-standard')],
-          ['color', token('duration-fast'), token('easing-standard')],
+          ['background-color', token('duration-feedback'), token('easing-feedback')],
+          ['color', token('duration-feedback'), token('easing-feedback')],
         ),
       }),
       /* A wash of the tone under the pointer, which is a step away from whatever

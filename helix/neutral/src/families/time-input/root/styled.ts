@@ -22,8 +22,6 @@ import {
 import { styles } from '../../../table.js'
 import root from './headless.js'
 
-const ease = [token('duration-fast'), token('easing-standard')] as const
-
 /**
  * Time Input's styled tier.
  *
@@ -91,7 +89,12 @@ export default styles(
         gap: token('space-2xs'),
         minBlockSize: token('size-control'),
         paddingInline: token('space-field'),
-        transition: web(list(['background-color', ...ease], ['border-color', ...ease])),
+        transition: web(
+          list(
+            ['background-color', token('duration-feedback'), token('easing-feedback')],
+            ['border-color', token('duration-feedback'), token('easing-feedback')],
+          ),
+        ),
       }),
       /* No more than a tag leaves inside the field's own height, as Filter
          Input sets it. A phone has no `clamp()`. */
@@ -158,7 +161,7 @@ export default styles(
         justifyContent: 'center',
         margin: quotient(difference(token('size-icon-tight'), token('size-icon-loose')), 2),
         position: 'relative',
-        transition: web(['color', ...ease]),
+        transition: web(['color', token('duration-feedback'), token('easing-feedback')]),
       }),
     ]),
     on('trigger-icon', [
@@ -220,7 +223,7 @@ export default styles(
         justifyContent: 'center',
         minBlockSize: token('size-icon-loose'),
         minInlineSize: token('size-icon-loose'),
-        transition: web(['color', ...ease]),
+        transition: web(['color', token('duration-feedback'), token('easing-feedback')]),
       }),
       rule({ hover: true }, { color: token('color-foreground') }),
       rule(

@@ -102,8 +102,8 @@ export default styles(
         web: { overflowWrap: 'anywhere' },
         padding: own.cardInset,
         transition: list(
-          ['border-color', token('duration-fast'), token('easing-standard')],
-          ['box-shadow', token('duration-fast'), token('easing-standard')],
+          ['border-color', token('duration-feedback'), token('easing-feedback')],
+          ['box-shadow', token('duration-feedback'), token('easing-feedback')],
         ),
         own: {
           cardCorner: hook.radius,

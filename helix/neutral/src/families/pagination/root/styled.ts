@@ -170,9 +170,9 @@ export default styles(
             /* And the edge, so a page becoming the current one takes its
                frame over the same beat as its fill. */
             transition: list(
-              ['background-color', token('duration-fast'), token('easing-standard')],
-              ['border-color', token('duration-fast'), token('easing-standard')],
-              ['color', token('duration-fast'), token('easing-standard')],
+              ['background-color', token('duration-feedback'), token('easing-feedback')],
+              ['border-color', token('duration-feedback'), token('easing-feedback')],
+              ['color', token('duration-feedback'), token('easing-feedback')],
             ),
           }),
           /* Pages sit against each other, so on a touch screen the page itself

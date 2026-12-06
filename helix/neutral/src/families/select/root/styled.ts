@@ -114,8 +114,8 @@ export default styles(
           paddingInline: token('space-field'),
           transition: web(
             list(
-              ['background-color', token('duration-fast'), token('easing-standard')],
-              ['border-color', token('duration-fast'), token('easing-standard')],
+              ['background-color', token('duration-feedback'), token('easing-feedback')],
+              ['border-color', token('duration-feedback'), token('easing-feedback')],
             ),
           ),
         }),

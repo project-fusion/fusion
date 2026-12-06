@@ -125,7 +125,7 @@ export default styles(
         rule({
           opacity: 0,
           pointerEvents: 'none',
-          transition: ['opacity', token('duration-fast'), token('easing-standard')],
+          transition: ['opacity', token('duration-fast'), token('easing-feedback')],
         }),
         rule({ within: { host: ['hover', 'focusWithin'] } }, { opacity: 1, pointerEvents: 'auto' }),
         rule({ canHover: false }, { opacity: 1, pointerEvents: 'auto' }),

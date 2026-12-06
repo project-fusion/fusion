@@ -79,7 +79,10 @@ export default styles(
         justifyContent: 'center',
         padding: hook.padding,
         position: 'relative',
-        transition: list(['background-color', ...ease], ['border-color', ...ease]),
+        transition: list(
+          ['background-color', token('duration-feedback'), token('easing-feedback')],
+          ['border-color', token('duration-feedback'), token('easing-feedback')],
+        ),
       }),
       /* Files are dragged over it. The frame's hover edge and ring are
          drawn over this one. */
@@ -255,7 +258,7 @@ export default styles(
         justifyContent: 'center',
         minBlockSize: token('size-icon-loose'),
         minInlineSize: token('size-icon-loose'),
-        transition: ['color', ...ease],
+        transition: ['color', token('duration-feedback'), token('easing-feedback')],
       }),
       rule({ hover: true }, { color: hook.removeColorHover }),
       rule({ focusVisible: true }, { outline: ring, outlineOffset: token('size-focus-offset') }),
