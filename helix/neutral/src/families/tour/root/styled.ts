@@ -1,4 +1,4 @@
-import { list, measured, native, token, web } from '../../../style.js'
+import { list, measured, native, scheme, token, web } from '../../../style.js'
 import { styles } from '../../../table.js'
 import root from './headless.js'
 
@@ -23,6 +23,7 @@ export default styles(
     hooks: {
       scrimColor: token('color-overlay'),
       spotlightRadius: token('radii-md'),
+      spotlightRingColor: scheme('transparent', token('color-border-hover')),
     },
     stylesheet: 'tour/root/tour-root.generated.css',
   },
@@ -47,6 +48,18 @@ export default styles(
           ),
           zIndex: token('layer-overlay'),
         }),
+        /* **A ring around the opening in dark.** There the scrim over a black
+           page is still black, so the opening drew nothing, measured by two
+           scorers in round 16. The hover edge, 3:1, which light does not need,
+           its scrim darkening a white page. */
+        web([
+          rule({
+            boxShadow: list(
+              [0, 0, 0, token('border-thin'), hook.spotlightRingColor],
+              [0, 0, 0, '200vmax', scrim],
+            ),
+          }),
+        ]),
         /* **The tint fades in as the tour starts**, over the page, rather
            than landing on it in one frame. */
         web([rule({ startingStyle: true }, { opacity: 0 })]),

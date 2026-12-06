@@ -1,4 +1,4 @@
-import { difference, fn, sum, token } from '../style.js'
+import { difference, fn, product, quotient, sum, token } from '../style.js'
 import { fragment } from '../table.js'
 
 /**
@@ -24,9 +24,11 @@ export default fragment(
       ['hint', 'feedback'],
       [
         rule({ paddingInlineStart: sum(own.fieldControlInlineSize('0px'), token('space-xs')) }),
-        /* On a touch screen the row grows to the target with its words level
-           with the top of the mark, so the hint rises by the band that adds,
-           which lies over it as the row's own press. */
+        /* On a touch screen the row grows to the target, evenly above and
+           below the taller of the mark and the first line, so the hint rises
+           by the lower band, which lies over it as the row's own press.
+           Rising by the whole growth put Checkbox's hint 5 into its label,
+           measured in round 17. */
         rule(
           { coarsePointer: true },
           {
@@ -35,7 +37,17 @@ export default fragment(
               fn(
                 'max',
                 '0px',
-                difference(token('size-target'), own.fieldControlBlockSize(token('size-target'))),
+                quotient(
+                  difference(
+                    token('size-target'),
+                    fn(
+                      'max',
+                      own.fieldControlBlockSize(token('size-target')),
+                      product(token('text-control'), token('leading-normal')),
+                    ),
+                  ),
+                  2,
+                ),
               ),
             ),
           },

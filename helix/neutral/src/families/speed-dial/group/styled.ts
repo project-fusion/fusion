@@ -19,6 +19,7 @@ export default styles(
       gap: token('space-sm'),
       groupLabelColor: token('color-foreground-muted'),
       groupLabelFontSize: token('text-xs'),
+      groupLabelShadow: 'none',
       labelBackgroundColor: token('color-surface-overlay'),
     },
     own: { speedDialAlign: null },
@@ -37,7 +38,10 @@ export default styles(
     on('label', [
       rule({
         backgroundColor: hook.labelBackgroundColor,
+        /* The actions' edge, for the same reason: on black the chip had none. */
+        border: [token('border-floating'), 'solid', token('color-border-floating')],
         borderRadius: token('radii-sm'),
+        boxShadow: hook.groupLabelShadow,
         color: hook.groupLabelColor,
         fontFamily: token('font-sans'),
         fontSize: hook.groupLabelFontSize,
