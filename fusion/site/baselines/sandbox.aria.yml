@@ -533,6 +533,11 @@
       - link "Spotlight documentation":
         - /url: /design/components/spotlight
       - img "Experimental"
+    - treeitem "Stage Stage documentation Experimental" [level=1]:
+      - text: Stage
+      - link "Stage documentation":
+        - /url: /design/components/stage
+      - img "Experimental"
     - treeitem "Stat Stat documentation" [level=1]:
       - text: Stat
       - link "Stat documentation":
