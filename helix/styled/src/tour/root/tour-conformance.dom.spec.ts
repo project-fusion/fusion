@@ -17,6 +17,7 @@ if (hasLayout()) {
     beforeAll(async () => {
       registerDom()
       await import('../index.js')
+      await import('../../button/index.js')
     })
 
     for (const scenario of SCENARIOS.tour) {
