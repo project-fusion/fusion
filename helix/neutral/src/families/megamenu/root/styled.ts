@@ -65,7 +65,6 @@ export default styles(
   },
   ({ hook, on, own, rule }) => {
     const slow = hook.duration
-    const fast = token('duration-fast')
     /* **The App Header's ground, so the panel continues the bar it hangs
        from**: the page's ground under an opaque bar, and glass under a glass
        one, which the bar publishes as `--_app-header-panel-*`. The owner
@@ -136,8 +135,8 @@ export default styles(
           paddingInline: hook.triggerPaddingInline,
           position: 'relative',
           transition: list(
-            ['background-color', fast, token('easing-standard')],
-            ['color', fast, token('easing-standard')],
+            ['background-color', token('duration-feedback'), token('easing-feedback')],
+            ['color', token('duration-feedback'), token('easing-feedback')],
           ),
         }),
         rule({ hover: true }, { color: hook.triggerHoverColor }),

@@ -236,7 +236,7 @@ export default styles(
           display: 'inline-flex',
           inlineSize: hook.size,
           justifyContent: 'center',
-          transition: ['box-shadow', fast, token('easing-standard')],
+          transition: ['box-shadow', token('duration-feedback'), token('easing-feedback')],
         }),
         rule({ hover: true }, { boxShadow: token('shadow-lg') }),
         rule({ active: true }, { boxShadow: token('shadow-sm') }),

@@ -106,7 +106,7 @@ export default styles(
           minInlineSize: 0,
           /* The inline inset steps with density, as a List row's. */
           padding: hook.padding([own.accordionPad, inset]),
-          transition: ['background-color', token('duration-fast'), token('easing-standard')],
+          transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
         }),
         /* A grid of one row with each item at its top, so the chevron stays
            on the summary's first line. A phone centers them in a row. */

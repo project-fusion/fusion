@@ -126,7 +126,7 @@ export default styles(
            way. */
         web: {
           transition: list(
-            ['color', token('duration-fast'), token('easing-standard')],
+            ['color', token('duration-feedback'), token('easing-feedback')],
             ['inline-size', token('duration-fast'), token('easing-standard')],
           ),
         },

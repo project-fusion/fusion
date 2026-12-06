@@ -24,8 +24,6 @@ import {
 import { styles } from '../../../table.js'
 import root from './headless.js'
 
-const ease = [token('duration-fast'), token('easing-standard')] as const
-
 /**
  * Date Input's styled tier.
  *
@@ -95,7 +93,12 @@ export default styles(
         gap: token('space-2xs'),
         minBlockSize: hook.size,
         paddingInline: token('space-field'),
-        transition: web(list(['background-color', ...ease], ['border-color', ...ease])),
+        transition: web(
+          list(
+            ['background-color', token('duration-feedback'), token('easing-feedback')],
+            ['border-color', token('duration-feedback'), token('easing-feedback')],
+          ),
+        ),
       }),
       /* No more than a tag leaves inside the field's own height, as Filter
          Input sets it, so one line keeps the field the control's height. A
@@ -193,7 +196,7 @@ export default styles(
         inlineSize: token('size-icon-loose'),
         margin: quotient(difference(token('size-icon-tight'), token('size-icon-loose')), 2),
         placeItems: 'center',
-        transition: web(['color', ...ease]),
+        transition: web(['color', token('duration-feedback'), token('easing-feedback')]),
       }),
       native([rule({ alignItems: 'center', display: 'flex', justifyContent: 'center' })]),
       web([
@@ -283,7 +286,7 @@ export default styles(
         justifyContent: 'center',
         minBlockSize: token('size-icon-loose'),
         minInlineSize: token('size-icon-loose'),
-        transition: web(['color', ...ease]),
+        transition: web(['color', token('duration-feedback'), token('easing-feedback')]),
       }),
       rule({ hover: true }, { color: token('color-foreground') }),
       rule(

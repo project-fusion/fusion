@@ -22,8 +22,6 @@ import {
 import { styles } from '../../../table.js'
 import root from './headless.js'
 
-const ease = [token('duration-fast'), token('easing-standard')] as const
-
 /**
  * Combobox's styled tier.
  *
@@ -104,7 +102,12 @@ export default styles(
           display: 'flex',
           gap: token('space-xs'),
           paddingInline: token('space-field'),
-          transition: web(list(['background-color', ...ease], ['border-color', ...ease])),
+          transition: web(
+            list(
+              ['background-color', token('duration-feedback'), token('easing-feedback')],
+              ['border-color', token('duration-feedback'), token('easing-feedback')],
+            ),
+          ),
         }),
         native([rule({ alignContent: 'center', flexDirection: 'row', flexWrap: 'wrap' })]),
       ]),
@@ -294,7 +297,11 @@ export default styles(
           paddingBlock: token('space-xs'),
           paddingInline: token('space-sm'),
           textAlign: 'start',
-          transition: web(['background-color', ...ease]),
+          transition: web([
+            'background-color',
+            token('duration-feedback'),
+            token('easing-feedback'),
+          ]),
         }),
         rule({ hover: true }, { backgroundColor: token('color-hover') }),
         rule({ also: { 'create-active': true } }, { backgroundColor: token('color-hover') }),

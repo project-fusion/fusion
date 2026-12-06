@@ -79,8 +79,8 @@ export default styles(
           inlineSize: '100%',
           padding: hook.cardPadding,
           transition: list(
-            ['background-color', token('duration-fast'), token('easing-standard')],
-            ['border-color', token('duration-fast'), token('easing-standard')],
+            ['background-color', token('duration-feedback'), token('easing-feedback')],
+            ['border-color', token('duration-feedback'), token('easing-feedback')],
           ),
         },
       ),
@@ -148,8 +148,8 @@ export default styles(
           justifyContent: 'center',
           padding: 0,
           transition: list(
-            ['background-color', token('duration-fast'), token('easing-standard')],
-            ['box-shadow', token('duration-fast'), token('easing-standard')],
+            ['background-color', token('duration-feedback'), token('easing-feedback')],
+            ['box-shadow', token('duration-feedback'), token('easing-feedback')],
             ['translate', token('duration-fast'), token('easing-standard')],
           ),
           /* Half the space scale's first rung, so it scales with the density as the
@@ -198,7 +198,7 @@ export default styles(
         flex: '0 0 auto',
         inlineSize: own.radioSize,
         placeItems: 'center',
-        transition: ['border-color', token('duration-fast'), token('easing-standard')],
+        transition: ['border-color', token('duration-feedback'), token('easing-feedback')],
       }),
       rule({ selected: true }, { borderColor: hook.borderColor(token('color-foreground')) }),
       /* The edge firms up and takes no color, through the hook, so a group

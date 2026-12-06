@@ -225,7 +225,7 @@ export default styles(
             justifyContent: 'center',
             minBlockSize: token('size-icon-loose'),
             minInlineSize: token('size-icon-loose'),
-            transition: ['color', token('duration-fast'), token('easing-standard')],
+            transition: ['color', token('duration-feedback'), token('easing-feedback')],
           }),
           rule({ hover: true }, { color: token('color-foreground') }),
           rule(

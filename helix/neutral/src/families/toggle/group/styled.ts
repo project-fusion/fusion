@@ -208,8 +208,8 @@ export default styles(
           { selectionMode: 'multiple' },
           {
             transition: list(
-              ['background-color', token('duration-fast'), token('easing-standard')],
-              ['box-shadow', token('duration-fast'), token('easing-standard')],
+              ['background-color', token('duration-feedback'), token('easing-feedback')],
+              ['box-shadow', token('duration-feedback'), token('easing-feedback')],
             ),
           },
         ),
@@ -265,19 +265,24 @@ export default styles(
           opacity: 0,
           pointerEvents: 'none',
           position: 'absolute',
-          transition: ['opacity', token('duration-fast'), token('easing-standard')],
+          transition: ['opacity', token('duration-feedback'), token('easing-feedback')],
           translate: [measured('indicator-x', '0px'), measured('indicator-y', '0px')],
           zIndex: token('layer-base'),
         }),
         rule({ part: { 'data-placed': true } }, { opacity: 1 }),
+        /* **It follows a pointer or a key, so it leaves at full speed and does not
+           overshoot.** A sweep across the strip restarts it on every item, and on
+           `normal` and `emphasized` each restart left at rest: the mark moved 4% of
+           the way in the first frame, and a sweep down a Menu left it 38px behind
+           on 32px rows. On `fast` and `feedback` it is 53% and 12px. */
         rule(
           { part: { 'data-gliding': true } },
           {
             transition: list(
-              ['translate', token('duration-normal'), token('easing-emphasized')],
-              ['inline-size', token('duration-normal'), token('easing-emphasized')],
-              ['block-size', token('duration-normal'), token('easing-emphasized')],
-              ['opacity', token('duration-fast'), token('easing-standard')],
+              ['translate', token('duration-fast'), token('easing-feedback')],
+              ['inline-size', token('duration-fast'), token('easing-feedback')],
+              ['block-size', token('duration-fast'), token('easing-feedback')],
+              ['opacity', token('duration-feedback'), token('easing-feedback')],
             ),
           },
         ),

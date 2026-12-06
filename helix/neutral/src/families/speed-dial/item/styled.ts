@@ -71,8 +71,8 @@ export default styles(
           justifyContent: 'center',
           pointerEvents: 'auto',
           transition: list(
-            ['background-color', fast, token('easing-standard')],
-            ['box-shadow', fast, token('easing-standard')],
+            ['background-color', token('duration-feedback'), token('easing-feedback')],
+            ['box-shadow', token('duration-feedback'), token('easing-feedback')],
           ),
         }),
         rule(

@@ -423,7 +423,11 @@ export default styles(
         display: 'flex',
         justifyContent: 'center',
         position: 'absolute',
-        transition: list(['background-color', token('duration-fast'), token('easing-standard')]),
+        transition: list([
+          'background-color',
+          token('duration-feedback'),
+          token('easing-feedback'),
+        ]),
         web: { cursor: 'pointer' },
       }),
       web([

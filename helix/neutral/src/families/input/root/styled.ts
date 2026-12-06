@@ -8,7 +8,6 @@ import { difference, list, mix, native, quotient, token, web } from '../../../st
 import { styles } from '../../../table.js'
 import input from './headless.js'
 
-const ease = [token('duration-fast'), token('easing-standard')] as const
 const ring = [token('size-focus-ring'), 'solid', token('color-focus-ring')] as const
 
 /**
@@ -54,7 +53,10 @@ export default styles(
         display: 'flex',
         gap: token('space-2xs'),
         paddingInline: hook.paddingInline,
-        transition: list(['border-color', ...ease], ['background-color', ...ease]),
+        transition: list(
+          ['border-color', token('duration-feedback'), token('easing-feedback')],
+          ['background-color', token('duration-feedback'), token('easing-feedback')],
+        ),
       }),
     ]),
     include(fieldFrame),
@@ -122,7 +124,7 @@ export default styles(
           justifyContent: 'center',
           minBlockSize: token('size-icon-loose'),
           minInlineSize: token('size-icon-loose'),
-          transition: ['color', ...ease],
+          transition: ['color', token('duration-feedback'), token('easing-feedback')],
         }),
         rule({ hover: true }, { color: token('color-foreground') }),
         rule({ focusVisible: true }, { outline: ring, outlineOffset: token('size-focus-offset') }),

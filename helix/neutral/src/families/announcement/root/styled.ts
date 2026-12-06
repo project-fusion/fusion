@@ -202,8 +202,8 @@ export default styles(
           position: 'absolute',
           insetInlineEnd: hook.inset,
           transition: list(
-            ['background-color', token('duration-fast'), token('easing-standard')],
-            ['color', token('duration-fast'), token('easing-standard')],
+            ['background-color', token('duration-feedback'), token('easing-feedback')],
+            ['color', token('duration-feedback'), token('easing-feedback')],
           ),
         }),
         rule(
