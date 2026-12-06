@@ -206,6 +206,14 @@ fn time(value: &Time) -> Built {
     match value {
         Time::Milliseconds(number) => call("ms", vec![Built::Number(*number)]),
         Time::Seconds(number) => call("s", vec![Built::Number(*number)]),
+        Time::Scaled(inner, op, by) => call(
+            if matches!(op, Op::Divide) {
+                "divide"
+            } else {
+                "times"
+            },
+            vec![time(inner), Built::Number(*by)],
+        ),
         Time::Var(reference) => var(reference, time),
     }
 }
