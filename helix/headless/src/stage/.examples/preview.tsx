@@ -2,7 +2,7 @@ import './preview.css'
 
 export function Example() {
   return (
-    <helix-headless-stage presentation="auto">
+    <helix-headless-stage>
       {/* Put your canvas here, such as a map or a graph. */}
       <div className="stand-in"></div>
 
@@ -41,9 +41,9 @@ export function Example() {
 
       <helix-headless-stage-panel
         label="Status"
-        slot="bottom"
+        slot="bottom-start"
       >
-        <span className="status">14 vehicles, updated 2 minutes ago</span>
+        <span className="status">Updated 2 minutes ago</span>
       </helix-headless-stage-panel>
 
       <helix-headless-stage-panel

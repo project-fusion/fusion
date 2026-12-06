@@ -2,7 +2,7 @@ import './preview.css'
 
 export function Example() {
   return (
-    <helix-stage presentation="auto">
+    <helix-stage>
       {/* Put your canvas here, such as a Map with fill, a Graph, or a Canvas. */}
       <div className="stand-in"></div>
 
@@ -54,9 +54,9 @@ export function Example() {
       <helix-stage-panel
         label="Status"
         material="glass"
-        slot="bottom"
+        slot="bottom-start"
       >
-        <helix-text scale="caption">14 vehicles, updated 2 minutes ago</helix-text>
+        <helix-text scale="caption">Updated 2 minutes ago</helix-text>
       </helix-stage-panel>
 
       <helix-stage-panel
