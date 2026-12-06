@@ -176,7 +176,9 @@ export default headless('data-table', {
             <Wrap
               draws="select"
               exports={{
+                backdrop: true,
                 feedback: true,
+                grip: true,
                 hint: true,
                 indicator: true,
                 label: true,
@@ -320,7 +322,9 @@ export default headless('data-table', {
         also={{
           'menu-back': props.selectable,
           'menu-back-mark': props.selectable,
+          'menu-backdrop': props.selectable,
           'menu-empty': props.selectable,
+          'menu-grip': props.selectable,
           'menu-header': props.selectable,
           'menu-highlight': props.selectable,
           'menu-live': props.selectable,

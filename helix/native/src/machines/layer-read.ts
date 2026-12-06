@@ -7,7 +7,6 @@ import { presentedAs, SHEET_BELOW } from '@fusion.dev/helix-core/layers'
 import type { MachineUse } from '../ir.generated'
 import type { Props } from '../render/behavior'
 import type { Family, Node } from '../style/form'
-import { useTheme } from '../theme/theme'
 import { valued } from './gives'
 import { type ClosedBy, closedByOf, type Placement, placementOf } from './layering'
 import { boundTo } from './props'
@@ -194,7 +193,7 @@ export const readLayer = (
     placedAgainst,
     placement: placementOf(read('placement')),
     returns: returnsIn(read('returns')),
-    ...(presents ? { presentation: read('presentation') ?? 'auto' } : {}),
+    ...(presents ? { presentation: read('presentation') ?? 'popover' } : {}),
     presses: pressesOf(read('presses')),
     target: typeof target === 'string' ? target : undefined,
     targeting: targetProp !== undefined,
@@ -203,14 +202,9 @@ export const readLayer = (
 
 /**
  * Whether a layer that asks for `presentation` is a sheet in a window
- * `width` points wide: under `auto` where the window is narrower than 30rem
- * at the reader's text size, as a media query's rem is the reader's font
- * size on the web. A layer that asks for none is never one.
+ * `width` points wide: under `auto` where the window is narrower than
+ * {@link SHEET_BELOW}, as the web decides it for a coarse pointer, which a
+ * phone's always is. A layer that asks for none is never one.
  */
-export const useSheet = (presentation: unknown, width: number): boolean => {
-  const { rem } = useTheme()
-  if (presentation === undefined) {
-    return false
-  }
-  return presentedAs(presentation, width < Number.parseFloat(SHEET_BELOW) * rem) === 'sheet'
-}
+export const useSheet = (presentation: unknown, width: number): boolean =>
+  presentation !== undefined && presentedAs(presentation, width < SHEET_BELOW) === 'sheet'

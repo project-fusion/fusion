@@ -99,7 +99,9 @@ export default headless('navigation', {
         exports={{
           back: true,
           'back-mark': true,
+          backdrop: true,
           empty: true,
+          grip: true,
           header: true,
           highlight: true,
           live: true,

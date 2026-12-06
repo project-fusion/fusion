@@ -20,7 +20,7 @@ import { type FakeTimers, fakeTimers } from '@fusion.dev/helix-core/capabilities
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals'
 import { act, fireEvent, render } from '@testing-library/react-native'
 import type { ReactNode } from 'react'
-import { Dimensions, Text } from 'react-native'
+import { Text } from 'react-native'
 import { LayerHostView } from '../root/layers'
 import { light } from '../theme/light.generated'
 import { ThemeProvider } from '../theme/theme'
@@ -262,15 +262,13 @@ describe('the generated Menu', () => {
     expect(panel()).toBeUndefined()
   })
 
-  test('is a sheet along the window’s bottom edge below 30rem, and a popover as presentation says', async () => {
-    /* A rem at which the window is narrower than 30rem. */
-    const narrow = Math.ceil(Dimensions.get('window').width / 30) + 1
+  test('is a sheet along the window’s bottom edge as presentation says, and a popover by default', async () => {
     const panelStyle = () =>
       Object.assign({}, ...[panel()?.props.style].flat(3)) as Record<string, unknown>
-    await draw(menu({ open: true }), narrow)
+    await draw(menu({ open: true, presentation: 'sheet' }))
     expect(panelStyle().borderBottomStartRadius).toBe(0)
     expect(viewsWhere((props) => props.importantForAccessibility === 'no')).not.toHaveLength(0)
-    await draw(menu({ open: true, presentation: 'popover' }), narrow)
+    await draw(menu({ open: true }))
     expect(panelStyle().borderBottomStartRadius).toBeUndefined()
   })
 

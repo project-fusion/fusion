@@ -129,6 +129,7 @@
     "helix/core/src/controllers/readings-motion-controller/readings-motion-controller.ts",
     "helix/core/src/controllers/reorder-controller/reorder-controller.dom.spec.ts",
     "helix/core/src/controllers/reorder-controller/reorder-controller.ts",
+    "helix/core/src/controllers/sheet-controller/sheet-controller.ts",
     "helix/core/src/controllers/source-controller/source-controller.ts",
     "helix/core/src/controllers/toolbar-controller/toolbar-controller.ts",
     "helix/core/src/controllers/virtualize-controller/virtualize-controller.spec.ts",

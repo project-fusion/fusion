@@ -40,14 +40,9 @@ interface Scene {
 }
 
 const scene = (
-  options: {
-    api?: boolean
-    attribute?: boolean
-    place?: boolean | (() => boolean)
-    presented?: (sheet: boolean) => void
-  } = {},
+  options: { api?: boolean; attribute?: boolean; place?: boolean | (() => boolean) } = {},
 ): Scene => {
-  const { api = true, attribute = true, place, presented } = options
+  const { api = true, attribute = true, place } = options
   document.body.innerHTML =
     '<div id="host"><button id="anchor">open</button><div id="surface"></div></div>'
   const host = document.getElementById('host') as HTMLElement
@@ -80,7 +75,6 @@ const scene = (
       made.dismissed += 1
     },
     ...(place === undefined ? {} : { place }),
-    ...(presented === undefined ? {} : { onPresent: presented, presentation: () => 'auto' }),
     surface: () => surface,
   })
   live.push(made.popover)
@@ -243,66 +237,30 @@ describe('a surface whose position is a fact about the page', () => {
   })
 })
 
-describe('a surface that may be a sheet', () => {
-  const real = window.matchMedia
-  afterEach(() => {
-    window.matchMedia = real
-  })
-
-  /** A window narrower than 30rem while `narrow` holds, which the spec moves. */
-  const windowOf = (narrow: { matches: boolean }) => {
-    const heard = new Set<() => void>()
-    window.matchMedia = (() => ({
-      addEventListener: (_: string, listener: () => void) => heard.add(listener),
-      get matches() {
-        return narrow.matches
-      },
-      removeEventListener: (_: string, listener: () => void) => heard.delete(listener),
-    })) as never
-    return () => {
-      for (const listener of [...heard]) {
-        listener()
-      }
-    }
-  }
-
-  /* A sheet stands on the window's bottom edge by its own stylesheet, so
-     nothing measures it, and its entrance runs from the frame after it shows. */
-  test('is a sheet in a narrow window: told so, never measured, and placed a frame later', async () => {
-    const narrow = { matches: true }
-    windowOf(narrow)
-    const told: boolean[] = []
-    const one = scene({ presented: (sheet) => told.push(sheet) })
-    for (const controller of one.controllers) {
-      ;(controller as { hostConnected?: () => void }).hostConnected?.()
-    }
+describe('a surface its own stylesheet places', () => {
+  /* Such as a sheet on the window's bottom edge: nothing measures it, and its
+     entrance runs from the frame after it shows. */
+  test('is never measured, and is placed a frame after it shows', async () => {
+    const one = scene({ place: () => false })
     one.popover.show()
-    expect([told, one.asked.includes('measure')]).toEqual([[true], false])
+    expect(one.asked.includes('measure')).toBe(false)
     expect(one.surface.hasAttribute('data-placed')).toBe(false)
     await new Promise((done) => setTimeout(done, 40))
     expect(one.surface.hasAttribute('data-placed')).toBe(true)
   })
 
-  /* A turned phone or a resized window moves it between the two while it shows. */
-  test('is placed against its anchor once the window widens, and let go of as it narrows', async () => {
-    const narrow = { matches: true }
-    const move = windowOf(narrow)
-    const told: boolean[] = []
-    const one = scene({ presented: (sheet) => told.push(sheet) })
-    for (const controller of one.controllers) {
-      ;(controller as { hostConnected?: () => void }).hostConnected?.()
-    }
+  /* `place` is read again after each update while it shows. */
+  test('is placed against its anchor once `place` turns, and let go of as it turns back', async () => {
+    const placing = { now: false }
+    const one = scene({ place: () => placing.now })
     one.popover.show()
-    narrow.matches = false
-    move()
+    placing.now = true
     one.popover.hostUpdated()
     expect(one.asked).toContain('measure')
     await new Promise((done) => setTimeout(done, 0))
     expect(one.surface.style.getPropertyValue('left')).toBe('0px')
-    narrow.matches = true
-    move()
+    placing.now = false
     one.popover.hostUpdated()
-    expect(told).toEqual([true, false, true])
     expect(one.surface.style.getPropertyValue('left')).toBe('')
     expect(one.surface.hasAttribute('data-placed')).toBe(true)
   })
