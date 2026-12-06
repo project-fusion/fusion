@@ -2,11 +2,8 @@ import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessMenu } from '@fusion.dev/helix-headless/menu'
 import type { CSSResultGroup } from 'lit'
 import { property } from 'lit/decorators.js'
-import { styles as collectionStateStyles } from '../../shared/collection/state.css.js'
-import { styles as floatingEntranceStyles } from '../../shared/floating/entrance.css.js'
-import { styles as floatingPanelStyles } from '../../shared/floating/panel.css.js'
 import { styles as liveStyles } from '../../shared/live/live.css.js'
-import { styles } from './menu-root.css.js'
+import { styles } from './menu-root.generated.css.js'
 
 /**
  * @summary A menu of commands that opens from a trigger.
@@ -75,13 +72,7 @@ export class HelixMenu extends HelixHeadlessMenu {
   @property({ reflect: true })
   material?: 'frosted' | 'glass'
 
-  static override styles: CSSResultGroup = [
-    liveStyles,
-    collectionStateStyles,
-    floatingPanelStyles,
-    floatingEntranceStyles,
-    styles,
-  ]
+  static override styles: CSSResultGroup = [liveStyles, styles]
 }
 
 declare global {

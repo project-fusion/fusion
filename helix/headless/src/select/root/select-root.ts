@@ -22,6 +22,7 @@ import {
   MixinControllerValue,
   MixinField,
   onApple,
+  over,
   PopoverController,
   reportValues,
   type SheetController,
@@ -43,7 +44,6 @@ import type { HelixHeadlessOption } from '../../option/root/option-root.js'
 /* The list the panel draws. The options are the page's to import, from
    `@fusion.dev/helix-headless/option`: see `auditChildren`. */
 import '../../listbox/index.js'
-import { over } from '../align.js'
 
 /**
  * @summary A control that opens a list of options to choose from.
@@ -186,6 +186,8 @@ import { over } from '../align.js'
  * @cssproperty --select-release-duration - The longest a released sheet takes to go, or to go back to rest. Unset, it lands at once.
  * @cssproperty --select-release-easing - The curve a released sheet goes back to rest along, with the speed it was let go carried in.
  *
+ * @cssstate aligned-end - While the open list lines up with the trigger's end edge.
+ * @cssstate aligned-start - While the open list lines up with the trigger's start edge.
  * @cssstate dragging - From the moment a finger starts dragging a sheet until its release has come to rest.
  * @cssstate error - While `error-text` is set.
  * @cssstate invalid - The control has an error to show, from the browser's validation or from your `feedback`.
@@ -547,6 +549,8 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
        as Popover says it. */
     onPlace: (placement) => {
       const side = sideOf(placement)
+      this.toggleState('aligned-end', placement.endsWith('-end'))
+      this.toggleState('aligned-start', placement.endsWith('-start'))
       this.toggleState('placed-bottom', side === 'bottom')
       this.toggleState('placed-top', side === 'top')
     },
@@ -1046,6 +1050,8 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
       /* The side is the open list's, so a closed one sits on neither. Measured
          before this: `:state(placed-bottom)` still matched after a press
          outside closed the list. */
+      this.toggleState('aligned-end', false)
+      this.toggleState('aligned-start', false)
       this.toggleState('placed-bottom', false)
       this.toggleState('placed-top', false)
       /* The filter goes with a close. Without this a filterable select reopens
