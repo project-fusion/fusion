@@ -14,6 +14,8 @@ import {
 import { styles } from '../../../table.js'
 import root from './headless.js'
 
+const feedback = [token('duration-feedback'), token('easing-feedback')] as const
+
 /** The row of a wheel, stated once and read by its height, its padding, and the wheel's. */
 const row = measured('_time-row', token('size-control'))
 
@@ -283,7 +285,7 @@ export default styles(
             minInlineSize: row,
             paddingInline: token('space-2xs'),
             textAlign: 'center',
-            transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
+            transition: ['background-color', ...feedback],
           }),
         ]),
       ]),

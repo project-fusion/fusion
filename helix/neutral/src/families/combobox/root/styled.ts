@@ -22,6 +22,8 @@ import {
 import { styles } from '../../../table.js'
 import root from './headless.js'
 
+const feedback = [token('duration-feedback'), token('easing-feedback')] as const
+
 /**
  * Combobox's styled tier.
  *
@@ -102,12 +104,7 @@ export default styles(
           display: 'flex',
           gap: token('space-xs'),
           paddingInline: token('space-field'),
-          transition: web(
-            list(
-              ['background-color', token('duration-feedback'), token('easing-feedback')],
-              ['border-color', token('duration-feedback'), token('easing-feedback')],
-            ),
-          ),
+          transition: web(list(['background-color', ...feedback], ['border-color', ...feedback])),
         }),
         native([rule({ alignContent: 'center', flexDirection: 'row', flexWrap: 'wrap' })]),
       ]),
