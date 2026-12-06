@@ -8,7 +8,7 @@ export function Example() {
   return (
     <helix-grid
       gap="sm"
-      min="12rem"
+      min="11rem"
     >
       {PLANS.map((plan) => (
         <helix-spotlight key={plan.name}>
