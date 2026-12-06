@@ -97,7 +97,7 @@ export const tilesAnswering =
   (tile: Uint8Array) =>
   async (url: string): Promise<Response> =>
     answerOf(
-      url.endsWith('/planet')
+      url.endsWith('/backup_planet')
         ? { maxzoom: 14, tiles: ['https://tiles.test/{z}/{x}/{y}.pbf'] }
         : tile,
     )
