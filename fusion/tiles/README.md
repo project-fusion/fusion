@@ -30,7 +30,7 @@ usually costs one range read.
 | `TILES_S3_ACCESS_KEY_ID`, `TILES_S3_SECRET_ACCESS_KEY` | A Supabase Storage S3 access key |
 | `TILES_VERSIONS` | The versions served, comma-separated, such as `2026-11-22` |
 | `TILES_BUCKET` | Optional; `tiles` by default |
-| `TILES_BASE_URL` | Optional; `https://tiles.fusion.dev` by default |
+| `TILES_BASE_URL` | The public origin, such as the `tiles.fusion.dev` address with its scheme |
 
 ## A new planet
 
