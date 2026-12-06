@@ -260,7 +260,7 @@ export default styles(
           fontSize: token('text-sm'),
           inlineSize: own.day,
           justifyContent: 'center',
-          transition: ['background-color', token('duration-fast'), token('easing-standard')],
+          transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
         }),
         rule(
           { also: { 'day-today': true } },

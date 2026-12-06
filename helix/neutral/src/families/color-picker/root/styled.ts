@@ -83,7 +83,7 @@ export default styles(
       fontWeight: token('weight-medium'),
       minInlineSize: 0,
       paddingInline: token('space-xs'),
-      transition: ['border-color', token('duration-fast'), token('easing-standard')],
+      transition: ['border-color', token('duration-feedback'), token('easing-feedback')],
     }
     /* The tile of squares a phone lays under a chip: 128 by 8 tiles of the web's size. */
     const tileBox = {

@@ -361,7 +361,7 @@ export default styles(
           inlineSize: token('size-control'),
           placeContent: 'center',
           placeItems: 'center',
-          transition: ['color', token('duration-fast'), token('easing-standard')],
+          transition: ['color', token('duration-feedback'), token('easing-feedback')],
         }),
         web([
           rule({

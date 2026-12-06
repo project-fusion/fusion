@@ -62,8 +62,8 @@ export default styles(
         position: 'relative',
         textAlign: 'start',
         transition: list(
-          ['background-color', token('duration-fast'), token('easing-standard')],
-          ['color', token('duration-fast'), token('easing-standard')],
+          ['background-color', token('duration-feedback'), token('easing-feedback')],
+          ['color', token('duration-feedback'), token('easing-feedback')],
         ),
         web: { cursor: 'pointer' },
       }),

@@ -183,7 +183,7 @@ export default styles(
           web: {
             blockSize: own.treeRow,
             cursor: 'pointer',
-            transition: ['background-color', token('duration-fast'), token('easing-standard')],
+            transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
             userSelect: 'none',
           },
         }),

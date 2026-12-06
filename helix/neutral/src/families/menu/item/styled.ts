@@ -117,7 +117,7 @@ export default styles(
           marginInline: difference(token('space-field'), own.menuBleed(token('space-field'))),
           paddingInline: own.menuBleed(token('space-field')),
           web: { overflowWrap: 'anywhere' },
-          transition: ['background-color', fast, token('easing-standard')],
+          transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
         }),
         native([rule({ hover: true }, { backgroundColor: lit })]),
         rule({ highlighted: true }, { backgroundColor: lit }),

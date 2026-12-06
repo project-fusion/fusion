@@ -46,7 +46,7 @@ export default fragment(
           inlineSize: dismissSize,
           placeContent: 'center',
           placeItems: 'center',
-          transition: ['color', token('duration-fast'), token('easing-standard')],
+          transition: ['color', token('duration-feedback'), token('easing-feedback')],
         }),
       ]),
       /* The press reaches `--helix-size-target`, in a transparent box, so nothing drawn

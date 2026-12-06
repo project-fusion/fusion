@@ -169,7 +169,7 @@ export default styles(
             textDecoration: 'none',
             padding: [token('space-2xs'), token('space-xs')],
             position: 'relative',
-            transition: ['background-color', token('duration-fast'), token('easing-standard')],
+            transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
             /* A long unbroken word breaks inside the column it was given. */
             minInlineSize: 0,
             overflowWrap: 'anywhere',

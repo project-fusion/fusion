@@ -90,9 +90,9 @@ export default styles(
         /* A tab with an `href` is an anchor, and reads as a tab all the same. */
         textDecoration: 'none',
         transition: list(
-          ['background-color', token('duration-fast'), token('easing-standard')],
+          ['background-color', token('duration-feedback'), token('easing-feedback')],
           ['border-color', token('duration-normal'), token('easing-emphasized')],
-          ['color', token('duration-fast'), token('easing-standard')],
+          ['color', token('duration-feedback'), token('easing-feedback')],
         ),
         whiteSpace: 'nowrap',
       }),
@@ -178,7 +178,7 @@ export default styles(
         opacity: own.tabsDismissRest(1),
         padding: token('space-none'),
         position: 'relative',
-        transition: ['opacity', token('duration-fast'), token('easing-standard')],
+        transition: ['opacity', token('duration-fast'), token('easing-feedback')],
         zIndex: token('layer-raised'),
       }),
       /* The mark shows on the current tab, under the pointer, and while the tab
