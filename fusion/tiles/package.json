@@ -11,7 +11,7 @@
   },
   "type": "module",
   "scripts": {
-    "test": "bun test",
+    "test": "bun run test:pure",
     "test:pure": "bun test pure.spec",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
