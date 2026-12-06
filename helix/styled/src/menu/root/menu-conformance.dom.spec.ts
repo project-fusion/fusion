@@ -18,6 +18,8 @@ if (hasLayout()) {
     beforeAll(async () => {
       registerDom()
       await import('../index.js')
+      /* The sheet a scenario asks for, which is its own entry on the web. */
+      await import('../sheet/index.js')
       await import('../../button/index.js')
     })
 
