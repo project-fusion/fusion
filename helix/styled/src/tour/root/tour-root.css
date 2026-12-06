@@ -62,6 +62,19 @@
   }
 }
 
+/* **Under reduced motion the opening moves at once and the tint still
+   fades**, over `fade`, which the base layer leaves alone; both appeared in
+   one frame (round 17). */
+@media (prefers-reduced-motion: reduce) {
+  [part="spotlight"] {
+    transition: opacity var(--helix-duration-fade) var(--helix-easing-standard);
+  }
+
+  [part="backdrop"] {
+    transition: opacity var(--helix-duration-fade) var(--helix-easing-standard);
+  }
+}
+
 /*
  *  Not printed. The spotlight is over the page rather than part of it, and on
  * paper there is no over: it would print as a slab across whatever it covered.

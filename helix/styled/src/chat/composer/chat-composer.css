@@ -494,6 +494,15 @@
   inline-size: var(--helix-size-icon-tight);
 }
 
+/* **The hover wash fades in and out**, over `feedback` on its curve, as Menu
+   Item and Button do; it snapped (round 17). */
+[part="send"],
+[part~="voice"] {
+  transition:
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
 [part="send"]:hover:not(:disabled, [aria-disabled="true"]),
 [part~="voice"]:hover:not(:disabled) {
   background-color: var(--helix-color-hover);

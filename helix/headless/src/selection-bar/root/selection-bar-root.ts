@@ -83,10 +83,13 @@ export class HelixHeadlessSelectionBar extends HelixElement {
     return this.table?.selectRows([]) ?? false
   }
 
+  /* **Clear only while something is selected.** With nothing selected the bar
+     offered to clear nothing, "0 selected" beside a Clear that did nothing
+     (round 17). */
   protected override render(): TemplateResult {
     return html`<span part="count">${formatWords(this, 'countLabel', { count: this.count })}</span>
       <div part="actions"><slot></slot></div>
-      <button part="clear" type="button" @click=${() => this.clear()}>${this.clearLabel}</button>`
+      <button part="clear" type="button" ?hidden=${this.count === 0} @click=${() => this.clear()}>${this.clearLabel}</button>`
   }
 }
 

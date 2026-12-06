@@ -41,6 +41,13 @@
   font-weight: var(--helix-weight-medium);
   min-block-size: var(--helix-size-control);
   padding-inline: var(--helix-space-control);
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
+/* `all: unset` and the `display` above take away the browser's own hide, so
+   a Clear with nothing to clear is hidden here. */
+[part="clear"][hidden] {
+  display: none;
 }
 
 [part="clear"]:hover {

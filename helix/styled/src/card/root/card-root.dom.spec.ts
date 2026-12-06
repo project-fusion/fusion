@@ -66,7 +66,18 @@ describe('card actions and gap', () => {
   test('a line with actions lays its two ends out side by side', () => {
     expect(sheet()).toMatch(/\[part="header-row"\],\s*\[part="footer-row"\] \{[^}]*display: flex/)
     expect(sheet()).toMatch(
-      /\[part="footer-row"\] slot\[name="footer-actions"\]::slotted\(\*\) \{\s*margin-inline-start: auto/,
+      /\[part="footer-row"\] slot\[name="footer-actions"\] \{[^}]*margin-inline-start: auto/,
+    )
+  })
+
+  /* Two loose buttons in a footer stacked on two rows, and two controls in
+     `footer-actions` each took `auto` and split the line (round 17). */
+  test('several footer actions sit together in one row at the end', () => {
+    expect(sheet()).toMatch(
+      /:host\(:state\(has-footer\)\) slot\[name="footer"\] \{[^}]*display: flex[^}]*justify-content: flex-end/,
+    )
+    expect(sheet()).not.toMatch(
+      /slot\[name="footer-actions"\]::slotted\(\*\) \{\s*margin-inline-start/,
     )
   })
 

@@ -23,21 +23,37 @@
   --_card-nest: initial;
   --helix-color-surface-overlay: light-dark(
     var(--_popover-ground),
-    color-mix(in oklab, var(--helix-color-foreground) 12%, var(--_popover-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-overlay),
+      var(--_popover-ground)
+    )
   );
   --helix-color-surface-raised: light-dark(
     var(--_popover-raised),
-    color-mix(in oklab, var(--helix-color-foreground) 9%, var(--_popover-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-raised),
+      var(--_popover-ground)
+    )
   );
   --helix-color-surface: light-dark(
     var(--_popover-surface),
-    color-mix(in oklab, var(--helix-color-foreground) 3%, var(--_popover-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-surface),
+      var(--_popover-ground)
+    )
   );
   /* A line inside sits the step above the panel that it sits above the page.
      See Dialog's note. */
   --helix-color-border: light-dark(
     var(--_popover-border),
-    color-mix(in oklab, var(--helix-color-foreground) 12%, var(--_popover-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-border),
+      var(--_popover-ground)
+    )
   );
   --helix-radii-md: min(var(--_popover-md), var(--helix-radii-sm));
   overflow: visible;

@@ -105,7 +105,7 @@
      section heading under it is `section`, 37.12, the landing pages' band
      heading. Before, Services and Contact set h1 and h2 both at 52, Insights
      and the document pages titled at 42, and Maps and Graph at 57.6. The
-     title's floor is 40, so on a phone it stays above a document's own 32
+     title's floor is 40, so on a phone it stays above a document's own 24
      headings and under the display title's 42. */
   --site-text-title: clamp(2.5rem, 4.5vw, 3.25rem);
   --site-text-section: clamp(var(--helix-text-xl), 3vw, calc(var(--helix-text-2xl) * 1.16));
@@ -127,10 +127,14 @@
   --site-lattice-pitch: var(--helix-space-md);
 }
 
-/* Full width, held off the edges by the inset. */
+/* Full width, held off the edges by the inset. **And its content no wider
+   than a band's**, `--site-band-measure`, centered by the padding so the
+   shell still runs edge to edge: past about 1700 a shell's rows, cards and
+   grids took every pixel, Contact's rows 3,616 wide at 3840 and the gallery 13
+   columns, while the bands around them held 90rem (round 17). */
 [data-shell] {
   inline-size: 100%;
-  padding-inline: var(--site-inset);
+  padding-inline: max(var(--site-inset), calc((100% - var(--site-band-measure)) / 2));
 }
 
 /* A reading measure, for prose only. Layout is full width; a line of text is
@@ -560,13 +564,15 @@ helix-drawer[material="glass"] {
 }
 
 /* **A card's title, a step under the section heading above it at every
-   width**: 32 under 37.12 at 1440, and 18 under 24 on a phone, where it was 24
+   width**: 24 under 37.12 at 1440, and 18 under 24 on a phone, where it was 24
    and the same size as the section heading, measured by two scorers in round
-   16. The closing panels on Services title their halves with the prose's own
-   `h2`, which took the 32 a document heading has, above a 24 section heading. */
+   16. At 1440 it was 32, 0.86 of the heading over 14 pixel body, and read as a
+   second heading (round 17). The closing panels on Services title their
+   halves with the prose's own `h2`, which took the 32 a document heading has,
+   above a 24 section heading. */
 [data-substrate-name],
 [data-substrate] [data-prose] :is(h2, helix-text[as="h2"]) {
-  font-size: clamp(var(--helix-text-lg), 3vw, var(--helix-text-2xl));
+  font-size: clamp(var(--helix-text-lg), 2vw, var(--helix-text-xl));
   letter-spacing: var(--helix-tracking-tight);
   line-height: var(--helix-leading-tight);
 }

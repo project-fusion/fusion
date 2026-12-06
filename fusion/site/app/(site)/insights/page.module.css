@@ -3,19 +3,14 @@
 
 /* ======================================================== insights ======= */
 
-/* Five across, stepping down as the window narrows. **Five is what the summary
-   being two lines pays for.** Unclamped, a summary ran to whatever length the
-   essay's own description happened to be, four and five sentences in places, so
-   the tallest card in a row set the height of all of them. */
+/* Four across, stepping down as the window narrows. The summary is clamped to
+   two lines: unclamped, it ran to whatever length the essay's own description
+   happened to be, four and five sentences in places, so the tallest card in a
+   row set the height of all of them. **Four at most**, since the shell holds
+   the band's 90rem: five tracks from 1600 left four posts beside an empty
+   track under a centered header (round 17). */
 .insightGrid {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
-/* Four steps down rather than three, because five across needs one more. */
-@media (width < 100rem) {
-  .insightGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 @media (width < 88rem) {

@@ -1,6 +1,7 @@
 import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessHoverCard } from '@fusion.dev/helix-headless/hover-card'
 import type { CSSResultGroup } from 'lit'
+import { styles as panelStepStyles } from '../../shared/panel/panel-steps.css.js'
 import { styles } from './hover-card-root.css.js'
 
 /**
@@ -31,7 +32,7 @@ import { styles } from './hover-card-root.css.js'
 export class HelixHoverCard extends HelixHeadlessHoverCard {
   static override tier = 'helix-'
 
-  static override styles: CSSResultGroup = [super.styles, styles]
+  static override styles: CSSResultGroup = [super.styles, panelStepStyles, styles]
 }
 
 declare global {

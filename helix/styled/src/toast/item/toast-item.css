@@ -228,7 +228,10 @@ slot[name="icon"]::slotted(*) {
   inline-size: var(--helix-size-control);
   place-content: center;
   place-items: center;
-  transition: color var(--helix-duration-feedback) var(--helix-easing-feedback);
+  /* The well too, which its hover draws; it snapped (round 17). */
+  transition:
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part="dismiss"] svg {

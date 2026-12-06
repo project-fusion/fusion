@@ -80,12 +80,15 @@
      1.02:1, the same card twice; #1e1e1e is 1.08 above it. From the overlay
      rung, which each panel and well below restates, so the step holds inside
      them. Decided by the owner on November 4, 2026, and kept when the panels
-     went back to #181818. **In light, inside another card, the overlay rung as
-     well**, white on the #fafafa card, 1.04:1 lighter, the step a card sits off
-     the page: at `surface` it was the card's own fill, 1.00, with only the
-     shadow to tell the two apart. On the page it keeps `surface`. */
+     went back to #181818. **In light, the overlay rung as well**, white, set
+     apart by its ring and its shadow as an overlay is. Inside another card
+     that is white on the #fafafa card, 1.04:1 lighter, where `surface` was
+     the card's own fill, 1.00. On the page it took `surface` too, #fafafa on
+     white, a lifted card darker than its ground and in a light Dialog nearly
+     a default one (round 17). A panel names its own overlay rung, so inside
+     one this follows it. */
   --_card-elevated: light-dark(
-    var(--_card-nest, var(--helix-color-surface)),
+    var(--_card-nest, var(--helix-color-surface-overlay)),
     oklch(from var(--helix-color-surface-overlay) calc(l + 0.025) c h)
   );
   background-color: var(--card-background-color, var(--_card-elevated));
@@ -113,15 +116,27 @@
   --_card-nest: var(--_card-overlay);
   --helix-color-surface-overlay: light-dark(
     var(--_card-overlay),
-    color-mix(in oklab, var(--helix-color-foreground) 12%, var(--_card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-overlay),
+      var(--_card-ground)
+    )
   );
   --helix-color-surface-raised: light-dark(
     var(--_card-raised),
-    color-mix(in oklab, var(--helix-color-foreground) 9%, var(--_card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-raised),
+      var(--_card-ground)
+    )
   );
   --helix-color-surface: light-dark(
     var(--_card-surface),
-    color-mix(in oklab, var(--helix-color-foreground) 3%, var(--_card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-surface),
+      var(--_card-ground)
+    )
   );
   --helix-color-surface-filled: light-dark(
     color-mix(in oklab, var(--helix-color-foreground) 5%, transparent),
@@ -129,7 +144,11 @@
   );
   --helix-color-border: light-dark(
     color-mix(in oklab, var(--helix-color-foreground) 7%, var(--_card-ground)),
-    color-mix(in oklab, var(--helix-color-foreground) 12%, var(--_card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-border),
+      var(--_card-ground)
+    )
   );
 }
 
@@ -161,7 +180,7 @@
      inside takes the overlay rung, as the elevated rule above says. */
   --helix-color-surface-overlay: light-dark(
     var(--_card-overlay),
-    color-mix(in oklab, var(--helix-color-foreground) 12%, var(--_card-fill))
+    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-overlay), var(--_card-fill))
   );
   --helix-color-surface-filled: light-dark(
     color-mix(in oklab, var(--helix-color-foreground) 5%, transparent),
@@ -191,15 +210,27 @@
   --_card-nest: var(--_card-overlay);
   --helix-color-surface-overlay: light-dark(
     var(--_card-overlay),
-    color-mix(in oklab, var(--helix-color-foreground) 12%, var(--_card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-overlay),
+      var(--_card-ground)
+    )
   );
   --helix-color-surface-raised: light-dark(
     var(--_card-raised),
-    color-mix(in oklab, var(--helix-color-foreground) 9%, var(--_card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-raised),
+      var(--_card-ground)
+    )
   );
   --helix-color-surface: light-dark(
     var(--_card-surface),
-    color-mix(in oklab, var(--helix-color-foreground) 3%, var(--_card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-surface),
+      var(--_card-ground)
+    )
   );
   --helix-color-surface-filled: light-dark(
     color-mix(in oklab, var(--helix-color-foreground) 5%, transparent),
@@ -277,9 +308,20 @@ slot[name="header"]::slotted(*) {
 }
 
 /* Trailing actions sit at the end of the line instead of stretching across it,
-   which is what a grid item does by default. */
+   which is what a grid item does by default. **One row however many are
+   slotted**, as Dialog groups them: each was a grid item of its own, so two
+   buttons stacked at the end of two rows (round 17). Only while the card has a
+   footer, or the empty slot would take a row and a gap of its own. */
 slot[name="footer"]::slotted(*) {
   justify-self: end;
+}
+
+:host(:state(has-footer)) slot[name="footer"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--helix-space-xs);
+  justify-content: flex-end;
+  min-inline-size: 0;
 }
 
 /* *A line of its own and its actions at the end of it**, once the actions slot
@@ -308,8 +350,13 @@ slot[name="footer-actions"]::slotted(*) {
 }
 
 /* The footer moves to the start of its line, so the two ends hold the two
-   kinds of control. */
-[part="footer-row"] slot[name="footer-actions"]::slotted(*) {
+   kinds of control. **The slot takes the margin, and its controls sit
+   together in it**: each control took `auto` for itself, so with two the
+   first stranded mid-row (round 17). */
+[part="footer-row"] slot[name="footer-actions"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--helix-space-xs);
   margin-inline-start: auto;
 }
 

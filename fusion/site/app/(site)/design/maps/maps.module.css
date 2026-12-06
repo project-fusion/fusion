@@ -129,15 +129,18 @@
 /* **The subtle button opaque, as it reads over the page's ground.** Its fill is
    14% of the ink over transparent, so set on the map it let the streets and a
    highway shield show through its label. Mixed into the page's ground instead,
-   it is the same color it is on the page and hides what is under it. */
+   it is the same color it is on the page and hides what is under it.
+   **In sRGB, which is how a translucent fill lands on the page**: mixed in
+   oklab the dark fill came out at L 0.14, #080808 on black, 1.05:1, where the
+   other heroes' subtle action draws #242424 (round 17). */
 .mapsActions [data-button="subtle"] {
   --button-background-color: color-mix(
-    in oklab,
+    in srgb,
     var(--helix-color-foreground) 14%,
     var(--helix-color-background)
   );
   --button-background-color-hover: color-mix(
-    in oklab,
+    in srgb,
     var(--helix-color-foreground) 22%,
     var(--helix-color-background)
   );
@@ -147,7 +150,7 @@
    step. */
 .mapsActions [data-button="subtle"]:active {
   --button-background-color: color-mix(
-    in oklab,
+    in srgb,
     var(--helix-color-foreground) 30%,
     var(--helix-color-background)
   );

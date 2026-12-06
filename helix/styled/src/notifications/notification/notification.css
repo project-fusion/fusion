@@ -528,6 +528,12 @@ slot[name="detail"]::slotted(*) {
   inline-size: var(--icon-size, var(--helix-size-icon));
 }
 
+/* **The hover wash fades in and out**, over `feedback` on its curve, as Menu
+   Item and Button do; it snapped (round 17). */
+[part="dismiss"] {
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
 /* The well is mixed from the ink the control is already drawn in, so the hover
    deepens what is there rather than turning it a second color. */
 [part="dismiss"]:hover {

@@ -82,6 +82,24 @@
   }
 }
 
+/* **Under reduced motion the bar fades in place**, over `fade`, which the
+   base layer leaves alone; it appeared in one frame (round 17). */
+@media (prefers-reduced-motion: reduce) {
+  [part="bar"],
+  [part="bar"][hidden] {
+    transition:
+      display var(--helix-duration-fade) allow-discrete,
+      opacity var(--helix-duration-fade) var(--helix-easing-standard);
+    translate: none;
+  }
+
+  @starting-style {
+    [part="bar"] {
+      translate: none;
+    }
+  }
+}
+
 [part="field"],
 [part="replace-field"] {
   appearance: none;

@@ -754,8 +754,20 @@ slot[name="header"]::slotted(*) {
   position: absolute;
 }
 
+/* **The hover wash fades in and out**, over `feedback` on its curve, as Menu
+   Item and Button do; it snapped (round 17). */
+[part="controls"] :where(a, button) {
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
 [part="controls"] :where(a, button):hover {
   background-color: var(--helix-color-hover);
+}
+
+/* **A step past the hover under a press**, which drew the hover's 12% (round
+   17). */
+[part="controls"] :where(a, button):active {
+  background-color: var(--helix-color-press);
 }
 
 /* Print: a moving picture, and its controls are the only part that would print.

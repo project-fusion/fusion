@@ -201,7 +201,7 @@ a[part="row"] {
   flex: 0 0 auto;
   inline-size: var(--_tree-chevron);
   transform: rotate(-90deg);
-  transition: transform var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: transform var(--helix-duration-normal) var(--helix-easing-emphasized);
 }
 
 /* Shut, it points along the row into what it holds, which on a right-to-left
@@ -305,13 +305,17 @@ slot[name="start"]::slotted(*) {
 
 /* Opening a branch is a movement. A closed branch's children are hidden
    until found, through `content-visibility`, which holds while the rows
-   close, so the children fold away with them. */
+   close, so the children fold away with them.
+
+   **On Accordion's beat**, the rows over `normal` on `standard` and the
+   chevron over `normal` on `emphasized`: a branch opened over `fast` beside
+   an Accordion's `normal` (round 17). */
 [part="group"] {
   display: grid;
   grid-template-rows: 1fr;
   transition:
-    grid-template-rows var(--helix-duration-fast) var(--helix-easing-standard),
-    content-visibility var(--helix-duration-fast) allow-discrete;
+    grid-template-rows var(--helix-duration-normal) var(--helix-easing-standard),
+    content-visibility var(--helix-duration-normal) allow-discrete;
 }
 
 [part="group"] > slot {
@@ -361,7 +365,7 @@ slot[name="chevron"]::slotted(*) {
   margin-inline-start: var(--tree-chevron-gap, var(--helix-space-none));
   order: var(--tree-chevron-order, 0);
   transform: rotate(-90deg);
-  transition: transform var(--helix-duration-fast) var(--helix-easing-standard);
+  transition: transform var(--helix-duration-normal) var(--helix-easing-emphasized);
 }
 
 :host(:dir(rtl)) slot[name="chevron"]::slotted(*) {

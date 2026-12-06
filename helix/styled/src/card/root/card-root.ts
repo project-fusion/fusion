@@ -2,6 +2,7 @@ import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessCard } from '@fusion.dev/helix-headless/card'
 import type { CSSResultGroup } from 'lit'
 import { property } from 'lit/decorators.js'
+import { styles as panelStepStyles } from '../../shared/panel/panel-steps.css.js'
 import { styles } from './card-root.css.js'
 
 /**
@@ -140,7 +141,7 @@ export class HelixCard extends HelixHeadlessCard {
   @property({ reflect: true })
   separation?: 'elevated' | 'filled' | 'outlined' | 'plain'
 
-  static override styles: CSSResultGroup = styles
+  static override styles: CSSResultGroup = [panelStepStyles, styles]
 }
 
 declare global {

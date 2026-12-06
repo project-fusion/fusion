@@ -181,6 +181,12 @@ slot[name="end"]::slotted(*) {
   position: absolute;
 }
 
+/* **The hover wash fades in and out**, over `feedback` on its curve, as Menu
+   Item and Button do; it snapped (round 17). */
+[part~="row"] {
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
 /* A row that goes somewhere answers the pointer and the keyboard as every other
    row family's does. It had neither: no wash under the pointer or the press, and
    the browser's own blue ring around the link on focus. The ring goes on the

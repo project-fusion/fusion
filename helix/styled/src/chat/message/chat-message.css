@@ -442,6 +442,12 @@ slot[name="indicator"]::slotted(helix-orb) {
   text-underline-offset: 0.2em;
 }
 
+/* **The hover wash fades in and out**, over `feedback` on its curve, as Menu
+   Item and Button do; it snapped (round 17). */
+[part="retry"] {
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
 /* The wash `Option` settled on for the same job: a step away from whatever is
    underneath rather than a rung on the surface ladder, since this control sits
    on a transcript that may be on a page, a card or a panel. */

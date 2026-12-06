@@ -34,9 +34,9 @@
   );
 }
 
-/* Five across at a laptop, stepping down as the window narrows and up on a
-   large display. A fixed count rather than a floor, because `auto-fit` cannot
-   express "exactly five": any floor low enough to give five at 1600 gives six
+/* Five across at a laptop and above, stepping down as the window narrows. A
+   fixed count rather than a floor, because `auto-fit` cannot express "exactly
+   five": any floor low enough to give five at 1600 gives six
    or seven at 2560. An outer-tree rule on the host beats the component's own
    `:host([columns="5"])`, so none of this needs `!important` or a wrapper.
 
@@ -51,11 +51,9 @@
    Measured on the page, at the boundary, where a card is
    `(grid - 48 per gap) / columns` and the grid is the window less its inset:
    three at 56rem holds 235, four at 73rem holds 232, five at 90rem holds 230
-   and six at 112rem holds 243. Two across is the loose one at 248, because
-   36rem is where the page's own padding narrows rather than where two columns
-   would reach 230, which is nearer 34. Seven and eight are
-   the two comfortable ones, since the inset stops growing at 112 pixels and
-   everything past it goes to the cards.
+   and six would need 112rem of grid, which the shell's cap never gives. Two
+   across is the loose one at 248, because 36rem is where the page's own padding narrows rather than where two columns
+   would reach 230, which is nearer 34.
 
    The round breakpoints this replaced were not derived from anything: they put
    three across at 768 on cards of 192, twenty per cent under, and four at 1120
@@ -67,23 +65,10 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
-@media (width >= 112rem) {
-  .familyGrid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-
-@media (width >= 130rem) {
-  .familyGrid {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-  }
-}
-
-@media (width >= 160rem) {
-  .familyGrid {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-  }
-}
+/* **Five at most.** The shell holds a band's 90rem, so past it the grid stops
+   growing and five cards keep 250 each; six there would be 200, under the
+   line. Six, seven and eight took the grid to 3,744 pixels at 3840, 13
+   columns and more (round 17). */
 
 @media (width < 90rem) {
   .familyGrid {
