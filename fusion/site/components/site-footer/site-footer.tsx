@@ -41,7 +41,7 @@ const FOOTER_GROUPS = [
 const SOCIALS = [
   { href: 'https://github.com/project-fusion', icon: 'github-logo', label: 'Fusion on GitHub' },
   {
-    href: 'https://www.linkedin.com/company/project-fusion',
+    href: 'https://www.linkedin.com/company/fusiondotdev',
     icon: 'linkedin-logo',
     label: 'Fusion on LinkedIn',
   },
