@@ -41,6 +41,26 @@ function server() {
   }
 }
 
+describe('storage errors', () => {
+  test('are not cached, so the next request reads storage again', async () => {
+    const source = new MemorySource()
+    let fail = true
+    const flaky: Source = {
+      getBytes: (offset, length) =>
+        fail ? Promise.reject(new Error('Storage answered 404')) : source.getBytes(offset, length),
+      getKey: () => 'flaky',
+    }
+    const serve = createServer({
+      base: 'https://tiles.test',
+      source: () => flaky,
+      versions: ['2026-11-22'],
+    })
+    expect((await serve.tileJson('2026-11-22')).status).toBe(502)
+    fail = false
+    expect((await serve.tileJson('2026-11-22')).status).toBe(200)
+  })
+})
+
 describe('tile', () => {
   const [x, y] = tileAt(-122.415, 37.775, 12)
 
