@@ -8,6 +8,8 @@ import { difference, fn, list, mix, product, quotient, sum, token, web } from '.
 import { styles } from '../../../table.js'
 import numberInput from './headless.js'
 
+const feedback = [token('duration-feedback'), token('easing-feedback')] as const
+
 /**
  * Number Input's styled tier.
  *
@@ -63,7 +65,7 @@ export default styles(
         display: 'flex',
         /* Nothing clips here, so a stepper's press box reaches the target:
            the steppers round their own outer corners. */
-        transition: ['border-color', token('duration-feedback'), token('easing-feedback')],
+        transition: ['border-color', ...feedback],
       }),
     ]),
     include(fieldFrame),
@@ -140,10 +142,7 @@ export default styles(
           flex: 'none',
           inlineSize: hook.stepperSize,
           justifyContent: 'center',
-          transition: list(
-            ['background-color', token('duration-feedback'), token('easing-feedback')],
-            ['color', token('duration-feedback'), token('easing-feedback')],
-          ),
+          transition: list(['background-color', ...feedback], ['color', ...feedback]),
         }),
         /* Narrower in a narrow field, to three tenths of it on a whole pixel
            and no less than its mark and 4 either side. */
