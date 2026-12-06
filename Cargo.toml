@@ -85,11 +85,11 @@ wasmtime = { version = "51", default-features = false, features = [
 # toolchain does for them. The plugin tests build each example the long way
 # round so the path an author takes is the path that is measured.
 #
-# **At the wasm-tools release `wasmtime` is built on**, which is 0.261 for
-# `wasmtime` 50, so the tests and the host compile one `wasmparser` and one
+# **At the wasm-tools release `wasmtime` is built on**, which is 0.263 for
+# `wasmtime` 51, so the tests and the host compile one `wasmparser` and one
 # `wasm-encoder`. A newer one here builds a second copy of each. It moves with
 # `wasmtime`, and `.github/dependabot.yml` leaves it to that bump.
-wit-component = "0.261"
+wit-component = "0.263"
 
 # Internal crates. Path deps are relative: same-domain is `../<role>`.
 fusion-cortex-core = { path = "cortex/core", default-features = false }
