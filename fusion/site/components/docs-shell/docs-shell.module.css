@@ -21,7 +21,10 @@
   gap: var(--helix-space-2xl);
   grid-template-columns: var(--docs-rail) minmax(0, 1fr) var(--docs-rail);
   padding-block: var(--helix-space-2xl);
-  padding-inline: var(--site-inset);
+  /* **The three columns no wider than a band**, centered: past 90rem the
+     reading column centered in the middle track while the tree stayed at the
+     left edge, about 600 pixels apart at 2560 and 1,400 at 3840 (round 17). */
+  padding-inline: max(var(--site-inset), calc((100% - var(--site-band-measure)) / 2));
 }
 
 /* The rails fold away before the measure does. */
