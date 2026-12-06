@@ -4,7 +4,9 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
-      "visual-baselines-*": false
+      "dependabot/**": false,
+      "visual-baselines-*": false,
+      "visual-preview/*": false
     }
   },
   "ignoreCommand": "bash fusion/site/scripts/vercel-ignore.sh",

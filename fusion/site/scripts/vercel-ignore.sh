@@ -9,12 +9,17 @@
 # tier's pictures, so a skipped preview shows the previous ones until the
 # branch's next build.
 #
+# **So is one where everything that changed is under `.github/`**: workflows,
+# actions and their scripts, which run on GitHub and never on the builder.
+# Measured over November, 27 of 312 previews changed nothing the site reads,
+# most of them CI and Dependabot's action bumps.
+#
 # **Anything uncertain builds.** Production always builds, so the site always
 # matches `main`. A branch with no earlier build builds. So does one whose last
 # built commit is not in Vercel's shallow clone.
 #
-# The bot's retake branches never get this far: `git.deploymentEnabled` in
-# `vercel.json` turns their deployments off.
+# The bots' branches never get this far: `git.deploymentEnabled` in
+# `vercel.json` turns off the retakes, the visual previews and Dependabot's.
 set -uo pipefail
 
 if [ "${VERCEL_ENV:-}" != "preview" ]; then
@@ -37,6 +42,7 @@ while IFS= read -r file; do
   case "$file" in
     fusion/site/baselines/*) ;;
     */.examples/*.png | */.examples/*.aria.yml) ;;
+    .github/*) ;;
     *)
       echo "Building: $file changed since the last build."
       exit 1
@@ -44,5 +50,5 @@ while IFS= read -r file; do
   esac
 done <<<"$changed"
 
-echo "Skipping: only visual baselines changed since ${previous}."
+echo "Skipping: only visual baselines and CI changed since ${previous}."
 exit 0
