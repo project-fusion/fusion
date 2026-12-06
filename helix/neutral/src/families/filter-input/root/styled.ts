@@ -22,6 +22,8 @@ import {
 import { styles } from '../../../table.js'
 import root from './headless.js'
 
+const feedback = [token('duration-feedback'), token('easing-feedback')] as const
+
 /**
  * Filter Input's styled tier.
  *
@@ -125,12 +127,7 @@ export default styles(
           gap: token('space-2xs'),
           minBlockSize: own.filterInputSize,
           paddingInline: hook.paddingInline,
-          transition: web(
-            list(
-              ['border-color', token('duration-feedback'), token('easing-feedback')],
-              ['background-color', token('duration-feedback'), token('easing-feedback')],
-            ),
-          ),
+          transition: web(list(['border-color', ...feedback], ['background-color', ...feedback])),
         }),
         /* No more than a token leaves inside the field's own height, so one
            row of tokens keeps the field the control's height. */
@@ -223,7 +220,7 @@ export default styles(
             justifyContent: 'center',
             minBlockSize: token('size-icon-loose'),
             minInlineSize: token('size-icon-loose'),
-            transition: web(['color', token('duration-feedback'), token('easing-feedback')]),
+            transition: web(['color', ...feedback]),
           }),
           rule(
             { hover: true },
