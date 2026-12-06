@@ -364,7 +364,7 @@ describe('mapSnapshot', () => {
       '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'
     const answered = await mapSnapshot(view, {
       fetch: (async (input: string | URL | Request) =>
-        String(input) === 'https://tiles.openfreemap.org/planet'
+        String(input) === 'https://tiles.openfreemap.org/backup_planet'
           ? Response.json({
               attribution,
               maxzoom: 14,

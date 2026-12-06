@@ -80,10 +80,14 @@ export interface MapLibreStyle {
   version: 8
 }
 
-/** OpenFreeMap: OpenMapTiles-schema tiles with no key and no per-view billing. */
+/**
+ * OpenFreeMap: OpenMapTiles-schema tiles with no key and no per-view billing.
+ * The tiles come from `/backup_planet`, which serves the same tiles as
+ * `/planet`, because the EasyPrivacy filter list blocks `/planet`.
+ */
 const OPENFREEMAP = {
   glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-  tiles: 'https://tiles.openfreemap.org/planet',
+  tiles: 'https://tiles.openfreemap.org/backup_planet',
 }
 
 /**

@@ -261,7 +261,7 @@ export interface MapSnapshot {
 const nothing = (): MapSnapshot => ({ credit: [], markup: '', picture: '' })
 
 /** OpenFreeMap's TileJSON, which `mapLibreStyle` reads by default. */
-const OPENFREEMAP = 'https://tiles.openfreemap.org/planet'
+const OPENFREEMAP = 'https://tiles.openfreemap.org/backup_planet'
 
 /**
  * The credit OpenFreeMap's TileJSON names, as it writes it, read on October
