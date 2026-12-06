@@ -92,7 +92,7 @@ export default styles(
       on('trigger', [rule({ platform: 'native' }, { inlineSize: 'fit-content' })]),
       on('surface', [
         rule({
-          /* The fill, which the web sheet's grip reads to match it. */
+          /* The fill, also for the web sheet's grip. */
           '--_floating-background-color': web(hook.backgroundColor(token('color-surface-overlay'))),
           backgroundColor: hook.backgroundColor(token('color-surface-overlay')),
           border: [
@@ -105,8 +105,7 @@ export default styles(
           inset: web('auto'),
           margin: token('space-none'),
         }),
-        /* A phone's sheet stands on the window's bottom edge, square where it
-           meets it. The web's is the `sheet` entry's. */
+        /* A phone's sheet is square where it meets the bottom edge. */
         rule(
           { platform: 'native', sheet: true },
           {
@@ -178,8 +177,7 @@ export default styles(
           paddingBlock: token('space-xs'),
           paddingInline: token('space-none'),
         }),
-        /* A phone's sheet is never taller than most of the window, and its
-           last row is clear of the home indicator. */
+        /* A phone's sheet is shorter than the window, clear of the home indicator. */
         rule(
           { platform: 'native', sheet: true },
           {
