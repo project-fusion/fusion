@@ -63,6 +63,13 @@ the page, a card, or a raised surface. `--helix-color-well` fills a field, such
 as an input. `--helix-color-hover` lights a row under the pointer, such as an
 option or a menu item.
 
+`--helix-color-changed` marks content that changed without the reader, such as
+a cell a live feed updated or a line an agent wrote. It lights for a moment and
+fades, through `flashChange` and the `flash-changes` of Data Table and Code
+Editor. It is the info color at 14% in light mode and 22% in dark, and it is
+kept apart from the hover and press washes, which answer the reader's own
+pointer.
+
 **Use `raised` and `overlay` for different jobs.** In dark mode they are the
 same color, #181818, so either token can seem to do both jobs. In
 light mode they need opposite fills. A Code Block's header must be darker than

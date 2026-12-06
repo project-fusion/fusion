@@ -86,6 +86,9 @@ describe('flashChange', () => {
     expect(first?.keyframes.map((one) => one.offset)).toEqual([0, 1 / 3, 1])
     expect(first?.keyframes.map(strength)).toEqual([100, 100, 0])
     expect(String(first?.keyframes[0]?.boxShadow)).toStartWith('inset 0 0 0 100vmax')
+    /* The changed wash every live-update highlight takes, with the info mix
+       behind it for a page with no Helix stylesheet. */
+    expect(String(first?.keyframes[0]?.boxShadow)).toContain('var(--helix-color-changed,')
     expect(String(first?.keyframes[0]?.boxShadow)).toContain('--helix-color-info')
     expect(element.getAttribute('style')).toBeNull()
     await settled()

@@ -199,6 +199,21 @@ export const TOKENS: Token[] = [
     'light-dark( color-mix(in oklab, var(--helix-color-foreground) 16%, transparent), color-mix(in oklab, var(--helix-color-foreground) 19%, transparent) )',
     'A wash under a control being pressed, a step past the hover wash.',
   ],
+  /* **Content that changed without the reader**, such as a cell live data
+     updated or a line an agent wrote, lit for a moment and faded. Not the
+     hover or the press, which answer the reader's own pointer: a wash of ink
+     at a strength that reads is the hover or a selected row, so a changed row
+     looked chosen. The info color, the one tone that says "news" and keeps its
+     hue in every theme, at 14% in light and 22% in dark: rgb(219 233 241) on
+     white and rgb(10 36 55) on black, one quiet step in both modes. Core's
+     `flashChange`, Data Table's `flash-changes` and Code Editor's
+     `flash-changes` all draw it, so a theme sets every live-update highlight
+     in one place. */
+  [
+    'color-changed',
+    'light-dark( color-mix(in oklab, var(--helix-color-info) 14%, transparent), color-mix(in oklab, var(--helix-color-info) 22%, transparent) )',
+    'A wash that marks content that just changed without the reader, such as a live update, lit for a moment and faded.',
+  ],
   /* A chosen thing that stays chosen and is not a fill of its own: a range of
      days, a pressed toggle in a find bar. 16% in dark, so it stays a step past
      the 12% hover there as 13% does past 8% in light: at one 14% the two
