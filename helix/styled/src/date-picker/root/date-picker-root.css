@@ -106,6 +106,16 @@
   justify-content: center;
 }
 
+/* **The hover wash fades in and out**, over `feedback` on its curve, as Menu
+   Item and Button do; it snapped (round 17). */
+[part="previous"],
+[part="next"],
+[part="heading-button"] {
+  transition:
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
 [part="previous"]:hover:not(:disabled, [aria-disabled="true"]),
 [part="next"]:hover:not(:disabled, [aria-disabled="true"]) {
   background-color: var(--helix-color-surface-sunken);
@@ -336,9 +346,16 @@
 
 /* And a step past the hover under a press, which had none: a press drew the
    hover's fill, so a reader on a phone, with no hover first, saw nothing. Not
-   on a chosen day, whose solid mark it would wash out. */
+   on a chosen day, whose solid mark it would wash out. **At the hover's
+   weight, with the same `:not()`**, so it wins by coming after: one
+   `[aria-selected]` short, it lost to the hover and a press drew the hover's
+   fill (round 17). */
 :host(:not(:disabled, [readonly]))
-  [part~="cell"]:active:not([aria-disabled], [data-outside], [aria-selected])
+  [part~="cell"]:active:not(
+    [aria-disabled],
+    [data-outside],
+    [aria-selected]:not([data-range-middle])
+  )
   [part~="day"] {
   background-color: var(--helix-color-press);
 }
@@ -524,8 +541,9 @@
   position: absolute;
 }
 
-[part="previous"]:active,
-[part="next"]:active {
+/* At the hover's weight, after it, which outranked it (round 17). */
+[part="previous"]:active:not(:disabled, [aria-disabled="true"]),
+[part="next"]:active:not(:disabled, [aria-disabled="true"]) {
   background-color: var(--helix-color-press);
 }
 

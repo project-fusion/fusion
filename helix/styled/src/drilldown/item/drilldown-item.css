@@ -107,6 +107,12 @@ slot[name="description"][data-empty] {
   margin-inline-start: var(--helix-space-xs);
 }
 
+/* **The hover wash fades in and out**, over `feedback` on its curve, as Menu
+   Item and Button do; it snapped (round 17). */
+[part="item"] {
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
 :host(:not([disabled])) [part="item"]:hover {
   background-color: var(--drilldown-item-hover-background-color, var(--helix-color-hover));
 }
@@ -128,7 +134,9 @@ slot[name="description"][data-empty] {
   opacity: var(--drilldown-item-disabled-opacity, var(--helix-opacity-disabled));
 }
 
-[part="item"]:active {
+/* At the hover's weight, after it, which outranked it and drew its 8% under
+   a press too (round 17). */
+:host(:not([disabled])) [part="item"]:active {
   background-color: var(--helix-color-press);
 }
 

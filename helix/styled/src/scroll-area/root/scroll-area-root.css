@@ -369,6 +369,12 @@
   outline-offset: var(--helix-size-focus-offset);
 }
 
+/* **One ring, the one above.** The browser drew its own on the viewport as
+   well, inside Helix's: Chrome's 1px blue, WebKit's 3px (round 17). */
+[part="viewport"]:focus-visible {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :host::before,
   :host::after,

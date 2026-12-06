@@ -87,7 +87,10 @@
   gap: var(--helix-space-xs);
   min-block-size: var(--helix-size-control-tight);
   padding-inline: var(--helix-space-md);
-  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
+  /* The color too, which is what its hover changes; it snapped (round 17). */
+  transition:
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part~="preset"]:hover {

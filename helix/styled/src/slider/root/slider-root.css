@@ -410,6 +410,23 @@
     0 0 0 var(--helix-space-2xs) var(--_slider-halo);
 }
 
+/* **Held, the halo reaches a step further**, so a press reads past the hover:
+   at the same width, 24% against the hover's 12% was taken for the same
+   thumb by two scorers (round 17). After the focus rules, at their weight. */
+[part="control"]:active::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 var(--helix-border-thick) var(--slider-thumb-ring-color, var(--helix-color-background)),
+    var(--helix-shadow-md),
+    0 0 0 var(--helix-space-xs) var(--_slider-halo);
+}
+
+[part="control"]:active::-moz-range-thumb {
+  box-shadow:
+    0 0 0 var(--helix-border-thick) var(--slider-thumb-ring-color, var(--helix-color-background)),
+    var(--helix-shadow-md),
+    0 0 0 var(--helix-space-xs) var(--_slider-halo);
+}
+
 [part="control"]::-moz-range-thumb {
   background-color: var(--slider-thumb-color, var(--helix-color-surface-inverse));
   block-size: var(--_slider-thumb);
