@@ -7,6 +7,7 @@ import {
   mix,
   native,
   product,
+  quotient,
   token,
   web,
 } from '../../../style.js'
@@ -251,6 +252,26 @@ export default styles(
             zIndex: token('layer-raised'),
           }),
           rule({ hover: true }, washed),
+          /* **On a touch screen the button keeps its drawn height**, as the
+             destinations do, and reaches the target in a transparent box inside
+             the taller bar. */
+          rule(
+            { coarsePointer: true, marker: { not: 'segmented' }, orientation: { not: 'vertical' } },
+            { blockSize: token('size-control-sm') },
+          ),
+        ]),
+      ]),
+      on({ after: 'more' }, [
+        web([
+          rule(
+            { coarsePointer: true, marker: { not: 'segmented' }, orientation: { not: 'vertical' } },
+            {
+              content: '""',
+              insetBlock: quotient(difference('100%', token('size-target')), 2),
+              insetInline: 0,
+              position: 'absolute',
+            },
+          ),
         ]),
       ]),
       /* Open, the button keeps the wash it takes under the pointer. */

@@ -20,26 +20,25 @@ import root from './headless.js'
  * Menu's styled tier.
  *
  * **The panel is the floating surface**, with its edge, its shadow and the
- * house radius, at least `12rem` wide. Its rows take the step below the
- * control that opened them, from `row`, and icons stay small beside them. It scrolls where it is
- * taller than the room below the trigger. The inset is the rows', so a
- * row's light reaches the panel's edges. `glass` and `frosted` are the
+ * house radius, at least `12rem` wide. Its rows take the step below the control
+ * that opened them, from `row`, and icons stay small beside them. It scrolls
+ * where it is taller than the room below the trigger. The inset is the rows',
+ * so a row's light reaches the panel's edges. `glass` and `frosted` are the
  * translucent grounds over the theme's blur, which a row's flyout reads too.
  *
- * **A page keeps a column before its labels and one after them** only while
- * a row on it fills one: something before its label, and a check or a
- * caret after it. The panel hands each row the two widths.
+ * **A page keeps a column before its labels and one after them** only while a
+ * row on it fills one: something before its label, and a check or a caret after
+ * it. The panel hands each row the two widths.
  *
- * **It grows out of the side it opened on**, from a little smaller and a
- * little toward its trigger, once it is placed, and arrives at once under
- * reduced motion. **As a sheet it stands on the window's bottom edge**,
- * square where it meets the edge, its last row clear of the home indicator,
- * over a scrim, and it rises from under the edge: the `sheet` entry's on the
- * web, with a grip a finger drags it down by, and the layer's on a phone. The
- * header over a page below the top holds the way back
- * and the page's name. The words shown in place of rows are quiet and
- * centered, and rows that are already there dim while new ones load. Print
- * leaves the menu out, and is the web's.
+ * **It grows out of the side it opened on**, from a little smaller and a little
+ * toward its trigger, once it is placed, and arrives at once under reduced
+ * motion. **As a sheet it stands on the window's bottom edge**, square where it
+ * meets the edge, its last row clear of the home indicator, over a scrim, and
+ * it rises from under the edge: the `sheet` entry's on the web, with a grip a
+ * finger drags it down by, and the layer's on a phone. A drilled page's header
+ * holds the way back and the page's name. The words in place of rows are quiet
+ * and centered, rows already there dim while new ones load, and print, the
+ * web's, leaves the menu out.
  */
 export default styles(
   root,
@@ -73,16 +72,17 @@ export default styles(
     const fast = token('duration-fast')
     const ring = [token('size-focus-ring'), 'solid', token('color-focus-ring')] as const
     const column = sum(token('size-icon'), token('space-xs'))
+    /* Two fifths of the control, even: 12, 16 and 20, List's and Option's step. */
+    const glyph = fn('round', product(token('size-control'), 0.4), '2px')
     const hover = token('color-hover')
     return [
       /* No box of its own: the trigger is passed in and the panel is in the top layer. */
       on('host', [
         rule({ display: 'contents' }),
         rule({ print: true }, { display: 'none' }),
-        /* **In a panel, the words stay where the section headings are**, a step
-           in from its edge, and the fill reaches the bleed past them, so a
-           highlighted row is a rounded fill inset from the panel rather than a
-           band across it. Read by every item, a submenu's included. */
+        /* **In a panel, the words stay where the section headings are**, and the
+           fill reaches the bleed past them, a rounded fill inset from the panel.
+           Read by every item, a submenu's included. */
         rule(
           { bleed: { not: 'none' } },
           { own: { menuBleed: hook.bleed, menuItemRadius: token('radii-sm') } },
@@ -161,9 +161,7 @@ export default styles(
       ]),
       on('surface', [
         rule({
-          /* Two fifths of the region's control, an even size: 12, 16 and 20 at `sm`,
-             `md` and `lg`, the tight icon step List and Option rows draw. */
-          '--helix-size-icon': fn('round', product(token('size-control'), 0.4), '2px'),
+          '--helix-size-icon': glyph,
           '--helix-size-icon-loose': fn('round', product(token('size-icon'), 1.2), '2px'),
           '--helix-size-icon-tight': fn('round', product(token('size-icon'), 0.8), '2px'),
           '--menu-item-start': '0px',
@@ -177,6 +175,11 @@ export default styles(
           paddingBlock: token('space-xs'),
           paddingInline: token('space-none'),
         }),
+        /* A touch glyph keeps Option's floor: at `sm` it drew 12 in a 44 row (round 16). */
+        rule(
+          { coarsePointer: true },
+          { '--helix-size-icon': fn('max', glyph, token('size-icon-sm')) },
+        ),
         /* A phone's sheet is shorter than the window, clear of the home indicator. */
         rule(
           { platform: 'native', sheet: true },
@@ -330,11 +333,8 @@ export default styles(
             zIndex: token('layer-beneath'),
           }),
           rule({ part: { 'data-placed': true } }, { opacity: 1 }),
-          /* **It follows a pointer or a key, so it leaves at full speed and does not
-             overshoot.** A sweep across the strip restarts it on every item, and on
-             `normal` and `emphasized` each restart left at rest: the mark moved 4% of
-             the way in the first frame, and a sweep down a Menu left it 38px behind
-             on 32px rows. On `fast` and `feedback` it is 53% and 12px. */
+          /* **It follows a pointer or a key, so it leaves at full speed**: on `normal`
+             a sweep down 32px rows left it 38px behind, on `fast` and `feedback` 12px. */
           rule(
             { part: { 'data-gliding': true } },
             {

@@ -2,7 +2,18 @@ import checkboxStrokes from '../../../fragments/checkbox-strokes.js'
 import field from '../../../fragments/field.js'
 import fieldInline from '../../../fragments/field-inline.js'
 import { oneOf } from '../../../render.js'
-import { difference, first, fn, list, native, quotient, sum, token, web } from '../../../style.js'
+import {
+  difference,
+  first,
+  fn,
+  list,
+  native,
+  product,
+  quotient,
+  sum,
+  token,
+  web,
+} from '../../../style.js'
 import { styles } from '../../../table.js'
 import checkbox from './headless.js'
 
@@ -64,6 +75,11 @@ export default styles(
     stylesheet: 'checkbox/root/checkbox-root.generated.css',
   },
   ({ hook, include, on, own, rule }) => {
+    const words = product(token('text-control'), token('leading-normal'))
+    const spare = difference(token('size-target'), fn('max', own.checkboxSize, words))
+    /* A touch row's padding: what the target leaves over the taller of the
+       control and the first line, half above and half below. */
+    const touchRow = fn('max', '0px', quotient(spare, 2))
     /* A card's surface, which the web draws on the row's `::before` and a
        phone on the row, a card's corner as Card draws it. */
     const surface = {
@@ -179,9 +195,13 @@ export default styles(
         ]),
         /* Rows sit against each other, so a box reaching past a row would take the
          press from the row beside it. On a touch screen the row itself reaches the
-         target. */
+         target, growing evenly above and below the box, as `touchRow` says. */
         rule({ position: 'relative' }),
         rule({ coarsePointer: true }, { minBlockSize: token('size-target') }),
+        rule(
+          { coarsePointer: true, separation: { not: ['filled', 'outlined'] } },
+          { minBlockSize: 0, paddingBlock: touchRow },
+        ),
       ]),
       on({ before: 'field' }, [
         web([
