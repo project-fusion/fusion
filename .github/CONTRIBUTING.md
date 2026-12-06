@@ -2,7 +2,7 @@
 
 ## Before anything
 
-You need Bun 1.4.3 or later, Node 22.18 or later, and Rust 1.97 or later. Then:
+You need Bun 1.4.3 or later, Node 22.18 or later, and Rust 1.98 or later. Then:
 
 ```bash
 bun install

@@ -22,10 +22,10 @@
 # the path: the build step runs in a fresh shell, and the toolchain this puts
 # in `~/.cargo` is not on its path.
 #
-# `1.97` is the toolchain CI builds with, and the floor `rust-version` names.
+# `1.98` is the toolchain CI builds with, and the floor `rust-version` names.
 set -euo pipefail
 
-toolchain=1.97
+toolchain=1.98
 
 # **What survives from one deploy to the next.** Vercel restores the build cache
 # before this runs and saves it after the build, and the only part of it this
