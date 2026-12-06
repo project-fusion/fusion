@@ -7,8 +7,8 @@ const PLANS = [
 export function Example() {
   return (
     <helix-grid
-      columns={3}
       gap="sm"
+      min="12rem"
     >
       {PLANS.map((plan) => (
         <helix-spotlight key={plan.name}>

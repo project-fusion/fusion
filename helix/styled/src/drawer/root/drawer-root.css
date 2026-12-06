@@ -109,7 +109,11 @@
      Dialog's note. */
   --helix-color-surface-overlay: light-dark(
     var(--_drawer-ground),
-    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-overlay), var(--_drawer-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-overlay),
+      var(--_drawer-ground)
+    )
   );
   /* A panel in the content, such as a Card, reads `surface-raised`, which in dark
      is the drawer's own fill. A smaller step, so a list opened from that panel
@@ -117,19 +121,31 @@
      Dialog's do. */
   --helix-color-surface-raised: light-dark(
     var(--_drawer-raised),
-    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-raised), var(--_drawer-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-raised),
+      var(--_drawer-ground)
+    )
   );
   /* A Card reads `surface`, and in dark that is darker than the drawer, and
      nothing inside is rounder than the panel. See Dialog's note. */
   --helix-color-surface: light-dark(
     var(--_drawer-surface),
-    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-surface), var(--_drawer-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-surface),
+      var(--_drawer-ground)
+    )
   );
   /* A line inside sits the step above the panel that it sits above the page.
      See Dialog's note. */
   --helix-color-border: light-dark(
     var(--_drawer-border),
-    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-border), var(--_drawer-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-border),
+      var(--_drawer-ground)
+    )
   );
   --helix-radii-md: min(var(--_drawer-md), var(--drawer-radius, var(--helix-radii-sm)));
   /* A drawer's own inset, and nothing about anyone's header. A drawer is

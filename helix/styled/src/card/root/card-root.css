@@ -116,15 +116,27 @@
   --_card-nest: var(--_card-overlay);
   --helix-color-surface-overlay: light-dark(
     var(--_card-overlay),
-    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-overlay), var(--_card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-overlay),
+      var(--_card-ground)
+    )
   );
   --helix-color-surface-raised: light-dark(
     var(--_card-raised),
-    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-raised), var(--_card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-raised),
+      var(--_card-ground)
+    )
   );
   --helix-color-surface: light-dark(
     var(--_card-surface),
-    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-surface), var(--_card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-surface),
+      var(--_card-ground)
+    )
   );
   --helix-color-surface-filled: light-dark(
     color-mix(in oklab, var(--helix-color-foreground) 5%, transparent),
@@ -132,7 +144,11 @@
   );
   --helix-color-border: light-dark(
     color-mix(in oklab, var(--helix-color-foreground) 7%, var(--_card-ground)),
-    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-border), var(--_card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-border),
+      var(--_card-ground)
+    )
   );
 }
 
@@ -194,15 +210,27 @@
   --_card-nest: var(--_card-overlay);
   --helix-color-surface-overlay: light-dark(
     var(--_card-overlay),
-    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-overlay), var(--_card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-overlay),
+      var(--_card-ground)
+    )
   );
   --helix-color-surface-raised: light-dark(
     var(--_card-raised),
-    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-raised), var(--_card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-raised),
+      var(--_card-ground)
+    )
   );
   --helix-color-surface: light-dark(
     var(--_card-surface),
-    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-surface), var(--_card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-surface),
+      var(--_card-ground)
+    )
   );
   --helix-color-surface-filled: light-dark(
     color-mix(in oklab, var(--helix-color-foreground) 5%, transparent),
