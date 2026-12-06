@@ -1,6 +1,8 @@
 {
   // The functions live in `api/`, where Vercel looks for them, beside `src/`.
-  "compilerOptions": { "rootDir": "${configDir}" },
+  // `types` is empty because Vercel compiles each function from this directory
+  // and does not find the Bun types hoisted to the root; the spec names them itself.
+  "compilerOptions": { "rootDir": "${configDir}", "types": [] },
   "extends": "../../tsconfig.package.json",
   "include": ["api/**/*", "src/**/*"]
 }

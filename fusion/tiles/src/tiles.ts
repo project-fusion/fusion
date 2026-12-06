@@ -1,9 +1,15 @@
-import { promisify } from 'node:util'
-import { gzip } from 'node:zlib'
 import { AwsClient } from 'aws4fetch'
 import { PMTiles, type RangeResponse, SharedPromiseCache, type Source } from 'pmtiles'
 
-const gzipAsync = promisify(gzip)
+/** Gzips with the web's CompressionStream, so the function needs no Node types to build. */
+async function gzip(data: ArrayBuffer): Promise<ArrayBuffer> {
+  const stream = new Blob([data]).stream().pipeThrough(new CompressionStream('gzip'))
+  return new Response(stream).arrayBuffer()
+}
+
+/** The process environment, read without Node's types for the same reason. */
+const processEnv =
+  (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
 
 /** A year: every tile URL names its planet version, so a tile never changes. */
 export const IMMUTABLE = 'public, max-age=31536000, immutable'
@@ -53,7 +59,7 @@ export class S3Source implements Source {
  * The configuration from the environment. The S3 key pair is a Supabase
  * Storage S3 access key; the planet lives at `basemap/planet-<version>.pmtiles`.
  */
-export function configFromEnv(env: Record<string, string | undefined> = process.env): TilesConfig {
+export function configFromEnv(env: Record<string, string | undefined> = processEnv): TilesConfig {
   const need = (name: string): string => {
     const value = env[name]
     if (!value) {
@@ -125,7 +131,7 @@ export function createServer(config: TilesConfig) {
             status: 204,
           })
         }
-        const body = await gzipAsync(new Uint8Array(found.data))
+        const body = await gzip(found.data)
         return new Response(new Uint8Array(body), {
           headers: {
             ...CORS,

@@ -1,3 +1,4 @@
+/// <reference types="bun" />
 import { describe, expect, test } from 'bun:test'
 import { gunzipSync } from 'node:zlib'
 import type { RangeResponse, Source } from 'pmtiles'
