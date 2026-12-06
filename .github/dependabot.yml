@@ -38,6 +38,21 @@
 # luma.gl as a peer at `~9.3.0`, and the production group of 12 Oct 2026
 # proposed 9.4 beside it. Lift the ignore when cosmos.gl's range moves.
 #
+# **Playwright stays on 1.64 until the baselines move with it.** 1.65 brings
+# Chromium 159 in place of 156, and on the group of 6 Dec 2026 (fusion#608)
+# every visual shard and the site refused to compare against pictures taken in
+# 156, `check:css:hexes` found `--helix-color-syntax-comment` (light) painted
+# 17.6 of 255 away from its hex, and the flex spec read `flow-start` where it
+# wants `flex-start`. Adopting it is a retake and those two answers, in a pull
+# request of its own. Lift the ignore there.
+#
+# **MapLibre stays on 6.18 while 6.20 hides the globe's far side.** The driver
+# asks `_camera.transform.isLocationOccluded` whether a place is behind the
+# globe, the only way 6.x left; 6.20 rewrote the camera and keeps that question
+# in a module function a map cannot reach, so `behind()` would say no to every
+# place. `fits.dom.spec.ts` caught it. Lift the ignore once the driver has
+# another way to ask.
+#
 # **The root is `bun`, the ecosystem that reads `bun.lock`.** Under `npm`, every
 # weekly run from 22 Sep 2026 on stopped at the lockfile: the `npm` updater
 # cannot write `bun.lock`, and Dependabot's own error named `bun` as the fix.
@@ -66,6 +81,10 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: '@luma.gl/*'
         versions: ['>=9.4.0']
+      - dependency-name: 'playwright'
+        versions: ['>=1.65.0']
+      - dependency-name: 'maplibre-gl'
+        versions: ['>=6.20.0']
     multi-ecosystem-group: dependencies
     package-ecosystem: bun
     patterns: ['*']
@@ -97,9 +116,15 @@ updates:
     multi-ecosystem-group: dependencies
     package-ecosystem: npm
     patterns: ['*']
+  # **Solid stays on 1 in its template.** Solid 2 has no `solid-js/jsx-runtime`,
+  # which the template's JSX is compiled against, so the scaffolded app stopped
+  # type-checking on fusion#608. A major every `helix new` project inherits is
+  # adopted on purpose, with the template's code.
   - directory: /helix/templates/templates/solid-vite
     ignore:
       - dependency-name: '@fusion.dev/*'
+      - dependency-name: 'solid-js'
+        update-types: [version-update:semver-major]
     multi-ecosystem-group: dependencies
     package-ecosystem: npm
     patterns: ['*']
