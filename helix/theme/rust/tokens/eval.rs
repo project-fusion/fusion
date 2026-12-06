@@ -450,6 +450,14 @@ impl Evaluation<'_> {
         match time {
             Time::Milliseconds(value) => Ok(*value),
             Time::Seconds(value) => Ok(value * 1000.0),
+            Time::Scaled(inner, op, by) => {
+                let value = self.time(inner, trail)?;
+                Ok(if matches!(op, Op::Divide) {
+                    value / by
+                } else {
+                    value * by
+                })
+            }
             Time::Var(var) => self.through(var, trail, &|one, trail| self.time(one, trail)),
         }
     }

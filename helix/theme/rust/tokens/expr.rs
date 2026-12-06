@@ -227,6 +227,10 @@ pub enum Op {
 pub enum Time {
     Milliseconds(f64),
     Seconds(f64),
+    /// A duration multiplied or divided by a number, `times(<time>, <n>)` or
+    /// `divide(<time>, <n>)`, as `calc(<time> * <n>)` or `calc(<time> / <n>)`.
+    /// A step from one rung of the scale, such as two thirds of `fast`.
+    Scaled(Box<Time>, Op, f64),
     Var(Var<Time>),
 }
 
