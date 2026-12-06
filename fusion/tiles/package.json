@@ -12,6 +12,7 @@
   "type": "module",
   "scripts": {
     "test": "bun test",
+    "test:pure": "bun test pure.spec",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
