@@ -1706,7 +1706,7 @@ export const TOKENS: Token[] = [
      and the base layer's 0.01ms under reduced motion. */
   [
     'duration-journey',
-    'calc(var(--helix-duration-slow) * 2)',
+    times(ref('duration-slow'), 2),
     'A large camera move, such as a map tilting into 3D or framing a place far away.',
   ],
   /* **A spinner's turn, and the same turn under reduced motion.** Off the scale
