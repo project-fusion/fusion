@@ -133,6 +133,31 @@ const PENDING = [
     select: (tag) => `${tag}:not(:defined)`,
     tags: ['helix-icon-button'],
   },
+  /* An icon has no content of its own to hold a place with, so a name set
+     beside one moved by the icon's width when it arrived: the site's wordmark
+     painted without its mark and slid 24 pixels (round 17). Its own box, from
+     the hook it is sized by. */
+  {
+    rule: `block-size: var(--icon-size, var(--helix-size-icon));
+  display: inline-flex;
+  flex: 0 0 auto;
+  inline-size: var(--icon-size, var(--helix-size-icon));`,
+    select: (tag) => `${tag}:not(:defined):not([auto-width])`,
+    tags: ['helix-icon'],
+  },
+  /* A header is one row at rest, folded or not, and its regions laid out
+     unstyled stood 94 pixels tall: every page under one jumped 63 pixels up
+     when it arrived (round 17). The row's height and its rule, in a box that
+     shows nothing past them. */
+  {
+    rule: `block-size: var(--app-header-block-size, var(--helix-size-header));
+  border-block-end: var(--helix-border-thin) solid transparent;
+  box-sizing: content-box;
+  display: block;
+  overflow: hidden;`,
+    select: (tag) => `${tag}:not(:defined)`,
+    tags: ['helix-app-header'],
+  },
 ]
 const unknown = PENDING.flatMap((one) => one.tags).filter((tag) => !tags.has(tag))
 if (unknown.length > 0) {

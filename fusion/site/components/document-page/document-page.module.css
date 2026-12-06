@@ -168,6 +168,14 @@
   margin-block-start: var(--helix-space-2xl);
 }
 
+/* **A section heading at the site's phone size, 24, and 32 from a tablet up.**
+   The prose's own `h2` is 32 at every width, so on a phone it stood under a
+   40 title at 0.8 of it, where every other page's section heading is 24
+   (round 17). */
+.documentBody :where(h2) {
+  font-size: clamp(var(--helix-text-xl), 3vw, var(--helix-text-2xl));
+}
+
 /* The contents block, between a document's head and its body. **A box, because
    there is no rail to put this in.** On the docs and the reference the same list
    is a sticky column beside the prose, held apart from it by two rem of grid

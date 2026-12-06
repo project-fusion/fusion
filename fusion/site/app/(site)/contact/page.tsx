@@ -62,11 +62,12 @@ export default function Page() {
               which reads as a missing item rather than as a list of four. A
               wider floor makes the same auto-fit grid land on two, so four
               items fill two rows evenly and it still collapses to one column
-              when there is no room for two. */}
+              when there is no room for two. 30rem, since 26 fitted three
+              again in the band's 90rem from 1920 (round 17). */}
           {/* Glass, as the site's other cards: without a material these had no
               fill and no edge, and in light a card was its words on the page
               with a moving ring around nothing. */}
-          <helix-grid gap="xl" min="26rem">
+          <helix-grid gap="xl" min="30rem">
             {INCLUDE.map((item) => (
               <helix-flex
                 data-material="glass"
