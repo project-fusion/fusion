@@ -16,6 +16,9 @@ if (hasLayout()) {
   describe('tour conformance', () => {
     beforeAll(async () => {
       registerDom()
+      /* From an empty page: a spec before this one in the family's page may
+         leave its elements behind, still listening to the page. */
+      document.body.replaceChildren()
       await import('../index.js')
       await import('../../button/index.js')
     })

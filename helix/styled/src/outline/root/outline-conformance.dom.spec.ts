@@ -16,11 +16,11 @@ if (hasLayout()) {
   describe('outline conformance', () => {
     beforeAll(async () => {
       registerDom()
+      /* From an empty page: a spec before this one in the family's page may
+         leave its elements behind, still listening to the page. */
+      document.body.replaceChildren()
       await import('../index.js')
-      await import('../../flex/index.js')
-      await import('../../list/index.js')
       await import('../../scroll-area/index.js')
-      await import('../../text/index.js')
     })
 
     for (const scenario of SCENARIOS.outline) {
