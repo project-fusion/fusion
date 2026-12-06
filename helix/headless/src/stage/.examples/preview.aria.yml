@@ -1,0 +1,18 @@
+- region "Tools":
+  - toolbar "Tools":
+    - button "Pan"
+    - button "Draw an area"
+    - button "Draw a route"
+- region "Layers":
+  - heading "Layers" [level=2]
+  - checkbox "Roads" [checked]
+  - text: Roads
+  - checkbox "Rivers" [checked]
+  - text: Rivers
+  - checkbox "Buildings"
+  - text: Buildings
+- region "Status": Updated at 9:41
+- region "Key":
+  - list:
+    - listitem: On time
+    - listitem: Late
