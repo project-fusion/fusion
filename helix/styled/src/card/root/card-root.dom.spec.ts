@@ -76,7 +76,9 @@ describe('card actions and gap', () => {
     expect(sheet()).toMatch(
       /:host\(:state\(has-footer\)\) slot\[name="footer"\] \{[^}]*display: flex[^}]*justify-content: flex-end/,
     )
-    expect(sheet()).not.toMatch(/slot\[name="footer-actions"\]::slotted\(\*\) \{\s*margin-inline-start/)
+    expect(sheet()).not.toMatch(
+      /slot\[name="footer-actions"\]::slotted\(\*\) \{\s*margin-inline-start/,
+    )
   })
 
   /* The body's muted ink, the heading ink, the leading and how a picture

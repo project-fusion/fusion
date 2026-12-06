@@ -359,7 +359,8 @@
     [part="surface"] {
     transition:
       opacity var(--megamenu-duration, var(--helix-duration-normal)) var(--helix-easing-standard),
-      transform var(--megamenu-duration, var(--helix-duration-normal)) var(--helix-easing-decelerate),
+      transform var(--megamenu-duration, var(--helix-duration-normal))
+      var(--helix-easing-decelerate),
       display var(--megamenu-duration, var(--helix-duration-normal)) allow-discrete,
       overlay var(--megamenu-duration, var(--helix-duration-normal)) allow-discrete;
   }

@@ -15,19 +15,35 @@
 [part~="surface"] {
   --helix-color-surface-overlay: light-dark(
     var(--_hover-card-ground),
-    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-overlay), var(--_hover-card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-overlay),
+      var(--_hover-card-ground)
+    )
   );
   --helix-color-surface-raised: light-dark(
     var(--_hover-card-raised),
-    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-raised), var(--_hover-card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-raised),
+      var(--_hover-card-ground)
+    )
   );
   --helix-color-surface: light-dark(
     var(--_hover-card-surface),
-    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-surface), var(--_hover-card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-surface),
+      var(--_hover-card-ground)
+    )
   );
   --helix-color-border: light-dark(
     var(--_hover-card-border),
-    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-border), var(--_hover-card-ground))
+    color-mix(
+      in oklab,
+      var(--helix-color-foreground) var(--_panel-step-border),
+      var(--_hover-card-ground)
+    )
   );
 
   background-color: var(--_hover-card-ground);
