@@ -152,7 +152,7 @@ describe('mapLibreStyle', () => {
     expect(paint(style, 'land', 'background-color')).toBe('rgb(247, 247, 247)')
     expect(style.sources.openmaptiles).toEqual({
       type: 'vector',
-      url: 'https://tiles.openfreemap.org/planet',
+      url: 'https://tiles.openfreemap.org/backup_planet',
     })
     expect(style.glyphs).toContain('tiles.openfreemap.org/fonts/{fontstack}/{range}')
   })
