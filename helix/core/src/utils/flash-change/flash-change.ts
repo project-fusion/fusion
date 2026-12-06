@@ -6,9 +6,9 @@ import { readTiming } from '../plain-host/plain-host.js'
 export interface FlashChangeOptions {
   /**
    * The wash at its strongest: a color, or a custom property that holds one.
-   * Defaults to `--helix-color-info` at 14 percent in light mode and 22 in
-   * dark. A translucent color lets the element's own background show through
-   * it; an opaque one covers it until it fades.
+   * Defaults to `--helix-color-changed`, the info color at 14 percent in
+   * light mode and 22 in dark. A translucent color lets the element's own
+   * background show through it; an opaque one covers it until it fades.
    */
   color?: string | undefined
   /**
@@ -24,18 +24,19 @@ export interface FlashChangeOptions {
   hold?: number | string | undefined
 }
 
-/* **The info color, because it is the one tone that says "news" and keeps its
-   hue in every theme.** With no brand, `primary` and `accent` are ink, and a
+/* **`--helix-color-changed`, the wash every live-update highlight takes**, so
+   a theme sets it once for this, Data Table and Code Editor. Its value, and
+   the fallback here, is the info color, because it is the one tone that says
+   "news" and keeps its hue in every theme. With no brand, `primary` and `accent` are ink, and a
    wash of ink at any strength that reads is the hover (8 and 12 percent) or a
    selected row (13 and 16), so a changed row looked chosen. `warning` reads as
    a fault and turns brown on a dark page. Info at 14 percent paints
    rgb(219 233 241) on white, and at 22 paints rgb(10 36 55) on black, which
    read as one quiet step in both modes, compared side by side with the other
    tones in Chromium on November 19, 2026. The fallbacks are the info 600 and
-   400, for a page with no Helix stylesheet. Data Table and Code Editor write
-   the same mix as their hooks' defaults. */
+   400, for a page with no Helix stylesheet. */
 const WASH =
-  'light-dark(color-mix(in oklab, var(--helix-color-info, oklch(0.48 0.12 245)) 14%, transparent), color-mix(in oklab, var(--helix-color-info, oklch(0.7 0.16 245)) 22%, transparent))'
+  'var(--helix-color-changed, light-dark(color-mix(in oklab, var(--helix-color-info, oklch(0.48 0.12 245)) 14%, transparent), color-mix(in oklab, var(--helix-color-info, oklch(0.7 0.16 245)) 22%, transparent)))'
 
 /** A flash running on one box, so a second one starts from the strength drawn. */
 interface Flash {

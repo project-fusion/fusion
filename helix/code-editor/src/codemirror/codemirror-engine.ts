@@ -320,13 +320,14 @@ const numbering: Extension = [numberedLines, widestNumber]
 const given = Annotation.define<boolean>()
 
 /**
- * The wash a changed line takes at its strongest: the info color at 14 percent
- * in light mode and 22 in dark, the wash core's `flashChange` draws, for its
- * reasons. From the theme's tokens, so a theme that moves the info color moves
- * this with it.
+ * The wash a changed line takes at its strongest: `--helix-color-changed`, the
+ * info color at 14 percent in light mode and 22 in dark, the wash core's
+ * `flashChange` draws, for its reasons. From the theme's tokens, so a theme
+ * that sets the changed wash or moves the info color moves this with it. The
+ * fallback is the same mix, for a page with no Helix stylesheet.
  */
 const WASH =
-  'light-dark(color-mix(in oklab, var(--helix-color-info, oklch(0.48 0.12 245)) 14%, transparent), color-mix(in oklab, var(--helix-color-info, oklch(0.7 0.16 245)) 22%, transparent))'
+  'var(--helix-color-changed, light-dark(color-mix(in oklab, var(--helix-color-info, oklch(0.48 0.12 245)) 14%, transparent), color-mix(in oklab, var(--helix-color-info, oklch(0.7 0.16 245)) 22%, transparent)))'
 
 /** Whether changed lines light up, which `flash-changes` turns on. */
 const flashing = Facet.define<boolean, boolean>({ combine: (values) => values.some(Boolean) })
