@@ -242,18 +242,18 @@ jobs:
               fusion/plugins/tool-example/target
               fusion/plugins/tool-example/target-unruly
               fusion/plugins/tracker-example/target
-            prefix: v1-rust-1.97
+            prefix: v1-rust-1.98
             run: bun run rs:test
             targets: wasm32-unknown-unknown
           - cache: clippy
             components: clippy
             dependencies: 'false'
-            prefix: v0-rust-1.97
+            prefix: v0-rust-1.98
             run: bun run rs:check
           - cache: cli
             debug: line-tables-only
             dependencies: 'true'
-            prefix: v1-rust-1.97
+            prefix: v1-rust-1.98
             run: bun run rs:build
     steps:
       - name: Check out
@@ -277,10 +277,10 @@ jobs:
         with:
           components: ${{ matrix.components }}
           targets: ${{ matrix.targets }}
-          toolchain: 1.97
+          toolchain: 1.98
       # The image's toolchains out of the key, for the reason `rust` gives.
       - name: Keep the pinned toolchain alone
-        run: rustup toolchain list | awk '!/^1\.97-/ { print $1 }' | xargs -r -n1 rustup toolchain uninstall
+        run: rustup toolchain list | awk '!/^1\.98-/ { print $1 }' | xargs -r -n1 rustup toolchain uninstall
       - name: Look up the entry
         id: lookup
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -788,7 +788,7 @@ jobs:
           # The floor rather than stable, so `rust-version` in `Cargo.toml` is
           # exercised by the jobs that compile: a crate reaching past it fails
           # here rather than on the first machine that is behind.
-          toolchain: 1.97
+          toolchain: 1.98
       # **A cache per job.** Each names its own entry with `shared-key`, as
       # the job's name named it before, so this one and `cli`'s hold what each
       # of them actually built: clippy writes metadata where `cargo build` writes a
@@ -817,7 +817,7 @@ jobs:
       # exact hit on an entry saved on 7 Oct 2026, and an exact hit is never
       # saved again, so each run compiled every dependency changed since. With
       # the hash, a change to `Cargo.lock` or a `Cargo.toml` is a new entry,
-      # restored from the nearest one before it and saved once. `1.97` in the
+      # restored from the nearest one before it and saved once. `1.98` in the
       # prefix is the toolchain below, said again because a key cannot read a
       # step's input. `v1` began with line tables only: an entry from before
       # holds full debug info, and restoring one beside the new build would
@@ -832,7 +832,7 @@ jobs:
       # job's name made. What `shared-key` adds is that the name no longer
       # comes from the job, so `seed-cargo` can write this entry on `main`.
       - name: Keep the pinned toolchain alone
-        run: rustup toolchain list | awk '!/^1\.97-/ { print $1 }' | xargs -r -n1 rustup toolchain uninstall
+        run: rustup toolchain list | awk '!/^1\.98-/ { print $1 }' | xargs -r -n1 rustup toolchain uninstall
       # **nextest runs the test binaries side by side.** `cargo test` runs them
       # one after the other, and on run 38851933010 the step spent about 50
       # seconds running tests after a 115-second compile, 16 of them in one
@@ -854,7 +854,7 @@ jobs:
             fusion/plugins/tool-example/target
             fusion/plugins/tool-example/target-unruly
             fusion/plugins/tracker-example/target
-          prefix-key: v1-rust-1.97
+          prefix-key: v1-rust-1.98
           shared-key: example-plugin-rust
       # **What a run that stopped short had compiled, on top.** `rust-cache`
       # saves only when the job passes, so a cold compile that ran out of time
@@ -872,11 +872,11 @@ jobs:
         if: steps.cargo.outputs.cache-hit != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          key: cargo-progress-example-plugin-rust-v1-rust-1.97-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          key: cargo-progress-example-plugin-rust-v1-rust-1.98-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
           path: ${{ env.PROGRESS_PATHS }}
           restore-keys: |
-            cargo-progress-example-plugin-rust-v1-rust-1.97-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-
-            cargo-progress-example-plugin-rust-v1-rust-1.97-${{ runner.os }}-${{ runner.arch }}-
+            cargo-progress-example-plugin-rust-v1-rust-1.98-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-
+            cargo-progress-example-plugin-rust-v1-rust-1.98-${{ runner.os }}-${{ runner.arch }}-
       # **`rs:test`, as two commands.** nextest runs every test `cargo test`
       # runs except the doctests, which the second step runs. nextest builds
       # with the same `cargo test` selection and profile, so the entry
@@ -929,7 +929,7 @@ jobs:
         if: (failure() || cancelled()) && steps.cargo.outputs.cache-hit != 'true' && contains(fromJSON('["success", "failure", "cancelled"]'), steps.tests.outcome)  # dialect:quoted, GitHub's function and result
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          key: cargo-progress-example-plugin-rust-v1-rust-1.97-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: cargo-progress-example-plugin-rust-v1-rust-1.98-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.PROGRESS_PATHS }}
 
   # **Clippy, beside the tests rather than ahead of them.** It reads the
@@ -955,17 +955,17 @@ jobs:
         with:
           components: clippy
           # The floor, for the reason `rust` gives.
-          toolchain: 1.97
+          toolchain: 1.98
       # The image's toolchains out of the key, for the reason `rust` gives.
       - name: Keep the pinned toolchain alone
-        run: rustup toolchain list | awk '!/^1\.97-/ { print $1 }' | xargs -r -n1 rustup toolchain uninstall
+        run: rustup toolchain list | awk '!/^1\.98-/ { print $1 }' | xargs -r -n1 rustup toolchain uninstall
       # This job's own entry, named `clippy` as the job's name named it, and
       # keyed on the toolchain installed above, for the reasons `rust` gives.
       - name: Restore the Cargo cache
         id: cargo
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          prefix-key: v0-rust-1.97
+          prefix-key: v0-rust-1.98
           shared-key: clippy
       # The progress entry, for the reason `rust` gives. A lint stops cargo
       # scheduling, so a failed run here is as partial as one that ran out of
@@ -974,11 +974,11 @@ jobs:
         if: steps.cargo.outputs.cache-hit != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          key: cargo-progress-clippy-v0-rust-1.97-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          key: cargo-progress-clippy-v0-rust-1.98-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
           path: ${{ env.PROGRESS_PATHS }}
           restore-keys: |
-            cargo-progress-clippy-v0-rust-1.97-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-
-            cargo-progress-clippy-v0-rust-1.97-${{ runner.os }}-${{ runner.arch }}-
+            cargo-progress-clippy-v0-rust-1.98-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-
+            cargo-progress-clippy-v0-rust-1.98-${{ runner.os }}-${{ runner.arch }}-
       - name: Clippy
         id: clippy
         timeout-minutes: 5
@@ -992,7 +992,7 @@ jobs:
         if: (failure() || cancelled()) && steps.cargo.outputs.cache-hit != 'true' && contains(fromJSON('["failure", "cancelled"]'), steps.clippy.outcome)  # dialect:quoted, GitHub's function and result
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          key: cargo-progress-clippy-v0-rust-1.97-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: cargo-progress-clippy-v0-rust-1.98-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.PROGRESS_PATHS }}
 
   # The checks that run a Rust binary over what the workspace build wrote.
@@ -1059,10 +1059,10 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable, 14 Sep 2026
         with:
-          toolchain: 1.97
+          toolchain: 1.98
       # The image's toolchains out of the key, for the reason `rust` gives.
       - name: Keep the pinned toolchain alone
-        run: rustup toolchain list | awk '!/^1\.97-/ { print $1 }' | xargs -r -n1 rustup toolchain uninstall
+        run: rustup toolchain list | awk '!/^1\.98-/ { print $1 }' | xargs -r -n1 rustup toolchain uninstall
       # This job's own entry, named `cli` as the job's name named it, and
       # keyed on the toolchain as the Rust job's cache is, for the reasons
       # given there. `v1` began with line tables only, for the reason `rust`
@@ -1071,7 +1071,7 @@ jobs:
         id: cargo
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          prefix-key: v1-rust-1.97
+          prefix-key: v1-rust-1.98
           shared-key: cli
       # The progress entry, for the reason `rust` gives. It matters after the
       # compile as much as during it: runs 38697333389 and 38701221932 each
@@ -1081,11 +1081,11 @@ jobs:
         if: steps.cargo.outputs.cache-hit != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          key: cargo-progress-cli-v1-rust-1.97-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          key: cargo-progress-cli-v1-rust-1.98-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
           path: ${{ env.PROGRESS_PATHS }}
           restore-keys: |
-            cargo-progress-cli-v1-rust-1.97-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-
-            cargo-progress-cli-v1-rust-1.97-${{ runner.os }}-${{ runner.arch }}-
+            cargo-progress-cli-v1-rust-1.98-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-
+            cargo-progress-cli-v1-rust-1.98-${{ runner.os }}-${{ runner.arch }}-
       # Ahead of the checks rather than left to the npm shim, so one compile
       # serves all four and a failure to build is reported as one.
       - name: Build the Rust workspace
@@ -1137,7 +1137,7 @@ jobs:
         if: (failure() || cancelled()) && steps.cargo.outputs.cache-hit != 'true' && contains(fromJSON('["success", "failure", "cancelled"]'), steps.compile.outcome)  # dialect:quoted, GitHub's function and result
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          key: cargo-progress-cli-v1-rust-1.97-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: cargo-progress-cli-v1-rust-1.98-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.PROGRESS_PATHS }}
 
   # Every example rendered, pictured and measured, in a browser, because

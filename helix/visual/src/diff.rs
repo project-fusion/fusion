@@ -59,8 +59,10 @@ pub fn count(
     pixels are equal and whether a neighbor shares a color. The byte order is
     irrelevant: the words are only ever compared with each other. */
     let words = |rgba: &[u8]| -> Vec<u32> {
-        rgba.chunks_exact(4)
-            .map(|pixel| u32::from_ne_bytes([pixel[0], pixel[1], pixel[2], pixel[3]]))
+        rgba.as_chunks::<4>()
+            .0
+            .iter()
+            .map(|&pixel| u32::from_ne_bytes(pixel))
             .collect()
     };
     let first32 = words(first);
@@ -150,7 +152,9 @@ pub fn ssim(before: &Image, after: &Image) -> f64 {
     let width = before.width as usize;
     let height = before.height as usize;
     let luma = |rgba: &[u8]| -> Vec<f64> {
-        rgba.chunks_exact(4)
+        rgba.as_chunks::<4>()
+            .0
+            .iter()
             .map(|pixel| {
                 let alpha = f64::from(pixel[3]) / 255.0;
                 let value = f64::from(pixel[0]) * 0.298_895_31
@@ -494,7 +498,9 @@ mod tests {
         assert_eq!(differing, 114);
         let yellow = image
             .rgba
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .filter(|pixel| pixel[..3] == AA_COLOR)
             .count();
         assert_eq!(yellow, 49);

@@ -114,8 +114,8 @@ pub fn regions(marked: &Image) -> Vec<Region> {
     let columns = width.div_ceil(CELL);
     let rows = height.div_ceil(CELL);
     let mut changed = vec![false; columns * rows];
-    for (index, pixel) in marked.rgba.chunks_exact(4).enumerate() {
-        if pixel[..3] == [255, 0, 0] {
+    for (index, [red, green, blue, _]) in marked.rgba.as_chunks::<4>().0.iter().enumerate() {
+        if [*red, *green, *blue] == [255, 0, 0] {
             changed[(index / width / CELL) * columns + (index % width) / CELL] = true;
         }
     }

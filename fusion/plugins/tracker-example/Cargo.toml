@@ -4,7 +4,7 @@ description = "An example tracker, built the way somebody outside this repositor
 edition = "2024"
 license = "MIT"
 publish = false
-rust-version = "1.97"
+rust-version = "1.98"
 version = "0.0.0-dev"
 
 # **Its own workspace, which is what detaches it from the one above**, as the
