@@ -92,6 +92,8 @@ export default styles(
       on('trigger', [rule({ platform: 'native' }, { inlineSize: 'fit-content' })]),
       on('surface', [
         rule({
+          /* The fill, which the web sheet's grip reads to match it. */
+          '--_floating-background-color': web(hook.backgroundColor(token('color-surface-overlay'))),
           backgroundColor: hook.backgroundColor(token('color-surface-overlay')),
           border: [
             hook.borderWidth(token('border-floating')),
@@ -191,6 +193,7 @@ export default styles(
               menuMaterialFill: token('material-panel'),
               menuMaterialBackdrop: hook.backdrop(token('material-backdrop')),
             },
+            '--_floating-background-color': web(hook.backgroundColor(own.menuMaterialFill)),
             backgroundColor: hook.backgroundColor(own.menuMaterialFill),
             backdropFilter: own.menuMaterialBackdrop,
           },
@@ -199,6 +202,7 @@ export default styles(
               menuMaterialFill: token('material-translucent-strong'),
               menuMaterialBackdrop: hook.backdrop(fn('blur', token('material-blur-lg'))),
             },
+            '--_floating-background-color': web(hook.backgroundColor(own.menuMaterialFill)),
             backgroundColor: hook.backgroundColor(own.menuMaterialFill),
             backdropFilter: own.menuMaterialBackdrop,
           },
