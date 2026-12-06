@@ -597,8 +597,8 @@ and `left` to hear the same positions in script.
 
 `flashChange` lights up what changed. Call it on an element after you change
 it, such as a cell a live feed updated or a sentence an agent rewrote. A quiet
-wash of the info color holds for `--helix-duration-slow` and fades over twice
-that. The wash is drawn over the element's background and under its text, so
+wash of `--helix-color-changed` holds for `--helix-duration-slow` and fades over
+twice that. The wash is drawn over the element's background and under its text, so
 nothing moves, and the element looks as it did once the wash is gone. A row is
 washed through its cells. A second call on the same element carries on from
 the strength drawn. Under reduced motion the wash still shows, since it says
@@ -616,6 +616,11 @@ Two families do this for you. With `flash-changes`, a `Data Table` lights up
 each row whose values change when you set `rows` again, and each row that
 arrives, known by `row-key`, and a `Code Editor` lights up the lines a new
 `value` or an agent's edit changed, leaving the lines you type alone.
-`--data-table-flash-color` sets a table's wash, and a code editor's follows
-the theme's info color.
+Both draw `--helix-color-changed`, and `--data-table-flash-color` sets one
+table's wash.
+
+`--helix-color-changed` is the info color at 14% in light mode and 22% in dark.
+Set it in your theme to change every live-update highlight at once. It is
+separate from the hover and press washes on purpose: those answer your reader's
+own pointer, and this marks content that changed without them.
 
