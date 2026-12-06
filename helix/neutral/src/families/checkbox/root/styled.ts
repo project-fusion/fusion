@@ -13,6 +13,7 @@ const tick = web(
 const dash = web(
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M7 12h10'/%3E%3C/svg%3E\")",
 )
+const feedback = [token('duration-feedback'), token('easing-feedback')] as const
 /* A card: either separation that draws a bounded surface. */
 const card = { separation: ['filled', 'outlined'] } as const
 const marked = [{ checked: true }, { indeterminate: true }] as const
@@ -69,10 +70,7 @@ export default styles(
       backgroundColor: hook.cardBackgroundColor,
       border: [token('border-thin'), 'solid', hook.cardBorderColor],
       borderRadius: token('radii-md'),
-      transition: list(
-        ['background-color', token('duration-feedback'), token('easing-feedback')],
-        ['border-color', token('duration-feedback'), token('easing-feedback')],
-      ),
+      transition: list(['background-color', ...feedback], ['border-color', ...feedback]),
     } as const
     const surfaceStates = [
       /* The wash every filled surface takes, and the edge goes, transparent
@@ -275,10 +273,7 @@ export default styles(
           borderRadius: fn('min', token('radii-sm'), quotient(own.checkboxSize, 4)),
           inlineSize: own.checkboxSize,
           margin: token('space-none'),
-          transition: list(
-            ['background-color', token('duration-feedback'), token('easing-feedback')],
-            ['border-color', token('duration-feedback'), token('easing-feedback')],
-          ),
+          transition: list(['background-color', ...feedback], ['border-color', ...feedback]),
         }),
         /* Being ticked is an answer, which takes no color. */
         rule(marked, { borderColor: first(hook.borderColor, hook.checkedColor) }),

@@ -22,6 +22,8 @@ import {
 import { styles } from '../../../table.js'
 import root from './headless.js'
 
+const feedback = [token('duration-feedback'), token('easing-feedback')] as const
+
 /**
  * Time Input's styled tier.
  *
@@ -89,12 +91,7 @@ export default styles(
         gap: token('space-2xs'),
         minBlockSize: token('size-control'),
         paddingInline: token('space-field'),
-        transition: web(
-          list(
-            ['background-color', token('duration-feedback'), token('easing-feedback')],
-            ['border-color', token('duration-feedback'), token('easing-feedback')],
-          ),
-        ),
+        transition: web(list(['background-color', ...feedback], ['border-color', ...feedback])),
       }),
       /* No more than a tag leaves inside the field's own height, as Filter
          Input sets it. A phone has no `clamp()`. */
@@ -161,7 +158,7 @@ export default styles(
         justifyContent: 'center',
         margin: quotient(difference(token('size-icon-tight'), token('size-icon-loose')), 2),
         position: 'relative',
-        transition: web(['color', token('duration-feedback'), token('easing-feedback')]),
+        transition: web(['color', ...feedback]),
       }),
     ]),
     on('trigger-icon', [
@@ -223,7 +220,7 @@ export default styles(
         justifyContent: 'center',
         minBlockSize: token('size-icon-loose'),
         minInlineSize: token('size-icon-loose'),
-        transition: web(['color', token('duration-feedback'), token('easing-feedback')]),
+        transition: web(['color', ...feedback]),
       }),
       rule({ hover: true }, { color: token('color-foreground') }),
       rule(
