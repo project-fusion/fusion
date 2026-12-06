@@ -1,4 +1,4 @@
-import { difference, mix, safeArea, scheme, sum, token, web } from '../style.js'
+import { mix, scheme, token, web } from '../style.js'
 import { fragment } from '../table.js'
 
 /**
@@ -10,8 +10,8 @@ import { fragment } from '../table.js'
  * public `--select-shadow` stays its own: `floating-border-width`,
  * `floating-border-color`, and `floating-shadow`.
  *
- * **A family with a sheet sets its `sheet` state**, from core's `presentedAs`, as
- * `presentation` says. A phone's sheet is the layer's, so those rules are the web's.
+ * **A web sheet is drawn by the family's `sheet` entry**, from the shared sheet
+ * stylesheet, and a phone's by the layer.
  */
 export default fragment(
   'floating-panel',
@@ -57,24 +57,6 @@ export default fragment(
     ]),
     on({ part: 'surface', selector: '[part="surface"]:not(:popover-open)' }, [
       web([rule({ display: 'none' })]),
-    ]),
-    /* Written out: a fragment declares no states. */
-    on({ part: 'surface', selector: ':host(:state(sheet)) [part="surface"]' }, [
-      web([
-        rule({
-          borderEndEndRadius: token('radii-none'),
-          borderEndStartRadius: token('radii-none'),
-          inlineSize: 'auto',
-          insetBlockEnd: 0,
-          insetInline: 0,
-          maxBlockSize: difference('100dvh', token('space-3xl')),
-          maxInlineSize: 'none',
-          paddingBlockEnd: sum(token('space-xs'), safeArea('bottom')),
-        }),
-      ]),
-    ]),
-    on({ part: 'surface', selector: ':host(:state(sheet)) [part="surface"]::backdrop' }, [
-      web([rule({ backgroundColor: token('color-overlay') })]),
     ]),
   ],
 )

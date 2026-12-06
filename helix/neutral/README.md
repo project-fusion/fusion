@@ -941,18 +941,16 @@ element is in the state `open` while the layer stands open.
   corner radius from each end. The layer's offset is measured to the
   arrow's point, and its rules read where the arrow is centered as
   `floating-arrow-x` or `floating-arrow-y`, with `measured()`.
-- `presentation` makes an anchored layer a sheet or a popover, as core's
-  `presentedAs` decides on both platforms: under `auto`, a sheet along the
-  window's bottom edge in a window narrower than 30rem, Dialog's breakpoint,
-  and a popover placed against its anchor in a wider one; under `sheet` or
-  `popover`, that one at every width. A sheet is placed by no anchor, its
-  element is in the state `sheet` and in no `placed` or `aligned` state,
-  and a press beside it dismisses it as `closedby` says and reaches nothing
-  under it. The web element passes `presentation` to core's
-  `PopoverController`, which runs `PresentationController`, lets go of the
-  anchor while the panel is a sheet, and stops a press beside the sheet on
-  the window, as a popover's `::backdrop` takes no press. A phone reads the
-  window at the reader's text size.
+- `presentation` makes an anchored layer a sheet or a popover: under `auto`,
+  a sheet along the window's bottom edge in a window narrower than 640
+  pixels with a coarse pointer, and a popover placed against its anchor
+  otherwise; under `sheet` or `popover`, that one at every width. A sheet is
+  placed by no anchor, its element is in the state `sheet` and in no
+  `placed` or `aligned` state, and a press beside it dismisses it as
+  `closedby` says and reaches nothing under it. A phone decides it with
+  core's `presentedAs`, its pointer always coarse. The web element's sheet
+  is core's `SheetController`, which the family's `sheet` entry gives it, so
+  a page that never opens one carries none of it.
 - `notice` draws the layer above every other, dialogs included, whenever it
   opened: it stays read and pressable while a modal layer holds the reader,
   and a close request goes to the layer under it while one is open, as a

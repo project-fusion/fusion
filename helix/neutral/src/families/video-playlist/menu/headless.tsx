@@ -58,7 +58,9 @@ export default headless('video-playlist-menu', {
       exports={{
         back: true,
         'back-mark': true,
+        backdrop: true,
         empty: true,
+        grip: true,
         header: true,
         highlight: true,
         live: true,
