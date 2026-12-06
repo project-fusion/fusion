@@ -1,0 +1,24 @@
+{
+  "name": "@fusion.dev/tiles",
+  "description": "The basemap tile server at tiles.fusion.dev: vector tiles read by range from a planet PMTiles in Supabase Storage.",
+  "version": "0.0.0-dev",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "directory": "fusion/tiles",
+    "type": "git",
+    "url": "git+https://github.com/project-fusion/fusion.git"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "aws4fetch": "^1.0.20",
+    "pmtiles": "^4.5.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4"
+  }
+}

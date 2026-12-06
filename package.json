@@ -100,6 +100,7 @@
     "fusion/docs/insights",
     "fusion/scripts",
     "fusion/site",
+    "fusion/tiles",
     "helix/*",
     "helix/cli/npm",
     "helix/cli/platforms/*"

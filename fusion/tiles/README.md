@@ -1,0 +1,42 @@
+# Tiles
+
+The basemap tile server at `tiles.fusion.dev`. It serves OpenMapTiles-schema
+vector tiles read by range from a planet PMTiles in Supabase Storage, so the
+Map's tiles come from Fusion's own domain.
+
+| Route | Answer |
+| --- | --- |
+| `/basemap/<version>.json` | TileJSON, with the OpenFreeMap, OpenMapTiles and OpenStreetMap attribution |
+| `/basemap/<version>/{z}/{x}/{y}.mvt` | One gzipped vector tile; 204 where the planet holds none |
+
+Every answer that names a version is cached for a year, because a version's
+file is never overwritten. Errors are never cached.
+
+## How it reads the planet
+
+The planet is `basemap/planet-<version>.pmtiles` in the `tiles` bucket. The
+functions read it through Supabase Storage's S3 endpoint: the public and
+authenticated object URLs go through Supabase's CDN, which fetches a whole
+object on a miss, and a planet is about 88 GB. Each instance keeps the
+archive's header and directories in memory, so a tile the edge has not cached
+usually costs one range read.
+
+## Environment
+
+| Variable | Value |
+| --- | --- |
+| `TILES_S3_ENDPOINT` | `https://<ref>.storage.supabase.co/storage/v1/s3` |
+| `TILES_S3_REGION` | The project's region, such as `us-west-2` |
+| `TILES_S3_ACCESS_KEY_ID`, `TILES_S3_SECRET_ACCESS_KEY` | A Supabase Storage S3 access key |
+| `TILES_VERSIONS` | The versions served, comma-separated, such as `2026-11-22` |
+| `TILES_BUCKET` | Optional; `tiles` by default |
+| `TILES_BASE_URL` | Optional; `https://tiles.fusion.dev` by default |
+
+## A new planet
+
+1. On a cloud machine, run `scripts/copy-planet.mjs` with the OpenFreeMap run
+   name (from `https://btrfs.openfreemap.com/files.txt`) and a new version.
+2. Add the version to `TILES_VERSIONS` and redeploy.
+3. Point the Map at the new version's TileJSON.
+4. A month later, remove the version before it from `TILES_VERSIONS` and
+   delete its file.
