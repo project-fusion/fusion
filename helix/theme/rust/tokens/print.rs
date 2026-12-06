@@ -248,7 +248,21 @@ fn time(value: &Time) -> String {
     match value {
         Time::Milliseconds(number) => format!("{}ms", number_text(*number)),
         Time::Seconds(number) => format!("{}s", number_text(*number)),
+        Time::Scaled(..) => format!("calc({})", scaled(value)),
         Time::Var(reference) => var(reference, time),
+    }
+}
+
+/// The inside of a scaled duration's `calc()`: a product and a quotient bind
+/// alike and read left to right, so a duration scaled again needs no
+/// parentheses.
+fn scaled(value: &Time) -> String {
+    match value {
+        Time::Scaled(inner, op, by) => {
+            let sign = if matches!(op, Op::Divide) { "/" } else { "*" };
+            format!("{} {sign} {}", scaled(inner), number_text(*by))
+        }
+        other => time(other),
     }
 }
 

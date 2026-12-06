@@ -309,3 +309,21 @@ fn a_rounding_up_an_extreme_a_scaled_alpha_and_an_srgb_mix_print_and_evaluate() 
     assert_eq!(value(5), Native::Text("#999999".into()));
     assert_eq!(value(6), Native::Text("calc(0.99em + 0.5rem)".into()));
 }
+
+#[test]
+fn a_scaled_duration_prints_as_one_calc_and_evaluates_in_milliseconds() {
+    let registry = typed(&[
+        ("duration-fast", "ms(120)"),
+        (
+            "duration-feedback",
+            "divide(times(ref('duration-fast'), 2), 3)",
+        ),
+    ])
+    .unwrap_or_else(|why| panic!("{}", why.join("\n")));
+    let feedback = &registry.tokens()[1];
+    assert_eq!(feedback.css, "calc(var(--helix-duration-fast) * 2 / 3)");
+    assert_eq!(feedback.kind, Kind::Time);
+    let value = native(&registry.evaluate(feedback, Mode::Light).expect("evaluates"));
+    assert_eq!(value, Native::Number(80.0));
+    assert!(refused("duration-x", "times(ms(120), ms(2))").contains("is not a number"));
+}

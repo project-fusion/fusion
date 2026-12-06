@@ -323,6 +323,21 @@ impl Reader<'_> {
                     Time::Seconds(value)
                 })
             }
+            Built::Call(name, arguments) if name == "times" || name == "divide" => {
+                let [inner, by] = arguments.as_slice() else {
+                    return Err(format!("`{built}` does not hold a duration and a number"));
+                };
+                let op = if name == "divide" {
+                    Op::Divide
+                } else {
+                    Op::Multiply
+                };
+                Ok(Time::Scaled(
+                    Box::new(self.built_time(inner)?),
+                    op,
+                    number(by)?,
+                ))
+            }
             other => Err(format!("`{other}` is not a duration")),
         }
     }
