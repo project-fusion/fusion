@@ -121,11 +121,15 @@
   );
   padding: var(--megamenu-padding, var(--helix-space-md));
   /* `display` and `overlay` ride along with `allow-discrete`, or the panel
-     vanishes on the frame it is told to close and there is no exit at all. */
+     vanishes on the frame it is told to close and there is no exit at all.
+
+     **On Dialog's beat**, `normal`, arriving on `decelerate` and leaving on
+     `accelerate`: it took `slow` and closed on the arrival curve, the one
+     panel that left the way the others arrive (round 17). */
   transition:
-    clip-path var(--megamenu-duration, var(--helix-duration-slow)) var(--helix-easing-decelerate),
-    display var(--megamenu-duration, var(--helix-duration-slow)) allow-discrete,
-    overlay var(--megamenu-duration, var(--helix-duration-slow)) allow-discrete;
+    clip-path var(--megamenu-duration, var(--helix-duration-normal)) var(--helix-easing-accelerate),
+    display var(--megamenu-duration, var(--helix-duration-normal)) allow-discrete,
+    overlay var(--megamenu-duration, var(--helix-duration-normal)) allow-discrete;
 }
 
 /* A transition does not run on an element arriving from `display: none` unless
@@ -135,6 +139,10 @@
     0 calc(var(--helix-space-xl) * -1) calc(var(--helix-space-xl) * -1)
       calc(var(--helix-space-xl) * -1)
   );
+  transition:
+    clip-path var(--megamenu-duration, var(--helix-duration-normal)) var(--helix-easing-decelerate),
+    display var(--megamenu-duration, var(--helix-duration-normal)) allow-discrete,
+    overlay var(--megamenu-duration, var(--helix-duration-normal)) allow-discrete;
 }
 
 /* After the rule it opens from, never before: same specificity, so source order
@@ -171,6 +179,10 @@
     0 calc(var(--helix-space-xl) * -1) calc(var(--helix-space-xl) * -1)
       calc(var(--helix-space-xl) * -1)
   );
+  transition:
+    clip-path var(--megamenu-duration, var(--helix-duration-normal)) var(--helix-easing-decelerate),
+    display var(--megamenu-duration, var(--helix-duration-normal)) allow-discrete,
+    overlay var(--megamenu-duration, var(--helix-duration-normal)) allow-discrete;
 }
 
 @starting-style {
@@ -262,13 +274,30 @@
     transition: none;
   }
 
-  /* The clip goes, the discrete pair stay: without them the panel sits in the
-     top layer with nothing drawn. `*` does not cross a shadow boundary. */
+  /* **The clip goes and the panel fades over `fade`**, which the base layer
+     leaves alone, as Dialog and Drawer do; it appeared in one frame. The
+     discrete pair stay: without them the panel sits in the top layer with
+     nothing drawn. `*` does not cross a shadow boundary. */
   [part="surface"] {
     clip-path: none;
+  }
+
+  [part="surface"],
+  [part="surface"]:popover-open {
     transition:
-      display var(--helix-duration-instant) allow-discrete,
-      overlay var(--helix-duration-instant) allow-discrete;
+      opacity var(--helix-duration-fade) var(--helix-easing-standard),
+      display var(--helix-duration-fade) allow-discrete,
+      overlay var(--helix-duration-fade) allow-discrete;
+  }
+
+  [part="surface"]:not(:popover-open) {
+    opacity: 0;
+  }
+
+  @starting-style {
+    [part="surface"]:popover-open {
+      opacity: 0;
+    }
   }
 }
 
@@ -329,10 +358,10 @@
   :host(:is(:state(from-end), :state(from-start), :state(to-end), :state(to-start)))
     [part="surface"] {
     transition:
-      opacity var(--megamenu-duration, var(--helix-duration-slow)) var(--helix-easing-standard),
-      transform var(--megamenu-duration, var(--helix-duration-slow)) var(--helix-easing-decelerate),
-      display var(--megamenu-duration, var(--helix-duration-slow)) allow-discrete,
-      overlay var(--megamenu-duration, var(--helix-duration-slow)) allow-discrete;
+      opacity var(--megamenu-duration, var(--helix-duration-normal)) var(--helix-easing-standard),
+      transform var(--megamenu-duration, var(--helix-duration-normal)) var(--helix-easing-decelerate),
+      display var(--megamenu-duration, var(--helix-duration-normal)) allow-discrete,
+      overlay var(--megamenu-duration, var(--helix-duration-normal)) allow-discrete;
   }
 
   :host(:is(:state(to-end), :state(to-start))) [part="surface"]:not(:popover-open) {

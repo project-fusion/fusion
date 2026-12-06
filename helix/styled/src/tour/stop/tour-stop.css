@@ -55,14 +55,15 @@
   display: none;
 }
 
-/* **A stop settles in and fades out**, as `Popover`'s panel does, on opacity
-   and scale alone: the floating controller places a bubble through
+/* **A stop settles in and fades out**, as `Popover`'s panel does and on its
+   timing, `fast` on `emphasized` (it took `normal` on `decelerate`, round
+   17), on opacity and scale alone: the floating controller places a bubble through
    `translate`, which a transition here would drag from the corner. Leaving, it
    accelerates away and is drawn until it has gone. */
 [part="surface"] {
   transition:
-    opacity var(--helix-duration-normal) var(--helix-easing-decelerate),
-    scale var(--helix-duration-normal) var(--helix-easing-decelerate),
+    opacity var(--helix-duration-fast) var(--helix-easing-standard),
+    scale var(--helix-duration-fast) var(--helix-easing-emphasized),
     display var(--helix-duration-fast) allow-discrete,
     overlay var(--helix-duration-fast) allow-discrete;
 }
@@ -81,6 +82,25 @@
   [part="surface"] {
     opacity: 0;
     scale: 0.96;
+  }
+}
+
+/* **Under reduced motion a stop fades and does not scale**, over `fade`,
+   which the base layer leaves alone; it appeared in one frame (round 17). */
+@media (prefers-reduced-motion: reduce) {
+  [part="surface"],
+  :host [part="surface"][hidden] {
+    scale: none;
+    transition:
+      opacity var(--helix-duration-fade) var(--helix-easing-standard),
+      display var(--helix-duration-fade) allow-discrete,
+      overlay var(--helix-duration-fade) allow-discrete;
+  }
+
+  @starting-style {
+    [part="surface"] {
+      scale: none;
+    }
   }
 }
 
