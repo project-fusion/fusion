@@ -92,15 +92,21 @@ export function configFromEnv(env: Record<string, string | undefined> = processE
  * in the shared cache and most misses cost one range read, the tile itself.
  */
 export function createServer(config: TilesConfig) {
-  const cache = new SharedPromiseCache(400)
   const archives = new Map<string, PMTiles>()
+  // A failed read is forgotten, so a request after an outage or before the
+  // planet lands reads storage again instead of replaying the cached failure.
+  // Each version has its own cache, dropped with it: the shared cache keeps a
+  // rejected header promise, and its invalidate re-reads storage at once.
+  const forget = (version: string): void => {
+    archives.delete(version)
+  }
   const archive = (version: string): PMTiles | undefined => {
     if (!config.versions.includes(version)) {
       return undefined
     }
     let found = archives.get(version)
     if (!found) {
-      found = new PMTiles(config.source(version), cache)
+      found = new PMTiles(config.source(version), new SharedPromiseCache(400))
       archives.set(version, found)
     }
     return found
@@ -141,6 +147,7 @@ export function createServer(config: TilesConfig) {
           },
         })
       } catch (error) {
+        forget(version)
         return text(502, `Storage error: ${(error as Error).message}`)
       }
     },
@@ -160,6 +167,7 @@ export function createServer(config: TilesConfig) {
           headers: { ...CORS, 'cache-control': IMMUTABLE, 'content-type': 'application/json' },
         })
       } catch (error) {
+        forget(version)
         return text(502, `Storage error: ${(error as Error).message}`)
       }
     },
