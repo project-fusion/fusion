@@ -36,10 +36,10 @@
   "bugs": "https://github.com/project-fusion/fusion/issues",
   "dependencies": {
     "@fusion.dev/helix-core": "workspace:*",
-    "@moonshine-ai/moonshine-wasm": "0.1.5"
+    "@moonshine-ai/moonshine-wasm": "0.1.6"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.4"
+    "@types/bun": "^1.4.5"
   },
   "homepage": "https://fusion.dev",
   "keywords": [
