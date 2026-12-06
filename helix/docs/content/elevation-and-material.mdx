@@ -81,6 +81,11 @@ These tokens describe translucency:
 | `--helix-material-translucent-strong` | `color-mix(in oklab, light-dark(oklch(1 0 0), oklch(0.182 var(--helix-seed-neutral-chroma, 0) var(--helix-seed-neutral-hue, 258))) min(100%, 88% * var(--helix-material-opacity)), transparent)` | The stronger translucent background, for a surface that shows less of what is behind it. |
 | `--helix-material-panel` | `light-dark(color-mix(in oklab, oklch(1 0 0) min(100%, 72% * var(--helix-material-opacity)), transparent), var(--helix-material-translucent))` | The glass of every panel, from a Menu, Popover, or Tooltip to a Dialog or Drawer over its scrim. |
 | `--helix-material-border` | `light-dark(color-mix(in oklab, oklch(0.15 var(--helix-seed-neutral-chroma, 0) var(--helix-seed-neutral-hue, 258)) 14%, transparent), color-mix(in oklab, oklch(1 0 0) 12%, transparent))` | The border a translucent surface needs to keep a visible edge. |
+| `--helix-material-highlight` | `inset 0 0 0 0 transparent` | The light along the edge of a glass surface. Draws nothing unless the page asks for liquid glass. |
+| `--helix-material-rim` | `none` | The backdrop filter of the rim of a glass panel, where its ground fades out. None unless the page asks for liquid glass. |
+| `--helix-material-rim-color` | `transparent` | The wash over the rim of a glass panel. |
+| `--helix-material-rim-width` | `0px` | How far in from the edge of a glass panel its ground fades in over its rim. 0 unless the page asks for liquid glass. |
+| `--helix-material-press-scale` | `1` | How far a glass control grows while it is pressed. 1 is no change. |
 
 [//]: # (/tokens)
 
