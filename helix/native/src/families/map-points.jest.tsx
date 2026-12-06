@@ -216,7 +216,7 @@ describe("the still picture's streets, water and land", () => {
     const answer = answerOf
     const fetched: MapTileFetch = async (url) => {
       asked.push(url)
-      return url.endsWith('/planet')
+      return url.endsWith('/backup_planet')
         ? answer({ maxzoom: 14, tiles: ['https://tiles.test/{z}/{x}/{y}.pbf'] })
         : answer(WATER_TILE)
     }
@@ -226,7 +226,7 @@ describe("the still picture's streets, water and land", () => {
     await act(async () => {
       await new Promise((done) => setTimeout(done, 20))
     })
-    expect(asked[0]).toBe('https://tiles.openfreemap.org/planet')
+    expect(asked[0]).toBe('https://tiles.openfreemap.org/backup_planet')
     expect(
       asked.slice(1).every((url) => /^https:\/\/tiles\.test\/12\/\d+\/\d+\.pbf$/.test(url)),
     ).toBe(true)
