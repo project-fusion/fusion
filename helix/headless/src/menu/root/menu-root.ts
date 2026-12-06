@@ -248,9 +248,9 @@ const isSection = (element: Element): element is HelixHeadlessMenuSection =>
  * @cssproperty --menu-release-duration - The longest a released sheet takes to go, or to go back to rest. Unset, it lands at once.
  * @cssproperty --menu-release-easing - The curve a released sheet goes back to rest along, with the speed it was let go carried in.
  *
- * @cssstate dragging - From the moment a finger starts dragging a sheet until its release has come to rest.
  * @cssstate aligned-end - While the open panel is aligned to the end of the side it sits on.
  * @cssstate aligned-start - While the open panel is aligned to the start of the side it sits on.
+ * @cssstate dragging - From the moment a finger starts dragging a sheet until its release has come to rest.
  * @cssstate drilled - A submenu's page is showing, so content that is not a row can hide with the top page.
  * @cssstate entering - From the moment the panel shows until its entrance has finished.
  * @cssstate exiting - From the moment the panel hides until its exit has finished.
