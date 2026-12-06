@@ -1,0 +1,166 @@
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
+import { AwsClient } from 'aws4fetch'
+import { PMTiles, type RangeResponse, SharedPromiseCache, type Source } from 'pmtiles'
+
+const gzipAsync = promisify(gzip)
+
+/** A year: every tile URL names its planet version, so a tile never changes. */
+export const IMMUTABLE = 'public, max-age=31536000, immutable'
+
+/** What the map must show beside OpenFreeMap's tiles, whatever the archive says. */
+export const ATTRIBUTION =
+  '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'
+
+const CORS = { 'access-control-allow-origin': '*' }
+
+export interface TilesConfig {
+  /** The public origin tiles are served from, such as `https://tiles.fusion.dev`. */
+  base: string
+  /** Opens the archive of one planet version. */
+  source: (version: string) => Source
+  /** The planet versions this server will read, such as `2026-11-22`. */
+  versions: readonly string[]
+}
+
+/** Reads a planet PMTiles from Supabase Storage's S3 endpoint, one signed range at a time. */
+export class S3Source implements Source {
+  constructor(
+    private readonly client: AwsClient,
+    private readonly url: string,
+  ) {}
+
+  getKey(): string {
+    return this.url
+  }
+
+  async getBytes(offset: number, length: number, signal?: AbortSignal): Promise<RangeResponse> {
+    const response = await this.client.fetch(this.url, {
+      headers: { range: `bytes=${offset}-${offset + length - 1}` },
+      ...(signal ? { signal } : {}),
+    })
+    if (response.status !== 206 && response.status !== 200) {
+      throw new Error(`Storage answered ${response.status} for ${offset}+${length}`)
+    }
+    const etag = response.headers.get('etag')
+    return etag
+      ? { data: await response.arrayBuffer(), etag }
+      : { data: await response.arrayBuffer() }
+  }
+}
+
+/**
+ * The configuration from the environment. The S3 key pair is a Supabase
+ * Storage S3 access key; the planet lives at `basemap/planet-<version>.pmtiles`.
+ */
+export function configFromEnv(env: Record<string, string | undefined> = process.env): TilesConfig {
+  const need = (name: string): string => {
+    const value = env[name]
+    if (!value) {
+      throw new Error(`${name} is not set`)
+    }
+    return value
+  }
+  const client = new AwsClient({
+    accessKeyId: need('TILES_S3_ACCESS_KEY_ID'),
+    region: env.TILES_S3_REGION ?? 'us-west-2',
+    secretAccessKey: need('TILES_S3_SECRET_ACCESS_KEY'),
+    service: 's3',
+  })
+  const endpoint = need('TILES_S3_ENDPOINT').replace(/\/$/, '')
+  const bucket = env.TILES_BUCKET ?? 'tiles'
+  return {
+    base: (env.TILES_BASE_URL ?? 'https://tiles.fusion.dev').replace(/\/$/, ''),
+    source: (version) =>
+      new S3Source(client, `${endpoint}/${bucket}/basemap/planet-${version}.pmtiles`),
+    versions: need('TILES_VERSIONS')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean),
+  }
+}
+
+/**
+ * One archive per version for the life of the instance: Fluid compute reuses
+ * an instance across requests, so the header and directories it has read stay
+ * in the shared cache and most misses cost one range read, the tile itself.
+ */
+export function createServer(config: TilesConfig) {
+  const cache = new SharedPromiseCache(400)
+  const archives = new Map<string, PMTiles>()
+  const archive = (version: string): PMTiles | undefined => {
+    if (!config.versions.includes(version)) {
+      return undefined
+    }
+    let found = archives.get(version)
+    if (!found) {
+      found = new PMTiles(config.source(version), cache)
+      archives.set(version, found)
+    }
+    return found
+  }
+
+  return {
+    async tile(version: string, z: number, x: number, y: number): Promise<Response> {
+      const pm = archive(version)
+      if (!pm) {
+        return text(404, 'Unknown planet version')
+      }
+      if (
+        ![z, x, y].every(Number.isInteger) ||
+        z < 0 ||
+        z > 22 ||
+        x < 0 ||
+        y < 0 ||
+        x >= 2 ** z ||
+        y >= 2 ** z
+      ) {
+        return text(400, 'Bad tile coordinates')
+      }
+      try {
+        const found = await pm.getZxy(z, x, y)
+        if (!found) {
+          return new Response(null, {
+            headers: { ...CORS, 'cache-control': IMMUTABLE },
+            status: 204,
+          })
+        }
+        const body = await gzipAsync(new Uint8Array(found.data))
+        return new Response(new Uint8Array(body), {
+          headers: {
+            ...CORS,
+            'cache-control': IMMUTABLE,
+            'content-encoding': 'gzip',
+            'content-type': 'application/vnd.mapbox-vector-tile',
+          },
+        })
+      } catch (error) {
+        return text(502, `Storage error: ${(error as Error).message}`)
+      }
+    },
+
+    async tileJson(version: string): Promise<Response> {
+      const pm = archive(version)
+      if (!pm) {
+        return text(404, 'Unknown planet version')
+      }
+      try {
+        const json = (await pm.getTileJson(`${config.base}/basemap/${version}`)) as Record<
+          string,
+          unknown
+        >
+        json.attribution = ATTRIBUTION
+        return new Response(JSON.stringify(json), {
+          headers: { ...CORS, 'cache-control': IMMUTABLE, 'content-type': 'application/json' },
+        })
+      } catch (error) {
+        return text(502, `Storage error: ${(error as Error).message}`)
+      }
+    },
+  }
+}
+
+function text(status: number, body: string): Response {
+  // Errors are never cached, so a storage hiccup does not stick at the edge.
+  return new Response(body, { headers: { ...CORS, 'cache-control': 'no-store' }, status })
+}

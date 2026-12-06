@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "regions": ["pdx1"],
+  "rewrites": [
+    { "destination": "/api/tilejson?version=:version", "source": "/basemap/:version.json" },
+    {
+      "destination": "/api/tile?version=:version&z=:z&x=:x&y=:y",
+      "source": "/basemap/:version/:z/:x/:y.mvt"
+    }
+  ]
+}

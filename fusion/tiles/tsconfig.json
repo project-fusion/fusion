@@ -1,0 +1,6 @@
+{
+  // The functions live in `api/`, where Vercel looks for them, beside `src/`.
+  "compilerOptions": { "rootDir": "${configDir}" },
+  "extends": "../../tsconfig.package.json",
+  "include": ["api/**/*", "src/**/*"]
+}
