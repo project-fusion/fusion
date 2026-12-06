@@ -4,8 +4,8 @@
  * of that side it is aligned to, the states that say both, the lengths its
  * rules read, and where its arrow stands on the edge that faces its anchor.
  *
- * Pure, so `FloatingController`, `PresentationController`, the families that
- * set the placed states, and the native runtime's layer read one answer.
+ * Pure, so `FloatingController`, the families that set the placed states,
+ * and the native runtime's layer read one answer.
  */
 
 /** A side of the anchor a panel lands on. */
@@ -14,22 +14,21 @@ export type LayerSide = 'bottom' | 'left' | 'right' | 'top'
 /**
  * How an anchored panel is drawn: `popover`, placed against its anchor;
  * `sheet`, along the window's bottom edge; `auto`, a sheet in a window
- * narrower than 30rem and a popover in any other.
+ * narrower than 640 pixels with a coarse pointer, such as a phone's, and a
+ * popover in any other.
  */
 export type Presentation = 'auto' | 'popover' | 'sheet'
 
 /**
- * The window width below which an `auto` panel is a sheet, Dialog's own
- * breakpoint: above every phone in portrait, and below any tablet.
+ * The window width in pixels, points on a phone, below which an `auto` panel
+ * is a sheet where the pointer is coarse, as core's `SheetController` decides
+ * it on the web: Megamenu's `band-below`.
  */
-export const SHEET_BELOW = '30rem'
-
-/** The media query that holds in a window where an `auto` panel is a sheet. */
-export const SHEET_QUERY = `(width < ${SHEET_BELOW})`
+export const SHEET_BELOW = 640
 
 /**
  * How a panel that asks for `asked` is drawn in a window that is `narrow`,
- * narrower than {@link SHEET_BELOW}. Anything but `popover` or `sheet` is
+ * narrower than {@link SHEET_BELOW} with a coarse pointer. Anything but `popover` or `sheet` is
  * `auto`.
  */
 export const presentedAs = (asked: unknown, narrow: boolean): 'popover' | 'sheet' =>

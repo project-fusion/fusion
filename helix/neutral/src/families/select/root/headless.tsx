@@ -35,8 +35,9 @@ import {
  * End open the list, a typed letter chooses, or under `multiple` opens on the match,
  * and the inline arrows step the choice, the other way round on a right-to-left page.
  *
- * **In a window narrower than 30rem the panel is a sheet**, and in a wider one a
- * popover. `presentation` forces either.
+ * **Under `presentation="sheet"` the panel is a sheet**, and under `auto` where
+ * the window is narrower than 640 pixels and the pointer is coarse, as a phone's
+ * is. The web needs the `sheet` entry for either.
  *
  * **The web's**: `autocomplete`'s hidden select, `name`, `focusable`, a toolbar's
  * coordination on the web, and `value-content`, a function that returns a template.
@@ -71,7 +72,7 @@ export default headless('select', {
     open: boolean(),
     placeholder: 'Choose',
     position: oneOf(['floating', 'item-aligned'], 'floating'),
-    presentation: oneOf(['auto', 'popover', 'sheet'], 'auto'),
+    presentation: oneOf(['auto', 'popover', 'sheet'], 'popover'),
     readonly: false,
     required: false,
     value: string(),
@@ -92,6 +93,7 @@ export default headless('select', {
   states: [
     'alignedEnd',
     'alignedStart',
+    'dragging',
     'error',
     'invalid',
     'open',
@@ -182,6 +184,16 @@ export default headless('select', {
           </Slot>
         </Pressable>
       </Wrap>
+      {/* The web sheet's backdrop and grip, which the `sheet` entry draws. A
+          phone's sheet is the layer's. */}
+      <View
+        part="backdrop"
+        platform="web"
+      />
+      <View
+        part="grip"
+        platform="web"
+      />
       <Layer
         anchor="anchor"
         anchorPress="toggle"

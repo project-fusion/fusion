@@ -1,7 +1,7 @@
 /*
- * An anchored layer that may be a sheet, and one with an arrow: a sheet in a
- * window narrower than 30rem at the reader's text size and a popover in a
- * wider one, either forced by `presentation`, padded by the safe area as a
+ * An anchored layer that may be a sheet, and one with an arrow: under `auto`
+ * a sheet in a window narrower than 640 points and a popover in a wider one,
+ * either forced by `presentation`, padded by the safe area as a
  * sheet, and as a popover aligned to the end its placement names, its arrow
  * on the edge facing its anchor. Floating UI's hook stands in for the one
  * that measures views on a device, as in `layer-place.jest.tsx`.
@@ -17,6 +17,7 @@ import type { Family } from '../style/form'
 import { ThemeProvider } from '../theme/theme'
 import { behaviorFor } from './compose'
 import { fromOrigin } from './layer-place'
+import { useSheet } from './layer-read'
 
 /** What the stand-in hook was last asked, and what it answers. */
 const mockFloating = {
@@ -181,12 +182,8 @@ const menuForm: Family = {
 
 const Menu = element(menuForm, behaviorFor(menuForm))
 
-/** The window's width as Jest's React Native gives it. */
+/** The window's width as Jest's React Native gives it, which is wider than 640 points. */
 const width = Dimensions.get('window').width
-
-/** A rem at which the window is narrower than 30rem, and one at which it is wider. */
-const NARROW = Math.ceil(width / 30) + 1
-const WIDE = Math.floor(width / 30) - 1
 
 beforeEach(() => {
   setEnvironment(fakeEnvironment({ insets: { bottom: 34, left: 0, right: 0, top: 59 } }))
@@ -194,10 +191,10 @@ beforeEach(() => {
   mockFloating.placed = 0
 })
 
-/** Draws the menu open at `rem`, asking for `presentation`, telling `closing` as it is asked to close. */
-const draw = async (rem: number, presentation?: 'popover' | 'sheet', closing?: () => void) => {
+/** Draws the menu open, asking for `presentation`, telling `closing` as it is asked to close. */
+const draw = async (presentation?: 'popover' | 'sheet', closing?: () => void) => {
   const drawn = await render(
-    <ThemeProvider rem={rem} tokens={{}}>
+    <ThemeProvider tokens={{}}>
       <LayerHostView>
         <Menu
           onBeforeClose={closing}
@@ -225,8 +222,17 @@ const flatStyle = (drawn: Awaited<ReturnType<typeof render>>, role: string) => {
 }
 
 describe('an anchored layer that names a presentation', () => {
-  test('is a sheet along the bottom edge in a narrow window, padded by the safe area', async () => {
-    const drawn = await draw(NARROW)
+  test('decides `auto` by the window: a sheet below 640 points, and none where it asks for none', () => {
+    expect(width).toBeGreaterThanOrEqual(640)
+    expect(useSheet('auto', 639)).toBe(true)
+    expect(useSheet('auto', 640)).toBe(false)
+    expect(useSheet('sheet', 1024)).toBe(true)
+    expect(useSheet('popover', 320)).toBe(false)
+    expect(useSheet(undefined, 320)).toBe(false)
+  })
+
+  test('is a sheet along the bottom edge, padded by the safe area', async () => {
+    const drawn = await draw('sheet')
     expect(screen.getByText('Rename')).toBeTruthy()
     const frame = drawn.container.queryAll((one) => {
       const style = one.props.style as { justifyContent?: string } | undefined
@@ -239,8 +245,8 @@ describe('an anchored layer that names a presentation', () => {
     expect(menu.opacity).toBeUndefined()
   })
 
-  test('is a popover in a wide window, aligned to the end its placement names', async () => {
-    const drawn = await draw(WIDE)
+  test('is a popover under `auto` in a wide window, aligned to the end its placement names', async () => {
+    const drawn = await draw()
     const menu = flatStyle(drawn, 'menu')
     expect(menu.opacity).toBe(0.5)
     expect(menu.paddingBottom).toBeUndefined()
@@ -248,7 +254,7 @@ describe('an anchored layer that names a presentation', () => {
 
   test('as a sheet, takes a press beside it on its scrim, which dismisses it', async () => {
     const closing = jest.fn()
-    const drawn = await draw(NARROW, undefined, closing)
+    const drawn = await draw('sheet', closing)
     const scrim = drawn.container.queryAll(
       (one) => one.props.importantForAccessibility === 'no' && one.props.accessible === false,
     )[0]
@@ -259,15 +265,14 @@ describe('an anchored layer that names a presentation', () => {
     expect(closing).toHaveBeenCalledTimes(1)
   })
 
-  test('is the one `presentation` names at any width', async () => {
-    expect(flatStyle(await draw(NARROW, 'popover'), 'menu').opacity).toBe(0.5)
-    expect(flatStyle(await draw(WIDE, 'sheet'), 'menu').paddingBottom).toBe(50)
+  test('is the one `presentation` names', async () => {
+    expect(flatStyle(await draw('popover'), 'menu').opacity).toBe(0.5)
   })
 })
 
 describe('a layer’s arrow', () => {
   test('stands on the edge facing the anchor, where Floating UI puts it, and adds its reach to the offset', async () => {
-    const drawn = await draw(WIDE)
+    const drawn = await draw()
     const arrow = drawn.container.queryAll(
       (one) => one.props.collapsable === false && typeof one.props.onLayout === 'function',
     )[0]

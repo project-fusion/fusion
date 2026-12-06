@@ -32,9 +32,10 @@ import root from './headless.js'
  *
  * **It grows out of the side it opened on**, from a little smaller and a
  * little toward its trigger, once it is placed, and arrives at once under
- * reduced motion. **As a sheet it stands on the window's bottom edge**, as
- * wide as the window, square where it meets the edge, its last row clear of
- * the home indicator, over a scrim, and it rises from under the edge. The
+ * reduced motion. **As a sheet it stands on the window's bottom edge**,
+ * square where it meets the edge, its last row clear of the home indicator,
+ * over a scrim, and it rises from under the edge: the `sheet` entry's on the
+ * web, with a grip a finger drags it down by, and the layer's on a phone. The
  * header over a page below the top holds the way back
  * and the page's name. The words shown in place of rows are quiet and
  * centered, and rows that are already there dim while new ones load. Print
@@ -52,7 +53,7 @@ export default styles(
       borderWidth: null,
       maxBlockSize: null,
       minInlineSize: null,
-      scrim: null,
+      scrimColor: null,
       shadow: null,
     },
     own: {
@@ -102,14 +103,13 @@ export default styles(
           inset: web('auto'),
           margin: token('space-none'),
         }),
-        /* A sheet stands on the window's bottom edge, square where it meets it. */
+        /* A phone's sheet stands on the window's bottom edge, square where it
+           meets it. The web's is the `sheet` entry's. */
         rule(
-          { sheet: true },
+          { platform: 'native', sheet: true },
           {
             borderEndEndRadius: token('radii-none'),
             borderEndStartRadius: token('radii-none'),
-            insetBlockEnd: web(0),
-            insetInline: web(0),
           },
         ),
       ]),
@@ -142,8 +142,8 @@ export default styles(
           },
         ),
         rule({ placedBottom: true }, { transformOrigin: [measured('floating-arrow-x', '50%'), 0] }),
-        /* A sheet rises from under the edge. */
-        rule({ sheet: true }, { own: { menuFrom: 1, menuTravel: '100%' } }),
+        /* A phone's sheet rises from under the edge. */
+        rule({ platform: 'native', sheet: true }, { own: { menuFrom: 1, menuTravel: '100%' } }),
         rule({ part: { 'data-placed': true } }, { opacity: 1, scale: 1, transform: 'none' }),
         rule(
           { reducedMotion: true },
@@ -176,14 +176,12 @@ export default styles(
           paddingBlock: token('space-xs'),
           paddingInline: token('space-none'),
         }),
-        /* A sheet is as wide as the window, never taller than most of it, and
-           its last row is clear of the home indicator. */
+        /* A phone's sheet is never taller than most of the window, and its
+           last row is clear of the home indicator. */
         rule(
-          { sheet: true },
+          { platform: 'native', sheet: true },
           {
-            inlineSize: web('auto'),
             maxBlockSize: hook.maxBlockSize(difference('100dvh', token('space-3xl'))),
-            maxInlineSize: web('none'),
             paddingBlockEnd: sum(token('space-xs'), safeArea('bottom')),
           },
         ),
@@ -219,7 +217,7 @@ export default styles(
         ),
         rule({ placedRight: true }, { transformOrigin: [0, measured('floating-arrow-y', '50%')] }),
       ]),
-      /* The scrim behind a sheet, which fades in as it rises. */
+      /* The scrim behind a phone's sheet, which fades in as it rises. */
       on({ backdrop: 'surface' }, [
         rule({
           opacity: 0,
@@ -229,9 +227,11 @@ export default styles(
             ['overlay', fast, 'allow-discrete'],
           ),
         }),
-        rule({ sheet: true }, { backgroundColor: hook.scrim(token('color-overlay')) }),
-        rule({ open: true, sheet: true }, { opacity: 1 }),
-        rule({ startingStyle: true, open: true, sheet: true }, { opacity: 0 }),
+        rule(
+          { platform: 'native', sheet: true },
+          { backgroundColor: hook.scrimColor(token('color-overlay')) },
+        ),
+        rule({ open: true, platform: 'native', sheet: true }, { opacity: 1 }),
         rule({ reducedMotion: true }, { transition: 'none' }),
         rule(
           { platform: 'web', supports: 'not (overlay: auto)' },

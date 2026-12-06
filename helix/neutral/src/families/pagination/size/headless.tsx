@@ -47,7 +47,9 @@ export default headless('pagination-size', {
     <Wrap
       draws="select"
       exports={{
+        backdrop: true,
         feedback: true,
+        grip: true,
         hint: true,
         indicator: true,
         label: true,

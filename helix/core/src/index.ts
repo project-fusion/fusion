@@ -162,10 +162,6 @@ export {
   type PopoverOptions,
 } from './controllers/popover-controller/popover-controller.js'
 export {
-  PresentationController,
-  type PresentationOptions,
-} from './controllers/presentation-controller/presentation-controller.js'
-export {
   type MotionItem,
   type MotionShares,
   ReadingsMotionController,

@@ -1,6 +1,6 @@
 import { presentAsSheet } from '@fusion.dev/helix-core'
 import type { CSSResult } from 'lit'
-import { startsSwipe } from '../../drawer/swipe-start.js'
+import { listAt, startsSwipe } from '../../drawer/swipe-start.js'
 import type { HelixHeadlessMenu } from '../root/menu-root.js'
 
 /** The menu's surface, which the menu keeps to itself. */
@@ -36,7 +36,9 @@ export const sheetMenu = (
       moved: (backdrop, progress) => backdrop.style.setProperty('--menu-drag-progress', progress),
       open: () => menu.open,
       presentation: () => menu.presentation,
-      start: (target, event) => startsSwipe(target, event.pointerType, 'y', surfaceOf(menu)),
+      start: (target, event) =>
+        startsSwipe(target, event.pointerType) &&
+        listAt(event.composedPath(), 'y', surfaceOf(menu)) === undefined,
       surface: () => surfaceOf(menu),
       timing: () => {
         const style = getComputedStyle(menu)

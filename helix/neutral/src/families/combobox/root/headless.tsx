@@ -75,6 +75,7 @@ export default headless('combobox', {
     open: boolean(),
     openOn: oneOf(['focus', 'input', 'manual'], 'input'),
     placeholder: '',
+    presentation: web(oneOf(['auto', 'popover', 'sheet'], 'popover')),
     readonly: false,
     removeLabel: 'Remove {name}',
     required: false,
@@ -101,6 +102,7 @@ export default headless('combobox', {
   states: [
     'alignedStart',
     'blank',
+    'dragging',
     'error',
     'invalid',
     'loading',
@@ -109,6 +111,7 @@ export default headless('combobox', {
     'placedBottom',
     'placedTop',
     'settled',
+    'sheet',
   ],
   combobox: {
     allowsCustomValue: 'allowsCustomValue',
@@ -252,6 +255,15 @@ export default headless('combobox', {
           />
         </Slot>
       </View>
+      {/* The web sheet's backdrop and grip, which the `sheet` entry draws. */}
+      <View
+        part="backdrop"
+        platform="web"
+      />
+      <View
+        part="grip"
+        platform="web"
+      />
       <Layer
         anchor="field"
         anchorPress="none"

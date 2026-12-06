@@ -8,13 +8,13 @@ import {
   placedStates,
   presentedAs,
   reachOf,
-  SHEET_QUERY,
+  SHEET_BELOW,
   sideOf,
 } from './layers.js'
 
 describe('a panel that may be a sheet', () => {
   test('is a sheet in a narrow window under auto, and what it asks for otherwise', () => {
-    expect(SHEET_QUERY).toBe('(width < 30rem)')
+    expect(SHEET_BELOW).toBe(640)
     expect(presentedAs('auto', true)).toBe('sheet')
     expect(presentedAs('auto', false)).toBe('popover')
     expect(presentedAs(undefined, true)).toBe('sheet')
