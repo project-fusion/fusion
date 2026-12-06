@@ -77,8 +77,12 @@
   }
 }
 
-/* The mask clips what is drawn outside the box, so the ring goes inside it. */
+/* The mask clips what is drawn outside the box, so the ring goes inside it.
+   **And the fade steps aside while the ring shows**: the mask took the ring
+   out at every edge it faded, leaving a piece at the start edge (round 17).
+   The list draws no focus of its own that a ring around it could follow. */
 [part="list"]::part(items):focus-visible {
+  mask-image: none;
   outline-offset: calc(var(--helix-size-focus-offset) * -1);
 }
 

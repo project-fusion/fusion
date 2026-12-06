@@ -206,6 +206,12 @@ slot:not([name])::slotted(helix-icon) {
   padding: var(--helix-space-2xs);
 }
 
+/* **The hover wash fades in and out**, over `feedback` on its curve, as Menu
+   Item and Button do; it snapped (round 17). */
+[part="dismiss"] {
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
 /* Not on a disabled tag, whose cross takes no press and so shows none.
 
    **The library's two steps, hover and then press, mixed from the label's

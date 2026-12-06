@@ -177,6 +177,12 @@ slot[name="indicator"]::slotted(*) {
   );
 }
 
+/* **The hover wash fades in and out**, over `feedback` on its curve, as Menu
+   Item and Button do; it snapped (round 17). */
+[part~="item"] {
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
 /* **One highlight in a list.** A listbox moves its highlight to the option
    under the pointer, so there the hover draws nothing of its own and the
    active wash is the only one: an open Select lit the chosen row and the

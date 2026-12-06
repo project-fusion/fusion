@@ -204,6 +204,15 @@
   padding-inline: var(--helix-space-none);
 }
 
+/* **The hover wash fades in and out**, over `feedback` on its curve, as Menu
+   Item and Button do; it snapped (round 17). */
+a[part="link"],
+[part="expand"] {
+  transition:
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
 /* The same hover the slotted path has, because `::slotted(a:hover)` cannot reach
    this one. */
 a[part="link"]:hover {

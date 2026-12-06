@@ -452,6 +452,12 @@
   cursor: pointer;
 }
 
+/* **The hover wash fades in and out**, over `feedback` on its curve, as Menu
+   Item and Button do; it snapped (round 17). */
+[part~="row"] > * {
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
 /* **Every row lights under the pointer**, which keeps a reader's place across
    a wide row, as a data grid's rows do. Only a row with `row-link` did, so a
    grid that selects and edits drew nothing under the pointer at all. At 4%,
@@ -694,6 +700,12 @@ slot[name="error"]::slotted(*) {
   font-size: var(--data-table-text, var(--helix-text-control));
   padding-block: var(--data-table-more-padding-block, var(--helix-space-2xs));
   padding-inline: var(--data-table-more-padding-inline, var(--helix-space-sm));
+}
+
+/* **The hover wash fades in and out**, over `feedback` on its curve, as Menu
+   Item and Button do; it snapped (round 17). */
+[part="more-button"] {
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 [part="more-button"]:hover {
