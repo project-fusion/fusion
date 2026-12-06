@@ -3,6 +3,7 @@ export function Example() {
     <helix-text as="p">
       The release notes were written by{' '}
       <a
+        data-link
         href="#ada"
         id="ada"
       >
@@ -21,7 +22,12 @@ export function Example() {
             <helix-text scale="body-strong">Ada Lovelace</helix-text>
           </helix-flex>
           <helix-text>Writes the analysis notes and the release notes for the engine.</helix-text>
-          <a href="#ada-notes">Read her notes</a>
+          <a
+            data-link
+            href="#ada-notes"
+          >
+            Read her notes
+          </a>
         </helix-flex>
       </helix-hover-card>{' '}
       and reviewed by the whole team.

@@ -2,6 +2,7 @@ import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessDrawer } from '@fusion.dev/helix-headless/drawer'
 import type { CSSResultGroup } from 'lit'
 import { property } from 'lit/decorators.js'
+import { styles as panelStepStyles } from '../../shared/panel/panel-steps.css.js'
 import { styles } from './drawer-root.css.js'
 
 /**
@@ -78,7 +79,7 @@ export class HelixDrawer extends HelixHeadlessDrawer {
   @property({ reflect: true })
   material?: 'frosted' | 'glass'
 
-  static override styles: CSSResultGroup = styles
+  static override styles: CSSResultGroup = [panelStepStyles, styles]
 }
 
 declare global {
