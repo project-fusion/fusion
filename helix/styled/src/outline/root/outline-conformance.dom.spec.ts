@@ -17,7 +17,10 @@ if (hasLayout()) {
     beforeAll(async () => {
       registerDom()
       await import('../index.js')
+      await import('../../flex/index.js')
+      await import('../../list/index.js')
       await import('../../scroll-area/index.js')
+      await import('../../text/index.js')
     })
 
     for (const scenario of SCENARIOS.outline) {
