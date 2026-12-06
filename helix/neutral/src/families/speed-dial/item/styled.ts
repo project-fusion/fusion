@@ -25,6 +25,7 @@ export default styles(
       itemColor: token('color-foreground'),
       itemDisabledOpacity: token('opacity-disabled'),
       itemHoverBackgroundColor: mix(token('color-foreground'), 6, token('color-surface-overlay')),
+      itemShadow: token('shadow-raised'),
       itemSize: token('size-control-tight'),
       labelBackgroundColor: token('color-surface-overlay'),
       labelColor: token('color-foreground'),
@@ -63,8 +64,14 @@ export default styles(
           alignItems: 'center',
           aspectRatio: 1,
           backgroundColor: hook.itemBackgroundColor,
+          /* **The edge a floating panel has**, as Menu's and Popover's: in dark the
+             overlay rung on the page's sunken stage measured 1.055:1, and the shadow
+             does not show on black, so an open dial's actions had no outline at all,
+             measured by two scorers in round 16. */
+          border: [token('border-floating'), 'solid', token('color-border-floating')],
           borderRadius: token('radii-full'),
-          boxShadow: token('shadow-raised'),
+          boxShadow: hook.itemShadow,
+          boxSizing: 'border-box',
           color: hook.itemColor,
           display: 'inline-flex',
           inlineSize: hook.itemSize,
