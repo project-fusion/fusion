@@ -15,7 +15,7 @@ export const ATTRIBUTION =
 const CORS = { 'access-control-allow-origin': '*' }
 
 export interface TilesConfig {
-  /** The public origin tiles are served from, such as `https://tiles.fusion.dev`. */
+  /** The public origin tiles are served from, without a trailing slash. */
   base: string
   /** Opens the archive of one planet version. */
   source: (version: string) => Source
@@ -70,7 +70,7 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
   const endpoint = need('TILES_S3_ENDPOINT').replace(/\/$/, '')
   const bucket = env.TILES_BUCKET ?? 'tiles'
   return {
-    base: (env.TILES_BASE_URL ?? 'https://tiles.fusion.dev').replace(/\/$/, ''),
+    base: need('TILES_BASE_URL').replace(/\/$/, ''),
     source: (version) =>
       new S3Source(client, `${endpoint}/${bucket}/basemap/planet-${version}.pmtiles`),
     versions: need('TILES_VERSIONS')
