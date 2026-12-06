@@ -86,12 +86,18 @@
   }
 }
 
+/* **Under reduced motion the viewer and its room still fade**, over `fade`,
+   which the base layer leaves alone, as `Dialog` does; they appeared in one
+   frame (round 17). */
 @media (prefers-reduced-motion: reduce) {
   [part="dialog"],
   [part="dialog"]::backdrop,
   [part="dialog"][open],
   [part="dialog"][open]::backdrop {
-    transition: none;
+    transition:
+      opacity var(--helix-duration-fade) var(--helix-easing-standard),
+      display var(--helix-duration-fade) allow-discrete,
+      overlay var(--helix-duration-fade) allow-discrete;
   }
 }
 
