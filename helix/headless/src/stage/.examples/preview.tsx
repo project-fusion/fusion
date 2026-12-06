@@ -43,7 +43,7 @@ export function Example() {
         label="Status"
         slot="bottom-start"
       >
-        <span className="status">Updated 2 minutes ago</span>
+        <span className="status">Updated at 9:41</span>
       </helix-headless-stage-panel>
 
       <helix-headless-stage-panel
