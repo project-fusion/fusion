@@ -118,7 +118,11 @@ describe('motionOf', () => {
     expect(Math.max(...samples)).toBe(1)
     expect(Math.min(...samples)).toBe(0)
 
-    // A page with a slow duration and no journey token gets twice its own.
+    /* A page with a slow duration and no journey token gets twice its own.
+       `initial` takes away the journey token a browser page inherits from
+       the Helix stylesheet it loads, whose value was worked out at the root
+       and so does not follow a slow duration set here. */
+    bare.style.setProperty('--helix-duration-journey', 'initial')
     bare.style.setProperty('--helix-duration-slow', '480ms')
     expect(motionOf(bare, 'journey')?.duration).toBe(960)
 
