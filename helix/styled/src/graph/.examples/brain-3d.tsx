@@ -1,5 +1,6 @@
 import type { HelixGraph } from '@fusion.dev/helix'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import './brain-3d.css'
 
 const regions = [
   { name: 'Memory', note: 'Recollection' },
@@ -47,18 +48,22 @@ for (const { name, note } of regions) {
 
 export function Example() {
   const mind = useRef<HelixGraph>(null)
+  const [paused, setPaused] = useState(false)
 
-  /* Thoughts passing along the links, fifteen a second. */
+  /* Thoughts passing along the links, fifteen a second, until paused. */
   useEffect(() => {
+    if (paused) {
+      return
+    }
     const thinking = setInterval(() => {
       const link = pick(links)
       mind.current?.signal(link.source, link.target)
     }, 66)
     return () => clearInterval(thinking)
-  }, [])
+  }, [paused])
 
   return (
-    <>
+    <helix-stage data-glass="liquid">
       {/* Preview frame: data-preview-graph="three" has the frame connect three.js, and data-preview-graph-model names the model the notes are drawn on, and data-preview-graph-regions sends each region of the mind to a lobe of the brain; on your page, in a module script, connectGraph(frame, threeDriver(box), { stencil: { ...(await shapeFromModel(url)), place: 'surface', regions: { Vision: 'occipital' } } }) does. */}
       <helix-graph
         data-preview-graph="three"
@@ -66,12 +71,48 @@ export function Example() {
         data-preview-graph-place="surface"
         data-preview-graph-regions="Planning: frontal, Movement: frontal, Language: frontal, Feeling: parietal, Hearing: temporal, Memory: temporal, Vision: occipital, Balance: cerebellum"
         label="A mind"
+        legend
         links={links}
+        no-panel
         nodes={nodes}
         ref={mind}
       >
         <div data-preview-graph-canvas></div>
       </helix-graph>
-    </>
+
+      <helix-stage-panel
+        label="About the mind"
+        material="glass"
+        slot="top-start"
+      >
+        <helix-text
+          as="h2"
+          scale="title"
+        >
+          A mind
+        </helix-text>
+        <helix-text scale="caption">Eight regions and 8,000 notes</helix-text>
+      </helix-stage-panel>
+
+      <helix-stage-panel
+        label="Thoughts"
+        material="glass"
+        slot="bottom"
+      >
+        <helix-flex
+          align-items="center"
+          gap="sm"
+        >
+          <helix-icon-button
+            label={paused ? 'Resume the thoughts' : 'Pause the thoughts'}
+            material="glass"
+            onClick={() => setPaused(!paused)}
+          >
+            <helix-icon name={paused ? 'play' : 'pause'}></helix-icon>
+          </helix-icon-button>
+          <helix-text scale="caption">{paused ? 'Paused' : '15 thoughts a second'}</helix-text>
+        </helix-flex>
+      </helix-stage-panel>
+    </helix-stage>
   )
 }

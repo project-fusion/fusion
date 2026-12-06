@@ -1139,6 +1139,43 @@ export const TOKENS: Token[] = [
 
     'The border a translucent surface needs to keep a visible edge.',
   ],
+  /* **The light along a glass edge, and nothing until a page asks for it.**
+     A lit rim and a brighter top edge are what read as liquid glass in the
+     December 6, 2026 study of the reference, which draws them in a shader;
+     inset shadows draw the same two lines in CSS, in every engine, at no
+     cost beyond the panel's own paint. A box shadow that draws nothing, so a
+     family writes it in front of its lift unconditionally. The
+     `data-glass="liquid"` recipe in `base.css` sets it. */
+  [
+    'material-highlight',
+    'inset 0 0 0 0 transparent',
+    'The light along the edge of a glass surface. Draws nothing unless the page asks for liquid glass.',
+  ],
+  /* **The rim of a glass panel, where the canvas shows clearer and brighter
+     than under its ground**, which is the part of the reference that reads
+     as a lens. The reference bends the canvas in a shader; a ring with a
+     backdrop filter of its own is the CSS for it, at the cost of one more
+     filter pass per panel, so it is 0 wide and draws nothing until a page
+     asks for liquid glass. Stage Panel draws it. */
+  [
+    'material-rim',
+    'none',
+    'The backdrop filter of the rim of a glass panel, where its ground fades out. None unless the page asks for liquid glass.',
+  ],
+  ['material-rim-color', 'transparent', 'The wash over the rim of a glass panel.'],
+  [
+    'material-rim-width',
+    '0px',
+    'How far in from the edge of a glass panel its ground fades in over its rim. 0 unless the page asks for liquid glass.',
+  ],
+  /* **How far a glass control swells under a press.** 1 is no change, which
+     is what ships. The reference grows a control by about 12 pixels; a scale
+     is the CSS for that, and a 32 pixel button at 1.06 grows by 2. */
+  [
+    'material-press-scale',
+    '1',
+    'How far a glass control grows while it is pressed. 1 is no change.',
+  ],
   /* ======================================================== motion ====== */
   ['duration-instant', '0ms'],
   ['duration-fast', 'var(--_helix-ms-120)'],

@@ -115,6 +115,7 @@ import { spatialTreemapArt } from './art/spatial-treemap'
 import { speedDialArt } from './art/speed-dial'
 import { splitterArt } from './art/splitter'
 import { spotlightArt } from './art/spotlight'
+import { stageArt } from './art/stage'
 import { statArt } from './art/stat'
 import { stepsArt } from './art/steps'
 import { strandsArt } from './art/strands'
@@ -301,6 +302,7 @@ const art: Record<string, ReactNode> = {
   'speed-dial': speedDialArt,
   splitter: splitterArt,
   spotlight: spotlightArt,
+  stage: stageArt,
   stat: statArt,
   steps: stepsArt,
   strands: strandsArt,

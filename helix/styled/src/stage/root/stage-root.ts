@@ -1,0 +1,48 @@
+import { customElement } from '@fusion.dev/helix-core'
+import { HelixHeadlessStage } from '@fusion.dev/helix-headless/stage'
+import type { CSSResultGroup } from 'lit'
+import { styles } from './stage-root.css.js'
+import '../../drawer/index.js'
+
+/**
+ * @summary A full-bleed canvas, such as a map or a graph, with panels docked over it at its edges and corners.
+ *
+ * @description
+ * The styled stage: a box 32rem tall by default, the canvas covering it, and
+ * the regions a small space in from its edge and from each other. Set
+ * `--stage-block-size` to `100dvh` for a stage that fills the window.
+ *
+ * Put each group of controls in a Stage Panel, and set its `material` to
+ * `glass` to show the canvas through it.
+ *
+ * @since 0.254.0
+ * @status experimental
+ * @category layout
+ * @aliases Overlay layout, Map layout, Floating panels, Dock, HUD
+ * @use Toolbars, legends, and panels over a full-bleed map, graph, or board.
+ * @instead splitter - Panels beside the content, each taking its own share of the width.
+ * @instead drawer - One panel that slides in over the page and leaves again.
+ * @anatomy canvas
+ * @anatomy region
+ * @anatomy sheet?
+ * @practice Put each group of controls in a Stage Panel with a `label`. - A named panel is a region a screen reader can list and jump to.
+ * @practice Pad a map's camera by the figures in `insets`, and again when they change. - The map then frames its places in the space the panels leave.
+ * @practice Set `presentation="auto"` where the stage fills a phone. - The lower panels move into a sheet and the canvas keeps the width.
+ * @documentation https://fusion.dev/design/components/stage
+ *
+ * @cssproperty --stage-block-size - The stage's height. 32rem by default.
+ * @cssproperty --stage-gap - The space between regions, and between the panels in one region.
+ * @cssproperty --stage-padding - The space between the stage's edge and its panels, or the safe area where that is larger.
+ */
+@customElement('helix-stage')
+export class HelixStage extends HelixHeadlessStage {
+  static override styles: CSSResultGroup = styles
+
+  static override tier = 'helix-'
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'helix-stage': HelixStage
+  }
+}

@@ -15,6 +15,7 @@ import turning from '../.examples/turning.html' with { type: 'text' }
 beforeAll(async () => {
   registerDom()
   await import('../index.js')
+  await import('../../stage/index.js')
 })
 
 /* Browser only: happy-dom does not run a script inserted by script. */

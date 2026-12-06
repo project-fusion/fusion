@@ -91,6 +91,9 @@
   inline-size: min(var(--graph-panel-size, 18rem), calc(100% - var(--helix-space-sm) * 2));
   inset-block: var(--helix-space-sm);
   inset-inline-end: var(--helix-space-sm);
+  /* Clear of a Stage's panels, as the controls are. */
+  margin-block: var(--viewport-inset-top, 0px) var(--viewport-inset-bottom, 0px);
+  margin-inline-end: var(--viewport-inset-end, 0px);
   overflow: hidden;
   position: absolute;
   z-index: var(--helix-layer-raised);
@@ -163,6 +166,9 @@
   gap: var(--helix-space-2xs);
   inset-block-end: var(--helix-space-sm);
   inset-inline-start: var(--helix-space-sm);
+  /* Clear of a Stage's panels, as the controls are. */
+  margin-block-end: var(--viewport-inset-bottom, 0px);
+  margin-inline: var(--viewport-inset-start, 0px) var(--viewport-inset-end, 0px);
   max-inline-size: calc(100% - var(--helix-space-sm) * 3 - var(--helix-size-control-sm));
   position: absolute;
 }

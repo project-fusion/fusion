@@ -1512,6 +1512,40 @@ helix-toggle[disabled]::part(item) {
   border: var(--helix-border-thin) solid var(--helix-material-border);
 }
 
+/* **Liquid glass, as an opt-in for a page or any part of it.** Clearer than
+   Helix's glass: half the blur, more saturation, and a lit edge, with a
+   control that swells a little and settles on a spring under a press. The
+   coverage stays the theme's, so text on it keeps the contrast every glass
+   surface has. It moves only tokens, and a custom property crosses into every
+   component, so each glass surface inside takes it. The refraction and the
+   moving light of the reference need a shader and are not drawn. */
+[data-glass="liquid"] {
+  --helix-material-backdrop: blur(var(--helix-material-blur-sm)) saturate(1.8);
+  --helix-material-highlight:
+    inset 0 1px 0 0
+    light-dark(
+      var(--_helix-neutral-0),
+      color-mix(in oklab, var(--_helix-neutral-0) 22%, transparent)
+    ),
+    inset 0 0 0 1px
+    light-dark(
+      color-mix(in oklab, var(--_helix-neutral-0) 45%, transparent),
+      color-mix(in oklab, var(--_helix-neutral-0) 8%, transparent)
+    ),
+    inset 0 -1px 0 0
+    light-dark(
+      color-mix(in oklab, var(--_helix-neutral-0) 30%, transparent),
+      color-mix(in oklab, var(--_helix-neutral-0) 5%, transparent)
+    );
+  --helix-material-press-scale: 1.06;
+  --helix-material-rim: blur(2px) saturate(1.8) brightness(1.06);
+  --helix-material-rim-color: light-dark(
+    color-mix(in oklab, var(--_helix-neutral-0) 30%, transparent),
+    color-mix(in oklab, var(--_helix-neutral-0) 6%, transparent)
+  );
+  --helix-material-rim-width: var(--helix-space-sm);
+}
+
 /* Nothing of its own, and it takes three declarations rather than none: the
    point of writing it is to *undo* a ground the element already has, which is
    what `app-header` uses the same value for. */
@@ -2293,6 +2327,39 @@ helix-toast:not([data-color-mode]) {
     /* It follows `fast` already. Said here as well, so a theme that writes its
        own feedback duration still stops under the preference. */
     --helix-duration-feedback: 0.01ms;
+  }
+}
+
+/* **Glass goes solid where a reader asks for less transparency or more
+   contrast.** `prefers-reduced-transparency` is Chromium's alone as of
+   December 2026, and `prefers-contrast` is in every engine. Each glass and
+   frosted ground becomes the overlay surface, the blur goes, and so does the
+   lit edge; the edge each surface draws stays, being a line rather than a
+   see-through. The coverage tokens are left alone, because a chart's washes
+   read them and a wash is not a surface. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root,
+  [data-helix-theme],
+  [data-glass] {
+    --helix-material-backdrop: none;
+    --helix-material-blur-sm: 0px;
+    --helix-material-blur-md: 0px;
+    --helix-material-blur-lg: 0px;
+    --helix-material-highlight: inset 0 0 0 0 transparent;
+    --helix-material-panel: var(--helix-color-surface-overlay);
+    --helix-material-rim: none;
+    --helix-material-rim-width: 0px;
+    --helix-material-translucent: var(--helix-color-surface-overlay);
+    --helix-material-translucent-strong: var(--helix-color-surface-overlay);
+  }
+}
+
+/* A press does not swell a control where motion is reduced. */
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-helix-theme],
+  [data-glass] {
+    --helix-material-press-scale: 1;
   }
 }
 

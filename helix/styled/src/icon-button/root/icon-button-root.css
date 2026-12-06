@@ -467,6 +467,30 @@
   );
 }
 
+/* **The lit edge and the swell of liquid glass**, which draw nothing and
+   move nothing until a page sets `data-glass="liquid"`: `material-highlight`
+   is an empty shadow and `material-press-scale` is 1 by default. The swell
+   settles on the spring curve, and does not happen where motion is reduced. */
+:host([material="glass"][raised]:not([emphasis="solid"])) [part="button"],
+:host([material="frosted"][raised]:not([emphasis="solid"])) [part="button"] {
+  border-width: var(--icon-button-border-width, var(--helix-border-floating));
+  box-shadow:
+    var(--helix-material-highlight), var(--icon-button-shadow, var(--helix-shadow-floating));
+}
+
+:host([material="glass"]) [part="button"],
+:host([material="frosted"]) [part="button"] {
+  transition:
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    scale var(--helix-duration-slow) var(--helix-easing-spring);
+}
+
+:host([material="glass"]:not(:disabled)) [part="button"]:active,
+:host([material="frosted"]:not(:disabled)) [part="button"]:active {
+  scale: var(--helix-material-press-scale);
+}
+
 /* No ground at all: the glyph over the surface, for one quiet enough to hold it. */
 :host([material="transparent"]:not([emphasis="solid"])) [part="button"] {
   backdrop-filter: none;

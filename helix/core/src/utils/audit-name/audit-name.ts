@@ -111,6 +111,7 @@ const FIXES = new Map([
   ['popover', 'Give it a `label`, or a heading in the panel.'],
   ['row', 'Give the row words in its default slot, or a label on the icon it holds.'],
   ['sandbox', 'Give each source pane a `label` or a `name`, which its file tab shows.'],
+  ['stage-panel', 'Give it a `label` that says what the panel holds, such as "Layers".'],
   ['steps', 'Give it a `label` that says what the steps lead to, such as "Checkout".'],
   [
     'table',

@@ -1,0 +1,23 @@
+helix-stage {
+  --stage-block-size: 36rem;
+}
+
+/* A list read row by row, so it sits on the solid surface. */
+.vans {
+  --stage-panel-inline-size: 14rem;
+}
+
+.vans ul {
+  display: grid;
+  gap: var(--helix-space-xs);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.vans li {
+  align-items: center;
+  display: flex;
+  font-size: var(--helix-text-sm);
+  justify-content: space-between;
+}

@@ -50,6 +50,10 @@ import '../../tooltip/index.js'
  * @cssproperty --graph-panel-color - The text color of the search and the list.
  * @cssproperty --graph-panel-size - The list's width beside the drawing, or over it when opened with `no-panel`.
  * @cssproperty --viewport-control-background-color - The background of the zoom and fullscreen buttons. Map and Canvas use the same property.
+ * @cssproperty --viewport-inset-bottom - The space a Stage's panels take at the bottom edge, which the controls sit clear of. The stage writes it.
+ * @cssproperty --viewport-inset-end - The space a Stage's panels take at the inline end, which the controls sit clear of. The stage writes it.
+ * @cssproperty --viewport-inset-start - The space a Stage's panels take at the inline start, which the controls sit clear of. The stage writes it.
+ * @cssproperty --viewport-inset-top - The space a Stage's panels take at the top edge, which the controls sit clear of. The stage writes it.
  */
 @customElement('helix-graph')
 export class HelixGraph extends HelixHeadlessGraph {

@@ -1,0 +1,95 @@
+:host {
+  display: block;
+  min-block-size: 0;
+}
+
+/* **A floating panel**, so it takes the corner, edge, and lift every panel
+   over content takes. It scrolls where the region is shorter than it is. */
+[part="surface"] {
+  background-color: var(--stage-panel-background-color, var(--helix-color-surface-overlay));
+  border: var(--stage-panel-border-width, var(--helix-border-floating)) solid
+    var(--stage-panel-border-color, var(--helix-color-border-floating));
+  border-radius: var(--helix-radii-sm);
+  box-shadow: var(--stage-panel-shadow, var(--helix-shadow-floating));
+  box-sizing: border-box;
+  color: var(--helix-color-foreground);
+  inline-size: var(--stage-panel-inline-size, auto);
+  max-block-size: 100%;
+  max-inline-size: 100%;
+  overflow: auto;
+  padding: var(--stage-panel-padding, var(--helix-space-sm));
+}
+
+/* **Glass is drawn under the panel, in two layers.** The first is the rim:
+   the canvas a little blurred, more saturated, and brighter, which is how the
+   edge of a lens reads in CSS. The second is the ground and its blur, over the
+   first, fading out over `material-rim-width` toward the edge so the rim shows
+   through there with no line between them. Both sit under `surface`, which
+   keeps the edge, the shadow, and the content. The rim draws nothing and the
+   ground does not fade unless the page asks for liquid glass, so a glass panel
+   matches every other glass surface until then. */
+:host([material]) {
+  position: relative;
+}
+
+:host([material])::before,
+:host([material])::after {
+  border-radius: var(--helix-radii-sm);
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 0;
+}
+
+:host([material])::before {
+  backdrop-filter: var(--helix-material-rim);
+  background-color: var(--helix-material-rim-color);
+}
+
+:host([material])::after {
+  mask:
+    linear-gradient(
+      to right,
+      transparent,
+      #000 var(--helix-material-rim-width),
+      #000 calc(100% - var(--helix-material-rim-width)),
+      transparent
+    ),
+    linear-gradient(
+      transparent,
+      #000 var(--helix-material-rim-width),
+      #000 calc(100% - var(--helix-material-rim-width)),
+      transparent
+    );
+  mask-composite: intersect;
+}
+
+:host([material="glass"])::after {
+  backdrop-filter: var(--stage-panel-backdrop, var(--helix-material-backdrop));
+  background-color: var(--stage-panel-background-color, var(--helix-material-panel));
+}
+
+:host([material="frosted"])::after {
+  backdrop-filter: var(--stage-panel-backdrop, blur(var(--helix-material-blur-lg)));
+  background-color: var(--stage-panel-background-color, var(--helix-material-translucent-strong));
+}
+
+:host([material]) [part="surface"] {
+  background-color: transparent;
+  border-width: var(--stage-panel-border-width, var(--helix-border-floating));
+  box-shadow: var(
+    --stage-panel-shadow,
+    var(--helix-material-highlight),
+    var(--helix-shadow-floating)
+  );
+  position: relative;
+  z-index: 1;
+}
+
+@media print {
+  [part="surface"] {
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+}

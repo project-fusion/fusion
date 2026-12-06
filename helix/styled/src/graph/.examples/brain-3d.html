@@ -1,16 +1,59 @@
-<!-- @summary Eight thousand notes on the surface of a 3D model of a brain, each region of the mind in its lobe of the brain, with thoughts passing between them. -->
+<!-- @summary Eight thousand notes on the surface of a 3D model of a brain, each region of the mind in its lobe of the brain, with thoughts passing between them, under a title and a pause button docked over it on liquid glass. -->
+<link
+  href="styles.css"
+  rel="stylesheet"
+/>
 
-<!-- Preview frame: data-preview-graph="three" has the frame connect three.js, and data-preview-graph-model names the model the notes are drawn on, and data-preview-graph-regions sends each region of the mind to a lobe of the brain; on your page, in a module script, connectGraph(frame, threeDriver(box), { stencil: { ...(await shapeFromModel(url)), place: 'surface', regions: { Vision: 'occipital' } } }) does. -->
-<helix-graph
-  data-preview-graph="three"
-  data-preview-graph-model="/media/models/brain.glb"
-  data-preview-graph-place="surface"
-  data-preview-graph-regions="Planning: frontal, Movement: frontal, Language: frontal, Feeling: parietal, Hearing: temporal, Memory: temporal, Vision: occipital, Balance: cerebellum"
-  id="mind"
-  label="A mind"
->
-  <div data-preview-graph-canvas></div>
-</helix-graph>
+<helix-stage data-glass="liquid">
+  <!-- Preview frame: data-preview-graph="three" has the frame connect three.js, and data-preview-graph-model names the model the notes are drawn on, and data-preview-graph-regions sends each region of the mind to a lobe of the brain; on your page, in a module script, connectGraph(frame, threeDriver(box), { stencil: { ...(await shapeFromModel(url)), place: 'surface', regions: { Vision: 'occipital' } } }) does. -->
+  <helix-graph
+    data-preview-graph="three"
+    data-preview-graph-model="/media/models/brain.glb"
+    data-preview-graph-place="surface"
+    data-preview-graph-regions="Planning: frontal, Movement: frontal, Language: frontal, Feeling: parietal, Hearing: temporal, Memory: temporal, Vision: occipital, Balance: cerebellum"
+    id="mind"
+    label="A mind"
+    legend
+    no-panel
+  >
+    <div data-preview-graph-canvas></div>
+  </helix-graph>
+
+  <helix-stage-panel
+    label="About the mind"
+    material="glass"
+    slot="top-start"
+  >
+    <helix-text
+      as="h2"
+      scale="title"
+    >A mind</helix-text>
+    <helix-text scale="caption">Eight regions and 8,000 notes</helix-text>
+  </helix-stage-panel>
+
+  <helix-stage-panel
+    label="Thoughts"
+    material="glass"
+    slot="bottom"
+  >
+    <helix-flex
+      align-items="center"
+      gap="sm"
+    >
+      <helix-icon-button
+        id="pause"
+        label="Pause the thoughts"
+        material="glass"
+      >
+        <helix-icon name="pause"></helix-icon>
+      </helix-icon-button>
+      <helix-text
+        id="pace"
+        scale="caption"
+      >15 thoughts a second</helix-text>
+    </helix-flex>
+  </helix-stage-panel>
+</helix-stage>
 
 <script>
   const mind = document.getElementById('mind')
@@ -59,12 +102,25 @@
   mind.links = links
 
   /* Thoughts passing along the links, fifteen a second, until the graph leaves the page. */
+  let paused = false
   const sending = setInterval(() => {
     if (!mind.isConnected) {
       clearInterval(sending)
       return
     }
+    if (paused) {
+      return
+    }
     const link = pick(mind.links)
     mind.signal(link.source, link.target)
   }, 66)
+
+  /* The button in the Thoughts panel stops them and starts them again. */
+  const pause = document.getElementById('pause')
+  pause.addEventListener('click', () => {
+    paused = !paused
+    pause.label = paused ? 'Resume the thoughts' : 'Pause the thoughts'
+    pause.querySelector('helix-icon').name = paused ? 'play' : 'pause'
+    document.getElementById('pace').textContent = paused ? 'Paused' : '15 thoughts a second'
+  })
 </script>

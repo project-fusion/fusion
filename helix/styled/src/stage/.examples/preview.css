@@ -1,0 +1,59 @@
+/* A stand-in for a map: blocks of color for the glass to blur, under a grid. */
+.stand-in {
+  background-color: var(--helix-color-surface);
+  background-image:
+    linear-gradient(var(--helix-color-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--helix-color-border) 1px, transparent 1px),
+    radial-gradient(
+      circle at 30% 40%,
+      color-mix(in oklab, var(--helix-color-primary) 45%, transparent) 0 18%,
+      transparent 18.5%
+    ),
+    radial-gradient(
+      circle at 72% 62%,
+      color-mix(in oklab, var(--helix-color-success) 40%, transparent) 0 22%,
+      transparent 22.5%
+    ),
+    linear-gradient(
+      115deg,
+      transparent 48%,
+      color-mix(in oklab, var(--helix-color-info) 50%, transparent) 48% 52%,
+      transparent 52%
+    );
+  background-size:
+    32px 32px,
+    32px 32px,
+    100% 100%,
+    100% 100%,
+    100% 100%;
+  block-size: 100%;
+}
+
+.key {
+  display: grid;
+  font-size: var(--helix-text-sm);
+  gap: var(--helix-space-2xs);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.key li {
+  align-items: center;
+  display: flex;
+  gap: var(--helix-space-xs);
+}
+
+.swatch {
+  block-size: var(--helix-space-sm);
+  border-radius: var(--helix-radii-full);
+  inline-size: var(--helix-space-sm);
+}
+
+.on-time {
+  background-color: var(--helix-color-series-1);
+}
+
+.late {
+  background-color: var(--helix-color-series-2);
+}
