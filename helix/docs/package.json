@@ -50,7 +50,7 @@
     "@fusion.dev/helix-theme": "workspace:*",
     "@fusion.dev/scripts": "workspace:*",
     "lit": "^3.2.1",
-    "playwright": "^1.64.0"
+    "playwright": "^1.65.2"
   },
   "homepage": "https://fusion.dev",
   "keywords": [
