@@ -2,6 +2,7 @@ import { customElement, reducedMotion } from '@fusion.dev/helix-core'
 import { HelixHeadlessDialog } from '@fusion.dev/helix-headless/dialog'
 import type { CSSResultGroup, PropertyValues } from 'lit'
 import { property } from 'lit/decorators.js'
+import { styles as panelStepStyles } from '../../shared/panel/panel-steps.css.js'
 import { styles } from './dialog-root.css.js'
 
 /**
@@ -112,7 +113,7 @@ export class HelixDialog extends HelixHeadlessDialog {
   @property({ attribute: 'text-align', reflect: true })
   textAlign?: 'center' | 'start'
 
-  static override styles: CSSResultGroup = styles
+  static override styles: CSSResultGroup = [panelStepStyles, styles]
 
   /** Hears the panel change size, to move it between the two. */
   private sizes: ResizeObserver | undefined

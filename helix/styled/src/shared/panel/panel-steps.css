@@ -1,0 +1,17 @@
+/* **The steps a panel's rungs take over its own ground in dark**, as shares of
+   the ink. A Card, a Dialog, a Drawer, a Popover and a Hover Card each set
+   `surface`, `surface-raised`, `surface-overlay` and `border` a step above
+   their own fill, so a card inside one is not a hole in it and a list opened
+   from one still stands above it. Each sheet restated the four numbers, seven
+   times in all, so one change took seven edits (round 17). They mix into each
+   panel's own ground there; light keeps each panel's own rungs.
+
+   3% for a card, 9% for the raised rung, 12% for an overlay and an elevated
+   card, and 12% for the edge: measured in Dialog, an elevated card at #343434
+   above a filled one at #2b2b2b, 1.13:1. */
+:host {
+  --_panel-step-surface: 3%;
+  --_panel-step-raised: 9%;
+  --_panel-step-overlay: 12%;
+  --_panel-step-border: 12%;
+}

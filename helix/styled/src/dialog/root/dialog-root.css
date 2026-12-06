@@ -40,7 +40,7 @@
      dialog the token sits a step above it. In light the shadow separates them. */
   --helix-color-surface-overlay: light-dark(
     var(--_dialog-ground),
-    color-mix(in oklab, var(--helix-color-foreground) 12%, var(--_dialog-ground))
+    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-overlay), var(--_dialog-ground))
   );
   /* A panel in the content reads `surface-raised`, which in dark is the
      dialog's own fill. A smaller step, so a list opened from that panel still
@@ -50,14 +50,14 @@
      #2f2f2f, 1.05. */
   --helix-color-surface-raised: light-dark(
     var(--_dialog-raised),
-    color-mix(in oklab, var(--helix-color-foreground) 9%, var(--_dialog-ground))
+    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-raised), var(--_dialog-ground))
   );
   /* A Card in the content reads `surface`, which in dark is darker than the
      dialog's fill: the default card measured #0c0c0c on #181818 and read as a
      hole. Inside, the token sits a step above the dialog instead. */
   --helix-color-surface: light-dark(
     var(--_dialog-surface),
-    color-mix(in oklab, var(--helix-color-foreground) 3%, var(--_dialog-ground))
+    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-surface), var(--_dialog-ground))
   );
   /* **And a line inside sits the step above the panel that it sits above the
      page.** In dark `color-border` is #212121, 1.30:1 on the black page and
@@ -66,7 +66,7 @@
      measures 1.33 against it and 1.25 against that card. Light keeps its own. */
   --helix-color-border: light-dark(
     var(--_dialog-border),
-    color-mix(in oklab, var(--helix-color-foreground) 12%, var(--_dialog-ground))
+    color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-border), var(--_dialog-ground))
   );
   /* Nothing inside is rounder than the panel. A Card takes `md`, 8px, and drew
      it inside this 4px corner; inside, `md` is at most the panel's own. Decided

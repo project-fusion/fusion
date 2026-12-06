@@ -48,6 +48,16 @@ describe('a selection bar', () => {
     expect(slot(element, 'toolbar').hidden).toBe(false)
   })
 
+  test('offers Clear only while something is selected', async () => {
+    const element = await table()
+    const bar = element.querySelector('helix-headless-selection-bar') as HTMLElement
+    const clear = () => bar.shadowRoot?.querySelector<HTMLElement>('[part="clear"]')
+    expect(clear()?.hidden).toBe(true)
+    element.selected = 'B'
+    await settle(element)
+    expect(clear()?.hidden).toBe(false)
+  })
+
   test('takes the toolbar place while rows are selected, and says how many', async () => {
     const element = await table()
     element.selected = 'A,C'
