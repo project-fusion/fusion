@@ -249,17 +249,20 @@ fn one_line(source: &str, start: u32, end: u32) -> String {
     said
 }
 
-/// The name a class element is keyed by, where it is a plain one.
-fn key_of(key: &PropertyKey<'_>, source: &str) -> Option<String> {
+/// The name a class element is keyed by, or the text of a computed key.
+fn key_of(key: &PropertyKey<'_>, source: &str) -> String {
     match key {
-        PropertyKey::StaticIdentifier(id) => Some(id.name.to_string()),
-        PropertyKey::PrivateIdentifier(id) => Some(format!("#{}", id.name)),
-        PropertyKey::StringLiteral(one) => Some(one.value.display().to_string()),
+        PropertyKey::StaticIdentifier(id) => id.name.to_string(),
+        PropertyKey::PrivateIdentifier(id) => format!("#{}", id.name),
+        /* `"a"` and `["a"]` alike. oxc gives the first its own variant now,
+        and the second is the expression variant the two once shared. */
+        PropertyKey::StaticStringLiteral(one) | PropertyKey::StringLiteral(one) => {
+            one.value.display().to_string()
+        }
         /* A computed key is an expression, and what it evaluates to is a
-        runtime question. The analyzer takes the text; so does this. */
-        other => other
-            .as_expression()
-            .map(|one| slice(source, one.span().start, one.span().end)),
+        runtime question. The analyzer takes the text; so does this, and for a
+        number or bigint written as a key. */
+        other => slice(source, other.span().start, other.span().end),
     }
 }
 
@@ -782,7 +785,7 @@ fn borrowed(class: &Class<'_>, mine: &str) -> Vec<String> {
         let ClassElement::PropertyDefinition(property) = element else {
             continue;
         };
-        if !property.r#static || key_of(&property.key, "").as_deref() != Some("styles") {
+        if !property.r#static || key_of(&property.key, "") != "styles" {
             continue;
         }
         if let Some(value) = &property.value {
@@ -1043,9 +1046,7 @@ fn members_of(class: &Class<'_>, source: &str, docs: &Attached) -> Vec<Member> {
         out loud would print a row on forty-eight reference pages. */
         match element {
             ClassElement::PropertyDefinition(property) => {
-                let Some(name) = key_of(&property.key, source) else {
-                    continue;
-                };
+                let name = key_of(&property.key, source);
                 /* **A framework name is kept here and dropped later**, because
                 the attribute it declares is published even though the member
                 is not: Sandbox Preview writes `@property() styles: string`,
@@ -1055,9 +1056,7 @@ fn members_of(class: &Class<'_>, source: &str, docs: &Attached) -> Vec<Member> {
                 found.push(field_of(property, name, source, documented, &filled));
             }
             ClassElement::MethodDefinition(method) => {
-                let Some(name) = key_of(&method.key, source) else {
-                    continue;
-                };
+                let name = key_of(&method.key, source);
                 /* **A constructor is not a member.** It is how an instance comes
                 to exist rather than something on one, and a consumer of a
                 custom element never calls it: the platform does, from
@@ -1863,5 +1862,19 @@ mod tests {
         for name in ["a", "b", "c", "d"] {
             assert_eq!(slot_of(&found, name), None, "{name}");
         }
+    }
+
+    /* oxc 0.161 gives `'quoted'` a variant of its own, apart from the
+    expression `['computed']` it had shared one with, and a match on the old
+    variant dropped every quoted member without a compile error. */
+    #[test]
+    fn a_member_keyed_by_a_string_or_a_number_keeps_its_name() {
+        let names: Vec<String> = marked(
+            "  @property() plain = ''\n  @property() 'quoted' = ''\n  @property() ['computed'] = ''\n  @property() 3 = ''",
+        )
+        .into_iter()
+        .map(|one| one.0)
+        .collect();
+        assert_eq!(names, ["plain", "quoted", "computed", "3"]);
     }
 }

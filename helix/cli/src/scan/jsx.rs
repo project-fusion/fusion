@@ -202,10 +202,10 @@ fn spread_attributes(argument: &Expression<'_>) -> Vec<Attribute> {
         .properties
         .iter()
         .filter_map(|property| match property {
-            ObjectPropertyKind::ObjectProperty(property) if !property.computed => {
+            ObjectPropertyKind::ObjectProperty(property) if !property.key.is_computed() => {
                 let name = match &property.key {
                     PropertyKey::StaticIdentifier(key) => key.name.to_string(),
-                    PropertyKey::StringLiteral(key) => key.value.display().to_string(),
+                    PropertyKey::StaticStringLiteral(key) => key.value.display().to_string(),
                     _ => return None,
                 };
                 /* A capital is a property, as a written attribute's is. */
@@ -265,10 +265,10 @@ fn props_attributes(props: Option<&Argument<'_>>) -> Vec<Attribute> {
         .properties
         .iter()
         .filter_map(|property| match property {
-            ObjectPropertyKind::ObjectProperty(property) if !property.computed => {
+            ObjectPropertyKind::ObjectProperty(property) if !property.key.is_computed() => {
                 let name = match &property.key {
                     PropertyKey::StaticIdentifier(key) => key.name.to_string(),
-                    PropertyKey::StringLiteral(key) => key.value.display().to_string(),
+                    PropertyKey::StaticStringLiteral(key) => key.value.display().to_string(),
                     _ => return None,
                 };
                 if name == "key" || name == "ref" || name == "children" {
