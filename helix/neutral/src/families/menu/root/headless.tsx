@@ -22,9 +22,10 @@ import { bind, derive } from '../../../tree.js'
  * **A press on the trigger opens the menu, and closes it while it is
  * open.** The trigger is passed into `trigger`, and the panel is placed
  * against it on the side `placement` names, `offset` from it, turned to the
- * other side where that one has no room. **In a window narrower than 30rem
- * it is a sheet** along the window's bottom edge, and `presentation` draws
- * a sheet or a popover at any width. Down and Up on the trigger open it
+ * other side where that one has no room. **Under `presentation="sheet"` it
+ * is a sheet** along the window's bottom edge, and under `auto` where the
+ * window is narrower than 640 pixels and the pointer is coarse, as a phone's
+ * is; the web needs the `sheet` entry for either. Down and Up on the trigger open it
  * with focus on the first row or the last. Under `open-on="long-press"` a
  * press is the trigger's own, and a press held for half a second, or Alt
  * with Down or Up, opens it, the trigger described by `long-press-label`.
@@ -104,7 +105,7 @@ export default headless('menu', {
       ],
       'bottom-start',
     ),
-    presentation: oneOf(['auto', 'popover', 'sheet'], 'auto'),
+    presentation: oneOf(['auto', 'popover', 'sheet'], 'popover'),
     resultsLabel: web('{count, plural, one {# result} other {# results}}'),
     submenus: oneOf(['drill', 'flyout'], 'drill'),
     targets: web(''),
@@ -122,6 +123,7 @@ export default headless('menu', {
   states: [
     'alignedEnd',
     'alignedStart',
+    'dragging',
     'drilled',
     'entering',
     'exiting',
@@ -174,6 +176,16 @@ export default headless('menu', {
       >
         <Slot name="trigger" />
       </Wrap>
+      {/* The web sheet's backdrop and grip, which the `sheet` entry draws. A
+          phone's sheet is the layer's. */}
+      <View
+        part="backdrop"
+        platform="web"
+      />
+      <View
+        part="grip"
+        platform="web"
+      />
       <Layer
         anchor="trigger"
         anchorPress={derived.holds ? 'none' : 'toggle'}

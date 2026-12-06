@@ -27,9 +27,8 @@
  * while it moves starts the motion again.
  *
  * **An anchored layer that names a `presentation` may be a sheet** along the
- * window's bottom edge: under `auto` in a window narrower than 30rem at the
- * reader's text size, as core's `presentedAs` decides it for the web, and
- * always under `sheet`. A sheet is placed by no anchor, and its element is in
+ * window's bottom edge: under `auto` in a window narrower than 640 points,
+ * as the web decides it for a coarse pointer, and always under `sheet`. A sheet is placed by no anchor, and its element is in
  * the state `sheet` and in no `placed-` or `aligned-` state.
  *
  * **A layer that stands open `alone` is one of its kind open at a time**,

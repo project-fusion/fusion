@@ -48,9 +48,6 @@ export default fragment(
       on({ part: 'surface', selector: ':host(:state(placed-bottom)) [part="surface"]' }, [
         web([rule({ transformOrigin: [measured('floating-arrow-x', '50%'), 0] })]),
       ]),
-      on({ part: 'surface', selector: ':host(:state(sheet)) [part="surface"]' }, [
-        web([rule({ own: { floatingTravel: '100%' }, scale: 1 })]),
-      ]),
       on({ part: 'surface', selector: '[part="surface"][data-placed]' }, [
         web([rule({ opacity: 1, scale: 1, transform: 'none' })]),
       ]),
