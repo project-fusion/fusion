@@ -1,0 +1,125 @@
+<!-- @summary Eight thousand notes on the surface of a 3D model of a brain, each region of the mind in its lobe of the brain, with thoughts passing between them, under a title and a pause button docked over it on liquid glass. -->
+<link
+  href="styles.css"
+  rel="stylesheet"
+/>
+
+<helix-stage data-glass="liquid">
+  <!-- Preview frame: data-preview-graph="three" has the frame connect three.js, and data-preview-graph-model names the model the notes are drawn on, and data-preview-graph-regions sends each region of the mind to a lobe of the brain; on your page, in a module script, connectGraph(frame, threeDriver(box), { stencil: { ...(await shapeFromModel(url)), place: 'surface', regions: { Vision: 'occipital' } } }) does. -->
+  <helix-graph
+    data-preview-graph="three"
+    data-preview-graph-model="/media/models/brain.glb"
+    data-preview-graph-place="surface"
+    data-preview-graph-regions="Planning: frontal, Movement: frontal, Language: frontal, Feeling: parietal, Hearing: temporal, Memory: temporal, Vision: occipital, Balance: cerebellum"
+    id="mind"
+    label="A mind"
+    legend
+    no-panel
+  >
+    <div data-preview-graph-canvas></div>
+  </helix-graph>
+
+  <helix-stage-panel
+    label="About the mind"
+    material="glass"
+    slot="top-start"
+  >
+    <helix-text
+      as="h2"
+      scale="title"
+    >A mind</helix-text>
+    <helix-text scale="caption">Eight regions and 8,000 notes</helix-text>
+  </helix-stage-panel>
+
+  <helix-stage-panel
+    label="Thoughts"
+    material="glass"
+    slot="bottom"
+  >
+    <helix-flex
+      align-items="center"
+      gap="sm"
+    >
+      <helix-icon-button
+        id="pause"
+        label="Pause the thoughts"
+        material="glass"
+      >
+        <helix-icon name="pause"></helix-icon>
+      </helix-icon-button>
+      <helix-text
+        id="pace"
+        scale="caption"
+      >15 thoughts a second</helix-text>
+    </helix-flex>
+  </helix-stage-panel>
+</helix-stage>
+
+<script>
+  const mind = document.getElementById('mind')
+
+  const regions = [
+    { name: 'Memory', note: 'Recollection' },
+    { name: 'Language', note: 'Word' },
+    { name: 'Vision', note: 'Image' },
+    { name: 'Movement', note: 'Motion' },
+    { name: 'Planning', note: 'Plan' },
+    { name: 'Feeling', note: 'Feeling' },
+    { name: 'Hearing', note: 'Sound' },
+    { name: 'Balance', note: 'Posture' },
+  ]
+
+  /* The same mind on every load. */
+  let seed = 11
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296
+    return seed / 4294967296
+  }
+  const pick = (list) => list[Math.floor(random() * list.length)]
+
+  /* Notes in each region, a few centers most of them link to, and links
+     between regions now and then. */
+  const nodes = []
+  const links = []
+  for (const { name, note } of regions) {
+    const centers = Array.from({ length: 6 }, (_, at) => `${name} center ${at + 1}`)
+    for (const id of centers) {
+      nodes.push({ group: name, id, label: id, shape: 'square' })
+    }
+    for (let at = 1; at <= 1000 - centers.length; at++) {
+      const id = `${note} ${at}`
+      nodes.push({ group: name, id, label: id })
+      links.push({ source: id, target: pick(centers) })
+      if (random() < 0.4) {
+        links.push({ source: id, target: `${note} ${1 + Math.floor(random() * at)}` })
+      }
+      if (random() < 0.03) {
+        links.push({ source: id, target: `${pick(regions).name} center ${1 + Math.floor(random() * 6)}` })
+      }
+    }
+  }
+  mind.nodes = nodes
+  mind.links = links
+
+  /* Thoughts passing along the links, fifteen a second, until the graph leaves the page. */
+  let paused = false
+  const sending = setInterval(() => {
+    if (!mind.isConnected) {
+      clearInterval(sending)
+      return
+    }
+    if (paused) {
+      return
+    }
+    return
+  }, 66)
+
+  /* The button in the Thoughts panel stops them and starts them again. */
+  const pause = document.getElementById('pause')
+  pause.addEventListener('click', () => {
+    paused = !paused
+    pause.label = paused ? 'Resume the thoughts' : 'Pause the thoughts'
+    pause.querySelector('helix-icon').name = paused ? 'play' : 'pause'
+    document.getElementById('pace').textContent = paused ? 'Paused' : '15 thoughts a second'
+  })
+</script>
