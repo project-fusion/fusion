@@ -18,8 +18,19 @@ import * as maplibregl from 'maplibre-gl'
 
 declare const __MAPLIBRE_WORKER__: string
 
-/** The worker MapLibre is told of, which the frame answers with the one it carries. */
-const asked = new URL('/maplibre/maplibre-gl-worker.mjs', location.href).href
+/**
+ * The worker MapLibre is told of, which the frame answers with the one it
+ * carries.
+ *
+ * **Named `.cjs`, a classic script, and the name is what MapLibre reads.**
+ * From 6.18, in a document whose origin is opaque, as this frame's is,
+ * MapLibre fetches a module worker's source itself and starts it from a
+ * `data:` URL, which never reaches the swap below: the fetch asked the site
+ * for this path, the site has no file there, and no map on the site drew a
+ * tile. A worker named `.cjs` is started as a classic script with `new
+ * Worker`, which the swap answers, and the one carried is a classic script.
+ */
+const asked = new URL('/maplibre/maplibre-gl-worker.cjs', location.href).href
 
 /* **Swapped at the constructor**, since MapLibre decides how to start its
    worker by comparing the URL with `location.origin`, which a sandboxed
