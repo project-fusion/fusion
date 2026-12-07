@@ -151,6 +151,8 @@ export default defineConfig({
     '/fonts/': 'fusion/site/public/fonts/',
     '/frame.css': 'fusion/site/public/sandbox/frame.css',
     '/frame.js': 'fusion/site/public/sandbox/frame.js',
+    '/liquid-ground.css': 'fusion/site/preview/preview-liquid-ground.css',
+    '/liquid.js': 'fusion/site/public/sandbox/liquid.js',
   },
   settle: { readyProperty: 'whenSettled' },
   /* By what each family took on a runner, which is what `plan-browser.mjs`
@@ -181,6 +183,20 @@ export default defineConfig({
       root: SOURCE.styled,
       scripts: ['/frame.js'],
       styles: ['/frame.css'],
+    },
+    /* **The Material setting at Liquid**, on Stage's map: its panels, the
+       map's controls and its credit in liquid glass. Examples are solid, so
+       glass is pictured here or nowhere. `liquid.js` applies the setting as
+       the sandbox's frame does, and `liquid-ground.css` stripes the canvas,
+       which draws no tiles here, so the blur and the rim have a ground. */
+    {
+      files,
+      glob: '{name}/.examples/map.html',
+      kind: 'html',
+      name: 'liquid',
+      root: SOURCE.styled,
+      scripts: ['/frame.js', '/liquid.js'],
+      styles: ['/frame.css', '/liquid-ground.css'],
     },
     /* A preview is at rest, so what focus draws is pictured apart, for the
        families that hold an example of it. */
