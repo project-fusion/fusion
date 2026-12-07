@@ -37,8 +37,7 @@ beforeEach(() => {
 afterEach(async () => {
   const ran = performance.now() - began
   const start = performance.now()
-  document.body.replaceChildren()
-  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  /* Baseline: no teardown, the example stays until the next test replaces it. */
   trace.push(
     `${trace.length + 1} test=${Math.round(ran)} teardown=${Math.round(performance.now() - start)}`,
   )
