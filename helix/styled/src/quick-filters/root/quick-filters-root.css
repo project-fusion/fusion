@@ -126,6 +126,20 @@
   padding-inline: var(--helix-space-xs);
 }
 
+/* **The hover and press washes every other inline action takes**, faded over
+   `feedback`: Save view drew nothing under the pointer (round 18). */
+[part="save"] {
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
+[part="save"]:hover:not(:disabled, [aria-disabled="true"]) {
+  background-color: var(--helix-color-hover);
+}
+
+[part="save"]:active:not(:disabled, [aria-disabled="true"]) {
+  background-color: var(--helix-color-press);
+}
+
 [part~="preset"]:focus-visible,
 [part="save"]:focus-visible,
 [part="remove"]:focus-visible {

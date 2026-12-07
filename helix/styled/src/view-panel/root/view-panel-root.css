@@ -77,6 +77,26 @@
   font-weight: var(--helix-weight-regular);
 }
 
+/* **The hover and press washes every other inline action takes**, faded over
+   `feedback`: Reset, Back and each section row drew nothing under the pointer (round 18). */
+[part="reset"],
+[part="back"],
+[part="section"] {
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
+[part="reset"]:hover:not(:disabled, [aria-disabled="true"]),
+[part="back"]:hover:not(:disabled, [aria-disabled="true"]),
+[part="section"]:hover:not(:disabled, [aria-disabled="true"]) {
+  background-color: var(--helix-color-hover);
+}
+
+[part="reset"]:active:not(:disabled, [aria-disabled="true"]),
+[part="back"]:active:not(:disabled, [aria-disabled="true"]),
+[part="section"]:active:not(:disabled, [aria-disabled="true"]) {
+  background-color: var(--helix-color-press);
+}
+
 [part="reset"]:focus-visible,
 [part="back"]:focus-visible,
 [part="section"]:focus-visible {

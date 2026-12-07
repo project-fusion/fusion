@@ -230,8 +230,11 @@ slot[name="dismiss-icon"]::slotted(*) {
    The edge is Canvas on every other tab and Highlight on the selected one, and
    keeps its width, so nothing moves. */
 @media (forced-colors: active) {
+  /* **With a width of its own**: the sunken pill the current tab takes draws
+     no bottom edge, so the Highlight below had nothing to color and every tab
+     drew the same (round 18). */
   [part="tab"] {
-    border-block-end-color: Canvas;
+    border-block-end: var(--helix-border-thick) solid Canvas;
   }
 
   :host(:state(selected)) [part="tab"] {

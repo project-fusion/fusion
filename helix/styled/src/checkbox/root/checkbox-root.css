@@ -68,7 +68,9 @@
      theme's corners: at `--helix-seed-radii: 1rem` the 16 pixel box took an 8
      pixel corner and was a circle, a Radio. A quarter is the 4 the shipped
      corner already draws on the 16 pixel box. */
-  border-radius: min(var(--helix-radii-sm), calc(var(--_checkbox-size) / 4));
+  /* Rounded to a whole pixel: a quarter of the data panels' 13px box was a
+     3.25px corner, the one fractional corner in the library (round 18). */
+  border-radius: min(var(--helix-radii-sm), round(calc(var(--_checkbox-size) / 4), 1px));
   cursor: inherit;
   inline-size: var(--_checkbox-size);
   margin: var(--helix-space-none);

@@ -95,7 +95,10 @@
     color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
-::slotted(a):hover {
+/* **The state inside the argument**, `::slotted(a:hover)`: written
+   `::slotted(a):hover` it never matched, and a link drew nothing under the
+   pointer (round 18). */
+::slotted(a:hover) {
   background-color: var(--outline-link-hover-background-color, var(--helix-color-hover));
   color: var(--outline-link-hover-color, var(--helix-color-foreground));
   text-decoration: none;

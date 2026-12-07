@@ -31,6 +31,20 @@
   gap: var(--helix-space-xs);
 }
 
+/* **In a narrow bar the count takes its own line, and the actions and Clear
+   share the next**, rather than the row wrapping from its end and leaving
+   Clear alone under the rest at 280 and 390 (round 18). The bar is its own
+   container, so it answers its width wherever it is placed. */
+:host {
+  container-type: inline-size;
+}
+
+@container (width < 30rem) {
+  [part="count"] {
+    flex-basis: 100%;
+  }
+}
+
 [part="clear"] {
   all: unset;
   box-sizing: border-box;
