@@ -1561,6 +1561,10 @@ helix-toggle[disabled]::part(item) {
     color-mix(in oklab, var(--_helix-neutral-0) 30%, transparent),
     color-mix(in oklab, var(--_helix-neutral-0) 6%, transparent)
   );
+  --helix-material-rim-light: light-dark(
+    color-mix(in oklab, var(--_helix-neutral-0) 90%, transparent),
+    color-mix(in oklab, var(--_helix-neutral-0) 45%, transparent)
+  );
   --helix-material-rim-width: var(--helix-space-sm);
 }
 
@@ -2371,6 +2375,7 @@ helix-toast:not([data-color-mode]) {
     --helix-material-panel: var(--helix-color-surface-overlay);
     --helix-material-press-highlight: inset 0 0 0 0 transparent;
     --helix-material-rim: none;
+    --helix-material-rim-light: transparent;
     --helix-material-rim-width: 0px;
     --helix-material-thumb-backdrop: none;
     --helix-material-thumb-through: 0%;

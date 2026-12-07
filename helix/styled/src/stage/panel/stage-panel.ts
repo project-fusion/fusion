@@ -2,6 +2,7 @@ import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessStagePanel } from '@fusion.dev/helix-headless/stage'
 import type { CSSResultGroup } from 'lit'
 import { property } from 'lit/decorators.js'
+import { PointerLightController } from './pointer-light.js'
 import { styles } from './stage-panel.css.js'
 
 /**
@@ -32,6 +33,9 @@ export class HelixStagePanel extends HelixHeadlessStagePanel {
   static override styles: CSSResultGroup = styles
 
   static override tier = 'helix-'
+
+  /** The light on a liquid glass rim, where a fine pointer is. */
+  protected readonly light = new PointerLightController(this)
 
   /**
    * What the panel is made of. Unset is the solid overlay surface. `glass`
