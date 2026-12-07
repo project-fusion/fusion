@@ -73,7 +73,7 @@
   font-size: var(--helix-text-field);
   font-weight: var(--helix-weight-medium);
   /* **A whole-pixel line**, so the box the content sizes is a whole pixel too:
-     at `sm` the 13px line was 19.5 and the field 37.5 beside 32px neighbours
+     at `sm` the 13px line was 19.5 and the field 37.5 beside 32px neighbors
      (round 18). The taller box is decided; the half pixel was not. */
   line-height: round(calc(1em * var(--helix-leading-normal)), 1px);
   /* Not `pointer`: the input above it already carries that, and a label with its
