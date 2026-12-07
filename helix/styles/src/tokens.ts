@@ -1179,6 +1179,30 @@ export const TOKENS: Token[] = [
     '1',
     'How far a glass control grows while it is pressed. 1 is no change.',
   ],
+  /* **The light along a pressed glass edge**, brighter than the rest of the
+     rim, which is how the reference shows a touch landing on glass. Drawn
+     only while the press lasts, and nothing until a page asks for liquid
+     glass. */
+  [
+    'material-press-highlight',
+    'inset 0 0 0 0 transparent',
+    'The brighter light along the edge of a glass control while it is pressed. Draws nothing unless the page asks for liquid glass.',
+  ],
+  /* **A thumb that travels, as glass.** Toggle Group's selection is a marker
+     that slides to the item chosen; under liquid glass it lets the track
+     through, filtered as a lens, and swells by `material-press-scale` while
+     it moves. How much of the track shows through, from 0% for none, and the
+     filter on what shows. */
+  [
+    'material-thumb-through',
+    '0%',
+    'How much of the track a sliding selection marker lets through. 0% unless the page asks for liquid glass.',
+  ],
+  [
+    'material-thumb-backdrop',
+    'none',
+    'The backdrop filter of a sliding selection marker. None unless the page asks for liquid glass.',
+  ],
   /* ======================================================== motion ====== */
   ['duration-instant', '0ms'],
   ['duration-fast', 'var(--_helix-ms-120)'],
