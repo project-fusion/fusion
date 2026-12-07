@@ -172,6 +172,20 @@
   white-space: nowrap;
 }
 
+/* **The hover and press washes every other inline action takes**, faded over
+   `feedback`: Reset drew nothing under the pointer (round 18). */
+[part="reset"] {
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
+[part="reset"]:hover:not(:disabled, [aria-disabled="true"]) {
+  background-color: var(--helix-color-hover);
+}
+
+[part="reset"]:active:not(:disabled, [aria-disabled="true"]) {
+  background-color: var(--helix-color-press);
+}
+
 [part="reset"]:focus-visible,
 [part="grip"]:focus-visible,
 [part~="pin"]:focus-visible {

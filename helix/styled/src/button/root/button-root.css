@@ -465,6 +465,13 @@ slot:not([name]) {
     color: ButtonFace;
   }
 
+  /* **The ring in the system's own focus color**, since opting the button out
+     of adjustment took its outline with it: the solid button's ring stayed the
+     token's ink while the outlined one's became `Highlight` (round 18). */
+  :host([emphasis="solid"]) [part="button"]:focus-visible {
+    outline-color: Highlight;
+  }
+
   /* **GrayText is the disabled state, so it is drawn whole**, as the
      `data-button` recipe draws it. The half opacity on top washed it into the
      Canvas behind it, a mauve on a solid button. */

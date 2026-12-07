@@ -1046,12 +1046,26 @@ helix-toggle:not([disabled])::part(item):active {
   background-color: var(--helix-color-press);
 }
 
-/* The traveling thumb is behind this item, so the label goes to full strength.
+/* **And in a group, at the weight of the group's hover rule, after it**: a
+   press is also a hover, and that rule's transparent ground outranked the
+   press above, so a pressed segment drew nothing new (round 18). */
+helix-toggle-group helix-toggle:not([disabled])::part(item):active {
+  background-color: var(--helix-color-press);
+}
+
+/* In a group the traveling thumb is behind this item, so the label goes to full strength.
    Measured, the same text came out 94.2px selected against 92.34 unselected, so
    choosing a file nudged the row it was in. */
 helix-toggle:state(selected)::part(item) {
-  background-color: transparent;
+  background-color: var(--helix-color-selected);
   color: var(--toggle-item-color-selected, var(--helix-color-foreground));
+}
+
+/* **A Toggle on its own takes the selected wash**, where it showed selected by
+   its label's lightness alone, 3.2:1 in light and 1.9:1 in dark (round 18). In
+   a group the group's thumb is the surface, so the item stays clear there. */
+helix-toggle-group helix-toggle:state(selected)::part(item) {
+  background-color: transparent;
 }
 
 /* Several pressed at once: each pressed item carries the marker's fill, which

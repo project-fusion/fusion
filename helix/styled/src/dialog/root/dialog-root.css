@@ -174,7 +174,10 @@
   font-size: var(--helix-text-xl);
   font-weight: var(--helix-weight-semibold);
   letter-spacing: var(--helix-tracking-tight);
-  line-height: var(--helix-leading-tight);
+  /* **`tight`, rounded to a whole pixel**, so the rows below it start on one:
+     1.2 of the title's size is a fractional line (28.8), and every line
+     under it landed on a subpixel (round 18). */
+  line-height: round(calc(1em * var(--helix-leading-tight)), 1px);
   margin: var(--helix-space-none);
 }
 
