@@ -78,7 +78,8 @@
    `material`, so it read the opaque overlay and no blur, and a frosted menu
    opened a solid panel beside it. The two privates inherit through the slot the
    rows are assigned to, and `menu-item.css` reads them. */
-:host([material="glass"]) [part="surface"] {
+:host([material="glass"]) [part="surface"],
+:host([material="clear"]) [part="surface"] {
   --_menu-material-fill: var(--helix-material-panel);
   --_menu-material-backdrop: var(--menu-backdrop, var(--helix-material-backdrop));
   --_floating-background-color: var(--menu-background-color, var(--_menu-material-fill));

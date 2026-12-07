@@ -98,9 +98,13 @@ export class HelixAppHeader extends HelixHeadlessAppHeader {
    * plain `position: fixed` child of the same bar opens at the bar's. So a
    * menu, a tooltip or a select in a material header is unaffected, and what is
    * caught is a consumer's own hand-positioned element.
+   *
+   * `clear` is for controls over a photo or a video: the most see-through
+   * ground, over a dim that keeps a light icon at 3:1 over a white picture,
+   * with light ink. A surface that holds text takes `glass`.
    */
   @property({ reflect: true })
-  material?: 'frosted' | 'glass' | 'transparent'
+  material?: 'clear' | 'frosted' | 'glass' | 'transparent'
 
   /**
    * Whether the banner sticks to the top of the viewport.

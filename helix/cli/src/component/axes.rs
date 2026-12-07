@@ -121,7 +121,7 @@ pub const AXES: [(&str, &[&str]); 9] = [
         "emphasis",
         &["ghost", "muted", "outlined", "solid", "subtle"],
     ),
-    ("material", &["frosted", "glass", "transparent"]),
+    ("material", &["clear", "frosted", "glass", "transparent"]),
     ("nesting", &["heading", "peer", "subordinate"]),
     ("orientation", &["auto", "horizontal", "vertical"]),
     ("separation", &["elevated", "filled", "outlined", "plain"]),

@@ -67,9 +67,12 @@ export class HelixSpatialHeatmap extends HelixHeadlessSpatialHeatmap {
    * How much of each mark comes through, as on every chart: `glass` admits the
    * most of what is behind it, `frosted` less, and absent is opaque. The
    * strength is the theme's, scaled by `--helix-material-opacity`.
+   *
+   * `clear` admits the most of all, `--helix-material-clear-opacity` of each
+   * mark, for a chart drawn over a photo or a video.
    */
   @property({ reflect: true })
-  material?: 'frosted' | 'glass'
+  material?: 'clear' | 'frosted' | 'glass'
 
   /**
    * What the plot stands on. `plain`, the default, draws nothing behind it, as a

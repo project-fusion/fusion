@@ -45,9 +45,13 @@ export class HelixStagePanel extends HelixHeadlessStagePanel {
    * against whatever shows through. A panel that holds both, such as layers
    * with a checkbox each, sits between the two: choose by what it mostly
    * holds.
+   *
+   * `clear` is for controls over a photo or a video: the most see-through
+   * ground, over a dim that keeps a light icon at 3:1 over a white picture,
+   * with light ink. A surface that holds text takes `glass`.
    */
   @property({ reflect: true })
-  material?: 'frosted' | 'glass'
+  material?: 'clear' | 'frosted' | 'glass'
 }
 
 declare global {

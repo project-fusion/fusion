@@ -201,7 +201,8 @@
 }
 
 /* *Glass, so the relief is in the same language as the page around it.** */
-:host([material="glass"]) {
+:host([material="glass"]),
+:host([material="clear"]) {
   --_spatial-heatmap-through: var(--helix-material-glass-opacity);
 }
 

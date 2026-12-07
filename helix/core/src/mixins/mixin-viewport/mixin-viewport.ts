@@ -41,7 +41,7 @@ export type ViewportControlsPlacement = 'top-start' | 'top-end' | 'bottom-start'
  * since the controls float over the drawing, and the `material` under them.
  */
 export interface ViewportControlAxes {
-  material?: 'frosted' | 'glass' | 'transparent' | undefined
+  material?: 'clear' | 'frosted' | 'glass' | 'transparent' | undefined
   raised: boolean
 }
 

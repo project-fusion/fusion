@@ -1512,6 +1512,14 @@ helix-toggle[disabled]::part(item) {
   border: var(--helix-border-thin) solid var(--helix-material-border);
 }
 
+/* Clear, for controls over a photo or a video: a dark dim under a light blur.
+   Its light ink is set in `_modes.css` with the other materials' inks. */
+[data-material="clear"] {
+  backdrop-filter: var(--helix-material-clear-backdrop);
+  background-color: var(--helix-material-panel);
+  border: var(--helix-border-thin) solid var(--helix-material-border);
+}
+
 /* **Liquid glass, as an opt-in for a page or any part of it.** Clearer than
    Helix's glass: half the blur, and a lit edge, with a control that swells a
    little and settles on a spring under a press. **It moves the brightness of
@@ -2353,6 +2361,8 @@ helix-toast:not([data-color-mode]) {
     --helix-material-blur-sm: 0px;
     --helix-material-blur-md: 0px;
     --helix-material-blur-lg: 0px;
+    --helix-material-clear-backdrop: none;
+    --helix-material-clear-dim: 100%;
     --helix-material-highlight: inset 0 0 0 0 transparent;
     --helix-material-panel: var(--helix-color-surface-overlay);
     --helix-material-rim: none;

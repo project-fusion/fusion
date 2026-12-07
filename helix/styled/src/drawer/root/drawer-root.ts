@@ -77,9 +77,13 @@ export class HelixDrawer extends HelixHeadlessDrawer {
    * content is only readable because it has a ground; dropping it makes an
    * unreadable drawer rather than a lighter one. `frosted` and `glass` are the
    * two honest points here.
+   *
+   * `clear` is for controls over a photo or a video: the most see-through
+   * ground, over a dim that keeps a light icon at 3:1 over a white picture,
+   * with light ink. A surface that holds text takes `glass`.
    */
   @property({ reflect: true })
-  material?: 'frosted' | 'glass'
+  material?: 'clear' | 'frosted' | 'glass'
 
   static override styles: CSSResultGroup = [panelStepStyles, styles]
 }

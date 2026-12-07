@@ -86,7 +86,9 @@
    `--helix-material-panel` is the *page's* ground, `neutral-0` in light and
    `neutral-900` in dark, at 72%. */
 :host([material="glass"]) [part~="surface"],
-:host([material="glass"]) [part~="arrow"] {
+:host([material="clear"]) [part~="surface"],
+:host([material="glass"]) [part~="arrow"],
+:host([material="clear"]) [part~="arrow"] {
   backdrop-filter: var(--tooltip-backdrop, var(--helix-material-backdrop));
   background-color: var(--tooltip-background-color, var(--helix-material-panel));
 }
@@ -106,27 +108,32 @@
    brings the bottom-right corner down, the top-left up, the top-right to the
    right, and the bottom-left to the left. */
 :host([material="frosted"]) [part~="arrow-top"],
-:host([material="glass"]) [part~="arrow-top"] {
+:host([material="glass"]) [part~="arrow-top"],
+:host([material="clear"]) [part~="arrow-top"] {
   clip-path: polygon(100% 0, 100% 100%, 0 100%);
 }
 
 :host([material="frosted"]) [part~="arrow-bottom"],
-:host([material="glass"]) [part~="arrow-bottom"] {
+:host([material="glass"]) [part~="arrow-bottom"],
+:host([material="clear"]) [part~="arrow-bottom"] {
   clip-path: polygon(0 0, 100% 0, 0 100%);
 }
 
 :host([material="frosted"]) [part~="arrow-left"],
-:host([material="glass"]) [part~="arrow-left"] {
+:host([material="glass"]) [part~="arrow-left"],
+:host([material="clear"]) [part~="arrow-left"] {
   clip-path: polygon(0 0, 100% 0, 100% 100%);
 }
 
 :host([material="frosted"]) [part~="arrow-right"],
-:host([material="glass"]) [part~="arrow-right"] {
+:host([material="glass"]) [part~="arrow-right"],
+:host([material="clear"]) [part~="arrow-right"] {
   clip-path: polygon(0 0, 100% 100%, 0 100%);
 }
 
 :host([material="frosted"]) [part~="surface"],
-:host([material="glass"]) [part~="surface"] {
+:host([material="glass"]) [part~="surface"],
+:host([material="clear"]) [part~="surface"] {
   border: var(--helix-border-thin) solid
     var(--tooltip-border-color, var(--helix-color-border-floating));
   color: var(--tooltip-color, var(--helix-color-foreground));

@@ -32,9 +32,13 @@ export class HelixMapMarker extends HelixHeadlessMapMarker {
   /**
    * The background of the name. Leave unset for solid. `glass` shows the map
    * through a blur, `frosted` blurs more, and `transparent` has no background.
+   *
+   * `clear` is for controls over a photo or a video: the most see-through
+   * ground, over a dim that keeps a light icon at 3:1 over a white picture,
+   * with light ink. A surface that holds text takes `glass`.
    */
   @property({ reflect: true })
-  material?: 'frosted' | 'glass' | 'transparent'
+  material?: 'clear' | 'frosted' | 'glass' | 'transparent'
 
   /**
    * How the point stands out from the map. Leave unset for a surface-colored

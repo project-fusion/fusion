@@ -64,9 +64,13 @@ export class HelixIconButton extends MixinControlSurface(HelixHeadlessIconButton
    *
    * A solid button keeps its fill, which is what it means: the material is the
    * ground of the other emphases.
+   *
+   * `clear` is for controls over a photo or a video: the most see-through
+   * ground, over a dim that keeps a light icon at 3:1 over a white picture,
+   * with light ink. A surface that holds text takes `glass`.
    */
   @property({ reflect: true })
-  material?: 'frosted' | 'glass' | 'transparent'
+  material?: 'clear' | 'frosted' | 'glass' | 'transparent'
 
   /**
    * Floats the button over the page, with the theme's floating edge and shadow,

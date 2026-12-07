@@ -41,7 +41,8 @@
    running a 16 pixel blur clamps at both edges and averages to a flat tone,
    while a tall panel directly beneath it running the same blur keeps its
    structure. */
-:host([material="glass"]) {
+:host([material="glass"]),
+:host([material="clear"]) {
   --_app-header-panel-fill: var(--app-header-background-color, var(--helix-material-translucent));
   --_app-header-panel-backdrop: var(--app-header-backdrop, var(--helix-material-backdrop));
 
@@ -57,6 +58,7 @@
    transparent line, so over a scrolled photo the bar's foot had no edge at all.
    A transparent bar takes it once it has scrolled and taken the glass. */
 :host([material="glass"]),
+:host([material="clear"]),
 :host([material="frosted"]),
 :host([material="transparent"]:state(scrolled)) {
   border-block-end-color: var(--app-header-border-color, var(--helix-material-border));

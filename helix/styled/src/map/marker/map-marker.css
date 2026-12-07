@@ -363,7 +363,8 @@
 /* **Material is the name's ground**, as it is the controls' on the frame:
    glass lets the map through under a blur, frosted turns the pair up, and
    transparent leaves the name on the map with its halo of nothing. */
-:host([material="glass"]) [part="label"] {
+:host([material="glass"]) [part="label"],
+:host([material="clear"]) [part="label"] {
   backdrop-filter: var(--helix-material-backdrop);
   background: var(--helix-material-panel);
 }

@@ -442,7 +442,8 @@
  *    is the thing translucency is for on a chart rather than decoration, and a line
  *    chart is where it costs the least, the marks being thin already.
  */
-:host([material="glass"]) [part~="line"] {
+:host([material="glass"]) [part~="line"],
+:host([material="clear"]) [part~="line"] {
   stroke-opacity: var(--helix-material-glass-opacity);
 }
 /* `frosted` admits less, which on a mark is more ink rather than more ground.

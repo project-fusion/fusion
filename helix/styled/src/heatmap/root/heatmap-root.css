@@ -147,7 +147,8 @@
   --_heatmap-area: 0.2;
 }
 
-:host([material="glass"]) {
+:host([material="glass"]),
+:host([material="clear"]) {
   --_heatmap-through: var(--helix-material-glass-opacity);
 }
 

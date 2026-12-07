@@ -13,7 +13,7 @@ accept a subset of an axis's values.
 | Axis | Values |
 |---|---|
 | `emphasis` | `ghost`, `muted`, `outlined`, `solid`, `subtle` |
-| `material` | `frosted`, `glass`, `transparent` |
+| `material` | `clear`, `frosted`, `glass`, `transparent` |
 | `nesting` | `heading`, `peer`, `subordinate` |
 | `orientation` | `auto`, `horizontal`, `vertical` |
 | `separation` | `elevated`, `filled`, `outlined`, `plain` |
@@ -224,7 +224,7 @@ other families is intentional.
 ## What each material draws
 
 Each `material` value sets two declarations together: a translucent ground and a
-backdrop filter. The three values set that pair at different strengths. They
+backdrop filter. The four values set that pair at different strengths. They
 work only as a pair. A translucent ground without a backdrop filter looks
 smeared, and a filter behind an opaque ground cannot be seen. With no
 `material`, a surface is opaque.
@@ -233,10 +233,12 @@ smeared, and a filter behind an opaque ground cannot be seen. With no
 |---|---|
 | `glass` | A translucent ground and the backdrop filter that makes it read |
 | `frosted` | A heavier ground under a heavier blur with no added saturation: 80% of the ground under a 32px blur, against glass's 72% in light under 16px. Every family but App Header draws `glass` at one coverage, a Dialog and a Drawer included, so `frosted` is heavier on all of them |
+| `clear` | A dark dim under a light blur, with light ink, for controls over a photo or a video. The most see-through of the four |
 | `transparent` | Neither, so the page shows through structure and spacing |
 
-Use `frosted` for a surface that has to stay readable over a busy page. A theme
-sets how strong each pair is. The three values choose which pair a surface uses.
+Use `frosted` for a surface that has to stay readable over a busy page, and
+`clear` for controls over media. A theme sets how strong each pair is. The
+values choose which pair a surface uses.
 
 ## What each orientation does
 

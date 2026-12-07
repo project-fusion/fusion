@@ -439,7 +439,8 @@ slot[name="footer-actions"]::slotted(helix-button[emphasis="ghost"]) {
    an unfiltered page is a smear: either declaration alone does nothing, so the
    component owns both and a consumer says what it wants rather than assembling
    it. */
-:host([material="glass"]) {
+:host([material="glass"]),
+:host([material="clear"]) {
   /* **The body keeps the muted ink an opaque card takes**, so `material`
      changes the ground and not the hierarchy. Glass raises its own quiet ink to
      4.5:1 over black and over white seen through it, in `_modes.css`. The body

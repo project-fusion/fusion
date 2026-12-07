@@ -81,7 +81,8 @@
   mask-composite: intersect;
 }
 
-:host([material="glass"])::after {
+:host([material="glass"])::after,
+:host([material="clear"])::after {
   backdrop-filter: var(--stage-panel-backdrop, var(--helix-material-backdrop));
   background-color: var(--stage-panel-background-color, var(--helix-material-panel));
 }

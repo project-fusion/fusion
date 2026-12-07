@@ -135,9 +135,12 @@ export class HelixLineChart extends HelixHeadlessLineChart {
    * **`transparent` is where this one stops.** A mark with no ink is not a
    * material choice, it is an absent series, and a chart says that by not
    * having the datum rather than by painting it invisibly.
+   *
+   * `clear` admits the most of all, `--helix-material-clear-opacity` of each
+   * mark, for a chart drawn over a photo or a video.
    */
   @property({ reflect: true })
-  material?: 'frosted' | 'glass'
+  material?: 'clear' | 'frosted' | 'glass'
 
   static override styles: CSSResultGroup = [
     motionStyles,

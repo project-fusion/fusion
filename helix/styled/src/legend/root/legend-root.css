@@ -110,7 +110,9 @@
 /* Glass, thinning whatever emphasis drew, so an outlined swatch goes see-through
    at its edge rather than the material being a no-op on a box with no fill. */
 [part~="entry"][data-material="glass"]::before,
-:host([material="glass"]) [part~="entry"]:not([data-material])::before {
+[part~="entry"][data-material="clear"]::before,
+:host([material="glass"]) [part~="entry"]:not([data-material])::before,
+:host([material="clear"]) [part~="entry"]:not([data-material])::before {
   --_legend-through: var(--helix-material-glass-opacity);
 }
 /* `frosted` admits less, which on a mark is more ink rather than more ground.

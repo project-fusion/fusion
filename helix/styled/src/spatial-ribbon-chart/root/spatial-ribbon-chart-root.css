@@ -81,7 +81,8 @@
   --_spatial-ribbon-chart-line: var(--_spatial-ribbon-chart-color);
 }
 
-:host([material="glass"]) {
+:host([material="glass"]),
+:host([material="clear"]) {
   --_spatial-ribbon-chart-through: var(--helix-material-glass-opacity);
 }
 
