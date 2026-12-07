@@ -39,6 +39,12 @@ export class HelixStagePanel extends HelixHeadlessStagePanel {
    * What the panel is made of. Unset is the solid overlay surface. `glass`
    * shows the canvas through a blur, and `frosted` blurs more. Your theme
    * sets how see-through each one is.
+   *
+   * Glass suits a panel of controls, navigation, a title, or a status line,
+   * and a list or long text reads best solid, since each line is read
+   * against whatever shows through. A panel that holds both, such as layers
+   * with a checkbox each, sits between the two: choose by what it mostly
+   * holds.
    */
   @property({ reflect: true })
   material?: 'frosted' | 'glass'
