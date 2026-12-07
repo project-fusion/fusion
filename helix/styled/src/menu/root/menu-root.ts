@@ -43,6 +43,8 @@ import { styles } from './menu-root.css.js'
  * @cssproperty --menu-min-inline-size - The narrowest the menu gets.
  * @cssproperty --menu-scrim-color - With the sheet imported, the color of the scrim behind an open sheet. Defaults to `--helix-color-overlay`, as Drawer's scrim does.
  * @cssproperty --menu-shadow - Shadow under the panel. Defaults to `--helix-shadow-floating`, so the panel keeps a shadow over any content below it.
+ *
+ * @layer floating
  */
 @customElement('helix-menu')
 export class HelixMenu extends HelixHeadlessMenu {

@@ -26,6 +26,8 @@ import { styles } from './stage-panel.css.js'
  * @cssproperty --stage-panel-inline-size - The panel's width. Unset, it takes the width of what it holds.
  * @cssproperty --stage-panel-padding - The space inside the panel's edge.
  * @cssproperty --stage-panel-shadow - The panel's shadow, and the light along a glass panel's edge.
+ *
+ * @layer floating
  */
 @customElement('helix-stage-panel')
 export class HelixStagePanel extends HelixHeadlessStagePanel {

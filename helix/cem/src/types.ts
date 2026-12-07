@@ -251,6 +251,14 @@ export interface HelixMetadata {
   interactive?: 'button' | 'link'
 
   /**
+   * The layer the element's surface sits in, from `@layer`: `floating` for a
+   * surface that lies over other content, such as a stage panel, a menu, or a
+   * map's controls. A preview that shows glass gives a floating surface the
+   * material and leaves content solid. Absent for content.
+   */
+  layer?: 'floating'
+
+  /**
    * What the component is for, and the one axis the catalog groups on.
    *
    * A closed set the metadata plugin checks, so an unknown word is dropped
