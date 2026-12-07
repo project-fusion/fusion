@@ -326,16 +326,16 @@ const floating = (manifest.modules ?? [])
   .map((declaration) => declaration.tagName)
   .sort()
 
-/* **The setting at Liquid, for a page the visual check writes**, which has
+/* **The setting at Glass, for a page the visual check writes**, which has
    no render message to carry it: the stage pictured with its floating
-   surfaces in liquid glass. `dressFloating` reaches nothing outside its own
+   surfaces in glass. `dressFloating` reaches nothing outside its own
    body, which is how the built-in frame runs it too, so its source called
    once is the whole script. Loaded after `frame.js`, deferred, so the
    example's markup is in the page. */
 const { dressFloating } = await import(join(root, 'helix/styled/dist/sandbox/frame.js'))
 await writeFile(
-  join(out, 'liquid.js'),
-  `(${dressFloating})(document.body, 'liquid', ${JSON.stringify(floating)})\n`,
+  join(out, 'glass.js'),
+  `(${dressFloating})(document.body, 'glass', ${JSON.stringify(floating)})\n`,
 )
 
 const built = await Bun.build({

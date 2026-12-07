@@ -58,7 +58,6 @@ const MATERIAL_LABEL: Record<PreviewMaterial, string> = {
   clear: 'Clear material',
   frosted: 'Frosted material',
   glass: 'Glass material',
-  liquid: 'Liquid material',
   solid: 'Solid material',
 }
 
@@ -66,7 +65,6 @@ const MATERIAL_ICON: Record<PreviewMaterial, string> = {
   clear: 'circle',
   frosted: 'cloud',
   glass: 'circle-half',
-  liquid: 'sparkle',
   solid: 'square',
 }
 

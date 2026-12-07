@@ -8,11 +8,15 @@ describe('the material in the address', () => {
   })
 
   test('comes back as it went in', () => {
-    for (const material of ['frosted', 'glass', 'liquid', 'clear'] as const) {
+    for (const material of ['frosted', 'glass', 'clear'] as const) {
       const query = writeUrlState({ ...DEFAULTS, example: 'map', family: 'stage', material })
       expect(query).toBe(`?e=stage.map&m=${material}`)
       expect(readUrlState(query).material).toBe(material)
     }
+  })
+
+  test('reads liquid, a setting until glass took what it drew, as glass', () => {
+    expect(readUrlState('?e=stage.map&m=liquid').material).toBe('glass')
   })
 
   test('drops a value it does not know', () => {
