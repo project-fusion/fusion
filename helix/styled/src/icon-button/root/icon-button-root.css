@@ -469,8 +469,10 @@
 
 /* **The lit edge and the swell of liquid glass**, which draw nothing and
    move nothing until a page sets `data-glass="liquid"`: `material-highlight`
-   is an empty shadow and `material-press-scale` is 1 by default. The swell
-   settles on the spring curve, and does not happen where motion is reduced. */
+   and `material-press-highlight` are empty shadows and `material-press-scale`
+   is 1 by default. While a press lasts the edge brightens and the control
+   swells, settling on the spring curve; neither happens where motion is
+   reduced, and the edge does not light where glass goes solid. */
 :host([material="glass"][raised]:not([emphasis="solid"])) [part="button"],
 :host([material="frosted"][raised]:not([emphasis="solid"])) [part="button"] {
   border-width: var(--icon-button-border-width, var(--helix-border-floating));
@@ -482,13 +484,24 @@
 :host([material="frosted"]) [part="button"] {
   transition:
     background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    box-shadow var(--helix-duration-feedback) var(--helix-easing-feedback),
     color var(--helix-duration-feedback) var(--helix-easing-feedback),
     scale var(--helix-duration-slow) var(--helix-easing-spring);
 }
 
 :host([material="glass"]:not(:disabled)) [part="button"]:active,
 :host([material="frosted"]:not(:disabled)) [part="button"]:active {
+  box-shadow: var(--helix-material-press-highlight);
   scale: var(--helix-material-press-scale);
+}
+
+/* A raised one keeps its lift under the press, with the brighter edge on top. */
+:host([material="glass"][raised]:not([emphasis="solid"]):not(:disabled)) [part="button"]:active,
+:host([material="frosted"][raised]:not([emphasis="solid"]):not(:disabled)) [part="button"]:active {
+  border-width: var(--icon-button-border-width, var(--helix-border-floating));
+  box-shadow:
+    var(--helix-material-press-highlight), var(--helix-material-highlight),
+    var(--icon-button-shadow, var(--helix-shadow-floating));
 }
 
 /* No ground at all: the glyph over the surface, for one quiet enough to hold it. */

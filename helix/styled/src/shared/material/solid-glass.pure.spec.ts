@@ -40,8 +40,37 @@ describe('glass that goes solid', () => {
       '--helix-material-panel: var(--helix-color-surface-overlay)',
       '--helix-material-translucent: var(--helix-color-surface-overlay)',
       '--helix-material-translucent-strong: var(--helix-color-surface-overlay)',
+      '--helix-material-press-highlight: inset 0 0 0 0 transparent',
+      '--helix-material-thumb-backdrop: none',
+      '--helix-material-thumb-through: 0%',
     ]) {
       expect(body.replace(/\s+/g, ' ')).toContain(token)
     }
+  })
+})
+
+describe('liquid glass', () => {
+  const liquid = (): string => {
+    const match = base.match(/\[data-glass="liquid"\]\s*\{([^}]*)\}/)
+    if (!match) {
+      throw new Error('no liquid recipe in base.css')
+    }
+    return (match[1] ?? '').replace(/\s+/g, ' ')
+  }
+
+  test('lights a pressed edge and makes the sliding selection a lens', () => {
+    const recipe = liquid()
+    expect(recipe).toContain('--helix-material-press-highlight: inset')
+    expect(recipe).toContain('--helix-material-thumb-through: 28%')
+    expect(recipe).toContain('--helix-material-thumb-backdrop: blur(')
+  })
+
+  test('swells nothing where motion is reduced', () => {
+    const reduced = [
+      ...base.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?\})\s*\}/g),
+    ]
+      .map((match) => match[1] ?? '')
+      .join(' ')
+    expect(reduced).toContain('--helix-material-press-scale: 1')
   })
 })

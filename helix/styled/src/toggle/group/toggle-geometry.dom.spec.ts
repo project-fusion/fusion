@@ -36,6 +36,21 @@ if (hasLayout()) {
       }
     }
 
+    /* Under liquid glass the thumb is a lens: it lets the track through and
+       filters it, and with no liquid glass it is the solid marker it was. Read
+       from the computed style, so the tokens the base layer sets are what is
+       held, wherever they are written. */
+    test('the thumb is glass under liquid glass, and solid without it', async () => {
+      const wrapper = (await mount(`<div data-glass="liquid">${markup}</div>`)) as HTMLElement
+      const liquid = wrapper.querySelector('helix-toggle-group') as unknown as Updatable
+      await settle(liquid)
+      const glassy = getComputedStyle(part(liquid, 'indicator') as HTMLElement)
+      expect(glassy.backdropFilter).toContain('blur(')
+      const plain = (await mount(markup)) as Updatable
+      await settle(plain)
+      expect(getComputedStyle(part(plain, 'indicator') as HTMLElement).backdropFilter).toBe('none')
+    })
+
     test('the thumb sits exactly on the segment it marks', async () => {
       const group = (await mount(markup)) as Updatable & { value: string }
       await settle(group)

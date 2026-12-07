@@ -167,9 +167,26 @@
     box-shadow var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
-/* One marker that travels. */
+/* **One marker that travels**, and under liquid glass a lens: it lets
+   `material-thumb-through` of the track through, filtered by
+   `material-thumb-backdrop`, and while it moves, from `data-moving` until it
+   arrives, it swells by `material-press-scale` with its edge lit as a
+   pressed glass control's is. All four are no change until a page sets
+   `data-glass="liquid"`, the swell stops where motion is reduced, and the
+   track stops showing through where glass goes solid. */
 [part="indicator"] {
+  backdrop-filter: var(--helix-material-thumb-backdrop, none);
+  background-color: var(
+    --toggle-group-indicator-color,
+    color-mix(
+      in oklab,
+      var(--_indicator-surface) calc(100% - var(--helix-material-thumb-through, 0%)),
+      transparent
+    )
+  );
   block-size: var(--indicator-block-size, 0);
+  box-shadow:
+    var(--helix-material-highlight), var(--toggle-group-indicator-shadow, var(--helix-shadow-sm));
   inline-size: var(--indicator-inline-size, 0);
   inset-block-start: 0;
   inset-inline-start: 0;
@@ -179,8 +196,17 @@
   transition:
     translate var(--helix-duration-normal) var(--helix-easing-emphasized),
     inline-size var(--helix-duration-normal) var(--helix-easing-emphasized),
-    opacity var(--helix-duration-fast) var(--helix-easing-standard);
+    opacity var(--helix-duration-fast) var(--helix-easing-standard),
+    scale var(--helix-duration-slow) var(--helix-easing-spring),
+    box-shadow var(--helix-duration-feedback) var(--helix-easing-feedback);
   z-index: var(--helix-layer-base);
+}
+
+[part="indicator"][data-moving] {
+  box-shadow:
+    var(--helix-material-press-highlight),
+    var(--toggle-group-indicator-shadow, var(--helix-shadow-sm));
+  scale: var(--helix-material-press-scale);
 }
 
 /* Hidden until it has somewhere to be, so it fades in rather than sliding from a
