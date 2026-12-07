@@ -1513,14 +1513,18 @@ helix-toggle[disabled]::part(item) {
 }
 
 /* **Liquid glass, as an opt-in for a page or any part of it.** Clearer than
-   Helix's glass: half the blur, more saturation, and a lit edge, with a
-   control that swells a little and settles on a spring under a press. The
+   Helix's glass: half the blur, and a lit edge, with a control that swells a
+   little and settles on a spring under a press. **It moves the brightness of
+   its ground, up in light and down in dark**, as Apple's regular variant
+   adjusts luminosity, with a little saturation: at 1.8 times saturation a busy
+   ground came through as pastel blotches, in the December 6, 2026 study. The
    coverage stays the theme's, so text on it keeps the contrast every glass
    surface has. It moves only tokens, and a custom property crosses into every
    component, so each glass surface inside takes it. The refraction and the
    moving light of the reference need a shader and are not drawn. */
 [data-glass="liquid"] {
-  --helix-material-backdrop: blur(var(--helix-material-blur-sm)) saturate(1.8);
+  --helix-material-backdrop: blur(var(--helix-material-blur-sm)) saturate(1.25)
+    brightness(var(--_helix-material-luminosity));
   --helix-material-highlight:
     inset 0 1px 0 0
     light-dark(
@@ -1538,7 +1542,7 @@ helix-toggle[disabled]::part(item) {
       color-mix(in oklab, var(--_helix-neutral-0) 5%, transparent)
     );
   --helix-material-press-scale: 1.06;
-  --helix-material-rim: blur(2px) saturate(1.8) brightness(1.06);
+  --helix-material-rim: blur(2px) saturate(1.25) brightness(1.06);
   --helix-material-rim-color: light-dark(
     color-mix(in oklab, var(--_helix-neutral-0) 30%, transparent),
     color-mix(in oklab, var(--_helix-neutral-0) 6%, transparent)
@@ -2331,13 +2335,16 @@ helix-toast:not([data-color-mode]) {
 }
 
 /* **Glass goes solid where a reader asks for less transparency or more
-   contrast.** `prefers-reduced-transparency` is Chromium's alone as of
-   December 2026, and `prefers-contrast` is in every engine. Each glass and
-   frosted ground becomes the overlay surface, the blur goes, and so does the
-   lit edge; the edge each surface draws stays, being a line rather than a
-   see-through. The coverage tokens are left alone, because a chart's washes
+   contrast, or where the system forces its colors.**
+   `prefers-reduced-transparency` is Chromium's alone as of December 2026, and
+   `prefers-contrast` is in every engine. Forced colors is named as well: a
+   custom high contrast palette on Windows reports `prefers-contrast: custom`,
+   and glass stayed see-through there, with only the browser's backplates
+   keeping its text legible. Each glass and frosted ground becomes the overlay
+   surface, the blur goes, and so does the lit edge; the edge each surface
+   draws stays, being a line rather than a see-through. The coverage tokens are left alone, because a chart's washes
    read them and a wash is not a surface. */
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   :root,
   [data-helix-theme],
   [data-glass] {

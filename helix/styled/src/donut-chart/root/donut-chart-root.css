@@ -397,7 +397,7 @@
 }
 /* `frosted` admits less, which on a mark is more ink rather than more ground.
    Glass and frosted take the same two tokens a glass and a frosted surface
-   read, 0.72 and 0.88 at full strength, so a chart and a card mean the same
+   read, 0.72 and 0.8 at full strength, so a chart and a card mean the same
    thing by the word. */
 :host([material="frosted"]) [part~="segment"] {
   stroke-opacity: var(--helix-material-frosted-opacity);

@@ -115,7 +115,7 @@
 }
 /* `frosted` admits less, which on a mark is more ink rather than more ground.
    Glass and frosted take the same two tokens a glass and a frosted surface
-   read, 0.72 and 0.88 at full strength, so a chart and a card mean the same
+   read, 0.72 and 0.8 at full strength, so a chart and a card mean the same
    thing by the word. Absent is still fully
    opaque, so the three points read glass, frosted, then no attribute at all.
    On the host only: the per-entry mark is `glass` or nothing, so there is no
