@@ -10,9 +10,13 @@
   position: relative;
 }
 
-/* **Three rows, so no two regions overlap.** The top and bottom rows take
-   the height their panels need, and `start` and `end` stand in what is left
-   between them, each in its half. The padding keeps every panel inside a
+/* **Three rows and three columns, so no two regions overlap.** The top and
+   bottom rows take the height their panels need, and `start` and `end` stand
+   in what is left between them. **Each side is one column**, its corner
+   regions and its edge region sharing it, as wide as the widest panel on
+   that side up to the whole width, so a toolbar in the corner and a list
+   under it share an edge and the toolbar keeps its controls on one line. The
+   middle column is the canvas's. The padding keeps every panel inside a
    phone's safe area. */
 [part="container"] {
   block-size: 100%;
@@ -20,10 +24,10 @@
   display: grid;
   gap: var(--stage-gap, var(--helix-space-sm));
   grid-template-areas:
-    "top top"
-    "start end"
-    "bottom bottom";
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    "top top top"
+    "start . end"
+    "bottom bottom bottom";
+  grid-template-columns: fit-content(100%) minmax(0, 1fr) fit-content(100%);
   grid-template-rows: auto minmax(0, 1fr) auto;
   padding-block: max(var(--stage-padding, var(--helix-space-sm)), env(safe-area-inset-top, 0px))
     max(var(--stage-padding, var(--helix-space-sm)), env(safe-area-inset-bottom, 0px));
@@ -41,6 +45,17 @@
   --viewport-inset-end: var(--stage-inset-end);
   --viewport-inset-start: var(--stage-inset-start);
   --viewport-inset-top: var(--stage-inset-top);
+  --viewport-inset-bottom-end-block: var(--stage-inset-bottom-end-block);
+  --viewport-inset-bottom-end-inline: var(--stage-inset-bottom-end-inline);
+  --viewport-inset-bottom-start-block: var(--stage-inset-bottom-start-block);
+  --viewport-inset-bottom-start-inline: var(--stage-inset-bottom-start-inline);
+  --viewport-inset-top-end-block: var(--stage-inset-top-end-block);
+  --viewport-inset-top-end-inline: var(--stage-inset-top-end-inline);
+  --viewport-inset-top-start-block: var(--stage-inset-top-start-block);
+  --viewport-inset-top-start-inline: var(--stage-inset-top-start-inline);
+  /* The canvas's controls sit as far in from its edge as the panels do, so
+     a map's buttons and its credit line up with the panels beside them. */
+  --viewport-edge: var(--stage-padding, var(--helix-space-sm));
 
   inset: 0;
   pointer-events: auto;
@@ -48,14 +63,13 @@
   z-index: 0;
 }
 
-/* **Each row lays out on its own**, so a wide status line centered in the
-   bottom row leaves the top corners their room. The center takes the width
-   its panels need and the corners share the rest equally, which keeps the
-   center on the stage's center line. */
+/* **The rows take the stage's columns**, so a corner region is exactly as
+   wide as the side region under or over it. A panel at the center of a row
+   is centered in the middle column, between the two sides. */
 [part="row"] {
   display: grid;
   gap: var(--stage-gap, var(--helix-space-sm));
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: subgrid;
   min-inline-size: 0;
   pointer-events: none;
   position: relative;
@@ -72,9 +86,11 @@
   grid-area: bottom;
 }
 
-/* A press in the space a region leaves passes through to the canvas, and a
-   press on a panel stays with the panel. */
+/* **Every panel as wide as its column.** A press in the space a region
+   leaves passes through to the canvas, and a press on a panel stays with the
+   panel. */
 [part~="region"] {
+  align-items: stretch;
   display: flex;
   flex-direction: column;
   gap: var(--stage-gap, var(--helix-space-sm));
@@ -94,40 +110,26 @@
   max-inline-size: 100%;
 }
 
-[part~="top-start"] {
-  align-items: flex-start;
-}
-
-[part~="top"] {
-  align-items: center;
-}
-
-[part~="top-end"] {
-  align-items: flex-end;
+/* A centered region takes the width of its widest panel, up to the
+   middle column. */
+[part~="top"],
+[part~="bottom"] {
+  inline-size: max-content;
+  justify-self: center;
+  max-inline-size: 100%;
 }
 
 [part~="start"] {
-  align-items: flex-start;
   grid-area: start;
 }
 
 [part~="end"] {
-  align-items: flex-end;
   grid-area: end;
 }
 
-[part~="bottom-start"] {
-  align-items: flex-start;
-  justify-content: flex-end;
-}
-
-[part~="bottom"] {
-  align-items: center;
-  justify-content: flex-end;
-}
-
+[part~="bottom-start"],
+[part~="bottom"],
 [part~="bottom-end"] {
-  align-items: flex-end;
   justify-content: flex-end;
 }
 

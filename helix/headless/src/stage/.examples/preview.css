@@ -15,7 +15,7 @@
 /* The stage draws nothing of its own on this tier: its height, its rows,
    and where each region sits are the page's, written through its parts. */
 helix-headless-stage {
-  block-size: 24rem;
+  block-size: 100dvh;
   display: block;
   overflow: clip;
   position: relative;
@@ -27,10 +27,10 @@ helix-headless-stage::part(container) {
   display: grid;
   gap: 0.5rem;
   grid-template-areas:
-    "top top"
-    "start end"
-    "bottom bottom";
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    "top top top"
+    "start . end"
+    "bottom bottom bottom";
+  grid-template-columns: fit-content(100%) minmax(0, 1fr) fit-content(100%);
   grid-template-rows: auto minmax(0, 1fr) auto;
   padding: 0.5rem;
   pointer-events: none;
@@ -44,15 +44,17 @@ helix-headless-stage::part(canvas) {
   z-index: 0;
 }
 
+/* The rows take the stage's columns, so each side is one column. */
 helix-headless-stage::part(row) {
   display: grid;
   gap: 0.5rem;
   grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: subgrid;
   position: relative;
   z-index: 1;
 }
 
+/* Every panel as wide as its column. */
 helix-headless-stage::part(region) {
   display: flex;
   flex-direction: column;
@@ -62,29 +64,25 @@ helix-headless-stage::part(region) {
   z-index: 1;
 }
 
-helix-headless-stage::part(top-start),
-helix-headless-stage::part(start),
-helix-headless-stage::part(bottom-start) {
-  align-items: flex-start;
-}
-
 helix-headless-stage::part(start) {
   grid-area: start;
 }
 
+helix-headless-stage::part(end) {
+  grid-area: end;
+}
+
 helix-headless-stage::part(top),
 helix-headless-stage::part(bottom) {
-  align-items: center;
+  inline-size: max-content;
+  justify-self: center;
+  max-inline-size: 100%;
 }
 
 helix-headless-stage::part(bottom-start),
 helix-headless-stage::part(bottom),
 helix-headless-stage::part(bottom-end) {
   justify-content: flex-end;
-}
-
-helix-headless-stage::part(bottom-end) {
-  align-items: flex-end;
 }
 
 /* The sheet a narrow stage moves its lower panels into. */

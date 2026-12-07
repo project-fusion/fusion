@@ -51,14 +51,14 @@
   position: absolute;
   /* The corner, which the host says and this reads. Logical insets, so a
      right-to-left page moves them without a consumer writing a second rule. */
-  inset-block-start: var(--helix-space-sm);
-  inset-inline-end: var(--helix-space-sm);
-  /* **Clear of a Stage's panels**, which the stage measures and writes on the
-     canvas as these four. A margin on an absolutely placed box moves it off
-     the edge it is anchored to and leaves the other alone, so one rule serves
-     all four corners. Zero outside a stage. */
-  margin-block: var(--viewport-inset-top, 0px) var(--viewport-inset-bottom, 0px);
-  margin-inline: var(--viewport-inset-start, 0px) var(--viewport-inset-end, 0px);
+  inset-block-start: var(--viewport-edge, var(--helix-space-sm));
+  inset-inline-end: var(--viewport-edge, var(--helix-space-sm));
+  /* **Clear of a Stage's panels in the same corner and along the same side**,
+     which the stage measures and writes on the canvas for each corner. A
+     margin on an absolutely placed box moves it off the edge it is anchored
+     to and leaves the other alone. Zero outside a stage. */
+  margin-block-start: var(--viewport-inset-top-end-block, 0px);
+  margin-inline-end: var(--viewport-inset-top-end-inline, 0px);
   transition: opacity var(--helix-duration-fast) var(--helix-easing-standard);
 }
 
@@ -113,8 +113,8 @@
 /* Said as well as defaulted, so a consumer can put the controls back in the
    resting corner from markup rather than by removing an attribute. */
 :host([controls-placement="top-end"]) [part="controls"] {
-  inset-block: var(--helix-space-sm) auto;
-  inset-inline: auto var(--helix-space-sm);
+  inset-block: var(--viewport-edge, var(--helix-space-sm)) auto;
+  inset-inline: auto var(--viewport-edge, var(--helix-space-sm));
 }
 
 /* **A corner each, because there is no safe default.** MapLibre puts its own
@@ -124,18 +124,24 @@
    The shorthand rather than the two longhands, so one rule replaces both edges
    and a corner cannot be left half-set. */
 :host([controls-placement="top-start"]) [part="controls"] {
-  inset-block: var(--helix-space-sm) auto;
-  inset-inline: var(--helix-space-sm) auto;
+  inset-block: var(--viewport-edge, var(--helix-space-sm)) auto;
+  inset-inline: var(--viewport-edge, var(--helix-space-sm)) auto;
+  margin: var(--viewport-inset-top-start-block, 0px) 0 0 0;
+  margin-inline-start: var(--viewport-inset-top-start-inline, 0px);
 }
 
 :host([controls-placement="bottom-end"]) [part="controls"] {
-  inset-block: auto var(--helix-space-sm);
-  inset-inline: auto var(--helix-space-sm);
+  inset-block: auto var(--viewport-edge, var(--helix-space-sm));
+  inset-inline: auto var(--viewport-edge, var(--helix-space-sm));
+  margin: 0 0 var(--viewport-inset-bottom-end-block, 0px) 0;
+  margin-inline-end: var(--viewport-inset-bottom-end-inline, 0px);
 }
 
 :host([controls-placement="bottom-start"]) [part="controls"] {
-  inset-block: auto var(--helix-space-sm);
-  inset-inline: var(--helix-space-sm) auto;
+  inset-block: auto var(--viewport-edge, var(--helix-space-sm));
+  inset-inline: var(--viewport-edge, var(--helix-space-sm)) auto;
+  margin: 0 0 var(--viewport-inset-bottom-start-block, 0px) 0;
+  margin-inline-start: var(--viewport-inset-bottom-start-inline, 0px);
 }
 
 [part="pan-up"] {

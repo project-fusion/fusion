@@ -1,12 +1,9 @@
+/* The stage fills the frame, as it fills a page or a pane in an app. */
 helix-stage {
-  --stage-block-size: 36rem;
+  --stage-block-size: 100dvh;
 }
 
 /* A list read row by row, so it sits on the solid surface. */
-.vans {
-  --stage-panel-inline-size: 14rem;
-}
-
 .vans ul {
   display: grid;
   gap: var(--helix-space-xs);
@@ -19,5 +16,6 @@ helix-stage {
   align-items: center;
   display: flex;
   font-size: var(--helix-text-sm);
+  gap: var(--helix-space-md);
   justify-content: space-between;
 }

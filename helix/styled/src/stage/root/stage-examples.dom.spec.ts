@@ -31,7 +31,7 @@ describe('the preview example', () => {
 })
 
 describe('the map example', () => {
-  run("keeps the map's buttons below the title panel", async () => {
+  run("keeps the map's buttons in their own corner, which no panel takes", async () => {
     await example(map)
     await idle()
     const stage = document.querySelector('helix-stage') as Stage
@@ -39,7 +39,9 @@ describe('the map example', () => {
       .querySelector('helix-map')
       ?.shadowRoot?.querySelector('[part="controls"]')
       ?.getBoundingClientRect()
-    const top = stage.getBoundingClientRect().top
-    expect(controls && controls.top - top).toBeGreaterThanOrEqual(stage.insets.top)
+    const from = (controls?.top ?? 0) - stage.getBoundingClientRect().top
+    expect(stage.insets.top).toBeGreaterThan(0)
+    expect(from).toBeGreaterThan(0)
+    expect(from).toBeLessThan(stage.insets.top)
   })
 })

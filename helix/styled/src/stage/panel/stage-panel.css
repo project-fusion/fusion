@@ -20,6 +20,22 @@
   padding: var(--stage-panel-padding, var(--helix-space-sm));
 }
 
+/* **A toolbar sits close to the panel's edge.** Its buttons are ghosts that
+   carry their own space around each glyph, so the panel's padding outside
+   them read as a second frame around small icons. Pulled in to the smallest
+   step, the edge sits as close to the buttons as a toolbar's own edge would.
+   Its own cap of the full width is widened by the same two margins, or it
+   came out three pixels short of its buttons and wrapped. */
+::slotted(helix-toolbar) {
+  --_stage-panel-pull: calc(
+    var(--helix-space-2xs) -
+    var(--stage-panel-padding, var(--helix-space-sm))
+  );
+
+  margin: var(--_stage-panel-pull);
+  max-inline-size: calc(100% - var(--_stage-panel-pull) * 2);
+}
+
 /* **Glass is drawn under the panel, in two layers.** The first is the rim:
    the canvas a little blurred, more saturated, and brighter, which is how the
    edge of a lens reads in CSS. The second is the ground and its blur, over the

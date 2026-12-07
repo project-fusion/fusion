@@ -106,6 +106,77 @@ export const insetsOf = (
   }
 }
 
+/** The four corners of a stage, where a canvas keeps small controls. */
+export const CORNERS = ['top-start', 'top-end', 'bottom-start', 'bottom-end'] as const
+
+/** One of the four corners of a stage. */
+export type StageCorner = (typeof CORNERS)[number]
+
+/**
+ * How far a control in each corner of the canvas moves to clear the panels,
+ * in pixels: `block` away from the top or bottom edge, `inline` away from the
+ * start or end edge.
+ */
+export type StageCornerInsets = Record<StageCorner, { block: number; inline: number }>
+
+/** A stage with no panels in any corner or along either side. */
+export const NO_CORNERS: StageCornerInsets = {
+  'bottom-end': { block: 0, inline: 0 },
+  'bottom-start': { block: 0, inline: 0 },
+  'top-end': { block: 0, inline: 0 },
+  'top-start': { block: 0, inline: 0 },
+}
+
+/**
+ * The space a canvas's own control in each corner moves by, from where the
+ * panels are drawn.
+ *
+ * **A corner answers to its own corner region and its own side, and to
+ * nothing else**, because a control there sits in that corner: the panels in
+ * the same corner push it away from the top or bottom edge, below or above
+ * them, and the panels along the same side push it in from that side. A
+ * status line centered at the bottom, or a title in the opposite corner,
+ * leaves it where it is. The edge figures `insetsOf` gives are for framing a
+ * camera, which has to clear every panel at once.
+ */
+export const cornersOf = (
+  size: { height: number; width: number },
+  boxes: Partial<Record<StageRegion, StageBox>>,
+  rtl = false,
+): StageCornerInsets => {
+  const reach = (length: number): number => Math.ceil(Math.max(0, length))
+  const fromInline = (box: StageBox | undefined, side: 'end' | 'start'): number => {
+    if (!box) {
+      return 0
+    }
+    const left = (side === 'start') !== rtl
+    return reach(left ? box.x + box.width : size.width - box.x)
+  }
+  const fromBlock = (box: StageBox | undefined, edge: 'bottom' | 'top'): number => {
+    if (!box || box.width <= 0 || box.height <= 0) {
+      return 0
+    }
+    return reach(edge === 'top' ? box.y + box.height : size.height - box.y)
+  }
+  const corners = { ...NO_CORNERS }
+  for (const corner of CORNERS) {
+    const [edge, side] = corner.split('-') as ['bottom' | 'top', 'end' | 'start']
+    const along = boxes[side]
+    corners[corner] = {
+      block: fromBlock(boxes[corner], edge),
+      inline: along && along.width > 0 && along.height > 0 ? fromInline(along, side) : 0,
+    }
+  }
+  return corners
+}
+
+/** Whether two sets of corner insets are the same, to the pixel. */
+export const sameCorners = (one: StageCornerInsets, other: StageCornerInsets): boolean =>
+  CORNERS.every(
+    (corner) =>
+      one[corner].block === other[corner].block && one[corner].inline === other[corner].inline,
+  )
+
 /** Whether two sets of insets are the same, to the pixel. */
 export const sameInsets = (one: StageInsets, other: StageInsets): boolean =>
   one.bottom === other.bottom &&

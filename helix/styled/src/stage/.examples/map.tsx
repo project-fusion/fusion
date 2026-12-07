@@ -73,7 +73,7 @@ export function Example() {
         material="glass"
         slot="bottom"
       >
-        <helix-text scale="caption">Updated 2 minutes ago</helix-text>
+        <helix-text scale="caption">Updated at 9:41</helix-text>
       </helix-stage-panel>
     </helix-stage>
   )
