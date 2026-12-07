@@ -1,0 +1,34 @@
+- table "Latency by week":
+  - caption: Latency by week
+  - rowgroup:
+    - row "Week p50 p95":
+      - columnheader "Week"
+      - columnheader "p50"
+      - columnheader "p95"
+  - rowgroup:
+    - row "W1 112 340":
+      - rowheader "W1"
+      - cell "112"
+      - cell "340"
+    - row "W2 98 410":
+      - rowheader "W2"
+      - cell "98"
+      - cell "410"
+    - row "W3 121 286":
+      - rowheader "W3"
+      - cell "121"
+      - cell "286"
+    - row "W4 104 318":
+      - rowheader "W4"
+      - cell "104"
+      - cell "318"
+- figure "Opaque":
+  - text: Opaque
+  - application "Latency by week":
+    - status
+  - paragraph: "Latency by week, W4: p50 104, p95 318."
+- figure "Glass":
+  - text: Glass
+  - application "Latency by week":
+    - status
+  - paragraph: "Latency by week, W4: p50 104, p95 318."

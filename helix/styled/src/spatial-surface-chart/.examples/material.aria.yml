@@ -1,0 +1,114 @@
+- table "Load over a weekend":
+  - caption: Load over a weekend
+  - rowgroup:
+    - row "Slot Hour Day Requests a minute":
+      - columnheader "Slot"
+      - columnheader "Hour"
+      - columnheader "Day"
+      - columnheader "Requests a minute"
+  - rowgroup:
+    - row "Fri 00:00 0 5 90":
+      - rowheader "Fri 00:00"
+      - cell "0"
+      - cell "5"
+      - cell "90"
+    - row "Fri 04:00 4 5 137":
+      - rowheader "Fri 04:00"
+      - cell "4"
+      - cell "5"
+      - cell "137"
+    - row "Fri 08:00 8 5 943":
+      - rowheader "Fri 08:00"
+      - cell "8"
+      - cell "5"
+      - cell "943"
+    - row "Fri 12:00 12 5 1155":
+      - rowheader "Fri 12:00"
+      - cell "12"
+      - cell "5"
+      - cell "1155"
+    - row "Fri 16:00 16 5 1245":
+      - rowheader "Fri 16:00"
+      - cell "16"
+      - cell "5"
+      - cell "1245"
+    - row "Fri 20:00 20 5 416":
+      - rowheader "Fri 20:00"
+      - cell "20"
+      - cell "5"
+      - cell "416"
+    - row "Sat 00:00 0 6 99":
+      - rowheader "Sat 00:00"
+      - cell "0"
+      - cell "6"
+      - cell "99"
+    - row "Sat 04:00 4 6 131":
+      - rowheader "Sat 04:00"
+      - cell "4"
+      - cell "6"
+      - cell "131"
+    - row "Sat 08:00 8 6 386":
+      - rowheader "Sat 08:00"
+      - cell "8"
+      - cell "6"
+      - cell "386"
+    - row "Sat 12:00 12 6 435":
+      - rowheader "Sat 12:00"
+      - cell "12"
+      - cell "6"
+      - cell "435"
+    - row "Sat 16:00 16 6 496":
+      - rowheader "Sat 16:00"
+      - cell "16"
+      - cell "6"
+      - cell "496"
+    - row "Sat 20:00 20 6 413":
+      - rowheader "Sat 20:00"
+      - cell "20"
+      - cell "6"
+      - cell "413"
+    - row "Sun 00:00 0 7 144":
+      - rowheader "Sun 00:00"
+      - cell "0"
+      - cell "7"
+      - cell "144"
+    - row "Sun 04:00 4 7 136":
+      - rowheader "Sun 04:00"
+      - cell "4"
+      - cell "7"
+      - cell "136"
+    - row "Sun 08:00 8 7 356":
+      - rowheader "Sun 08:00"
+      - cell "8"
+      - cell "7"
+      - cell "356"
+    - row "Sun 12:00 12 7 469":
+      - rowheader "Sun 12:00"
+      - cell "12"
+      - cell "7"
+      - cell "469"
+    - row "Sun 16:00 16 7 458":
+      - rowheader "Sun 16:00"
+      - cell "16"
+      - cell "7"
+      - cell "458"
+    - row "Sun 20:00 20 7 397":
+      - rowheader "Sun 20:00"
+      - cell "20"
+      - cell "7"
+      - cell "397"
+- figure "Opaque":
+  - text: Opaque
+  - application "Load over a weekend":
+    - status
+  - paragraph: 18 readings of Requests a minute over Hour and Day, from 90 to 1,245.
+- figure "Frosted":
+  - text: Frosted
+  - application "Load over a weekend":
+    - status
+  - paragraph: 18 readings of Requests a minute over Hour and Day, from 90 to 1,245.
+- figure "Glass":
+  - text: Glass
+  - application "Load over a weekend":
+    - status
+  - paragraph: 18 readings of Requests a minute over Hour and Day, from 90 to 1,245.

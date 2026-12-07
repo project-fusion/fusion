@@ -1,0 +1,34 @@
+- table "Deploys per service":
+  - caption: Deploys per service
+  - rowgroup:
+    - row "Service Deploys":
+      - columnheader "Service"
+      - columnheader "Deploys"
+  - rowgroup:
+    - row "Gateway 34":
+      - rowheader "Gateway"
+      - cell "34"
+    - row "Billing 18":
+      - rowheader "Billing"
+      - cell "18"
+    - row "Search 47":
+      - rowheader "Search"
+      - cell "47"
+    - row "Identity 9":
+      - rowheader "Identity"
+      - cell "9"
+- figure "Opaque":
+  - text: Opaque
+  - application "Deploys per service":
+    - status
+  - paragraph: "Deploys per service. Highest: Deploys Search 47."
+- figure "Glass":
+  - text: Glass
+  - application "Deploys per service":
+    - status
+  - paragraph: "Deploys per service. Highest: Deploys Search 47."
+- figure "Frosted":
+  - text: Frosted
+  - application "Deploys per service":
+    - status
+  - paragraph: "Deploys per service. Highest: Deploys Search 47."

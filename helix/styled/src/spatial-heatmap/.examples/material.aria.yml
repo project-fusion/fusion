@@ -1,0 +1,130 @@
+- table "Commits":
+  - caption: Commits
+  - rowgroup:
+    - row "10 Aug 6":
+      - rowheader "10 Aug":
+        - time: 10 Aug
+      - cell "6"
+    - row "11 Aug 3":
+      - rowheader "11 Aug":
+        - time: 11 Aug
+      - cell "3"
+    - row "12 Aug 3":
+      - rowheader "12 Aug":
+        - time: 12 Aug
+      - cell "3"
+    - row "13 Aug 4":
+      - rowheader "13 Aug":
+        - time: 13 Aug
+      - cell "4"
+    - row "14 Aug 1":
+      - rowheader "14 Aug":
+        - time: 14 Aug
+      - cell "1"
+    - row "15 Aug 0":
+      - rowheader "15 Aug":
+        - time: 15 Aug
+      - cell "0"
+    - row "16 Aug 0":
+      - rowheader "16 Aug":
+        - time: 16 Aug
+      - cell "0"
+    - row "17 Aug 3":
+      - rowheader "17 Aug":
+        - time: 17 Aug
+      - cell "3"
+    - row "18 Aug 4":
+      - rowheader "18 Aug":
+        - time: 18 Aug
+      - cell "4"
+    - row "19 Aug 4":
+      - rowheader "19 Aug":
+        - time: 19 Aug
+      - cell "4"
+    - row "20 Aug 3":
+      - rowheader "20 Aug":
+        - time: 20 Aug
+      - cell "3"
+    - row "21 Aug 2":
+      - rowheader "21 Aug":
+        - time: 21 Aug
+      - cell "2"
+    - row "22 Aug 0":
+      - rowheader "22 Aug":
+        - time: 22 Aug
+      - cell "0"
+    - row "23 Aug 0":
+      - rowheader "23 Aug":
+        - time: 23 Aug
+      - cell "0"
+    - row "24 Aug 1":
+      - rowheader "24 Aug":
+        - time: 24 Aug
+      - cell "1"
+    - row "25 Aug 5":
+      - rowheader "25 Aug":
+        - time: 25 Aug
+      - cell "5"
+    - row "26 Aug 2":
+      - rowheader "26 Aug":
+        - time: 26 Aug
+      - cell "2"
+    - row "27 Aug 4":
+      - rowheader "27 Aug":
+        - time: 27 Aug
+      - cell "4"
+    - row "28 Aug 6":
+      - rowheader "28 Aug":
+        - time: 28 Aug
+      - cell "6"
+    - row "29 Aug 0":
+      - rowheader "29 Aug":
+        - time: 29 Aug
+      - cell "0"
+    - row "30 Aug 2":
+      - rowheader "30 Aug":
+        - time: 30 Aug
+      - cell "2"
+    - row "31 Aug 2":
+      - rowheader "31 Aug":
+        - time: 31 Aug
+      - cell "2"
+    - row "1 Sep 5":
+      - rowheader "1 Sep":
+        - time: 1 Sep
+      - cell "5"
+    - row "2 Sep 3":
+      - rowheader "2 Sep":
+        - time: 2 Sep
+      - cell "3"
+    - row "3 Sep 3":
+      - rowheader "3 Sep":
+        - time: 3 Sep
+      - cell "3"
+    - row "4 Sep 2":
+      - rowheader "4 Sep":
+        - time: 4 Sep
+      - cell "2"
+    - row "5 Sep 1":
+      - rowheader "5 Sep":
+        - time: 5 Sep
+      - cell "1"
+    - row "6 Sep 0":
+      - rowheader "6 Sep":
+        - time: 6 Sep
+      - cell "0"
+- figure "Opaque":
+  - text: Opaque
+  - application "Commits, last four weeks":
+    - status
+  - paragraph: "Busiest: 10 Aug, 6; Total 69."
+- figure "Frosted":
+  - text: Frosted
+  - application "Commits, last four weeks":
+    - status
+  - paragraph: "Busiest: 10 Aug, 6; Total 69."
+- figure "Glass":
+  - text: Glass
+  - application "Commits, last four weeks":
+    - status
+  - paragraph: "Busiest: 10 Aug, 6; Total 69."

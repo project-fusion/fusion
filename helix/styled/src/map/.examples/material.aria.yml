@@ -1,0 +1,36 @@
+- group "Edinburgh city center":
+  - text: Solid
+  - toolbar "Map controls":
+    - button "Fill the screen"
+    - button "Zoom in"
+    - button "Zoom out"
+    - button "Face north"
+  - text: © OpenStreetMap contributors
+  - status
+- group "Glasgow city center":
+  - text: Glass
+  - toolbar "Map controls":
+    - button "Fill the screen"
+    - button "Zoom in"
+    - button "Zoom out"
+    - button "Face north"
+  - text: © OpenStreetMap contributors
+  - status
+- group "Aberdeen city center":
+  - text: Frosted
+  - toolbar "Map controls":
+    - button "Fill the screen"
+    - button "Zoom in"
+    - button "Zoom out"
+    - button "Face north"
+  - text: © OpenStreetMap contributors
+  - status
+- group "Dundee city center":
+  - text: Transparent
+  - toolbar "Map controls":
+    - button "Fill the screen"
+    - button "Zoom in"
+    - button "Zoom out"
+    - button "Face north"
+  - text: © OpenStreetMap contributors
+  - status

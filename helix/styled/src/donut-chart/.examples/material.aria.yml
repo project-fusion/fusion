@@ -1,0 +1,26 @@
+- table "Spend by category":
+  - caption: Spend by category
+  - rowgroup:
+    - row "Category Spend":
+      - columnheader "Category"
+      - columnheader "Spend"
+  - rowgroup:
+    - row "Compute 412":
+      - rowheader "Compute"
+      - cell "412"
+    - row "Storage 228":
+      - rowheader "Storage"
+      - cell "228"
+    - row "Network 117":
+      - rowheader "Network"
+      - cell "117"
+- figure "Opaque":
+  - text: Opaque
+  - application "Spend by category":
+    - status
+  - paragraph: "Spend by category: Compute 54%, Storage 30%, Network 15%."
+- figure "Glass":
+  - text: Glass
+  - application "Spend by category":
+    - status
+  - paragraph: "Spend by category: Compute 54%, Storage 30%, Network 15%."
