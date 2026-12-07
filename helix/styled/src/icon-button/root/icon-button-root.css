@@ -470,12 +470,13 @@
   );
 }
 
-/* **The lit edge and the swell of glass**, on glass and clear: a raised one
-   draws `material-highlight` in front of its lift, and while a press lasts
-   the edge brightens by `material-press-highlight` and the control swells by
-   `material-press-scale`, settling on the spring curve. Nothing swells where
-   motion is reduced, and the edge does not light where glass goes solid.
-   **Frosted stays matte**, with its lift and no lit edge. */
+/* **The press of glass**, on glass and clear: while a press lasts the
+   control brightens by `material-press-highlight`, a wash under its icon,
+   and swells by `material-press-scale`, settling on the spring curve. A
+   raised one draws `material-highlight` in front of its lift, which is
+   nothing unless a theme sets a lit edge. Nothing swells where motion is
+   reduced, and nothing brightens where glass goes solid. **Frosted stays
+   matte**, with its lift and no press light. */
 :host([material="glass"][raised]:not([emphasis="solid"])) [part="button"],
 :host([material="clear"][raised]:not([emphasis="solid"])) [part="button"] {
   border-width: var(--icon-button-border-width, var(--helix-border-floating));

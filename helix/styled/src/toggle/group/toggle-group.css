@@ -169,9 +169,9 @@
 
 /* **One marker that travels**, and on a glass or clear surface a lens: it
    lets `material-thumb-through` of the track through, filtered by
-   `material-thumb-backdrop`, with the lit edge, and while it moves, from
-   `data-moving` until it arrives, it swells by `material-thumb-scale` with
-   its edge lit as a pressed glass control's is. Toggle Group has no material
+   `material-thumb-backdrop`, and while it moves, from `data-moving` until it
+   arrives, it swells by `material-thumb-scale` and brightens as a pressed
+   glass control does. Toggle Group has no material
    of its own, so the surface it sits on turns these on and they say nothing
    anywhere else. The swell stops where motion is reduced, and the track stops
    showing through where glass goes solid. */
