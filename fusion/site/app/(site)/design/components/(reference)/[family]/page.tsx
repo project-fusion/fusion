@@ -18,6 +18,7 @@ import {
   type Element,
   type Example,
   findFamily,
+  floatingTags,
   getFamilies,
   type PropertyDoc,
 } from '../../../../../../content/catalog/catalog'
@@ -650,6 +651,8 @@ export default async function FamilyDocs({
      tables over the styled example, which is the one pairing that teaches
      something untrue. `catalog()` orders styled first, so `find` takes each
      tier's canonical example. */
+  /* The tags the preview's Material control dresses, read once on the server. */
+  const floating = floatingTags()
   const headlines = (['styled', 'headless'] as const).flatMap((tier) => {
     const example = family.examples.find((one) => one.tier === tier)
     return example ? [{ example, tier }] : []
@@ -793,6 +796,7 @@ export default async function FamilyDocs({
                 <div data-tier={tier} key={tier}>
                   <ComponentPreview
                     css={example.css}
+                    floating={floating}
                     html={example.html}
                     {...(example.layout ? { layout: example.layout as PreviewLayout } : {})}
                     {...(example.min ? { min: example.min } : {})}

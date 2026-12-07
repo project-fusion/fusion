@@ -289,6 +289,13 @@
       ],
       "persistent": true
     },
+    // The site keeps its specs beside the code they test, under `app/` and
+    // `utils/`, and they import nothing built: TypeScript run as it stands.
+    "@fusion.dev/site#test": {
+      "dependsOn": [],
+      "inputs": ["$TURBO_DEFAULT$"],
+      "outputs": []
+    },
     // `tsc` imports the catalog, the font list and the themed page's markup,
     // all generated, so the same five run first. Not `wasm-copy`: nothing
     // typed reads the binary.

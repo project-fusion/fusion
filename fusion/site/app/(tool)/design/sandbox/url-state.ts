@@ -45,7 +45,13 @@
  * putting it in a shared link would mean handing your eyesight to whoever opens
  * it. The preview's color mode is here, because that is a property of the
  * example being shown rather than of the person looking.
+ *
+ * **The material is here for the same reason.** `m=glass` says the example is
+ * being looked at with its floating surfaces in glass, which a reader sharing
+ * a link means the other end to see.
  */
+
+import type { PreviewMaterial } from '@/utils/preview-material/preview-material'
 
 /** How the preview lays the example out. */
 export type Layout = 'padded' | 'centered' | 'fullscreen' | 'hug'
@@ -69,6 +75,8 @@ export type SandboxUrlState = {
   direction: Direction
   /** The example's slug, or null when the address names only a family. */
   example: string | null
+  /** What the preview draws the floating surfaces in. */
+  material: PreviewMaterial
   /** The family's slug. */
   family: string | null
   /** Regions that are rendered. */
@@ -88,6 +96,7 @@ export const DEFAULTS: SandboxUrlState = {
   example: null,
   family: null,
   layout: 'padded',
+  material: 'solid',
   /* The status bar is off. It reports the caret and the language, which is
      worth having while typing and is noise the rest of the time, so it is
      something to turn on rather than something to dismiss. */
@@ -102,6 +111,7 @@ export const DEFAULTS: SandboxUrlState = {
 
 const LAYOUTS: Layout[] = ['padded', 'centered', 'fullscreen', 'hug']
 const DIRECTIONS: Direction[] = ['ltr', 'rtl']
+const MATERIALS: PreviewMaterial[] = ['solid', 'frosted', 'glass', 'liquid']
 const SYNTAXES: Syntax[] = ['html', 'tsx']
 const TIERS: Tier[] = ['headless', 'styled']
 const SECTIONS: Section[] = ['editor', 'panel', 'rail', 'status']
@@ -141,6 +151,7 @@ export const readUrlState = (search: string): SandboxUrlState => {
     example: example || null,
     family: family || null,
     layout: oneOf(params.get('l'), LAYOUTS, DEFAULTS.layout),
+    material: oneOf(params.get('m'), MATERIALS, DEFAULTS.material),
     panes,
     syntax: oneOf(params.get('x'), SYNTAXES, DEFAULTS.syntax),
     tier: oneOf(params.get('tier'), TIERS, null as never) || null,
@@ -172,6 +183,9 @@ export const writeUrlState = (state: SandboxUrlState): string => {
   }
   if (state.colorMode) {
     params.set('c', state.colorMode)
+  }
+  if (state.material !== DEFAULTS.material) {
+    params.set('m', state.material)
   }
   if (state.tier) {
     params.set('tier', state.tier)

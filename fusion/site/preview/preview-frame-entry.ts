@@ -21,6 +21,7 @@
  */
 
 import '@fusion.dev/helix'
+import { dressFloating } from '@fusion.dev/helix/sandbox'
 import { drawAnatomy } from './preview-anatomy'
 import { RESTYLED } from './preview-events'
 import { drawPicture } from './preview-picture'
@@ -36,10 +37,17 @@ declare const __PREVIEW_TERMINAL_URL__: string
 declare const __PREVIEW_CODE_EDITOR_URL__: string
 declare const __PREVIEW_EDITOR_URL__: string
 declare const __PREVIEW_HIGHLIGHT_URL__: string
+/**
+ * The tags whose surface floats over other content, read at build time from
+ * the styled manifest's `layer: "floating"`. The Material setting dresses
+ * these and no others.
+ */
+declare const __PREVIEW_FLOATING__: string[]
 
 interface RenderMessage {
   colorMode?: 'dark' | 'light'
   direction?: 'ltr' | 'rtl'
+  floatingMaterial?: 'frosted' | 'glass' | 'liquid'
   layout?: 'padded' | 'centered' | 'fullscreen' | 'hug'
   source?: string
   styles?: string
@@ -283,7 +291,14 @@ window.addEventListener('message', (event: MessageEvent<RenderMessage>) => {
   if (event.data?.type !== 'helix-preview-render' || event.source !== window.parent || !host) {
     return
   }
-  const { colorMode, direction = 'ltr', layout = 'padded', source = '', styles = '' } = event.data
+  const {
+    colorMode,
+    direction = 'ltr',
+    floatingMaterial,
+    layout = 'padded',
+    source = '',
+    styles = '',
+  } = event.data
   document.documentElement.dir = direction
   host.dataset.layout = layout
   /* **Both, because they answer different questions.** `color-scheme` is what
@@ -333,6 +348,10 @@ window.addEventListener('message', (event: MessageEvent<RenderMessage>) => {
     document.head.append(sheet)
   }
   sheet.textContent = styles
+  /* **The Material setting, on the surfaces that float.** After the markup,
+     so a new example is dressed too, and before the maps mount, so a map's
+     controls are glass from their first frame. */
+  dressFloating(host, floatingMaterial, __PREVIEW_FLOATING__)
   /* After the styles, so a map mounted by this render reads the theme it was
      sent with, and one already mounted hears that its colors may have moved. */
   if (fresh) {

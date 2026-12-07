@@ -314,11 +314,36 @@ if (!highlightBuilt.success) {
 const highlightScript = await highlightBuilt.outputs[0].text()
 await writeFile(join(out, 'highlight.js'), highlightScript)
 
+/* **Which tags float, from the manifest and from nowhere else.** The styled
+   tier marks each surface that lies over other content with `@layer
+   floating`, and the Material setting dresses those. Read here, after the
+   build that writes the manifest, so a tag marked or unmarked is the frame's
+   next build. */
+const manifest = JSON.parse(await readFile(join(root, 'helix/styled/custom-elements.json'), 'utf8'))
+const floating = (manifest.modules ?? [])
+  .flatMap((module) => module.declarations ?? [])
+  .filter((declaration) => declaration.tagName && declaration.helix?.layer === 'floating')
+  .map((declaration) => declaration.tagName)
+  .sort()
+
+/* **The setting at Liquid, for a page the visual check writes**, which has
+   no render message to carry it: the stage pictured with its floating
+   surfaces in liquid glass. `dressFloating` reaches nothing outside its own
+   body, which is how the built-in frame runs it too, so its source called
+   once is the whole script. Loaded after `frame.js`, deferred, so the
+   example's markup is in the page. */
+const { dressFloating } = await import(join(root, 'helix/styled/dist/sandbox/frame.js'))
+await writeFile(
+  join(out, 'liquid.js'),
+  `(${dressFloating})(document.body, 'liquid', ${JSON.stringify(floating)})\n`,
+)
+
 const built = await Bun.build({
   define: {
     ...PRODUCTION,
     __PREVIEW_CODE_EDITOR_URL__: JSON.stringify(`./code-editor.js?v=${stamp(codeEditorScript)}`),
     __PREVIEW_EDITOR_URL__: JSON.stringify(`./editor.js?v=${stamp(editorScript)}`),
+    __PREVIEW_FLOATING__: JSON.stringify(floating),
     __PREVIEW_GRAPH_COSMOS_URL__: JSON.stringify(`./graph-cosmos.js?v=${stamp(cosmosScript)}`),
     __PREVIEW_GRAPH_THREE_URL__: JSON.stringify(`./graph-three.js?v=${stamp(threeScript)}`),
     __PREVIEW_GRAPH_URL__: JSON.stringify(`./graph.js?v=${stamp(graphScript)}`),
