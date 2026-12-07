@@ -1,6 +1,9 @@
 /* The unregistered-child warning, which a production build resolves to a
    function that does nothing. See `utils/audit-children`. */
 export { auditChildren, auditEntry } from '#audit-children'
+/* The liquid glass warning, which a production build resolves to a function
+   that does nothing. See `utils/audit-glass`. */
+export { auditGlass } from '#audit-glass'
 /* The missing-name warning, which a production build resolves to a function
    that does nothing. See `utils/audit-name`. */
 export { auditIconControl, auditName } from '#audit-name'
