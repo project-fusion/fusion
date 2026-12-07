@@ -269,7 +269,7 @@ The messages:
 | `helix-preview-console` | The frame | One console call: `level` (`log`, `info`, `warn` or `error`) and `text` |
 | `helix-preview-press` | The frame | Nothing. Send it on `pointerdown`, so menus outside the frame close |
 | `helix-preview-ready` | The frame | Nothing. Send it once the listener for renders is in place |
-| `helix-preview-render` | The preview | `source`, `styles`, `layout`, `direction` and an optional `colorMode` |
+| `helix-preview-render` | The preview | `source`, `styles`, `layout`, `direction`, and an optional `colorMode` and `floatingMaterial` |
 | `helix-preview-size` | The frame | `size`, the height of the content in CSS pixels |
 
 Each message is an object with a `type` naming it. The preview sends
@@ -320,6 +320,12 @@ servePreview()
 
 Pass `onReplace` to take down what an example mounted before the next one
 replaces it, and `onRender` to act after each render, such as mounting a map.
+
+Pass `floating`, the tags whose surface floats over other content, so a
+preview's `floating-material` reaches them. The styled manifest marks each one
+`layer: "floating"`. A frame gives each of those tags that names no material of
+its own the material asked for, and `liquid` also sets `data-glass="liquid"` on
+the root. The source a reader copies is left as written.
 
 ## Console output from the example
 
