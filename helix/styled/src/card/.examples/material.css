@@ -5,7 +5,7 @@
 
    All three materials, beside the same card opaque, because the comparison is
    the point: `glass` is `blur(16px) saturate(1.5)` over a 72% ground in
-   both modes, `frosted` is `blur(32px)` with no saturation over 88%, and a
+   both modes, `frosted` is `blur(32px)` with no saturation over 80%, and a
    page whose header is glass and whose cards are not reads as two designs
    sharing a window.
 
