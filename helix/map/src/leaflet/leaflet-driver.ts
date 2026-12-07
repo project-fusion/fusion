@@ -63,6 +63,8 @@ export interface LeafletMap {
   panBy(offset: [number, number], options?: LeafletAnimation): unknown
   /** Goes to a place, at its zoom or the one it is at. */
   setView(center: [number, number], zoom?: number, options?: LeafletAnimation): unknown
+  project?(latLng: [number, number], zoom?: number): { x: number; y: number }
+  unproject?(point: [number, number], zoom?: number): { lat: number; lng: number }
   /** The zoom buttons Leaflet adds unless told not to. */
   zoomControl?: { remove(): unknown } | undefined
   /** How far the view is zoomed in. */
@@ -578,7 +580,23 @@ export const leafletDriver = (map: LeafletMap, shapes?: LeafletShapes): MapDrive
       }
     }
   },
-  show: ({ lat, lng, zoom }, motion) => {
+  /* **Centered in the padded box**, where the connector hands one: Leaflet
+     has no camera padding, so the center is moved by half the difference
+     between the box's opposite edges, worked out at the zoom it lands on. */
+  show: ({ lat, lng, zoom }, motion, padding) => {
+    const level = zoom ?? map.getZoom?.()
+    if (padding && map.project && map.unproject && level !== undefined) {
+      const point = map.project([lat, lng], level)
+      const center = map.unproject(
+        [
+          point.x + (padding.right - padding.left) / 2,
+          point.y + (padding.bottom - padding.top) / 2,
+        ],
+        level,
+      )
+      map.setView([center.lat, center.lng], zoom, animation(motion))
+      return
+    }
     map.setView([lat, lng], zoom, animation(motion))
   },
   silenceKeyboard: () => {

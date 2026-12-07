@@ -1,6 +1,7 @@
 import {
   HelixActivateEvent,
   isRtl,
+  reportRuntime,
   type ViewportPanDetail,
   type ViewportZoomDetail,
   watchTheme,
@@ -85,6 +86,11 @@ export interface MapDriver {
    */
   fit?(bounds: MapBounds, padding: MapPadding, motion: MapMotion | null): void
   /**
+   * The camera's padding now, in CSS pixels. Read before each change, so the
+   * connector knows when the page has set its own and leaves it alone.
+   */
+  getPadding?(): MapPaddingBox
+  /**
    * Shows or hides the renderer's own roads and names, which the Satellite
    * map type hides so the imagery stands alone.
    */
@@ -151,13 +157,36 @@ export interface MapDriver {
     turn: { by?: number | undefined; to?: number | undefined },
     motion: MapMotion | null,
   ): void
+  /** Whether the camera is moving now, by a gesture or an animation. */
+  moving?(): boolean
+  /**
+   * Calls `done` once, the next time the camera stops moving, and returns
+   * what stops the waiting.
+   */
+  onMoveEnd?(done: () => void): () => void
+  /**
+   * Pads the camera by these CSS pixels, so it centers and frames in the box
+   * they leave, **without moving anything on screen**: the place under each
+   * pixel stays under it. A renderer with a camera padding of its own uses
+   * it, and `fit` then passes its padding as added to the camera's. Without
+   * this, the connector adds the padding to each `fit` and hands it to `show`.
+   */
+  padding?(next: MapPaddingBox): void
   /**
    * Turns the renderer's own keyboard handling off, and returns what turns it
    * back to how it was.
    */
   silenceKeyboard?(): () => void
-  /** Brings a place to the middle of the view, at its zoom where it has one. */
-  show?(place: MapPlace & { zoom?: number | undefined }, motion: MapMotion | null): void
+  /**
+   * Brings a place to the middle of the view, at its zoom where it has one.
+   * `padding` is given to a driver without `padding` of its own, and is the
+   * box to center in.
+   */
+  show?(
+    place: MapPlace & { zoom?: number | undefined },
+    motion: MapMotion | null,
+    padding?: MapPaddingBox,
+  ): void
   /**
    * Tilts the view `by` degrees toward the horizon, or back toward flat where
    * negative, or `to` a tilt, `0` being flat, within what the renderer allows.
@@ -206,8 +235,16 @@ export interface MapBounds {
   southWest: MapPlace
 }
 
+/** How far in from each edge of the view, in CSS pixels. */
+export interface MapPaddingBox {
+  bottom: number
+  left: number
+  right: number
+  top: number
+}
+
 /** How far in from each edge of the view, in CSS pixels, or one inset for all four. */
-export type MapPadding = number | { bottom: number; left: number; right: number; top: number }
+export type MapPadding = number | MapPaddingBox
 
 /**
  * A layer as a driver draws it, whatever renderer it drives: its kind, the
@@ -680,6 +717,18 @@ export interface ConnectOptions {
    * the renderer's rotate and pitch. `frame` by default.
    */
   keyboard?: 'frame' | 'renderer' | undefined
+  /**
+   * Whether the camera is padded by the safe area a Stage hands the frame, so
+   * the map centers and frames its places in the space the panels leave. On
+   * by default. `false` leaves the camera alone; a function is given the safe
+   * area and returns the padding to use, such as more at the top.
+   *
+   * **Do not add the stage's insets to the padding yourself** as well, or the
+   * panels are counted twice. A page that sets the camera's padding with the
+   * renderer's own call takes it over: the connector stops changing it and
+   * says so once.
+   */
+  safeArea?: boolean | ((area: MapPaddingBox) => MapPadding) | undefined
 }
 
 /** A connection, which is ended rather than left to leak. */
@@ -695,6 +744,34 @@ export interface MapConnection {
    */
   fit(options?: { animate?: boolean | undefined; padding?: MapPadding | undefined }): void
 }
+
+/** No padding at any edge. */
+const NO_PADDING: MapPaddingBox = { bottom: 0, left: 0, right: 0, top: 0 }
+
+/** A padding as four edges. */
+const boxOf = (padding: MapPadding): MapPaddingBox =>
+  typeof padding === 'number'
+    ? { bottom: padding, left: padding, right: padding, top: padding }
+    : padding
+
+const addPadding = (one: MapPadding, other: MapPaddingBox): MapPaddingBox => {
+  const box = boxOf(one)
+  return {
+    bottom: box.bottom + other.bottom,
+    left: box.left + other.left,
+    right: box.right + other.right,
+    top: box.top + other.top,
+  }
+}
+
+/** Whether two paddings are the same, to half a pixel, which a renderer may round to. */
+const samePadding = (one: MapPaddingBox, other: MapPaddingBox): boolean =>
+  Math.abs(one.bottom - other.bottom) < 0.5 &&
+  Math.abs(one.left - other.left) < 0.5 &&
+  Math.abs(one.right - other.right) < 0.5 &&
+  Math.abs(one.top - other.top) < 0.5
+
+const isNoPadding = (padding: MapPaddingBox): boolean => samePadding(padding, NO_PADDING)
 
 /** The box the map is drawn in, which a pan is a fraction of. */
 const viewportOf = (frame: HTMLElement): { width: number; height: number } => {
@@ -732,6 +809,35 @@ export const connectMap = (
      still setting up. */
   let live = true
   let starting = true
+
+  /* **The safe area a Stage hands the frame**, the space its panels cover, by
+     which the camera is padded. `safe` is what the connector pads by now,
+     after `options.safeArea`; `padded` is what it last wrote to a camera
+     with a padding of its own, and `original` what that camera had before. */
+  const keepsSafe = options.safeArea !== false
+  let safe: MapPaddingBox = NO_PADDING
+  let padded: MapPaddingBox | undefined
+  let original: MapPaddingBox | undefined
+  /* Set once the page writes the camera's padding itself, after which the
+     connector leaves it alone. */
+  let taken = false
+  /* The page's last `fit`, rerun once the first safe area arrives unless the
+     reader has moved the map since; and whether one is in flight. */
+  let lastFit: { animate?: boolean | undefined; padding?: MapPadding | undefined } | undefined
+  let fitMoving = false
+  let readerMoved = false
+  let stopWaitingMove: (() => void) | undefined
+  /** The padding a `fit` asks a driver for: added to the safe area where the camera has none. */
+  const fitPadding = (padding: MapPadding): MapPadding =>
+    driver.padding || isNoPadding(safe) ? padding : addPadding(padding, safe)
+  /** Centers a place in the space the panels leave. */
+  const showAt = (place: MapPlace, motion: MapMotion | null): void => {
+    if (driver.padding || isNoPadding(safe)) {
+      driver.show?.(place, motion)
+    } else {
+      driver.show?.(place, motion, safe)
+    }
+  }
   const handlePan = (event: Event): void => {
     const { by, to } = (event as CustomEvent<ViewportPanDetail>).detail
     const { height, width } = viewportOf(frame)
@@ -1717,9 +1823,16 @@ export const connectMap = (
     const where = { lat: marker.lat, lng: marker.lng }
     const at = driver.project(where)
     const { height, width } = viewportOf(frame)
-    /* Behind a globe is out of view wherever it projects to. */
-    if (driver.behind?.(where) || at.x < 0 || at.y < 0 || at.x > width || at.y > height) {
-      driver.show({ lat: marker.lat, lng: marker.lng }, motionOf(frame, 'travel'))
+    /* Behind a globe is out of view wherever it projects to, and **under a
+       panel is out of view too**: in view is the space the safe area leaves. */
+    if (
+      driver.behind?.(where) ||
+      at.x < safe.left ||
+      at.y < safe.top ||
+      at.x > width - safe.right ||
+      at.y > height - safe.bottom
+    ) {
+      showAt({ lat: marker.lat, lng: marker.lng }, motionOf(frame, 'travel'))
     }
   }
   frame.addEventListener('focusin', reveal)
@@ -1759,7 +1872,7 @@ export const connectMap = (
       place()
       return
     }
-    driver.fit(bounds, 96, motionOf(frame, 'journey'))
+    driver.fit(bounds, fitPadding(96), motionOf(frame, 'journey'))
   }
   frame.addEventListener('helix-map-cluster' satisfies keyof HTMLElementEventMap, handleCluster)
 
@@ -1795,6 +1908,110 @@ export const connectMap = (
   frame.addEventListener('keydown', handleFanKey)
   frame.addEventListener('pointerdown', handleFanDown)
   frame.addEventListener('click', handleFanPress)
+  function fitPlaces(
+    options: { animate?: boolean | undefined; padding?: MapPadding | undefined } = {},
+  ): void {
+    lastFit = options
+    if (!driver.fit) {
+      return
+    }
+    /* The points as written: framing needs where a route goes, not its color. */
+    const places: MapPlace[] = [
+      ...[...markers(), ...positions()]
+        .filter((one) => typeof one.lat === 'number' && typeof one.lng === 'number')
+        .map((one) => ({ lat: one.lat as number, lng: one.lng as number })),
+      ...[...frame.children]
+        .filter(isLayer)
+        .flatMap((layer) =>
+          layer.layerKind === 'points' ? pointsOf(layer).points : (layer.points ?? []),
+        ),
+    ]
+    if (places.length === 0) {
+      return
+    }
+    const motion = options.animate === false ? null : motionOf(frame, 'journey')
+    driver.fit(reachOf(places, LEAST_REACH).bounds, fitPadding(options.padding ?? 48), motion)
+    /* An animated fit in flight, so a safe area that changes meanwhile waits
+       for it to land and frames again. */
+    if (motion && driver.moving?.()) {
+      fitMoving = true
+      const stop = driver.onMoveEnd?.(() => {
+        fitMoving = false
+      })
+      if (!stop) {
+        fitMoving = false
+      }
+    }
+  }
+
+  /* **The safe area, written to the camera without moving the map.** A
+     camera with a padding of its own takes it as that padding; one without
+     has it added to each fit and handed to each show. While the camera is
+     moving, the change waits for it to stop, and a fit of the connector's own
+     that was moving frames again once the padding is in. */
+  const applySafe = (area: MapPaddingBox, refit = false): void => {
+    if (!keepsSafe || !live) {
+      return
+    }
+    const next = typeof options.safeArea === 'function' ? boxOf(options.safeArea(area)) : area
+    const first = isNoPadding(safe) && !isNoPadding(next)
+    if (driver.padding && !taken) {
+      if (driver.moving?.()) {
+        const wasFitting = fitMoving || refit
+        stopWaitingMove?.()
+        stopWaitingMove = driver.onMoveEnd?.(() => {
+          stopWaitingMove = undefined
+          applySafe(area, wasFitting)
+        })
+        if (stopWaitingMove) {
+          return
+        }
+      }
+      const now = driver.getPadding?.()
+      if (padded && now && !samePadding(now, padded)) {
+        taken = true
+        reportRuntime({
+          kind: 'padding-taken',
+          message:
+            "The page set this map's camera padding itself, so the connector has stopped padding it by its stage's safe area. Connect with `safeArea: false` to say so, or a function to adjust the area.",
+          tag: frame.localName,
+        })
+      } else if (!samePadding(now ?? NO_PADDING, next) || padded === undefined) {
+        original ??= now ?? NO_PADDING
+        driver.padding(next)
+        padded = next
+      }
+    }
+    safe = next
+    if ((first || refit) && lastFit && !readerMoved && !fitMoving) {
+      fitPlaces(lastFit)
+    }
+  }
+  const handleSafeArea = (event: Event): void => {
+    applySafe((event as CustomEvent<MapPaddingBox>).detail)
+  }
+  frame.addEventListener('helix-stage-safe-area', handleSafeArea)
+  /* A reader who moved the map keeps the view they chose: the first safe area
+     arriving then pads the camera and frames nothing again. */
+  const handleReaderMove = (): void => {
+    readerMoved = true
+  }
+  const READER_MOVES = [
+    'pointerdown',
+    'wheel',
+    'helix-map-pan',
+    'helix-map-zoom',
+    'helix-map-rotate',
+    'helix-map-tilt',
+  ] as const
+  for (const type of READER_MOVES) {
+    frame.addEventListener(type, handleReaderMove, { capture: true, passive: true })
+  }
+  const given = (frame as HTMLElement & { safeArea?: MapPaddingBox | null }).safeArea
+  if (given) {
+    applySafe(given)
+  }
+
   starting = false
 
   return {
@@ -1820,6 +2037,15 @@ export const connectMap = (
         handlePartChange,
       )
       frame.removeEventListener('focusin', reveal)
+      frame.removeEventListener('helix-stage-safe-area', handleSafeArea)
+      for (const type of READER_MOVES) {
+        frame.removeEventListener(type, handleReaderMove, { capture: true })
+      }
+      stopWaitingMove?.()
+      /* The camera as it was, unless the page has taken its padding over. */
+      if (driver.padding && padded && !taken) {
+        driver.padding(original ?? NO_PADDING)
+      }
       frame.removeEventListener(
         'helix-map-cluster' satisfies keyof HTMLElementEventMap,
         handleCluster,
@@ -1885,29 +2111,6 @@ export const connectMap = (
       listening?.stop()
       credit?.remove()
     },
-    fit(options = {}): void {
-      if (!driver.fit) {
-        return
-      }
-      /* The points as written: framing needs where a route goes, not its color. */
-      const places: MapPlace[] = [
-        ...[...markers(), ...positions()]
-          .filter((one) => typeof one.lat === 'number' && typeof one.lng === 'number')
-          .map((one) => ({ lat: one.lat as number, lng: one.lng as number })),
-        ...[...frame.children]
-          .filter(isLayer)
-          .flatMap((layer) =>
-            layer.layerKind === 'points' ? pointsOf(layer).points : (layer.points ?? []),
-          ),
-      ]
-      if (places.length === 0) {
-        return
-      }
-      driver.fit(
-        reachOf(places, LEAST_REACH).bounds,
-        options.padding ?? 48,
-        options.animate === false ? null : motionOf(frame, 'journey'),
-      )
-    },
+    fit: fitPlaces,
   }
 }

@@ -112,8 +112,12 @@ const stand = (): {
     getPitch: () => 20,
     getSource: (id) => sources[id],
     getStyle: () => ({ layers: styleLayers, sources }),
-    jumpTo: ({ center, zoom }) => {
-      asked.push(`jumpTo ${center.join(',')} ${zoom}`)
+    jumpTo: ({ center, padding, zoom }) => {
+      asked.push(
+        padding
+          ? `jumpTo ${center?.join(',')} padding ${JSON.stringify(padding)}`
+          : `jumpTo ${center?.join(',')} ${zoom}`,
+      )
     },
     keyboard: {
       disable: () => {
