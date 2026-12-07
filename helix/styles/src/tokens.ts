@@ -87,7 +87,7 @@ export const TOKENS: Token[] = [
   [
     'color-surface-raised',
     'light-dark(var(--_helix-neutral-100), var(--_helix-neutral-800))',
-    "A panel raised inside a surface, such as a code block's header. Its fill is a step from the surface, darker in light and lighter in dark.",
+    'A panel raised inside a surface, such as the header of a code block. Its fill is a step from the surface, darker in light and lighter in dark.',
   ],
   /* **The raised rung in dark, #181818**, so a menu, a popover, a dialog and a
      command palette are as dark as a raised panel and set apart by their edge
