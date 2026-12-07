@@ -122,6 +122,13 @@ describe('stage', () => {
     expect(detail.top).toBeGreaterThan(0)
     expect(detail.start).toBeGreaterThan(0)
     expect(detail.bottom).toBeGreaterThan(0)
-    expect(stage.insets).toEqual(detail)
+    const { corners, ...edges } = detail
+    expect(stage.insets).toEqual(edges)
+    expect(Object.keys(corners).sort()).toEqual([
+      'bottom-end',
+      'bottom-start',
+      'top-end',
+      'top-start',
+    ])
   })
 })

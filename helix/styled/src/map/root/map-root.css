@@ -127,24 +127,53 @@
   inset-block-end: var(--viewport-edge, var(--helix-space-2xs));
   max-inline-size: calc(100% - var(--viewport-edge, var(--helix-space-2xs)) * 2);
   position: absolute;
+  transition: margin var(--helix-duration-normal) var(--helix-easing-standard);
 }
 
 /* Clear of a Stage's panels in its corner and along its side, as the
    controls are. */
 :host([credit-placement="bottom-end"]) [part="attribution"] {
   inset-inline-end: var(--viewport-edge, var(--helix-space-2xs));
-  margin-block-end: var(--viewport-inset-bottom-end-block, 0px);
-  margin-inline-end: var(--viewport-inset-bottom-end-inline, 0px);
+  margin-block-end: var(--viewport-inset-bottom-end-block, var(--viewport-inset-bottom, 0px));
+  margin-inline-end: var(--viewport-inset-bottom-end-inline, var(--viewport-inset-end, 0px));
 }
 
 :host([credit-placement="bottom-start"]) [part="attribution"] {
   inset-inline-start: var(--viewport-edge, var(--helix-space-2xs));
-  margin-block-end: var(--viewport-inset-bottom-start-block, 0px);
-  margin-inline-start: var(--viewport-inset-bottom-start-inline, 0px);
+  margin-block-end: var(--viewport-inset-bottom-start-block, var(--viewport-inset-bottom, 0px));
+  margin-inline-start: var(--viewport-inset-bottom-start-inline, var(--viewport-inset-start, 0px));
+}
+
+/* **The buttons over the credit, where the two share a corner.** They drew
+   one over the other. The credit is one line, so the buttons rise by one
+   line of its type and a small space, and a Stage moves the two together. */
+:host([credit-placement="bottom-end"][controls-placement="bottom-end"]) [part="controls"],
+:host([credit-placement="bottom-start"][controls-placement="bottom-start"]) [part="controls"] {
+  --_map-credit-stack: calc(
+    var(--map-attribution-font-size, var(--helix-text-xs)) *
+    var(--helix-leading-normal) +
+    var(--helix-space-2xs)
+  );
+}
+
+:host([credit-placement="bottom-end"][controls-placement="bottom-end"]) [part="controls"] {
+  margin-block-end: calc(
+    var(--viewport-inset-bottom-end-block, var(--viewport-inset-bottom, 0px)) +
+    var(--_map-credit-stack)
+  );
+}
+
+:host([credit-placement="bottom-start"][controls-placement="bottom-start"]) [part="controls"] {
+  margin-block-end: calc(
+    var(--viewport-inset-bottom-start-block, var(--viewport-inset-bottom, 0px)) +
+    var(--_map-credit-stack)
+  );
 }
 
 :host([credit-placement]) ::slotted([slot="attribution"]) {
   backdrop-filter: var(--helix-material-backdrop);
+  /* One line of a known height, which the buttons stack over. */
+  line-height: var(--helix-leading-normal);
   /* The one glass coverage. At the translucent 30% the credit's muted text read
      over whatever the map drew under it. */
   background-color: var(--helix-material-panel);

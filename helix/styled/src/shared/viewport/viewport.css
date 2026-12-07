@@ -53,13 +53,17 @@
      right-to-left page moves them without a consumer writing a second rule. */
   inset-block-start: var(--viewport-edge, var(--helix-space-sm));
   inset-inline-end: var(--viewport-edge, var(--helix-space-sm));
-  /* **Clear of a Stage's panels in the same corner and along the same side**,
-     which the stage measures and writes on the canvas for each corner. A
-     margin on an absolutely placed box moves it off the edge it is anchored
-     to and leaves the other alone. Zero outside a stage. */
-  margin-block-start: var(--viewport-inset-top-end-block, 0px);
-  margin-inline-end: var(--viewport-inset-top-end-inline, 0px);
-  transition: opacity var(--helix-duration-fast) var(--helix-easing-standard);
+  /* **Clear of a Stage's panels**, which the stage measures against the
+     controls' own size and writes on the canvas for each corner. A margin on
+     an absolutely placed box moves it off the edge it is anchored to and
+     leaves the other alone. Outside a stage, the edge figures a page sets by
+     hand, and zero otherwise. The move eases on the panels' beat, so a panel
+     opening slides the controls to their new place. */
+  margin-block-start: var(--viewport-inset-top-end-block, var(--viewport-inset-top, 0px));
+  margin-inline-end: var(--viewport-inset-top-end-inline, var(--viewport-inset-end, 0px));
+  transition:
+    opacity var(--helix-duration-fast) var(--helix-easing-standard),
+    margin var(--helix-duration-normal) var(--helix-easing-standard);
 }
 
 /* **On a touch screen each control grows to the target.** The buttons sit a
@@ -126,22 +130,22 @@
 :host([controls-placement="top-start"]) [part="controls"] {
   inset-block: var(--viewport-edge, var(--helix-space-sm)) auto;
   inset-inline: var(--viewport-edge, var(--helix-space-sm)) auto;
-  margin: var(--viewport-inset-top-start-block, 0px) 0 0 0;
-  margin-inline-start: var(--viewport-inset-top-start-inline, 0px);
+  margin: var(--viewport-inset-top-start-block, var(--viewport-inset-top, 0px)) 0 0 0;
+  margin-inline-start: var(--viewport-inset-top-start-inline, var(--viewport-inset-start, 0px));
 }
 
 :host([controls-placement="bottom-end"]) [part="controls"] {
   inset-block: auto var(--viewport-edge, var(--helix-space-sm));
   inset-inline: auto var(--viewport-edge, var(--helix-space-sm));
-  margin: 0 0 var(--viewport-inset-bottom-end-block, 0px) 0;
-  margin-inline-end: var(--viewport-inset-bottom-end-inline, 0px);
+  margin: 0 0 var(--viewport-inset-bottom-end-block, var(--viewport-inset-bottom, 0px)) 0;
+  margin-inline-end: var(--viewport-inset-bottom-end-inline, var(--viewport-inset-end, 0px));
 }
 
 :host([controls-placement="bottom-start"]) [part="controls"] {
   inset-block: auto var(--viewport-edge, var(--helix-space-sm));
   inset-inline: var(--viewport-edge, var(--helix-space-sm)) auto;
-  margin: 0 0 var(--viewport-inset-bottom-start-block, 0px) 0;
-  margin-inline-start: var(--viewport-inset-bottom-start-inline, 0px);
+  margin: 0 0 var(--viewport-inset-bottom-start-block, var(--viewport-inset-bottom, 0px)) 0;
+  margin-inline-start: var(--viewport-inset-bottom-start-inline, var(--viewport-inset-start, 0px));
 }
 
 [part="pan-up"] {

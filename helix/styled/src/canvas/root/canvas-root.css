@@ -73,12 +73,18 @@
   inline-size: var(--canvas-minimap-inline-size, 10rem);
   inset-block-end: var(--helix-space-sm);
   inset-inline-end: var(--helix-space-sm);
+  /* Clear of a Stage's panels, as the controls are. */
+  margin-block-end: var(--viewport-inset-bottom-end-block, var(--viewport-inset-bottom, 0px));
+  margin-inline-end: var(--viewport-inset-bottom-end-inline, var(--viewport-inset-end, 0px));
   position: absolute;
   touch-action: none;
+  transition: margin var(--helix-duration-normal) var(--helix-easing-standard);
 }
 
 :host([controls-placement^="bottom"]) [part="minimap"] {
   inset-block: var(--helix-space-sm) auto;
+  margin-block: var(--viewport-inset-top-end-block, var(--viewport-inset-top, 0px)) 0;
+  margin-inline-end: var(--viewport-inset-top-end-inline, var(--viewport-inset-end, 0px));
 }
 
 [part="minimap-node"] {

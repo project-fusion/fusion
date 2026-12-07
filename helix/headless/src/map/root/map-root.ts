@@ -500,6 +500,14 @@ export class HelixHeadlessMap extends MixinViewport(HelixElement) {
   @property({ attribute: 'rotate-right-label' })
   rotateRightLabel = 'Rotate right'
 
+  /**
+   * The space at each edge of the map that a Stage's panels cover, in CSS
+   * pixels, which the stage sets and `connectMap` pads the camera by. Null
+   * outside a stage, and set by the stage alone.
+   */
+  @property({ attribute: false })
+  safeArea: { bottom: number; left: number; right: number; top: number } | null = null
+
   /** The Satellite map type's name. */
   @words
   @property({ attribute: 'satellite-label' })

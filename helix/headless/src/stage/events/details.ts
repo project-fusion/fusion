@@ -4,4 +4,13 @@
  * Types only, so this module is empty at runtime.
  */
 
-export type { StageInsets as StageInsetsDetail } from '../insets.js'
+import type { StageCornerInsets, StageInsets, StageSafeArea } from '../insets.js'
+
+/** The space the panels take at each edge, and how far each corner's controls move. */
+export interface StageInsetsDetail extends StageInsets {
+  /** How far the controls in each corner of the canvas move to clear the panels, from where they rest. */
+  corners: StageCornerInsets
+}
+
+/** The space one canvas keeps clear for the panels over it, at each physical edge. */
+export type StageSafeAreaDetail = StageSafeArea

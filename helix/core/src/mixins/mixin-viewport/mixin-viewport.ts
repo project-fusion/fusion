@@ -45,6 +45,49 @@ export interface ViewportControlAxes {
   raised: boolean
 }
 
+/**
+ * Controls a surface keeps in one corner, as a Stage reads them to keep its
+ * panels clear: the corner, the box's size, and how far it rests from the
+ * corner's two edges, all in pixels.
+ */
+export interface ViewportCornerBox {
+  /** How far from the top or bottom edge it rests. */
+  block: number
+  /** The corner it sits in. */
+  corner: ViewportControlsPlacement
+  /** Its height. */
+  height: number
+  /** How far from the start or end edge it rests. */
+  inline: number
+  /** Its width. */
+  width: number
+}
+
+/**
+ * Where an absolutely placed part in a corner rests, before any margin moves
+ * it: its size, and its inset from the corner's two edges as computed.
+ * Nothing where it draws no box.
+ */
+export const cornerBoxOf = (
+  part: Element | null,
+  corner: ViewportControlsPlacement,
+): ViewportCornerBox | undefined => {
+  if (!part || part.getClientRects().length === 0) {
+    return undefined
+  }
+  const style = getComputedStyle(part)
+  const box = part.getBoundingClientRect()
+  const [edge, side] = corner.split('-') as ['bottom' | 'top', 'end' | 'start']
+  const inset = (value: string): number => Number.parseFloat(value) || 0
+  return {
+    block: inset(edge === 'top' ? style.insetBlockStart : style.insetBlockEnd),
+    corner,
+    height: box.height,
+    inline: inset(side === 'start' ? style.insetInlineStart : style.insetInlineEnd),
+    width: box.width,
+  }
+}
+
 /** Which gestures a surface takes from the page. */
 export type ViewportGestures = 'activate' | 'always' | 'cooperative'
 
@@ -84,6 +127,9 @@ export declare class ViewportElement {
 
   /** Which corner the controls sit in. */
   controlsPlacement?: ViewportControlsPlacement
+
+  /** The controls the surface keeps in its corners, which a Stage keeps its panels clear of. */
+  cornerBoxes(): ViewportCornerBox[]
 
   /** The fullscreen button's label. */
   fullscreenLabel: string
@@ -913,6 +959,17 @@ export const MixinViewport = <T extends Constructor<HelixElement>>(Base: T) => {
      */
     protected get controlsElement(): Element | null {
       return this.renderRoot?.querySelector('[part="controls"]') ?? null
+    }
+
+    /**
+     * The controls the surface keeps in its corners: where each rests and how
+     * big it is, in pixels. A Stage reads it to move each corner's controls
+     * just far enough to clear its panels. A family with more in a corner,
+     * such as Map's credit, adds its own.
+     */
+    cornerBoxes(): ViewportCornerBox[] {
+      const controls = cornerBoxOf(this.controlsElement, this.controlsPlacement ?? 'top-end')
+      return controls ? [controls] : []
     }
 
     /**
