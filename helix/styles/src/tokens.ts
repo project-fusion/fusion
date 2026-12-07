@@ -1166,6 +1166,14 @@ export const TOKENS: Token[] = [
     'The backdrop filter of the rim of a glass panel, where its ground fades out. None unless the page asks for liquid glass.',
   ],
   ['material-rim-color', 'transparent', 'The wash over the rim of a glass panel.'],
+  /* **The light a fine pointer casts on the rim**, which the reference moves
+     with the device and the pointer. A spot drawn where the pointer is, along
+     the rim only, and transparent until a page asks for liquid glass. */
+  [
+    'material-rim-light',
+    'transparent',
+    'The light a pointer casts on the rim of a glass panel, where it is. Transparent unless the page asks for liquid glass.',
+  ],
   [
     'material-rim-width',
     '0px',

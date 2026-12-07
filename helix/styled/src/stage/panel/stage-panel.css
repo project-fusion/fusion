@@ -58,9 +58,28 @@
   z-index: 0;
 }
 
+/* **The light on the rim follows a fine pointer**, where the page asks for
+   liquid glass: a soft spot of `material-rim-light` at the place the
+   pointer-light controller writes. It shows only along the rim, under the
+   ground's fade. With no place written, which is touch, reduced motion, and
+   every glass but liquid, the two properties are unset, the gradient is
+   invalid, and no image is drawn. */
+:host([material]) {
+  /* `initial` until the controller writes a place: the guaranteed-invalid
+     value, so the light's gradient below is invalid and draws nothing. The
+     controller's inline write outranks this rule. */
+  --_stage-panel-light-x: initial;
+  --_stage-panel-light-y: initial;
+}
+
 :host([material])::before {
   backdrop-filter: var(--helix-material-rim);
   background-color: var(--helix-material-rim-color);
+  background-image: radial-gradient(
+    circle 4rem at var(--_stage-panel-light-x) var(--_stage-panel-light-y),
+    var(--helix-material-rim-light),
+    transparent
+  );
 }
 
 :host([material])::after {

@@ -43,6 +43,7 @@ describe('glass that goes solid', () => {
       '--helix-material-press-highlight: inset 0 0 0 0 transparent',
       '--helix-material-thumb-backdrop: none',
       '--helix-material-thumb-through: 0%',
+      '--helix-material-rim-light: transparent',
     ]) {
       expect(body.replace(/\s+/g, ' ')).toContain(token)
     }
