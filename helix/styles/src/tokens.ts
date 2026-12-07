@@ -1178,37 +1178,32 @@ export const TOKENS: Token[] = [
 
     'The border a translucent surface needs to keep a visible edge.',
   ],
-  /* **The light along a glass edge**: a lit top edge and a light rim, which
-     with the rim below are what read as glass in the December 6, 2026 study
-     of the reference, which draws them in a shader. Inset shadows draw the
-     same two lines in CSS, in every engine, at no cost beyond the panel's own
-     paint. Glass and clear surfaces draw it; frosted stays matte. */
+  /* **The light along a glass edge**: a lit top edge and a light rim, drawn
+     as inset shadows. Off by default, the owner's call on December 7, 2026:
+     glass reads by its blur, its brightness, its edge and its lift. A theme
+     that wants the lit edge sets this, and Icon Button and Stage Panel draw
+     it on glass and clear. */
   [
     'material-highlight',
-    'inset 0 1px 0 0 light-dark( var(--_helix-neutral-0), color-mix(in oklab, var(--_helix-neutral-0) 22%, transparent) ), inset 0 0 0 1px light-dark( color-mix(in oklab, var(--_helix-neutral-0) 45%, transparent), color-mix(in oklab, var(--_helix-neutral-0) 8%, transparent) ), inset 0 -1px 0 0 light-dark( color-mix(in oklab, var(--_helix-neutral-0) 30%, transparent), color-mix(in oklab, var(--_helix-neutral-0) 5%, transparent) )',
-    'The light along the edge of a glass or clear surface: a lit top edge and a light rim.',
+    'inset 0 0 0 0 transparent',
+    'The light along the edge of a glass or clear surface. None by default; a theme sets it for a lit edge.',
   ],
   /* **The rim of a glass panel, where the canvas shows clearer and brighter
-     than under its ground**, which is the part of the reference that reads
-     as a lens. The reference bends the canvas in a shader; a ring with a
-     backdrop filter of its own is the CSS for it, at the cost of one more
-     filter pass per panel. Stage Panel draws it. **A theme that wants plain
-     glass sets `material-rim-width` to 0 and `material-rim` to none**, and
-     `material-highlight` to an empty shadow for no lit edge. */
+     than under its ground**: a ring with a backdrop filter of its own, which
+     Stage Panel draws under its ground at the cost of one more filter pass.
+     Off by default with the lit edge. A theme turns it on by setting all
+     three, for instance `blur(2px) saturate(1.25) brightness(1.06)`, a light
+     wash, and `var(--helix-space-sm)`. */
   [
     'material-rim',
-    'blur(2px) saturate(1.25) brightness(1.06)',
-    'The backdrop filter of the rim of a glass panel, where its ground fades out. None for plain glass.',
+    'none',
+    'The backdrop filter of the rim of a glass panel, where its ground fades out. None by default.',
   ],
-  [
-    'material-rim-color',
-    'light-dark( color-mix(in oklab, var(--_helix-neutral-0) 30%, transparent), color-mix(in oklab, var(--_helix-neutral-0) 6%, transparent) )',
-    'The wash over the rim of a glass panel.',
-  ],
+  ['material-rim-color', 'transparent', 'The wash over the rim of a glass panel.'],
   [
     'material-rim-width',
-    'var(--helix-space-sm)',
-    'How far in from the edge of a glass panel its ground fades in over its rim. 0 for plain glass.',
+    '0px',
+    'How far in from the edge of a glass panel its ground fades in over its rim. 0 by default.',
   ],
   /* **How far a glass control swells under a press.** The reference grows a
      control by about 12 pixels; a scale is the CSS for that, and a 32 pixel
@@ -1218,13 +1213,13 @@ export const TOKENS: Token[] = [
     '1.06',
     'How far a glass control grows while it is pressed. 1 is no change.',
   ],
-  /* **The light along a pressed glass edge**, brighter than the rest of the
-     rim, which is how the reference shows a touch landing on glass. Drawn
-     only while the press lasts. */
+  /* **A pressed glass control brightens**: a wash of white over its ground,
+     drawn as an inset shadow wide enough to fill it, under its icon. Light
+     where a touch lands on glass, with no lit edge to carry it. */
   [
     'material-press-highlight',
-    'inset 0 1px 0 0 light-dark( var(--_helix-neutral-0), color-mix(in oklab, var(--_helix-neutral-0) 45%, transparent) ), inset 0 0 0 1px light-dark( color-mix(in oklab, var(--_helix-neutral-0) 80%, transparent), color-mix(in oklab, var(--_helix-neutral-0) 24%, transparent) )',
-    'The brighter light along the edge of a glass control while it is pressed.',
+    'inset 0 0 0 100vmax light-dark( color-mix(in oklab, var(--_helix-neutral-0) 40%, transparent), color-mix(in oklab, var(--_helix-neutral-0) 10%, transparent) )',
+    'The wash that brightens a glass control while it is pressed.',
   ],
   /* **A thumb that travels, as glass.** Toggle Group's selection is a marker
      that slides to the item chosen, and Toggle Group has no material of its

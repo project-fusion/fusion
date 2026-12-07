@@ -85,12 +85,12 @@ These tokens describe translucency:
 | `--helix-material-translucent-strong` | `color-mix(in oklab, light-dark(oklch(1 0 0), oklch(0.182 var(--helix-seed-neutral-chroma, 0) var(--helix-seed-neutral-hue, 258))) min(100%, 80% * var(--helix-material-opacity)), transparent)` | The stronger translucent background, for a surface that shows less of what is behind it. |
 | `--helix-material-panel` | `light-dark(color-mix(in oklab, oklch(1 0 0) min(100%, 72% * var(--helix-material-opacity)), transparent), var(--helix-material-translucent))` | The glass of every panel, from a Menu, Popover, or Tooltip to a Dialog or Drawer over its scrim. |
 | `--helix-material-border` | `light-dark(color-mix(in oklab, oklch(0.15 var(--helix-seed-neutral-chroma, 0) var(--helix-seed-neutral-hue, 258)) 14%, transparent), color-mix(in oklab, oklch(1 0 0) 12%, transparent))` | The border a translucent surface needs to keep a visible edge. |
-| `--helix-material-highlight` | `inset 0 1px 0 0 light-dark(oklch(1 0 0), color-mix(in oklab, oklch(1 0 0) 22%, transparent)), inset 0 0 0 1px light-dark(color-mix(in oklab, oklch(1 0 0) 45%, transparent), color-mix(in oklab, oklch(1 0 0) 8%, transparent)), inset 0 -1px 0 0 light-dark(color-mix(in oklab, oklch(1 0 0) 30%, transparent), color-mix(in oklab, oklch(1 0 0) 5%, transparent))` | The light along the edge of a glass or clear surface: a lit top edge and a light rim. |
-| `--helix-material-rim` | `blur(2px) saturate(1.25) brightness(1.06)` | The backdrop filter of the rim of a glass panel, where its ground fades out. None for plain glass. |
-| `--helix-material-rim-color` | `light-dark(color-mix(in oklab, oklch(1 0 0) 30%, transparent), color-mix(in oklab, oklch(1 0 0) 6%, transparent))` | The wash over the rim of a glass panel. |
-| `--helix-material-rim-width` | `var(--helix-space-sm)` | How far in from the edge of a glass panel its ground fades in over its rim. 0 for plain glass. |
+| `--helix-material-highlight` | `inset 0 0 0 0 transparent` | The light along the edge of a glass or clear surface. None by default; a theme sets it for a lit edge. |
+| `--helix-material-rim` | `none` | The backdrop filter of the rim of a glass panel, where its ground fades out. None by default. |
+| `--helix-material-rim-color` | `transparent` | The wash over the rim of a glass panel. |
+| `--helix-material-rim-width` | `0px` | How far in from the edge of a glass panel its ground fades in over its rim. 0 by default. |
 | `--helix-material-press-scale` | `1.06` | How far a glass control grows while it is pressed. 1 is no change. |
-| `--helix-material-press-highlight` | `inset 0 1px 0 0 light-dark(oklch(1 0 0), color-mix(in oklab, oklch(1 0 0) 45%, transparent)), inset 0 0 0 1px light-dark(color-mix(in oklab, oklch(1 0 0) 80%, transparent), color-mix(in oklab, oklch(1 0 0) 24%, transparent))` | The brighter light along the edge of a glass control while it is pressed. |
+| `--helix-material-press-highlight` | `inset 0 0 0 100vmax light-dark(color-mix(in oklab, oklch(1 0 0) 40%, transparent), color-mix(in oklab, oklch(1 0 0) 10%, transparent))` | The wash that brightens a glass control while it is pressed. |
 | `--helix-material-thumb-through` | `0%` | How much of the track a sliding selection marker lets through: 28% on a glass or clear surface, 0% elsewhere. |
 | `--helix-material-thumb-backdrop` | `none` | The backdrop filter of a sliding selection marker, on a glass or clear surface. |
 | `--helix-material-thumb-highlight` | `inset 0 0 0 0 transparent` | The light along the edge of a sliding selection marker, on a glass or clear surface. |
@@ -154,7 +154,7 @@ by what it mostly holds.
 
 `clear` is for controls over a photo or a video: a play button, a toolbar over
 a picture. It is the most see-through ground Helix draws, a dark dim under a
-light blur, with light ink in both modes, and it draws the lit rim as glass
+light blur, with light ink in both modes, and it answers a press as glass
 does. Chart marks drawn `clear` cover half of what they would solid.
 
 CSS cannot tell how bright the media under a surface is, so the dim is one
@@ -175,36 +175,39 @@ measures 2.32:1 over a white picture. Where the reader asks for less
 transparency or more contrast, or the system forces its colors, a clear surface
 turns an opaque dark surface, and its light ink still reads.
 
-## The lit rim
+## Brightness and the press
 
-Glass and clear draw light the way glass does. Each is a token, so a theme can
-set any of them alone:
+Glass and clear move the brightness of what they show, and answer a press.
+Each is a token, so a theme can set any of them alone:
 
 | Token | What it draws |
 | --- | --- |
 | `--helix-material-backdrop` | The ground's brightness raised to 1.06 in light and lowered to 0.8 in dark, under a 16px blur with 1.25 times the saturation |
-| `--helix-material-highlight` | A lit top edge and a light rim, drawn as inset shadows |
-| `--helix-material-rim`, `--helix-material-rim-width` | Along an 8px rim, the ground fades out and the canvas shows with a light blur, a little more saturated and brighter |
 | `--helix-material-press-scale` | 1.06: a glass control grows a little while it is pressed and settles on the spring curve |
-| `--helix-material-press-highlight` | A brighter lit edge on a glass control while it is pressed |
-| `--helix-material-thumb-through`, `--helix-material-thumb-backdrop`, and the three other thumb tokens | On a glass or clear surface, Toggle Group's sliding selection lets 28% of the track through, filtered as the backdrop is, and swells with a lit edge while it travels |
+| `--helix-material-press-highlight` | A pressed glass control brightens: a wash of white over its ground, under its icon |
+| `--helix-material-thumb-through`, `--helix-material-thumb-backdrop`, and the three other thumb tokens | On a glass or clear surface, Toggle Group's sliding selection lets 28% of the track through, filtered as the backdrop is, and brightens and swells while it travels |
 
-Stage Panel draws the rim. Icon Button draws the edge and the press, which
-reaches Map's and Graph's controls, and Toggle Group draws its selection as a
-glass thumb on a glass or clear surface. Every other glass surface takes the
-brightness. **Frosted stays matte**: no rim, no lit edge, and no swell, since it
-is the choice for dense text. Where motion is reduced, nothing swells and the
-thumb moves at once.
+Icon Button draws the press, which reaches Map's and Graph's controls, and
+Toggle Group draws its selection as a glass thumb on a glass or clear surface.
+Every glass surface takes the brightness. **Frosted stays matte**: no press
+light and no swell, since it is the choice for dense text. Where motion is
+reduced, nothing swells and the thumb moves at once. Glass reads as a surface
+by its blur, its brightness, its `material-border` edge, and its lift.
 
-**For plain glass, turn the rim off in your theme.** The blur, the ground, and
-the coverage stay:
+**A lit rim and edge are off by default, and a theme turns them on.** Stage
+Panel draws the rim, a band along its edge where the ground fades out and the
+canvas shows clearer and brighter, and Icon Button and Stage Panel draw the lit
+edge, a light top line and hairline. Each costs a little: the rim is one more
+backdrop filter pass per panel.
 
 ```css
 :root {
-  --helix-material-highlight: inset 0 0 0 0 transparent;
-  --helix-material-press-highlight: inset 0 0 0 0 transparent;
-  --helix-material-rim: none;
-  --helix-material-rim-width: 0px;
+  --helix-material-highlight:
+    inset 0 1px 0 0 light-dark(white, rgb(255 255 255 / 22%)),
+    inset 0 0 0 1px light-dark(rgb(255 255 255 / 45%), rgb(255 255 255 / 8%));
+  --helix-material-rim: blur(2px) saturate(1.25) brightness(1.06);
+  --helix-material-rim-color: light-dark(rgb(255 255 255 / 30%), rgb(255 255 255 / 6%));
+  --helix-material-rim-width: var(--helix-space-sm);
 }
 ```
 
@@ -212,7 +215,8 @@ the coverage stay:
 pointer, and shapes that merge need a shader that reads the pixels under the
 glass. CSS cannot draw them.
 
-`data-glass="liquid"` drew all of this before glass did. It now does nothing,
+`data-glass="liquid"` drew the brightness, the press, and a lit rim before glass
+did. It now does nothing,
 and a development build says so once in the console. Remove it.
 
 ## Less transparency, more contrast, and forced colors
@@ -221,6 +225,6 @@ Glass and frosted surfaces turn solid when the reader asks the system for
 less transparency or for more contrast (`prefers-reduced-transparency` or
 `prefers-contrast: more`), and where the system forces its own colors
 (`forced-colors: active`). Each ground becomes the overlay surface, and the
-blur, the rim, and the lit edge go. Chart washes keep their strength, since
+blur, the rim, the lit edge, and the press light go. Chart washes keep their strength, since
 they are not surfaces. A glass control does not grow on a press when the reader
 asks for less motion.

@@ -189,9 +189,9 @@
   --helix-color-success: var(--_helix-glass-success);
   --helix-color-warning: var(--_helix-glass-warning);
   /* The sliding selection of a Toggle Group on glass is glass too: the
-     marker lets the track through as a lens, with the lit edge, and swells
-     with the pressed edge while it travels. Worked out here, so the edge and
-     the swell are the theme's and the brightness is this surface's mode. */
+     marker lets the track through as a lens, and brightens and swells as a
+     pressed glass control does while it travels. Worked out here, so the
+     press is the theme's and the brightness is this surface's mode. */
   --helix-material-thumb-backdrop: blur(2px) saturate(1.25)
     brightness(var(--_helix-material-luminosity));
   --helix-material-thumb-highlight: var(--helix-material-highlight);
@@ -222,7 +222,7 @@
   --helix-color-info: var(--_helix-frosted-info);
   --helix-color-success: var(--_helix-frosted-success);
   --helix-color-warning: var(--_helix-frosted-warning);
-  /* Frosted is matte: no lens, no lit edge and no swell for the selection
+  /* Frosted is matte: no lens, no press light and no swell for the selection
      inside it, even where it sits on glass. */
   --helix-material-thumb-backdrop: none;
   --helix-material-thumb-highlight: inset 0 0 0 0 transparent;
@@ -268,9 +268,9 @@
   --helix-material-translucent: var(--helix-material-panel);
   color-scheme: dark;
   /* Clear takes the glass thumb as it takes the rim: the
-     marker lets the track through as a lens, with the lit edge, and swells
-     with the pressed edge while it travels. Worked out here, so the edge and
-     the swell are the theme's and the brightness is this surface's mode. */
+     marker lets the track through as a lens, and brightens and swells as a
+     pressed glass control does while it travels. Worked out here, so the
+     press is the theme's and the brightness is this surface's mode. */
   --helix-material-thumb-backdrop: blur(2px) saturate(1.25)
     brightness(var(--_helix-material-luminosity));
   --helix-material-thumb-highlight: var(--helix-material-highlight);

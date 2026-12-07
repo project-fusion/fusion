@@ -5,9 +5,9 @@ let reported = false
 
 /** The warning for a page that still asks for liquid glass. */
 export const LIQUID_MESSAGE =
-  'data-glass="liquid" no longer does anything: glass itself now draws the lit rim, the ' +
-  'brightness and the press that liquid glass drew, so remove the attribute. A theme that ' +
-  'wants plain glass sets --helix-material-rim to none and --helix-material-rim-width to 0.'
+  'data-glass="liquid" no longer does anything, so remove the attribute: glass itself draws ' +
+  'the brightness and the press that liquid glass drew. A theme that wants the lit rim sets ' +
+  '--helix-material-rim, --helix-material-rim-width and --helix-material-highlight.'
 
 /**
  * Reports a page that sets `data-glass="liquid"`, which drew liquid glass

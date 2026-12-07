@@ -41,10 +41,10 @@
    edge of a lens reads in CSS. The second is the ground and its blur, over the
    first, fading out over `material-rim-width` toward the edge so the rim shows
    through there with no line between them. Both sit under `surface`, which
-   keeps the edge, the shadow, and the content. Glass and clear draw the rim;
-   **frosted stays matte**, its ground the whole panel with no rim and no lit
-   edge. A theme that wants plain glass sets `material-rim-width` to 0 and
-   `material-rim` to none. */
+   keeps the edge, the shadow, and the content. **The rim is off by default**:
+   `material-rim` is none and `material-rim-width` 0, so the ground covers the
+   whole panel and the rim draws nothing. A theme that wants it sets the two,
+   and glass and clear draw it; **frosted stays matte** either way. */
 :host([material]) {
   position: relative;
 }
