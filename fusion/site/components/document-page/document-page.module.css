@@ -171,9 +171,15 @@
 /* **A section heading at the site's phone size, 24, and 32 from a tablet up.**
    The prose's own `h2` is 32 at every width, so on a phone it stood under a
    40 title at 0.8 of it, where every other page's section heading is 24
-   (round 17). */
+   (round 17). **Through Text's own hook as well**, since an article's
+   headings are `helix-text as="h2"`, which the plain `h2` rule never reached:
+   they still measured 32 on a phone (round 18). */
 .documentBody :where(h2) {
   font-size: clamp(var(--helix-text-xl), 3vw, var(--helix-text-2xl));
+}
+
+.documentBody :where(helix-text[as="h2"]) {
+  --text-font-size: clamp(var(--helix-text-xl), 3vw, var(--helix-text-2xl));
 }
 
 /* The contents block, between a document's head and its body. **A box, because

@@ -13,7 +13,6 @@ export { COLOR_MODE_KEY as STORAGE_KEY } from '@/utils/color-mode/color-mode'
 import { type ColorMode, COLOR_MODE_KEY as STORAGE_KEY } from '@/utils/color-mode/color-mode'
 
 import { MOTION_KEY, type Motion } from '@/utils/motion/motion'
-import styles from './preferences.module.css'
 
 const TIER_KEY = 'fusion-api-tier'
 
@@ -142,11 +141,14 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
   }
 
   return (
+    /* **The Menu drawer's material, opaque**, because Preferences opens from it
+       and stands where it stood: in glass the same size and edge read as a
+       second kind of panel, and in dark it composited to #090909 over the
+       black page, darker than a card (round 18). The command palette keeps its
+       glass; it opens over the page, not in place of another panel. */
     <helix-drawer
-      class={styles.preferences}
       dismissible
       label="Preferences"
-      material="glass"
       onhelix-before-close={() => onOpenChange(false)}
       onhelix-before-open={() => onOpenChange(true)}
       open={open}
@@ -212,13 +214,12 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
         {themed && (
           <helix-flex direction="column" gap="xs">
             <helix-text scale="label">Site theme</helix-text>
-            {/* **`subtle` rather than `outlined`, which light mode decided.** The
-                drawer is glass over a near-white page, so an outlined control is
-                a hairline and a transparent fill on a ground already close to
-                white: the button reads as a disabled slab rather than as
-                something to press, which is the whole of what it is here. A
-                subtle fill gives it a surface of its own to sit on, and it is
-                what the toggle groups above already stand on. */}
+            {/* **`subtle` rather than `outlined`, which light mode decided.** On
+                the drawer's near-white ground an outlined control is a hairline
+                and a transparent fill: the button reads as a disabled slab
+                rather than as something to press, which is the whole of what it
+                is here. A subtle fill gives it a surface of its own to sit on,
+                and it is what the toggle groups above already stand on. */}
             <helix-button
               emphasis="subtle"
               onClick={() => {

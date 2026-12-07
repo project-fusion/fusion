@@ -247,9 +247,14 @@ helix-megamenu::part(surface) {
   }
 }
 
+/* **The header's row no wider than a band and its inset**, so past 1700 the
+   wordmark and the actions sit on the same edges as the content under them. It
+   ran edge to edge while every shell held 90rem: 192 pixels apart at 1920, 512
+   at 2560 and 1,152 at 3840 (round 18). Under that width the row is the
+   window's, as before. */
 helix-app-header {
   --app-header-padding: var(--site-chrome-inset);
-  --app-header-max-inline-size: none;
+  --app-header-max-inline-size: calc(var(--site-band-measure) + var(--site-chrome-inset) * 2);
 }
 /* The header's own copy of the phone inset above, which `--site-chrome-inset`
    already carries at this width. */

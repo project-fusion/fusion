@@ -94,7 +94,10 @@
   gap: var(--helix-space-md);
   inline-size: min(38rem, 48%);
   inset-block-start: 0;
-  inset-inline-start: 0;
+  /* **On the bands' edge past their measure**: at 3840 the pitch sat at the
+     window's gutter, 112 pixels in, while every band under it started at 1,200
+     (round 18). Under 90rem plus the gutters this is 0, as before. */
+  inset-inline-start: max(0px, calc((100% - var(--site-band-measure)) / 2 - var(--site-inset)));
   justify-content: center;
   /* Clear of the bar docked under it at the foot. */
   padding-block: var(--helix-space-2xl) calc(var(--helix-space-2xl) * 2.5);
