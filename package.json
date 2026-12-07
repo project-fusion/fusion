@@ -75,7 +75,7 @@
     "watch": "turbo watch frame catalog --filter=@fusion.dev/site"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "1.16.0",
+    "@anthropic-ai/sdk": "1.17.0",
     "@biomejs/biome": "^2.6.10",
     "@fusion.dev/scripts": "workspace:*",
     "@happy-dom/global-registrator": "^21.0.4",
