@@ -14,12 +14,16 @@ import '../../drawer/index.js'
 import { HelixStageInsetsEvent } from '../events/index.js'
 import {
   boxAround,
+  cornersOf,
   insetsOf,
+  NO_CORNERS,
   NO_INSETS,
   REGIONS,
   type StageBox,
+  type StageCornerInsets,
   type StageInsets,
   type StageRegion,
+  sameCorners,
   sameInsets,
 } from '../insets.js'
 
@@ -61,11 +65,13 @@ const firstFocusable = (element: HTMLElement): HTMLElement | undefined => {
  * a position, so a Map with `fill` or a Graph takes the whole box. Every
  * other child names one of eight regions in its `slot`: `top-start`, `top`,
  * `top-end`, `start`, `end`, `bottom-start`, `bottom`, and `bottom-end`.
- * Panels in one region stack in a column in the order you write them, and
- * the regions never overlap: the top and bottom rows take the height their
- * panels need, `start` and `end` sit between them, and `top` and `bottom`
- * stay centered, with the corners of each row sharing what is left. Start
- * and end follow the writing direction.
+ * Panels in one region stack in the order you write them. The regions never
+ * overlap: the top and bottom rows take the height their panels need, and
+ * `start` and `end` sit between them. **Each side is one column**: its two
+ * corners and its edge share it, as wide as the widest panel on that side,
+ * and every panel there takes the column's width, so a toolbar in the corner
+ * and a list under it share an edge. `top` and `bottom` are centered between
+ * the two sides. Start and end follow the writing direction.
  *
  * A press between panels reaches the canvas, so a map still pans in the
  * space a region does not fill. The stage keeps its panels inside the safe
@@ -77,9 +83,17 @@ const firstFocusable = (element: HTMLElement): HTMLElement | undefined => {
  * top start corner takes space at the top and a tall list takes space at the
  * start. The canvas gets the figures as `--stage-inset-top`,
  * `--stage-inset-bottom`, `--stage-inset-start`, and `--stage-inset-end`, so
- * a canvas's own controls can sit clear of the panels. `insets` holds them
- * in pixels, and `helix-stage-insets` is sent when they change, for a map
- * or a graph to pad its camera and fit its places in the space left.
+ * a canvas's own bars along an edge, such as a legend, can sit clear of the
+ * panels. `insets` holds them in pixels, and `helix-stage-insets` is sent when
+ * they change, for a map or a graph to pad its camera and fit its places in
+ * the space left.
+ *
+ * **A control in a corner of the canvas clears only its own corner and its
+ * own side.** The canvas also gets `--stage-inset-top-end-block` and
+ * `--stage-inset-top-end-inline`, and the same pair for each corner: how far
+ * down a control in that corner moves to clear the panels in the same corner,
+ * and how far in to clear the panels along the same side. A status line
+ * centered at the bottom leaves a map's credit in its corner.
  *
  * **On a phone, the lower panels fold into a sheet.** With `presentation`
  * set to `auto`, a stage narrower than 640 pixels draws its bottom row and
@@ -149,9 +163,17 @@ const firstFocusable = (element: HTMLElement): HTMLElement | undefined => {
  * @csspart top-start - The `top-start` region.
  *
  * @cssproperty --stage-inset-bottom - The space the panels take at the bottom edge, in pixels, written on `canvas`.
+ * @cssproperty --stage-inset-bottom-end-block - How far a control in the canvas's bottom end corner moves up to clear the panels in that corner, in pixels, written on `canvas`.
+ * @cssproperty --stage-inset-bottom-end-inline - How far a control in the canvas's bottom end corner moves in to clear the panels along the end side, in pixels, written on `canvas`.
+ * @cssproperty --stage-inset-bottom-start-block - How far a control in the canvas's bottom start corner moves up to clear the panels in that corner, in pixels, written on `canvas`.
+ * @cssproperty --stage-inset-bottom-start-inline - How far a control in the canvas's bottom start corner moves in to clear the panels along the start side, in pixels, written on `canvas`.
  * @cssproperty --stage-inset-end - The space the panels take at the inline end, in pixels, written on `canvas`.
  * @cssproperty --stage-inset-start - The space the panels take at the inline start, in pixels, written on `canvas`.
  * @cssproperty --stage-inset-top - The space the panels take at the top edge, in pixels, written on `canvas`.
+ * @cssproperty --stage-inset-top-end-block - How far a control in the canvas's top end corner moves down to clear the panels in that corner, in pixels, written on `canvas`.
+ * @cssproperty --stage-inset-top-end-inline - How far a control in the canvas's top end corner moves in to clear the panels along the end side, in pixels, written on `canvas`.
+ * @cssproperty --stage-inset-top-start-block - How far a control in the canvas's top start corner moves down to clear the panels in that corner, in pixels, written on `canvas`.
+ * @cssproperty --stage-inset-top-start-inline - How far a control in the canvas's top start corner moves in to clear the panels along the start side, in pixels, written on `canvas`.
  *
  * @cssstate sheet - While the side panels are in the sheet.
  */
@@ -179,6 +201,10 @@ export class HelixHeadlessStage extends HelixElement {
   /** Whether the side panels are drawn in the sheet now. */
   @state()
   protected sheeted = false
+
+  /** The space each corner's control moves by, as last written. */
+  @state()
+  private corners: StageCornerInsets = NO_CORNERS
 
   /** The figures last written and sent. */
   @state()
@@ -306,10 +332,17 @@ export class HelixHeadlessStage extends HelixElement {
       }
     }
     const next = insetsOf(stage, boxes, isRtl(this))
+    const corners = cornersOf(stage, boxes, isRtl(this))
     const sheet = this.sheeted ? this.sheetPanel()?.offsetHeight : undefined
     if (sheet) {
       const covered = Math.ceil(sheet * SHEET_REST)
       next.bottom = Math.max(next.bottom, covered)
+      for (const corner of ['bottom-start', 'bottom-end'] as const) {
+        corners[corner] = { ...corners[corner], block: Math.max(corners[corner].block, covered) }
+      }
+    }
+    if (!sameCorners(corners, this.corners)) {
+      this.corners = corners
     }
     if (!sameInsets(next, this.written)) {
       this.written = next
@@ -394,6 +427,24 @@ export class HelixHeadlessStage extends HelixElement {
     </${drawer}>`
   }
 
+  /**
+   * The corner figures, written on the canvas beside the edge ones. Each name
+   * is spelled out, so a search for one finds where it is written.
+   */
+  private cornerStyle(): string {
+    const at = this.corners
+    return [
+      `--stage-inset-top-start-block: ${at['top-start'].block}px`,
+      `--stage-inset-top-start-inline: ${at['top-start'].inline}px`,
+      `--stage-inset-top-end-block: ${at['top-end'].block}px`,
+      `--stage-inset-top-end-inline: ${at['top-end'].inline}px`,
+      `--stage-inset-bottom-start-block: ${at['bottom-start'].block}px`,
+      `--stage-inset-bottom-start-inline: ${at['bottom-start'].inline}px`,
+      `--stage-inset-bottom-end-block: ${at['bottom-end'].block}px`,
+      `--stage-inset-bottom-end-inline: ${at['bottom-end'].inline}px`,
+    ].join('; ')
+  }
+
   protected override render(): TemplateResult {
     const { bottom, end, start, top } = this.written
     return html`<div part="container" @keydown=${this.onKey}>
@@ -405,7 +456,7 @@ export class HelixHeadlessStage extends HelixElement {
       <div part="region start" data-region="start">${this.regionSlot('start')}</div>
       <div
         part="canvas"
-        style="--stage-inset-top: ${top}px; --stage-inset-bottom: ${bottom}px; --stage-inset-start: ${start}px; --stage-inset-end: ${end}px"
+        style="--stage-inset-top: ${top}px; --stage-inset-bottom: ${bottom}px; --stage-inset-start: ${start}px; --stage-inset-end: ${end}px; ${this.cornerStyle()}"
       >
         <slot></slot>
       </div>

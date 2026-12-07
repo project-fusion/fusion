@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'bun:test'
-import { boxAround, insetsOf, NO_INSETS, sameInsets } from './insets.js'
+import {
+  boxAround,
+  cornersOf,
+  insetsOf,
+  NO_CORNERS,
+  NO_INSETS,
+  sameCorners,
+  sameInsets,
+} from './insets.js'
 
 const size = { height: 600, width: 1000 }
 
@@ -43,6 +51,38 @@ describe('the space panels take', () => {
 
   test('an empty box is no panel', () => {
     expect(insetsOf(size, { top: { height: 0, width: 0, x: 0, y: 0 } })).toEqual(NO_INSETS)
+  })
+})
+
+describe('the space a corner control moves by', () => {
+  test('a stage with no panels moves none', () => {
+    expect(cornersOf(size, {})).toEqual(NO_CORNERS)
+  })
+
+  test('a corner answers to its own corner region and its own side', () => {
+    const corners = cornersOf(size, {
+      bottom: { height: 40, width: 300, x: 350, y: 548 },
+      end: { height: 300, width: 280, x: 708, y: 100 },
+      'top-end': { height: 48, width: 120, x: 868, y: 12 },
+      'top-start': { height: 48, width: 360, x: 12, y: 12 },
+    })
+    expect(corners['top-end']).toEqual({ block: 60, inline: 292 })
+    expect(corners['bottom-end']).toEqual({ block: 0, inline: 292 })
+    expect(corners['top-start']).toEqual({ block: 60, inline: 0 })
+    expect(corners['bottom-start']).toEqual({ block: 0, inline: 0 })
+  })
+
+  test('the start side is on the right in a right-to-left page', () => {
+    const corners = cornersOf(size, { start: { height: 300, width: 200, x: 788, y: 100 } }, true)
+    expect(corners['top-start'].inline).toBe(212)
+    expect(corners['top-end'].inline).toBe(0)
+  })
+
+  test('corner insets compare by every figure', () => {
+    expect(sameCorners(NO_CORNERS, { ...NO_CORNERS })).toBe(true)
+    expect(sameCorners(NO_CORNERS, { ...NO_CORNERS, 'top-end': { block: 1, inline: 0 } })).toBe(
+      false,
+    )
   })
 })
 

@@ -54,10 +54,15 @@ import '../../tooltip/index.js'
  * @cssproperty --canvas-radius - The frame's corners.
  * @cssproperty --canvas-selected-color - The color of what is selected: a card's outline, its corners and its move handle, a connection and its ends, and the box drawn to select.
  * @cssproperty --viewport-control-background-color - The background of the pan and zoom buttons. `Map` uses the same property.
- * @cssproperty --viewport-inset-bottom - The space a Stage's panels take at the bottom edge, which the controls sit clear of. The stage writes it.
- * @cssproperty --viewport-inset-end - The space a Stage's panels take at the inline end, which the controls sit clear of. The stage writes it.
- * @cssproperty --viewport-inset-start - The space a Stage's panels take at the inline start, which the controls sit clear of. The stage writes it.
- * @cssproperty --viewport-inset-top - The space a Stage's panels take at the top edge, which the controls sit clear of. The stage writes it.
+ * @cssproperty --viewport-edge - How far in from the frame's edge its controls sit. A Stage sets it to its own padding, so the controls line up with its panels.
+ * @cssproperty --viewport-inset-bottom-end-block - How far the controls in the bottom end corner move up to clear a Stage's panels in that corner. The stage writes it.
+ * @cssproperty --viewport-inset-bottom-end-inline - How far the controls in the bottom end corner move in to clear a Stage's panels along the end side. The stage writes it.
+ * @cssproperty --viewport-inset-bottom-start-block - How far the controls in the bottom start corner move up to clear a Stage's panels in that corner. The stage writes it.
+ * @cssproperty --viewport-inset-bottom-start-inline - How far the controls in the bottom start corner move in to clear a Stage's panels along the start side. The stage writes it.
+ * @cssproperty --viewport-inset-top-end-block - How far the controls in the top end corner move down to clear a Stage's panels in that corner. The stage writes it.
+ * @cssproperty --viewport-inset-top-end-inline - How far the controls in the top end corner move in to clear a Stage's panels along the end side. The stage writes it.
+ * @cssproperty --viewport-inset-top-start-block - How far the controls in the top start corner move down to clear a Stage's panels in that corner. The stage writes it.
+ * @cssproperty --viewport-inset-top-start-inline - How far the controls in the top start corner move in to clear a Stage's panels along the start side. The stage writes it.
  */
 @customElement('helix-canvas')
 export class HelixCanvas extends HelixHeadlessCanvas {

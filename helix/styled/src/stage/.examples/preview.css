@@ -1,3 +1,8 @@
+/* The stage fills the frame, as it fills a page or a pane in an app. */
+helix-stage {
+  --stage-block-size: 100dvh;
+}
+
 /* A stand-in for a map: blocks of color for the glass to blur, under a grid. */
 .stand-in {
   background-color: var(--helix-color-surface);
