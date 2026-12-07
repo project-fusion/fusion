@@ -96,7 +96,10 @@ describe('donut chart', () => {
     expect(rule(':host([emphasis="subtle"]) [part~="segment"]')).toContain(
       'var(--chart-series) 30%',
     )
-    expect(rule(':host([material="glass"]) [part~="segment"]')).toContain(
+    /* Glass and clear share one rule, which clear thins further through the
+       opacity it sets on the surface. */
+    expect(sheet()).toContain(':host([material="glass"]) [part~="segment"],')
+    expect(rule(':host([material="clear"]) [part~="segment"]')).toContain(
       'stroke-opacity: var(--helix-material-glass-opacity)',
     )
     expect(rule(':host([material="frosted"]) [part~="segment"]')).toContain(
