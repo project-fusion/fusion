@@ -46,12 +46,18 @@
 # wants `flex-start`. Adopting it is a retake and those two answers, in a pull
 # request of its own. Lift the ignore there.
 #
-# **MapLibre stays on 6.18 while 6.20 hides the globe's far side.** The driver
-# asks `_camera.transform.isLocationOccluded` whether a place is behind the
-# globe, the only way 6.x left; 6.20 rewrote the camera and keeps that question
-# in a module function a map cannot reach, so `behind()` would say no to every
-# place. `fits.dom.spec.ts` caught it. Lift the ignore once the driver has
-# another way to ask.
+# **MapLibre stays on 6.18 while 6.19 and later hide the globe's far side.**
+# The driver asks `_camera.transform.isLocationOccluded` whether a place is
+# behind the globe, the only way 6.x left; 6.19 rewrote the camera and keeps
+# that question in a module function a map cannot reach, so `behind()` would
+# say no to every place. `fits.dom.spec.ts` caught it on 6.20 (fusion#608) and
+# again on 6.19 (fusion#619), which the first ignore let through. Lift the
+# ignore once the driver has another way to ask.
+#
+# **The style spec moves with MapLibre.** The map's specs validate the styles
+# it writes with `validateStyleMin`, and the spec to validate against is the
+# one the renderer reads, which for maplibre-gl 6 is 26. fusion#619 proposed 27
+# beside it, and the lock kept 26 nested under maplibre-gl for the renderer.
 #
 # **The root is `bun`, the ecosystem that reads `bun.lock`.** Under `npm`, every
 # weekly run from 22 Sep 2026 on stopped at the lockfile: the `npm` updater
@@ -84,7 +90,9 @@ updates:
       - dependency-name: 'playwright'
         versions: ['>=1.65.0']
       - dependency-name: 'maplibre-gl'
-        versions: ['>=6.20.0']
+        versions: ['>=6.19.0']
+      - dependency-name: '@maplibre/maplibre-gl-style-spec'
+        update-types: [version-update:semver-major]
     multi-ecosystem-group: dependencies
     package-ecosystem: bun
     patterns: ['*']
