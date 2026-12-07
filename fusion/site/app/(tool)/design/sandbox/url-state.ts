@@ -111,7 +111,7 @@ export const DEFAULTS: SandboxUrlState = {
 
 const LAYOUTS: Layout[] = ['padded', 'centered', 'fullscreen', 'hug']
 const DIRECTIONS: Direction[] = ['ltr', 'rtl']
-const MATERIALS: PreviewMaterial[] = ['solid', 'frosted', 'glass', 'liquid', 'clear']
+const MATERIALS: PreviewMaterial[] = ['solid', 'frosted', 'glass', 'clear']
 const SYNTAXES: Syntax[] = ['html', 'tsx']
 const TIERS: Tier[] = ['headless', 'styled']
 const SECTIONS: Section[] = ['editor', 'panel', 'rail', 'status']
@@ -151,7 +151,13 @@ export const readUrlState = (search: string): SandboxUrlState => {
     example: example || null,
     family: family || null,
     layout: oneOf(params.get('l'), LAYOUTS, DEFAULTS.layout),
-    material: oneOf(params.get('m'), MATERIALS, DEFAULTS.material),
+    /* `liquid` was a setting until December 7, 2026, when glass took what it
+       drew, so a link that says it arrives at glass. */
+    material: oneOf(
+      params.get('m') === 'liquid' ? 'glass' : params.get('m'),
+      MATERIALS,
+      DEFAULTS.material,
+    ),
     panes,
     syntax: oneOf(params.get('x'), SYNTAXES, DEFAULTS.syntax),
     tier: oneOf(params.get('tier'), TIERS, null as never) || null,

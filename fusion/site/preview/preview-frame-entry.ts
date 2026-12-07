@@ -47,7 +47,7 @@ declare const __PREVIEW_FLOATING__: string[]
 interface RenderMessage {
   colorMode?: 'dark' | 'light'
   direction?: 'ltr' | 'rtl'
-  floatingMaterial?: 'clear' | 'frosted' | 'glass' | 'liquid'
+  floatingMaterial?: 'clear' | 'frosted' | 'glass'
   layout?: 'padded' | 'centered' | 'fullscreen' | 'hug'
   source?: string
   styles?: string

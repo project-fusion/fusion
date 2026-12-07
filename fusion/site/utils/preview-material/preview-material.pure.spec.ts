@@ -40,15 +40,6 @@ describe('the note under the code', () => {
     )
   })
 
-  test('says liquid sets the root as well', () => {
-    expect(materialNote('liquid', SOURCE, FLOATING)).toBe(
-      'Preview only: data-glass="liquid" on the root, and material="glass" on <helix-map> and <helix-stage-panel>.',
-    )
-    expect(materialNote('liquid', '<p>Plain</p>', FLOATING)).toBe(
-      'Preview only: data-glass="liquid" on the root.',
-    )
-  })
-
   test('names clear as itself', () => {
     expect(materialNote('clear', '<helix-menu></helix-menu>', FLOATING)).toBe(
       'Preview only: material="clear" on <helix-menu>.',
@@ -73,6 +64,6 @@ describe('the note under the code', () => {
 describe('what a preview element is sent', () => {
   test('is nothing for solid and the material for the rest', () => {
     expect(floatingMaterialOf('solid')).toBeUndefined()
-    expect(floatingMaterialOf('liquid')).toBe('liquid')
+    expect(floatingMaterialOf('glass')).toBe('glass')
   })
 })
