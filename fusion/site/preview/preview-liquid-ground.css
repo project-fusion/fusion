@@ -1,0 +1,14 @@
+/* **A ground for the visual check's Liquid shot**, and for nothing else. The
+   check draws no map tiles, so the stage map's canvas is a flat gray, and
+   glass over a flat gray is a slightly different gray. Stripes in four colors
+   give the blur and the lit rim something to show, the same on every run. */
+[data-preview-map-canvas] {
+  background: repeating-linear-gradient(
+    135deg,
+    #1f6feb 0 14px,
+    #f2cc60 14px 28px,
+    #e5534b 28px 42px,
+    #ffffff 42px 56px
+  );
+  block-size: 100%;
+}
