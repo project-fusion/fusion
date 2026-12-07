@@ -31,7 +31,10 @@
  *      777 against a 720 window, a full viewport tall and not once visible all at
  *      once.
  */
-  min-block-size: calc(100svh - var(--helix-size-header));
+  /* **Up to 64rem**, which a 1920 by 1080 screen reaches exactly: on a 3840 by
+     2160 one the floor was 2,104 pixels around about 1,020 of content, a band
+     mostly empty (round 18). */
+  min-block-size: min(calc(100svh - var(--helix-size-header)), 64rem);
 }
 
 @media (width < 64rem) {
