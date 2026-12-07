@@ -134,8 +134,8 @@ describe('the brain-3d example', () => {
     'gives the frame eight regions of a thousand notes, and names the brain model to draw them on',
     async () => {
       /* No frames waited for: everything read here is data the example's
-         script sets before `example` resolves. The example's glass panels
-         paint in software in CI's WebKit, where six frames took from 88 to
+         script sets before `example` resolves. In CI's WebKit the example
+         paints in software, and with glass panels six frames took from 88 to
          218 milliseconds over three rounds and now and then took two
          seconds, measured December 6, 2026 on a scratch run. */
       await example(brain3d)

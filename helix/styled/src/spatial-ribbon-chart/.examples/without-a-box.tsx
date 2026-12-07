@@ -119,7 +119,6 @@ export function Example() {
       <helix-spatial-ribbon-chart
         for="latency"
         label="Response time by region"
-        material="glass"
         no-box
       ></helix-spatial-ribbon-chart>
     </>

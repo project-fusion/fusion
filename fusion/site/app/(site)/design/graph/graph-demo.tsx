@@ -102,7 +102,6 @@ const start = async (
       frame,
       sigmaDriver(sigma, {
         layout: (drawn) => new FA2Layout(drawn, { settings: forceAtlas2.inferSettings(drawn) }),
-        material: 'glass',
       }),
     )
     stops.push(() => sigma.kill())

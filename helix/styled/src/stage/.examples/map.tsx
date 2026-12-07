@@ -10,17 +10,13 @@ const vans = [
 
 export function Example() {
   return (
-    <helix-stage
-      data-glass="liquid"
-      presentation="auto"
-    >
+    <helix-stage presentation="auto">
       {/* Preview frame: data-preview-map has the frame connect MapLibre and frame the vans clear of the panels; on your page, connectMap and the stage's helix-stage-insets event do. */}
       <helix-map
         credit-placement="bottom-end"
         data-preview-map
         fill
         label="Delivery vans in downtown Austin"
-        material="glass"
       >
         <div data-preview-map-canvas></div>
 
@@ -39,7 +35,6 @@ export function Example() {
 
       <helix-stage-panel
         label="Fleet"
-        material="glass"
         slot="top-start"
       >
         <helix-text
@@ -70,7 +65,6 @@ export function Example() {
 
       <helix-stage-panel
         label="Status"
-        material="glass"
         slot="bottom"
       >
         <helix-text scale="caption">Updated at 9:41</helix-text>
