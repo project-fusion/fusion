@@ -113,7 +113,7 @@ export const countTo = (
                 element,
                 made?.options.easing,
                 '--helix-easing-decelerate',
-                'cubic-bezier(0, 0, 0, 1)',
+                'cubic-bezier(0, 0, 0.2, 1)',
               ),
             }),
           }),
