@@ -2372,7 +2372,7 @@ fn reflected_defaults_through_a_converter() {
 const REGISTERED: &str = "| Axis | Values |
 |---|---|
 | `emphasis` | `ghost` `muted` `outlined` `solid` `subtle` |
-| `material` | `frosted` `glass` `transparent` |
+| `material` | `clear` `frosted` `glass` `transparent` |
 | `nesting` | `heading` `peer` `subordinate` |
 | `orientation` | `auto` `horizontal` `vertical` |
 | `separation` | `elevated` `filled` `outlined` `plain` |
@@ -2402,8 +2402,8 @@ fn registry() {
             tree.write(
                 "pkg/CONVENTIONS.md",
                 &REGISTERED.replace(
-                    "| `material` | `frosted` `glass` `transparent` |",
-                    "| `material` | `frosted` `glass` `transparent` `matte` |",
+                    "| `material` | `clear` `frosted` `glass` `transparent` |",
+                    "| `material` | `clear` `frosted` `glass` `transparent` `matte` |",
                 ),
             );
         },

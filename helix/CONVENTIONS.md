@@ -864,7 +864,7 @@ declared in `helix/cli/src/component/axes.rs`, which is the registry:
 | Axis | Values |
 |---|---|
 | `emphasis` | `ghost` `muted` `outlined` `solid` `subtle` |
-| `material` | `frosted` `glass` `transparent` |
+| `material` | `clear` `frosted` `glass` `transparent` |
 | `nesting` | `heading` `peer` `subordinate` |
 | `orientation` | `auto` `horizontal` `vertical` |
 | `separation` | `elevated` `filled` `outlined` `plain` |
