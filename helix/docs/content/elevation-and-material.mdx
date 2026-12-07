@@ -86,6 +86,9 @@ These tokens describe translucency:
 | `--helix-material-rim-color` | `transparent` | The wash over the rim of a glass panel. |
 | `--helix-material-rim-width` | `0px` | How far in from the edge of a glass panel its ground fades in over its rim. 0 unless the page asks for liquid glass. |
 | `--helix-material-press-scale` | `1` | How far a glass control grows while it is pressed. 1 is no change. |
+| `--helix-material-press-highlight` | `inset 0 0 0 0 transparent` | The brighter light along the edge of a glass control while it is pressed. Draws nothing unless the page asks for liquid glass. |
+| `--helix-material-thumb-through` | `0%` | How much of the track a sliding selection marker lets through. 0% unless the page asks for liquid glass. |
+| `--helix-material-thumb-backdrop` | `none` | The backdrop filter of a sliding selection marker. None unless the page asks for liquid glass. |
 
 [//]: # (/tokens)
 
@@ -151,7 +154,7 @@ surface inside it as liquid glass:
 </helix-stage>
 ```
 
-Liquid glass changes four things. Each is a token, so a theme can set any of
+Liquid glass changes these things. Each is a token, so a theme can set any of
 them alone:
 
 | Token | Helix glass | Liquid glass |
@@ -160,11 +163,14 @@ them alone:
 | `--helix-material-highlight` | None | A lit top edge and a light rim, drawn as inset shadows |
 | `--helix-material-rim`, `--helix-material-rim-width` | None, 0 | Along an 8px rim, the ground fades out and the canvas shows with a light blur, a little more saturated and brighter |
 | `--helix-material-press-scale` | 1 | 1.06: a glass control grows a little while it is pressed and settles on the spring curve |
+| `--helix-material-press-highlight` | None | A brighter lit edge on a glass control while it is pressed |
+| `--helix-material-thumb-through`, `--helix-material-thumb-backdrop` | 0%, none | Toggle Group's sliding selection lets 28% of the track through, filtered as the backdrop is, and swells with a lit edge while it travels |
 
 The coverage stays the theme's, so text on liquid glass keeps the contrast it
 has on Helix glass. Stage Panel draws the rim. Icon Button draws the edge and
-the press, which reaches Map's and Graph's controls. Every other glass surface
-takes the new blur.
+the press, which reaches Map's and Graph's controls, and Toggle Group draws its
+selection as a glass thumb. Every other glass surface takes the new blur. Where
+motion is reduced, nothing swells and the thumb moves at once.
 
 **Liquid glass does not bend what is behind it.** Refraction, a light that
 follows the pointer, and shapes that merge need a shader that reads the
