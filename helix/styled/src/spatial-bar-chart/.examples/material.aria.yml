@@ -1,0 +1,39 @@
+- table "Signups by region and quarter":
+  - caption: Signups by region and quarter
+  - rowgroup:
+    - row "Region Q1 Q2 Q3":
+      - columnheader "Region"
+      - columnheader "Q1"
+      - columnheader "Q2"
+      - columnheader "Q3"
+  - rowgroup:
+    - row "North 420 465 510":
+      - rowheader "North"
+      - cell "420"
+      - cell "465"
+      - cell "510"
+    - row "South 310 355 340":
+      - rowheader "South"
+      - cell "310"
+      - cell "355"
+      - cell "340"
+    - row "East 520 560 615":
+      - rowheader "East"
+      - cell "520"
+      - cell "560"
+      - cell "615"
+- figure "Opaque":
+  - text: Opaque
+  - application "Signups by region and quarter":
+    - status
+  - paragraph: 9 bars in 3 series over 3 categories, from 310 to 615.
+- figure "Frosted":
+  - text: Frosted
+  - application "Signups by region and quarter":
+    - status
+  - paragraph: 9 bars in 3 series over 3 categories, from 310 to 615.
+- figure "Glass":
+  - text: Glass
+  - application "Signups by region and quarter":
+    - status
+  - paragraph: 9 bars in 3 series over 3 categories, from 310 to 615.

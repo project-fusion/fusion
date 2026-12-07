@@ -1,0 +1,79 @@
+- table "Customers":
+  - caption: Customers
+  - rowgroup:
+    - row "Customer Segment Age Yearly spend Visits a month":
+      - columnheader "Customer"
+      - columnheader "Segment"
+      - columnheader "Age"
+      - columnheader "Yearly spend"
+      - columnheader "Visits a month"
+  - rowgroup:
+    - row "Avery S Students 21 494 10":
+      - rowheader "Avery S"
+      - cell "Students"
+      - cell "21"
+      - cell "494"
+      - cell "10"
+    - row "Blake S Students 19 336 9":
+      - rowheader "Blake S"
+      - cell "Students"
+      - cell "19"
+      - cell "336"
+      - cell "9"
+    - row "Casey S Students 24 531 8":
+      - rowheader "Casey S"
+      - cell "Students"
+      - cell "24"
+      - cell "531"
+      - cell "8"
+    - row "Avery F Families 46 2527 4":
+      - rowheader "Avery F"
+      - cell "Families"
+      - cell "46"
+      - cell "2527"
+      - cell "4"
+    - row "Blake F Families 43 2155 4":
+      - rowheader "Blake F"
+      - cell "Families"
+      - cell "43"
+      - cell "2155"
+      - cell "4"
+    - row "Casey F Families 43 2291 4":
+      - rowheader "Casey F"
+      - cell "Families"
+      - cell "43"
+      - cell "2291"
+      - cell "4"
+    - row "Avery R Retirees 70 1169 5":
+      - rowheader "Avery R"
+      - cell "Retirees"
+      - cell "70"
+      - cell "1169"
+      - cell "5"
+    - row "Blake R Retirees 68 1456 6":
+      - rowheader "Blake R"
+      - cell "Retirees"
+      - cell "68"
+      - cell "1456"
+      - cell "6"
+    - row "Casey R Retirees 67 1887 6":
+      - rowheader "Casey R"
+      - cell "Retirees"
+      - cell "67"
+      - cell "1887"
+      - cell "6"
+- figure "Opaque":
+  - text: Opaque
+  - application "Customers":
+    - status
+  - paragraph: "9 points: Age across, Yearly spend up, and Visits a month in depth."
+- figure "Frosted":
+  - text: Frosted
+  - application "Customers":
+    - status
+  - paragraph: "9 points: Age across, Yearly spend up, and Visits a month in depth."
+- figure "Glass":
+  - text: Glass
+  - application "Customers":
+    - status
+  - paragraph: "9 points: Age across, Yearly spend up, and Visits a month in depth."

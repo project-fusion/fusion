@@ -1,0 +1,27 @@
+- text: Logo
+- navigation "Sections":
+  - link "Overview":
+    - /url: "#one"
+  - link "Projects":
+    - /url: "#two"
+- button "Settings"
+- heading "Your projects" [level=2]
+- paragraph: Track progress, share files, and invite team members.
+- text: Logo
+- navigation "Sections":
+  - link "Overview":
+    - /url: "#one"
+  - link "Projects":
+    - /url: "#two"
+- button "Settings"
+- heading "Recent activity" [level=2]
+- paragraph: Alex Kim uploaded three files to Website redesign.
+- text: Logo
+- navigation "Sections":
+  - link "Overview":
+    - /url: "#one"
+  - link "Projects":
+    - /url: "#two"
+- button "Settings"
+- heading "Team members" [level=2]
+- paragraph: Invite people to your workspace and choose what each person can edit.

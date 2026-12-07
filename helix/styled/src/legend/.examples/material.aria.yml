@@ -1,0 +1,37 @@
+- table "Visits by source":
+  - caption: Visits by source
+  - rowgroup:
+    - row "Week Direct Search Referral":
+      - columnheader "Week"
+      - columnheader "Direct"
+      - columnheader "Search"
+      - columnheader "Referral"
+  - rowgroup:
+    - row "W1 1204 812 240":
+      - rowheader "W1"
+      - cell "1204"
+      - cell "812"
+      - cell "240"
+    - row "W2 1388 964 221":
+      - rowheader "W2"
+      - cell "1388"
+      - cell "964"
+      - cell "221"
+- figure "Opaque":
+  - text: Opaque
+  - list "Visits by source":
+    - listitem: Direct
+    - listitem: Search
+    - listitem: Referral
+- figure "Glass":
+  - text: Glass
+  - list "Visits by source":
+    - listitem: Direct
+    - listitem: Search
+    - listitem: Referral
+- figure "Frosted":
+  - text: Frosted
+  - list "Visits by source":
+    - listitem: Direct
+    - listitem: Search
+    - listitem: Referral
