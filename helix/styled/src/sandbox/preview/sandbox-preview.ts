@@ -83,7 +83,7 @@ export interface PreviewRender {
   colorMode?: 'dark' | 'light'
   direction: 'ltr' | 'rtl'
   /** The material the frame gives its floating surfaces, where one is asked for. */
-  floatingMaterial?: 'clear' | 'frosted' | 'glass' | 'liquid'
+  floatingMaterial?: 'clear' | 'frosted' | 'glass'
   layout: 'padded' | 'centered' | 'fullscreen' | 'hug'
   source: string
   styles: string
@@ -323,9 +323,8 @@ export class HelixSandboxPreview extends HelixElement {
 
   /**
    * The material the frame gives the example's floating surfaces, such as a
-   * stage panel, a menu, or a map's controls: `clear`, `frosted`, `glass`,
-   * or `liquid`, which is glass drawn as liquid glass. Absent leaves every
-   * surface as the example wrote it.
+   * stage panel, a menu, or a map's controls: `clear`, `frosted`, or
+   * `glass`. Absent leaves every surface as the example wrote it.
    *
    * A surface that names a material of its own keeps it, and content stays
    * solid. The frame applies it after each render, so the source is
@@ -333,7 +332,7 @@ export class HelixSandboxPreview extends HelixElement {
    * takes them as `floating`. Not reflected, for `direction`'s reason.
    */
   @property({ attribute: 'floating-material' })
-  floatingMaterial?: 'clear' | 'frosted' | 'glass' | 'liquid'
+  floatingMaterial?: 'clear' | 'frosted' | 'glass'
 
   /**
    * The packages an example can import by name in the built-in document,

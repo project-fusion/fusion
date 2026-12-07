@@ -246,7 +246,6 @@ describe('the floating surfaces', () => {
     expect(material(root, 'fleet')).toBe('glass')
     expect(material(root, 'key')).toBe('frosted')
     expect(material(root, 'card')).toBeNull()
-    expect(root.hasAttribute('data-glass')).toBe(false)
   })
 
   test('give back what was given, and keep what the example wrote', () => {
@@ -260,29 +259,17 @@ describe('the floating surfaces', () => {
     expect(material(root, 'key')).toBe('frosted')
   })
 
-  test('liquid is glass on each surface and liquid glass on the root', () => {
-    const root = document.createElement('div')
-    root.innerHTML = EXAMPLE
-    dressFloating(root, 'liquid', FLOATING)
-    expect(root.getAttribute('data-glass')).toBe('liquid')
-    expect(material(root, 'fleet')).toBe('glass')
-    dressFloating(root, undefined, FLOATING)
-    expect(root.hasAttribute('data-glass')).toBe(false)
-  })
-
-  test('clear is clear on each surface, and sets no liquid on the root', () => {
+  test('clear is clear on each surface', () => {
     const root = document.createElement('div')
     root.innerHTML = EXAMPLE
     dressFloating(root, 'clear', FLOATING)
     expect(material(root, 'fleet')).toBe('clear')
-    expect(root.hasAttribute('data-glass')).toBe(false)
   })
 
-  test('liquid with no list still sets the root', () => {
+  test('with no list, nothing is dressed', () => {
     const root = document.createElement('div')
     root.innerHTML = EXAMPLE
-    dressFloating(root, 'liquid')
-    expect(root.getAttribute('data-glass')).toBe('liquid')
+    dressFloating(root, 'glass')
     expect(material(root, 'fleet')).toBeNull()
   })
 

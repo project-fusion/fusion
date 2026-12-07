@@ -22,10 +22,11 @@
      through the public `--helix-material-scrim-lift`, which `tokens.ts`
      registers so a Dialog, a Drawer and the docs can name it. */
   --_helix-material-scrim-lift: calc(1 / 0.6);
-  /* **How liquid glass moves the brightness of what it shows**, by mode, for
-     the same reason: Apple's regular variant lifts its ground in light and
-     dims it in dark, which keeps the ink's contrast where saturation would
-     only color it. Read by the `data-glass="liquid"` recipe in `base.css`. */
+  /* **How glass moves the brightness of what it shows**, by mode, for the
+     same reason: Apple's regular variant lifts its ground in light and dims
+     it in dark, which keeps the ink's contrast where saturation would only
+     color it. Read by `material-backdrop` and by the thumb a glass surface
+     turns on below. */
   --_helix-material-luminosity: 1.12;
 
   /* **The shadow ink is per mode, because the two modes are not the same
@@ -185,6 +186,16 @@
   --helix-color-info: var(--_helix-glass-info);
   --helix-color-success: var(--_helix-glass-success);
   --helix-color-warning: var(--_helix-glass-warning);
+  /* The sliding selection of a Toggle Group on glass is glass too: the
+     marker lets the track through as a lens, with the lit edge, and swells
+     with the pressed edge while it travels. Worked out here, so the edge and
+     the swell are the theme's and the brightness is this surface's mode. */
+  --helix-material-thumb-backdrop: blur(2px) saturate(1.25)
+    brightness(var(--_helix-material-luminosity));
+  --helix-material-thumb-highlight: var(--helix-material-highlight);
+  --helix-material-thumb-press-highlight: var(--helix-material-press-highlight);
+  --helix-material-thumb-scale: var(--helix-material-press-scale);
+  --helix-material-thumb-through: 28%;
 }
 
 :where(
@@ -209,6 +220,13 @@
   --helix-color-info: var(--_helix-frosted-info);
   --helix-color-success: var(--_helix-frosted-success);
   --helix-color-warning: var(--_helix-frosted-warning);
+  /* Frosted is matte: no lens, no lit edge and no swell for the selection
+     inside it, even where it sits on glass. */
+  --helix-material-thumb-backdrop: none;
+  --helix-material-thumb-highlight: inset 0 0 0 0 transparent;
+  --helix-material-thumb-press-highlight: inset 0 0 0 0 transparent;
+  --helix-material-thumb-scale: 1;
+  --helix-material-thumb-through: 0%;
 }
 
 /* **Clear is glass with its own ground and light ink**, for controls over a
@@ -247,6 +265,16 @@
   );
   --helix-material-translucent: var(--helix-material-panel);
   color-scheme: dark;
+  /* Clear takes the glass thumb as it takes the rim: the
+     marker lets the track through as a lens, with the lit edge, and swells
+     with the pressed edge while it travels. Worked out here, so the edge and
+     the swell are the theme's and the brightness is this surface's mode. */
+  --helix-material-thumb-backdrop: blur(2px) saturate(1.25)
+    brightness(var(--_helix-material-luminosity));
+  --helix-material-thumb-highlight: var(--helix-material-highlight);
+  --helix-material-thumb-press-highlight: var(--helix-material-press-highlight);
+  --helix-material-thumb-scale: var(--helix-material-press-scale);
+  --helix-material-thumb-through: 28%;
 }
 
 [material="clear"] {

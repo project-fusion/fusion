@@ -1046,10 +1046,16 @@ export const TOKENS: Token[] = [
      it. */
   /* The material half of the same policy: how much a surface above content
      admits what is behind it. */
+  /* **Glass moves the brightness of what it shows, up in light and down in
+     dark**, as Apple's regular variant adjusts luminosity, by
+     `--_helix-material-luminosity`, which `_modes.css` sets with the mode since
+     a filter takes no `light-dark()`. A little saturation, 1.25: at 1.8 a busy
+     ground came through as pastel blotches in the December 6, 2026 study. The
+     blur stays the theme's, so text keeps the coverage it had. */
   [
     'material-backdrop',
-    'blur(var(--helix-material-blur-md)) saturate(1.5)',
-    'The blur and saturation behind a translucent surface.',
+    'blur(var(--helix-material-blur-md)) saturate(1.25) brightness(var(--_helix-material-luminosity))',
+    'The blur, saturation and brightness behind a glass surface.',
   ],
   /* *The scalar the policy moves, where the others are values it sets.** A
      line chart's area wash, a bar chart's faded group and a header's backdrop
@@ -1172,42 +1178,84 @@ export const TOKENS: Token[] = [
 
     'The border a translucent surface needs to keep a visible edge.',
   ],
-  /* **The light along a glass edge, and nothing until a page asks for it.**
-     A lit rim and a brighter top edge are what read as liquid glass in the
-     December 6, 2026 study of the reference, which draws them in a shader;
-     inset shadows draw the same two lines in CSS, in every engine, at no
-     cost beyond the panel's own paint. A box shadow that draws nothing, so a
-     family writes it in front of its lift unconditionally. The
-     `data-glass="liquid"` recipe in `base.css` sets it. */
+  /* **The light along a glass edge**: a lit top edge and a light rim, which
+     with the rim below are what read as glass in the December 6, 2026 study
+     of the reference, which draws them in a shader. Inset shadows draw the
+     same two lines in CSS, in every engine, at no cost beyond the panel's own
+     paint. Glass and clear surfaces draw it; frosted stays matte. */
   [
     'material-highlight',
-    'inset 0 0 0 0 transparent',
-    'The light along the edge of a glass surface. Draws nothing unless the page asks for liquid glass.',
+    'inset 0 1px 0 0 light-dark( var(--_helix-neutral-0), color-mix(in oklab, var(--_helix-neutral-0) 22%, transparent) ), inset 0 0 0 1px light-dark( color-mix(in oklab, var(--_helix-neutral-0) 45%, transparent), color-mix(in oklab, var(--_helix-neutral-0) 8%, transparent) ), inset 0 -1px 0 0 light-dark( color-mix(in oklab, var(--_helix-neutral-0) 30%, transparent), color-mix(in oklab, var(--_helix-neutral-0) 5%, transparent) )',
+    'The light along the edge of a glass or clear surface: a lit top edge and a light rim.',
   ],
   /* **The rim of a glass panel, where the canvas shows clearer and brighter
      than under its ground**, which is the part of the reference that reads
      as a lens. The reference bends the canvas in a shader; a ring with a
      backdrop filter of its own is the CSS for it, at the cost of one more
-     filter pass per panel, so it is 0 wide and draws nothing until a page
-     asks for liquid glass. Stage Panel draws it. */
+     filter pass per panel. Stage Panel draws it. **A theme that wants plain
+     glass sets `material-rim-width` to 0 and `material-rim` to none**, and
+     `material-highlight` to an empty shadow for no lit edge. */
   [
     'material-rim',
-    'none',
-    'The backdrop filter of the rim of a glass panel, where its ground fades out. None unless the page asks for liquid glass.',
+    'blur(2px) saturate(1.25) brightness(1.06)',
+    'The backdrop filter of the rim of a glass panel, where its ground fades out. None for plain glass.',
   ],
-  ['material-rim-color', 'transparent', 'The wash over the rim of a glass panel.'],
+  [
+    'material-rim-color',
+    'light-dark( color-mix(in oklab, var(--_helix-neutral-0) 30%, transparent), color-mix(in oklab, var(--_helix-neutral-0) 6%, transparent) )',
+    'The wash over the rim of a glass panel.',
+  ],
   [
     'material-rim-width',
-    '0px',
-    'How far in from the edge of a glass panel its ground fades in over its rim. 0 unless the page asks for liquid glass.',
+    'var(--helix-space-sm)',
+    'How far in from the edge of a glass panel its ground fades in over its rim. 0 for plain glass.',
   ],
-  /* **How far a glass control swells under a press.** 1 is no change, which
-     is what ships. The reference grows a control by about 12 pixels; a scale
-     is the CSS for that, and a 32 pixel button at 1.06 grows by 2. */
+  /* **How far a glass control swells under a press.** The reference grows a
+     control by about 12 pixels; a scale is the CSS for that, and a 32 pixel
+     button at 1.06 grows by 2. 1 where motion is reduced. */
   [
     'material-press-scale',
-    '1',
+    '1.06',
     'How far a glass control grows while it is pressed. 1 is no change.',
+  ],
+  /* **The light along a pressed glass edge**, brighter than the rest of the
+     rim, which is how the reference shows a touch landing on glass. Drawn
+     only while the press lasts. */
+  [
+    'material-press-highlight',
+    'inset 0 1px 0 0 light-dark( var(--_helix-neutral-0), color-mix(in oklab, var(--_helix-neutral-0) 45%, transparent) ), inset 0 0 0 1px light-dark( color-mix(in oklab, var(--_helix-neutral-0) 80%, transparent), color-mix(in oklab, var(--_helix-neutral-0) 24%, transparent) )',
+    'The brighter light along the edge of a glass control while it is pressed.',
+  ],
+  /* **A thumb that travels, as glass.** Toggle Group's selection is a marker
+     that slides to the item chosen, and Toggle Group has no material of its
+     own: so these say nothing at the root, and the glass and clear surfaces
+     in `_modes.css` turn them on for what they hold. There the marker lets
+     28% of the track through, filtered as a lens, takes the lit edge, and
+     while it travels swells with the pressed edge. Frosted turns them off. */
+  [
+    'material-thumb-through',
+    '0%',
+    'How much of the track a sliding selection marker lets through: 28% on a glass or clear surface, 0% elsewhere.',
+  ],
+  [
+    'material-thumb-backdrop',
+    'none',
+    'The backdrop filter of a sliding selection marker, on a glass or clear surface.',
+  ],
+  [
+    'material-thumb-highlight',
+    'inset 0 0 0 0 transparent',
+    'The light along the edge of a sliding selection marker, on a glass or clear surface.',
+  ],
+  [
+    'material-thumb-press-highlight',
+    'inset 0 0 0 0 transparent',
+    'The brighter light along the edge of a sliding selection marker while it travels, on a glass or clear surface.',
+  ],
+  [
+    'material-thumb-scale',
+    '1',
+    'How far a sliding selection marker grows while it travels, on a glass or clear surface. 1 is no change.',
   ],
   /* ======================================================== motion ====== */
   ['duration-instant', '0ms'],

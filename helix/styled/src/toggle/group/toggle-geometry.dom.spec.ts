@@ -36,6 +36,21 @@ if (hasLayout()) {
       }
     }
 
+    /* On a glass surface the thumb is a lens: it lets the track through and
+       filters it, and with no glass around it is the solid marker it was. Read
+       from the computed style, so the tokens the surface sets are what is held,
+       wherever they are written. */
+    test('the thumb is glass on a glass surface, and solid elsewhere', async () => {
+      const wrapper = (await mount(`<div data-material="glass">${markup}</div>`)) as HTMLElement
+      const onGlass = wrapper.querySelector('helix-toggle-group') as unknown as Updatable
+      await settle(onGlass)
+      const glassy = getComputedStyle(part(onGlass, 'indicator') as HTMLElement)
+      expect(glassy.backdropFilter).toContain('blur(')
+      const plain = (await mount(markup)) as Updatable
+      await settle(plain)
+      expect(getComputedStyle(part(plain, 'indicator') as HTMLElement).backdropFilter).toBe('none')
+    })
+
     test('the thumb sits exactly on the segment it marks', async () => {
       const group = (await mount(markup)) as Updatable & { value: string }
       await settle(group)
