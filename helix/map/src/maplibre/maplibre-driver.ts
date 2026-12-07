@@ -461,8 +461,12 @@ export interface MapLibreMap {
   /** Frames a stretch of the world, west-south then east-north. */
   fitBounds(
     bounds: [[number, number], [number, number]],
-    options?: MapLibreAnimation & { padding?: MapPadding },
+    options?: MapLibreAnimation & { absolutePadding?: boolean; padding?: MapPadding },
   ): unknown
+  getPadding?(): { bottom?: number; left?: number; right?: number; top?: number }
+  isMoving?(): boolean
+  once?(type: 'moveend', listener: () => void): unknown
+  unproject?(point: [number, number]): { lat: number; lng: number }
   /** A layer by its id, or nothing where there is none. */
   getLayer(id: string): unknown
   /**
@@ -507,7 +511,11 @@ export interface MapLibreMap {
     },
   ): unknown
   /** Goes to a place at once. */
-  jumpTo(options: { center: [number, number]; zoom?: number }): unknown
+  jumpTo(options: {
+    center?: [number, number]
+    padding?: { bottom: number; left: number; right: number; top: number }
+    zoom?: number
+  }): unknown
   /** The arrow-key handler MapLibre adds unless told not to. */
   keyboard: { disable(): void; enable(): void; isEnabled(): boolean }
   off(
@@ -793,13 +801,16 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
     map.on('error', heard)
     return () => map.off('error', heard)
   },
+  /* **The padding is added to the camera's**, which holds a Stage's safe
+     area: said outright, because MapLibre 7 makes the other reading its
+     default, and a fit would then frame under the panels. */
   fit: ({ northEast, southWest }, padding, motion) => {
     map.fitBounds(
       [
         [southWest.lng, southWest.lat],
         [northEast.lng, northEast.lat],
       ],
-      { ...animation(motion), padding },
+      { ...animation(motion), absolutePadding: false, padding },
     )
   },
   focusTarget: () => map.getCanvas(),
@@ -844,6 +855,10 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
     if (screen) {
       screen.style.display = 'none'
     }
+  },
+  getPadding: () => {
+    const { bottom = 0, left = 0, right = 0, top = 0 } = map.getPadding?.() ?? {}
+    return { bottom, left, right, top }
   },
   /* **Roads and names hidden for the Satellite map type**, and hidden again
      when a restyle for the theme brings them back. */
@@ -1698,6 +1713,21 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
       update: draw,
     }
   },
+  moving: () => map.isMoving?.() === true,
+  onMoveEnd: (done) => {
+    let waiting = true
+    const ended = (): void => {
+      if (waiting) {
+        waiting = false
+        done()
+      }
+    }
+    map.once?.('moveend', ended)
+    return () => {
+      waiting = false
+      map.off('moveend', ended)
+    }
+  },
   onView: (moved) => {
     map.on('move', moved)
     map.on('resize', moved)
@@ -1705,6 +1735,19 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
       map.off('move', moved)
       map.off('resize', moved)
     }
+  },
+  /* **Padded without moving anything on screen**: the center is moved to the
+     place that already sits at the middle of the new padded box, so the
+     camera's padding changes and the place under each pixel does not. */
+  padding: (next) => {
+    const canvas = map.getCanvas()
+    const width = canvas.clientWidth
+    const height = canvas.clientHeight
+    const at = map.unproject?.([
+      next.left + (width - next.left - next.right) / 2,
+      next.top + (height - next.top - next.bottom) / 2,
+    ])
+    map.jumpTo(at ? { center: [at.lng, at.lat], padding: next } : { padding: next })
   },
   panBy: (x, y, motion) => {
     map.panBy([x, y], animation(motion))

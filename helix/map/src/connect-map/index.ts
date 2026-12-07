@@ -7,6 +7,7 @@ export type {
   MapLayerEvents,
   MapLayerSpec,
   MapPadding,
+  MapPaddingBox,
   MapPlace,
   MapType,
 } from './connect-map.js'

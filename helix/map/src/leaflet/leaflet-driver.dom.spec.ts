@@ -474,3 +474,30 @@ describe('leafletDriver', () => {
     expect(asked.slice(-2)).toEqual(['remove a/{z}/{x}/{y}', 'remove b/{z}/{x}/{y}'])
   })
 })
+
+describe('leafletDriver, a padded show', () => {
+  test('centers the place in the box the padding leaves, Leaflet having no camera padding', () => {
+    const views: [number, number][] = []
+    const { map } = stand()
+    const flat: LeafletMap = {
+      ...map,
+      getZoom: () => 12,
+      /* A flat projection, a hundred pixels a degree, y growing down. */
+      project: ([lat, lng]) => ({ x: lng * 100, y: -lat * 100 }),
+      setView: (center) => {
+        views.push(center)
+      },
+      unproject: ([x, y]) => ({ lat: -y / 100, lng: x / 100 }),
+    }
+    leafletDriver(flat).show?.({ lat: 30, lng: -97 }, null, {
+      bottom: 40,
+      left: 220,
+      right: 0,
+      top: 60,
+    })
+    /* The view's middle moves 110 left and 10 up of the place, so the place
+       lands 110 right of and 10 below the middle: the padded box's middle. */
+    expect(views[0]?.[0]).toBeCloseTo(30.1, 6)
+    expect(views[0]?.[1]).toBeCloseTo(-98.1, 6)
+  })
+})
