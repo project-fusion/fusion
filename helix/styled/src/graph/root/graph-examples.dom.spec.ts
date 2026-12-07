@@ -1,5 +1,5 @@
 import '@fusion.dev/helix-testing/dom/register'
-import { beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
 import { example, hasLayout, idle, part, registerDom } from '@fusion.dev/helix-testing/dom'
 import architecture from '../.examples/architecture.html' with { type: 'text' }
 import brain from '../.examples/brain.html' with { type: 'text' }
@@ -20,6 +20,35 @@ beforeAll(async () => {
 
 /* Browser only: happy-dom does not run a script inserted by script. */
 const run = hasLayout() ? test : (): void => {}
+
+/* TRACE, removed before merge: each test's time and its teardown's. */
+const trace: string[] = []
+let began = 0
+beforeEach(() => {
+  began = performance.now()
+})
+
+/* **Each example is taken down at the end of its own test.** `example` puts
+   the next one in with `innerHTML`, so an example this large was taken down
+   inside the next test, and its removal and the frames after it counted
+   against that test's two seconds: in CI's WebKit, the spec after brain-3d's
+   eight thousand notes timed out whichever spec it was. Hooks have no limit,
+   and two frames let the page settle before the next test starts. */
+afterEach(async () => {
+  const ran = performance.now() - began
+  const start = performance.now()
+  document.body.replaceChildren()
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  trace.push(
+    `${trace.length + 1} test=${Math.round(ran)} teardown=${Math.round(performance.now() - start)}`,
+  )
+})
+
+afterAll(() => {
+  if (hasLayout()) {
+    throw new Error(`TRACE\n${trace.join('\n')}`)
+  }
+})
 
 const names = (graph: HTMLElement): string[] =>
   [...(graph.shadowRoot?.querySelectorAll('[part~="note-name"]') ?? [])].map(
