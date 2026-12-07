@@ -1520,44 +1520,6 @@ helix-toggle[disabled]::part(item) {
   border: var(--helix-border-thin) solid var(--helix-material-border);
 }
 
-/* **Liquid glass, as an opt-in for a page or any part of it.** Clearer than
-   Helix's glass: half the blur, and a lit edge, with a control that swells a
-   little and settles on a spring under a press. **It moves the brightness of
-   its ground, up in light and down in dark**, as Apple's regular variant
-   adjusts luminosity, with a little saturation: at 1.8 times saturation a busy
-   ground came through as pastel blotches, in the December 6, 2026 study. The
-   coverage stays the theme's, so text on it keeps the contrast every glass
-   surface has. It moves only tokens, and a custom property crosses into every
-   component, so each glass surface inside takes it. The refraction and the
-   moving light of the reference need a shader and are not drawn. */
-[data-glass="liquid"] {
-  --helix-material-backdrop: blur(var(--helix-material-blur-sm)) saturate(1.25)
-    brightness(var(--_helix-material-luminosity));
-  --helix-material-highlight:
-    inset 0 1px 0 0
-    light-dark(
-      var(--_helix-neutral-0),
-      color-mix(in oklab, var(--_helix-neutral-0) 22%, transparent)
-    ),
-    inset 0 0 0 1px
-    light-dark(
-      color-mix(in oklab, var(--_helix-neutral-0) 45%, transparent),
-      color-mix(in oklab, var(--_helix-neutral-0) 8%, transparent)
-    ),
-    inset 0 -1px 0 0
-    light-dark(
-      color-mix(in oklab, var(--_helix-neutral-0) 30%, transparent),
-      color-mix(in oklab, var(--_helix-neutral-0) 5%, transparent)
-    );
-  --helix-material-press-scale: 1.06;
-  --helix-material-rim: blur(2px) saturate(1.25) brightness(1.06);
-  --helix-material-rim-color: light-dark(
-    color-mix(in oklab, var(--_helix-neutral-0) 30%, transparent),
-    color-mix(in oklab, var(--_helix-neutral-0) 6%, transparent)
-  );
-  --helix-material-rim-width: var(--helix-space-sm);
-}
-
 /* Nothing of its own, and it takes three declarations rather than none: the
    point of writing it is to *undo* a ground the element already has, which is
    what `app-header` uses the same value for. */
@@ -2355,8 +2317,7 @@ helix-toast:not([data-color-mode]) {
    surface. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   :root,
-  [data-helix-theme],
-  [data-glass] {
+  [data-helix-theme] {
     --helix-material-backdrop: none;
     --helix-material-blur-sm: 0px;
     --helix-material-blur-md: 0px;
@@ -2365,6 +2326,7 @@ helix-toast:not([data-color-mode]) {
     --helix-material-clear-dim: 100%;
     --helix-material-highlight: inset 0 0 0 0 transparent;
     --helix-material-panel: var(--helix-color-surface-overlay);
+    --helix-material-press-highlight: inset 0 0 0 0 transparent;
     --helix-material-rim: none;
     --helix-material-rim-width: 0px;
     --helix-material-translucent: var(--helix-color-surface-overlay);
@@ -2372,11 +2334,22 @@ helix-toast:not([data-color-mode]) {
   }
 }
 
+/* The thumb a glass or clear surface turns on goes with it, so the surfaces
+   are named as well as the root. Later than `_modes.css`, so this wins. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  [material="glass"],
+  [material="clear"],
+  [data-material="glass"],
+  [data-material="clear"] {
+    --helix-material-thumb-backdrop: none;
+    --helix-material-thumb-through: 0%;
+  }
+}
+
 /* A press does not swell a control where motion is reduced. */
 @media (prefers-reduced-motion: reduce) {
   :root,
-  [data-helix-theme],
-  [data-glass] {
+  [data-helix-theme] {
     --helix-material-press-scale: 1;
   }
 }

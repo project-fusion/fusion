@@ -231,9 +231,9 @@ smeared, and a filter behind an opaque ground cannot be seen. With no
 
 | Value | What it draws |
 |---|---|
-| `glass` | A translucent ground and the backdrop filter that makes it read |
-| `frosted` | A heavier ground under a heavier blur with no added saturation: 80% of the ground under a 32px blur, against glass's 72% in light under 16px. Every family but App Header draws `glass` at one coverage, a Dialog and a Drawer included, so `frosted` is heavier on all of them |
-| `clear` | A dark dim under a light blur, with light ink, for controls over a photo or a video. The most see-through of the four |
+| `glass` | A translucent ground and the backdrop filter that makes it read, with a lit rim and edge. See [The lit rim](./elevation-and-material#the-lit-rim) |
+| `frosted` | A heavier ground under a heavier blur with no added saturation: 80% of the ground under a 32px blur, against glass's 72% in light under 16px. Every family but App Header draws `glass` at one coverage, a Dialog and a Drawer included, so `frosted` is heavier on all of them. Frosted stays matte, with no rim |
+| `clear` | A dark dim under a light blur, with light ink, for controls over a photo or a video, with the lit rim glass draws. The most see-through of the four |
 | `transparent` | Neither, so the page shows through structure and spacing |
 
 Use `frosted` for a surface that has to stay readable over a busy page, and

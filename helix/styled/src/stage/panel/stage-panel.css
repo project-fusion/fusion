@@ -41,9 +41,10 @@
    edge of a lens reads in CSS. The second is the ground and its blur, over the
    first, fading out over `material-rim-width` toward the edge so the rim shows
    through there with no line between them. Both sit under `surface`, which
-   keeps the edge, the shadow, and the content. The rim draws nothing and the
-   ground does not fade unless the page asks for liquid glass, so a glass panel
-   matches every other glass surface until then. */
+   keeps the edge, the shadow, and the content. Glass and clear draw the rim;
+   **frosted stays matte**, its ground the whole panel with no rim and no lit
+   edge. A theme that wants plain glass sets `material-rim-width` to 0 and
+   `material-rim` to none. */
 :host([material]) {
   position: relative;
 }
@@ -58,12 +59,14 @@
   z-index: 0;
 }
 
-:host([material])::before {
+:host([material="glass"])::before,
+:host([material="clear"])::before {
   backdrop-filter: var(--helix-material-rim);
   background-color: var(--helix-material-rim-color);
 }
 
-:host([material])::after {
+:host([material="glass"])::after,
+:host([material="clear"])::after {
   mask:
     linear-gradient(
       to right,
@@ -102,6 +105,12 @@
   );
   position: relative;
   z-index: 1;
+}
+
+/* Frosted keeps the lift and the edge, and leaves the lit edge out. */
+:host([material="frosted"]) [part="surface"] {
+  border-width: var(--stage-panel-border-width, var(--helix-border-floating));
+  box-shadow: var(--stage-panel-shadow, var(--helix-shadow-floating));
 }
 
 @media print {

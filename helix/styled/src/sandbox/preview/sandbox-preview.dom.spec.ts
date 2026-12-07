@@ -509,7 +509,7 @@ describe('the preview states', () => {
 
   test('sends the material for the floating surfaces, and sends again when it changes', async () => {
     const host = (await preview()) as Preview & {
-      floatingMaterial: 'frosted' | 'glass' | 'liquid' | undefined
+      floatingMaterial: 'clear' | 'frosted' | 'glass' | undefined
       source: string
     }
     const frame = part(host, 'frame') as HTMLIFrameElement
@@ -530,9 +530,9 @@ describe('the preview states', () => {
     await host.updateComplete
     await new Promise((resolve) => setTimeout(resolve, 200))
     expect(sent.at(-1)).not.toHaveProperty('floatingMaterial')
-    host.floatingMaterial = 'liquid'
+    host.floatingMaterial = 'glass'
     await host.updateComplete
-    expect(sent.at(-1)?.floatingMaterial).toBe('liquid')
+    expect(sent.at(-1)?.floatingMaterial).toBe('glass')
     host.floatingMaterial = undefined
     await host.updateComplete
     expect(sent.at(-1)).not.toHaveProperty('floatingMaterial')

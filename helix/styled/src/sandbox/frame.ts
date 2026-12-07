@@ -25,8 +25,7 @@ export interface ServePreviewOptions {
    * The tags whose surface floats over other content, which a preview's
    * `floating-material` dresses: `helix-stage-panel`, `helix-menu`, and the
    * rest of the elements a manifest marks `layer: "floating"`. Empty by
-   * default, so `frosted` and `glass` dress nothing and `liquid` sets only
-   * `data-glass` on the root.
+   * default, so a material dresses nothing.
    */
   floating?: readonly string[]
 }
@@ -64,10 +63,8 @@ export const LAYOUT_RULES = `
  * **Only a surface that names no material of its own**, so an example that
  * chose one keeps it, and content stays solid. Each surface given one is
  * marked `data-preview-material`, so the next call takes back that and
- * nothing the example wrote. `liquid` is glass drawn as liquid glass:
- * `data-glass="liquid"` on the root, and `glass` on each surface. A preview
- * applies it after each render, so the markup a reader copies says none of
- * it.
+ * nothing the example wrote. A preview applies it after each render, so the
+ * markup a reader copies says none of it.
  */
 export const dressFloating = (
   root: Element,
@@ -78,18 +75,12 @@ export const dressFloating = (
     given.removeAttribute('material')
     given.removeAttribute('data-preview-material')
   }
-  if (material === 'liquid') {
-    root.setAttribute('data-glass', 'liquid')
-  } else {
-    root.removeAttribute('data-glass')
-  }
   if (!material || floating.length === 0) {
     return
   }
-  const surface = material === 'liquid' ? 'glass' : material
   for (const one of root.querySelectorAll(floating.join(','))) {
     if (!one.hasAttribute('material')) {
-      one.setAttribute('material', surface)
+      one.setAttribute('material', material)
       one.setAttribute('data-preview-material', '')
     }
   }
