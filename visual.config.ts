@@ -185,10 +185,11 @@ export default defineConfig({
       styles: ['/frame.css'],
     },
     /* **The Material setting at Liquid**, on Stage's map: its panels, the
-       map's controls and its credit in liquid glass. Examples are solid, so
-       glass is pictured here or nowhere. `liquid.js` applies the setting as
-       the sandbox's frame does, and `liquid-ground.css` stripes the canvas,
-       which draws no tiles here, so the blur and the rim have a ground. */
+       map's controls and its credit in liquid glass. Examples are solid and
+       the material source below sets no mode, so liquid glass is pictured
+       here or nowhere. `liquid.js` applies the setting as the sandbox's frame
+       does, and `liquid-ground.css` stripes the canvas, which draws no tiles
+       here, so the blur and the rim have a ground. */
     {
       files,
       glob: '{name}/.examples/map.html',
@@ -197,6 +198,19 @@ export default defineConfig({
       root: SOURCE.styled,
       scripts: ['/frame.js', '/liquid.js'],
       styles: ['/frame.css', '/liquid-ground.css'],
+    },
+    /* **Each family's materials, over the ground its example draws them on.**
+       Examples are solid, so a family's glass and frosted are pictured here or
+       nowhere: a change to the material tokens, their coverage or their blur,
+       moved no picture until this source. */
+    {
+      files,
+      glob: '{name}/.examples/material.html',
+      kind: 'html',
+      name: 'material',
+      root: SOURCE.styled,
+      scripts: ['/frame.js'],
+      styles: ['/frame.css'],
     },
     /* A preview is at rest, so what focus draws is pictured apart, for the
        families that hold an example of it. */
