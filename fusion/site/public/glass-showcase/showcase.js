@@ -20,7 +20,7 @@ const MARKERS = [
 ]
 
 /** The scene, written with the side's material on every surface that takes glass. */
-const scene = (material, ground, id) => {
+const scene = (material, ground, id, overlays) => {
   const m = material === 'solid' ? '' : `material="${material === 'liquid' ? 'glass' : material}"`
   const canvas =
     ground === 'map'
@@ -31,7 +31,7 @@ const scene = (material, ground, id) => {
         </helix-map>`
       : `<div class="ground ground-${ground}"></div>`
   return `
-<div class="${material === 'liquid' ? 'liquid ' : ''}app" ${material === 'liquid' ? 'data-glass="liquid"' : ''}>
+<div class="${material === 'liquid' ? 'liquid ' : ''}app" data-overlays="${overlays}" ${material === 'liquid' ? 'data-glass="liquid"' : ''}>
   <helix-app-header ${m} sticky>
     <span class="brand" slot="start">Fleet</span>
     <helix-navigation label="Sections">
@@ -39,7 +39,7 @@ const scene = (material, ground, id) => {
     </helix-navigation>
     <helix-icon-button ${m} id="${id}-settings" label="Settings" slot="end"><helix-icon name="gear"></helix-icon></helix-icon-button>
   </helix-app-header>
-  <helix-tooltip content="Settings" for="${id}-settings"></helix-tooltip>
+  <helix-tooltip content="Settings" for="${id}-settings" id="${id}-settings-tip"></helix-tooltip>
 
   <helix-stage class="stage" presentation="auto">
     <div class="canvas">
@@ -58,13 +58,13 @@ const scene = (material, ground, id) => {
     <helix-stage-panel ${m} label="Tools" slot="top">
       <helix-toolbar label="Tools">
         <helix-icon-button ${m} id="${id}-pan" label="Pan" raised><helix-icon name="hand-palm"></helix-icon></helix-icon-button>
-        <helix-menu ${m} label="Sort vans">
+        <helix-menu ${m} id="${id}-menu" label="Sort vans">
           <helix-icon-button ${m} label="Sort" raised slot="trigger"><helix-icon name="funnel-simple"></helix-icon></helix-icon-button>
           <helix-menu-item value="late">Late first</helix-menu-item>
           <helix-menu-item value="near">Nearest first</helix-menu-item>
           <helix-menu-item value="name">By name</helix-menu-item>
         </helix-menu>
-        <helix-popover ${m} default-open label="Traffic">
+        <helix-popover ${m} id="${id}-popover" label="Traffic">
           <helix-icon-button ${m} label="Traffic" raised slot="trigger"><helix-icon name="info"></helix-icon></helix-icon-button>
           <helix-text as="p">Heavy traffic on I-35 until 10:30.</helix-text>
         </helix-popover>
@@ -72,7 +72,7 @@ const scene = (material, ground, id) => {
         <helix-icon-button ${m} command="--show" commandfor="${id}-drawer" label="Van details" raised><helix-icon name="sidebar-simple"></helix-icon></helix-icon-button>
       </helix-toolbar>
     </helix-stage-panel>
-    <helix-tooltip content="Pan the map" for="${id}-pan"></helix-tooltip>
+    <helix-tooltip content="Pan the map" for="${id}-pan" id="${id}-pan-tip"></helix-tooltip>
 
     <helix-stage-panel ${m} label="Layers" slot="start">
       <div class="layers">
@@ -106,7 +106,28 @@ const scene = (material, ground, id) => {
     <helix-text as="h2" slot="header">Van 3</helix-text>
     <helix-text>Driver: Sam Ortiz. Next stop: 410 Congress Avenue.</helix-text>
   </helix-drawer>
-</div>`
+</div>
+<script type="module">
+  /* Opens the overlays the showcase asked for, once they are defined and
+     placed: a menu with a popover and two tooltips, a dialog, or a drawer. */
+  const which = document.querySelector('[data-overlays]')?.dataset.overlays
+  const open = (suffix) => {
+    const node = document.getElementById('${id}-' + suffix)
+    if (node) node.open = true
+  }
+  await Promise.all(['helix-menu', 'helix-popover', 'helix-dialog', 'helix-drawer', 'helix-tooltip'].map((tag) => customElements.whenDefined(tag)))
+  await new Promise((done) => setTimeout(done, 700))
+  if (which === 'menus') {
+    open('popover')
+    open('settings-tip')
+    open('pan-tip')
+    open('menu')
+  } else if (which === 'dialog') {
+    open('dialog')
+  } else if (which === 'drawer') {
+    open('drawer')
+  }
+</script>`
 }
 
 /** The scene's own layout and grounds, the same on both sides. */
@@ -211,6 +232,7 @@ const summary = (s, reduce) =>
 
 const state = {
   ground: 'map',
+  overlays: 'menus',
   reduce: false,
   sides: {
     left: {
@@ -244,7 +266,7 @@ const render = (name, sourceToo) => {
   }
   const s = state.sides[name]
   if (sourceToo || side.source === undefined) {
-    side.source = scene(s.material, state.ground, name)
+    side.source = scene(s.material, state.ground, name, state.overlays)
   }
   side.frame.contentWindow.postMessage(
     {
@@ -309,6 +331,13 @@ for (const input of document.querySelectorAll('input[name="ground"]')) {
 }
 for (const input of document.querySelectorAll('input[name="view"]')) {
   input.addEventListener('change', () => main.classList.toggle('single', input.value === 'single'))
+}
+for (const input of document.querySelectorAll('input[name="overlays"]')) {
+  input.addEventListener('change', () => {
+    state.overlays = input.value
+    render('left', true)
+    render('right', true)
+  })
 }
 document.getElementById('rt').addEventListener('change', (event) => {
   state.reduce = event.target.checked
