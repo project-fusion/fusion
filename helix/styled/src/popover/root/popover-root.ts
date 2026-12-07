@@ -49,6 +49,8 @@ import { styles } from './popover-root.css.js'
  * @cssproperty --popover-padding - Space between the panel's edge and its contents.
  * @cssproperty --popover-shadow - Shadow under the panel. Defaults to
  *   `--helix-shadow-floating`, because the panel can sit over any content.
+ *
+ * @layer floating
  */
 @customElement('helix-popover')
 export class HelixPopover extends HelixHeadlessPopover {

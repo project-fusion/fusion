@@ -56,6 +56,8 @@ import { styles } from './drawer-root.css.js'
  * @cssproperty --drawer-shadow - Shadow under the panel. Follows `--helix-shadow-floating`. A
  *   floating surface can sit over any content, so it has a shadow by default.
  * @cssproperty --drawer-size - Width or height of the panel.
+ *
+ * @layer floating
  */
 @customElement('helix-drawer')
 export class HelixDrawer extends HelixHeadlessDrawer {

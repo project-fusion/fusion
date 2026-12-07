@@ -89,6 +89,12 @@ export interface Element {
   entry: string
   events: EventDoc[]
   label: string
+  /**
+   * `floating` for an element whose surface lies over other content, from
+   * `@layer`: the elements a preview gives glass when glass is asked for.
+   * Absent for content.
+   */
+  layer?: 'floating'
   methods: ApiMember[]
   /**
    * The package that publishes the element, from its manifest: a tier's, or
@@ -788,6 +794,7 @@ export const catalog = (
               type: event.type?.text ?? '',
             })),
             label: displayName(entry.tagName as string),
+            ...(entry.helix?.layer === 'floating' ? { layer: 'floating' as const } : {}),
             methods: methods(entry.members),
             package: published(entry),
             /* From the manifest, not by stripping the family name off the

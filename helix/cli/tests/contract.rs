@@ -1424,6 +1424,41 @@ fn a_class_says_what_it_draws_and_how_its_booleans_read() {
     assert!(boolean("toneLabels").is_null(), "its own converter");
 }
 
+/// The layer a surface sits in, from `@layer`: `floating` is published, and a
+/// word other than `floating` is dropped.
+#[test]
+fn a_class_says_when_its_surface_floats() {
+    let sandbox = Sandbox::new("manifest-layer", None);
+    let src = sandbox.0.join("src/thing/root");
+    std::fs::create_dir_all(&src).expect("a source tree");
+    std::fs::write(
+        src.join("thing-root.ts"),
+        "/**\n * @layer floating\n */\n\
+         export class HelixPanel extends HelixElement {}\n\
+         /**\n * @layer content\n */\n\
+         export class HelixCard extends HelixElement {}\n\
+         export class HelixChart extends HelixElement {}\n",
+    )
+    .expect("a source");
+
+    let output = run(&sandbox.0, &["manifest", "build", "."]);
+    assert_eq!(code(&output), 0);
+    let parsed: serde_json::Value = serde_json::from_str(&out(&output)).expect("a manifest");
+    let declarations = parsed["modules"][0]["declarations"]
+        .as_array()
+        .expect("the declarations");
+    let layer = |name: &str| {
+        declarations
+            .iter()
+            .find(|one| one["name"] == name)
+            .unwrap_or_else(|| panic!("{name} is declared"))["helix"]["layer"]
+            .clone()
+    };
+    assert_eq!(layer("HelixPanel"), "floating");
+    assert!(layer("HelixCard").is_null());
+    assert!(layer("HelixChart").is_null());
+}
+
 /// A mixin is a link in the chain, not a wrapper to see past.
 ///
 /// `MixinControllerChecked(MixinField(HelixFormElement))` gives Checkbox

@@ -68,6 +68,8 @@ import '../../tooltip/index.js'
  * @cssproperty --viewport-inset-top-end-inline - How far the controls in the top end corner move in from where they rest to clear a Stage's panels. The stage writes it.
  * @cssproperty --viewport-inset-top-start-block - How far the controls in the top start corner move down from where they rest to clear a Stage's panels. The stage writes it.
  * @cssproperty --viewport-inset-top-start-inline - How far the controls in the top start corner move in from where they rest to clear a Stage's panels. The stage writes it.
+ *
+ * @layer floating
  */
 @customElement('helix-map')
 export class HelixMap extends HelixHeadlessMap {
