@@ -1,0 +1,54 @@
+- table "Requests and response time by service":
+  - caption: Requests and response time by service
+  - rowgroup:
+    - row "Service Team Requests a minute p95 response (ms)":
+      - columnheader "Service"
+      - columnheader "Team"
+      - columnheader "Requests a minute"
+      - columnheader "p95 response (ms)"
+  - rowgroup:
+    - row "Gateway Platform 4200 85":
+      - rowheader "Gateway"
+      - cell "Platform"
+      - cell "4200"
+      - cell "85"
+    - row "Auth Platform 2600 40":
+      - rowheader "Auth"
+      - cell "Platform"
+      - cell "2600"
+      - cell "40"
+    - row "Search Platform 1800 210":
+      - rowheader "Search"
+      - cell "Platform"
+      - cell "1800"
+      - cell "210"
+    - row "Checkout Payments 1500 320":
+      - rowheader "Checkout"
+      - cell "Payments"
+      - cell "1500"
+      - cell "320"
+    - row "Billing Payments 900 180":
+      - rowheader "Billing"
+      - cell "Payments"
+      - cell "900"
+      - cell "180"
+    - row "Ledger Payments 600 140":
+      - rowheader "Ledger"
+      - cell "Payments"
+      - cell "600"
+      - cell "140"
+- figure "Opaque":
+  - text: Opaque
+  - application "Requests and response time by service":
+    - status
+  - paragraph: 6 items in 2 groups, sized from 600 to 4,200.
+- figure "Frosted":
+  - text: Frosted
+  - application "Requests and response time by service":
+    - status
+  - paragraph: 6 items in 2 groups, sized from 600 to 4,200.
+- figure "Glass":
+  - text: Glass
+  - application "Requests and response time by service":
+    - status
+  - paragraph: 6 items in 2 groups, sized from 600 to 4,200.

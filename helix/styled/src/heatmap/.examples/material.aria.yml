@@ -1,0 +1,12 @@
+- text: Opaque
+- application "Commits, opaque cells":
+  - status
+- paragraph: "Busiest: Day 6, 10; Total 79."
+- text: Glass
+- application "Commits, glass cells":
+  - status
+- paragraph: "Busiest: Day 6, 10; Total 79."
+- text: Frosted
+- application "Commits, frosted cells":
+  - status
+- paragraph: "Busiest: Day 6, 10; Total 79."
