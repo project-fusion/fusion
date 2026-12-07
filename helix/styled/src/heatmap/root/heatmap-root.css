@@ -151,7 +151,7 @@
   --_heatmap-through: var(--helix-material-glass-opacity);
 }
 
-/* `frosted` admits less, which on a mark is more ink: 0.88 against glass's
+/* `frosted` admits less, which on a mark is more ink: 0.8 against glass's
    0.72, the two tokens a glass and a frosted surface read. */
 :host([material="frosted"]) {
   --_heatmap-through: var(--helix-material-frosted-opacity);

@@ -142,6 +142,7 @@ const firstFocusable = (element: HTMLElement): HTMLElement | undefined => {
  * @practice Put each group of controls in a Stage Panel with a `label`. - A named panel is a region a screen reader can list and jump to.
  * @practice Connect a map in a stage with connectMap, and leave its camera padding to it. - The connector pads the camera by the map's safe area, and padding added on top would count the panels twice.
  * @practice Set `presentation="auto"` where the stage fills a phone. - The lower panels move into a sheet and the canvas keeps the width.
+ * @practice Use `material="glass"` on a panel of controls, navigation, a title, or a status line, and keep a list or long text solid. - Glass marks what floats over the content and reads best with few words on it, and a panel that holds both, such as layers with a checkbox each, sits between the two, so choose by what it mostly holds.
  * @documentation https://fusion.dev/design/components/stage
  *
  * @slot - The canvas, such as a Map with `fill`, a Graph, or a Canvas.

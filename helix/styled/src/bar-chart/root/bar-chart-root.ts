@@ -134,7 +134,7 @@ export class HelixBarChart extends HelixHeadlessBarChart {
    * same way.** On a surface the points are how much of the page shows through;
    * on a series they are how much ink the mark has, and the order is the same:
    * `glass` admits most, `frosted` admits less, absent is opaque. The two
-   * factors, 0.72 and 0.88, are the tokens a glass and a frosted surface read,
+   * factors, 0.72 and 0.8, are the tokens a glass and a frosted surface read,
    * `material-glass-opacity` and `material-frosted-opacity`, so a chart and a
    * card mean the same thing by the word.
    *
