@@ -35,6 +35,8 @@ import { styles } from './command-root.css.js'
  * @cssproperty --command-list-size - How tall the list grows before it scrolls.
  * @cssproperty --command-radius - The corners of the palette's panel. Defaults to the dialog's.
  * @cssproperty --command-size - How wide the palette is. Defaults to `40rem`.
+ *
+ * @layer floating
  */
 @customElement('helix-command')
 export class HelixCommand extends HelixHeadlessCommand {

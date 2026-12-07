@@ -246,6 +246,33 @@ describe('catalog', () => {
     expect(pagination?.elements.map((element) => element.tier)).toEqual(['styled', 'headless'])
   })
 
+  test('an element marked `@layer floating` says so, and the rest say nothing', () => {
+    const floating = catalog(
+      [
+        {
+          modules: [
+            {
+              declarations: [
+                {
+                  helix: { layer: 'floating', part: 'panel' },
+                  name: 'HelixStagePanel',
+                  tagName: 'helix-stage-panel',
+                },
+                { helix: { part: 'root' }, name: 'HelixStage', tagName: 'helix-stage' },
+              ],
+              path: 'src/stage/panel/stage-panel.ts',
+            },
+          ],
+        },
+      ],
+      [],
+    )
+    const elements = findInCatalog(floating, 'stage')?.elements ?? []
+    expect(elements.find((one) => one.tagName === 'helix-stage-panel')?.layer).toBe('floating')
+    expect(elements.find((one) => one.tagName === 'helix-stage')).not.toHaveProperty('layer')
+    expect(pagination?.elements[0]).not.toHaveProperty('layer')
+  })
+
   test('a headless element loses the prefix in its label', () => {
     expect(pagination?.elements[1]?.label).toBe('Pagination')
   })

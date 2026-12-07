@@ -1051,6 +1051,13 @@ fn helix(one: &Declared, path: &str, tier: &str, package: &Path, given: &str) ->
     {
         block.insert("interactive".to_owned(), json!(interactive));
     }
+    /* **The layer the element's surface sits in**, `floating`, from `@layer`.
+    A floating surface lies over other content, as a stage panel, a menu, or a
+    map's controls do, so a preview that shows glass gives it the material and
+    leaves content solid. Anything but the one word is dropped. */
+    if let Some(layer) = single("layer").filter(|one| one == "floating") {
+        block.insert("layer".to_owned(), json!(layer));
+    }
     /* **`@groups` is held to a list and a typo is dropped rather than kept.**
     The plugin's own reason: a misspelling lands a family in a group of one,
     which is invisible, where dropping it leaves the family ungrouped and the

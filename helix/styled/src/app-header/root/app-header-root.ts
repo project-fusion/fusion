@@ -47,6 +47,8 @@ import { styles } from './app-header-root.css.js'
  * @cssproperty --app-header-border-color - The line under the bar. None by default.
  * @cssproperty --app-header-max-inline-size - Width the content is centered in. None by default, so the row runs as wide as the banner; set it to your page's measure.
  * @cssproperty --app-header-padding - Inline padding of the banner.
+ *
+ * @layer floating
  */
 @customElement('helix-app-header')
 export class HelixAppHeader extends HelixHeadlessAppHeader {

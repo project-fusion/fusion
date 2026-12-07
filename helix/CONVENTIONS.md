@@ -1665,6 +1665,14 @@ Only `@summary` is native CEM; the rest reach the manifest through
 `helix-metadata`. A `@status experimental` that lives only in a comment cannot
 badge a docs page or warn a consumer.
 
+**`@layer floating` marks a surface that lies over other content**: a stage
+panel, a menu, a dialog, an app header, or a map's controls. It goes on the
+styled class, at the end of the block where `@interactive` and `@replaces` sit,
+and the manifest publishes it as `layer`. The sandbox's Material setting gives
+the material to these elements and to no others, so a card, a chart, or a list
+stays solid. A new family that floats takes it, and any word but `floating` is
+dropped.
+
 **The tags come in one order, and the lists inside them sort by name.**
 
 ```

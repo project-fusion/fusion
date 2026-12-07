@@ -49,6 +49,7 @@ import { styles } from './dialog-root.css.js'
  *   floating surface can sit over any content, so it has a shadow by default.
  *
  * @replaces dialog
+ * @layer floating
  */
 @customElement('helix-dialog')
 export class HelixDialog extends HelixHeadlessDialog {
