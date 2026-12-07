@@ -27,10 +27,6 @@
      sets no edge both declarations drop out, and the cell inherits whatever
      `text-align` its table has, as it did before. */
   justify-content: var(--table-cell-align);
-  /* **A whole-pixel line, rounded down**: on touch at `sm` the text steps from
-     12 to 13 on a 19.5 line, and the row came out 32.5 where its density says
-     32 (round 18). Every other step is already whole. */
-  line-height: round(down, calc(1em * var(--helix-leading-normal)), 1px);
   min-block-size: var(--table-cell-min-block-size, var(--helix-size-control));
   min-inline-size: 0;
   /* A long identifier breaks rather than running into the column beside it.
@@ -46,6 +42,17 @@
   padding-block: var(--table-padding-block, calc(var(--helix-space-control) * 0.5));
   padding-inline: var(--helix-space-none) var(--helix-space-md);
   text-align: var(--table-cell-align);
+}
+
+/* **A whole-pixel line on a touch screen, rounded down**: there the text steps
+   from 12 to 13 at `sm` on a 19.5 line, and the row came out 32.5 where its
+   density says 32 (round 18). Only there: under a mouse the rows already land
+   on whole pixels, and a rounded line moved the multi-line cells of every
+   reference table. */
+@media (pointer: coarse) {
+  :host {
+    line-height: round(down, calc(1em * var(--helix-leading-normal)), 1px);
+  }
 }
 
 /* The last column ends on the rule, level with the controls above the table.
