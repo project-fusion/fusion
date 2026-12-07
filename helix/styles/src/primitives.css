@@ -255,7 +255,22 @@
      a mid green measured 3.43:1 and a navy 3.30:1 in dark before. The verified
      engine still finds the least move for each ground; this is the floor CSS
      can say without searching. Decided by the owner on November 3, 2026. */
-  --_helix-brand-500: oklch(from var(--_helix-seed-brand) min(l, 0.5) c h);
+  /* **And held by luminance once it is in sRGB**, at 0.145 or under, which
+     is 4.5:1 on `surface-sunken` (#ebebeb). A vivid teal or cyan sits outside
+     sRGB, and the clip the browser paints raises its luminance past what L 0.5
+     promises: `oklch(0.5 0.25 180)` drew #00795b at 4.39:1 on white and 4.21
+     on `surface` (round 18). Clamped first, as the dark fill is, and scaled in
+     XYZ, which keeps its chromaticity. A seed already under the line is left as
+     it is, and the accent's 500 below takes the same hold. */
+  --_helix-brand-500: color(
+    from
+      color(
+        from oklch(from var(--_helix-seed-brand) min(l, 0.5) c h) srgb clamp(0, r, 1) clamp(0, g, 1)
+          clamp(0, b, 1)
+      )
+      xyz-d65 calc(x * min(1, 0.145 / max(y, 0.001))) calc(y * min(1, 0.145 / max(y, 0.001)))
+      calc(z * min(1, 0.145 / max(y, 0.001)))
+  );
   --_helix-brand-600: oklch(from var(--_helix-brand-500) calc(l - 0.05) c h);
   --_helix-brand-700: oklch(from var(--_helix-brand-500) calc(l - 0.1) c h);
   --_helix-brand-800: oklch(from var(--_helix-brand-700) calc(l - 0.05) c h);
@@ -311,8 +326,19 @@
      cyan fill skipped its scale. The label decides on the same lightness, so
      the fill and its label agree at every seed. */
   --_helix-fill-light: clamp(0, (alpha - 0.75) * 1000, 1);
+  /* **A fill that carries a black label keeps a luminance of 0.18 or more**,
+     at rest, under the pointer and pressed, so black stands on it at 4.6:1. It
+     stepped down 12% and 20% from the seed with nothing under it, and
+     `oklch(0.69 0.25 280)`'s press, #776aff, carried black at 4.43:1 (round
+     18). Zero for a dark seed, whose fill is held between 0.115 and 0.135. */
+  --_helix-fill-floor: calc(var(--_helix-fill-light) * 0.18 / max(y, 0.001));
   --_helix-fill-luminance: calc(
-    (var(--_helix-fill-light) * y + (1 - var(--_helix-fill-light)) * clamp(0.115, y, 0.135)) /
+    (
+      var(--_helix-fill-light) *
+      max(y, 0.18) +
+      (1 - var(--_helix-fill-light)) *
+      clamp(0.115, y, 0.135)
+    ) /
     max(y, 0.001)
   );
   --_helix-fill-hover: calc(1.15 - 0.27 * var(--_helix-fill-light));
@@ -341,13 +367,13 @@
       oklch(
         from var(--_helix-seed-brand)
           calc(
-            clamp(0, (l - 0.68) * 1000, 1) *
+            round(up, clamp(0, (l - 0.68) * 1000, 1), 1) *
             (l - 0.05) +
-            (1 - clamp(0, (l - 0.68) * 1000, 1)) *
+            (1 - round(up, clamp(0, (l - 0.68) * 1000, 1), 1)) *
             clamp(0.48, l - 0.05, 0.54)
           )
           c h /
-        calc(0.5 + 0.5 * clamp(0, (l - 0.68) * 1000, 1))
+        calc(0.5 + 0.5 * round(up, clamp(0, (l - 0.68) * 1000, 1), 1))
       )
       srgb clamp(0, r, 1) clamp(0, g, 1) clamp(0, b, 1) /
     alpha
@@ -365,16 +391,34 @@
      source, so the step reads the same seed's lightness the fill does. */
   --_helix-brand-fill-dark-hover: color(
     from var(--_helix-brand-fill-dark-source) xyz-d65
-      calc(x * var(--_helix-fill-luminance) * var(--_helix-fill-hover))
-      calc(y * var(--_helix-fill-luminance) * var(--_helix-fill-hover))
-      calc(z * var(--_helix-fill-luminance) * var(--_helix-fill-hover)) /
+      calc(
+        x *
+        max(var(--_helix-fill-luminance) * var(--_helix-fill-hover), var(--_helix-fill-floor))
+      )
+      calc(
+        y *
+        max(var(--_helix-fill-luminance) * var(--_helix-fill-hover), var(--_helix-fill-floor))
+      )
+      calc(
+        z *
+        max(var(--_helix-fill-luminance) * var(--_helix-fill-hover), var(--_helix-fill-floor))
+      ) /
     1
   );
   --_helix-brand-fill-dark-active: color(
     from var(--_helix-brand-fill-dark-source) xyz-d65
-      calc(x * var(--_helix-fill-luminance) * var(--_helix-fill-press))
-      calc(y * var(--_helix-fill-luminance) * var(--_helix-fill-press))
-      calc(z * var(--_helix-fill-luminance) * var(--_helix-fill-press)) /
+      calc(
+        x *
+        max(var(--_helix-fill-luminance) * var(--_helix-fill-press), var(--_helix-fill-floor))
+      )
+      calc(
+        y *
+        max(var(--_helix-fill-luminance) * var(--_helix-fill-press), var(--_helix-fill-floor))
+      )
+      calc(
+        z *
+        max(var(--_helix-fill-luminance) * var(--_helix-fill-press), var(--_helix-fill-floor))
+      ) /
     1
   );
   --_helix-brand-50: oklch(from var(--_helix-seed-brand) 0.95 calc(c * 0.25) h);
@@ -395,10 +439,16 @@
      0.63. Measured with `oklch(0.92 0.21 115)`: 1.44:1 before, October 31, 2026.
      **The label is the fill's switch turned over**, so the two agree at every
      seed. Written as a switch of its own, both were 0 at exactly L 0.68: the
-     fill stayed dark and the label turned black, 3.70:1 on a blue seed. */
+     fill stayed dark and the label turned black, 3.70:1 on a blue seed.
+     **And the switch is a step, rounded up**: written as a ramp a thousandth
+     wide, a seed between L 0.6801 and 0.6808 took a label part way from white
+     to black, #3c3c3c on `#ca8a04`'s fill at 2.72:1, and `oklch(0.6805 0.12
+     h)` a gray at 1.05:1 on every hue (round 18). Rounded, a seed past 0.68
+     takes black and one at or under it white, with nothing between. The
+     accent's switch below is the same one. */
   --_helix-brand-on: light-dark(
     oklch(from var(--_helix-seed-brand) 1 0 0),
-    oklch(from var(--_helix-seed-brand) calc(1 - clamp(0, (l - 0.68) * 1000, 1)) 0 0)
+    oklch(from var(--_helix-seed-brand) calc(1 - round(up, clamp(0, (l - 0.68) * 1000, 1), 1)) 0 0)
   );
   --_helix-brand-wash: color-mix(
     in oklab,
@@ -456,7 +506,15 @@
  * anything an eye resolves, and a difference all the same, in the one place the
  * whole point is that there is no difference. */
   /* Solved to the brand's floor, for the brand's reasons and on its numbers. */
-  --_helix-accent-500: oklch(from var(--_helix-seed-accent) min(l, 0.5) c h);
+  --_helix-accent-500: color(
+    from
+      color(
+        from oklch(from var(--_helix-seed-accent) min(l, 0.5) c h) srgb clamp(0, r, 1)
+          clamp(0, g, 1) clamp(0, b, 1)
+      )
+      xyz-d65 calc(x * min(1, 0.145 / max(y, 0.001))) calc(y * min(1, 0.145 / max(y, 0.001)))
+      calc(z * min(1, 0.145 / max(y, 0.001)))
+  );
   --_helix-accent-600: oklch(from var(--_helix-accent-500) calc(l - 0.05) c h);
   --_helix-accent-700: oklch(from var(--_helix-accent-500) calc(l - 0.1) c h);
   --_helix-accent-400: oklch(
@@ -471,13 +529,13 @@
       oklch(
         from var(--_helix-seed-accent)
           calc(
-            clamp(0, (l - 0.68) * 1000, 1) *
+            round(up, clamp(0, (l - 0.68) * 1000, 1), 1) *
             (l - 0.05) +
-            (1 - clamp(0, (l - 0.68) * 1000, 1)) *
+            (1 - round(up, clamp(0, (l - 0.68) * 1000, 1), 1)) *
             clamp(0.48, l - 0.05, 0.54)
           )
           c h /
-        calc(0.5 + 0.5 * clamp(0, (l - 0.68) * 1000, 1))
+        calc(0.5 + 0.5 * round(up, clamp(0, (l - 0.68) * 1000, 1), 1))
       )
       srgb clamp(0, r, 1) clamp(0, g, 1) clamp(0, b, 1) /
     alpha
@@ -489,15 +547,24 @@
   );
   --_helix-accent-fill-dark-hover: color(
     from var(--_helix-accent-fill-dark-source) xyz-d65
-      calc(x * var(--_helix-fill-luminance) * var(--_helix-fill-hover))
-      calc(y * var(--_helix-fill-luminance) * var(--_helix-fill-hover))
-      calc(z * var(--_helix-fill-luminance) * var(--_helix-fill-hover)) /
+      calc(
+        x *
+        max(var(--_helix-fill-luminance) * var(--_helix-fill-hover), var(--_helix-fill-floor))
+      )
+      calc(
+        y *
+        max(var(--_helix-fill-luminance) * var(--_helix-fill-hover), var(--_helix-fill-floor))
+      )
+      calc(
+        z *
+        max(var(--_helix-fill-luminance) * var(--_helix-fill-hover), var(--_helix-fill-floor))
+      ) /
     1
   );
   /* The label on an accent fill, and its quiet ink, for the brand's reasons. */
   --_helix-accent-on: light-dark(
     oklch(from var(--_helix-seed-accent) 1 0 0),
-    oklch(from var(--_helix-seed-accent) calc(1 - clamp(0, (l - 0.68) * 1000, 1)) 0 0)
+    oklch(from var(--_helix-seed-accent) calc(1 - round(up, clamp(0, (l - 0.68) * 1000, 1), 1)) 0 0)
   );
   --_helix-accent-quiet-500: oklch(from var(--_helix-accent-500) l calc(c * 0.5) h);
   --_helix-accent-quiet-400: oklch(from var(--_helix-accent-400) l calc(c * 0.5) h);
