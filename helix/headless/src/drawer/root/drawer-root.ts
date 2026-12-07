@@ -492,11 +492,18 @@ export class HelixHeadlessDrawer extends MixinControllerOpen(HelixElement) {
   /**
    * Focus moving to a control past the window's edge, in a panel resting short
    * of the whole: the panel opens to its largest snap point, so the control is
-   * on screen.
+   * on screen. Focus on the panel itself moves nothing: a non-modal panel
+   * with no control to focus takes focus as it opens, and a panel resting
+   * short of the whole always reaches past the edge.
    */
   private readonly handleFocusIn = (event: FocusEvent): void => {
     const target = event.composedPath()[0]
-    if (this.shown >= 1 || !(target instanceof Element) || typeof window === 'undefined') {
+    if (
+      this.shown >= 1 ||
+      !(target instanceof Element) ||
+      target === this.panel ||
+      typeof window === 'undefined'
+    ) {
       return
     }
     if (beyondWindow(target.getBoundingClientRect(), window.innerWidth, window.innerHeight)) {

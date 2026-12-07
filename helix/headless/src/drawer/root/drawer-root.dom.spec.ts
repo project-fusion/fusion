@@ -621,6 +621,21 @@ describe('the snap point it rests at', () => {
     expect(hasState(drawer, 'snapped')).toBe(false)
     expect(drawer.snap).toBe(1)
   })
+
+  test('stays where it rests when focus lands on the panel itself', async () => {
+    const drawer = await sheet()
+    const panel = drawer.shadowRoot?.querySelector('[part~="panel"]') as HTMLElement
+    panel.getBoundingClientRect = () =>
+      ({
+        bottom: window.innerHeight * 1.5,
+        left: 0,
+        right: 80,
+        top: window.innerHeight / 2,
+      }) as DOMRect
+    panel.tabIndex = -1
+    panel.focus()
+    expect(drawer.snap).toBe(0.5)
+  })
 })
 
 describe('Tab at either end of a modal drawer', () => {
