@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1" name="viewport" >
+<meta content="noindex" name="robots" >
+<title>Glass showcase (do not merge)</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, sans-serif; color: #1b1b1f; background: #f4f4f2; }
+  body { display: grid; grid-template-rows: auto 1fr; }
+  header { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #d8d8d4; background: #fff; }
+  header strong { font-size: 14px; }
+  fieldset { border: 1px solid #d8d8d4; border-radius: 6px; padding: 4px 8px; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+  legend { padding: 0 4px; font-weight: 600; }
+  label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+  .note { color: #666; max-width: 32em; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; min-height: 0; }
+  main.single { grid-template-columns: 1fr; }
+  main.single .side[data-side="right"] { display: none; }
+  .side { position: relative; display: grid; grid-template-rows: auto 1fr; min-height: 0; border: 1px solid #d8d8d4; border-radius: 6px; overflow: hidden; background: #fff; }
+  .side .bar { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 6px 8px; border-bottom: 1px solid #e6e6e2; }
+  .side .tag { font-weight: 600; margin-inline-end: 6px; }
+  .side .summary { flex-basis: 100%; color: #555; font-size: 12px; }
+  iframe { width: 100%; height: 100%; border: 0; display: block; min-height: 0; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Glass showcase</strong>
+  <fieldset><legend>Ground</legend>
+    <label><input checked name="ground" type="radio" value="map" > Map</label>
+    <label><input name="ground" type="radio" value="photo"> Photo</label>
+    <label><input name="ground" type="radio" value="busy"> Busy picture</label>
+    <label><input name="ground" type="radio" value="stripes"> Stripes</label>
+    <label><input name="ground" type="radio" value="plain"> Plain page</label>
+  </fieldset>
+  <fieldset><legend>View</legend>
+    <label><input checked name="view" type="radio" value="split" > Side by side</label>
+    <label><input name="view" type="radio" value="single"> Left only</label>
+  </fieldset>
+  <fieldset><legend>Accessibility</legend>
+    <label><input id="rt" type="checkbox" > Reduce transparency</label>
+  </fieldset>
+  <span class="note">Forced colors cannot be switched from a page: in Chrome, open DevTools, then Rendering, and set "Emulate CSS media feature forced-colors" to active. Press, drag, hover, and the toggle group's thumb all work in both frames.</span>
+</header>
+<main id="main"></main>
+<template id="side">
+  <section class="side">
+    <div class="bar">
+      <span class="tag"></span>
+      <label>Material <select data-key="material">
+        <option value="solid">Solid</option><option value="frosted">Frosted</option>
+        <option value="glass">Glass</option><option value="liquid">Liquid</option></select></label>
+      <label><input data-key="rim" type="checkbox" > Light rim</label>
+      <label>Ground tuning <select data-key="tuning">
+        <option value="after">After A: brightness</option><option value="before">Before A: 1.8x saturation</option></select></label>
+      <label><input data-key="press" type="checkbox" > Press light and glass thumb</label>
+      <label><input data-key="pointer" type="checkbox" > Pointer light</label>
+      <label>Blur <select data-key="blur"><option value="default">Theme default</option><option value="half">Half</option></select></label>
+      <label>Mode <select data-key="mode"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+      <span class="summary"></span>
+    </div>
+    <iframe src="/sandbox/frame.html" title="Showcase" ></iframe>
+  </section>
+</template>
+<script src="./showcase.js"></script>
+</body>
+</html>
