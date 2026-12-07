@@ -1,0 +1,20 @@
+- region "Fleet":
+  - heading "Downtown deliveries" [level=2]
+  - text: 5 vans on the road
+- group "Delivery vans in downtown Austin":
+  - toolbar "Map controls":
+    - button "Fill the screen"
+    - button "Zoom in"
+    - button "Zoom out"
+    - button "Face north"
+  - text: © OpenStreetMap contributors
+  - status
+- dialog "Panels":
+  - region "Status": Updated at 9:41
+  - region "Vans":
+    - list:
+      - listitem: Van 1 On time
+      - listitem: Van 2 On time
+      - listitem: Van 3 Late
+      - listitem: Van 4 On time
+      - listitem: Van 5 Late
