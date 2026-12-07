@@ -840,7 +840,7 @@ jobs:
       # the action's own checksum. Installed ahead of the restore, so
       # `rust-cache` counts it as the runner's and leaves it out of the entry.
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
         with:
           tool: cargo-nextest@0.9.146
       - name: Restore the Cargo cache
