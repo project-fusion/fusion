@@ -446,7 +446,7 @@
   stroke-opacity: var(--helix-material-glass-opacity);
 }
 /* `frosted` admits less, which on a mark is more ink rather than more ground.
-   Both read the material tokens every glass surface reads, 0.72 and 0.88, so a
+   Both read the material tokens every glass surface reads, 0.72 and 0.8, so a
    chart and a card mean the same thing by the word. Absent is still fully
    opaque, so the three points read glass, frosted, then no attribute at all. */
 :host([material="frosted"]) [part~="line"] {

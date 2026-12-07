@@ -1070,7 +1070,10 @@ export const TOKENS: Token[] = [
   ],
   /* **What `glass` and `frosted` cover, as a scalar, for a family that fades a
      mark.** A chart's glass group was drawn at 0.62 and every glass surface at
-     0.72, so glass meant two coverages. A chart reads these to draw the one. */
+     0.72, so glass meant two coverages. A chart reads these to draw the one.
+     Frosted came down from 0.88 to 0.8 on December 7, 2026, with the frosted
+     surface, so it reads as frosted over a busy ground and a chart still
+     means what a card means. */
   [
     'material-glass-opacity',
     'calc(0.72 * var(--helix-material-opacity))',
@@ -1078,7 +1081,7 @@ export const TOKENS: Token[] = [
   ],
   [
     'material-frosted-opacity',
-    'calc(0.88 * var(--helix-material-opacity))',
+    'calc(0.8 * var(--helix-material-opacity))',
     'How much of a mark a frosted material covers.',
   ],
   /* How far a control that does not take a press fades. Every family keeps its own
@@ -1121,7 +1124,7 @@ export const TOKENS: Token[] = [
   ],
   [
     'material-translucent-strong',
-    'color-mix( in oklab, light-dark(var(--_helix-neutral-0), var(--_helix-neutral-900)) min(100%, 88% * var(--helix-material-opacity)), transparent )',
+    'color-mix( in oklab, light-dark(var(--_helix-neutral-0), var(--_helix-neutral-900)) min(100%, 80% * var(--helix-material-opacity)), transparent )',
 
     'The stronger translucent background, for a surface that shows less of what is behind it.',
   ],

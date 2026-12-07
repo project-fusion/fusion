@@ -127,7 +127,7 @@
   --_spatial-surface-chart-through: var(--helix-material-glass-opacity);
 }
 
-/* `frosted` admits less, which on a mark is more ink: 0.88
+/* `frosted` admits less, which on a mark is more ink: 0.8
    against glass's 0.72, the material tokens every glass surface reads. */
 :host([material="frosted"]) {
   --_spatial-surface-chart-through: var(--helix-material-frosted-opacity);

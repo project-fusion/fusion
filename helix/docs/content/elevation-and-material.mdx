@@ -73,12 +73,12 @@ These tokens describe translucency:
 | `--helix-material-opacity` | `1` | How opaque a translucent surface is. |
 | `--helix-material-scrim-lift` | `var(--_helix-material-scrim-lift)` | How much a glass Dialog or Drawer brightens the page behind its scrim. |
 | `--helix-material-glass-opacity` | `calc(0.72 * var(--helix-material-opacity))` | How much of a mark a glass material covers. |
-| `--helix-material-frosted-opacity` | `calc(0.88 * var(--helix-material-opacity))` | How much of a mark a frosted material covers. |
+| `--helix-material-frosted-opacity` | `calc(0.8 * var(--helix-material-opacity))` | How much of a mark a frosted material covers. |
 | `--helix-material-blur-sm` | `8px` | The lightest backdrop blur. |
 | `--helix-material-blur-md` | `16px` | The backdrop blur behind a modal. |
 | `--helix-material-blur-lg` | `32px` | The heaviest backdrop blur. |
 | `--helix-material-translucent` | `light-dark(color-mix(in oklab, oklch(1 0 0) min(100%, 30% * var(--helix-material-opacity)), transparent), color-mix(in oklab, oklch(0.182 var(--helix-seed-neutral-chroma, 0) var(--helix-seed-neutral-hue, 258)) min(100%, 72% * var(--helix-material-opacity)), transparent))` | The translucent background, for a surface that shows what is behind it. |
-| `--helix-material-translucent-strong` | `color-mix(in oklab, light-dark(oklch(1 0 0), oklch(0.182 var(--helix-seed-neutral-chroma, 0) var(--helix-seed-neutral-hue, 258))) min(100%, 88% * var(--helix-material-opacity)), transparent)` | The stronger translucent background, for a surface that shows less of what is behind it. |
+| `--helix-material-translucent-strong` | `color-mix(in oklab, light-dark(oklch(1 0 0), oklch(0.182 var(--helix-seed-neutral-chroma, 0) var(--helix-seed-neutral-hue, 258))) min(100%, 80% * var(--helix-material-opacity)), transparent)` | The stronger translucent background, for a surface that shows less of what is behind it. |
 | `--helix-material-panel` | `light-dark(color-mix(in oklab, oklch(1 0 0) min(100%, 72% * var(--helix-material-opacity)), transparent), var(--helix-material-translucent))` | The glass of every panel, from a Menu, Popover, or Tooltip to a Dialog or Drawer over its scrim. |
 | `--helix-material-border` | `light-dark(color-mix(in oklab, oklch(0.15 var(--helix-seed-neutral-chroma, 0) var(--helix-seed-neutral-hue, 258)) 14%, transparent), color-mix(in oklab, oklch(1 0 0) 12%, transparent))` | The border a translucent surface needs to keep a visible edge. |
 | `--helix-material-highlight` | `inset 0 0 0 0 transparent` | The light along the edge of a glass surface. Draws nothing unless the page asks for liquid glass. |
@@ -98,7 +98,7 @@ axes](./visual-axes).
 | Value | Ground | Backdrop filter |
 | --- | --- | --- |
 | `glass` | `material-panel`: 72% white in light mode, and 72% of the dark ground in dark mode | `material-backdrop`: a 16px blur and 1.5 times the saturation. A glass Dialog or Drawer adds a brightness of `material-scrim-lift` |
-| `frosted` | `material-translucent-strong`: 88% of the ground in both modes | A 32px blur, `material-blur-lg`, with no change to saturation |
+| `frosted` | `material-translucent-strong`: 80% of the ground in both modes | A 32px blur, `material-blur-lg`, with no change to saturation |
 | `transparent` | None | None |
 
 Every family that takes `material` draws `glass` at the same coverage, a Dialog
@@ -129,6 +129,16 @@ glass or frosted surface, `border` and `border-floating` are `material-border`
 too, so the panel's edge and the lines inside it match. The quiet inks are
 raised inside it as well, so muted text stays readable over a busy page.
 
+## Where glass goes
+
+Glass is for what floats over the content: toolbars, buttons, navigation, a
+title, and a status line. Keep lists and long text solid, since each line of a
+list is read against whatever shows through. Apple draws the same line, with
+Liquid Glass for controls and navigation and its plainer materials for content.
+Read it as guidance, and decide surface by surface. A Stage Panel can sit
+between the two layers, such as a list of layers with a checkbox each: choose
+by what it mostly holds.
+
 ## Liquid glass
 
 Set `data-glass="liquid"` on the page, or on any element, to draw every glass
@@ -146,9 +156,9 @@ them alone:
 
 | Token | Helix glass | Liquid glass |
 | --- | --- | --- |
-| `--helix-material-backdrop` | A 16px blur, 1.5 times the saturation | An 8px blur, 1.8 times the saturation |
+| `--helix-material-backdrop` | A 16px blur, 1.5 times the saturation | An 8px blur, 1.25 times the saturation, and the ground's brightness raised to 1.12 in light and lowered to 0.8 in dark |
 | `--helix-material-highlight` | None | A lit top edge and a light rim, drawn as inset shadows |
-| `--helix-material-rim`, `--helix-material-rim-width` | None, 0 | Along an 8px rim, the ground fades out and the canvas shows with a light blur, more saturated and brighter |
+| `--helix-material-rim`, `--helix-material-rim-width` | None, 0 | Along an 8px rim, the ground fades out and the canvas shows with a light blur, a little more saturated and brighter |
 | `--helix-material-press-scale` | 1 | 1.06: a glass control grows a little while it is pressed and settles on the spring curve |
 
 The coverage stays the theme's, so text on liquid glass keeps the contrast it
@@ -160,11 +170,12 @@ takes the new blur.
 follows the pointer, and shapes that merge need a shader that reads the
 pixels under the glass. CSS cannot draw them.
 
-## Less transparency and more contrast
+## Less transparency, more contrast, and forced colors
 
 Glass and frosted surfaces turn solid when the reader asks the system for
 less transparency or for more contrast (`prefers-reduced-transparency` or
-`prefers-contrast: more`). Each ground becomes the overlay surface, and the
+`prefers-contrast: more`), and where the system forces its own colors
+(`forced-colors: active`). Each ground becomes the overlay surface, and the
 blur, the rim, and the lit edge go. Chart washes keep their strength, since
 they are not surfaces. A glass control does not grow on a press when the reader
 asks for less motion.

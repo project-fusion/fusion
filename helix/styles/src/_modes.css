@@ -22,6 +22,11 @@
      through the public `--helix-material-scrim-lift`, which `tokens.ts`
      registers so a Dialog, a Drawer and the docs can name it. */
   --_helix-material-scrim-lift: calc(1 / 0.6);
+  /* **How liquid glass moves the brightness of what it shows**, by mode, for
+     the same reason: Apple's regular variant lifts its ground in light and
+     dims it in dark, which keeps the ink's contrast where saturation would
+     only color it. Read by the `data-glass="liquid"` recipe in `base.css`. */
+  --_helix-material-luminosity: 1.12;
 
   /* **The shadow ink is per mode, because the two modes are not the same
      problem.** One value served both, and it could not: a shadow is a dark ink
@@ -92,10 +97,11 @@
    holds 6.50 or more over black at 35%. **In dark the primary ink moves 60% as
    well**, 6.79 over white; in light it stays, at 8.95 over black.
 
-   **Frosted moves every quiet ink 10% of the way.** It covers 88%, and with no
-   correction it measured 4.55:1 or under at its worst grounds: in light over black,
-   success 4.13, warning 4.26, info 4.32, and muted 4.55; in dark over white,
-   danger 4.29. At 10% the lowest is 4.83, danger in dark over white.
+   **Frosted moves every quiet ink 10% of the way in light and 30% in dark.**
+   It covers 80%, a step under the 88% it covered until December 7, 2026, so it
+   reads as frosted over a busy ground. Measured that day at its worst grounds,
+   at 80%: in light over black the lowest is warning at 4.90; in dark over
+   white, 10% left danger at 3.68 and 30% brings it to 4.68, the lowest there.
 
    Declared on the root and read on the panel, so each is worked out from the
    page's own inks: a token declared on the panel in terms of itself is a cycle,
@@ -127,30 +133,25 @@
     color-mix(in oklab, var(--helix-color-foreground) 35%, var(--helix-color-warning)),
     color-mix(in oklab, var(--helix-color-foreground) 60%, var(--helix-color-warning))
   );
-  --_helix-frosted-muted: color-mix(
-    in oklab,
-    var(--helix-color-foreground) 10%,
-    var(--helix-color-foreground-muted)
+  --_helix-frosted-muted: light-dark(
+    color-mix(in oklab, var(--helix-color-foreground) 10%, var(--helix-color-foreground-muted)),
+    color-mix(in oklab, var(--helix-color-foreground) 30%, var(--helix-color-foreground-muted))
   );
-  --_helix-frosted-danger: color-mix(
-    in oklab,
-    var(--helix-color-foreground) 10%,
-    var(--helix-color-danger)
+  --_helix-frosted-danger: light-dark(
+    color-mix(in oklab, var(--helix-color-foreground) 10%, var(--helix-color-danger)),
+    color-mix(in oklab, var(--helix-color-foreground) 30%, var(--helix-color-danger))
   );
-  --_helix-frosted-info: color-mix(
-    in oklab,
-    var(--helix-color-foreground) 10%,
-    var(--helix-color-info)
+  --_helix-frosted-info: light-dark(
+    color-mix(in oklab, var(--helix-color-foreground) 10%, var(--helix-color-info)),
+    color-mix(in oklab, var(--helix-color-foreground) 30%, var(--helix-color-info))
   );
-  --_helix-frosted-success: color-mix(
-    in oklab,
-    var(--helix-color-foreground) 10%,
-    var(--helix-color-success)
+  --_helix-frosted-success: light-dark(
+    color-mix(in oklab, var(--helix-color-foreground) 10%, var(--helix-color-success)),
+    color-mix(in oklab, var(--helix-color-foreground) 30%, var(--helix-color-success))
   );
-  --_helix-frosted-warning: color-mix(
-    in oklab,
-    var(--helix-color-foreground) 10%,
-    var(--helix-color-warning)
+  --_helix-frosted-warning: light-dark(
+    color-mix(in oklab, var(--helix-color-foreground) 10%, var(--helix-color-warning)),
+    color-mix(in oklab, var(--helix-color-foreground) 30%, var(--helix-color-warning))
   );
 }
 
@@ -217,6 +218,7 @@
   :root {
     --_helix-mode: dark;
     --_helix-mode-inverted: light;
+    --_helix-material-luminosity: 0.8;
     --_helix-material-scrim-lift: 1;
   }
 }
@@ -225,6 +227,7 @@
 [data-color-mode="light"] {
   --_helix-mode: light;
   --_helix-mode-inverted: dark;
+  --_helix-material-luminosity: 1.12;
   --_helix-material-scrim-lift: calc(1 / 0.6);
   color-scheme: light;
 }
@@ -232,6 +235,7 @@
 [data-color-mode="dark"] {
   --_helix-mode: dark;
   --_helix-mode-inverted: light;
+  --_helix-material-luminosity: 0.8;
   --_helix-material-scrim-lift: 1;
   color-scheme: dark;
 }
