@@ -32,6 +32,19 @@ export const getFamilies = (): Family[] => generated as Family[]
 
 export const findFamily = (slug: string): Family | undefined => findInCatalog(getFamilies(), slug)
 
+/**
+ * The tags whose surface floats over other content, from `@layer floating`
+ * in the styled manifest: what the preview's Material setting dresses, and
+ * what its note under the code names. Small enough to hand a client
+ * component, where the catalog is not.
+ */
+export const floatingTags = (): string[] =>
+  getFamilies()
+    .flatMap((family) => family.elements)
+    .filter((element) => element.layer === 'floating' && element.tier === 'styled')
+    .map((element) => element.tagName)
+    .sort()
+
 /** An example by name and address, without its sources. */
 export type ExampleListing = Pick<Example, 'label' | 'layout' | 'slug' | 'tier'>
 

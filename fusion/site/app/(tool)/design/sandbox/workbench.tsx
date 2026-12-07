@@ -26,6 +26,12 @@ import { type Findable, SiteFind } from '@/components/site-find/site-find'
 import { SiteMenu } from '@/components/site-nav/site-nav'
 import { Wordmark } from '@/components/wordmark/wordmark'
 import { PREVIEW_RELAY } from '@/preview/preview-relay'
+import {
+  floatingMaterialOf,
+  materialNote,
+  PREVIEW_MATERIALS,
+  type PreviewMaterial,
+} from '@/utils/preview-material/preview-material'
 import { useSiteScheme } from '@/utils/site-scheme/site-scheme'
 import type { Family, FamilyListing } from '../../../../content/catalog/catalog'
 import { useApiTier } from '../../../../hooks/use-api-tier/use-api-tier'
@@ -48,6 +54,8 @@ interface Props {
   families: FamilyListing[]
   /** Where the palette can go, built on a server by the page above. */
   findable?: Findable[]
+  /** The tags whose surface floats, which the Material setting dresses, from the catalog. */
+  floating?: string[]
 }
 
 /**
@@ -123,7 +131,7 @@ const resolve = (
   return { example, family, withExamples }
 }
 
-export function SandboxWorkbench({ families, findable = [] }: Props) {
+export function SandboxWorkbench({ families, findable = [], floating = [] }: Props) {
   useSandboxEditor()
 
   const preview = useRef<HelixSandboxPreview>(null)
@@ -149,6 +157,7 @@ export function SandboxWorkbench({ families, findable = [] }: Props) {
      not change the example does not undo a layout the reader picked. */
   const layoutFor = useRef<string | null>(null)
   const [direction, setDirection] = useState<'ltr' | 'rtl'>('ltr')
+  const [material, setMaterial] = useState<PreviewMaterial>('solid')
   const [showEditor, setShowEditor] = useState(true)
   const [showPanel, setShowPanel] = useState(true)
   // Off. It reports the caret and the language, which is worth having while
@@ -203,6 +212,11 @@ export function SandboxWorkbench({ families, findable = [] }: Props) {
 
   const [markup, setMarkup] = useState('')
   const [css, setCss] = useState(CSS_START)
+  /* The line under the code when the Material setting dresses the example:
+     which attributes the preview set, on which tags, that the source leaves
+     out. Read off what is in the editor, so an edit that adds a material
+     takes its tag out of the line. */
+  const note = materialNote(material, markup, floating)
   // Unset means the preview follows the page. A reader who has chosen a mode
   // for the site has said how they want to look at things, and a preview that
   // ignored it would be the one part of the page that did.
@@ -313,6 +327,7 @@ export function SandboxWorkbench({ families, findable = [] }: Props) {
     setLayout(url.layout)
     layoutAddressed.current = new URLSearchParams(window.location.search).has('l')
     setDirection(url.direction)
+    setMaterial(url.material)
     setSyntax(url.syntax)
     setPreviewTheme(url.colorMode)
     setForcedTier(url.tier)
@@ -594,6 +609,8 @@ export function SandboxWorkbench({ families, findable = [] }: Props) {
       setLayout(option as Layout)
     } else if (setting === 'direction' && option) {
       setDirection(option as 'ltr' | 'rtl')
+    } else if (setting === 'material' && option) {
+      setMaterial(option as PreviewMaterial)
     } else if (setting === 'color' && option) {
       setPreviewTheme(option === 'site' ? null : (option as 'dark' | 'light'))
     } else if (setting === 'editor') {
@@ -645,6 +662,7 @@ export function SandboxWorkbench({ families, findable = [] }: Props) {
       example: exampleSlug,
       family: familySlug,
       layout,
+      material,
       panes,
       syntax,
       /* **What is being shown, not only what the address asked for.**
@@ -686,6 +704,7 @@ export function SandboxWorkbench({ families, findable = [] }: Props) {
     familySlug,
     forcedTier,
     layout,
+    material,
     /* The effect reads it, so it has to rerun when the drawer moves it. */
     preferredTier,
     previewTheme,
@@ -1382,6 +1401,21 @@ export function SandboxWorkbench({ families, findable = [] }: Props) {
                     </helix-menu-item>
                   </helix-menu-item>
 
+                  <helix-menu-item value="material">
+                    Material
+                    {PREVIEW_MATERIALS.map((option) => (
+                      <helix-menu-item
+                        checkable
+                        checked={material === option.value ? true : undefined}
+                        key={option.value}
+                        slot="submenu"
+                        value={`material:${option.value}`}
+                      >
+                        {option.label}
+                      </helix-menu-item>
+                    ))}
+                  </helix-menu-item>
+
                   <helix-menu-item value="direction">
                     Direction
                     {DIRECTIONS.map((option) => (
@@ -1436,6 +1470,9 @@ export function SandboxWorkbench({ families, findable = [] }: Props) {
               typed in the other, and they share one cell so the hidden one
               costs no height. */}
             <div className={styles.sourceFiles} slot="source">
+              {/* What the Material setting applies that the code does not
+                  show, so a reader who copies the example is not surprised. */}
+              {note ? <p className={styles.materialNote}>{note}</p> : null}
               {/* One editor, keyed on the syntax so a change of environment
                 rebuilds it rather than reconfiguring a document in place. What
                 is on screen is what runs: an edit here is read back into the
@@ -1473,6 +1510,7 @@ export function SandboxWorkbench({ families, findable = [] }: Props) {
               color-mode={previewTheme ?? siteTheme}
               data-color-mode={previewTheme ?? siteTheme}
               direction={direction === 'rtl' ? 'rtl' : undefined}
+              floating-material={floatingMaterialOf(material)}
               layout={layout === 'padded' ? undefined : layout}
               ref={preview}
               relay={PREVIEW_RELAY}

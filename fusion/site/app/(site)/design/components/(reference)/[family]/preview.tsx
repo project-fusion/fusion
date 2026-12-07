@@ -9,6 +9,12 @@ import type {
 import { useEffect, useRef, useState } from 'react'
 import { useSandboxEditor } from '@/hooks/use-sandbox-editor/use-sandbox-editor'
 import { PREVIEW_RELAY } from '@/preview/preview-relay'
+import {
+  floatingMaterialOf,
+  materialNote,
+  PREVIEW_MATERIALS,
+  type PreviewMaterial,
+} from '@/utils/preview-material/preview-material'
 import { useSiteScheme } from '@/utils/site-scheme/site-scheme'
 import sheet from './preview.module.css'
 
@@ -43,6 +49,25 @@ const LAYOUT_ICON: Record<PreviewLayout, string> = {
   padded: 'layout',
 }
 
+/**
+ * What the Material control says it is in, and draws. The same order as the
+ * sandbox's menu, solid first, and the tooltip names the one in force, as the
+ * layout control's does.
+ */
+const MATERIAL_LABEL: Record<PreviewMaterial, string> = {
+  frosted: 'Frosted material',
+  glass: 'Glass material',
+  liquid: 'Liquid material',
+  solid: 'Solid material',
+}
+
+const MATERIAL_ICON: Record<PreviewMaterial, string> = {
+  frosted: 'cloud',
+  glass: 'circle-half',
+  liquid: 'sparkle',
+  solid: 'square',
+}
+
 /** The frame's four layout modes, which the example may pick from. */
 export type PreviewLayout = 'centered' | 'fullscreen' | 'hug' | 'padded'
 
@@ -66,6 +91,8 @@ interface Props {
    * to what it can see.
    */
   min?: number
+  /** The tags whose surface floats, which the Material control dresses, from the catalog. */
+  floating?: string[]
   /** Where the same example opens for real, with its siblings beside it. */
   sandboxHref: string
 }
@@ -126,6 +153,7 @@ export function ComponentPreview({
   css,
   html,
   layout: declared = 'centered',
+  floating = [],
   min = PREVIEW_MIN,
   sandboxHref,
 }: Props) {
@@ -135,6 +163,9 @@ export function ComponentPreview({
      cannot be predicted. The annotation seeds the state and the control moves
      it. */
   const [layout, setLayout] = useState<PreviewLayout>(declared)
+  /* Solid until the reader asks, as the sandbox starts: the example as it
+     was written. */
+  const [material, setMaterial] = useState<PreviewMaterial>('solid')
   /* **The editor is a subpath and it is asked for after hydration**, which is
      two decisions rather than one. The subpath because it carries CodeMirror
      and a page showing a sandbox without an editable pane should not pay for
@@ -219,6 +250,7 @@ export function ComponentPreview({
     frame.styles = styles
   }, [source, styles])
 
+  const note = materialNote(material, source, floating)
   const editor = editorSize(html, css)
   return (
     <helix-sandbox
@@ -246,6 +278,7 @@ export function ComponentPreview({
           the floor looking exactly like the fixed pane it replaced. */}
       <helix-sandbox-preview
         color-mode={scheme}
+        floating-material={floatingMaterialOf(material)}
         label="Example preview"
         layout={layout}
         onhelix-resize={measured}
@@ -303,6 +336,23 @@ export function ComponentPreview({
               <helix-icon name={LAYOUT_ICON[layout]}></helix-icon>
             </button>
           </helix-tooltip>
+          {/* Cycles the four materials, showing the one in force, for the
+              layout control's reasons. */}
+          <helix-tooltip content={MATERIAL_LABEL[material]}>
+            <button
+              aria-label={MATERIAL_LABEL[material]}
+              className={sheet.docsPreviewOpen}
+              onClick={() => {
+                const values = PREVIEW_MATERIALS.map((option) => option.value)
+                setMaterial(
+                  values[(values.indexOf(material) + 1) % values.length] as PreviewMaterial,
+                )
+              }}
+              type="button"
+            >
+              <helix-icon name={MATERIAL_ICON[material]}></helix-icon>
+            </button>
+          </helix-tooltip>
           {/* The way out to the real thing. An anchor rather than a button,
               because it goes somewhere: middle click and open-in-new-tab are
               free, and a button would have had to reimplement both badly. */}
@@ -314,7 +364,7 @@ export function ComponentPreview({
             <a
               aria-label="Open in the sandbox"
               className={sheet.docsPreviewOpen}
-              href={sandboxHref}
+              href={material === 'solid' ? sandboxHref : `${sandboxHref}&m=${material}`}
             >
               <helix-icon name="arrow-square-out"></helix-icon>
             </a>
@@ -327,6 +377,8 @@ export function ComponentPreview({
             but the cheapest way to understand a component is to change one line
             of it and watch the preview move. Editing here is not saved and is
             not meant to be: `View in Sandbox` is where an example is kept. */}
+        {/* What the Material control applies that the code does not show. */}
+        {note ? <p className={sheet.docsPreviewNote}>{note}</p> : null}
         <helix-sandbox-editor
           key={file}
           language={file === 'styles.css' ? 'css' : 'html'}
