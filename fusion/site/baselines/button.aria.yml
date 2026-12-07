@@ -195,6 +195,7 @@
     - button "styles.css"
     - button "Copy index.html"
     - button "Centered layout"
+    - button "Solid material"
     - link "Open in the sandbox":
       - /url: /design/sandbox?e=button.preview
     - textbox "Example source"
