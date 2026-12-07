@@ -26,8 +26,10 @@
      same reason: Apple's regular variant lifts its ground in light and dims
      it in dark, which keeps the ink's contrast where saturation would only
      color it. Read by `material-backdrop` and by the thumb a glass surface
-     turns on below. */
-  --_helix-material-luminosity: 1.12;
+     turns on below. **1.06 in light**, decided by the owner on December 7,
+     2026: at 1.12 a light glass App Header over light gray content lifted it
+     to pure white and no longer stood apart from a white page. */
+  --_helix-material-luminosity: 1.06;
 
   /* **The shadow ink is per mode, because the two modes are not the same
      problem.** One value served both, and it could not: a shadow is a dark ink
@@ -299,7 +301,7 @@
 [data-color-mode="light"] {
   --_helix-mode: light;
   --_helix-mode-inverted: dark;
-  --_helix-material-luminosity: 1.12;
+  --_helix-material-luminosity: 1.06;
   --_helix-material-scrim-lift: calc(1 / 0.6);
   color-scheme: light;
 }
