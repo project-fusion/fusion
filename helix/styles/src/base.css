@@ -2342,8 +2342,9 @@ helix-toast:not([data-color-mode]) {
    and glass stayed see-through there, with only the browser's backplates
    keeping its text legible. Each glass and frosted ground becomes the overlay
    surface, the blur goes, and so does the lit edge; the edge each surface
-   draws stays, being a line rather than a see-through. The coverage tokens are left alone, because a chart's washes
-   read them and a wash is not a surface. */
+   draws stays, being a line rather than a see-through. The coverage tokens
+   are left alone, because a chart's washes read them and a wash is not a
+   surface. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   :root,
   [data-helix-theme],
