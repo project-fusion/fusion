@@ -584,9 +584,10 @@ jobs:
 
       # **The specs that `tests` leaves out, because they read what `metrics`
       # writes.** The `helix-docs` specs import the generated docs modules, and
-      # `docs` waits on `metrics`, which `warm` builds. The site has no specs
-      # today. Its node in the graph reaches the `helix-docs` build, and it is
-      # named here so a spec it gains runs in one of the two jobs. Together
+      # `docs` waits on `metrics`, which `warm` builds. The site's specs are
+      # pure, beside the code they test. Its node in the graph reaches the
+      # `helix-docs` build, and it is named here so they run in one of the two
+      # jobs. Together
       # with the filter in `tests`, the two runs cover `turbo run test` once.
       - name: The specs that read the docs build
         run: bunx turbo run test --filter=@fusion.dev/helix-docs --filter=@fusion.dev/site

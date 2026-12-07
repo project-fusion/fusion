@@ -1,6 +1,6 @@
 import { HelixElements } from '@/components/helix-elements/helix-elements'
 import { pageMetadata } from '@/utils/metadata/metadata'
-import { listFamilies } from '../../../../content/catalog/catalog'
+import { floatingTags, listFamilies } from '../../../../content/catalog/catalog'
 import { INSIGHTS } from '../../../../content/insights'
 import { SandboxWorkbench } from './workbench'
 
@@ -58,6 +58,7 @@ export default function SandboxPage() {
             })),
           },
         ]}
+        floating={floatingTags()}
       />
     </>
   )

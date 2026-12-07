@@ -137,13 +137,25 @@
 .sourceFiles {
   block-size: 100%;
   display: grid;
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   min-block-size: 0;
+}
+
+/* The Material setting's note, a line above the code it describes. The row
+   is `auto`, so with no note it takes no height. */
+.materialNote {
+  border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
+  color: var(--helix-color-foreground-muted);
+  font-size: var(--helix-text-xs);
+  grid-row: 1;
+  line-height: var(--helix-leading-normal);
+  margin: 0;
+  padding: var(--helix-space-2xs) var(--helix-space-sm);
 }
 
 .sourceFiles [data-file] {
   display: grid;
-  grid-area: 1 / 1;
+  grid-area: 2 / 1;
   grid-template-rows: minmax(0, 1fr);
   min-block-size: 0;
 }
