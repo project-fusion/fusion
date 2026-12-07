@@ -182,6 +182,19 @@ export default defineConfig({
       scripts: ['/frame.js'],
       styles: ['/frame.css'],
     },
+    /* **Each family's materials, over the ground its example draws them on.**
+       Examples are solid, so glass and frosted are pictured here or nowhere: a
+       change to the material tokens, their coverage or their blur, moved no
+       picture until this source. */
+    {
+      files,
+      glob: '{name}/.examples/material.html',
+      kind: 'html',
+      name: 'material',
+      root: SOURCE.styled,
+      scripts: ['/frame.js'],
+      styles: ['/frame.css'],
+    },
     /* A preview is at rest, so what focus draws is pictured apart, for the
        families that hold an example of it. */
     {

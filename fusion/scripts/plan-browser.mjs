@@ -149,7 +149,8 @@ const pictured = tally(
   (family) =>
     3 *
     (TIERS.filter((tier) => examples(tier, family).includes('preview.html')).length +
-      (examples(TIERS[1], family).includes('focused.html') ? 1 : 0)),
+      (examples(TIERS[1], family).includes('focused.html') ? 1 : 0) +
+      (examples(TIERS[1], family).includes('material.html') ? 1 : 0)),
 )
 const specced = tally((family) =>
   TIERS.some((tier) => {
