@@ -20,6 +20,15 @@ export interface ServePreviewOptions {
 
   /** Called after each render, with whether the markup was new or only restyled. */
   onRender?: (root: HTMLElement, fresh: boolean) => void
+
+  /**
+   * The tags whose surface floats over other content, which a preview's
+   * `floating-material` dresses: `helix-stage-panel`, `helix-menu`, and the
+   * rest of the elements a manifest marks `layer: "floating"`. Empty by
+   * default, so `frosted` and `glass` dress nothing and `liquid` sets only
+   * `data-glass` on the root.
+   */
+  floating?: readonly string[]
 }
 
 /**
@@ -47,6 +56,44 @@ export const LAYOUT_RULES = `
 }
 [data-preview-root][data-layout="fullscreen"] { box-sizing: border-box; min-block-size: 100dvh; padding: 0; }
 `
+
+/**
+ * Gives the floating surfaces in the root the material a preview asks for,
+ * and takes away what an earlier call gave.
+ *
+ * **Only a surface that names no material of its own**, so an example that
+ * chose one keeps it, and content stays solid. Each surface given one is
+ * marked `data-preview-material`, so the next call takes back that and
+ * nothing the example wrote. `liquid` is glass drawn as liquid glass:
+ * `data-glass="liquid"` on the root, and `glass` on each surface. A preview
+ * applies it after each render, so the markup a reader copies says none of
+ * it.
+ */
+export const dressFloating = (
+  root: Element,
+  material: PreviewRender['floatingMaterial'],
+  floating: readonly string[] = [],
+): void => {
+  for (const given of root.querySelectorAll('[data-preview-material]')) {
+    given.removeAttribute('material')
+    given.removeAttribute('data-preview-material')
+  }
+  if (material === 'liquid') {
+    root.setAttribute('data-glass', 'liquid')
+  } else {
+    root.removeAttribute('data-glass')
+  }
+  if (!material || floating.length === 0) {
+    return
+  }
+  const surface = material === 'frosted' ? 'frosted' : 'glass'
+  for (const one of root.querySelectorAll(floating.join(','))) {
+    if (!one.hasAttribute('material')) {
+      one.setAttribute('material', surface)
+      one.setAttribute('data-preview-material', '')
+    }
+  }
+}
 
 /** Whether `data` is a render message, as the preview sends one. */
 export const isRender = (data: unknown): data is PreviewRender =>
@@ -129,6 +176,7 @@ const drawn = (child: Element): DOMRect[] => {
 /** What `serveWith` is given, so it reaches nothing outside its own body. */
 interface FrameTools {
   drawn: typeof drawn
+  dressFloating: typeof dressFloating
   isRender: typeof isRender
   layoutRules: string
   loggedText: typeof loggedText
@@ -147,7 +195,15 @@ interface FrameTools {
  * from that text.
  */
 const serveWith = (tools: FrameTools, options: ServePreviewOptions = {}): (() => void) => {
-  const { drawn, isRender, layoutRules, loggedText, runScripts, withoutStylesheets } = tools
+  const {
+    drawn,
+    dressFloating,
+    isRender,
+    layoutRules,
+    loggedText,
+    runScripts,
+    withoutStylesheets,
+  } = tools
   const root = options.root ?? document.getElementById('preview-root') ?? document.body
   root.toggleAttribute('data-preview-root', true)
   root.dataset.layout ??= 'padded'
@@ -210,7 +266,14 @@ const serveWith = (tools: FrameTools, options: ServePreviewOptions = {}): (() =>
     if (!isRender(event.data) || event.source !== window.parent) {
       return
     }
-    const { colorMode, direction = 'ltr', layout = 'padded', source = '', styles = '' } = event.data
+    const {
+      colorMode,
+      direction = 'ltr',
+      floatingMaterial,
+      layout = 'padded',
+      source = '',
+      styles = '',
+    } = event.data
     document.documentElement.dir = direction
     root.dataset.layout = layout
     /* None sent is the reader's own machine again, so a mode the page took
@@ -236,6 +299,7 @@ const serveWith = (tools: FrameTools, options: ServePreviewOptions = {}): (() =>
       document.head.append(sheet)
     }
     sheet.textContent = styles
+    dressFloating(root, floatingMaterial, options.floating)
     options.onRender?.(root, fresh)
     measure()
     post({ type: 'helix-preview-rendered' })
@@ -285,6 +349,7 @@ const serveWith = (tools: FrameTools, options: ServePreviewOptions = {}): (() =>
 
 const TOOLS: FrameTools = {
   drawn,
+  dressFloating,
   isRender,
   layoutRules: LAYOUT_RULES,
   loggedText,
@@ -301,7 +366,8 @@ const TOOLS: FrameTools = {
  * - Posts `helix-preview-ready` once it listens.
  * - Writes each `helix-preview-render` into the root: the markup, the
  *   stylesheet, the direction, the layout and the color mode. Scripts in the
- *   markup run.
+ *   markup run. A `floatingMaterial` dresses the `floating` tags with
+ *   `dressFloating`.
  * - Posts every console call, uncaught error, and unhandled promise rejection
  *   as `helix-preview-console`, an uncaught one marked `uncaught`, which marks
  *   the preview `failed`.
@@ -360,7 +426,7 @@ const SCRIPT_END = ['<', 'script>'].join('/')
  */
 export const defaultFrame = (imports?: Readonly<Record<string, string>>): string => {
   if (builtIn === undefined) {
-    const script = `(${serveWith})({drawn:${drawn},isRender:${isRender},layoutRules:${JSON.stringify(LAYOUT_RULES)},loggedText:${loggedText},runScripts:${runScripts},withoutStylesheets:${withoutStylesheets}})`
+    const script = `(${serveWith})({drawn:${drawn},dressFloating:${dressFloating},isRender:${isRender},layoutRules:${JSON.stringify(LAYOUT_RULES)},loggedText:${loggedText},runScripts:${runScripts},withoutStylesheets:${withoutStylesheets}})`
     builtIn = `<!doctype html><html><head><meta charset="utf-8"><meta content="width=device-width" name="viewport"><style>:root{color-scheme:light dark;font-family:system-ui,sans-serif}body{margin:0;padding:1rem}</style></head><body><div id="preview-root"></div><script>${script.replaceAll('</', '<\\/')}${SCRIPT_END}</body></html>`
   }
   if (!imports || Object.keys(imports).length === 0) {

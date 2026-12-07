@@ -506,6 +506,37 @@ describe('the preview states', () => {
     await settle()
     expect(hasState(host, 'failed')).toBe(true)
   })
+
+  test('sends the material for the floating surfaces, and sends again when it changes', async () => {
+    const host = (await preview()) as Preview & {
+      floatingMaterial: 'frosted' | 'glass' | 'liquid' | undefined
+      source: string
+    }
+    const frame = part(host, 'frame') as HTMLIFrameElement
+    const stand = document.createElement('iframe')
+    document.body.append(stand)
+    const target = stand.contentWindow as Window
+    Object.defineProperty(frame, 'contentWindow', { configurable: true, value: target })
+    const sent: { floatingMaterial?: string; source: string }[] = []
+    target.postMessage = ((message: { floatingMaterial?: string; source: string }) => {
+      sent.push(message)
+    }) as Window['postMessage']
+    restore = () => {
+      delete (frame as { contentWindow?: Window | null }).contentWindow
+      stand.remove()
+    }
+    host.source = '<helix-stage-panel label="Key"></helix-stage-panel>'
+    frame.dispatchEvent(new Event('load'))
+    await host.updateComplete
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(sent.at(-1)).not.toHaveProperty('floatingMaterial')
+    host.floatingMaterial = 'liquid'
+    await host.updateComplete
+    expect(sent.at(-1)?.floatingMaterial).toBe('liquid')
+    host.floatingMaterial = undefined
+    await host.updateComplete
+    expect(sent.at(-1)).not.toHaveProperty('floatingMaterial')
+  })
 })
 
 describe('the error, and the controls', () => {

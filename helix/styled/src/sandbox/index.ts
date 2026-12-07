@@ -18,6 +18,7 @@ export { registerCompilerWorker } from './compile.js'
 export * from './console/sandbox-console.js'
 export * from './events/index.js'
 export {
+  dressFloating,
   isRender,
   LAYOUT_RULES,
   loggedText,
