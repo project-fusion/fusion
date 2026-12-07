@@ -156,8 +156,11 @@ describe('the knot example', () => {
   run(
     'gives the frame six teams of five hundred services, and names the model to draw them on',
     async () => {
+      /* No frames waited for, as in the brain-3d example: everything read
+         here is the markup's attributes or data the example's script sets
+         before `example` resolves. In CI's WebKit the stage paints in
+         software, and the wait timed out at two seconds on fusion#623. */
       await example(knot)
-      await idle()
       const graph = document.querySelector('helix-graph') as unknown as HTMLElement & {
         nodes: { group: string; id: string; shape?: string }[]
       }
