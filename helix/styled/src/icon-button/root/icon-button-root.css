@@ -445,13 +445,16 @@
    border was transparent, so over a photo the glass square had no edge at all.
    An outlined button keeps its own. */
 :host([material="glass"]:not([emphasis])) [part="button"],
+:host([material="clear"]:not([emphasis])) [part="button"],
 :host([material="glass"][emphasis="ghost"]) [part="button"],
+:host([material="clear"][emphasis="ghost"]) [part="button"],
 :host([material="frosted"]:not([emphasis])) [part="button"],
 :host([material="frosted"][emphasis="ghost"]) [part="button"] {
   border-color: var(--icon-button-border-color, var(--helix-material-border));
 }
 
-:host([material="glass"]:not([emphasis="solid"])) [part="button"] {
+:host([material="glass"]:not([emphasis="solid"])) [part="button"],
+:host([material="clear"]:not([emphasis="solid"])) [part="button"] {
   backdrop-filter: var(--icon-button-backdrop, var(--helix-material-backdrop));
   background-color: var(
     --_icon-button-pressed-fill,
@@ -472,6 +475,7 @@
    is an empty shadow and `material-press-scale` is 1 by default. The swell
    settles on the spring curve, and does not happen where motion is reduced. */
 :host([material="glass"][raised]:not([emphasis="solid"])) [part="button"],
+:host([material="clear"][raised]:not([emphasis="solid"])) [part="button"],
 :host([material="frosted"][raised]:not([emphasis="solid"])) [part="button"] {
   border-width: var(--icon-button-border-width, var(--helix-border-floating));
   box-shadow:
@@ -479,6 +483,7 @@
 }
 
 :host([material="glass"]) [part="button"],
+:host([material="clear"]) [part="button"],
 :host([material="frosted"]) [part="button"] {
   transition:
     background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
@@ -487,6 +492,7 @@
 }
 
 :host([material="glass"]:not(:disabled)) [part="button"]:active,
+:host([material="clear"]:not(:disabled)) [part="button"]:active,
 :host([material="frosted"]:not(:disabled)) [part="button"]:active {
   scale: var(--helix-material-press-scale);
 }

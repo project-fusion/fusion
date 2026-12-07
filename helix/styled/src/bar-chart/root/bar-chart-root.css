@@ -628,7 +628,9 @@ path[part~="bar"],
  *    what translucency is *for* here rather than decoration.
  */
 [part~="bar"][data-material="glass"],
-:host([material="glass"]) [part~="bar"]:not([data-material]) {
+[part~="bar"][data-material="clear"],
+:host([material="glass"]) [part~="bar"]:not([data-material]),
+:host([material="clear"]) [part~="bar"]:not([data-material]) {
   --_bar-chart-through: var(--helix-material-glass-opacity);
 }
 /* `frosted` admits less, which on a mark is more ink rather than more ground.

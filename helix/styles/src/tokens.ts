@@ -1084,6 +1084,36 @@ export const TOKENS: Token[] = [
     'calc(0.8 * var(--helix-material-opacity))',
     'How much of a mark a frosted material covers.',
   ],
+  /* **`clear`, for controls over a photo or a video**, Apple's clear variant:
+     the most see-through ground, a dark dim under a light blur, with light
+     ink. CSS cannot tell how bright the media under it is, so the dim is one
+     figure, chosen to keep a white icon at 3:1, the floor for a control, over
+     a white picture. Measured in Chrome on December 7, 2026, over white: 35%,
+     Apple's figure, 2.32:1; 42%, the figure first decided, 2.85; 44%, 3.03;
+     45%, 3.15, which holds the floor with a margin. A page whose media is
+     known to be dark can lower it, as far as Apple's 35%. A surface that
+     holds text takes `glass`, since no dim this light keeps text at 4.5:1
+     over a bright picture. */
+  [
+    'material-clear-dim',
+    '45%',
+    'How much a clear surface dims what is behind it. Lower it only for media known to be dark, and no lower than 35%.',
+  ],
+  [
+    'material-clear',
+    'color-mix(in oklab, var(--_helix-neutral-950) var(--helix-material-clear-dim), transparent)',
+    'The ground of a clear surface: a dark dim, for controls over a photo or a video.',
+  ],
+  [
+    'material-clear-backdrop',
+    'blur(calc(var(--helix-material-blur-sm) / 2)) saturate(1.2)',
+    'The light blur behind a clear surface.',
+  ],
+  [
+    'material-clear-opacity',
+    'calc(0.5 * var(--helix-material-opacity))',
+    'How much of a mark a clear material covers.',
+  ],
   /* How far a control that does not take a press fades. Every family keeps its own
      hook and reads this behind it. */
   ['opacity-disabled', '0.5', 'How far a disabled control fades.'],

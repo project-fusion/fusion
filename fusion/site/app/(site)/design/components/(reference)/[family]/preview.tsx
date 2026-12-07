@@ -55,6 +55,7 @@ const LAYOUT_ICON: Record<PreviewLayout, string> = {
  * layout control's does.
  */
 const MATERIAL_LABEL: Record<PreviewMaterial, string> = {
+  clear: 'Clear material',
   frosted: 'Frosted material',
   glass: 'Glass material',
   liquid: 'Liquid material',
@@ -62,6 +63,7 @@ const MATERIAL_LABEL: Record<PreviewMaterial, string> = {
 }
 
 const MATERIAL_ICON: Record<PreviewMaterial, string> = {
+  clear: 'circle',
   frosted: 'cloud',
   glass: 'circle-half',
   liquid: 'sparkle',

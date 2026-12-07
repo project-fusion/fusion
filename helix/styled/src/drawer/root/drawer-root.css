@@ -207,7 +207,8 @@
    one thing that cannot be used here: `mask-image` disables `backdrop-filter`
    outright, even a mask with nothing to mask, so it would take the glass with
    it. The alpha is the only lever that leaves the filter running. */
-:host([material="glass"]) [part="panel"] {
+:host([material="glass"]) [part="panel"],
+:host([material="clear"]) [part="panel"] {
   backdrop-filter: var(--drawer-backdrop, var(--helix-material-backdrop));
   background-color: var(--drawer-background-color, var(--helix-material-panel));
 }
@@ -215,7 +216,8 @@
 /* A modal drawer's glass lifts the page back from under its scrim in light, as
    a glass Dialog's does. See its note. `:modal`, since only a modal panel has
    the scrim, and `modal` does not reflect. */
-:host([material="glass"]) [part="panel"]:modal {
+:host([material="glass"]) [part="panel"]:modal,
+:host([material="clear"]) [part="panel"]:modal {
   backdrop-filter: var(
     --drawer-backdrop,
     var(--helix-material-backdrop) brightness(var(--helix-material-scrim-lift))

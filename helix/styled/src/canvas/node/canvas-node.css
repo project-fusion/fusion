@@ -164,7 +164,8 @@
    smear, so the card owns both. What shows through is the ruling. An untoned
    card's edge is the material's own, `material-border`, 14% of the ink in light
    and 12% in dark against the 10% an opaque card draws. */
-:host([material="glass"]:not([group])) {
+:host([material="glass"]:not([group])),
+:host([material="clear"]:not([group])) {
   --_canvas-card-wash: var(--helix-material-border);
   backdrop-filter: var(--helix-material-backdrop);
   background-color: var(--helix-material-panel);
@@ -489,7 +490,8 @@
   stroke-width: var(--helix-border-thin);
 }
 
-:host([shape="diamond"][material="glass"]) [part="outline"] polygon {
+:host([shape="diamond"][material="glass"]) [part="outline"] polygon,
+:host([shape="diamond"][material="clear"]) [part="outline"] polygon {
   fill: var(--helix-material-panel);
 }
 

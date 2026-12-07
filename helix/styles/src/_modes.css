@@ -133,6 +133,8 @@
     color-mix(in oklab, var(--helix-color-foreground) 35%, var(--helix-color-warning)),
     color-mix(in oklab, var(--helix-color-foreground) 60%, var(--helix-color-warning))
   );
+  --_helix-clear-ink: var(--_helix-neutral-0);
+  --_helix-clear-border: color-mix(in oklab, var(--_helix-neutral-0) 24%, transparent);
   --_helix-frosted-muted: light-dark(
     color-mix(in oklab, var(--helix-color-foreground) 10%, var(--helix-color-foreground-muted)),
     color-mix(in oklab, var(--helix-color-foreground) 30%, var(--helix-color-foreground-muted))
@@ -207,6 +209,48 @@
   --helix-color-info: var(--_helix-frosted-info);
   --helix-color-success: var(--_helix-frosted-success);
   --helix-color-warning: var(--_helix-frosted-warning);
+}
+
+/* **Clear is glass with its own ground and light ink**, for controls over a
+   photo or a video. Its ground is a dark dim, so the ink is the light one in
+   either mode, and a chart's marks take clear's coverage. Where glass goes
+   solid, the dim goes to 100%, an opaque dark surface the light ink still
+   reads on. */
+:where(
+  helix-app-header,
+  helix-canvas-node,
+  helix-card,
+  helix-command,
+  helix-dialog,
+  helix-drawer,
+  helix-icon-button,
+  helix-map-marker,
+  helix-menu,
+  helix-popover,
+  helix-stage-panel,
+  helix-tooltip
+)[material="clear"],
+[data-material="clear"] {
+  --helix-color-border: var(--_helix-clear-border);
+  --helix-color-border-floating: var(--_helix-clear-border);
+  --helix-color-foreground: var(--_helix-clear-ink);
+  --helix-color-foreground-muted: var(--_helix-clear-ink);
+  --helix-material-backdrop: var(--helix-material-clear-backdrop);
+  --helix-material-border: var(--_helix-clear-border);
+  /* Worked out here from the dim and not read from `material-clear`, which
+     is resolved at the root: so a page that lowers the dim around its player
+     lowers it here. */
+  --helix-material-panel: color-mix(
+    in oklab,
+    var(--_helix-neutral-950) var(--helix-material-clear-dim),
+    transparent
+  );
+  --helix-material-translucent: var(--helix-material-panel);
+  color-scheme: dark;
+}
+
+[material="clear"] {
+  --helix-material-glass-opacity: var(--helix-material-clear-opacity);
 }
 
 /* **The operating system's answer, where nothing has overridden it**, and so

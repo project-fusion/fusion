@@ -98,9 +98,13 @@ export class HelixMap extends HelixHeadlessMap {
    * The background of the pan and zoom buttons. Leave unset for solid. `glass`
    * shows the map through a blur, `frosted` blurs more, and `transparent` has
    * no background. Your theme sets how see-through each one is.
+   *
+   * `clear` is for controls over a photo or a video: the most see-through
+   * ground, over a dim that keeps a light icon at 3:1 over a white picture,
+   * with light ink. A surface that holds text takes `glass`.
    */
   @property({ reflect: true })
-  material?: 'frosted' | 'glass' | 'transparent'
+  material?: 'clear' | 'frosted' | 'glass' | 'transparent'
 
   /** The controls float over the map, so they are raised in its `material`. */
   protected override get controlAxes(): ViewportControlAxes {

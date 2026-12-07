@@ -74,6 +74,10 @@ These tokens describe translucency:
 | `--helix-material-scrim-lift` | `var(--_helix-material-scrim-lift)` | How much a glass Dialog or Drawer brightens the page behind its scrim. |
 | `--helix-material-glass-opacity` | `calc(0.72 * var(--helix-material-opacity))` | How much of a mark a glass material covers. |
 | `--helix-material-frosted-opacity` | `calc(0.8 * var(--helix-material-opacity))` | How much of a mark a frosted material covers. |
+| `--helix-material-clear-dim` | `45%` | How much a clear surface dims what is behind it. Lower it only for media known to be dark, and no lower than 35%. |
+| `--helix-material-clear` | `color-mix(in oklab, oklch(0.15 var(--helix-seed-neutral-chroma, 0) var(--helix-seed-neutral-hue, 258)) var(--helix-material-clear-dim), transparent)` | The ground of a clear surface: a dark dim, for controls over a photo or a video. |
+| `--helix-material-clear-backdrop` | `blur(calc(var(--helix-material-blur-sm) / 2)) saturate(1.2)` | The light blur behind a clear surface. |
+| `--helix-material-clear-opacity` | `calc(0.5 * var(--helix-material-opacity))` | How much of a mark a clear material covers. |
 | `--helix-material-blur-sm` | `8px` | The lightest backdrop blur. |
 | `--helix-material-blur-md` | `16px` | The backdrop blur behind a modal. |
 | `--helix-material-blur-lg` | `32px` | The heaviest backdrop blur. |
@@ -99,6 +103,7 @@ axes](./visual-axes).
 | --- | --- | --- |
 | `glass` | `material-panel`: 72% white in light mode, and 72% of the dark ground in dark mode | `material-backdrop`: a 16px blur and 1.5 times the saturation. A glass Dialog or Drawer adds a brightness of `material-scrim-lift` |
 | `frosted` | `material-translucent-strong`: 80% of the ground in both modes | A 32px blur, `material-blur-lg`, with no change to saturation |
+| `clear` | `material-clear`: a dark dim of `material-clear-dim`, 45%, in both modes, with light ink | A light blur, half of `material-blur-sm`, and 1.2 times the saturation |
 | `transparent` | None | None |
 
 Every family that takes `material` draws `glass` at the same coverage, a Dialog
@@ -138,6 +143,31 @@ Liquid Glass for controls and navigation and its plainer materials for content.
 Read it as guidance, and decide surface by surface. A Stage Panel can sit
 between the two layers, such as a list of layers with a checkbox each: choose
 by what it mostly holds.
+
+## Clear
+
+`clear` is for controls over a photo or a video: a play button, a toolbar over
+a picture. It is the most see-through ground Helix draws, a dark dim under a
+light blur, with light ink in both modes. Chart marks drawn `clear` cover half
+of what they would solid.
+
+CSS cannot tell how bright the media under a surface is, so the dim is one
+figure. At 45%, a white icon holds 3:1, the floor for a control, over a white
+picture: it measures 3.15. Text needs 4.5:1, which no dim this light can hold
+over a bright picture, so a surface that holds text takes `glass`.
+
+```css
+/* Only for media known to be dark, and no lower than 35%. */
+.player {
+  --helix-material-clear-dim: 35%;
+}
+```
+
+Lower `--helix-material-clear-dim` only where every frame under the control is
+known to be dark. At 35%, Apple's figure for its clear glass, a white icon
+measures 2.32:1 over a white picture. Where the reader asks for less
+transparency or more contrast, or the system forces its colors, a clear surface
+turns an opaque dark surface, and its light ink still reads.
 
 ## Liquid glass
 

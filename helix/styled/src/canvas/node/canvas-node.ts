@@ -42,9 +42,13 @@ export class HelixCanvasNode extends HelixHeadlessCanvasNode {
    * board's grid lines show through, or `transparent`.
    *
    * Absent is an opaque surface, a resting value being an attribute's absence.
+   *
+   * `clear` is for controls over a photo or a video: the most see-through
+   * ground, over a dim that keeps a light icon at 3:1 over a white picture,
+   * with light ink. A surface that holds text takes `glass`.
    */
   @property({ reflect: true })
-  material?: 'frosted' | 'glass' | 'transparent'
+  material?: 'clear' | 'frosted' | 'glass' | 'transparent'
 
   /**
    * How the card is set apart from the board: `outlined`, `filled`,

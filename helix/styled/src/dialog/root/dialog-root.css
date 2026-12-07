@@ -447,7 +447,8 @@
    in the base layer keyed on the mode with a style query, which a browser
    without them skipped and which could not reach the Command palette's own
    dialog. */
-:host([material="glass"]) [part="surface"] {
+:host([material="glass"]) [part="surface"],
+:host([material="clear"]) [part="surface"] {
   backdrop-filter: var(
     --dialog-backdrop,
     var(--helix-material-backdrop) brightness(var(--helix-material-scrim-lift))

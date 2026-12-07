@@ -49,6 +49,12 @@ describe('the note under the code', () => {
     )
   })
 
+  test('names clear as itself', () => {
+    expect(materialNote('clear', '<helix-menu></helix-menu>', FLOATING)).toBe(
+      'Preview only: material="clear" on <helix-menu>.',
+    )
+  })
+
   test('is absent for glass where nothing floats', () => {
     expect(materialNote('glass', '<helix-card></helix-card>', FLOATING)).toBeNull()
   })

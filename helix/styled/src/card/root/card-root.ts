@@ -99,9 +99,13 @@ export class HelixCard extends HelixHeadlessCard {
    * up, the heavier ground under the heavier blur, for a card that has to stay
    * readable over a busy page; `transparent` drops both, for one that is
    * structure and spacing with the page showing through.
+   *
+   * `clear` is for controls over a photo or a video: the most see-through
+   * ground, over a dim that keeps a light icon at 3:1 over a white picture,
+   * with light ink. A surface that holds text takes `glass`.
    */
   @property({ reflect: true })
-  material?: 'frosted' | 'glass' | 'transparent'
+  material?: 'clear' | 'frosted' | 'glass' | 'transparent'
 
   /**
    * Whether media sits above the content stack or beside it.

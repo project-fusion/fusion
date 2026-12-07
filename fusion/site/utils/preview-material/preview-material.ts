@@ -10,9 +10,9 @@
 
 /**
  * What the preview draws the example's floating surfaces in: as the example
- * wrote them, or `frosted`, `glass`, or `liquid` where it named none.
+ * wrote them, or `frosted`, `glass`, `liquid`, or `clear` where it named none.
  */
-export type PreviewMaterial = 'solid' | 'frosted' | 'glass' | 'liquid'
+export type PreviewMaterial = 'solid' | 'frosted' | 'glass' | 'liquid' | 'clear'
 
 /** The four, in the order a menu lists them and a control cycles through them. */
 export const PREVIEW_MATERIALS: { label: string; value: PreviewMaterial }[] = [
@@ -20,12 +20,14 @@ export const PREVIEW_MATERIALS: { label: string; value: PreviewMaterial }[] = [
   { label: 'Frosted', value: 'frosted' },
   { label: 'Glass', value: 'glass' },
   { label: 'Liquid', value: 'liquid' },
+  { label: 'Clear', value: 'clear' },
 ]
 
 /** What a preview element is sent: nothing for solid, which is the example as written. */
 export const floatingMaterialOf = (
   material: PreviewMaterial,
-): 'frosted' | 'glass' | 'liquid' | undefined => (material === 'solid' ? undefined : material)
+): 'clear' | 'frosted' | 'glass' | 'liquid' | undefined =>
+  material === 'solid' ? undefined : material
 
 /** An opening tag of a custom element, its name and what follows it to the `>`. */
 const OPENING = /<([a-z][a-z0-9]*-[a-z0-9-]*)\b([^>]*)>/gi
@@ -66,7 +68,7 @@ export const materialNote = (
     return null
   }
   const tags = dressedIn(source, floating).map((tag) => `<${tag}>`)
-  const surface = material === 'frosted' ? 'frosted' : 'glass'
+  const surface = material === 'liquid' ? 'glass' : material
   const onTags = tags.length > 0 ? `material="${surface}" on ${listed(tags)}` : ''
   if (material === 'liquid') {
     return `Preview only: data-glass="liquid" on the root${onTags ? `, and ${onTags}` : ''}.`

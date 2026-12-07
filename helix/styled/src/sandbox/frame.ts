@@ -86,7 +86,7 @@ export const dressFloating = (
   if (!material || floating.length === 0) {
     return
   }
-  const surface = material === 'frosted' ? 'frosted' : 'glass'
+  const surface = material === 'liquid' ? 'glass' : material
   for (const one of root.querySelectorAll(floating.join(','))) {
     if (!one.hasAttribute('material')) {
       one.setAttribute('material', surface)

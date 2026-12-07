@@ -392,7 +392,8 @@
    `BarChart` argues this from its gridlines reading through the columns, and a
    donut has none; what reads through here is the page, which is the case that
    matters when the chart is on a surface that is itself translucent. */
-:host([material="glass"]) [part~="segment"] {
+:host([material="glass"]) [part~="segment"],
+:host([material="clear"]) [part~="segment"] {
   stroke-opacity: var(--helix-material-glass-opacity);
 }
 /* `frosted` admits less, which on a mark is more ink rather than more ground.

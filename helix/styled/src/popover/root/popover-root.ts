@@ -68,9 +68,13 @@ export class HelixPopover extends HelixHeadlessPopover {
    *
    * **No `transparent`, deliberately.** A panel floating over arbitrary page
    * content is only readable because it has a ground.
+   *
+   * `clear` is for controls over a photo or a video: the most see-through
+   * ground, over a dim that keeps a light icon at 3:1 over a white picture,
+   * with light ink. A surface that holds text takes `glass`.
    */
   @property({ reflect: true })
-  material?: 'frosted' | 'glass'
+  material?: 'clear' | 'frosted' | 'glass'
 
   /**
    * How the panel is set apart from the content under it.

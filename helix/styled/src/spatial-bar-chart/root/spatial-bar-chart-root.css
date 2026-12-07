@@ -168,7 +168,8 @@
   fill: color-mix(in oklab, var(--chart-series, var(--helix-color-primary)) 40%, transparent);
 }
 
-:host([material="glass"]) {
+:host([material="glass"]),
+:host([material="clear"]) {
   --_spatial-bar-chart-through: var(--helix-material-glass-opacity);
 }
 

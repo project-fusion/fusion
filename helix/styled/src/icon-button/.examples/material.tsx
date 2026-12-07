@@ -33,6 +33,14 @@ export function Example() {
       >
         <helix-icon name="corners-out"></helix-icon>
       </helix-icon-button>
+
+      <helix-icon-button
+        label="Play"
+        material="clear"
+        raised
+      >
+        <helix-icon name="play"></helix-icon>
+      </helix-icon-button>
     </div>
   )
 }

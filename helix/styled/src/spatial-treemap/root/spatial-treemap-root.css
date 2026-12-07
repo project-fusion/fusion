@@ -78,7 +78,8 @@
   --_spatial-treemap-line: var(--_spatial-treemap-color);
 }
 
-:host([material="glass"]) {
+:host([material="glass"]),
+:host([material="clear"]) {
   --_spatial-treemap-through: var(--helix-material-glass-opacity);
 }
 

@@ -270,6 +270,14 @@ describe('the floating surfaces', () => {
     expect(root.hasAttribute('data-glass')).toBe(false)
   })
 
+  test('clear is clear on each surface, and sets no liquid on the root', () => {
+    const root = document.createElement('div')
+    root.innerHTML = EXAMPLE
+    dressFloating(root, 'clear', FLOATING)
+    expect(material(root, 'fleet')).toBe('clear')
+    expect(root.hasAttribute('data-glass')).toBe(false)
+  })
+
   test('liquid with no list still sets the root', () => {
     const root = document.createElement('div')
     root.innerHTML = EXAMPLE

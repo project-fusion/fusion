@@ -123,7 +123,8 @@
   --_spatial-surface-chart-line: var(--_spatial-surface-chart-color);
 }
 
-:host([material="glass"]) {
+:host([material="glass"]),
+:host([material="clear"]) {
   --_spatial-surface-chart-through: var(--helix-material-glass-opacity);
 }
 
