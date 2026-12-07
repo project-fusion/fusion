@@ -282,12 +282,24 @@
     clip-path: none;
   }
 
+  /* **At the weight of the corner rules too**, which grow a narrow panel from
+     its corner at `(0,3,0)` and more: they outranked this block, so a card still
+     opened on its clip, 200ms with no fade, under reduced motion (round 18). */
   [part="surface"],
-  [part="surface"]:popover-open {
+  [part="surface"]:popover-open,
+  :host(:not([layout="band"])) [part="surface"]:popover-open {
     transition:
       opacity var(--helix-duration-fade) var(--helix-easing-standard),
       display var(--helix-duration-fade) allow-discrete,
       overlay var(--helix-duration-fade) allow-discrete;
+  }
+
+  :host(:not([layout="band"])) [part="surface"],
+  :host(:not([layout="band"])) [part="surface"]:popover-open {
+    clip-path: inset(
+      0 calc(var(--helix-space-xl) * -1) calc(var(--helix-space-xl) * -1)
+        calc(var(--helix-space-xl) * -1)
+    );
   }
 
   [part="surface"]:not(:popover-open) {

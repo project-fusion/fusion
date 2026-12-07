@@ -87,7 +87,7 @@ export const TOKENS: Token[] = [
   [
     'color-surface-raised',
     'light-dark(var(--_helix-neutral-100), var(--_helix-neutral-800))',
-    'A panel raised inside a surface, such as a card inside a card. Its fill is one step down the ramp.',
+    "A panel raised inside a surface, such as a code block's header. Its fill is a step from the surface, darker in light and lighter in dark.",
   ],
   /* **The raised rung in dark, #181818**, so a menu, a popover, a dialog and a
      command palette are as dark as a raised panel and set apart by their edge
@@ -1260,7 +1260,12 @@ export const TOKENS: Token[] = [
      physical. */
   ['easing-standard', 'var(--_helix-curve-standard)'],
   ['easing-emphasized', 'var(--_helix-curve-emphasized)'],
-  ['easing-decelerate', 'cubic-bezier(0, 0, 0, 1)'],
+  /* **`decelerate` leaves along a steep tangent, not a vertical one**: at
+     (0, 0, 0, 1) a Dialog, a Drawer or a Toast covered 41% of its travel in the
+     first frame of 200ms and read as a snap, then crept (round 18). At (0, 0,
+     0.2, 1) it covers about 25% there and still starts at full speed, which is
+     what `feedback` borrows it for. */
+  ['easing-decelerate', 'cubic-bezier(0, 0, 0.2, 1)'],
   ['easing-accelerate', 'cubic-bezier(0.3, 0, 1, 1)'],
   /* **A change that answers a hand starts at full speed.** `standard` and
      `emphasized` both leave at rest, which is right for a panel and wrong
