@@ -3,7 +3,7 @@ helix-stage {
   --stage-block-size: 100dvh;
 }
 
-/* A stand-in for a map: blocks of color for the glass to blur, under a grid. */
+/* A stand-in for a map: blocks of color under a grid. */
 .stand-in {
   background-color: var(--helix-color-surface);
   background-image:

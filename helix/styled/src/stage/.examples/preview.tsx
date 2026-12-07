@@ -8,7 +8,6 @@ export function Example() {
 
       <helix-stage-panel
         label="Tools"
-        material="glass"
         slot="top-start"
       >
         <helix-toolbar label="Tools">
@@ -26,7 +25,6 @@ export function Example() {
 
       <helix-stage-panel
         label="Layers"
-        material="glass"
         slot="start"
       >
         <helix-flex
@@ -53,7 +51,6 @@ export function Example() {
 
       <helix-stage-panel
         label="Status"
-        material="glass"
         slot="bottom-start"
       >
         <helix-text scale="caption">Updated at 9:41</helix-text>
@@ -61,7 +58,6 @@ export function Example() {
 
       <helix-stage-panel
         label="Key"
-        material="glass"
         slot="bottom-end"
       >
         <ul className="key">

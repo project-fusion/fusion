@@ -107,7 +107,7 @@ function Detail(context: Context) {
   const { detail } = context
 
   return (
-    <helix-drawer id="lane" label={detail.label} material="glass" placement="end">
+    <helix-drawer id="lane" label={detail.label} placement="end">
       <helix-text as="h2" slot="header">
         {detail.heading}
       </helix-text>
@@ -135,13 +135,13 @@ function Detail(context: Context) {
 }
 
 /**
- * The chart, in the glass card it is always in.
+ * The chart, in the card it is always in.
  */
 function ChartCard(context: Context) {
   const { chart } = context
 
   return (
-    <helix-card material="glass">
+    <helix-card>
       <helix-flex direction="column" gap="md">
         <helix-text as="h2" scale="subheading">
           {chart.heading}
@@ -165,8 +165,7 @@ function ChartCard(context: Context) {
             ))}
           </tbody>
         </table>
-        {/* Gradient, so the chart is in the same language as the glass card
-            it sits in rather than the one opaque slab on the page. */}
+        {/* Gradient, so the bars fade into the card they sit in. */}
         <helix-bar-chart for="arrivals" label={chart.label} wash="gradient"></helix-bar-chart>
       </helix-flex>
     </helix-card>
@@ -777,12 +776,12 @@ function MapPage(context: Context) {
       </helix-flex>
 
       <div className="themedMapStage">
-        {/* **Glass wherever something lies over the map**: the controls, the
-            names and the panel. The map is the one busy ground in the
-            preview, so it is where a theme's blur and translucency can be
-            judged rather than seen over a flat page, where glass is only a
-            slightly different gray. */}
-        <helix-map className="themedMapFrame" data-preview-map label={map.label} material="glass">
+        {/* **Solid, as every example is, but for the panel**: the controls
+            and the names are solid, and the panel over the map is glass. The
+            map is the one busy ground in the preview, so the panel is where a
+            theme's blur and translucency can be judged. Over a flat page,
+            glass is only a slightly different gray. */}
+        <helix-map className="themedMapFrame" data-preview-map label={map.label}>
           <div className="themedMapCanvas" data-preview-map-canvas></div>
           {/* **The rows that are journeys, drawn as the renderer's own lines**
               in the rows' tones, under the place names, and named in the
@@ -824,7 +823,6 @@ function MapPage(context: Context) {
               label={place.label}
               lat={place.lat}
               lng={place.lng}
-              material="glass"
               name={place.detail}
               tone={place.state}
             ></helix-map-marker>

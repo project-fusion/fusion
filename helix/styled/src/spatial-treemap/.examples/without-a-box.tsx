@@ -111,7 +111,6 @@ export function Example() {
         for="services"
         group-by="Team"
         label="Requests and response time by service"
-        material="glass"
         no-box
       ></helix-spatial-treemap>
     </>

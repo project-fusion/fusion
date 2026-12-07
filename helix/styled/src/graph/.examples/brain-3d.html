@@ -1,10 +1,10 @@
-<!-- @summary Eight thousand notes on the surface of a 3D model of a brain, each region of the mind in its lobe of the brain, with thoughts passing between them, under a title and a pause button docked over it on liquid glass. -->
+<!-- @summary Eight thousand notes on the surface of a 3D model of a brain, each region of the mind in its lobe of the brain, with thoughts passing between them, under a title and a pause button docked over it. -->
 <link
   href="styles.css"
   rel="stylesheet"
 />
 
-<helix-stage data-glass="liquid">
+<helix-stage>
   <!-- Preview frame: data-preview-graph="three" has the frame connect three.js, and data-preview-graph-model names the model the notes are drawn on, and data-preview-graph-regions sends each region of the mind to a lobe of the brain; on your page, in a module script, connectGraph(frame, threeDriver(box), { stencil: { ...(await shapeFromModel(url)), place: 'surface', regions: { Vision: 'occipital' } } }) does. -->
   <helix-graph
     data-preview-graph="three"
@@ -21,7 +21,6 @@
 
   <helix-stage-panel
     label="About the mind"
-    material="glass"
     slot="top-start"
   >
     <helix-text
@@ -33,7 +32,6 @@
 
   <helix-stage-panel
     label="Thoughts"
-    material="glass"
     slot="bottom"
   >
     <helix-flex
@@ -43,7 +41,6 @@
       <helix-icon-button
         id="pause"
         label="Pause the thoughts"
-        material="glass"
       >
         <helix-icon name="pause"></helix-icon>
       </helix-icon-button>

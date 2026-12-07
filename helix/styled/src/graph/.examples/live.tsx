@@ -100,10 +100,9 @@ export function Example() {
 
   return (
     <>
-      {/* Preview frame: data-preview-graph has the frame connect Sigma.js, in glass; on your page, connectGraph(frame, sigmaDriver(new Sigma(new Graph(), box), { layout, material: 'glass' })) does, the box being the div inside the frame. */}
+      {/* Preview frame: data-preview-graph has the frame connect Sigma.js; on your page, connectGraph(frame, sigmaDriver(new Sigma(new Graph(), box), { layout })) does, the box being the div inside the frame. */}
       <helix-graph
         data-preview-graph
-        data-preview-graph-material="glass"
         label="Company notes"
         legend
         links={links}

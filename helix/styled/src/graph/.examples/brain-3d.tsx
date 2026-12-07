@@ -63,7 +63,7 @@ export function Example() {
   }, [paused])
 
   return (
-    <helix-stage data-glass="liquid">
+    <helix-stage>
       {/* Preview frame: data-preview-graph="three" has the frame connect three.js, and data-preview-graph-model names the model the notes are drawn on, and data-preview-graph-regions sends each region of the mind to a lobe of the brain; on your page, in a module script, connectGraph(frame, threeDriver(box), { stencil: { ...(await shapeFromModel(url)), place: 'surface', regions: { Vision: 'occipital' } } }) does. */}
       <helix-graph
         data-preview-graph="three"
@@ -82,7 +82,6 @@ export function Example() {
 
       <helix-stage-panel
         label="About the mind"
-        material="glass"
         slot="top-start"
       >
         <helix-text
@@ -96,7 +95,6 @@ export function Example() {
 
       <helix-stage-panel
         label="Thoughts"
-        material="glass"
         slot="bottom"
       >
         <helix-flex
@@ -105,7 +103,6 @@ export function Example() {
         >
           <helix-icon-button
             label={paused ? 'Resume the thoughts' : 'Pause the thoughts'}
-            material="glass"
             onClick={() => setPaused(!paused)}
           >
             <helix-icon name={paused ? 'play' : 'pause'}></helix-icon>
