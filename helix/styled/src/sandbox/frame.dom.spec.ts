@@ -5,10 +5,11 @@ import { registerDom } from '@fusion.dev/helix-testing/dom'
 type Serve = typeof import('./frame.js').servePreview
 let servePreview: Serve
 let defaultFrame: typeof import('./frame.js').defaultFrame
+let dressFloating: typeof import('./frame.js').dressFloating
 
 beforeAll(async () => {
   registerDom()
-  ;({ defaultFrame, servePreview } = await import('./frame.js'))
+  ;({ defaultFrame, dressFloating, servePreview } = await import('./frame.js'))
 })
 
 /** What the frame posted to its parent, which in a page of its own is itself. */
@@ -35,14 +36,14 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-const serve = (): HTMLElement => {
+const serve = (options: Parameters<Serve>[0] = {}): HTMLElement => {
   window.postMessage = ((message: { type: string }) => {
     posted.push(message)
   }) as typeof window.postMessage
   const root = document.createElement('div')
   root.id = 'preview-root'
   document.body.append(root)
-  stop = servePreview()
+  stop = servePreview(options)
   return root
 }
 
@@ -227,5 +228,65 @@ describe('the built-in frame document', () => {
       type: 'helix-preview-console',
       uncaught: true,
     })
+  })
+})
+
+describe('the floating surfaces', () => {
+  const FLOATING = ['helix-menu', 'helix-stage-panel']
+  const EXAMPLE = `<helix-stage-panel id="fleet"></helix-stage-panel>
+    <helix-stage-panel id="key" material="frosted"></helix-stage-panel>
+    <helix-card id="card"></helix-card>`
+  const material = (root: Element, id: string): string | null =>
+    root.querySelector(`#${id}`)?.getAttribute('material') ?? null
+
+  test('take the material where they name none, and content stays solid', () => {
+    const root = document.createElement('div')
+    root.innerHTML = EXAMPLE
+    dressFloating(root, 'glass', FLOATING)
+    expect(material(root, 'fleet')).toBe('glass')
+    expect(material(root, 'key')).toBe('frosted')
+    expect(material(root, 'card')).toBeNull()
+    expect(root.hasAttribute('data-glass')).toBe(false)
+  })
+
+  test('give back what was given, and keep what the example wrote', () => {
+    const root = document.createElement('div')
+    root.innerHTML = EXAMPLE
+    dressFloating(root, 'frosted', FLOATING)
+    expect(material(root, 'fleet')).toBe('frosted')
+    dressFloating(root, undefined, FLOATING)
+    expect(material(root, 'fleet')).toBeNull()
+    expect(root.querySelector('#fleet')?.hasAttribute('data-preview-material')).toBe(false)
+    expect(material(root, 'key')).toBe('frosted')
+  })
+
+  test('liquid is glass on each surface and liquid glass on the root', () => {
+    const root = document.createElement('div')
+    root.innerHTML = EXAMPLE
+    dressFloating(root, 'liquid', FLOATING)
+    expect(root.getAttribute('data-glass')).toBe('liquid')
+    expect(material(root, 'fleet')).toBe('glass')
+    dressFloating(root, undefined, FLOATING)
+    expect(root.hasAttribute('data-glass')).toBe(false)
+  })
+
+  test('liquid with no list still sets the root', () => {
+    const root = document.createElement('div')
+    root.innerHTML = EXAMPLE
+    dressFloating(root, 'liquid')
+    expect(root.getAttribute('data-glass')).toBe('liquid')
+    expect(material(root, 'fleet')).toBeNull()
+  })
+
+  test('a frame dresses the tags it is given, on each render', () => {
+    const root = serve({ floating: FLOATING })
+    render({ floatingMaterial: 'glass', source: EXAMPLE })
+    expect(material(root, 'fleet')).toBe('glass')
+    render({ source: EXAMPLE })
+    expect(material(root, 'fleet')).toBeNull()
+  })
+
+  test('the built-in frame carries the dressing in its own source', () => {
+    expect(defaultFrame()).toContain('data-preview-material')
   })
 })

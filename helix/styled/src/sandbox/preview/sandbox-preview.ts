@@ -82,6 +82,8 @@ export interface PreviewReady {
 export interface PreviewRender {
   colorMode?: 'dark' | 'light'
   direction: 'ltr' | 'rtl'
+  /** The material the frame gives its floating surfaces, where one is asked for. */
+  floatingMaterial?: 'frosted' | 'glass' | 'liquid'
   layout: 'padded' | 'centered' | 'fullscreen' | 'hug'
   source: string
   styles: string
@@ -318,6 +320,20 @@ export class HelixSandboxPreview extends HelixElement {
   @words
   @property({ attribute: 'fallback-label' })
   fallbackLabel = 'Preview'
+
+  /**
+   * The material the frame gives the example's floating surfaces, such as a
+   * stage panel, a menu, or a map's controls: `frosted`, `glass`, or
+   * `liquid`, which is glass drawn as liquid glass. Absent leaves every
+   * surface as the example wrote it.
+   *
+   * A surface that names a material of its own keeps it, and content stays
+   * solid. The frame applies it after each render, so the source is
+   * unchanged, and which tags float is the frame's to know: `servePreview`
+   * takes them as `floating`. Not reflected, for `direction`'s reason.
+   */
+  @property({ attribute: 'floating-material' })
+  floatingMaterial?: 'frosted' | 'glass' | 'liquid'
 
   /**
    * The packages an example can import by name in the built-in document,
@@ -754,6 +770,7 @@ export class HelixSandboxPreview extends HelixElement {
     return {
       ...(colorMode ? { colorMode } : {}),
       direction: this.direction ?? 'ltr',
+      ...(this.floatingMaterial ? { floatingMaterial: this.floatingMaterial } : {}),
       layout: this.layout ?? 'padded',
       source: this.sending,
       styles: this.styles,
@@ -999,7 +1016,7 @@ frame.onload = () => frame.contentWindow.postMessage(${JSON.stringify(this.messa
      * and the work grows with the example while the typing does not.
      *
      * `SETTLE` is short enough to feel immediate and long enough that a burst of
-     * keystrokes is one render. Layout, direction and the color mode go
+     * keystrokes is one render. Layout, direction, the color mode and the material go
      * straight out: they arrive one at a time from a menu, there is nothing to
      * coalesce, and a delay there is a delay a reader can see. */
     if (changed.has('source') || changed.has('script') || changed.has('styles')) {
@@ -1012,6 +1029,7 @@ frame.onload = () => frame.contentWindow.postMessage(${JSON.stringify(this.messa
       changed.has('colorMode') ||
       changed.has('surroundingMode') ||
       changed.has('direction') ||
+      changed.has('floatingMaterial') ||
       changed.has('layout')
     ) {
       this.send()
