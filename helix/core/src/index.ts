@@ -355,9 +355,11 @@ export {
 } from './mixins/mixin-selectable-item/mixin-selectable-item.js'
 export { MixinTokens, type MixinTokensInterface } from './mixins/mixin-tokens/mixin-tokens.js'
 export {
+  cornerBoxOf,
   MixinViewport,
   type ViewportControlAxes,
   type ViewportControlsPlacement,
+  type ViewportCornerBox,
   type ViewportElement,
   type ViewportGestureLabels,
   type ViewportGestureMode,

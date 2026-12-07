@@ -76,6 +76,11 @@ export type RuntimeKind =
   | 'not-a-number'
   /** A plot connector was handed an element that is not the spatial chart it connects. */
   | 'not-a-plot'
+  /**
+   * A page set a map's camera padding itself, so the map connector stopped padding it by its
+   * stage's safe area.
+   */
+  | 'padding-taken'
   /** The browser refused picture in picture. */
   | 'picture-in-picture-refused'
   /**

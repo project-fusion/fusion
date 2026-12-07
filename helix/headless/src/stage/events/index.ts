@@ -4,12 +4,14 @@
  */
 import { registerEventNames } from '@fusion.dev/helix-core'
 import { HelixStageInsetsEvent } from './stage-insets.js'
+import { HelixStageSafeAreaEvent } from './stage-safe-area.js'
 
-export type { StageInsetsDetail } from './details.js'
-export { HelixStageInsetsEvent }
+export type { StageInsetsDetail, StageSafeAreaDetail } from './details.js'
+export { HelixStageInsetsEvent, HelixStageSafeAreaEvent }
 
 const registry = {
   HelixStageInsetsEvent,
+  HelixStageSafeAreaEvent,
 } as const
 
 type Registry = typeof registry

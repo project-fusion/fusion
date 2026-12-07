@@ -26,7 +26,7 @@ import '../../drawer/index.js'
  * @anatomy region
  * @anatomy sheet?
  * @practice Put each group of controls in a Stage Panel with a `label`. - A named panel is a region a screen reader can list and jump to.
- * @practice Pad a map's camera by the figures in `insets`, and again when they change. - The map then frames its places in the space the panels leave.
+ * @practice Connect a map in a stage with connectMap, and leave its camera padding to it. - The connector pads the camera by the map's safe area, and padding added on top would count the panels twice.
  * @practice Set `presentation="auto"` where the stage fills a phone. - The lower panels move into a sheet and the canvas keeps the width.
  * @documentation https://fusion.dev/design/components/stage
  *

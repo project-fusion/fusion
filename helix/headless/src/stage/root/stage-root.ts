@@ -11,7 +11,7 @@ import { nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { html } from 'lit/static-html.js'
 import '../../drawer/index.js'
-import { HelixStageInsetsEvent } from '../events/index.js'
+import { HelixStageInsetsEvent, HelixStageSafeAreaEvent } from '../events/index.js'
 import {
   boxAround,
   cornersOf,
@@ -20,11 +20,16 @@ import {
   NO_INSETS,
   REGIONS,
   type StageBox,
+  type StageCorner,
+  type StageCornerControls,
   type StageCornerInsets,
   type StageInsets,
   type StageRegion,
+  type StageSafeArea,
+  safeAreaOf,
   sameCorners,
   sameInsets,
+  sameSafeArea,
 } from '../insets.js'
 
 /**
@@ -88,12 +93,21 @@ const firstFocusable = (element: HTMLElement): HTMLElement | undefined => {
  * they change, for a map or a graph to pad its camera and fit its places in
  * the space left.
  *
- * **A control in a corner of the canvas clears only its own corner and its
- * own side.** The canvas also gets `--stage-inset-top-end-block` and
- * `--stage-inset-top-end-inline`, and the same pair for each corner: how far
- * down a control in that corner moves to clear the panels in the same corner,
- * and how far in to clear the panels along the same side. A status line
- * centered at the bottom leaves a map's credit in its corner.
+ * **A control in a corner of the canvas moves only as far as it must.** The
+ * canvas reports how big its corner controls are with `cornerBoxes()`, as
+ * Map, Graph, and Canvas do, and the stage moves each corner's controls just
+ * far enough to overlap no panel, by the shorter way: down or up along the
+ * edge, or in from the side. A wide panel across a row, a status line
+ * centered at the bottom, and the resting sheet each move the controls they
+ * would cover, and nothing else does. The canvas gets the moves as
+ * `--stage-inset-top-end-block` and `--stage-inset-top-end-inline` and the
+ * same pair for each corner, and `cornerInsets` and the event hold them too.
+ *
+ * **A canvas gets a safe area of its own.** The stage sets `safeArea` on each
+ * element in its default slot, the space at each edge measured against that
+ * element's box and held to half of each axis, and sends it
+ * `helix-stage-safe-area`. A map connected with `connectMap` pads its camera
+ * by it, so it frames and centers places in the space the panels leave.
  *
  * **On a phone, the lower panels fold into a sheet.** With `presentation`
  * set to `auto`, a stage narrower than 640 pixels draws its bottom row and
@@ -126,7 +140,7 @@ const firstFocusable = (element: HTMLElement): HTMLElement | undefined => {
  * @anatomy region
  * @anatomy sheet?
  * @practice Put each group of controls in a Stage Panel with a `label`. - A named panel is a region a screen reader can list and jump to.
- * @practice Pad a map's camera by the figures in `insets`, and again when they change. - The map then frames its places in the space the panels leave.
+ * @practice Connect a map in a stage with connectMap, and leave its camera padding to it. - The connector pads the camera by the map's safe area, and padding added on top would count the panels twice.
  * @practice Set `presentation="auto"` where the stage fills a phone. - The lower panels move into a sheet and the canvas keeps the width.
  * @documentation https://fusion.dev/design/components/stage
  *
@@ -140,7 +154,8 @@ const firstFocusable = (element: HTMLElement): HTMLElement | undefined => {
  * @slot top-end - Panels in the top corner at the inline end.
  * @slot top-start - Panels in the top corner at the inline start.
  *
- * @event {HelixStageInsetsEvent} helix-stage-insets - Fired when the space the panels take at an edge changes by a pixel or more, with the four edges in pixels.
+ * @event {HelixStageInsetsEvent} helix-stage-insets - Fired when the space the panels take at an edge, or how far a corner's controls move, changes by a pixel or more, with the four edges and the four corners in pixels.
+ * @event {HelixStageSafeAreaEvent} helix-stage-safe-area - Sent to each element in the default slot, and not bubbling, when its safe area changes, with its four physical edges in pixels.
  *
  * @csspart bottom - The `bottom` region.
  * @csspart bottom-end - The `bottom-end` region.
@@ -163,17 +178,17 @@ const firstFocusable = (element: HTMLElement): HTMLElement | undefined => {
  * @csspart top-start - The `top-start` region.
  *
  * @cssproperty --stage-inset-bottom - The space the panels take at the bottom edge, in pixels, written on `canvas`.
- * @cssproperty --stage-inset-bottom-end-block - How far a control in the canvas's bottom end corner moves up to clear the panels in that corner, in pixels, written on `canvas`.
- * @cssproperty --stage-inset-bottom-end-inline - How far a control in the canvas's bottom end corner moves in to clear the panels along the end side, in pixels, written on `canvas`.
- * @cssproperty --stage-inset-bottom-start-block - How far a control in the canvas's bottom start corner moves up to clear the panels in that corner, in pixels, written on `canvas`.
- * @cssproperty --stage-inset-bottom-start-inline - How far a control in the canvas's bottom start corner moves in to clear the panels along the start side, in pixels, written on `canvas`.
+ * @cssproperty --stage-inset-bottom-end-block - How far the canvas's controls in its bottom end corner move up from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving in is shorter.
+ * @cssproperty --stage-inset-bottom-end-inline - How far the canvas's controls in its bottom end corner move in from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving along the edge is shorter.
+ * @cssproperty --stage-inset-bottom-start-block - How far the canvas's controls in its bottom start corner move up from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving in is shorter.
+ * @cssproperty --stage-inset-bottom-start-inline - How far the canvas's controls in its bottom start corner move in from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving along the edge is shorter.
  * @cssproperty --stage-inset-end - The space the panels take at the inline end, in pixels, written on `canvas`.
  * @cssproperty --stage-inset-start - The space the panels take at the inline start, in pixels, written on `canvas`.
  * @cssproperty --stage-inset-top - The space the panels take at the top edge, in pixels, written on `canvas`.
- * @cssproperty --stage-inset-top-end-block - How far a control in the canvas's top end corner moves down to clear the panels in that corner, in pixels, written on `canvas`.
- * @cssproperty --stage-inset-top-end-inline - How far a control in the canvas's top end corner moves in to clear the panels along the end side, in pixels, written on `canvas`.
- * @cssproperty --stage-inset-top-start-block - How far a control in the canvas's top start corner moves down to clear the panels in that corner, in pixels, written on `canvas`.
- * @cssproperty --stage-inset-top-start-inline - How far a control in the canvas's top start corner moves in to clear the panels along the start side, in pixels, written on `canvas`.
+ * @cssproperty --stage-inset-top-end-block - How far the canvas's controls in its top end corner move down from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving in is shorter.
+ * @cssproperty --stage-inset-top-end-inline - How far the canvas's controls in its top end corner move in from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving along the edge is shorter.
+ * @cssproperty --stage-inset-top-start-block - How far the canvas's controls in its top start corner move down from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving in is shorter.
+ * @cssproperty --stage-inset-top-start-inline - How far the canvas's controls in its top start corner move in from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving along the edge is shorter.
  *
  * @cssstate sheet - While the side panels are in the sheet.
  */
@@ -218,7 +233,22 @@ export class HelixHeadlessStage extends HelixElement {
     return this.written
   }
 
+  /**
+   * How far the controls in each corner of the canvas move to clear the
+   * panels, in pixels, from where they rest: `block` or `inline`, whichever is
+   * shorter, as last measured.
+   */
+  get cornerInsets(): StageCornerInsets {
+    return this.corners
+  }
+
   private observer: ResizeObserver | undefined
+
+  /** Watches the writing direction, which moves the start corners with no resize. */
+  private direction: MutationObserver | undefined
+
+  /** The safe area last handed to each canvas. */
+  private readonly handed = new WeakMap<Element, StageSafeArea>()
 
   private frame = 0
 
@@ -233,6 +263,8 @@ export class HelixHeadlessStage extends HelixElement {
     super.disconnectedCallback()
     this.observer?.disconnect()
     this.observer = undefined
+    this.direction?.disconnect()
+    this.direction = undefined
     cancelAnimationFrame(this.frame)
   }
 
@@ -275,6 +307,15 @@ export class HelixHeadlessStage extends HelixElement {
     this.observer?.disconnect()
     this.observer ??= new ResizeObserver(() => this.schedule())
     this.observer.observe(this)
+    if (!this.direction && typeof MutationObserver !== 'undefined') {
+      this.direction = new MutationObserver(() => this.schedule())
+      for (const root of [this.ownerDocument.documentElement, this]) {
+        this.direction.observe(root, { attributeFilter: ['dir'], attributes: true })
+      }
+    }
+    for (const canvas of this.canvases()) {
+      this.observer.observe(canvas)
+    }
     for (const region of REGIONS) {
       for (const panel of this.panelsOf(region)) {
         this.observer.observe(panel)
@@ -283,6 +324,9 @@ export class HelixHeadlessStage extends HelixElement {
     const sheet = this.sheetPanel()
     if (sheet) {
       this.observer.observe(sheet)
+      /* A snap moves the sheet without resizing it: the Drawer writes where
+         it rests on the panel's style. */
+      this.direction?.observe(sheet, { attributeFilter: ['style'], attributes: true })
     }
     this.schedule()
   }
@@ -297,13 +341,61 @@ export class HelixHeadlessStage extends HelixElement {
     )
   }
 
+  /**
+   * How much of the stage the sheet covers where it rests: the panel's height
+   * less the distance the Drawer rests it toward the edge, which it writes as
+   * `--drawer-swipe-y`. Read where it rests, so a sheet gliding there is
+   * measured at the end of its glide.
+   */
+  private sheetCovers(): number {
+    const panel = this.sheetPanel()
+    if (!panel) {
+      return 0
+    }
+    const travel = Number.parseFloat(panel.style.getPropertyValue('--drawer-swipe-y')) || 0
+    return Math.max(0, Math.ceil(panel.offsetHeight - travel))
+  }
+
   /** Measures once in the next frame, however many changes arrive before it. */
   private schedule(): void {
     cancelAnimationFrame(this.frame)
     this.frame = requestAnimationFrame(() => this.measure())
   }
 
-  /** Reads where each region's panels are, and writes and sends the space they take. */
+  /** The elements in the default slot: the canvas, and anything laid over it the same way. */
+  private canvases(): HTMLElement[] {
+    const slot = this.renderRoot.querySelector?.<HTMLSlotElement>('slot:not([name])')
+    return (slot?.assignedElements({ flatten: true }) ?? []) as HTMLElement[]
+  }
+
+  /**
+   * The controls each corner of the canvas holds, as the canvas reports them
+   * with `cornerBoxes()`: Map, Graph, and Canvas do. Two in one corner, such
+   * as a map's buttons over its credit, are taken as one stack.
+   */
+  private cornerControls(): Partial<Record<StageCorner, StageCornerControls>> {
+    const held: Partial<Record<StageCorner, StageCornerControls>> = {}
+    for (const canvas of this.canvases()) {
+      const boxes =
+        (
+          canvas as { cornerBoxes?: () => (StageCornerControls & { corner: StageCorner })[] }
+        ).cornerBoxes?.() ?? []
+      for (const { block, corner, height, inline, width } of boxes) {
+        const there = held[corner]
+        held[corner] = there
+          ? {
+              block: Math.min(there.block, block),
+              height: there.height + height + 4,
+              inline: Math.min(there.inline, inline),
+              width: Math.max(there.width, width),
+            }
+          : { block, height, inline, width }
+      }
+    }
+    return held
+  }
+
+  /** Reads where the panels are, and writes and sends the space they take. */
   private measure(): void {
     const stage = this.getBoundingClientRect()
     const sheeted = this.sheetAt(stage.width)
@@ -311,42 +403,83 @@ export class HelixHeadlessStage extends HelixElement {
       this.sheeted = sheeted
       return
     }
+    const within = (rect: DOMRect): StageBox => ({
+      height: rect.height,
+      width: rect.width,
+      x: rect.left - stage.left,
+      y: rect.top - stage.top,
+    })
     const boxes: Partial<Record<StageRegion, StageBox>> = {}
+    const panels: StageBox[] = []
     for (const region of REGIONS) {
       if (this.sheeted && SHEETED.includes(region)) {
         continue
       }
-      const box = boxAround(
-        this.panelsOf(region)
-          .map((panel) => panel.getBoundingClientRect())
-          .filter((rect) => rect.width > 0 && rect.height > 0)
-          .map((rect) => ({
-            height: rect.height,
-            width: rect.width,
-            x: rect.left - stage.left,
-            y: rect.top - stage.top,
-          })),
-      )
+      const each = this.panelsOf(region)
+        .map((panel) => panel.getBoundingClientRect())
+        .filter((rect) => rect.width > 0 && rect.height > 0)
+        .map(within)
+      panels.push(...each)
+      const box = boxAround(each)
       if (box) {
         boxes[region] = box
       }
     }
-    const next = insetsOf(stage, boxes, isRtl(this))
-    const corners = cornersOf(stage, boxes, isRtl(this))
-    const sheet = this.sheeted ? this.sheetPanel()?.offsetHeight : undefined
-    if (sheet) {
-      const covered = Math.ceil(sheet * SHEET_REST)
+    const rtl = isRtl(this)
+    const next = insetsOf(stage, boxes, rtl)
+    const covered = this.sheeted ? this.sheetCovers() : 0
+    if (covered > 0) {
       next.bottom = Math.max(next.bottom, covered)
-      for (const corner of ['bottom-start', 'bottom-end'] as const) {
-        corners[corner] = { ...corners[corner], block: Math.max(corners[corner].block, covered) }
-      }
+      panels.push({ height: covered, width: stage.width, x: 0, y: stage.height - covered })
     }
-    if (!sameCorners(corners, this.corners)) {
+    const container = this.partNamed('container')
+    const gap = container ? Number.parseFloat(getComputedStyle(container).rowGap) || 0 : 0
+    const corners = cornersOf(stage, panels, this.cornerControls(), rtl, gap)
+    const cornersMoved = !sameCorners(corners, this.corners)
+    const edgesMoved = !sameInsets(next, this.written)
+    if (cornersMoved) {
       this.corners = corners
     }
-    if (!sameInsets(next, this.written)) {
+    if (edgesMoved) {
       this.written = next
-      void this.updateComplete.then(() => this.dispatchEvent(new HelixStageInsetsEvent(next)))
+    }
+    this.handOut(next, stage)
+    if (cornersMoved || edgesMoved) {
+      void this.updateComplete.then(() =>
+        this.dispatchEvent(new HelixStageInsetsEvent({ ...next, corners })),
+      )
+    }
+  }
+
+  /**
+   * Sets `safeArea` on each canvas, the edge figures measured against its own
+   * box, and tells it so. A canvas with no box of its own, as a Map or Graph
+   * host is, takes the stage's canvas box.
+   */
+  private handOut(insets: StageInsets, stage: DOMRect): void {
+    const fallback = this.partNamed('canvas')?.getBoundingClientRect()
+    for (const canvas of this.canvases()) {
+      const rect =
+        canvas.getClientRects().length > 0 ? canvas.getBoundingClientRect() : (fallback ?? null)
+      if (!rect) {
+        continue
+      }
+      const area = safeAreaOf(
+        insets,
+        { height: stage.height, width: stage.width, x: 0, y: 0 },
+        {
+          height: rect.height,
+          width: rect.width,
+          x: rect.left - stage.left,
+          y: rect.top - stage.top,
+        },
+      )
+      if (sameSafeArea(this.handed.get(canvas), area)) {
+        continue
+      }
+      this.handed.set(canvas, area)
+      ;(canvas as HTMLElement & { safeArea?: StageSafeArea }).safeArea = area
+      canvas.dispatchEvent(new HelixStageSafeAreaEvent(area))
     }
   }
 

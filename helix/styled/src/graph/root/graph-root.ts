@@ -51,18 +51,18 @@ import '../../tooltip/index.js'
  * @cssproperty --graph-panel-size - The list's width beside the drawing, or over it when opened with `no-panel`.
  * @cssproperty --viewport-control-background-color - The background of the zoom and fullscreen buttons. Map and Canvas use the same property.
  * @cssproperty --viewport-edge - How far in from the frame's edge its controls sit. A Stage sets it to its own padding, so the controls line up with its panels.
- * @cssproperty --viewport-inset-bottom - The space a Stage's panels take at the bottom edge, which the legend and the floating list sit clear of. The stage writes it.
- * @cssproperty --viewport-inset-bottom-end-block - How far the controls in the bottom end corner move up to clear a Stage's panels in that corner. The stage writes it.
- * @cssproperty --viewport-inset-bottom-end-inline - How far the controls in the bottom end corner move in to clear a Stage's panels along the end side. The stage writes it.
- * @cssproperty --viewport-inset-bottom-start-block - How far the controls in the bottom start corner move up to clear a Stage's panels in that corner. The stage writes it.
- * @cssproperty --viewport-inset-bottom-start-inline - How far the controls in the bottom start corner move in to clear a Stage's panels along the start side. The stage writes it.
- * @cssproperty --viewport-inset-end - The space a Stage's panels take at the inline end, which the legend and the floating list sit clear of. The stage writes it.
- * @cssproperty --viewport-inset-start - The space a Stage's panels take at the inline start, which the legend and the floating list sit clear of. The stage writes it.
- * @cssproperty --viewport-inset-top - The space a Stage's panels take at the top edge, which the legend and the floating list sit clear of. The stage writes it.
- * @cssproperty --viewport-inset-top-end-block - How far the controls in the top end corner move down to clear a Stage's panels in that corner. The stage writes it.
- * @cssproperty --viewport-inset-top-end-inline - How far the controls in the top end corner move in to clear a Stage's panels along the end side. The stage writes it.
- * @cssproperty --viewport-inset-top-start-block - How far the controls in the top start corner move down to clear a Stage's panels in that corner. The stage writes it.
- * @cssproperty --viewport-inset-top-start-inline - How far the controls in the top start corner move in to clear a Stage's panels along the start side. The stage writes it.
+ * @cssproperty --viewport-inset-bottom - The space a Stage's panels take at the bottom edge, which the legend and the floating list sit clear of, and which the controls move by where no Stage writes the corner figures. The stage writes it, or a page sets it by hand.
+ * @cssproperty --viewport-inset-bottom-end-block - How far the controls in the bottom end corner move up from where they rest to clear a Stage's panels. The stage writes it.
+ * @cssproperty --viewport-inset-bottom-end-inline - How far the controls in the bottom end corner move in from where they rest to clear a Stage's panels. The stage writes it.
+ * @cssproperty --viewport-inset-bottom-start-block - How far the controls in the bottom start corner move up from where they rest to clear a Stage's panels. The stage writes it.
+ * @cssproperty --viewport-inset-bottom-start-inline - How far the controls in the bottom start corner move in from where they rest to clear a Stage's panels. The stage writes it.
+ * @cssproperty --viewport-inset-end - The space a Stage's panels take at the inline end, which the legend and the floating list sit clear of, and which the controls move by where no Stage writes the corner figures. The stage writes it, or a page sets it by hand.
+ * @cssproperty --viewport-inset-start - The space a Stage's panels take at the inline start, which the legend and the floating list sit clear of, and which the controls move by where no Stage writes the corner figures. The stage writes it, or a page sets it by hand.
+ * @cssproperty --viewport-inset-top - The space a Stage's panels take at the top edge, which the legend and the floating list sit clear of, and which the controls move by where no Stage writes the corner figures. The stage writes it, or a page sets it by hand.
+ * @cssproperty --viewport-inset-top-end-block - How far the controls in the top end corner move down from where they rest to clear a Stage's panels. The stage writes it.
+ * @cssproperty --viewport-inset-top-end-inline - How far the controls in the top end corner move in from where they rest to clear a Stage's panels. The stage writes it.
+ * @cssproperty --viewport-inset-top-start-block - How far the controls in the top start corner move down from where they rest to clear a Stage's panels. The stage writes it.
+ * @cssproperty --viewport-inset-top-start-inline - How far the controls in the top start corner move in from where they rest to clear a Stage's panels. The stage writes it.
  */
 @customElement('helix-graph')
 export class HelixGraph extends HelixHeadlessGraph {
