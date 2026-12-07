@@ -33,15 +33,15 @@
 
 /* **In a narrow bar the count takes its own line, and the actions and Clear
    share the next**, rather than the row wrapping from its end and leaving
-   Clear alone under the rest at 280 (round 18). Under 21rem only, the width
-   the count, two actions and Clear stop fitting in: a 342 pixel bar holds
-   all four on one line. The bar is its own container, so it answers its width
+   Clear alone under the rest at 280 (round 18). Only under 18rem of content
+   box, where the count, two actions and Clear stop fitting: a 342 pixel bar,
+   318 inside its padding, holds all four on one line. The bar is its own container, so it answers its width
    wherever it is placed. */
 :host {
   container-type: inline-size;
 }
 
-@container (width < 21rem) {
+@container (width < 18rem) {
   [part="count"] {
     flex-basis: 100%;
   }
