@@ -49,7 +49,8 @@ describe('the clear material', () => {
     const block = rule.slice(0, rule.indexOf('}'))
     for (const tone of ['primary', 'danger', 'info', 'success', 'warning']) {
       expect(block).toContain(`--helix-color-${tone}: var(--_helix-clear-${tone})`)
-      expect(modes).toContain(
+      // However the formatter wraps it: the spaces inside the parentheses go.
+      expect(modes.replace(/\( /g, '(').replace(/ \)/g, ')')).toContain(
         `--_helix-clear-${tone}: color-mix(in oklab, var(--_helix-clear-ink) 80%, var(--helix-color-${tone}))`,
       )
     }
