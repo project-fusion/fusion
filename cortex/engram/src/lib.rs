@@ -44,9 +44,18 @@
 
 use std::collections::{HashMap, HashSet};
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, SubsecRound as _, Utc};
 use fusion_cortex_core::{embed::Embedding, Id};
 use serde::{Deserialize, Serialize};
+
+/// The time now, to the microsecond. Postgres keeps a `timestamptz` to the
+/// microsecond, and Linux's clock reads to the nanosecond, so a time taken at
+/// full precision would read back from Postgres as another time, and a record
+/// would not read back as it was written. Every time Engram takes is this one.
+#[must_use]
+pub fn now() -> DateTime<Utc> {
+    Utc::now().trunc_subsecs(6)
+}
 
 /// A raw, timestamped record of something that happened. Append-only.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -74,7 +83,7 @@ impl Episode {
             content: content.into(),
             id: Id::new(),
             node: None,
-            occurred_at: Utc::now(),
+            occurred_at: now(),
             scope: Scope::Personal,
             trace_id,
         }
@@ -153,7 +162,7 @@ impl Fact {
             reinforced_by: Vec::new(),
             scope: Scope::Personal,
             superseded_by: None,
-            updated_at: Utc::now(),
+            updated_at: now(),
         }
     }
 
@@ -307,7 +316,7 @@ impl Memory {
         if node.is_some() {
             current.node = node;
         }
-        current.updated_at = Utc::now();
+        current.updated_at = now();
         true
     }
 
@@ -339,7 +348,7 @@ impl Memory {
         if !current.derived_from.contains(&episode) && !current.reinforced_by.contains(&episode) {
             current.reinforced_by.push(episode);
         }
-        current.updated_at = Utc::now();
+        current.updated_at = now();
         true
     }
 
@@ -661,6 +670,17 @@ pub use scope::Scope;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_time_engram_takes_is_whole_microseconds() {
+        use chrono::Timelike as _;
+        for _ in 0..1000 {
+            let episode = Episode::new("x", Id::new());
+            let fact = Fact::new("x", vec![episode.id], 0.5);
+            assert_eq!(episode.occurred_at.nanosecond() % 1000, 0);
+            assert_eq!(fact.updated_at.nanosecond() % 1000, 0);
+        }
+    }
 
     #[test]
     fn superseded_facts_are_retained_but_not_current() {
