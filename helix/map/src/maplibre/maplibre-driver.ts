@@ -478,8 +478,6 @@ export interface MapLibreMap {
         attribution?: string | undefined
         getClusterExpansionZoom?(clusterId: number): Promise<number>
         setData?(data: never): unknown
-        /** Reads a vector source's tiles from another TileJSON. */
-        setUrl?(url: string): unknown
       }
     | undefined
   /** The style as it stands: its sources are the ones to credit, and its layers what to draw under. */
@@ -800,7 +798,13 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
      names a fallback for, which `mapLibreStyle` does for `FUSION_TILES`, is
      read from the fallback once its own server goes unanswered, refuses it
      (403, a firewall's rate limit, 429) or fails (5xx). It moves once, and
-     the map is unreached only where the fallback goes unanswered too. */
+     the map is unreached only where the fallback goes unanswered too.
+
+     **Moved by setting the style again**, with the source's URL changed,
+     which MapLibre's diff does by replacing the source. Its own `setUrl`
+     read the new TileJSON and left every tile that had already failed
+     loading for good, measured on MapLibre 6.18 against tiles answering
+     429: the map stayed empty. */
   failed: (unreached) => {
     const heard = (event?: MapLibreEvent): void => {
       const id = event?.sourceId
@@ -808,11 +812,11 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
       if (id === undefined || status === undefined) {
         return
       }
-      const fallback = turnedAway(status) ? fallbackFor(map, id) : undefined
-      const source = fallback === undefined ? undefined : map.getSource(id)
-      if (fallback !== undefined && source?.setUrl) {
+      const style = turnedAway(status) ? map.getStyle() : undefined
+      const fallback = style ? fallbackFor(map, style, id) : undefined
+      if (style && fallback !== undefined) {
         movedTo(map).set(id, fallback)
-        source.setUrl(fallback)
+        map.setStyle(keptMoved(map, style) as never, { diff: true })
         return
       }
       if (status === 0) {
@@ -2021,17 +2025,19 @@ const turnedAway = (status: number): boolean =>
   status === 0 || status === 403 || status === 429 || status >= 500
 
 /**
- * The TileJSON the style names for `source` to move to, where it has not
- * moved already. Read only on a failure, since `getStyle()` serializes the
- * whole style.
+ * The TileJSON `style` names for `source` to move to, where it has not moved
+ * already. The style is read only on a failure, since `getStyle()`
+ * serializes the whole of it.
  */
-const fallbackFor = (map: MapLibreMap, source: string): string | undefined => {
-  if (MOVED.get(map)?.has(source)) {
+const fallbackFor = (
+  map: MapLibreMap,
+  style: { metadata?: unknown; sources?: Record<string, unknown> | undefined },
+  source: string,
+): string | undefined => {
+  if (MOVED.get(map)?.has(source) || !style.sources?.[source]) {
     return undefined
   }
-  const metadata = map.getStyle()?.metadata as
-    | { 'helix:fallbacks'?: Record<string, unknown> }
-    | undefined
+  const metadata = style.metadata as { 'helix:fallbacks'?: Record<string, unknown> } | undefined
   const fallback = metadata?.['helix:fallbacks']?.[source]
   return typeof fallback === 'string' ? fallback : undefined
 }

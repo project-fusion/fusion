@@ -504,20 +504,27 @@ describe('mapLibreDriver', () => {
     } => {
       const moved: string[] = []
       const heard = new Set<(event?: unknown) => void>()
-      const source = {
-        setUrl(url: string) {
-          moved.push(url)
+      let style: {
+        layers: { id: string; type: string }[]
+        metadata: Record<string, unknown>
+        sources: Record<string, { type: string; url?: string }>
+      } = {
+        layers: [{ id: 'water', type: 'fill' }],
+        metadata: fallbacks ? { 'helix:fallbacks': fallbacks } : {},
+        sources: {
+          'helix-routes': { type: 'geojson' },
+          openmaptiles: { type: 'vector', url: FUSION },
         },
       }
       const map = {
-        getSource: (id: string) => (id === 'openmaptiles' ? source : undefined),
-        getStyle: () => ({
-          layers: [],
-          metadata: fallbacks ? { 'helix:fallbacks': fallbacks } : {},
-          sources: { openmaptiles: { type: 'vector', url: FUSION } },
-        }),
+        getStyle: () => structuredClone(style),
         off: (_type: string, listener: (event?: unknown) => void) => heard.delete(listener),
         on: (_type: string, listener: (event?: unknown) => void) => heard.add(listener),
+        setStyle: (next: typeof style, options?: { diff?: boolean }) => {
+          expect(options).toEqual({ diff: true })
+          style = next
+          moved.push(next.sources.openmaptiles?.url ?? '')
+        },
       } as unknown as MapLibreMap
       return {
         fire: (event) => {
@@ -542,6 +549,25 @@ describe('mapLibreDriver', () => {
         expect(moved).toEqual([OPENFREEMAP])
         expect(unreached).toBe(0)
       }
+    })
+
+    /* MapLibre's diff replaces a source whose URL changed and keeps the rest,
+       so the frame's routes and the layers stay as they were. */
+    test('move by setting the style again with only the source’s URL changed', () => {
+      const { fire, map } = onDefault()
+      const before = map.getStyle()
+      maplibre.mapLibreDriver(map).failed?.(() => {})
+      fire({ error: { status: 429 }, sourceId: 'openmaptiles' })
+      const after = map.getStyle() as typeof before & {
+        sources: Record<string, { url?: string }>
+      }
+      expect(after).toEqual({
+        ...before,
+        sources: {
+          ...before?.sources,
+          openmaptiles: { type: 'vector', url: OPENFREEMAP },
+        },
+      } as never)
     })
 
     test('stay where they are for a tile that is not there, or a glyph', () => {
