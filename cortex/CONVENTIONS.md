@@ -236,8 +236,9 @@ behavioral claims (`trace.len() == 4`) that no signature check could.
 - **Install `pgvector` outside the scratch schemas in a test.** A store that
   creates the extension puts it in the first schema of its search path, so the
   suite's scratch schema would hold it, and dropping that schema would drop
-  every other schema's vector column. Engram's Postgres tests install it in the
-  database's default schema first.
+  every other schema's vector column. `in_scratch_schema` installs it in the
+  database's default schema before it makes a scratch schema, so every suite
+  that runs through it is covered, the command's and Trace's included.
 - **Take Engram's times from `fusion_cortex_engram::now`, which keeps
   microseconds.** Postgres keeps a `timestamptz` to the microsecond, and
   Linux's clock reads to the nanosecond, so `Utc::now()` made an episode that
