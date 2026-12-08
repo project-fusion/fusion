@@ -505,10 +505,11 @@
         "$TURBO_ROOT$/helix/styled/src/**/*.ts",
         "!$TURBO_ROOT$/helix/styled/src/**/*.css.ts",
         "!$TURBO_ROOT$/helix/styled/src/**/*.generated.ts",
-        // Flex and Grid's own stylesheets, which the sheet restates for the
-        // two before they upgrade (`MIRRORED` in the generator).
+        // Flex, Grid and Text's own stylesheets, which the sheet restates for
+        // them before they upgrade (`MIRRORED` in the generator).
         "$TURBO_ROOT$/helix/styled/src/flex/root/flex-root.css",
         "$TURBO_ROOT$/helix/styled/src/grid/root/grid-root.css",
+        "$TURBO_ROOT$/helix/styled/src/text/root/text-root.css",
         "$TURBO_ROOT$/fusion/scripts/build-elements-css.mjs"
       ],
       "outputs": ["$TURBO_ROOT$/helix/styles/src/elements.css"]
