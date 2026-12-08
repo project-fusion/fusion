@@ -459,8 +459,13 @@ export function SiteNav({
                     had. */}
                 <div className={styles.column}>
                   {[...new Set(column.map((destination) => destination.column))].map((heading) => (
+                    /* **A label, and not a heading.** The panel sits in the
+                       header, ahead of every page's `h1`, so an `h3` here put
+                       two small headings before the page's title on every page
+                       (round 19). A screen reader reads the label before the
+                       rows it names, which is the grouping the panel needs. */
                     <div data-megamenu-group key={heading ?? ''}>
-                      {heading && <h3 data-megamenu-heading>{heading}</h3>}
+                      {heading && <p data-megamenu-heading>{heading}</p>}
                       {column
                         .filter((destination) => destination.column === heading)
                         .map((destination) =>

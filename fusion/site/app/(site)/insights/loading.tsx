@@ -75,7 +75,7 @@ export default function Loading() {
                   </helix-flex>
 
                   <helix-flex direction="column" gap="xs">
-                    <helix-text as="h3" scale="title">
+                    <helix-text as="h2" scale="title">
                       <span data-skeleton="words">{insight.title}</span>
                     </helix-text>
                     <helix-text
