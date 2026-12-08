@@ -571,7 +571,15 @@ mod sqlite {
     impl Store for Sqlite {
         async fn append(&self, trace: Id, node: &Node) -> Result<()> {
             let detail = serde_json::to_string(&node.detail).map_err(storage)?;
-            let mut transaction = self.pool.begin().await.map_err(storage)?;
+            // Immediate, so the write lock is taken first and the busy
+            // timeout waits for it. A deferred transaction that another
+            // process's write gets ahead of is refused at once with
+            // "database is locked", as Hartley's runs side by side were.
+            let mut transaction = self
+                .pool
+                .begin_with("BEGIN IMMEDIATE")
+                .await
+                .map_err(storage)?;
             sqlx::query("INSERT INTO nodes (id, trace, created_at, detail) VALUES (?, ?, ?, ?)")
                 .bind(node.id.to_string())
                 .bind(trace.to_string())
@@ -800,7 +808,11 @@ mod sqlite {
         }
 
         async fn delete_cascade(&self, id: Id) -> Result<Vec<Id>> {
-            let mut transaction = self.pool.begin().await.map_err(storage)?;
+            let mut transaction = self
+                .pool
+                .begin_with("BEGIN IMMEDIATE")
+                .await
+                .map_err(storage)?;
             let rows = sqlx::query(
                 "WITH RECURSIVE doomed (id) AS (
                      SELECT ?
@@ -1253,6 +1265,57 @@ mod tests {
             drop((first, second));
             std::fs::remove_dir_all(&folder).unwrap();
         }
+    }
+
+    /// Hartley's runs side by side each open the one trace store and write
+    /// to it. With deferred transactions, eight writers lost 14 of 320
+    /// appends to "database is locked" (December 8, 2026).
+    #[cfg(feature = "sqlite")]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+    async fn stores_writing_one_file_at_once_each_write_every_node() {
+        let folder = std::env::temp_dir().join(format!("cortex-trace-{}", Id::new()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = std::sync::Arc::new(folder.join("trace.db"));
+        drop(Sqlite::open(path.as_path()).await.unwrap());
+        let started = std::sync::Arc::new(tokio::sync::Barrier::new(8));
+        let mut writers = Vec::new();
+        for writer in 0..8 {
+            let (path, started) = (path.clone(), started.clone());
+            writers.push(tokio::spawn(async move {
+                let store = Sqlite::open(path.as_path()).await.unwrap();
+                let trace = Id::new();
+                started.wait().await;
+                let mut last = None;
+                for step in 0..40 {
+                    let node = Node::new(
+                        crate::Detail::Source {
+                            content: format!("writer {writer}, step {step}"),
+                            uri: None,
+                        },
+                        last.into_iter().collect(),
+                    );
+                    store
+                        .append(trace, &node)
+                        .await
+                        .map_err(|error| format!("writer {writer}, step {step}: {error}"))?;
+                    last = Some(node.id);
+                }
+                store
+                    .title(trace, Some(&format!("writer {writer}")))
+                    .await
+                    .map_err(|error| format!("writer {writer} titled: {error}"))?;
+                Ok::<_, String>(store.load(trace).await.unwrap().nodes().count())
+            }));
+        }
+        let mut failed = Vec::new();
+        for writer in writers {
+            match writer.await.unwrap() {
+                Ok(written) => assert_eq!(written, 40),
+                Err(why) => failed.push(why),
+            }
+        }
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert!(failed.is_empty(), "{failed:?}");
     }
 
     #[cfg(feature = "sqlite")]
