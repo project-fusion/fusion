@@ -31,6 +31,8 @@ fusion-rules.workspace = true
 futures-util.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# Hartley's backlog, opened read-only by `cortex context`.
+sqlx = { workspace = true, features = ["sqlite"] }
 tokio.workspace = true
 uuid.workspace = true
 

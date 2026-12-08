@@ -100,11 +100,11 @@ export const pages: DocPage[] = [
   },
   {
     description:
-      'Record handovers, decisions, and findings about a piece of work, and read the current ones before the next session starts.',
+      "Read an item's latest handover and notes from Hartley's backlog, and the decisions that name it, before a session starts work.",
     order: 5,
     section: 'Guides',
-    slug: 'journal',
-    title: 'Handing work between sessions',
+    slug: 'context',
+    title: 'Starting a session from its context',
   },
 ]
 

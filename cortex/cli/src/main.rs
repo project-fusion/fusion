@@ -12,8 +12,10 @@
 //! pipe are `fusion-rules`'s, and `fusion cortex ...` routes here and returns
 //! this binary's code untouched.
 
+mod context;
+mod decisions;
 mod diff;
-mod journal;
+mod hartley;
 mod memory;
 mod models;
 mod render;
@@ -262,14 +264,43 @@ enum Verb {
         /// Defaults to the latest answer.
         target: Option<String>,
     },
-    /// Write and read what sessions record about a piece of work: handovers,
-    /// decisions, findings, and notes, each about one item.
+    /// Print what a session starts from: an item's latest handover and
+    /// notes from Hartley's backlog, and the decisions that name it.
     ///
-    /// Entries are kept in the same store as memory, in the scope `--scope`
-    /// names, and read in the scopes `--read` names. A model reads none of
-    /// them: the journal is what sessions hand to each other.
-    #[command(subcommand)]
-    Journal(journal::Verb),
+    /// Cortex reads these records and writes none of them: Hartley's backlog
+    /// is opened read-only. An item is `#557` for a queue row, `Q23` for a
+    /// question in the decision logs, or a Hartley item's id or the start of
+    /// it. With no item, every item with a handover is listed, newest first.
+    /// Only items in the scopes `--read` names are shown, and decision logs
+    /// are read in the organization scope.
+    Context {
+        /// The item.
+        item: Option<String>,
+
+        /// Hartley's backlog.
+        ///
+        /// Defaults to backlog.db in Hartley's data folder,
+        /// `$XDG_DATA_HOME/hartley` or `~/.local/share/hartley`.
+        #[arg(long, env = "CORTEX_HARTLEY", value_name = "FILE")]
+        hartley: Option<PathBuf>,
+
+        /// A Markdown decision log to read, once for each.
+        #[arg(
+            long = "decisions",
+            env = "CORTEX_DECISIONS",
+            value_delimiter = ',',
+            value_name = "FILE"
+        )]
+        decisions: Vec<PathBuf>,
+
+        /// Print every handover, and not only the latest.
+        #[arg(long)]
+        all: bool,
+
+        /// The most notes to print, and the most items with no item named.
+        #[arg(long, default_value_t = 5, value_name = "COUNT")]
+        most: usize,
+    },
 }
 
 /// What `cortex --version --json` prints: the version as one JSON object that
@@ -429,7 +460,24 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
         store: options.store,
     })?;
     let verb = match cli.verb {
-        Verb::Journal(verb) => return journal::run(verb, &settings, json, paint).await,
+        Verb::Context {
+            item,
+            hartley,
+            decisions,
+            all,
+            most,
+        } => {
+            let ask = context::Ask {
+                item,
+                hartley,
+                decisions,
+                all,
+                most,
+            };
+            let report = context::assemble(ask, &settings.read).await?;
+            emit(&report, json, |report| context::render(report, paint));
+            return Ok(Code::Ok);
+        }
         other => other,
     };
     let memory = Memory::open(&settings.store).await?;
@@ -506,7 +554,7 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
             emit(&report, json, |report| render::replayed(report, paint));
             Ok(Code::Ok)
         }
-        Verb::Journal(_) => unreachable!("the journal runs before memory opens"),
+        Verb::Context { .. } => unreachable!("context runs before memory opens"),
     }
 }
 
