@@ -346,8 +346,8 @@ export const TOKENS: Token[] = [
   ],
   /* **The edge of a read-only mark that carries a value**: a read-only
      Checkbox's box, a Radio's circle, a Switch's track, a Slider's thumb, and a
-     Rating's empty stars. A wash of the foreground, 3.1 to 3.4:1 on every
-     ground, where the field edge elsewhere stays at 1.23, by the owner's
+     Rating's empty stars. A wash of the foreground, 3.0 to 3.4:1 on every
+     ground it sits on, nested rungs included (3.02 on #353535 in dark), where the field edge elsewhere stays at 1.23, by the owner's
      decision of November 4, 2026. Checkbox, Radio, Slider, and Switch each
      wrote the same two strengths for themselves. */
   [
@@ -868,6 +868,13 @@ export const TOKENS: Token[] = [
      the dark thumb is `neutral-500`: 5.32 on the page, 4.21 on an elevated card,
      and 3.15 on that panel's own.
 
+     **A step off `neutral-500` in each mode, for the rungs nested two deep.**
+     A filled card inside a sunken region in light (#dfdfdf) measured 2.96, and
+     an elevated card inside an elevated one in dark (#3b3b3b) 2.84, in round
+     19. Two hundredths darker in light and three lighter in dark, the least
+     that holds 3:1 with room: at least 3.22 and 3.20 on every rung, 4.29 and
+     6.00 on the page, and still 1.66 and 1.74:1 from the hover thumb.
+
      The hover step is the thumb while the pointer is over its scroller, the
      muted foreground at 6.01 and 8.13 on the page. It was the subtle
      foreground, which the ramp has since moved to the resting thumb's own gray,
@@ -876,7 +883,7 @@ export const TOKENS: Token[] = [
      hook first, so one scroller can differ without moving these. */
   [
     'scrollbar-thumb-color',
-    'var(--_helix-neutral-500)',
+    'light-dark( oklch(from var(--_helix-neutral-500) calc(l - 0.02) c h), oklch(from var(--_helix-neutral-500) calc(l + 0.03) c h) )',
     'The thumb of a scrollbar Helix colors, at rest.',
   ],
   [
