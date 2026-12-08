@@ -1,243 +1,134 @@
 ---
 name: helix
-description: Writes and checks pages built with Helix, the web components in @fusion.dev/helix. Use when building or reviewing any user interface in a project that installs @fusion.dev/helix, and when code has helix- elements, Helix tokens, or the helix command line.
+description: Plans, writes, reviews, and verifies pages built with Helix, the web components in @fusion.dev/helix, and checks each page in a browser at desktop and phone widths in light and dark. Use when building, changing, restyling, or reviewing any user interface in a project that installs @fusion.dev/helix, and when code has helix- elements, Helix tokens, or the helix command line.
 ---
 
 # Helix
 
-This guide follows the latest release of Helix. A project that installed Helix has the copy for its own version at `node_modules/@fusion.dev/helix/skills/helix/SKILL.md`, and where the two differ, that copy is right.
+This skill follows the latest release of Helix. A project that installed Helix has the copy for its own version at `node_modules/@fusion.dev/helix/skills/helix/`, and where the two differ, that copy is right.
 
-## Using Helix with an agent
+Work in four phases, in order, and finish each before you start the next. Copy
+this checklist into your notes and tick each line as you finish it:
 
-This guide is what an agent reads before writing Helix code. It is also the
-`helix` skill: `skills/helix/SKILL.md` in `@fusion.dev/helix`, which matches the
-version installed, and the skill in Helix's plugin for coding agents. [Coding
-agents](https://fusion.dev/design/docs/coding-agents) says how to install the plugin or link the skill.
-
-### Use a Helix family wherever one exists
-
-Write a Helix element for everything Helix has a family for, and a native
-element only for page structure. Before you write a native element, ask whether
-a family stands in for it:
-
-- `helix api find <tag>`, or the MCP tool `helix_find`, answers a native tag
-  with its family: `button` finds Button, and `h1` finds Text.
-- Each family's file lists the native elements it replaces under `replaces`.
-
-These native elements have families:
-
-- controls: `button`, `input` of every visible type, `select`, and `textarea`
-- overlays and disclosure: `dialog` and `details`
-- text: `h1` to `h6` and `p`, which `helix-text` writes with `as="h1"` and the
-  rest
-- content: `img`, `picture`, `hr`, `ul`, `ol`, `table`, `code`, `pre`, `kbd`,
-  `blockquote`, `q`, `video`, `progress`, and `meter`
-
-Page structure stays native: `main`, `section`, `article`, `header`, `footer`,
-`nav`, `form`, `label`, `div`, `span`, and `a`. So does markup a CMS writes
-inside `data-prose`.
-
-`helix scan` and the MCP tool `helix_check` report each native element a page
-writes where an installed family stands in for it, as `native-element`.
-
-### Look up a family before writing its tags
-
-Each family's API is in the packages you installed, and on this site:
-
-- `helix api family <family>`, or the MCP tool `helix_family`, which read every
-  Helix package you installed
-- `node_modules/@fusion.dev/helix/api.json`, and the `api.json` of each other
-  Helix package you installed, which lists the elements it adds to a family,
-  such as `helix-sandbox-editor` in `@fusion.dev/helix-sandbox`
-- `https://fusion.dev/design/components/<family>.md` and `.json`
-
-Each lists the import lines, every tag, every property with its literal union,
-every event with its React prop, every slot, part, and custom property, and the
-examples with the imports each one needs.
-
-**If a tag is not in a family's file, it does not exist.** A property value
-outside a declared union is invalid. Find a family by name, alias, or purpose
-with `helix api find`, or the MCP tool `helix_find`.
-
-### Five mistakes that look like Helix bugs
-
-Each of these looks like a bug in Helix. They are listed from the most common to
-the least common.
-
-#### 1. Writing a tag without importing its family
-
-Each tag needs its family's entry imported. A family does not register another
-family's elements that you write inside it, so a Select needs Option imported
-beside it, and a Data Table needs Table:
-
-```js
-import '@fusion.dev/helix/select'
-import '@fusion.dev/helix/option'
+```
+- [ ] 1. Plan: a family for every region of the page, written down
+- [ ] 2. Implement: imports, markup, state, and styles
+- [ ] 3. Review: every line of the review list, with each finding fixed
+- [ ] 4. Verify: scripts/verify.mjs exits 0, and the four pictures meet the bar
 ```
 
-Without the second line, the options are unknown elements and the Select offers
-nothing. Each family's Import block and each example list the lines to import.
-Copy them with the markup.
+Run every `helix` command from the project's root with `npx helix`, which runs
+the version the project installed. Each answers from the installed packages, so
+it is right for this project. Where the Helix MCP server is connected, each
+lookup has an MCP tool, named beside it below.
 
-#### 2. Blocking a change without `preventDefault()`
+[references/guide.md](references/guide.md) explains each rule below and the
+mistakes that look like Helix bugs. Read it when a rule here does not settle
+your case.
 
-**Setting `value`, `open`, `checked`, or `active` sets the starting state and
-corrects the current state.** The element starts in that state and then applies
-its own changes, the same as `<input value="Ada">`. This works with no handler:
+## 1. Plan
 
-```html
-<helix-input
-  label="Name"
-  value="Ada"
-></helix-input>
-```
+1. List each region of the page and each control in it: a header, a form, a
+   table, a dialog, a button.
+2. Find the family for each: `npx helix api find <word>` (`helix_find`), with
+   a purpose, a name, or a native tag such as `button` or `h1`.
+   - A family exists: use it.
+   - None exists and the element is page structure (`main`, `section`,
+     `article`, `header`, `footer`, `nav`, `form`, `label`, `div`, `span`,
+     `a`): write the native element.
+   - None exists otherwise: write the native element, and say so in the plan.
+3. Read each family: `npx helix api family <family>` (`helix_family`).
+   - Under `instead`, if a line describes your case better, switch to that
+     family and read it.
+   - Copy its import lines and keep its `practice` rules.
+   - A tag, a property, or a value that is not in the family's file does not
+     exist.
+4. Write the plan before any code, as a table:
 
-The mistake happens when you block a change. React restores a native `<input>`
-whose state did not change. React does not do this for a custom element, so a
-handler that does not call `setState` leaves the element with the new value. To
-block a change, call `preventDefault()` on the matching `helix-before-*` event:
+   | Region | Family | Tags | Imports | Practice to keep |
+   |---|---|---|---|---|
 
-```tsx
-<helix-input
-  label="Name"
-  onhelix-before-change={(event) => {
-    event.preventDefault()
-    flushSync(() => setName(clean(event.detail.value)))
-  }}
-  value={name}
-/>
-```
+Leave the phase when every region has a family or is page structure, and every
+tag in the plan is in its family's file.
 
-Set the state inside `flushSync` from `react-dom`. Without it, React renders the
-update in a later task, and keys typed faster than that are lost.
+## 2. Implement
 
-A form reset returns the element to `default-value` and the matching attributes
-for the other states. See [State and control](https://fusion.dev/design/docs/state-and-control).
+1. **Styles first.** Import `@fusion.dev/helix-styles/helix.css` once, before
+   any element.
+2. **Imports.** Import the entry of every family whose tag you write, children
+   included: a Select needs `@fusion.dev/helix/select` and
+   `@fusion.dev/helix/option`. `npx helix api imports <tag> <tag>`
+   (`helix_imports`) prints the lines for a set of tags.
+3. **Markup.** Copy the shape of the closest example:
+   `npx helix api example <family> <slug>` (`helix_example`).
+4. **State.** Set `value`, `open`, `checked`, or `active` to set the starting
+   state. To refuse a change, call `event.preventDefault()` on the matching
+   `helix-before-*` event. In React, set the state inside `flushSync`.
+5. **Events in React.** Write the event name after `on`, exactly:
+   `onhelix-before-open`. `onHelixOpen` and `onOpen` never run.
+6. **Styles.** Change the look in this order, and stop at the first that does
+   it:
+   1. A token at `:root`. For rounding, set `--helix-seed-radii`.
+   2. The family's hook, such as `--card-padding`.
+   3. A part, such as `helix-select::part(trigger)`.
+7. **Size.** A control has no `size`. Set `data-density` (`sm`, `md`, `lg`) on
+   a region to change the height of every control in it.
+8. **Theme.** For a brand color, write the intent with
+   `npx helix theme init --brand <hex>`, then the CSS with
+   `npx helix theme build --out theme.css` (`helix_derive_theme`), and import
+   it after `helix.css`. `npx helix theme check` exits 1 when a pair misses its
+   contrast target. Never write color tokens by hand.
 
-#### 3. Using the exact event name
+## 3. Review
 
-In React, write `onhelix-before-open`. `onHelixOpen` and `onOpen` do not work.
-React removes `on` from the prop name and listens for exactly the rest, so the
-casing must match. Outside React, use
-`addEventListener('helix-before-open', …)`.
+Read every file you wrote against each line, fix what it finds, and then go
+to Verify. Each line names what to search for.
 
-**Lifecycle events do not bubble. Coordination events do.**
-`helix-before-open` and `helix-before-close` reach the element and stop there,
-so a menu closing inside a dialog does not close the dialog. `helix-before-select`,
-`helix-before-change`, and `helix-dismiss` cross shadow boundaries, so you can
-listen for them on a container. If a listener on a wrapper receives nothing, the
-event is a lifecycle event. Put the listener on the element.
-
-#### 4. Styling a disabled control with `:disabled`
-
-```css
-helix-input:disabled { … }   /* right: matches a disabled fieldset too */
-helix-input[disabled] { … }  /* wrong: a fieldset sets no attribute */
-```
-
-The browser disables a control inside `<fieldset disabled>` without adding an
-attribute to it. The `[disabled]` selector does not match it, so the control
-looks enabled while it does not accept input.
-
-#### 5. Loading every style layer before the elements
-
-```ts
-import '@fusion.dev/helix-styles/helix.css'
-import '@fusion.dev/helix/button'
-```
-
-`helix.css` combines four files in the order they must load:
-
-1. `primitives.css`
-2. `tokens.css`
-3. `base.css`
-4. `elements.css`
-
-Import them one by one only when you need to replace one of them.
-
-People most often leave out `elements.css`. Everything works without it until
-you render the page on the server. An element that has not upgraded has no
-styles of its own, so the markup appears unstyled and then jumps into place.
-
-Each missing layer has its own symptom:
-
-- An unstyled flash before hydration means `elements.css` is missing.
-- Unstyled headings mean `base.css` is missing.
-- No color anywhere means `primitives.css` or `tokens.css` is missing.
-
-To tell the last two apart, look at the stylesheet. Without `tokens.css`,
-nothing declares `--helix-color-*`. Without `primitives.css`, every token is
-declared and every color resolves to transparent.
-
-### Choosing a component family
-
-Look up the family in the manifest. Each family's `helix.aliases` lists its
-other names, and a request often uses one of them:
-
-- `Segment` and `NavItem` are `Toggle`.
-- `Key` is `Legend`.
-- `Hint` is `Tooltip`.
-
-Know two rules before you search:
-
-- **A group that reports a form value is a part.** A group that does not is its
-  own family. `Radio.Group` and `Toggle.Group` are parts. `Checkbox Group` and
-  `Button Group` are families whose members each submit their own value.
-- **A control has no `size`.** Its height comes from `data-density` on the
-  region, `sm` / `md` / `lg`, which crosses shadow boundaries through custom
-  properties. If two controls in a row need different heights, change the
-  layout.
-
-### Styling components from outside
-
-You can style a component in three ways. Try them in this order:
-
-1. **A token.** `--helix-seed-radii: 2px` at `:root` reaches every component,
-   because custom properties inherit. Most requests to restyle the button are
-   really requests for less rounding across the brand. Set the seed. The four
-   radii, including `--helix-radii-md`, are computed from it, so changing `md`
-   alone changes neither the buttons nor the cards.
-2. **A per-component hook.** For example, `--card-padding` on `helix-card`. Each
-   hook is named after its component, documented on the component's page, and
-   defaults to a semantic token.
-3. **A part.** For example, `helix-select::part(trigger)`. A part gives you the
-   most control, and it ties your styles to the component's internal structure.
-
-**Never read a primitive.** `--_helix-neutral-500` and the other primitives
-belong to `@fusion.dev/helix-styles`. The underscore marks them as internal.
-Read the semantic tokens that refer to them.
-
-### Markup Helix does not render
-
-HTML that a CMS or a Markdown library writes, inside an element with
-`data-prose`, takes Helix's typography from `@fusion.dev/helix-styles` and needs
-no Helix elements. Everywhere else, write the Helix element.
-
-### Check the code you wrote
-
-Run these after you write Helix code, and fix every finding at `error` and
-`warn` before you finish. Each prints JSON with `--json`.
-
-| Command | MCP tool | What it finds |
+| # | Search for | Right |
 |---|---|---|
-| `helix scan` | `helix_check` | Unknown tags, attributes, values, slots, parts, hooks, events, and tokens, a native element a Helix family replaces, a missing import, a button inside a button, `disabled="false"`, and the rest, each with its file and line |
-| `helix diagnostics --once <url>` | `helix_check_page` | The same on the running page, and what the library logged as it ran |
-| `helix theme audit` | `helix_audit_theme` | Every foreground and background pair in your theme that misses its contrast target |
+| 1 | each `helix-` tag | its family's entry is imported; `npx helix api imports` lists the lines |
+| 2 | `button`, `input`, `select`, `textarea`, `dialog`, `details`, `h1` to `h6`, `p`, `img`, `hr`, `ul`, `ol`, `table`, `progress` | a Helix family, unless the plan says none exists |
+| 3 | `--_helix-` | never read; read the semantic token instead |
+| 4 | `[disabled]` on a Helix control | `:disabled`, which also matches a disabled `fieldset` |
+| 5 | `on` props and `addEventListener` | the exact `helix-` event name, on the element that sends it |
+| 6 | a handler meant to block a change | `preventDefault()` on the `helix-before-*` event |
+| 7 | each attribute and value | in the family's file, inside its declared union |
+| 8 | `size=` on a control, `--helix-radii-md` | `data-density` on the region; `--helix-seed-radii` |
+| 9 | `style=` in markup | a class in the stylesheet |
 
-`helix scan --file <path>` reports one file's findings and still reads the whole
-project, so an import in another file counts. [Diagnostics](https://fusion.dev/design/docs/diagnostics)
-lists every kind of finding, and what the checks do not cover.
+## 4. Verify
 
-### What this guide does not cover
+1. Find how the project serves its pages: the `dev` script in `package.json`,
+   and the address it prints. Vite serves `http://localhost:5173` unless its
+   config says otherwise.
+2. Run the check from the project's root:
 
-**Anything in the manifest.** Property names, unions, part names, event names,
-and hooks change with the library, and they are in a file you can fetch. A list
-of them here would be a second copy that goes stale. Fetch the family.
+   ```sh
+   node <this skill's folder>/scripts/verify.mjs --url <address> --start "<dev command>"
+   ```
 
-**The theme a brand color produces.** Helix computes it, so call
-`helix_derive_theme`, or run `helix theme build`. Both take the same JSON that a
-`helix.theme.json` file holds.
+   It runs three checks and exits 1 when any fails:
+   - `helix scan`: any finding at `error` or `warn`, or a project with no file
+     read.
+   - `helix diagnostics --once`: any finding at `error` on the running page.
+   - `helix visual`: pictures at 1440 and 390 pixels wide, each in light and
+     dark, then the page checks on them: text cut off, boxes that overlap,
+     contrast under WCAG AA, and the accessibility tree.
 
-**Whether a component fits your case.** Read the examples to decide. Every
-family's `.md` file includes them as text, and
-`https://fusion.dev/design/sandbox?e=<family>.<slug>` opens one for editing.
+   It prints one JSON summary with every finding and the path of each
+   picture.
+3. Fix every finding and run it again. Repeat until it exits 0. Never report
+   the work done while it exits 1.
+4. Open each of the four pictures and hold it to the bar in
+   [references/visual.md](references/visual.md). Fix what misses it, and run
+   the check again.
+5. Report in this shape:
+
+   ```
+   Plan: <the table, or one line per region>
+   Changed: <each file>
+   Review: <each finding and its fix, or "no findings">
+   Verify: verify.mjs exited 0. Scan <n> files, page <n> findings, visual 4 pictures.
+   Pictures: <each path, and one line on what you checked in it>
+   Not verified: <what the checks could not cover, or "nothing">
+   ```

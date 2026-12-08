@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { lintOf, type ManifestSource } from '@fusion.dev/helix-diagnostics'
@@ -29,15 +37,22 @@ export interface HelixCemOptions {
   packageName?: string
 
   /**
-   * The documentation pages the package ships as an agent skill, relative to
-   * the package, written to `skills/helix/SKILL.md`.
+   * The agent skill the package ships, written to `skills/helix/`.
    *
-   * **In the package, so the guide is the installed version's.** An agent
+   * **In the package, so the skill is the installed version's.** An agent
    * reading it from `node_modules` reads what this release does, offline, and
    * nothing is written into the consumer's project unless they point a tool at
    * it. Absent, the package ships no skill.
    */
-  skill?: string[]
+  skill?: {
+    /** The skill's folder, relative to the package: `SKILL.md`, and any references and scripts. */
+    folder: string
+    /**
+     * Documentation pages written into the folder as references, each by the
+     * path it takes there: `{ 'references/guide.md': '../docs/content/guide.mdx' }`.
+     */
+    pages?: Record<string, string>
+  }
 
   /** Which design-system tier this package ships. */
   tier: NonNullable<HelixMetadata['tier']>
@@ -90,30 +105,38 @@ const EXAMPLES = 'examples.json'
 const DOCS = 'https://fusion.dev/design/docs'
 
 /**
- * The agent skill, from the documentation pages it names: their bodies under
- * one heading each, their links made absolute, and the package's version in
- * the frontmatter so an agent can tell which release it is reading.
+ * The agent skill, written to `skills/helix/`: the skill's folder copied as it
+ * stands, each documentation page it names written in as a reference, and the
+ * package's version stamped into `SKILL.md`, so an agent can tell which release
+ * it is reading.
+ *
+ * **A folder, so `SKILL.md` stays a procedure.** The pages explain; the
+ * procedure says what to run and in what order, and loads the pages only when
+ * a step needs them. A page written in loses its frontmatter, and its relative
+ * links point at the published site, where a reader outside the repository can
+ * follow them.
  */
-const skillOf = (pages: string[], cwd: string, version: string): string => {
-  const sections = pages.map((page) => {
+const writeSkill = (skill: NonNullable<HelixCemOptions['skill']>, cwd: string, version: string) => {
+  const into = join(cwd, 'skills', 'helix')
+  rmSync(into, { force: true, recursive: true })
+  cpSync(resolve(cwd, skill.folder), into, { recursive: true })
+  for (const [file, page] of Object.entries(skill.pages ?? {})) {
     const text = readFileSync(resolve(cwd, page), 'utf8')
-    const body = text.replace(/^---\n[\s\S]*?\n---\n/, '').trim()
-    return body.replace(/^(#{1,5}) /gm, '#$1 ').replace(/\]\(\.\/([a-z0-9-]+)\)/g, `](${DOCS}/$1)`)
-  })
-  return [
-    '---',
-    'name: helix',
-    'description: Writes and checks pages built with Helix, the web components in @fusion.dev/helix. Use when building or reviewing any user interface in a project that installs @fusion.dev/helix, and when code has helix- elements, Helix tokens, or the helix command line.',
-    'metadata:',
-    `  version: "${version}"`,
-    '---',
-    '',
-    '# Helix',
-    '',
-    `This guide is for @fusion.dev/helix ${version}, the version installed beside it.`,
-    '',
-    ...sections.flatMap((section) => [section, '']),
-  ].join('\n')
+    const body = text
+      .replace(/^---\n[\s\S]*?\n---\n/, '')
+      .trim()
+      .replace(/\]\(\.\/([a-z0-9-]+)\)/g, `](${DOCS}/$1)`)
+    mkdirSync(dirname(join(into, file)), { recursive: true })
+    writeFileSync(join(into, file), `${body}\n`)
+  }
+  const card = join(into, 'SKILL.md')
+  const stamped = readFileSync(card, 'utf8')
+    .replace(/^(---\n[\s\S]*?\n)---\n/, `$1metadata:\n  version: "${version}"\n---\n`)
+    .replace(
+      /^(# .+\n)/m,
+      `$1\nThis skill is for @fusion.dev/helix ${version}, the version installed beside it.\n`,
+    )
+  writeFileSync(card, stamped)
 }
 
 /**
@@ -386,8 +409,7 @@ export const analyze = (options: HelixCemOptions, cwd = process.cwd()): HelixMan
       const version =
         (JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8')) as { version?: string })
           .version ?? ''
-      mkdirSync(join(cwd, 'skills', 'helix'), { recursive: true })
-      writeFileSync(join(cwd, 'skills', 'helix', 'SKILL.md'), skillOf(options.skill, cwd, version))
+      writeSkill(options.skill, cwd, version)
     }
     writeFileSync(
       join(cwd, EXAMPLES),

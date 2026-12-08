@@ -17,7 +17,7 @@ const run = (arm) => ({
   prompt: 'Build a select.',
   reach: ['/work/node_modules'],
   scratch: '/scratch',
-  skill: '/work/node_modules/@fusion.dev/helix/skills/helix/SKILL.md',
+  skill: '/work/node_modules/@fusion.dev/helix/skills/helix',
 })
 
 describe('every harness', () => {
@@ -65,7 +65,7 @@ describe('Claude Code', () => {
 
   test('the mcp arm links the skill where the guide says and hands over the server', () => {
     const { args, files } = command(run('mcp'))
-    expect(files[0]).toEqual({ from: run('mcp').skill, to: '.claude/skills/helix/SKILL.md' })
+    expect(files[0]).toEqual({ from: run('mcp').skill, to: '.claude/skills/helix' })
     expect(JSON.parse(files[1].content)).toEqual({
       mcpServers: { helix: { args: ['mcp'], command: '/bin/helix' } },
     })
@@ -218,7 +218,7 @@ describe('Pi', () => {
     expect(args).toContain('--approve')
     expect(files.map((file) => file.to)).toEqual([
       'node_modules',
-      '.agents/skills/helix/SKILL.md',
+      '.agents/skills/helix',
       '.pi/mcp.json',
     ])
     expect(JSON.parse(files[2].content).mcpServers.helix.exposure).toBe('direct')
