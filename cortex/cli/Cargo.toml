@@ -29,6 +29,9 @@ fusion-cortex-trace = { workspace = true, features = ["postgres", "sqlite"] }
 # tables are one table.
 fusion-rules.workspace = true
 futures-util.workspace = true
+# Finds a forged `untrusted` tag in a record, in any spelling Hartley's own
+# marking catches.
+regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # Hartley's backlog, opened read-only by `cortex context`.
