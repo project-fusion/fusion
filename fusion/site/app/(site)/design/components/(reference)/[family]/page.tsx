@@ -591,7 +591,10 @@ export async function generateMetadata({
        Next reading the convention at all, silently. */
     image: false,
     path: `/design/components/${family.slug}`,
-    title: family.label,
+    /* "Aura component", so the family's tab and search result differ from the
+       tool of the same name: Aura, Graph, and Sandbox are each a family and a
+       page of their own. */
+    title: `${family.label} component`,
   })
 }
 

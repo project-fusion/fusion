@@ -30,7 +30,10 @@ export async function generateMetadata({
     ? pageMetadata({
         description: page.description,
         path: `/design/docs/${page.slug}`,
-        title: page.title,
+        /* Named as docs, so a guide's tab and search result differ from the
+           tool it explains: the Maps, Sandbox, and Theme builder guides each
+           share a name with a page. */
+        title: `${page.title} · Helix docs`,
       })
     : {}
 }

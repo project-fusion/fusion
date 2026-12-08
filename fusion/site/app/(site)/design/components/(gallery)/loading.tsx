@@ -90,7 +90,7 @@ export default function Loading() {
                 <helix-card separation="outlined">
                   <div className={loading.cardArt} data-skeleton slot="media" />
                   <helix-flex align-items="center" gap="sm" justify-content="between" slot="header">
-                    <helix-text as="h3" scale="title">
+                    <helix-text as="h2" scale="title">
                       <span data-skeleton="words">{family.label}</span>
                     </helix-text>
                     {family.status === 'experimental' && (
