@@ -70,6 +70,7 @@
     "trust": "bun fusion/scripts/trust.mjs",
     "typecheck": "turbo run typecheck",
     "verify": "biome ci . && turbo run token-layer -- --check && bun run typecheck && bun run analyze && bun run check:cli && turbo run docs-check && turbo run samples -- --check && bun run check:gen:eval && turbo run content -- --check && turbo run catalog && turbo run routes-check && turbo run register -- --check && bun run check:gen:metrics && bun run check:css:seeds && turbo run wasm-check && bun run check:prose && bun run check:withheld && turbo run themed-page-check && bun run check:gen:element-events && bun run fusion x spec check && bun run check:spec:floors && bun run test && bun run rs:check && bun run rs:test",
+    "visual:review": "turbo run frame && bun helix/cli/npm/bin.mjs visual update --config visual.review.config.ts && bun helix/cli/npm/bin.mjs visual test --config visual.review.config.ts",
     "visual:update": "turbo run frame && bun helix/cli/npm/bin.mjs visual update",
     "visual:update-site": "turbo run build --filter=@fusion.dev/site && bun helix/cli/npm/bin.mjs visual update --config fusion/site/visual.config.ts",
     "watch": "turbo watch frame catalog --filter=@fusion.dev/site"

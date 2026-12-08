@@ -101,6 +101,9 @@ fusion/site/public/maplibre/
 **/.helix/visual/
 **/.helix/parity/
 **/.helix/dsd/
+# The pictures `visual.review.config.ts` takes to look at while building a
+# family, which are never baselines.
+**/.examples/*.review-*.png
 
 # A second checkout of this repo, so tracking it would track everything twice.
 .claude/worktrees/
