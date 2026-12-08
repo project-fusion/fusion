@@ -344,7 +344,7 @@ slot[name="scroll-end-icon"]::slotted(*) {
   --_tab-selected-surface: transparent;
   --_tab-selected-shadow: none;
   /* **The pointer takes Navigation's 5% wash**, as a link in Navigation does. */
-  --_tab-hover-surface: color-mix(in oklab, var(--helix-color-foreground) 5%, transparent);
+  --_tab-hover-surface: var(--helix-color-hover-subtle);
 }
 
 /* Vertical: the tabs in a column at the inline start, the panels beside them. */

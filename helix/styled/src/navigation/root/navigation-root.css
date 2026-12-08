@@ -140,10 +140,7 @@
 
 [part="more"]:hover,
 [part="more"][aria-expanded="true"] {
-  background-color: var(
-    --navigation-item-hover-background-color,
-    color-mix(in oklab, var(--helix-color-foreground) 5%, transparent)
-  );
+  background-color: var(--navigation-item-hover-background-color, var(--helix-color-hover-subtle));
   color: var(--navigation-item-hover-color, var(--helix-color-foreground));
 }
 
@@ -221,10 +218,7 @@
    pointer arrives and faded in; it slides only once `data-gliding` says it
    has arrived, so it never slides in from where it was last. */
 [part="highlight"] {
-  background-color: var(
-    --navigation-item-hover-background-color,
-    color-mix(in oklab, var(--helix-color-foreground) 5%, transparent)
-  );
+  background-color: var(--navigation-item-hover-background-color, var(--helix-color-hover-subtle));
   block-size: var(--indicator-block-size, 0);
   border-radius: var(--navigation-item-radius, var(--helix-radii-sm));
   /* Shown here: the headless tier keeps it hidden, out of the row's layout. */

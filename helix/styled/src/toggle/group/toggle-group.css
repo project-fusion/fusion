@@ -223,10 +223,7 @@
    faded in; it slides only once `data-gliding` says it has arrived, so it never
    slides in from where it was last. Behind the thumb, which comes after it. */
 [part="highlight"] {
-  background-color: var(
-    --toggle-group-hover-background-color,
-    color-mix(in oklab, var(--helix-color-foreground) 5%, transparent)
-  );
+  background-color: var(--toggle-group-hover-background-color, var(--helix-color-hover-subtle));
   block-size: var(--indicator-block-size, 0);
   border-radius: var(--_toggle-radius);
   display: block;
