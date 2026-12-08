@@ -18,6 +18,7 @@ import { INSIGHTS } from '@/content/insights'
 import { DELIVERY, ENGAGEMENT, HERO, MECHANISMS, PROBLEM } from '@/content/landing/helix-landing'
 import { SERVICES } from '@/content/services/services'
 import { pageMetadata } from '@/utils/metadata/metadata'
+import { EMAIL, SITE, SOCIALS } from '@/utils/site/site'
 import { serverTheme } from '@/utils/theme-engine/theme-engine.server'
 import styles from './page.module.css'
 
@@ -28,12 +29,46 @@ export const metadata = pageMetadata({
 })
 
 /**
+ * Who publishes the site, for a search engine's knowledge panel and the name
+ * beside a result. The same facts the footer prints, as schema.org data, on the
+ * home page only, which is where a search engine looks for them.
+ */
+const ORGANIZATION = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@id': `${SITE}/#organization`,
+      '@type': 'Organization',
+      alternateName: 'Fusion',
+      description: HERO.description,
+      email: EMAIL,
+      logo: `${SITE}/apple-icon`,
+      name: 'Fusion Development Group',
+      sameAs: SOCIALS.map((one) => one.href).filter(Boolean),
+      url: SITE,
+    },
+    {
+      '@id': `${SITE}/#website`,
+      '@type': 'WebSite',
+      name: 'Fusion',
+      publisher: { '@id': `${SITE}/#organization` },
+      url: SITE,
+    },
+  ],
+}
+
+/**
  * Draft C: the design system is the product, and the engagements are how it
  * arrives.
  */
 export default async function Home() {
   return (
     <ThemeScope>
+      <script
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON this file built from constants
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION).replace(/</g, '\\u003c') }}
+        type="application/ld+json"
+      />
       <div className={`${styles.reel} ${styles.fabClearance} ${styles.noRules}`}>
         {/* **One strand down the whole page, behind everything.** It comes
             in at the top right corner and crosses in one diagonal to the first

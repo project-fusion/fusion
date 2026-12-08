@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { HERO } from '@/content/landing/helix-landing'
 import { absolute, SITE } from '@/utils/site/site'
 
 /**
@@ -37,6 +38,20 @@ export interface PageMeta {
 /** The card every page falls back to. */
 export const SITE_CARD = '/opengraph-image'
 
+/** The site card's headline and the line under it: the landing page's hero. */
+export const SITE_CARD_TITLE = `${HERO.title} ${HERO.accent}`
+export const SITE_CARD_LINE = HERO.lede
+
+/** What the site card shows, for a reader who cannot see it. */
+export const SITE_CARD_ALT = `Fusion: ${SITE_CARD_TITLE}`
+
+/**
+ * The site card as an `images` entry, with its size and its alternative text,
+ * which a link preview reads before it fetches the picture.
+ */
+const siteCard = (url: string) =>
+  url === SITE_CARD ? { alt: SITE_CARD_ALT, height: 630, url, width: 1200 } : { url }
+
 /** A page's metadata, from the two facts only that page knows. */
 export const pageMetadata = ({
   description,
@@ -50,7 +65,7 @@ export const pageMetadata = ({
      mechanism: an `images` key that is present, whatever it holds, is Next's
      signal that this page has already decided, and the `opengraph-image` file
      beside the route is never consulted. */
-  const images = image === false ? {} : { images: [{ url: image }] }
+  const images = image === false ? {} : { images: [siteCard(image)] }
   return {
     alternates: { canonical: url },
     description,

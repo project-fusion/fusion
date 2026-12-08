@@ -26,3 +26,21 @@ export const MAILTO = `mailto:${EMAIL}`
 
 /** An absolute URL for a path this site serves. */
 export const absolute = (path: string): string => `${SITE}${path === '/' ? '' : path}`
+
+/**
+ * Where to find us: the footer's links under the mark, and the home page's
+ * structured data.
+ *
+ * **An empty `href` renders nothing**, so an account named before it exists can
+ * sit here. Never guess the slug: a guessed `linkedin.com/company/...` is a link
+ * to whoever does own it.
+ */
+export const SOCIALS = [
+  { href: 'https://github.com/project-fusion', icon: 'github-logo', label: 'Fusion on GitHub' },
+  {
+    href: 'https://www.linkedin.com/company/fusiondotdev',
+    icon: 'linkedin-logo',
+    label: 'Fusion on LinkedIn',
+  },
+  { href: 'https://x.com/fusiondotdev', icon: 'x-logo', label: 'Fusion on X' },
+] as const
