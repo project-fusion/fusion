@@ -77,7 +77,9 @@ for text on each surface.
   0.68, and no lighter than 0.87 or the seed, whichever is lighter. A seed at
   0.87 or lighter is drawn exactly: on a `#ffe600` seed, primary text is
   `#ffe600` and measures 16.57:1 on the black page. A darker seed is drawn
-  lighter than the one you set.
+  lighter than the one you set. A vivid seed outside sRGB is drawn as the
+  nearest color the screen can show, which can sit under the rule: a `#f97316`
+  seed draws at L 0.783 where the rule gives 0.835, and `#7c3aed` at 0.659.
 - **A filled control in dark mode.** A seed at L 0.68 or darker fills at a
   luminance between 0.115 and 0.135, with its hue and chroma kept, and takes a
   white label. Lightness alone is a different luminance in each hue, so a green
