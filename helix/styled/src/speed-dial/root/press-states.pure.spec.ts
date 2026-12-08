@@ -41,4 +41,29 @@ describe('a press that draws', () => {
     )
     expect(sheet).toContain(`${segment}:active { background-color: var(--helix-color-press); }`)
   })
+
+  test("Chat's retry and Selection Bar's Clear take the press wash when held", () => {
+    expect(read('chat/message/chat-message.css')).toContain(
+      '[part="retry"]:active { background-color: var(--helix-color-press); }',
+    )
+    expect(read('selection-bar/root/selection-bar-root.css')).toContain(
+      '[part="clear"]:active { background-color: var(--helix-color-press); }',
+    )
+  })
+
+  test('an unchosen Quick Filters preset takes the press wash when held', () => {
+    expect(read('quick-filters/root/quick-filters-root.css')).toContain(
+      '[part~="preset"]:not([part~="preset-pressed"]):active { background-color: var(--helix-color-press); }',
+    )
+  })
+
+  test("Column Manager's pin and grip answer the pointer and the press themselves", () => {
+    const sheet = read('column-manager/root/column-manager-root.css')
+    expect(sheet).toContain(
+      '[part="grip"]:hover, [part~="pin"]:hover { color: var(--helix-color-foreground); }',
+    )
+    expect(sheet).toContain(
+      '[part="grip"]:active, [part~="pin"]:active { background-color: var(--helix-color-press); }',
+    )
+  })
 })

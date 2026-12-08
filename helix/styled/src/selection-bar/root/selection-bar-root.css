@@ -70,6 +70,12 @@
   background-color: var(--helix-color-hover);
 }
 
+/* Held, the press wash a step past it: a held Clear drew its hover, in
+   round 19. */
+[part="clear"]:active {
+  background-color: var(--helix-color-press);
+}
+
 [part="clear"]:focus-visible {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
   outline-offset: var(--helix-size-focus-offset);
