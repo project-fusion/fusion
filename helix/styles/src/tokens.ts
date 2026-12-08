@@ -178,6 +178,16 @@ export const TOKENS: Token[] = [
     'color-hover',
     'light-dark( color-mix(in oklab, var(--helix-color-foreground) 8%, transparent), color-mix(in oklab, var(--helix-color-foreground) 12%, transparent) )',
   ],
+  /* **The quieter wash a link or a tab takes under the pointer**: Navigation,
+     Tabs, Toggle Group and Outline, decided at 5% in both modes on November 17,
+     2026. A row is something chosen from a list and takes `color-hover`; a link
+     in a bar stays quieter than the item it would select. Written inline in
+     each family before December 8, 2026, so a theme could not reach it. */
+  [
+    'color-hover-subtle',
+    'color-mix(in oklab, var(--helix-color-foreground) 5%, transparent)',
+    'The quieter wash a link, a tab, or a toggle takes under the pointer.',
+  ],
   /* The bubble of your own message: a brand's wash, or at no brand twice the
      other speaker's. The other bubble is 8% of the foreground, and the ink at
      14% came out a gray beside it, so only the side a turn kept to said who

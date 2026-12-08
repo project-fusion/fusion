@@ -1190,10 +1190,7 @@ helix-toggle[disabled]::part(item) {
 }
 
 :where([data-navigation-item], helix-navigation a):hover {
-  background-color: var(
-    --navigation-item-hover-background-color,
-    color-mix(in oklab, var(--helix-color-foreground) 5%, transparent)
-  );
+  background-color: var(--navigation-item-hover-background-color, var(--helix-color-hover-subtle));
   color: var(--navigation-item-hover-color, var(--helix-color-foreground));
 }
 
@@ -1249,10 +1246,7 @@ helix-toggle[disabled]::part(item) {
 }
 
 :where(helix-outline) :where(li) > :where(a):hover {
-  background-color: var(
-    --outline-link-hover-background-color,
-    color-mix(in oklab, var(--helix-color-foreground) 5%, transparent)
-  );
+  background-color: var(--outline-link-hover-background-color, var(--helix-color-hover-subtle));
   color: var(--outline-link-hover-color, var(--helix-color-foreground));
 }
 
