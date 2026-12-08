@@ -657,6 +657,25 @@ pub fn expand(property: &str, value: &Value) -> Property {
                 _ => "grid-template-columns",
             })
         }
+        "text-align" => one("text-align"),
+        "flex-grow" => one("flex-grow"),
+        "flex-shrink" => one("flex-shrink"),
+        "flex-basis" => one("flex-basis"),
+        "column-gap" => one("column-gap"),
+        "row-gap" => one("row-gap"),
+        "overflow-x" => one("overflow-x"),
+        "overflow-y" => one("overflow-y"),
+        "border-block-start" | "border-top" => side_border("top", value),
+        "border-block-end" | "border-bottom" => side_border("bottom", value),
+        "border-inline-start" | "border-left" => side_border("left", value),
+        "border-inline-end" | "border-right" => side_border("right", value),
+        "z-index" => Dropped("GPUI stacks children in order, and a layer by its deferred priority"),
+        "user-select" | "-webkit-user-select" | "touch-action" | "scrollbar-width"
+        | "scrollbar-gutter" | "-webkit-tap-highlight-color" => {
+            Dropped("it has no meaning in a GPUI layout, or GPUI already does it")
+        }
+        "transition-property" | "transition-duration" | "transition-timing-function"
+        | "transition-delay" => Dropped("a transition written in longhands is not eased"),
         "background" => match value {
             Value::Text(none) if none == "none" => Longhands(vec![(
                 "background-color",
@@ -776,6 +795,33 @@ impl Property {
             ),
             other => other,
         }
+    }
+}
+
+/// One side's `border`: its width and its color, or `none` or `0`.
+fn side_border(side: &'static str, value: &Value) -> Property {
+    let (width, color): (&'static str, &'static str) = match side {
+        "top" => ("border-top-width", "border-top-color"),
+        "bottom" => ("border-bottom-width", "border-bottom-color"),
+        "left" => ("border-left-width", "border-left-color"),
+        _ => ("border-right-width", "border-right-color"),
+    };
+    match value {
+        Value::Number(number) if *number == 0.0 => {
+            Property::Longhands(vec![(width, Value::Number(0.0))])
+        }
+        Value::Text(none) if none == "none" || none == "0" => {
+            Property::Longhands(vec![(width, Value::Number(0.0))])
+        }
+        Value::Space(parts) => match parts.as_slice() {
+            [one, Value::Text(style), paint] if style != "none" => Property::Longhands(vec![
+                (width, one.clone()),
+                (color, paint.clone()),
+            ]),
+            [_, Value::Text(_), _] => Property::Longhands(vec![(width, Value::Number(0.0))]),
+            _ => Property::Unknown,
+        },
+        _ => Property::Unknown,
     }
 }
 
@@ -902,6 +948,30 @@ pub fn setter(longhand: &str) -> Option<(Ty, String)> {
             ("normal", ".whitespace_normal()"),
         ]),
         "text-overflow" => word(&[("ellipsis", ".text_ellipsis()")]),
+        "text-align" => word(&[
+            ("left", ".text_left()"),
+            ("start", ".text_left()"),
+            ("center", ".text_center()"),
+            ("right", ".text_right()"),
+            ("end", ".text_right()"),
+        ]),
+        "overflow-x" => word(&[
+            ("hidden", ".overflow_x_hidden()"),
+            ("clip", ".overflow_x_hidden()"),
+            ("auto", ".overflow_x_scroll()"),
+            ("scroll", ".overflow_x_scroll()"),
+        ]),
+        "overflow-y" => word(&[
+            ("hidden", ".overflow_y_hidden()"),
+            ("clip", ".overflow_y_hidden()"),
+            ("auto", ".overflow_y_scroll()"),
+            ("scroll", ".overflow_y_scroll()"),
+        ]),
+        "flex-grow" => call(Ty::Num, "crate::runtime::grow(el, v)"),
+        "flex-shrink" => call(Ty::Num, "crate::runtime::shrink(el, v)"),
+        "flex-basis" => call(Ty::Len, "el.flex_basis(v.len())"),
+        "column-gap" => call(Ty::Len, "el.gap_x(v.def())"),
+        "row-gap" => call(Ty::Len, "el.gap_y(v.def())"),
         "grid-template-columns" => word(&[("minmax(0, 1fr)", "")]),
         "background-color" => call(Ty::Color, "el.bg(v)"),
         "color" => call(Ty::Color, "el.text_color(v)"),

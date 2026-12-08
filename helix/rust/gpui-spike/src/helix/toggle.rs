@@ -5,10 +5,9 @@
 //! - the `toggle` machine: it is drawn at rest, and nothing runs it
 //! - the state `pressed` has no Rust form in the spike and never holds
 //! - `--icon-size` sets another element's hook, which waits on the scope element
-//! - `host`: `z-index` has no GPUI form in the spike
+//! - `host`: `z-index`: GPUI stacks children in order, and a layer by its deferred priority
 //! - `item`: `all`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - `item`: `box-sizing`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `label`: `flex-shrink` has no GPUI form in the spike
 #![allow(unused, clippy::all)]
 
 use std::rc::Rc;
@@ -196,6 +195,7 @@ impl RenderOnce for Toggle {
         let n4_current = n1_current;
         let n4_min_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n4_overflow: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("hidden"); v };
+        let n4_flex_shrink: Option<f32> = { let mut v: Option<f32> = None; v = Some(1.0_f32); v };
         let n5_em = n4_em;
         let n5_current = n4_current;
         let n6_em = n5_em;
@@ -255,6 +255,7 @@ impl RenderOnce for Toggle {
                     .child(
                         div()
                             .id("label-4")
+                            .when_some(n4_flex_shrink.clone(), |el, v| crate::runtime::shrink(el, v))
                             .when_some(n4_min_width.clone(), |el, v| el.min_w(v.len()))
                             .when_some(n4_overflow.clone(), |el, v| match v { "hidden" => el.overflow_hidden(), "clip" => el.overflow_hidden(), _ => el })
                             .children(std::mem::take(&mut children))

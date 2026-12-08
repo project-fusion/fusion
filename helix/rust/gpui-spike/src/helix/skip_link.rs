@@ -3,7 +3,7 @@
 //!
 //! Left out:
 //! - `words`: core's `skipLinkWords` has no Rust copy in the spike
-//! - `host`: `z-index` has no GPUI form in the spike
+//! - `host`: `z-index`: GPUI stacks children in order, and a layer by its deferred priority
 //! - `host`: `border` has no GPUI form in the spike
 //! - `host`: `clip-path` has no GPUI form in the spike
 //! - `link`: `text-decoration`: it has no meaning in a GPUI layout, or GPUI already does it

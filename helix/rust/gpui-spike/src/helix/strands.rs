@@ -10,8 +10,8 @@
 //! - `canvas`: `column-rule-color` has no GPUI form in the spike
 //! - `canvas`: `outline-color` has no GPUI form in the spike
 //! - `canvas`: `text-decoration-color` has no GPUI form in the spike
-//! - `canvas`: `transition-duration` has no GPUI form in the spike
-//! - `canvas`: `transition-property` has no GPUI form in the spike
+//! - `canvas`: `transition-duration`: a transition written in longhands is not eased
+//! - `canvas`: `transition-property`: a transition written in longhands is not eased
 //! - `content`: `pointer-events`: it has no meaning in a GPUI layout, or GPUI already does it
 #![allow(unused, clippy::all)]
 

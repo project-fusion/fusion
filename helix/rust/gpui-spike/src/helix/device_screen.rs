@@ -22,13 +22,12 @@
 //! - `device`: `container-type` has no GPUI form in the spike
 //! - `device`: `grid-area` has no GPUI form in the spike
 //! - `controls`: `grid-area` has no GPUI form in the spike
-//! - `controls`: `overflow-y` has no GPUI form in the spike
-//! - `controls`: `scrollbar-width` has no GPUI form in the spike
+//! - `controls`: `scrollbar-width`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - `bezel`: `box-sizing`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - a value on `bezel` is left out: the private value `device-screen-block` holds a Len, read here as a Num
 //! - a value on `bezel` is left out: the private value `device-screen-inline` holds a Len, read here as a Num
 //! - `screen`: `container-type` has no GPUI form in the spike
-//! - `screen`: `user-select` has no GPUI form in the spike
+//! - `screen`: `user-select`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - `picture`: `rotate`: GPUI transforms no `div`, so a translate, a scale, or a rotate waits
 //! - `picture`: `translate`: GPUI transforms no `div`, so a translate, a scale, or a rotate waits
 //! - a rule on `picture` is left out: it reads the state `sideways`
@@ -42,9 +41,7 @@
 //! - a value on `touch` is left out: a measured length read as a Len is a later phase's
 //! - `loading`: `justify-items` has no GPUI form in the spike
 //! - `loading`: `pointer-events`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `loading`: `text-align` has no GPUI form in the spike
 //! - `empty`: `justify-items` has no GPUI form in the spike
-//! - `empty`: `text-align` has no GPUI form in the spike
 //! - a value on `empty` is left out: the private value `device-screen-block` holds a Len, read here as a Num
 //! - a value on `empty` is left out: the private value `device-screen-inline` holds a Len, read here as a Num
 //! - `footer`: `grid-area` has no GPUI form in the spike
@@ -668,6 +665,7 @@ impl RenderOnce for DeviceScreen {
         let n6_padding_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_none)); if (controls_placement == Some(DeviceScreenControlsPlacement::End) || controls_placement == Some(DeviceScreenControlsPlacement::Start)) { v = Some(rt.px(theme.space_lg)); } v };
         let n6_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; if (controls_placement == Some(DeviceScreenControlsPlacement::End) || controls_placement == Some(DeviceScreenControlsPlacement::Start)) { v = Some("column"); } v };
         let n6_max_height: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; if (controls_placement == Some(DeviceScreenControlsPlacement::End) || controls_placement == Some(DeviceScreenControlsPlacement::Start)) { v = Some(crate::runtime::L::Frac(1.0_f32)); } v };
+        let n6_overflow_y: Option<&'static str> = { let mut v: Option<&'static str> = None; if (controls_placement == Some(DeviceScreenControlsPlacement::End) || controls_placement == Some(DeviceScreenControlsPlacement::Start)) { v = Some("auto"); } v };
         let n7_em = n6_em;
         let n7_current = n6_current;
         let n8_em = n7_em;
@@ -821,6 +819,7 @@ impl RenderOnce for DeviceScreen {
         let n47_padding_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_md)); v };
         let n47_padding_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_md)); v };
         let n47_position: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("absolute"); v };
+        let n47_text_align: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("center"); v };
         let n47_background_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; if state_loading { v = Some(crate::runtime::mix((theme.color_surface_media), 0.72, (gpui::transparent_black()))); } v };
         let n48_em = n47_em;
         let n48_current = n47_current;
@@ -847,6 +846,7 @@ impl RenderOnce for DeviceScreen {
         let n50_padding_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_md)); v };
         let n50_padding_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_md)); v };
         let n50_position: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("absolute"); v };
+        let n50_text_align: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("center"); v };
         let n51_em = n50_em;
         let n51_current = n50_current;
         let n52_em = n51_em;
@@ -927,6 +927,7 @@ impl RenderOnce for DeviceScreen {
                                     .when_some(n6_gap.clone(), |el, v| el.gap(v.def()))
                                     .when_some(n6_justify_content.clone(), |el, v| match v { "center" => el.justify_center(), "start" => el.justify_start(), "flex-start" => el.justify_start(), "end" => el.justify_end(), "flex-end" => el.justify_end(), "space-between" => el.justify_between(), "space-around" => el.justify_around(), "space-evenly" => el.justify_evenly(), _ => el })
                                     .when_some(n6_max_height.clone(), |el, v| el.max_h(v.len()))
+                                    .when_some(n6_overflow_y.clone(), |el, v| match v { "hidden" => el.overflow_y_hidden(), "clip" => el.overflow_y_hidden(), "auto" => el.overflow_y_scroll(), "scroll" => el.overflow_y_scroll(), _ => el })
                                     .when_some(n6_padding_bottom.clone(), |el, v| el.pb(v.def()))
                                     .when_some(n6_padding_left.clone(), |el, v| el.pl(v.def()))
                                     .when_some(n6_padding_right.clone(), |el, v| el.pr(v.def()))
@@ -1074,6 +1075,7 @@ impl RenderOnce for DeviceScreen {
                                                     .when_some(n47_padding_right.clone(), |el, v| el.pr(v.def()))
                                                     .when_some(n47_padding_top.clone(), |el, v| el.pt(v.def()))
                                                     .when_some(n47_right.clone(), |el, v| el.right(v.len()))
+                                                    .when_some(n47_text_align.clone(), |el, v| match v { "left" => el.text_left(), "start" => el.text_left(), "center" => el.text_center(), "right" => el.text_right(), "end" => el.text_right(), _ => el })
                                                     .when_some(n47_top.clone(), |el, v| el.top(v.len()))
                                                     .when_some(n47_position.clone(), |el, v| match v { "relative" => el.relative(), "absolute" => el.absolute(), "static" => el.relative().top(gpui::Length::Auto).right(gpui::Length::Auto).bottom(gpui::Length::Auto).left(gpui::Length::Auto), _ => el })
                                                     .when_some(loading_region.take(), |el, child| el.child(child))
@@ -1099,6 +1101,7 @@ impl RenderOnce for DeviceScreen {
                                             .when_some(n50_radius_top_left.clone(), |el, v| el.rounded_tl(v.abs()))
                                             .when_some(n50_radius_top_right.clone(), |el, v| el.rounded_tr(v.abs()))
                                             .when_some(n50_right.clone(), |el, v| el.right(v.len()))
+                                            .when_some(n50_text_align.clone(), |el, v| match v { "left" => el.text_left(), "start" => el.text_left(), "center" => el.text_center(), "right" => el.text_right(), "end" => el.text_right(), _ => el })
                                             .when_some(n50_top.clone(), |el, v| el.top(v.len()))
                                             .when_some(n50_position.clone(), |el, v| match v { "relative" => el.relative(), "absolute" => el.absolute(), "static" => el.relative().top(gpui::Length::Auto).right(gpui::Length::Auto).bottom(gpui::Length::Auto).left(gpui::Length::Auto), _ => el })
                                             .when_some(empty.take(), |el, child| el.child(child))

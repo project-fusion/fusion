@@ -8,10 +8,8 @@
 //! - a rule on `host` is left out: it reads `gap`, which is no prop the spike draws
 //! - a rule on `host` is left out: it reads `row-gap`, which is no prop the spike draws
 //! - a rule on `host` is left out: it reads `column-gap`, which is no prop the spike draws
-//! - `host`: `column-gap` has no GPUI form in the spike
 //! - `host`: `grid-template-areas` has no GPUI form in the spike
 //! - `host`: `grid-template-rows` has no GPUI form in the spike
-//! - `host`: `row-gap` has no GPUI form in the spike
 //! - `host`: `justify-items` has no GPUI form in the spike
 //! - a rule on `host` is left out: it asks `columns` for a value the spike does not compare
 #![allow(unused, clippy::all)]
@@ -122,8 +120,10 @@ impl RenderOnce for Grid {
         let own_grid_column_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = own_grid_gap.clone(); v };
         let host_em = crate::runtime::L::Px(rt.rem);
         let host_current = theme.color_foreground;
+        let host_column_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = own_grid_column_gap.clone(); v };
         let host_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("grid"); v };
         let host_grid_template_columns: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some(hook_columns.clone().unwrap_or_else(|| "minmax(0, 1fr)")); v };
+        let host_row_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = own_grid_row_gap.clone(); v };
         let host_align_items: Option<&'static str> = { let mut v: Option<&'static str> = None; if align_items == Some(GridAlignItems::Start) { v = Some("start"); } if align_items == Some(GridAlignItems::Center) { v = Some("center"); } if align_items == Some(GridAlignItems::End) { v = Some("end"); } v };
         let n1_em = host_em;
         let n1_current = host_current;
@@ -134,7 +134,9 @@ impl RenderOnce for Grid {
             .id(id.clone())
             .when_some(host_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
             .when_some(host_align_items.clone(), |el, v| match v { "center" => el.items_center(), "start" => el.items_start(), "flex-start" => el.items_start(), "end" => el.items_end(), "flex-end" => el.items_end(), "baseline" => el.items_baseline(), "stretch" => el.items_stretch(), _ => el })
+            .when_some(host_column_gap.clone(), |el, v| el.gap_x(v.def()))
             .when_some(host_grid_template_columns.clone(), |el, v| match v { "minmax(0, 1fr)" => el, _ => el })
+            .when_some(host_row_gap.clone(), |el, v| el.gap_y(v.def()))
             .children(std::mem::take(&mut children))
     }
 }

@@ -11,16 +11,13 @@
 //! - `reading`: core's `timelineItemReading` has no Rust copy in the spike
 //! - `whole`: core's `timelineItemWhole` has no Rust copy in the spike
 //! - `--icon-size` sets another element's hook, which waits on the scope element
-//! - `head`: `column-gap` has no GPUI form in the spike
 //! - a rule on `head` is left out: its condition HostPlace { place: Even } is a later phase's
-//! - `time`: `text-align` has no GPUI form in the spike
-//! - `body`: `column-gap` has no GPUI form in the spike
-//! - `body`: `flex-grow` has no GPUI form in the spike
+//! - a rule on `time` is left out: its condition HostPlace { place: Even } is a later phase's
 //! - a rule on `body` is left out: its condition HostPlace { place: Even } is a later phase's
 //! - `marker`: `aspect-ratio` has no GPUI form in the spike
-//! - `content`: `text-align` has no GPUI form in the spike
 //! - `timeline`'s hook `gap`, set from outside, reads its default
 //! - a rule on `content` is left out: its condition HostPlace { place: Last } is a later phase's
+//! - a rule on `content` is left out: its condition HostPlace { place: Even } is a later phase's
 #![allow(unused, clippy::all)]
 
 use std::rc::Rc;
@@ -52,6 +49,7 @@ pub enum TimelineItemTone {
 /// The values a caller sets over the element's defaults, the web's `--timeline-*` custom properties.
 #[derive(Clone, Debug, Default)]
 pub struct TimelineItemHooks {
+    pub column_gap: Option<crate::runtime::L>,
     pub marker_color: Option<gpui::Hsla>,
     pub marker_radius: Option<crate::runtime::L>,
     pub marker_size: Option<crate::runtime::L>,
@@ -152,6 +150,7 @@ impl RenderOnce for TimelineItem {
         let state_settled = true;
         let rt = crate::runtime::Rt::new(window, cx, theme.dark);
         let own_timeline_tone: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; if tone == Some(TimelineItemTone::Danger) { v = Some(theme.color_danger); } if tone == Some(TimelineItemTone::Info) { v = Some(theme.color_info); } if tone == Some(TimelineItemTone::Neutral) { v = Some(theme.color_foreground_muted); } if tone == Some(TimelineItemTone::Primary) { v = Some(theme.color_primary); } if tone == Some(TimelineItemTone::Success) { v = Some(theme.color_success); } if tone == Some(TimelineItemTone::Warning) { v = Some(theme.color_warning); } v };
+        let mut hook_column_gap: Option<crate::runtime::L> = hooks.column_gap.clone();
         let mut hook_marker_color: Option<gpui::Hsla> = hooks.marker_color.clone();
         let mut hook_marker_radius: Option<crate::runtime::L> = hooks.marker_radius.clone();
         let mut hook_marker_size: Option<crate::runtime::L> = hooks.marker_size.clone();
@@ -162,6 +161,7 @@ impl RenderOnce for TimelineItem {
         let host_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("column"); v };
         let n1_em = host_em;
         let n1_current = host_current;
+        let n1_column_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_column_gap.clone().unwrap_or_else(|| rt.px(theme.space_md))); v };
         let n1_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("flex"); v };
         let n1_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("row"); v };
         let n2_em = n1_em;
@@ -181,6 +181,7 @@ impl RenderOnce for TimelineItem {
         let n4_font_family: Option<gpui::SharedString> = { let mut v: Option<gpui::SharedString> = None; v = Some(theme.font_sans.clone()); v };
         let n4_font_weight: Option<f32> = { let mut v: Option<f32> = None; v = Some(theme.weight_medium); v };
         let n4_padding_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_2xs)); v };
+        let n4_text_align: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Option::<&'static str>::None; v };
         let n4_flex: Option<(f32, f32, crate::runtime::L)> = { let mut v: Option<(f32, f32, crate::runtime::L)> = None; v = Some((1.0_f32, 1.0_f32, crate::runtime::L::Px(0.0))); v };
         let n4_min_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n5_em = n4_em;
@@ -191,8 +192,10 @@ impl RenderOnce for TimelineItem {
         let n7_current = n5_current;
         let n8_em = host_em;
         let n8_current = host_current;
+        let n8_column_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_column_gap.clone().unwrap_or_else(|| rt.px(theme.space_md))); v };
         let n8_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("flex"); v };
         let n8_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("row"); v };
+        let n8_flex_grow: Option<f32> = { let mut v: Option<f32> = None; v = Some(1.0_f32); v };
         let n9_em = n8_em;
         let n9_current = n8_current;
         let n9_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("none"); v };
@@ -208,6 +211,7 @@ impl RenderOnce for TimelineItem {
         let n11_font_family: Option<gpui::SharedString> = { let mut v: Option<gpui::SharedString> = None; v = Some(theme.font_sans.clone()); v };
         let n11_font_weight: Option<f32> = { let mut v: Option<f32> = None; v = Some(theme.weight_medium); v };
         let n11_padding_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_2xs)); v };
+        let n11_text_align: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Option::<&'static str>::None; v };
         let n11_flex: Option<(f32, f32, crate::runtime::L)> = { let mut v: Option<(f32, f32, crate::runtime::L)> = None; v = Some((1.0_f32, 1.0_f32, crate::runtime::L::Px(0.0))); v };
         let n11_min_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n12_em = n11_em;
@@ -256,6 +260,7 @@ impl RenderOnce for TimelineItem {
         let n22_font_family: Option<gpui::SharedString> = { let mut v: Option<gpui::SharedString> = None; v = Some(theme.font_sans.clone()); v };
         let n22_font_weight: Option<f32> = { let mut v: Option<f32> = None; v = Some(theme.weight_medium); v };
         let n22_padding_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_2xs)); v };
+        let n22_text_align: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Option::<&'static str>::None; v };
         let n22_flex: Option<(f32, f32, crate::runtime::L)> = { let mut v: Option<(f32, f32, crate::runtime::L)> = None; v = Some((1.0_f32, 1.0_f32, crate::runtime::L::Px(0.0))); v };
         let n22_min_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n23_em = n22_em;
@@ -272,6 +277,7 @@ impl RenderOnce for TimelineItem {
         let n26_min_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n26_padding_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_lg)); v };
         let n26_padding_right: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_none)); v };
+        let n26_text_align: Option<&'static str> = { let mut v: Option<&'static str> = None; v };
         let n27_em = n26_em;
         let n27_current = n26_current;
         let n28_em = n27_em;
@@ -287,6 +293,7 @@ impl RenderOnce for TimelineItem {
                 div()
                     .id("head-1")
                     .when_some(n1_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
+                    .when_some(n1_column_gap.clone(), |el, v| el.gap_x(v.def()))
                     .when_some(n1_flex_direction.clone(), |el, v| match v { "row" => el.flex_row(), "column" => el.flex_col(), "row-reverse" => el.flex_row_reverse(), "column-reverse" => el.flex_col_reverse(), _ => el })
                     .child(
                         div()
@@ -312,6 +319,7 @@ impl RenderOnce for TimelineItem {
                             .when_some(n4_font_weight.clone(), |el, v| el.font_weight(gpui::FontWeight(v)))
                             .when_some(n4_min_width.clone(), |el, v| el.min_w(v.len()))
                             .when_some(n4_padding_bottom.clone(), |el, v| el.pb(v.def()))
+                            .when_some(n4_text_align.clone(), |el, v| match v { "left" => el.text_left(), "start" => el.text_left(), "center" => el.text_center(), "right" => el.text_right(), "end" => el.text_right(), _ => el })
                             .when_some(time.take(), |el, child| el.child(child))
                     )
             )
@@ -319,7 +327,9 @@ impl RenderOnce for TimelineItem {
                 div()
                     .id("body-8")
                     .when_some(n8_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
+                    .when_some(n8_column_gap.clone(), |el, v| el.gap_x(v.def()))
                     .when_some(n8_flex_direction.clone(), |el, v| match v { "row" => el.flex_row(), "column" => el.flex_col(), "row-reverse" => el.flex_row_reverse(), "column-reverse" => el.flex_col_reverse(), _ => el })
+                    .when_some(n8_flex_grow.clone(), |el, v| crate::runtime::grow(el, v))
                     .child(
                         div()
                             .id("lead-9")
@@ -340,6 +350,7 @@ impl RenderOnce for TimelineItem {
                                             .when_some(n11_font_weight.clone(), |el, v| el.font_weight(gpui::FontWeight(v)))
                                             .when_some(n11_min_width.clone(), |el, v| el.min_w(v.len()))
                                             .when_some(n11_padding_bottom.clone(), |el, v| el.pb(v.def()))
+                                            .when_some(n11_text_align.clone(), |el, v| match v { "left" => el.text_left(), "start" => el.text_left(), "center" => el.text_center(), "right" => el.text_right(), "end" => el.text_right(), _ => el })
                                             .when_some(time.take(), |el, child| el.child(child))
                                     )
                             )
@@ -386,6 +397,7 @@ impl RenderOnce for TimelineItem {
                                             .when_some(n22_font_weight.clone(), |el, v| el.font_weight(gpui::FontWeight(v)))
                                             .when_some(n22_min_width.clone(), |el, v| el.min_w(v.len()))
                                             .when_some(n22_padding_bottom.clone(), |el, v| el.pb(v.def()))
+                                            .when_some(n22_text_align.clone(), |el, v| match v { "left" => el.text_left(), "start" => el.text_left(), "center" => el.text_center(), "right" => el.text_right(), "end" => el.text_right(), _ => el })
                                             .when_some(time.take(), |el, child| el.child(child))
                                     )
                             )
@@ -398,6 +410,7 @@ impl RenderOnce for TimelineItem {
                                     .when_some(n26_min_width.clone(), |el, v| el.min_w(v.len()))
                                     .when_some(n26_padding_bottom.clone(), |el, v| el.pb(v.def()))
                                     .when_some(n26_padding_right.clone(), |el, v| el.pr(v.def()))
+                                    .when_some(n26_text_align.clone(), |el, v| match v { "left" => el.text_left(), "start" => el.text_left(), "center" => el.text_center(), "right" => el.text_right(), "end" => el.text_right(), _ => el })
                                     .children(std::mem::take(&mut children))
                             )
                     )

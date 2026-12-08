@@ -2,8 +2,6 @@
 //! Do not edit: change the source and run it again.
 //!
 //! Left out:
-//! - `item`: `flex-grow` has no GPUI form in the spike
-//! - `host`: `text-align` has no GPUI form in the spike
 //! - a value on `host` is left out: `text-sm` is a Len token, read here as a Num
 #![allow(unused, clippy::all)]
 
@@ -123,6 +121,7 @@ impl RenderOnce for LightboxItem {
         let n1_justify_content: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("center"); v };
         let n1_min_height: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n1_min_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
+        let n1_flex_grow: Option<f32> = { let mut v: Option<f32> = None; v = Some(1.0_f32); v };
         let n2_em = n1_em;
         let n2_current = n1_current;
         let n3_em = n2_em;
@@ -136,6 +135,7 @@ impl RenderOnce for LightboxItem {
         let n5_em = n5_font_size.unwrap_or(n4_em);
         let n5_current = n5_color.unwrap_or(n4_current);
         let n5_line_height: Option<f32> = { let mut v: Option<f32> = None; v };
+        let n5_text_align: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("center"); v };
         let mut description = description;
         let mut children = children;
         div()
@@ -147,6 +147,7 @@ impl RenderOnce for LightboxItem {
                     .when_some(n1_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
                     .when_some(n1_align_items.clone(), |el, v| match v { "center" => el.items_center(), "start" => el.items_start(), "flex-start" => el.items_start(), "end" => el.items_end(), "flex-end" => el.items_end(), "baseline" => el.items_baseline(), "stretch" => el.items_stretch(), _ => el })
                     .when_some(n1_flex_direction.clone(), |el, v| match v { "row" => el.flex_row(), "column" => el.flex_col(), "row-reverse" => el.flex_row_reverse(), "column-reverse" => el.flex_col_reverse(), _ => el })
+                    .when_some(n1_flex_grow.clone(), |el, v| crate::runtime::grow(el, v))
                     .when_some(n1_gap.clone(), |el, v| el.gap(v.def()))
                     .when_some(n1_height.clone(), |el, v| el.h(v.len()))
                     .when_some(n1_justify_content.clone(), |el, v| match v { "center" => el.justify_center(), "start" => el.justify_start(), "flex-start" => el.justify_start(), "end" => el.justify_end(), "flex-end" => el.justify_end(), "space-between" => el.justify_between(), "space-around" => el.justify_around(), "space-evenly" => el.justify_evenly(), _ => el })
@@ -161,7 +162,8 @@ impl RenderOnce for LightboxItem {
                     .when_some(description.take(), |el, child| el.child(crate::runtime::slotted(child, |el| el
                                 .when_some(n5_color.clone(), |el, v| el.text_color(v))
                                 .when_some(n5_font_size.clone(), |el, v| el.text_size(v.pixels()))
-                                .when_some(n5_line_height.clone(), |el, v| el.line_height(gpui::relative(v))))))
+                                .when_some(n5_line_height.clone(), |el, v| el.line_height(gpui::relative(v)))
+                                .when_some(n5_text_align.clone(), |el, v| match v { "left" => el.text_left(), "start" => el.text_left(), "center" => el.text_center(), "right" => el.text_right(), "end" => el.text_right(), _ => el }))))
             )
     }
 }

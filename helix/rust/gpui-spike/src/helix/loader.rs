@@ -7,7 +7,6 @@
 //! - `spoken-role`: core's `loaderRole` has no Rust copy in the spike
 //! - the state `waiting` has no Rust form in the spike and never holds
 //! - `--icon-size` sets another element's hook, which waits on the scope element
-//! - `host`: `flex-shrink` has no GPUI form in the spike
 //! - `host`: `place-items` has no GPUI form in the spike
 //! - `host`: `vertical-align`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - `content`: `grid-area` has no GPUI form in the spike
@@ -161,6 +160,7 @@ impl RenderOnce for Loader {
         let host_em = crate::runtime::L::Px(rt.rem);
         let host_current = host_color.unwrap_or(theme.color_foreground);
         let host_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("inline-grid"); v };
+        let host_flex_shrink: Option<f32> = { let mut v: Option<f32> = None; v = Some(0.0_f32); v };
         let host_justify_content: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("center"); v };
         let host_min_height: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = hook_size.clone().or_else(|| own_loader_size.clone()); v };
         let host_min_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = hook_size.clone().or_else(|| own_loader_size.clone()); v };
@@ -206,6 +206,7 @@ impl RenderOnce for Loader {
             .id(id.clone())
             .when_some(host_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
             .when_some(host_color.clone(), |el, v| el.text_color(v))
+            .when_some(host_flex_shrink.clone(), |el, v| crate::runtime::shrink(el, v))
             .when_some(host_justify_content.clone(), |el, v| match v { "center" => el.justify_center(), "start" => el.justify_start(), "flex-start" => el.justify_start(), "end" => el.justify_end(), "flex-end" => el.justify_end(), "space-between" => el.justify_between(), "space-around" => el.justify_around(), "space-evenly" => el.justify_evenly(), _ => el })
             .when_some(host_min_height.clone(), |el, v| el.min_h(v.len()))
             .when_some(host_min_width.clone(), |el, v| el.min_w(v.len()))

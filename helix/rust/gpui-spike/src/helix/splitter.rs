@@ -7,20 +7,16 @@
 //! - the state `dragging` has no Rust form in the spike and never holds
 //! - `--helix-layer-sticky` sets another element's hook, which waits on the scope element
 //! - `start`: `pointer-events`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `start`: `overflow-x` has no GPUI form in the spike
-//! - `start`: `overflow-y` has no GPUI form in the spike
 //! - a value on `start` is left out: a measured length read as a Len is a later phase's
 //! - `separator`: `box-sizing`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - `separator`: `place-content` has no GPUI form in the spike
 //! - `separator`: `place-items` has no GPUI form in the spike
 //! - `separator`: `cursor`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `separator`: `touch-action` has no GPUI form in the spike
-//! - `separator`: `user-select` has no GPUI form in the spike
-//! - `separator`: `z-index` has no GPUI form in the spike
+//! - `separator`: `touch-action`: it has no meaning in a GPUI layout, or GPUI already does it
+//! - `separator`: `user-select`: it has no meaning in a GPUI layout, or GPUI already does it
+//! - `separator`: `z-index`: GPUI stacks children in order, and a layer by its deferred priority
 //! - `host`: `pointer-events`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - `end`: `pointer-events`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `end`: `overflow-x` has no GPUI form in the spike
-//! - `end`: `overflow-y` has no GPUI form in the spike
 #![allow(unused, clippy::all)]
 
 use std::rc::Rc;
@@ -367,6 +363,8 @@ impl RenderOnce for Splitter {
         let n1_min_height: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n1_min_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n1_overflow: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("auto"); v };
+        let n1_overflow_x: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("hidden"); v };
+        let n1_overflow_y: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("auto"); v };
         let n2_em = n1_em;
         let n2_current = n1_current;
         let n3_em = n2_em;
@@ -396,6 +394,8 @@ impl RenderOnce for Splitter {
         let n7_min_height: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n7_min_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n7_overflow: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("auto"); v };
+        let n7_overflow_x: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("hidden"); v };
+        let n7_overflow_y: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("auto"); v };
         let n8_em = n7_em;
         let n8_current = n7_current;
         let n9_em = n8_em;
@@ -419,6 +419,8 @@ impl RenderOnce for Splitter {
                     .when_some(n1_min_height.clone(), |el, v| el.min_h(v.len()))
                     .when_some(n1_min_width.clone(), |el, v| el.min_w(v.len()))
                     .when_some(n1_overflow.clone(), |el, v| match v { "hidden" => el.overflow_hidden(), "clip" => el.overflow_hidden(), _ => el })
+                    .when_some(n1_overflow_x.clone(), |el, v| match v { "hidden" => el.overflow_x_hidden(), "clip" => el.overflow_x_hidden(), "auto" => el.overflow_x_scroll(), "scroll" => el.overflow_x_scroll(), _ => el })
+                    .when_some(n1_overflow_y.clone(), |el, v| match v { "hidden" => el.overflow_y_hidden(), "clip" => el.overflow_y_hidden(), "auto" => el.overflow_y_scroll(), "scroll" => el.overflow_y_scroll(), _ => el })
                     .when_some(start.take(), |el, child| el.child(child))
             )
             .child(
@@ -447,6 +449,8 @@ impl RenderOnce for Splitter {
                     .when_some(n7_min_height.clone(), |el, v| el.min_h(v.len()))
                     .when_some(n7_min_width.clone(), |el, v| el.min_w(v.len()))
                     .when_some(n7_overflow.clone(), |el, v| match v { "hidden" => el.overflow_hidden(), "clip" => el.overflow_hidden(), _ => el })
+                    .when_some(n7_overflow_x.clone(), |el, v| match v { "hidden" => el.overflow_x_hidden(), "clip" => el.overflow_x_hidden(), "auto" => el.overflow_x_scroll(), "scroll" => el.overflow_x_scroll(), _ => el })
+                    .when_some(n7_overflow_y.clone(), |el, v| match v { "hidden" => el.overflow_y_hidden(), "clip" => el.overflow_y_hidden(), "auto" => el.overflow_y_scroll(), "scroll" => el.overflow_y_scroll(), _ => el })
                     .when_some(end.take(), |el, child| el.child(child))
             )
             .child(

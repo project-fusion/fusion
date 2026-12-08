@@ -2,9 +2,8 @@
 //! Do not edit: change the source and run it again.
 //!
 //! Left out:
-//! - `host`: `z-index` has no GPUI form in the spike
+//! - `host`: `z-index`: GPUI stacks children in order, and a layer by its deferred priority
 //! - `link`: `cursor`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `link`: `flex-grow` has no GPUI form in the spike
 //! - `link`: `text-decoration`: it has no meaning in a GPUI layout, or GPUI already does it
 #![allow(unused, clippy::all)]
 
@@ -150,6 +149,7 @@ impl RenderOnce for NavigationItem {
         let n1_radius_bottom_right: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_radius.clone().unwrap_or_else(|| rt.px(theme.radii_sm))); v };
         let n1_radius_bottom_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_radius.clone().unwrap_or_else(|| rt.px(theme.radii_sm))); v };
         let n1_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("flex"); v };
+        let n1_flex_grow: Option<f32> = { let mut v: Option<f32> = None; v = Some(1.0_f32); v };
         let n1_font_family: Option<gpui::SharedString> = { let mut v: Option<gpui::SharedString> = None; v = Some(theme.font_sans.clone()); v };
         let n1_font_weight: Option<f32> = { let mut v: Option<f32> = None; v = Some(hook_font_weight.clone().unwrap_or_else(|| theme.weight_medium)); if current == Some(NavigationItemCurrent::Page) { v = Some(hook_current_font_weight.clone().unwrap_or_else(|| theme.weight_semibold)); } v };
         let n1_justify_content: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("center"); v };
@@ -179,6 +179,7 @@ impl RenderOnce for NavigationItem {
                     .when_some(n1_align_items.clone(), |el, v| match v { "center" => el.items_center(), "start" => el.items_start(), "flex-start" => el.items_start(), "end" => el.items_end(), "flex-end" => el.items_end(), "baseline" => el.items_baseline(), "stretch" => el.items_stretch(), _ => el })
                     .when_some(n1_background_color.clone(), |el, v| el.bg(v))
                     .when_some(n1_color.clone(), |el, v| el.text_color(v))
+                    .when_some(n1_flex_grow.clone(), |el, v| crate::runtime::grow(el, v))
                     .when_some(n1_font_family.clone(), |el, v| el.font_family(v))
                     .when_some(n1_font_size.clone(), |el, v| el.text_size(v.pixels()))
                     .when_some(n1_font_weight.clone(), |el, v| el.font_weight(gpui::FontWeight(v)))

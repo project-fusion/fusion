@@ -8,7 +8,6 @@
 //! - the state `drop-before` has no Rust form in the spike and never holds
 //! - a rule on `host` is left out: it reads the state `dragging`
 //! - `item`: `box-sizing`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `item`: `text-align` has no GPUI form in the spike
 //! - `item`: `cursor`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - `media`: `aspect-ratio` has no GPUI form in the spike
 //! - `host`: `object-fit`: it has no meaning in a GPUI layout, or GPUI already does it
@@ -191,6 +190,7 @@ impl RenderOnce for VideoPlaylistItem {
         let n2_padding_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_item_padding_block.clone().unwrap_or_else(|| rt.px(theme.space_2xs))); v };
         let n2_padding_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_item_padding_inline_start.clone().unwrap_or_else(|| rt.px(theme.space_sm))); v };
         let n2_position: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("relative"); v };
+        let n2_text_align: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("start"); v };
         let n2_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("row"); v };
         let n2_opacity: Option<f32> = { let mut v: Option<f32> = None; if disabled { v = Some(theme.opacity_disabled); } v };
         let n2_background_color = n2_background_color.map(|c| crate::runtime::eased_color(window, cx, &id, "item-2-background-color", c, theme.duration_feedback, theme.easing_feedback));
@@ -266,6 +266,7 @@ impl RenderOnce for VideoPlaylistItem {
                             .when_some(n2_radius_bottom_right.clone(), |el, v| el.rounded_br(v.abs()))
                             .when_some(n2_radius_top_left.clone(), |el, v| el.rounded_tl(v.abs()))
                             .when_some(n2_radius_top_right.clone(), |el, v| el.rounded_tr(v.abs()))
+                            .when_some(n2_text_align.clone(), |el, v| match v { "left" => el.text_left(), "start" => el.text_left(), "center" => el.text_center(), "right" => el.text_right(), "end" => el.text_right(), _ => el })
                             .when_some(n2_width.clone(), |el, v| el.w(v.len()))
                             .when_some(n2_position.clone(), |el, v| match v { "relative" => el.relative(), "absolute" => el.absolute(), "static" => el.relative().top(gpui::Length::Auto).right(gpui::Length::Auto).bottom(gpui::Length::Auto).left(gpui::Length::Auto), _ => el })
                             .map(|el| crate::runtime::track(el, n2_ix_state.clone()))

@@ -23,24 +23,18 @@
 //! - `--helix-space-control` sets another element's hook, which waits on the scope element
 //! - `--helix-text-control` sets another element's hook, which waits on the scope element
 //! - `--button-foreground-color` sets another element's hook, which waits on the scope element
-//! - `host`: `column-gap` has no GPUI form in the spike
 //! - `host`: `counter-increment` has no GPUI form in the spike
-//! - `host`: `row-gap` has no GPUI form in the spike
 //! - `marker`: `grid-column` has no GPUI form in the spike
 //! - `marker`: `grid-row` has no GPUI form in the spike
 //! - `marker`: `box-sizing`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `marker`: `z-index` has no GPUI form in the spike
+//! - `marker`: `z-index`: GPUI stacks children in order, and a layer by its deferred priority
 //! - `body`: `grid-column` has no GPUI form in the spike
 //! - `body`: `grid-row` has no GPUI form in the spike
-//! - `body`: `z-index` has no GPUI form in the spike
-//! - `body`: `flex-basis` has no GPUI form in the spike
-//! - `body`: `flex-grow` has no GPUI form in the spike
-//! - `body`: `flex-shrink` has no GPUI form in the spike
+//! - `body`: `z-index`: GPUI stacks children in order, and a layer by its deferred priority
 //! - `label`: `letter-spacing`: GPUI's text style has no letter spacing
 //! - `content`: `grid-column` has no GPUI form in the spike
 //! - `content`: `grid-row` has no GPUI form in the spike
 //! - `content`: `grid-template-rows` has no GPUI form in the spike
-//! - `content`: `flex-basis` has no GPUI form in the spike
 //! - a value on `content` is left out: arithmetic on other than two operands
 //! - `content`: the transition of `grid-template-rows` is not eased: the driver eases colors
 //! - `content`: the transition of `visibility` is not eased: the driver eases colors
@@ -205,11 +199,13 @@ impl RenderOnce for Step {
         let host_current = theme.color_foreground;
         let host_align_content: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("start"); v };
         let host_align_items: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("start"); v };
+        let host_column_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_2xs)); v };
         let host_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("grid"); v = Some("flex"); v };
         let host_flex: Option<(f32, f32, crate::runtime::L)> = { let mut v: Option<(f32, f32, crate::runtime::L)> = None; v = Some(((0.0_f32), (0.0_f32), (crate::runtime::L::Auto))); v };
         let host_grid_template_columns: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("minmax(0, 1fr)"); v };
         let host_min_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let host_position: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("relative"); v };
+        let host_row_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_2xs)); v };
         let host_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("column"); v };
         let host_flex_wrap: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("wrap"); v };
         let n1_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(theme.color_foreground_subtle); if complete { v = Some(hook_complete_color.clone().unwrap_or_else(|| theme.color_success)); } if current { v = Some(hook_current_color.clone().unwrap_or_else(|| theme.color_primary)); } if complete && current { v = Some(hook_complete_color.clone().unwrap_or_else(|| theme.color_success)); } v };
@@ -255,6 +251,9 @@ impl RenderOnce for Step {
         let n7_min_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n7_position: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("relative"); v };
         let n7_align_self: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("stretch"); v };
+        let n7_flex_basis: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Auto); v };
+        let n7_flex_grow: Option<f32> = { let mut v: Option<f32> = None; v = Some(0.0_f32); v };
+        let n7_flex_shrink: Option<f32> = { let mut v: Option<f32> = None; v = Some(1.0_f32); v };
         let n8_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(theme.color_foreground_muted); if complete { v = Some(theme.color_foreground); } if current { v = Some(theme.color_foreground); } v };
         let n8_font_size: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.text_sm)); v };
         let n8_em = n8_font_size.unwrap_or(n7_em);
@@ -321,6 +320,7 @@ impl RenderOnce for Step {
         let n16_padding_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = own_step_inset.clone(); v };
         let n16_padding_right: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = own_step_inset.clone(); v };
         let n16_visibility: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("hidden"); if current { v = Some("visible"); } v };
+        let n16_flex_basis: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Frac(1.0_f32)); v };
         let n17_em = n16_em;
         let n17_current = n16_current;
         let n18_em = n17_em;
@@ -334,11 +334,13 @@ impl RenderOnce for Step {
             .when_some(host_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
             .when_some(host_align_content.clone(), |el, v| match v { "start" => el.content_start(), "center" => el.content_center(), "end" => el.content_end(), "space-between" => el.content_between(), "stretch" => el.content_stretch(), _ => el })
             .when_some(host_align_items.clone(), |el, v| match v { "center" => el.items_center(), "start" => el.items_start(), "flex-start" => el.items_start(), "end" => el.items_end(), "flex-end" => el.items_end(), "baseline" => el.items_baseline(), "stretch" => el.items_stretch(), _ => el })
+            .when_some(host_column_gap.clone(), |el, v| el.gap_x(v.def()))
             .when_some(host_flex.clone(), |el, v| crate::runtime::flex(el, v))
             .when_some(host_flex_direction.clone(), |el, v| match v { "row" => el.flex_row(), "column" => el.flex_col(), "row-reverse" => el.flex_row_reverse(), "column-reverse" => el.flex_col_reverse(), _ => el })
             .when_some(host_flex_wrap.clone(), |el, v| match v { "wrap" => el.flex_wrap(), "nowrap" => el.flex_nowrap(), _ => el })
             .when_some(host_grid_template_columns.clone(), |el, v| match v { "minmax(0, 1fr)" => el, _ => el })
             .when_some(host_min_width.clone(), |el, v| el.min_w(v.len()))
+            .when_some(host_row_gap.clone(), |el, v| el.gap_y(v.def()))
             .when_some(host_position.clone(), |el, v| match v { "relative" => el.relative(), "absolute" => el.absolute(), "static" => el.relative().top(gpui::Length::Auto).right(gpui::Length::Auto).bottom(gpui::Length::Auto).left(gpui::Length::Auto), _ => el })
             .child(
                 div()
@@ -364,7 +366,10 @@ impl RenderOnce for Step {
                     .when_some(n7_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
                     .when_some(n7_align_items.clone(), |el, v| match v { "center" => el.items_center(), "start" => el.items_start(), "flex-start" => el.items_start(), "end" => el.items_end(), "flex-end" => el.items_end(), "baseline" => el.items_baseline(), "stretch" => el.items_stretch(), _ => el })
                     .when_some(n7_align_self.clone(), |el, v| match v { "center" => el.self_center(), "start" => el.self_start(), "flex-start" => el.self_flex_start(), "end" => el.self_end(), "auto" => el, "flex-end" => el.self_flex_end(), "baseline" => el.self_baseline(), "stretch" => el.self_stretch(), _ => el })
+                    .when_some(n7_flex_basis.clone(), |el, v| el.flex_basis(v.len()))
                     .when_some(n7_flex_direction.clone(), |el, v| match v { "row" => el.flex_row(), "column" => el.flex_col(), "row-reverse" => el.flex_row_reverse(), "column-reverse" => el.flex_col_reverse(), _ => el })
+                    .when_some(n7_flex_grow.clone(), |el, v| crate::runtime::grow(el, v))
+                    .when_some(n7_flex_shrink.clone(), |el, v| crate::runtime::shrink(el, v))
                     .when_some(n7_min_width.clone(), |el, v| el.min_w(v.len()))
                     .when_some(n7_position.clone(), |el, v| match v { "relative" => el.relative(), "absolute" => el.absolute(), "static" => el.relative().top(gpui::Length::Auto).right(gpui::Length::Auto).bottom(gpui::Length::Auto).left(gpui::Length::Auto), _ => el })
                     .child(
@@ -451,6 +456,7 @@ impl RenderOnce for Step {
                 div()
                     .id("content-16")
                     .when_some(n16_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
+                    .when_some(n16_flex_basis.clone(), |el, v| el.flex_basis(v.len()))
                     .when_some(n16_padding_left.clone(), |el, v| el.pl(v.def()))
                     .when_some(n16_padding_right.clone(), |el, v| el.pr(v.def()))
                     .when_some(n16_visibility.clone(), |el, v| match v { "hidden" => el.invisible(), "visible" => el.visible(), _ => el })

@@ -11,9 +11,6 @@
 //! - the state `error` has no Rust form in the spike and never holds
 //! - `host`: `contain` has no GPUI form in the spike
 //! - `host`: `counter-reset` has no GPUI form in the spike
-//! - `error`: `text-align` has no GPUI form in the spike
-//! - `loading`: `text-align` has no GPUI form in the spike
-//! - `empty`: `text-align` has no GPUI form in the spike
 //! - the role `listitem` has no AccessKit form in the spike
 //! - the live region `live` is not announced: GPUI's AccessKit tree has no live regions in the spike
 #![allow(unused, clippy::all)]
@@ -433,6 +430,7 @@ impl RenderOnce for List {
         let n3_padding_right: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_empty_padding.clone().unwrap_or_else(|| rt.px(theme.space_md))); v };
         let n3_padding_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_empty_padding.clone().unwrap_or_else(|| rt.px(theme.space_md))); v };
         let n3_padding_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_empty_padding.clone().unwrap_or_else(|| rt.px(theme.space_md))); v };
+        let n3_text_align: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("center"); v };
         let n3_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("row"); v };
         let n3_flex_wrap: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("wrap"); v };
         let n3_justify_content: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("center"); v };
@@ -451,6 +449,7 @@ impl RenderOnce for List {
         let n7_padding_right: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_loading_padding.clone().unwrap_or_else(|| rt.px(theme.space_md))); v };
         let n7_padding_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_loading_padding.clone().unwrap_or_else(|| rt.px(theme.space_md))); v };
         let n7_padding_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_loading_padding.clone().unwrap_or_else(|| rt.px(theme.space_md))); v };
+        let n7_text_align: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("center"); v };
         let n8_em = n7_em;
         let n8_current = n7_current;
         let n9_em = n8_em;
@@ -465,6 +464,7 @@ impl RenderOnce for List {
         let n11_padding_right: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_empty_padding.clone().unwrap_or_else(|| rt.px(theme.space_md))); v };
         let n11_padding_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_empty_padding.clone().unwrap_or_else(|| rt.px(theme.space_md))); v };
         let n11_padding_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_empty_padding.clone().unwrap_or_else(|| rt.px(theme.space_md))); v };
+        let n11_text_align: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("center"); v };
         let n11_display: Option<&'static str> = { let mut v: Option<&'static str> = None; if !(!empty_text.is_empty()) { v = Some("none"); } v };
         let n12_em = n11_em;
         let n12_current = n11_current;
@@ -514,6 +514,7 @@ impl RenderOnce for List {
                         .when_some(n3_padding_left.clone(), |el, v| el.pl(v.def()))
                         .when_some(n3_padding_right.clone(), |el, v| el.pr(v.def()))
                         .when_some(n3_padding_top.clone(), |el, v| el.pt(v.def()))
+                        .when_some(n3_text_align.clone(), |el, v| match v { "left" => el.text_left(), "start" => el.text_left(), "center" => el.text_center(), "right" => el.text_right(), "end" => el.text_right(), _ => el })
                         .child(
                             div()
                                 .id("error-words-4")
@@ -536,6 +537,7 @@ impl RenderOnce for List {
                             .when_some(n7_padding_left.clone(), |el, v| el.pl(v.def()))
                             .when_some(n7_padding_right.clone(), |el, v| el.pr(v.def()))
                             .when_some(n7_padding_top.clone(), |el, v| el.pt(v.def()))
+                            .when_some(n7_text_align.clone(), |el, v| match v { "left" => el.text_left(), "start" => el.text_left(), "center" => el.text_center(), "right" => el.text_right(), "end" => el.text_right(), _ => el })
                             .when_some(loading_region.take(), |el, child| el.child(child))
                     )
                 })
@@ -554,6 +556,7 @@ impl RenderOnce for List {
                             .when_some(n11_padding_left.clone(), |el, v| el.pl(v.def()))
                             .when_some(n11_padding_right.clone(), |el, v| el.pr(v.def()))
                             .when_some(n11_padding_top.clone(), |el, v| el.pt(v.def()))
+                            .when_some(n11_text_align.clone(), |el, v| match v { "left" => el.text_left(), "start" => el.text_left(), "center" => el.text_center(), "right" => el.text_right(), "end" => el.text_right(), _ => el })
                             .when_some(empty.take(), |el, child| el.child(child))
                     )
                 })

@@ -4,9 +4,18 @@ An assessment of how `helix system` could write Rust UI components from the
 families in `helix/neutral/src`, with GPUI, the UI framework of the Zed editor,
 as the first target. It answers five questions for the owner, gives a phased
 plan, and ends with the decisions left open. Written November 20, 2026, against
-the pilot branch at `0ddf2951a5`.
+the pilot branch at `0ddf2951a5`, and brought up to date December 8, 2026,
+after a second spike on Helix's own families against `c0f7a3254e`.
 
 ## The recommendation in brief
+
+**December 8, 2026: do not start the five-month plan now.** The second spike
+drew six of Helix's families in GPUI from the neutral source, close to the
+web, and showed that the lowering is not the hard part. The hard part is
+writing core's logic again in Rust, and no app needs Helix in GPUI yet. Desktop
+apps draw Helix through a webview. "GPUI or a webview" in section 3 says why,
+and "The spikes" says what was measured. The plan below stands for the day an
+app needs native Rust components.
 
 - **Write a GPUI emitter inside the compiler.** It reads the intermediate form
   in memory as `ir::Family`, the struct `helix system build` serializes, and
@@ -24,7 +33,7 @@ the pilot branch at `0ddf2951a5`.
   Divider, Card, Button, Icon Button, and the rest of wave 1 below. They need
   the press machine and nothing more. Layers and text fields come later, since
   they need the most runtime code.
-- **Budget about six months of one engineer for waves 1 to 4**, which covers
+- **Budget about five months of one engineer for waves 1 to 4**, which covers
   about 70 of the 180 elements. Charts, Map, Sandbox, Terminal, and Data Table
   are each a project of their own.
 
@@ -415,6 +424,47 @@ no UI framework, and in the compiler. The emitter's last stage and the runtime
 crate are GPUI's. A second target later is a new last stage and a new runtime,
 which is the cost the React Native target paid too.
 
+### GPUI or a webview
+
+The question the December spike was asked to answer: should Helix's
+desktop components be GPUI components written from the neutral source, or
+the web components in a webview, or another Rust framework?
+
+**Recommendation: a webview, Tauri, for every desktop app now; no-go on the
+GPUI program until an app needs native Rust components.** The emitter, the
+runtime module, and the spike stay on this branch as an internal experiment.
+
+- **A webview costs nothing to port.** Tauri draws Helix's web components as
+  they are, with the platform's screen reader, text fields, layers, and
+  motion. The "Hartley: Tauri vs GPUI" session of November reached the same
+  answer for Hartley, whose panes are Helix web components.
+- **GPUI's cost is the logic, and it is most of the plan.** 112 of 180
+  elements wait on derivations, repeats, layers, and text fields, and the
+  68 written draw their machines at rest. Each piece is core's TypeScript
+  written again in Rust, about 50,000 lines in `helix/native/src/machines`
+  alone, held to shared vectors so the two copies agree.
+- **GPUI's gaps are GPUI's to close.** Transforms, a border color per side,
+  letter spacing, backdrop blur, grid tracks, and live regions need a change
+  upstream or a custom element. Each snapshot of `gpui-pre` may move the API.
+- **The speed is not there yet.** GPUI by hand draws about twice as fast as
+  the web lays out, but the written elements draw no faster than the web,
+  as "The spikes" measures. Winning it back means resolving at build time what
+  does not change and caching what does, more work again. Speed matters most
+  for a terminal, a code editor, or a large table, which are the families the
+  plan puts last, and which a webview app can optimize one surface at a time.
+- **Dioxus Native (Blitz) is the cheaper native bet if one is wanted.** It
+  reads CSS through Stylo, so most of what the December spike lowered by hand
+  would not need lowering. It still needs every machine in Rust, and it is in
+  beta. A three-day spike drawing the same six families from the pilot's
+  generated stylesheets would say whether it holds.
+- **Slint and Iced stay out**, for the license and the styling model given
+  above.
+
+What would change the recommendation: a Rust app that wants Helix and cannot
+use a webview, such as a GPUI editor surface or an embedded target; or GPUI
+closing transforms and live regions upstream, which takes two of its gaps
+away.
+
 ## 4. Families
 
 The order follows what each element needs from a runtime. 60 elements run the
@@ -454,79 +504,222 @@ its tests: 50,000 in `machines`, 12,000 in `render`, and 5,000 in `style`.
 The machines are the largest share there, and they would be the largest share
 in Rust.
 
-## The spike
+## The spikes
 
-The spike compiles the Acme fixture in `helix/cli/tests/fixtures/acme` to
-Rust and draws it in a GPUI window. It has three pieces:
+### November: Acme
 
-- **`helix system gpui --out <dir>`**, an internal verb, in
-  `helix/cli/src/family/gpui/`. It reads `ir::Family` and the token file and
-  writes `theme.rs`, one module per element, and `mod.rs`. It writes an
-  element only when the spike maps everything the element needs, and it names
-  each element it leaves out with the reasons.
-- **The written modules**, committed in `helix/rust/gpui-spike/src/acme/`, so
-  the output can be read in review. Button is 141 lines and Badge is 108.
-- **A small GPUI app** in `helix/rust/gpui-spike/src/main.rs`. It draws five
-  buttons and two badges, in light mode or with `cargo run -- dark` in dark
-  mode. Switch emphasis turns the first button between solid and outlined, so
-  its background transition runs. `acme-light.png` and `acme-dark.png` beside
-  it are captures of the window. `acme-transition.png` is a capture taken
-  midway through the transition.
+The first spike compiled the Acme fixture in `helix/cli/tests/fixtures/acme`
+to Rust and drew its Button and Badge in a GPUI window. It showed that the
+generated code compiles, that a transition can be eased by a small driver,
+and that GPUI needs a newer Rust than the workspace (1.100 against 1.97). It
+wrote none of Helix's own elements: every one of the 180 sets a custom state,
+which the first emitter refused.
 
-What it shows:
+### December: Helix's own families
 
-- **The written code compiled against GPUI with no errors and no
-  warnings** the first time it was built. The mapping in section 2 holds for
-  these elements: `RenderOnce` structs, `.when()` chains in rule order, theme
-  fields, a hook struct, `.focus_visible()`, `.role()`, and `.aria_label()`.
-- **The cascade lowered as planned.** Acme's outlined button is the base
-  rule, then `.when(emphasis == Some(ButtonEmphasis::Outlined), ..)`, then
-  `.when(disabled, ..)`, in source order.
-- **The written code draws what the web draws.** The outlined button sets a
-  border color and no border width, so it draws no border on GPUI, as on the
-  web. A caller's hook replaces the default radius.
-- **A transition eases as on the web.** With `cargo run -- flip slow top`,
-  which switches the emphasis every two seconds and stretches
-  `duration-quick` to two seconds, captures about 0.25 seconds apart read the
-  button's fill at 221, 236, 243, 248, 251, 253, and 255 in its blue channel.
-  That is a fast start and a slow end, as `easing-out` draws, from the
-  accent to the page color. The label changes at once, since the transition
-  names `background-color` alone. With `reduce` added, the fill jumps from
-  one color to the other.
-- **A covered window drew no new frames.** While another app's window was
-  in front, the timer switched the emphasis and every capture showed the
-  first frame. The spike's `top` argument keeps the window above the others,
-  so a capture sees each frame.
-- **The emitter names what it leaves out.** Tabs and Tab are left out, with
-  the machines and the states they need.
-- **GPUI needs a newer Rust than the workspace.** The `gpui-pre` 0.3.12
-  snapshot calls a library function that Rust 1.97 lacks. The spike pins Rust
-  1.100.0 in its own `rust-toolchain.toml`. GPUI asks for the latest stable
-  Rust, so a GPUI crate will often run ahead of the workspace's
-  `rust-version`.
-- **A build took 53 seconds**, with sccache holding the dependencies from an
-  earlier attempt, and left 1.7 GB in the spike's `target`.
+The second spike, on December 8, 2026, ran the emitter on `helix/neutral`
+itself, on the pilot branch at `c0f7a3254e`. It has four pieces:
 
-Not checked in the spike: the focus ring and pressing with Space or Enter,
-since the spike's window runs as a bare binary that cannot take synthetic
-keystrokes; the screen reader output; and Linux and Windows.
+- **The emitter reads Helix's token layer.** `helix system gpui` reads a
+  styles package's `tokens.ts` as well as a Design Tokens Format Module file.
+  The theme holds 241 of the layer's 247 tokens in light and dark mode, and
+  names the six it leaves out in its header: four lengths in ems, one
+  filter, and one `linear()` curve.
+- **The cascade is resolved in the render.** Each property of each styled
+  place (the host, a part, the box around a region, the box around each child
+  passed in) is one variable, written in rule order under each rule's
+  conditions, and set once. Private values and hooks are worked out first, in
+  the order they read one another, as a `var()` resolves on the web. Hover and
+  press are kept in keyed state, so a rule under `:hover` is an `if` like any
+  other. GPUI's one hover style per element no longer limits anything, and a
+  transition sees a change that hover makes.
+- **A runtime module written by hand**, `src/runtime.rs`, about 450 lines:
+  lengths in pixels or shares, OKLab and sRGB mixing, relative OKLCH
+  lightness, the transition driver, focus rings drawn as a bordered box, and
+  hover and press tracking. `src/derive.rs` holds a Rust copy of core's
+  `badgeMark`, the one derivation the spike ported.
+- **A gallery** in `src/main.rs` draws Button, Icon Button, Badge, Tag,
+  Card, and Divider in light or dark mode, and `web/` draws the same page with
+  the web components, so the two can be captured side by side.
+
+#### What the emitter writes
+
+| | Elements |
+|---|---|
+| Written as Rust | 68 of 180 |
+| Compiled against `gpui-pre` 0.3.12 | all 68, with no errors and no warnings |
+| Left out: reads a derived value with no Rust copy | 82 |
+| Left out: a `repeat` node | 36 |
+| Left out: a `layer` node | 16 |
+| Left out: a text `field` node | 14 |
+| Left out: no part tree | 9 |
+| Left out: an `image` node | 2 |
+
+An element can be left out for more than one reason, so the rows below the
+first two add up to more than 112.
+
+The 68 written modules carry 748 notes in their headers, each a rule, a
+value, a property, or a behavior the element is drawn without. By kind:
+
+| What is drawn without | Notes |
+|---|---|
+| A hook set on another element, which needs the scope element | 124 |
+| A property with no meaning in a GPUI layout: `cursor`, `box-sizing`, `vertical-align`, `z-index`, and others | 111 |
+| A property the spike has no GPUI form for: grid tracks and areas, `aspect-ratio`, `background-image`, strokes, and others | 111 |
+| A rule or a value the spike cannot lower | 103 |
+| Roles with no AccessKit form, letter spacing, backdrop blur, prop types, and the rest | 82 |
+| A custom state with no Rust form | 61 |
+| A machine other than press: the element is drawn at rest | 41 |
+| A derivation with no Rust copy | 31 |
+| A transition of something other than a color, or under a condition | 23 |
+| A translate, scale, or rotate | 19 |
+| Another family's hook, which reads its default | 18 |
+| Keyframes | 12 |
+| A live region | 12 |
+
+Plan wave 1, family by family:
+
+| Family | December |
+|---|---|
+| Button, Icon Button, Card, Divider, Tag, Badge | Written and drawn in the gallery |
+| Empty, Skeleton, Text, Flex, Blockquote, Quote, Description List, Icon | Written, not drawn |
+| Kbd | Left out: a `repeat` over the keys, and words its derivation writes |
+| Stat, Trend, Progress, Meter | Left out: derived values with no Rust copy |
+| Avatar | Left out: an `image` node |
+
+#### Drawn beside the web
+
+`captures/` holds the gallery in GPUI (`gpui-light.png`, `gpui-dark.png`) and
+the same page built from the web components (`web-light.png`,
+`web-dark.png`). The two draw the same layout: sizes, padding, gaps, radii,
+borders, the tone and emphasis fills, the elevated card's shadow, text color,
+and dark mode all match by eye. What differs:
+
+- **The badge's mark sits inside its box's corner.** The web moves it half
+  its own size up and out with `translate`, which GPUI does not draw.
+- **The pending spinner does not turn and draws one color all round.** GPUI
+  holds one border color for all four sides, and the runtime plays no
+  keyframes yet.
+- **The neutral outlined and default buttons, and some dark tag fills,
+  differ.** The web page is built from `main`'s `@fusion.dev/helix` 0.258.0,
+  and `main` changed Button's states and fills after the pilot branched. The
+  GPUI page follows the pilot's source. A fair comparison needs the pilot's
+  own web build, which this spike did not make.
+
+Not checked: pressing with the keyboard and the focus ring in the running
+window, hover and press transitions by eye, the screen reader, and Linux and
+Windows.
+
+#### Measurements
+
+On the owner's MacBook Pro (M2 Max, 12 cores, 32 GB, macOS 26.6), with the
+load average between 6 and 130 from other sessions' Rust builds, so the build
+times are upper bounds.
+
+| What | GPUI | Web |
+|---|---|---|
+| First build of the spike, debug, all dependencies, through the shared compile cache | 59 minutes at 1% CPU: the cache stalled under other sessions' builds, so the figure measures the machine | |
+| First build, release, through the cache | 30 minutes at 2% CPU, for the same reason | |
+| First build, release, with no compile cache and a target of its own | 2 minutes 23 seconds, 353 seconds of CPU, at a load average near 20 | |
+| Rebuild after 39 of the 68 modules are written again, debug | 5.5 seconds | |
+| Rebuild after 39 of the 68 modules are written again, release | 5.7 seconds | |
+| `helix system gpui` over all 180 elements | about 4 seconds | |
+| The spike's `target`, debug and release | 1.4 GB and 850 MB | |
+| What ships | 9.5 MB release binary, 7.3 MB stripped, with GPUI and 68 elements | 44 KB of JavaScript gzipped for six families, and 11 KB of CSS gzipped, on top of a browser or webview |
+| Window open after launch, release | 0.55 to 0.9 seconds under load | |
+
+Frame time, drawing every element again each frame: a Button, a Badge, and a
+Tag side by side, repeated. Each figure is the mean and the 95th percentile of
+600 frames after 60 to warm up.
+
+- **GPUI, written** is `Window::draw` from GPUI's frame profiler, built with
+  the spike's `profile` feature: the layout and painting of the whole window,
+  drawing the written Helix elements.
+- **GPUI, by hand** draws plain boxes of the same shape, written by hand, with
+  no state and no resolved values, as a floor for what GPUI itself costs.
+  They have fewer parts than Helix's Badge and Tag.
+- **Web** is the style and layout of the page after two tokens every element
+  reads change, forced at once and timed in Chrome. Its paint and compositing
+  are not in it, so the web's real frame is longer than its figure.
+
+| Elements | GPUI, written | GPUI, by hand | Web style and layout |
+|---|---|---|---|
+| 300 | 5.5 ms, 6.0 ms | 2.4 ms, 2.5 ms | 4.4 ms, 5.5 ms |
+| 1,500 | 28.0 ms, 30.1 ms | 10.2 ms, 11.3 ms | 24.3 ms, 28.2 ms |
+| 3,000 | 55.5 ms, 60.0 ms | 20.3 ms, 23.2 ms | 49.9 ms, 57.8 ms |
+| 6,000 | 113.8 ms, 125.6 ms | 49.1 ms, 53.1 ms | 100.7 ms, 111.4 ms |
+
+**GPUI itself draws about twice as fast as the web lays out, and the written
+code gives most of that back.** Per element, GPUI by hand costs about 7 to 8
+microseconds, the web about 16 without paint, and the written elements about
+18. Part of the difference is structure: Badge and Tag have more parts than
+the plain boxes. The rest is work the written code does on every frame that
+the plan can move to build time or cache: a keyed-state lookup for each
+tracked part's hover and focus, one for each eased color, and about 40
+optional variables resolved per element whether or not a prop changed. A
+frame at 120 Hz has 8.3 ms, which the written code fills at about 450
+elements.
+
+#### What the December spike says
+
+- **The lowering works for the families that are drawn and pressed.**
+  Phase 1 of the plan, the typed values and the cascade lowered to
+  conditional writes, is mostly done in the spike. What it took that the plan
+  did not say: resolving private values in dependency order, tracking hover in
+  state for every part a rule reads it on, taking regions so a tree can name
+  one in two branches, and a region box that is a flex column so a child can
+  align itself as a grid cell does.
+- **The cost moves to the parts the plan already called large.** The 112
+  elements left out wait on derivations, repeats, layers, and text fields,
+  and the 41 notes on machines are elements drawn at rest. None of that is
+  lowering. It is core's logic written again in Rust: about 180 derivations
+  and 83 feature machines, about 50,000 lines of TypeScript.
+- **Fidelity is good where GPUI has the primitive, and the gaps are
+  GPUI's.** Transforms, per-side border colors, letter spacing, backdrop
+  blur, grid tracks, and live regions each need a change to GPUI or a custom
+  element.
+- **GPUI's API moved under the spike once.** A role GPUI filters out of the
+  accessibility tree, `GenericContainer`, panics at run time in a debug build.
+  Each snapshot bump is work, as the risks below say.
+
+### Next steps, ranked
+
+1. **Decide the bet before more GPUI work**: see "GPUI or a webview" in
+   section 3.
+2. **If GPUI goes on:** build the pilot's own web page for the comparison,
+   so the captures differ by renderer alone, and add a pixel diff of the
+   two.
+3. **Port the derivations behind core's shared vectors**: 82 elements wait
+   on them, the largest single gate.
+4. **Write `repeat`** in the emitter, with a keyed list in GPUI: 36
+   elements.
+5. **Make the written code cheap per frame**: resolve at build time the
+   variables no prop or state reaches, and track hover and focus only on parts
+   a rule reads them on while the pointer is near. The written elements draw
+   at about 18 microseconds each against GPUI's 7 to 8 by hand.
+6. **Keyframes and translate in the runtime**: Badge, the spinner, Icon, and
+   Skeleton draw without them.
+7. **The scope element** for hooks one element sets on another: 124 notes.
+8. **A keyboard and screen reader pass on macOS** for Button and Tag, driven
+   by a test harness that can send keys to the window.
 
 ## 5. Phases
 
-The estimates are weeks of one engineer who knows Rust and the compiler. They
-are rough, and phase 0 should correct them.
+The estimates are weeks of one engineer who knows Rust and the compiler. The
+two spikes corrected phases 0 and 1; the rest are the November estimates.
 
 | Phase | What it delivers | Weeks |
 |---|---|---|
-| 0. Spike | Acme's Button and Badge compiled to Rust and drawn in a small GPUI app, done on `feat/helix-rust-components`; the decisions below made | 1 |
-| 1. Lowering | Typed values and the dropped list in the compiler; the cascade lowered to ordered conditional writes; a Rust token module emitted from the token layer; a `helix system` verb, internal at first | 3 |
+| 0. Spikes | Done on `feat/helix-rust-components`: Acme in November, and 68 of Helix's elements written and six drawn in December | 1.5 |
+| 1. Lowering | Mostly done in the December spike: typed values, the dropped list, the cascade as conditional writes, the token module, the verb. Left: grid tracks, em lengths in the theme, keyframe tables, tests of the written code, and the per-frame cost | 2 |
 | 2. Rust core | The nine statecharts emitted as Rust from `helix system machines`, with their guards and updates ported and held to core's conformance vectors; the derivations waves 1 and 2 need, about 60 of 180 | 4 |
 | 3. Runtime and wave 1 | Theme, units, press, focus ring, transition driver, image, icons; wave 1's families with screenshots compared with the web's | 4 |
 | 4. Wave 2 | Toggles, sets, and roving focus; the scope element; screen reader checks on macOS | 3 |
 | 5. Wave 3 | The layer host and its families | 4 |
 | 6. Wave 4 | The text field and the range families | 5 |
 
-Waves 1 to 4 come to about 24 weeks, or six months, for about 70 elements.
+Waves 1 to 4 come to about 22 weeks after the spikes, or five months, for
+about 70 elements.
 The later families are not estimated.
 
 ### Risks

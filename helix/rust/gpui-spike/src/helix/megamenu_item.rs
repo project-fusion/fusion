@@ -6,13 +6,9 @@
 //! - a rule on `host` is left out: its condition HostPlace { place: First } is a later phase's
 //! - `link`: `cursor`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - `link`: `text-decoration`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `link`: `column-gap` has no GPUI form in the spike
-//! - `link`: `row-gap` has no GPUI form in the spike
 //! - a value on `link` is left out: a value of several parts read as a Word is a later phase's
 //! - `host`: `grid-column` has no GPUI form in the spike
 //! - `host`: `grid-row` has no GPUI form in the spike
-//! - `words`: `flex-grow` has no GPUI form in the spike
-//! - `words`: `flex-shrink` has no GPUI form in the spike
 //! - `name`: `grid-column` has no GPUI form in the spike
 #![allow(unused, clippy::all)]
 
@@ -165,7 +161,9 @@ impl RenderOnce for MegamenuItem {
         let n1_padding_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_xs)); if description.is_some() { v = Some(rt.px(theme.space_sm)); } if icon.is_some() { v = Some(rt.px(theme.space_sm)); } v };
         let n1_padding_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_sm)); if description.is_some() { v = Some(rt.px(theme.space_sm)); } if icon.is_some() { v = Some(rt.px(theme.space_sm)); } v };
         let n1_white_space: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("normal"); v };
+        let n1_column_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; if description.is_some() { v = Some(rt.px(theme.space_sm)); } if icon.is_some() { v = Some(rt.px(theme.space_sm)); } v };
         let n1_grid_template_columns: Option<&'static str> = { let mut v: Option<&'static str> = None; v };
+        let n1_row_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; if description.is_some() { v = Some(rt.px(theme.space_2xs)); } if icon.is_some() { v = Some(rt.px(theme.space_2xs)); } v };
         let n1_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; if description.is_some() { v = Some("row"); } if icon.is_some() { v = Some("row"); } v };
         let n1_outline_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; if (n1_fv) { v = Some(rt.px(theme.size_focus_ring)); } v };
         let n1_outline_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; if (n1_fv) { v = Some(theme.color_focus_ring); } v };
@@ -180,6 +178,8 @@ impl RenderOnce for MegamenuItem {
         let n4_current = n1_current;
         let n4_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("flex"); v };
         let n4_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("column"); v };
+        let n4_flex_grow: Option<f32> = { let mut v: Option<f32> = None; v = Some(1.0_f32); v };
+        let n4_flex_shrink: Option<f32> = { let mut v: Option<f32> = None; v = Some(1.0_f32); v };
         let n4_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_2xs)); v };
         let n4_min_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n5_font_size: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; if description.is_some() { v = Some(rt.px(theme.text_sm)); } if icon.is_some() { v = Some(rt.px(theme.text_sm)); } v };
@@ -215,6 +215,7 @@ impl RenderOnce for MegamenuItem {
                     .when_some(n1_align_items.clone(), |el, v| match v { "center" => el.items_center(), "start" => el.items_start(), "flex-start" => el.items_start(), "end" => el.items_end(), "flex-end" => el.items_end(), "baseline" => el.items_baseline(), "stretch" => el.items_stretch(), _ => el })
                     .when_some(n1_background_color.clone(), |el, v| el.bg(v))
                     .when_some(n1_color.clone(), |el, v| el.text_color(v))
+                    .when_some(n1_column_gap.clone(), |el, v| el.gap_x(v.def()))
                     .when_some(n1_flex_direction.clone(), |el, v| match v { "row" => el.flex_row(), "column" => el.flex_col(), "row-reverse" => el.flex_row_reverse(), "column-reverse" => el.flex_col_reverse(), _ => el })
                     .when_some(n1_font_family.clone(), |el, v| el.font_family(v))
                     .when_some(n1_font_size.clone(), |el, v| el.text_size(v.pixels()))
@@ -230,6 +231,7 @@ impl RenderOnce for MegamenuItem {
                     .when_some(n1_radius_bottom_right.clone(), |el, v| el.rounded_br(v.abs()))
                     .when_some(n1_radius_top_left.clone(), |el, v| el.rounded_tl(v.abs()))
                     .when_some(n1_radius_top_right.clone(), |el, v| el.rounded_tr(v.abs()))
+                    .when_some(n1_row_gap.clone(), |el, v| el.gap_y(v.def()))
                     .when_some(n1_white_space.clone(), |el, v| match v { "nowrap" => el.whitespace_nowrap(), "normal" => el.whitespace_normal(), _ => el })
                     .when_some(n1_outline_width.zip(n1_outline_color), |el, (w, c)| el.child(crate::runtime::ring(w, n1_outline_offset.unwrap_or(crate::runtime::L::Px(0.0)), n1_radius_top_left.unwrap_or(crate::runtime::L::Px(0.0)), c)))
                     .map(|el| crate::runtime::track(el, n1_ix_state.clone()))
@@ -252,6 +254,8 @@ impl RenderOnce for MegamenuItem {
                             .id("words-4")
                             .when_some(n4_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
                             .when_some(n4_flex_direction.clone(), |el, v| match v { "row" => el.flex_row(), "column" => el.flex_col(), "row-reverse" => el.flex_row_reverse(), "column-reverse" => el.flex_col_reverse(), _ => el })
+                            .when_some(n4_flex_grow.clone(), |el, v| crate::runtime::grow(el, v))
+                            .when_some(n4_flex_shrink.clone(), |el, v| crate::runtime::shrink(el, v))
                             .when_some(n4_gap.clone(), |el, v| el.gap(v.def()))
                             .when_some(n4_min_width.clone(), |el, v| el.min_w(v.len()))
                             .child(

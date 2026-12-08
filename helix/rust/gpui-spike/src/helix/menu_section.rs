@@ -5,7 +5,7 @@
 //! - `named`: core's `menuSectionNamed` has no Rust copy in the spike
 //! - `started`: core's `menuSectionStart` has no Rust copy in the spike
 //! - the state `start` has no Rust form in the spike and never holds
-//! - `heading`: `user-select` has no GPUI form in the spike
+//! - `heading`: `user-select`: it has no meaning in a GPUI layout, or GPUI already does it
 #![allow(unused, clippy::all)]
 
 use std::rc::Rc;

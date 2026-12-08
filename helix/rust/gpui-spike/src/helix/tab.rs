@@ -3,11 +3,10 @@
 //!
 //! Left out:
 //! - `--icon-size` sets another element's hook, which waits on the scope element
-//! - `tab`: `border-block-end` has no GPUI form in the spike
 //! - `tab`: `cursor`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - `tab`: `font`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - `tab`: `text-decoration`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `dismiss`: `z-index` has no GPUI form in the spike
+//! - `dismiss`: `z-index`: GPUI stacks children in order, and a layer by its deferred priority
 //! - `dismiss`: the transition of `opacity` is not eased: the driver eases colors
 #![allow(unused, clippy::all)]
 
@@ -191,8 +190,9 @@ impl RenderOnce for Tab {
         let n1_height: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_block_size.clone().unwrap_or_else(|| rt.px(theme.size_control))); v };
         let n1_border_top_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n1_border_right_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
-        let n1_border_bottom_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
+        let n1_border_bottom_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v = Some(rt.px(theme.border_thick)); v };
         let n1_border_left_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
+        let n1_border_bottom_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(gpui::transparent_black()); v };
         let n1_radius_top_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_radius.clone().unwrap_or_else(|| rt.px(theme.radii_none))); v };
         let n1_radius_top_right: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_radius.clone().unwrap_or_else(|| rt.px(theme.radii_none))); v };
         let n1_radius_bottom_right: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_radius.clone().unwrap_or_else(|| rt.px(theme.radii_none))); v };

@@ -26,7 +26,7 @@
 //! - `body`: `grid-template-rows` has no GPUI form in the spike
 //! - `grip`: `all`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - `grip`: `cursor`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `grip`: `touch-action` has no GPUI form in the spike
+//! - `grip`: `touch-action`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - `grip`: `box-sizing`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - `grip`: `grid-column` has no GPUI form in the spike
 //! - `grip`: `grid-row` has no GPUI form in the spike

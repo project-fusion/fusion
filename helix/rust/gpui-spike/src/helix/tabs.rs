@@ -18,18 +18,16 @@
 //! - `tabs`: `background-position` has no GPUI form in the spike
 //! - `tabs`: `background-repeat` has no GPUI form in the spike
 //! - `tabs`: `background-size` has no GPUI form in the spike
-//! - `tabs`: `overflow-x` has no GPUI form in the spike
-//! - `tabs`: `overflow-y` has no GPUI form in the spike
 //! - a value on `tabs` is left out: `fit-content` is a length the spike does not read
 //! - `scroll-start`: `cursor`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `scroll-start`: `z-index` has no GPUI form in the spike
+//! - `scroll-start`: `z-index`: GPUI stacks children in order, and a layer by its deferred priority
 //! - `indicator`: `translate`: GPUI transforms no `div`, so a translate, a scale, or a rotate waits
-//! - `indicator`: `z-index` has no GPUI form in the spike
+//! - `indicator`: `z-index`: GPUI stacks children in order, and a layer by its deferred priority
 //! - `indicator`: the transition of `translate` is not eased: the driver eases colors
 //! - `indicator`: the transition of `inline-size` is not eased: the driver eases colors
 //! - `indicator`: the transition of `opacity` is not eased: the driver eases colors
 //! - `scroll-end`: `cursor`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `scroll-end`: `z-index` has no GPUI form in the spike
+//! - `scroll-end`: `z-index`: GPUI stacks children in order, and a layer by its deferred priority
 //! - `panels`: `grid-template-rows` has no GPUI form in the spike
 #![allow(unused, clippy::all)]
 
@@ -309,6 +307,7 @@ impl RenderOnce for Tabs {
         let n1_current = host_current;
         let n1_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("flex"); v };
         let n1_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_gap.clone().unwrap_or_else(|| rt.px(theme.space_2xs))); v };
+        let n1_overflow_x: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("auto"); if orientation == Some(TabsOrientation::Vertical) { v = Some("visible"); } v };
         let n1_background_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; if marker == Some(TabsMarker::Segmented) { v = Some(theme.color_surface_sunken); } v };
         let n1_height: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; if marker == Some(TabsMarker::Segmented) { v = Some(rt.px(theme.size_control)); } if orientation == Some(TabsOrientation::Vertical) && marker == Some(TabsMarker::Segmented) { v = Some(crate::runtime::L::Auto); } v };
         let n1_border_top_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; if marker == Some(TabsMarker::Segmented) { v = Some(rt.px(theme.border_thin)); } v };
@@ -332,6 +331,7 @@ impl RenderOnce for Tabs {
         let n1_position: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("relative"); v };
         let n1_align_content: Option<&'static str> = { let mut v: Option<&'static str> = None; if orientation == Some(TabsOrientation::Vertical) { v = Some("start"); } v };
         let n1_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; if orientation == Some(TabsOrientation::Vertical) { v = Some("column"); } v };
+        let n1_overflow_y: Option<&'static str> = { let mut v: Option<&'static str> = None; if orientation == Some(TabsOrientation::Vertical) { v = Some("auto"); } v };
         let n2_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(theme.color_foreground_muted); if (n2_ix.hovered) { v = Some(theme.color_foreground); } v };
         let n2_em = n1_em;
         let n2_current = n2_color.unwrap_or(n1_current);
@@ -450,6 +450,8 @@ impl RenderOnce for Tabs {
                     .when_some(n1_flex_direction.clone(), |el, v| match v { "row" => el.flex_row(), "column" => el.flex_col(), "row-reverse" => el.flex_row_reverse(), "column-reverse" => el.flex_col_reverse(), _ => el })
                     .when_some(n1_gap.clone(), |el, v| el.gap(v.def()))
                     .when_some(n1_height.clone(), |el, v| el.h(v.len()))
+                    .when_some(n1_overflow_x.clone(), |el, v| match v { "hidden" => el.overflow_x_hidden(), "clip" => el.overflow_x_hidden(), "auto" => el.overflow_x_scroll(), "scroll" => el.overflow_x_scroll(), _ => el })
+                    .when_some(n1_overflow_y.clone(), |el, v| match v { "hidden" => el.overflow_y_hidden(), "clip" => el.overflow_y_hidden(), "auto" => el.overflow_y_scroll(), "scroll" => el.overflow_y_scroll(), _ => el })
                     .when_some(n1_padding_bottom.clone(), |el, v| el.pb(v.def()))
                     .when_some(n1_padding_left.clone(), |el, v| el.pl(v.def()))
                     .when_some(n1_padding_right.clone(), |el, v| el.pr(v.def()))

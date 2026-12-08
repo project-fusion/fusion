@@ -12,7 +12,6 @@
 //! - the state `open` has no Rust form in the spike and never holds
 //! - the private value `navigation-item-display` takes no type the spike reads, so its fallbacks stand
 //! - the private value `navigation-item-justify` takes no type the spike reads, so its fallbacks stand
-//! - `nav`: `overflow-x` has no GPUI form in the spike
 //! - `nav`: `background-image` has no GPUI form in the spike
 //! - `nav`: `background-position` has no GPUI form in the spike
 //! - `nav`: `background-repeat` has no GPUI form in the spike
@@ -20,7 +19,7 @@
 //! - `nav`: `box-sizing`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - a value on `nav` is left out: `fit-content` is a length the spike does not read
 //! - `indicator`: `translate`: GPUI transforms no `div`, so a translate, a scale, or a rotate waits
-//! - `indicator`: `z-index` has no GPUI form in the spike
+//! - `indicator`: `z-index`: GPUI stacks children in order, and a layer by its deferred priority
 //! - a value on `indicator` is left out: a measured length read as a Len is a later phase's
 //! - `indicator`: the transition of `translate` is not eased: the driver eases colors
 //! - `indicator`: the transition of `inline-size` is not eased: the driver eases colors
@@ -177,6 +176,7 @@ impl RenderOnce for Navigation {
         let n1_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("flex"); v };
         let n1_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_gap.clone().unwrap_or_else(|| rt.px(theme.space_2xs))); v };
         let n1_min_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
+        let n1_overflow_x: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("auto"); if orientation == Some(NavigationOrientation::Vertical) { v = Some("visible"); } v };
         let n1_position: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("relative"); v };
         let n1_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; if orientation == Some(NavigationOrientation::Vertical) { v = Some("column"); } v };
         let n1_background_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; if marker == Some(NavigationMarker::Segmented) { v = Some(theme.color_surface_sunken); } v };
@@ -269,6 +269,7 @@ impl RenderOnce for Navigation {
                     .when_some(n1_height.clone(), |el, v| el.h(v.len()))
                     .when_some(n1_max_width.clone(), |el, v| el.max_w(v.len()))
                     .when_some(n1_min_width.clone(), |el, v| el.min_w(v.len()))
+                    .when_some(n1_overflow_x.clone(), |el, v| match v { "hidden" => el.overflow_x_hidden(), "clip" => el.overflow_x_hidden(), "auto" => el.overflow_x_scroll(), "scroll" => el.overflow_x_scroll(), _ => el })
                     .when_some(n1_padding_bottom.clone(), |el, v| el.pb(v.def()))
                     .when_some(n1_padding_left.clone(), |el, v| el.pl(v.def()))
                     .when_some(n1_padding_right.clone(), |el, v| el.pr(v.def()))

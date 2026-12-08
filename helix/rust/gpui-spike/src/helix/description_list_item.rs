@@ -4,12 +4,9 @@
 //! Left out:
 //! - the state `several` has no Rust form in the spike and never holds
 //! - `host`: `grid-column` has no GPUI form in the spike
-//! - `host`: `row-gap` has no GPUI form in the spike
-//! - `host`: `column-gap` has no GPUI form in the spike
 //! - `label`: `overflow-wrap`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - `value`: `font-variant-numeric` has no GPUI form in the spike
 //! - `value`: `overflow-wrap`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `value`: `text-align` has no GPUI form in the spike
 //! - `host`: `vertical-align`: it has no meaning in a GPUI layout, or GPUI already does it
 #![allow(unused, clippy::all)]
 
@@ -25,6 +22,7 @@ use super::theme::ActiveTheme as _;
 pub struct DescriptionListItemHooks {
     pub actions_gap: Option<crate::runtime::L>,
     pub item_align: Option<&'static str>,
+    pub item_gap: Option<crate::runtime::L>,
     pub label_color: Option<gpui::Hsla>,
     pub label_font_size: Option<crate::runtime::L>,
     pub label_weight: Option<f32>,
@@ -94,6 +92,7 @@ impl RenderOnce for DescriptionListItem {
         let rt = crate::runtime::Rt::new(window, cx, theme.dark);
         let mut hook_actions_gap: Option<crate::runtime::L> = hooks.actions_gap.clone();
         let mut hook_item_align: Option<&'static str> = hooks.item_align.clone();
+        let mut hook_item_gap: Option<crate::runtime::L> = hooks.item_gap.clone();
         let mut hook_label_color: Option<gpui::Hsla> = hooks.label_color.clone();
         let mut hook_label_font_size: Option<crate::runtime::L> = hooks.label_font_size.clone();
         let mut hook_label_weight: Option<f32> = hooks.label_weight.clone();
@@ -103,6 +102,8 @@ impl RenderOnce for DescriptionListItem {
         let host_align_items: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some(hook_item_align.clone().unwrap_or_else(|| "baseline")); v };
         let host_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("grid"); v = Some("flex"); v };
         let host_grid_template_columns: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("subgrid"); v };
+        let host_row_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_item_gap.clone().unwrap_or_else(|| rt.px(theme.space_2xs))); v };
+        let host_column_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let host_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("column"); v };
         let n1_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(hook_label_color.clone().unwrap_or_else(|| theme.color_foreground_muted)); v };
         let n1_font_size: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_label_font_size.clone().unwrap_or_else(|| rt.px(theme.text_sm))); v };
@@ -129,6 +130,7 @@ impl RenderOnce for DescriptionListItem {
         let n5_margin_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n5_margin_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n5_min_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
+        let n5_text_align: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("start"); v };
         let n5_flex: Option<(f32, f32, crate::runtime::L)> = { let mut v: Option<(f32, f32, crate::runtime::L)> = None; v = Some((1.0_f32, 1.0_f32, crate::runtime::L::Auto)); v };
         let n6_em = n5_em;
         let n6_current = n5_current;
@@ -148,8 +150,10 @@ impl RenderOnce for DescriptionListItem {
             .id(id.clone())
             .when_some(host_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
             .when_some(host_align_items.clone(), |el, v| match v { "center" => el.items_center(), "start" => el.items_start(), "flex-start" => el.items_start(), "end" => el.items_end(), "flex-end" => el.items_end(), "baseline" => el.items_baseline(), "stretch" => el.items_stretch(), _ => el })
+            .when_some(host_column_gap.clone(), |el, v| el.gap_x(v.def()))
             .when_some(host_flex_direction.clone(), |el, v| match v { "row" => el.flex_row(), "column" => el.flex_col(), "row-reverse" => el.flex_row_reverse(), "column-reverse" => el.flex_col_reverse(), _ => el })
             .when_some(host_grid_template_columns.clone(), |el, v| match v { "minmax(0, 1fr)" => el, _ => el })
+            .when_some(host_row_gap.clone(), |el, v| el.gap_y(v.def()))
             .child(
                 div()
                     .id("label-1")
@@ -174,6 +178,7 @@ impl RenderOnce for DescriptionListItem {
                     .when_some(n5_margin_right.clone(), |el, v| el.mr(v.len()))
                     .when_some(n5_margin_top.clone(), |el, v| el.mt(v.len()))
                     .when_some(n5_min_width.clone(), |el, v| el.min_w(v.len()))
+                    .when_some(n5_text_align.clone(), |el, v| match v { "left" => el.text_left(), "start" => el.text_left(), "center" => el.text_center(), "right" => el.text_right(), "end" => el.text_right(), _ => el })
                     .children(std::mem::take(&mut children))
                     .child(
                         div()

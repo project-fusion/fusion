@@ -25,20 +25,23 @@ if (bench > 0) {
     html += `<helix-badge value="8">Mail</helix-badge><helix-tag>Tag</helix-tag>`
   }
   grid.innerHTML = html
-  // Each frame changes the grid's width by a pixel, so every element is laid
-  // out and painted again, as a GPUI frame draws every element again.
-  const frames = []
-  const tick = (now) => {
-    frames.push(now)
-    grid.style.width = frames.length % 2 ? '1150px' : '1151px'
-    if (frames.length === 60 + 601) {
-      const intervals = frames
-        .slice(60)
-        .slice(1)
-        .map((t, i) => t - frames[60 + i])
-      const sorted = [...intervals].sort((a, b) => a - b)
+  // Each frame moves two tokens every element reads, so every element's
+  // style is worked out and laid out again, as a GPUI frame draws every
+  // element again. What is timed is that work, forced at once by reading a
+  // layout value: the browser's paint and compositing are not in it.
+  const work = []
+  const tick = () => {
+    const odd = work.length % 2 === 1
+    const start = performance.now()
+    grid.style.setProperty('--helix-space-control', odd ? '12px' : '13px')
+    grid.style.setProperty('--helix-text-xs', odd ? '12px' : '12.5px')
+    document.body.offsetHeight
+    work.push(performance.now() - start)
+    if (work.length === 60 + 600) {
+      const timed = work.slice(60)
+      const sorted = [...timed].sort((a, b) => a - b)
       const at = (share) => sorted[Math.floor((sorted.length - 1) * share)]
-      const mean = intervals.reduce((a, b) => a + b, 0) / intervals.length
+      const mean = timed.reduce((a, b) => a + b, 0) / timed.length
       window.result = {
         elements: bench * 3,
         max: sorted.at(-1),

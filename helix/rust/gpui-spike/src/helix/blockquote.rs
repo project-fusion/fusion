@@ -2,7 +2,6 @@
 //! Do not edit: change the source and run it again.
 //!
 //! Left out:
-//! - `host`: `text-align` has no GPUI form in the spike
 //! - `host`: `text-wrap` has no GPUI form in the spike
 //! - `region-default`: `letter-spacing`: GPUI's text style has no letter spacing
 //! - the role `figure` has no AccessKit form in the spike
@@ -135,6 +134,7 @@ impl RenderOnce for Blockquote {
         let host_em = crate::runtime::L::Px(rt.rem);
         let host_current = theme.color_foreground;
         let host_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("block"); v };
+        let host_text_align: Option<&'static str> = { let mut v: Option<&'static str> = None; if text_align == Some(BlockquoteTextAlign::Start) { v = Some("start"); } if text_align == Some(BlockquoteTextAlign::Center) { v = Some("center"); } if text_align == Some(BlockquoteTextAlign::End) { v = Some("end"); } v };
         let n1_em = host_em;
         let n1_current = host_current;
         let n1_margin_top: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_none)); v };
@@ -180,6 +180,7 @@ impl RenderOnce for Blockquote {
         div()
             .id(id.clone())
             .when_some(host_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
+            .when_some(host_text_align.clone(), |el, v| match v { "left" => el.text_left(), "start" => el.text_left(), "center" => el.text_center(), "right" => el.text_right(), "end" => el.text_right(), _ => el })
             .child(
                 div()
                     .id("figure-1")

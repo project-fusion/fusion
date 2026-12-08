@@ -15,13 +15,12 @@
 //! - the state `thinking` has no Rust form in the spike and never holds
 //! - the state `waiting` has no Rust form in the spike and never holds
 //! - the state `working` has no Rust form in the spike and never holds
-//! - `host`: `flex-shrink` has no GPUI form in the spike
 //! - `host`: `vertical-align`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - `canvas`: `animation-iteration-count` has no GPUI form in the spike
-//! - `canvas`: `transition-timing-function` has no GPUI form in the spike
+//! - `canvas`: `transition-timing-function`: a transition written in longhands is not eased
 //! - `canvas`: `text-decoration-color` has no GPUI form in the spike
-//! - `canvas`: `transition-duration` has no GPUI form in the spike
-//! - `canvas`: `transition-property` has no GPUI form in the spike
+//! - `canvas`: `transition-duration`: a transition written in longhands is not eased
+//! - `canvas`: `transition-property`: a transition written in longhands is not eased
 //! - the live region `live` is not announced: GPUI's AccessKit tree has no live regions in the spike
 #![allow(unused, clippy::all)]
 
@@ -123,6 +122,7 @@ impl RenderOnce for Orb {
         let host_current = theme.color_foreground;
         let host_height: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = hook_size.clone().or_else(|| own_orb_size.clone()); v };
         let host_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("inline-block"); v };
+        let host_flex_shrink: Option<f32> = { let mut v: Option<f32> = None; v = Some(0.0_f32); v };
         let host_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = hook_size.clone().or_else(|| own_orb_size.clone()); v };
         let host_position: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("relative"); v };
         let n1_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(hook_color.clone().unwrap_or_else(|| host_current)); v };
@@ -146,6 +146,7 @@ impl RenderOnce for Orb {
         div()
             .id(id.clone())
             .when_some(host_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
+            .when_some(host_flex_shrink.clone(), |el, v| crate::runtime::shrink(el, v))
             .when_some(host_height.clone(), |el, v| el.h(v.len()))
             .when_some(host_width.clone(), |el, v| el.w(v.len()))
             .when_some(host_position.clone(), |el, v| match v { "relative" => el.relative(), "absolute" => el.absolute(), "static" => el.relative().top(gpui::Length::Auto).right(gpui::Length::Auto).bottom(gpui::Length::Auto).left(gpui::Length::Auto), _ => el })

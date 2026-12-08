@@ -15,10 +15,8 @@
 //! - a rule on `host` is left out: its condition HostOfType { at: 10 } is a later phase's
 //! - a rule on `host` is left out: its condition HostOfType { at: 11 } is a later phase's
 //! - `fill`: `box-sizing`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `fill`: `flex-basis` has no GPUI form in the spike
-//! - `fill`: `flex-grow` has no GPUI form in the spike
-//! - `fill`: `flex-shrink` has no GPUI form in the spike
 //! - a rule on `fill` is left out: its condition HostOfType { at: 1 } is a later phase's
+//! - a value on `fill` is left out: a measured length read as a Len is a later phase's
 //! - a value on `fill` is left out: `min()` read as a Len is a later phase's
 //! - `fill`: a transition the spike does not read
 #![allow(unused, clippy::all)]
@@ -113,6 +111,9 @@ impl RenderOnce for MeterSegment {
         let n1_background_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(hook_color.clone().unwrap_or_else(|| own_meter_segment_hue.clone().unwrap_or_else(|| if rt.dark { (theme.color_series_9) } else { (theme.color_series_1) }))); v };
         let n1_height: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Frac(1.0_f32)); v };
         let n1_box_shadow: Option<Vec<gpui::BoxShadow>> = { let mut v: Option<Vec<gpui::BoxShadow>> = None; v = Some(vec![crate::runtime::shadow(true, (rt.px(theme.border_thin)), (crate::runtime::L::Px(0.0)), (crate::runtime::L::Px(0.0)), (crate::runtime::L::Px(0.0)), (hook_gap_color.clone().unwrap_or_else(|| theme.color_background)))]); v };
+        let n1_flex_basis: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v };
+        let n1_flex_grow: Option<f32> = { let mut v: Option<f32> = None; v = Some(0.0_f32); v };
+        let n1_flex_shrink: Option<f32> = { let mut v: Option<f32> = None; v = Some(0.0_f32); v };
         let n1_min_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v };
         div()
             .id(id.clone())
@@ -122,6 +123,9 @@ impl RenderOnce for MeterSegment {
                     .id("fill-1")
                     .when_some(n1_background_color.clone(), |el, v| el.bg(v))
                     .when_some(n1_box_shadow.clone(), |el, v| el.shadow(v))
+                    .when_some(n1_flex_basis.clone(), |el, v| el.flex_basis(v.len()))
+                    .when_some(n1_flex_grow.clone(), |el, v| crate::runtime::grow(el, v))
+                    .when_some(n1_flex_shrink.clone(), |el, v| crate::runtime::shrink(el, v))
                     .when_some(n1_height.clone(), |el, v| el.h(v.len()))
                     .when_some(n1_min_width.clone(), |el, v| el.min_w(v.len()))
             )

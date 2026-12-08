@@ -4,7 +4,6 @@
 //! Left out:
 //! - `--icon-size` sets another element's hook, which waits on the scope element
 //! - `host`: `overflow-wrap`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `host`: `text-align` has no GPUI form in the spike
 //! - `host`: `letter-spacing`: GPUI's text style has no letter spacing
 //! - `heading`: `letter-spacing`: GPUI's text style has no letter spacing
 //! - a value on `host` is left out: `46ch` is a length the spike does not read
@@ -139,6 +138,7 @@ impl RenderOnce for Empty {
         let host_padding_right: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_padding.clone().unwrap_or_else(|| rt.px(theme.space_2xl))); v };
         let host_padding_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_padding.clone().unwrap_or_else(|| rt.px(theme.space_2xl))); v };
         let host_padding_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_padding.clone().unwrap_or_else(|| rt.px(theme.space_2xl))); v };
+        let host_text_align: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("center"); v };
         let n1_em = host_em;
         let n1_current = host_current;
         let n2_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(hook_icon_color.clone().unwrap_or_else(|| theme.color_foreground_subtle)); v };
@@ -196,6 +196,7 @@ impl RenderOnce for Empty {
             .when_some(host_padding_left.clone(), |el, v| el.pl(v.def()))
             .when_some(host_padding_right.clone(), |el, v| el.pr(v.def()))
             .when_some(host_padding_top.clone(), |el, v| el.pt(v.def()))
+            .when_some(host_text_align.clone(), |el, v| match v { "left" => el.text_left(), "start" => el.text_left(), "center" => el.text_center(), "right" => el.text_right(), "end" => el.text_right(), _ => el })
             .when(icon.is_some(), |el| el.child(
                 div()
                     .id("icon-1")

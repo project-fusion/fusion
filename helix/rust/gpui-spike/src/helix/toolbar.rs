@@ -23,8 +23,7 @@
 //! - `--helix-text-control` sets another element's hook, which waits on the scope element
 //! - `--helix-text-field` sets another element's hook, which waits on the scope element
 //! - `--helix-text-field-label` sets another element's hook, which waits on the scope element
-//! - `toolbar`: `overflow-x` has no GPUI form in the spike
-//! - `toolbar`: `scrollbar-width` has no GPUI form in the spike
+//! - `toolbar`: `scrollbar-width`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - the role `toolbar` has no AccessKit form in the spike
 #![allow(unused, clippy::all)]
 
@@ -178,6 +177,7 @@ impl RenderOnce for Toolbar {
         let n1_padding_right: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_padding.clone().unwrap_or_else(|| rt.px(theme.space_none))); v };
         let n1_padding_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_padding.clone().unwrap_or_else(|| rt.px(theme.space_none))); v };
         let n1_padding_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_padding.clone().unwrap_or_else(|| rt.px(theme.space_none))); v };
+        let n1_overflow_x: Option<&'static str> = { let mut v: Option<&'static str> = None; if scrollable { v = Some("auto"); } v };
         let n1_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; if orientation == Some(ToolbarOrientation::Vertical) { v = Some("column"); } v };
         let n2_em = n1_em;
         let n2_current = n1_current;
@@ -207,6 +207,7 @@ impl RenderOnce for Toolbar {
                     .when_some(n1_gap.clone(), |el, v| el.gap(v.def()))
                     .when_some(n1_max_width.clone(), |el, v| el.max_w(v.len()))
                     .when_some(n1_min_width.clone(), |el, v| el.min_w(v.len()))
+                    .when_some(n1_overflow_x.clone(), |el, v| match v { "hidden" => el.overflow_x_hidden(), "clip" => el.overflow_x_hidden(), "auto" => el.overflow_x_scroll(), "scroll" => el.overflow_x_scroll(), _ => el })
                     .when_some(n1_padding_bottom.clone(), |el, v| el.pb(v.def()))
                     .when_some(n1_padding_left.clone(), |el, v| el.pl(v.def()))
                     .when_some(n1_padding_right.clone(), |el, v| el.pr(v.def()))

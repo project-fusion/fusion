@@ -24,7 +24,6 @@
 //! - `--helix-space-row-bleed` sets another element's hook, which waits on the scope element
 //! - `--log-padding-inline` sets another element's hook, which waits on the scope element
 //! - `host`: `grid-template-rows` has no GPUI form in the spike
-//! - `controls`: `border-block-end` has no GPUI form in the spike
 //! - `filter`: `font`: it has no meaning in a GPUI layout, or GPUI already does it
 //! - the live region `heard` is not announced: GPUI's AccessKit tree has no live regions in the spike
 #![allow(unused, clippy::all)]
@@ -180,6 +179,8 @@ impl RenderOnce for SandboxConsole {
         let n1_em = n1_font_size.unwrap_or(host_em);
         let n1_current = host_current;
         let n1_align_items: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("center"); v };
+        let n1_border_bottom_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.border_thin)); v };
+        let n1_border_bottom_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(theme.color_border); v };
         let n1_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("flex"); v };
         let n1_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("row"); v };
         let n1_font_family: Option<gpui::SharedString> = { let mut v: Option<gpui::SharedString> = None; v = Some(theme.font_sans.clone()); v };
@@ -237,6 +238,7 @@ impl RenderOnce for SandboxConsole {
                         .id("controls-1")
                         .when_some(n1_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
                         .when_some(n1_align_items.clone(), |el, v| match v { "center" => el.items_center(), "start" => el.items_start(), "flex-start" => el.items_start(), "end" => el.items_end(), "flex-end" => el.items_end(), "baseline" => el.items_baseline(), "stretch" => el.items_stretch(), _ => el })
+                        .when_some(n1_border_bottom_width.clone(), |el, v| el.border_b(v.abs()))
                         .when_some(n1_flex_direction.clone(), |el, v| match v { "row" => el.flex_row(), "column" => el.flex_col(), "row-reverse" => el.flex_row_reverse(), "column-reverse" => el.flex_col_reverse(), _ => el })
                         .when_some(n1_font_family.clone(), |el, v| el.font_family(v))
                         .when_some(n1_font_size.clone(), |el, v| el.text_size(v.pixels()))

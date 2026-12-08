@@ -20,3 +20,8 @@ version = "0.0.0"
 [dependencies]
 gpui = { package = "gpui-pre", version = "=0.3.12" }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.12", features = ["font-kit", "runtime_shaders"] }
+
+[features]
+# GPUI's frame profiler, which `bench` reads to print how long each frame's
+# draw took: `cargo run --release --features profile -- bench 500`.
+profile = ["gpui/profiler"]

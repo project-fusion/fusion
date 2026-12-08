@@ -5,7 +5,7 @@
 //! - the `map` machine: it is drawn at rest, and nothing runs it
 //! - the state `placed` has no Rust form in the spike and never holds
 //! - `host`: `pointer-events`: it has no meaning in a GPUI layout, or GPUI already does it
-//! - `host`: `z-index` has no GPUI form in the spike
+//! - `host`: `z-index`: GPUI stacks children in order, and a layer by its deferred priority
 //! - a value on `host` is left out: a measured length read as a Len is a later phase's
 //! - `position`: `transform`: GPUI transforms no `div`, so a translate, a scale, or a rotate waits
 //! - a rule on `position` is left out: it reads the state `placed`

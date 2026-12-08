@@ -10,7 +10,8 @@
 //! - `reduce` sets GPUI's reduce-motion flag.
 //! - `bench <count>` draws `count` buttons, badges and tags, asks for a new
 //!   frame every frame, prints the frame times of 600 frames after a warm
-//!   up, and quits.
+//!   up, and quits. With `profile` built in, it prints how long each frame's
+//!   draw took as well. `plain` draws hand-written boxes of the same shape.
 
 mod acme;
 mod derive;
@@ -41,6 +42,9 @@ struct Gallery {
     focus: FocusHandle,
     /// In `bench`, how many of each element to draw, and the frames seen.
     bench: Option<(usize, Vec<Instant>)>,
+    /// Whether `bench` draws plain boxes written by hand in place of Helix's
+    /// elements, to tell GPUI's own cost from the written code's.
+    plain: bool,
 }
 
 const TONES: [(ButtonTone, &str); 4] = [
@@ -269,6 +273,60 @@ impl Gallery {
             .into_any_element()
     }
 
+    /// Three plain boxes for each of `count`, shaped as a button, a badge,
+    /// and a tag are, with no state and no resolved values.
+    fn plain(&self, count: usize, cx: &App) -> AnyElement {
+        let theme = cx.theme();
+        let mut grid = div().flex().flex_row().flex_wrap().gap_1();
+        for index in 0..count {
+            grid = grid
+                .child(
+                    div()
+                        .id(("plain-button", index))
+                        .flex()
+                        .items_center()
+                        .h(px(32.))
+                        .px(px(12.))
+                        .rounded(px(4.))
+                        .border_1()
+                        .border_color(theme.color_border)
+                        .bg(theme.color_background)
+                        .text_color(theme.color_foreground)
+                        .child("Button"),
+                )
+                .child(
+                    div()
+                        .id(("plain-badge", index))
+                        .relative()
+                        .flex()
+                        .child("Mail")
+                        .child(
+                            div()
+                                .absolute()
+                                .top(px(-4.))
+                                .right(px(-4.))
+                                .px(px(4.))
+                                .rounded_full()
+                                .bg(theme.color_primary)
+                                .text_color(theme.color_foreground_on_primary)
+                                .child("8"),
+                        ),
+                )
+                .child(
+                    div()
+                        .id(("plain-tag", index))
+                        .flex()
+                        .items_center()
+                        .h(px(24.))
+                        .px(px(8.))
+                        .rounded(px(4.))
+                        .bg(theme.color_neutral_subtle)
+                        .child("Tag"),
+                );
+        }
+        grid.into_any_element()
+    }
+
     fn bench(&self, count: usize) -> AnyElement {
         let mut grid = div().flex().flex_row().flex_wrap().gap_1();
         for index in 0..count {
@@ -325,11 +383,29 @@ impl Render for Gallery {
                     at(0.99),
                     sorted[sorted.len() - 1]
                 );
+                #[cfg(feature = "profile")]
+                {
+                    let draws = window.frame_duration_snapshot().draw_duration_histogram;
+                    let ms = |ns: u64| ns as f64 / 1_000_000.0;
+                    println!(
+                        "draw {count}: {} frames, mean {:.2} ms, p50 {:.2} ms, p95 {:.2} ms, p99 {:.2} ms, max {:.2} ms",
+                        draws.len(),
+                        draws.mean() / 1_000_000.0,
+                        ms(draws.value_at_quantile(0.5)),
+                        ms(draws.value_at_quantile(0.95)),
+                        ms(draws.value_at_quantile(0.99)),
+                        ms(draws.max())
+                    );
+                }
                 cx.quit();
             }
             window.request_animation_frame();
             let count = *count;
-            return root.child(self.bench(count));
+            return if self.plain {
+                root.child(self.plain(count, cx))
+            } else {
+                root.child(self.bench(count))
+            };
         }
         root.child(self.buttons(cx))
             .child(self.icon_buttons(cx))
@@ -350,6 +426,7 @@ fn main() {
         .position(|one| one == "bench")
         .and_then(|at| args.get(at + 1))
         .and_then(|count| count.parse::<usize>().ok());
+    let plain = args.iter().any(|one| one == "plain");
     let started = Instant::now();
     application().run(move |cx: &mut App| {
         let theme = if dark { Theme::dark(cx) } else { Theme::light(cx) };
@@ -382,6 +459,7 @@ fn main() {
                         Gallery {
                             focus,
                             bench: bench.map(|count| (count, Vec::new())),
+                            plain,
                         }
                     })
                 },

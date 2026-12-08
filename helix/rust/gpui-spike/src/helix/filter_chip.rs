@@ -21,7 +21,6 @@
 //! - `--helix-size-icon-tight` sets another element's hook, which waits on the scope element
 //! - a value on `host` is left out: a value the element around sets read as a Len is a later phase's
 //! - a value on `field` is left out: `20ch` is a length the spike does not read
-//! - `values`: `flex-shrink` has no GPUI form in the spike
 //! - `dismiss`: `background` has no GPUI form in the spike
 //! - `dismiss`: `border` has no GPUI form in the spike
 //! - `dismiss`: `cursor`: it has no meaning in a GPUI layout, or GPUI already does it
@@ -239,6 +238,7 @@ impl RenderOnce for FilterChip {
         let n10_overflow: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("hidden"); v };
         let n10_text_overflow: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("ellipsis"); v };
         let n10_white_space: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("nowrap"); v };
+        let n10_flex_shrink: Option<f32> = { let mut v: Option<f32> = None; v = Some(1000.0_f32); v };
         let n10_font_weight: Option<f32> = { let mut v: Option<f32> = None; v = Some(theme.weight_medium); v };
         let n10_display: Option<&'static str> = { let mut v: Option<&'static str> = None; if !(!children.is_empty()) { v = Some("none"); } v };
         let n11_em = n10_em;
@@ -331,6 +331,7 @@ impl RenderOnce for FilterChip {
                 div()
                     .id("values-10")
                     .when_some(n10_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
+                    .when_some(n10_flex_shrink.clone(), |el, v| crate::runtime::shrink(el, v))
                     .when_some(n10_font_weight.clone(), |el, v| el.font_weight(gpui::FontWeight(v)))
                     .when_some(n10_min_width.clone(), |el, v| el.min_w(v.len()))
                     .when_some(n10_overflow.clone(), |el, v| match v { "hidden" => el.overflow_hidden(), "clip" => el.overflow_hidden(), _ => el })

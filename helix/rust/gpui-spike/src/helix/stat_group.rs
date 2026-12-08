@@ -2,9 +2,7 @@
 //! Do not edit: change the source and run it again.
 //!
 //! Left out:
-//! - `host`: `column-gap` has no GPUI form in the spike
 //! - a rule on `host` is left out: it asks `columns` for a value the spike does not compare
-//! - `host`: `border-inline-start` has no GPUI form in the spike
 #![allow(unused, clippy::all)]
 
 use std::rc::Rc;
@@ -91,22 +89,27 @@ impl RenderOnce for StatGroup {
         let host_flex_wrap: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("wrap"); v };
         let host_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = own_stat_group_gap.clone(); v };
         let host_grid_template_columns: Option<&'static str> = { let mut v: Option<&'static str> = None; v };
+        let host_column_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; if divided { v = (|| -> Option<crate::runtime::L> { Some((own_stat_group_gap.clone())? * (2.0_f32)) })(); } v };
         let host_overflow: Option<&'static str> = { let mut v: Option<&'static str> = None; if divided { v = Some("hidden"); } v };
         let n1_em = host_em;
         let n1_current = host_current;
         let n2_em = n1_em;
         let n2_current = n1_current;
+        let n2_border_left_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; if divided { v = Some(rt.px(theme.border_thin)); } v };
+        let n2_border_left_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; if divided { v = Some(theme.color_border); } v };
         let n2_margin_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; if divided { v = (|| -> Option<crate::runtime::L> { Some(((|| -> Option<crate::runtime::L> { Some((own_stat_group_gap.clone())? * (-1.0_f32)) })())? - (rt.px(theme.border_thin))) })(); } v };
         let n2_padding_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; if divided { v = own_stat_group_gap.clone(); } v };
         let mut children = children;
         div()
             .id(id.clone())
             .when_some(host_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
+            .when_some(host_column_gap.clone(), |el, v| el.gap_x(v.def()))
             .when_some(host_flex_wrap.clone(), |el, v| match v { "wrap" => el.flex_wrap(), "nowrap" => el.flex_nowrap(), _ => el })
             .when_some(host_gap.clone(), |el, v| el.gap(v.def()))
             .when_some(host_grid_template_columns.clone(), |el, v| match v { "minmax(0, 1fr)" => el, _ => el })
             .when_some(host_overflow.clone(), |el, v| match v { "hidden" => el.overflow_hidden(), "clip" => el.overflow_hidden(), _ => el })
             .children(std::mem::take(&mut children).into_iter().map(|child| crate::runtime::slotted(child, |el| el
+                        .when_some(n2_border_left_width.clone(), |el, v| el.border_l(v.abs()))
                         .when_some(n2_margin_left.clone(), |el, v| el.ml(v.len()))
                         .when_some(n2_padding_left.clone(), |el, v| el.pl(v.def())))))
     }

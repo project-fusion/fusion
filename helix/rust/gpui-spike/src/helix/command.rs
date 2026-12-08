@@ -15,7 +15,6 @@
 //! - `--listbox-background-color` sets another element's hook, which waits on the scope element
 //! - a value on `host` is left out: `min()` read as a Len is a later phase's
 //! - `listbox`: `border` has no GPUI form in the spike
-//! - `footer`: `border-block-start` has no GPUI form in the spike
 //! - `option`'s hook `padding`, set from outside, reads its default
 //! - the live region `live` is not announced: GPUI's AccessKit tree has no live regions in the spike
 #![allow(unused, clippy::all)]
@@ -436,6 +435,8 @@ impl RenderOnce for Command {
         let n20_em = n20_font_size.unwrap_or(n1_em);
         let n20_current = n20_color.unwrap_or(n1_current);
         let n20_align_items: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("center"); v };
+        let n20_border_top_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.border_thin)); v };
+        let n20_border_top_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(theme.color_border); v };
         let n20_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("flex"); v };
         let n20_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_sm)); v };
         let n20_padding_top: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_xs)); v };
@@ -502,6 +503,8 @@ impl RenderOnce for Command {
                             .id("footer-20")
                             .when_some(n20_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
                             .when_some(n20_align_items.clone(), |el, v| match v { "center" => el.items_center(), "start" => el.items_start(), "flex-start" => el.items_start(), "end" => el.items_end(), "flex-end" => el.items_end(), "baseline" => el.items_baseline(), "stretch" => el.items_stretch(), _ => el })
+                            .when_some(n20_border_top_color.clone(), |el, v| el.border_color(v))
+                            .when_some(n20_border_top_width.clone(), |el, v| el.border_t(v.abs()))
                             .when_some(n20_color.clone(), |el, v| el.text_color(v))
                             .when_some(n20_font_size.clone(), |el, v| el.text_size(v.pixels()))
                             .when_some(n20_gap.clone(), |el, v| el.gap(v.def()))

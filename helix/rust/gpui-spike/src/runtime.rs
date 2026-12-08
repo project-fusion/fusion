@@ -426,6 +426,16 @@ pub fn flex<E: Styled>(el: E, (grow, shrink, basis): (f32, f32, L)) -> E {
     el.flex_grow_n(grow).flex_shrink_n(shrink).flex_basis(basis.len())
 }
 
+/// Sets `el`'s flex grow, as `flex-grow` does.
+pub fn grow<E: Styled>(el: E, grow: f32) -> E {
+    el.flex_grow_n(grow)
+}
+
+/// Sets `el`'s flex shrink, as `flex-shrink` does.
+pub fn shrink<E: Styled>(el: E, shrink: f32) -> E {
+    el.flex_shrink_n(shrink)
+}
+
 /// The grow and shrink setters GPUI names by their value alone.
 trait FlexN {
     fn flex_grow_n(self, grow: f32) -> Self;

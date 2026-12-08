@@ -9,8 +9,6 @@
 //! - a rule on `list` is left out: its condition Container { below: "22rem" } is a later phase's
 //! - `host`: `container-type` has no GPUI form in the spike
 //! - a value on `host` is left out: `fit-content` is a length the spike does not read
-//! - `list`: `column-gap` has no GPUI form in the spike
-//! - `list`: `row-gap` has no GPUI form in the spike
 //! - a value on `list` is left out: a value of several parts read as a Word is a later phase's
 #![allow(unused, clippy::all)]
 
@@ -140,6 +138,8 @@ impl RenderOnce for DescriptionList {
         let n1_margin_right: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n1_margin_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
         let n1_margin_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
+        let n1_column_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; if direction == Some(DescriptionListDirection::Row) { v = Some(hook_column_gap.clone().unwrap_or_else(|| rt.px(theme.space_lg))); } v };
+        let n1_row_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; if direction == Some(DescriptionListDirection::Row) { v = own_description_list_gap.clone(); } v };
         let n1_grid_template_columns: Option<&'static str> = { let mut v: Option<&'static str> = None; if direction == Some(DescriptionListDirection::Row) { v = Some("minmax(0, 1fr)"); } v };
         let n2_em = n1_em;
         let n2_current = n1_current;
@@ -155,12 +155,14 @@ impl RenderOnce for DescriptionList {
                 div()
                     .id("list-1")
                     .when_some(n1_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
+                    .when_some(n1_column_gap.clone(), |el, v| el.gap_x(v.def()))
                     .when_some(n1_gap.clone(), |el, v| el.gap(v.def()))
                     .when_some(n1_grid_template_columns.clone(), |el, v| match v { "minmax(0, 1fr)" => el, _ => el })
                     .when_some(n1_margin_bottom.clone(), |el, v| el.mb(v.len()))
                     .when_some(n1_margin_left.clone(), |el, v| el.ml(v.len()))
                     .when_some(n1_margin_right.clone(), |el, v| el.mr(v.len()))
                     .when_some(n1_margin_top.clone(), |el, v| el.mt(v.len()))
+                    .when_some(n1_row_gap.clone(), |el, v| el.gap_y(v.def()))
                     .children(std::mem::take(&mut children))
             )
     }

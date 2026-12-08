@@ -3,7 +3,7 @@
 //!
 //! Left out:
 //! - the `toggle-set` machine: it is drawn at rest, and nothing runs it
-//! - `host`: `border-block-start` has no GPUI form in the spike
+//! - a rule on `host` is left out: its condition Child { first: false } is a later phase's
 #![allow(unused, clippy::all)]
 
 use std::rc::Rc;

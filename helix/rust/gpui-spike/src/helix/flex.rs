@@ -9,8 +9,6 @@
 //! - a rule on `host` is left out: it reads `gap`, which is no prop the spike draws
 //! - a rule on `host` is left out: it reads `row-gap`, which is no prop the spike draws
 //! - a rule on `host` is left out: it reads `column-gap`, which is no prop the spike draws
-//! - `host`: `column-gap` has no GPUI form in the spike
-//! - `host`: `row-gap` has no GPUI form in the spike
 //! - a rule on `host` is left out: it reads `wrap`, which is no prop the spike draws
 #![allow(unused, clippy::all)]
 
@@ -166,8 +164,10 @@ impl RenderOnce for Flex {
         let own_flex_column_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = own_flex_gap.clone(); v };
         let host_em = crate::runtime::L::Px(rt.rem);
         let host_current = theme.color_foreground;
+        let host_column_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = own_flex_column_gap.clone(); v };
         let host_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("flex"); if inline { v = Some("inline-flex"); } v };
         let host_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("row"); if direction == Some(FlexDirection::Column) { v = Some("column"); } if direction == Some(FlexDirection::RowReverse) { v = Some("row-reverse"); } if direction == Some(FlexDirection::ColumnReverse) { v = Some("column-reverse"); } v };
+        let host_row_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = own_flex_row_gap.clone(); v };
         let host_align_items: Option<&'static str> = { let mut v: Option<&'static str> = None; if (layout == Some(FlexLayout::Cluster) || layout == Some(FlexLayout::Flank) || layout == Some(FlexLayout::FlankEnd) || layout == Some(FlexLayout::Split)) { v = Some("center"); } if align_items == Some(FlexAlignItems::Start) { v = Some("flex-start"); } if align_items == Some(FlexAlignItems::Center) { v = Some("center"); } if align_items == Some(FlexAlignItems::End) { v = Some("flex-end"); } if align_items == Some(FlexAlignItems::Baseline) { v = Some("baseline"); } if align_items == Some(FlexAlignItems::Stretch) { v = Some("stretch"); } v };
         let host_flex_wrap: Option<&'static str> = { let mut v: Option<&'static str> = None; if (layout == Some(FlexLayout::Cluster) || layout == Some(FlexLayout::Flank) || layout == Some(FlexLayout::FlankEnd) || layout == Some(FlexLayout::Split)) { v = Some("wrap"); } if layout == Some(FlexLayout::Switch) { v = Some("wrap"); } v };
         let host_justify_content: Option<&'static str> = { let mut v: Option<&'static str> = None; if layout == Some(FlexLayout::Split) { v = Some("space-between"); } if justify_content == Some(FlexJustifyContent::Start) { v = Some("flex-start"); } if justify_content == Some(FlexJustifyContent::Center) { v = Some("center"); } if justify_content == Some(FlexJustifyContent::End) { v = Some("flex-end"); } if justify_content == Some(FlexJustifyContent::Between) { v = Some("space-between"); } if justify_content == Some(FlexJustifyContent::Around) { v = Some("space-around"); } v };
@@ -182,9 +182,11 @@ impl RenderOnce for Flex {
             .when_some(host_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
             .when_some(host_align_content.clone(), |el, v| match v { "start" => el.content_start(), "center" => el.content_center(), "end" => el.content_end(), "space-between" => el.content_between(), "stretch" => el.content_stretch(), _ => el })
             .when_some(host_align_items.clone(), |el, v| match v { "center" => el.items_center(), "start" => el.items_start(), "flex-start" => el.items_start(), "end" => el.items_end(), "flex-end" => el.items_end(), "baseline" => el.items_baseline(), "stretch" => el.items_stretch(), _ => el })
+            .when_some(host_column_gap.clone(), |el, v| el.gap_x(v.def()))
             .when_some(host_flex_direction.clone(), |el, v| match v { "row" => el.flex_row(), "column" => el.flex_col(), "row-reverse" => el.flex_row_reverse(), "column-reverse" => el.flex_col_reverse(), _ => el })
             .when_some(host_flex_wrap.clone(), |el, v| match v { "wrap" => el.flex_wrap(), "nowrap" => el.flex_nowrap(), _ => el })
             .when_some(host_justify_content.clone(), |el, v| match v { "center" => el.justify_center(), "start" => el.justify_start(), "flex-start" => el.justify_start(), "end" => el.justify_end(), "flex-end" => el.justify_end(), "space-between" => el.justify_between(), "space-around" => el.justify_around(), "space-evenly" => el.justify_evenly(), _ => el })
+            .when_some(host_row_gap.clone(), |el, v| el.gap_y(v.def()))
             .children(std::mem::take(&mut children))
     }
 }

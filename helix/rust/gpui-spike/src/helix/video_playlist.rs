@@ -5,8 +5,6 @@
 //! - the `video-playlist` machine: it is drawn at rest, and nothing runs it
 //! - the state `ended` has no Rust form in the spike and never holds
 //! - the state `no-thumbnails` has no Rust form in the spike and never holds
-//! - `items`: `overflow-y` has no GPUI form in the spike
-//! - `empty`: `text-align` has no GPUI form in the spike
 //! - the role `list` has no AccessKit form in the spike
 //! - the live region `live` is not announced: GPUI's AccessKit tree has no live regions in the spike
 #![allow(unused, clippy::all)]
@@ -314,6 +312,7 @@ impl RenderOnce for VideoPlaylist {
         let n4_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("column"); v };
         let n4_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_items_gap.clone().unwrap_or_else(|| rt.px(theme.space_2xs))); v };
         let n4_max_height: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_size.clone().unwrap_or_else(|| crate::runtime::L::Px(26.0_f32 * rt.rem))); v };
+        let n4_overflow_y: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("auto"); v };
         let n5_em = n4_em;
         let n5_current = n4_current;
         let n6_em = n5_em;
@@ -326,6 +325,7 @@ impl RenderOnce for VideoPlaylist {
         let n7_padding_right: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_empty_padding.clone().unwrap_or_else(|| rt.px(theme.space_md))); v };
         let n7_padding_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_empty_padding.clone().unwrap_or_else(|| rt.px(theme.space_md))); v };
         let n7_padding_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_empty_padding.clone().unwrap_or_else(|| rt.px(theme.space_md))); v };
+        let n7_text_align: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("center"); v };
         let n8_em = n7_em;
         let n8_current = n7_current;
         let n9_em = n8_em;
@@ -353,6 +353,7 @@ impl RenderOnce for VideoPlaylist {
                     .when_some(n4_flex_direction.clone(), |el, v| match v { "row" => el.flex_row(), "column" => el.flex_col(), "row-reverse" => el.flex_row_reverse(), "column-reverse" => el.flex_col_reverse(), _ => el })
                     .when_some(n4_gap.clone(), |el, v| el.gap(v.def()))
                     .when_some(n4_max_height.clone(), |el, v| el.max_h(v.len()))
+                    .when_some(n4_overflow_y.clone(), |el, v| match v { "hidden" => el.overflow_y_hidden(), "clip" => el.overflow_y_hidden(), "auto" => el.overflow_y_scroll(), "scroll" => el.overflow_y_scroll(), _ => el })
                     .children(std::mem::take(&mut children))
             )
             .when(empty.is_some(), |el| {
@@ -366,6 +367,7 @@ impl RenderOnce for VideoPlaylist {
                         .when_some(n7_padding_left.clone(), |el, v| el.pl(v.def()))
                         .when_some(n7_padding_right.clone(), |el, v| el.pr(v.def()))
                         .when_some(n7_padding_top.clone(), |el, v| el.pt(v.def()))
+                        .when_some(n7_text_align.clone(), |el, v| match v { "left" => el.text_left(), "start" => el.text_left(), "center" => el.text_center(), "right" => el.text_right(), "end" => el.text_right(), _ => el })
                         .when_some(empty.take(), |el, child| el.child(child))
                 )
             })

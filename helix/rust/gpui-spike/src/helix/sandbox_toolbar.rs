@@ -19,7 +19,6 @@
 //! - `--helix-text-control` sets another element's hook, which waits on the scope element
 //! - `--helix-text-field` sets another element's hook, which waits on the scope element
 //! - `--helix-text-field-label` sets another element's hook, which waits on the scope element
-//! - `host`: `border-block-end` has no GPUI form in the spike
 #![allow(unused, clippy::all)]
 
 use std::rc::Rc;
@@ -88,6 +87,8 @@ impl RenderOnce for SandboxToolbar {
         let host_align_items: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("center"); v };
         let host_background_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(theme.color_background); v };
         let host_height: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_size.clone().unwrap_or_else(|| rt.px(theme.size_control_lg))); v };
+        let host_border_bottom_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.border_thin)); v };
+        let host_border_bottom_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(theme.color_border); v };
         let host_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("flex"); v };
         let host_flex_direction: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("row"); v };
         let host_min_height: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(0.0)); v };
@@ -121,6 +122,7 @@ impl RenderOnce for SandboxToolbar {
             .when_some(host_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
             .when_some(host_align_items.clone(), |el, v| match v { "center" => el.items_center(), "start" => el.items_start(), "flex-start" => el.items_start(), "end" => el.items_end(), "flex-end" => el.items_end(), "baseline" => el.items_baseline(), "stretch" => el.items_stretch(), _ => el })
             .when_some(host_background_color.clone(), |el, v| el.bg(v))
+            .when_some(host_border_bottom_width.clone(), |el, v| el.border_b(v.abs()))
             .when_some(host_flex_direction.clone(), |el, v| match v { "row" => el.flex_row(), "column" => el.flex_col(), "row-reverse" => el.flex_row_reverse(), "column-reverse" => el.flex_col_reverse(), _ => el })
             .when_some(host_height.clone(), |el, v| el.h(v.len()))
             .when_some(host_min_height.clone(), |el, v| el.min_h(v.len()))
