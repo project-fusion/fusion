@@ -30,6 +30,7 @@ cortex why
 | `why` | Prints how an answer was derived: the facts it was given, why, and the notes under each |
 | `forget` | Removes an episode, or every episode from a file, with everything derived from it |
 | `replay` | Asks another model the same question with the same facts, and compares the answers |
+| `journal` | Writes and reads handovers, decisions, findings, and notes about a piece of work, for the next session |
 
 `--json` is on every verb. [The quickstart](https://github.com/project-fusion/fusion/blob/main/cortex/docs/content/quickstart.mdx)
 runs a session from install to `forget`, and

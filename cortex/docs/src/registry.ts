@@ -98,6 +98,14 @@ export const pages: DocPage[] = [
     slug: 'vectors',
     title: 'Scoring memory by meaning',
   },
+  {
+    description:
+      'Record handovers, decisions, and findings about a piece of work, and read the current ones before the next session starts.',
+    order: 5,
+    section: 'Guides',
+    slug: 'journal',
+    title: 'Handing work between sessions',
+  },
 ]
 
 export const findPage = (slug: string): DocPage | undefined =>
