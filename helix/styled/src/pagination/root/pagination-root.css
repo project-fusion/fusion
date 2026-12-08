@@ -148,16 +148,23 @@
   opacity: 0;
   pointer-events: none;
   position: absolute;
-  transition:
-    translate var(--helix-duration-normal) var(--helix-easing-emphasized),
-    inline-size var(--helix-duration-normal) var(--helix-easing-emphasized),
-    opacity var(--helix-duration-fast) var(--helix-easing-standard);
+  /* **Placed where it is, and carried only to a new page.** A chip that
+     transitioned every placement slid in along a Data Table's footer on
+     load, as the footer settled, measured in round 19. */
+  transition: opacity var(--helix-duration-fast) var(--helix-easing-standard);
   translate: var(--indicator-x, 0px) var(--indicator-y, 0px);
   z-index: var(--helix-layer-base);
 }
 
 [part="indicator"][data-placed] {
   opacity: 1;
+}
+
+[part="indicator"][data-moving] {
+  transition:
+    translate var(--helix-duration-normal) var(--helix-easing-emphasized),
+    inline-size var(--helix-duration-normal) var(--helix-easing-emphasized),
+    opacity var(--helix-duration-fast) var(--helix-easing-standard);
 }
 
 [part="indicator"][data-placed] ~ [part="item"] [part~="page"][aria-current="page"] {

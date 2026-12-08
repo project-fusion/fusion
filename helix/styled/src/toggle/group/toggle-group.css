@@ -194,21 +194,28 @@
   inset-inline-start: 0;
   position: absolute;
   translate: var(--indicator-x, 0) var(--indicator-y, 0);
-  /* Width is a layout property and the rule is transform and opacity only. */
+  /* **Placed where it is, and carried only to a new item.** A mark that
+     transitioned every placement swept from 144.6 to 46.1 pixels wide on
+     load, as the items it measured settled, measured in round 19. */
   transition:
-    translate var(--helix-duration-normal) var(--helix-easing-emphasized),
-    inline-size var(--helix-duration-normal) var(--helix-easing-emphasized),
     opacity var(--helix-duration-fast) var(--helix-easing-standard),
     scale var(--helix-duration-slow) var(--helix-easing-spring),
     box-shadow var(--helix-duration-feedback) var(--helix-easing-feedback);
   z-index: var(--helix-layer-base);
 }
 
+/* Width is a layout property and the rule is transform and opacity only. */
 [part="indicator"][data-moving] {
   box-shadow:
     var(--helix-material-thumb-press-highlight),
     var(--toggle-group-indicator-shadow, var(--helix-shadow-sm));
   scale: var(--helix-material-thumb-scale);
+  transition:
+    translate var(--helix-duration-normal) var(--helix-easing-emphasized),
+    inline-size var(--helix-duration-normal) var(--helix-easing-emphasized),
+    opacity var(--helix-duration-fast) var(--helix-easing-standard),
+    scale var(--helix-duration-slow) var(--helix-easing-spring),
+    box-shadow var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* Hidden until it has somewhere to be, so it fades in rather than sliding from a
