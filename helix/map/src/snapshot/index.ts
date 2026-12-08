@@ -1,4 +1,5 @@
 export type { CreditPart } from '../credit/credit.js'
+export { FUSION_TILES, OPENFREEMAP_TILES } from '../style/tiles.js'
 export type { MapCamera, MapView, ScreenPoint } from './camera.js'
 export { cameraOf, worldOf } from './camera.js'
 export type { MapSnapshot, SnapshotLayer, SnapshotOptions, SnapshotToward } from './snapshot.js'

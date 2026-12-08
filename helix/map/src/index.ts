@@ -23,9 +23,11 @@ export type { MapColors } from './style/index.js'
 export {
   colorsNow,
   colorsReady,
+  FUSION_TILES,
   fontReady,
   mapColorsFrom,
   mapFontFrom,
+  OPENFREEMAP_TILES,
   PATIENCE,
   settledColor,
 } from './style/index.js'

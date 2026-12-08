@@ -5,7 +5,7 @@ path: /legal/privacy
 title: Privacy policy
 ---
 
-Last updated September 27, 2026. This page describes what the site does with
+Last updated December 8, 2026. This page describes what the site does with
 your data. The site stores very little, so the page is short.
 
 ## We do not collect what you type
@@ -39,11 +39,15 @@ advertising identifier. We do not know how many people visit.
 
 ## Maps load pictures from other services
 
-The maps on the site draw pictures that come from other services:
+The streets, places, and names on the site's maps come from our own tile
+server, `tiles.fusion.dev`, which our hosting provider runs. When that server
+cannot be reached or turns a request away, your browser asks OpenFreeMap for the
+same map instead.
+
+The other pictures on the maps come from other services:
 
 | What | From |
 | --- | --- |
-| Streets, places, and names | OpenFreeMap |
 | Hills and contour lines | Terrain Tiles on Amazon Web Services |
 | Aerial photographs | The U.S. Geological Survey |
 

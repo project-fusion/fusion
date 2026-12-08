@@ -49,9 +49,9 @@ export const MAP_STACK: readonly MapLayer[] = [
     title: 'The style',
   },
   {
-    body: 'Map tiles we will build from OpenStreetMap and serve with no API key or per-view cost. Until then, maps use OpenFreeMap tiles, which use the same format.',
+    body: 'Map tiles from OpenStreetMap, built by OpenFreeMap and served by Fusion at tiles.fusion.dev, with no API key or per-view cost.',
     role: 'Data',
-    stage: 'Declared',
+    stage: 'Active',
     title: 'Tiles',
   },
 ]

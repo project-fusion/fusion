@@ -10,3 +10,4 @@ export {
 } from './map-colors.js'
 export type { MapImage, MapLandmark, MapLibreStyle, MapStyleOptions } from './map-style.js'
 export { MAP_LANDMARKS, mapLibreStyle } from './map-style.js'
+export { FUSION_TILES, OPENFREEMAP_TILES } from './tiles.js'
