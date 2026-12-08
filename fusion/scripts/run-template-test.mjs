@@ -238,9 +238,13 @@ writeFileSync(
    for the `helix-styles` and `helix-docs` tarballs, which answered 200 a few
    minutes later. The release stopped with the packages published under `next`
    and spent the number. So a 404 on a tarball is asked again too, within the
-   same deadline. */
+   same deadline.
+
+   **Thirty minutes, from fifteen.** The next release, 0.263.0, failed the same
+   way, and its `helix-cli-win32-x64` tarball took about 20 minutes to answer.
+   The release job's `timeout-minutes` leaves room for the whole wait. */
 const NOT_VISIBLE_YET = /No version matching|with tag "[^"]+" not found|\.tgz - 404/
-const VISIBLE_WITHIN_MS = 15 * 60 * 1000
+const VISIBLE_WITHIN_MS = 30 * 60 * 1000
 const installStarted = Date.now()
 
 const notVisible = async () => {
