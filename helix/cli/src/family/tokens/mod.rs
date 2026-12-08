@@ -41,7 +41,9 @@ use crate::args::{SystemDesignTokens, SystemTokens};
 use crate::PRODUCT;
 
 pub use dtcg::{design_tokens, Layer};
-pub use file::{Read, Values};
+#[cfg(feature = "internal")]
+pub use file::Read;
+pub use file::Values;
 
 /// The design system a token layer is written for: its name, the names it
 /// gives its tokens, and the key its own data is kept under in each
