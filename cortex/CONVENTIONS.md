@@ -56,12 +56,19 @@ spine, not a module.
 - **`cortex context` reads records others keep and writes none.** Hartley's
   backlog is the loop's authority for items and the handover notes on them,
   and the command opens it read-only, never as immutable, since Hartley may
-  be writing. Decision logs are Markdown files read
-  as they are. A Hartley `project` item reads as `project:<repository>`, the
-  folder before `.claude/worktrees` in its target, and decision logs read as
-  `organization`. Every record is printed with its control characters other
-  than a newline or a tab escaped, so a note never sends a terminal an escape
-  sequence.
+  be writing. Decision logs are Markdown files read as they are. A Hartley
+  `project` item reads as `project:<repository>`, named by the `origin`
+  remote in its target's git config, read as a file and never by running
+  `git`, and decision logs read as `organization`.
+- **Every record `cortex context` prints, and each item's title, is untrusted
+  data between `<untrusted source="…">` tags in Hartley's format**, under a
+  first line that says what they mean, and `--json` marks each record
+  untrusted. A handover is a model's end-of-session text, the path Unit 42's
+  Bedrock attack used. Inside a record, an `untrusted` tag in any spelling
+  Hartley's `text::defanged` catches is broken first, then control and
+  invisible characters are printed as escapes, so a record cannot close its
+  own block, reach a terminal as an escape sequence, or hide text from the
+  person.
 - **Consolidation reads each scope apart.** The pass batches a scope's
   episodes and shows the model only that scope's current facts, so a fact never
   rests on an episode some of its readers may not read.
