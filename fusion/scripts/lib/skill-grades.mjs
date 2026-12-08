@@ -23,7 +23,8 @@
  *   `max` where given.
  * - `file`: a file matching `glob` holds `pattern`, or holds it nowhere when
  *   `present` is false.
- * - `files`: at least `min` files match `glob`.
+ * - `files`: at least `min` files match `glob` (1 when not given), and at most
+ *   `max` where given.
  * - `reply`: the run's last message matches `pattern`.
  * - `command`: `run`, run by the grader in the run's folder, exits `exit`
  *   (0 when not given).
@@ -150,7 +151,10 @@ export const judge = (check, { calls, commands = {}, files = new Map(), reply = 
     case 'files': {
       const glob = globPattern(check.glob)
       const count = [...files.keys()].filter((path) => glob.test(path)).length
-      return { evidence: `${count} files`, passed: count >= (check.min ?? 1) }
+      return {
+        evidence: `${count} files`,
+        passed: count >= (check.min ?? 1) && (check.max === undefined || count <= check.max),
+      }
     }
     case 'reply': {
       const passed = new RegExp(check.pattern, check.flags ?? 'im').test(reply)
