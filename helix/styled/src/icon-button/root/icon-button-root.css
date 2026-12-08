@@ -546,6 +546,56 @@
   );
 }
 
+/* **Glass, clear, and frosted keep their ground under the pointer**, with the
+   ink mixed into it. Mixed into the opaque overlay, a glass button turned to a
+   solid gray tile under the pointer, measured on fusion.dev on December 8,
+   2026: light glass went from 72% white to an opaque gray, and the press wash
+   over that gray ended darker than the button at rest. */
+:host([material="glass"]:not([emphasis="solid"]):not(:disabled)) [part="button"]:hover,
+:host([material="clear"]:not([emphasis="solid"]):not(:disabled)) [part="button"]:hover {
+  background-color: var(
+    --_icon-button-pressed-fill,
+    var(
+      --icon-button-background-color-hover,
+      color-mix(in oklab, var(--helix-color-foreground) 10%, var(--helix-material-panel))
+    )
+  );
+}
+
+:host([material="frosted"]:not([emphasis="solid"]):not(:disabled)) [part="button"]:hover {
+  background-color: var(
+    --_icon-button-pressed-fill,
+    var(
+      --icon-button-background-color-hover,
+      color-mix(
+        in oklab,
+        var(--helix-color-foreground) 10%,
+        var(--helix-material-translucent-strong)
+      )
+    )
+  );
+}
+
+/* **A press on glass or clear is brighter than the button at rest, and than
+   the hover.** In light the hover's ink darkens the ground, so the press wash
+   lies over the ground itself: over the darkened ground it ended darker than
+   rest. In dark the ink already lightens it, so the wash lies over the
+   hovered ground: over the ground itself, the press measured 46 against the
+   hover's 42, a step nobody sees. */
+:host([material="glass"]:not([emphasis="solid"]):not(:disabled)) [part="button"]:active,
+:host([material="clear"]:not([emphasis="solid"]):not(:disabled)) [part="button"]:active {
+  background-color: var(
+    --_icon-button-pressed-fill,
+    var(
+      --icon-button-background-color,
+      light-dark(
+        var(--helix-material-panel),
+        color-mix(in oklab, var(--helix-color-foreground) 10%, var(--helix-material-panel))
+      )
+    )
+  );
+}
+
 :host([raised]:not(:disabled):not([emphasis]):not([material])) [part="button"]:hover,
 :host([raised][emphasis="ghost"]:not(:disabled):not([material])) [part="button"]:hover {
   background-color: var(
