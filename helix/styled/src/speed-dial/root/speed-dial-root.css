@@ -180,16 +180,23 @@
   display: inline-flex;
   inline-size: var(--speed-dial-size, var(--helix-size-control));
   justify-content: center;
-  transition: box-shadow var(--helix-duration-feedback) var(--helix-easing-feedback);
+  transition:
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    box-shadow var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
 /* Lifted under the pointer and set back down on the press, which is what
-   `IconButton`'s `raised` does and what the example's slotted trigger has. */
+   `IconButton`'s `raised` does and what the example's slotted trigger has.
+   **And the fill steps, as a solid Button's does**: a shadow alone is nothing
+   on a dark page, where the trigger drew the same pixels at rest, under the
+   pointer and held, in round 19. A fill a page sets is kept. */
 [part="trigger"]:hover {
+  background-color: var(--speed-dial-background-color, var(--helix-color-primary-surface-hover));
   box-shadow: var(--helix-shadow-lg);
 }
 
 [part="trigger"]:active {
+  background-color: var(--speed-dial-background-color, var(--helix-color-primary-surface-active));
   box-shadow: var(--helix-shadow-sm);
 }
 
