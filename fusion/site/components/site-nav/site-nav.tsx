@@ -261,9 +261,9 @@ export function SiteNav({
        in the DOM and so cannot be observed, and the header announces crossings
        instead.
 
-       `matches` for the state it is already in, since a listener only hears the
-       next change and a reload part-way down the page has already crossed. */
-    setScrolled(header.matches(':state(scrolled)'))
+       `scrolled` for the state it is already in, since a listener only hears
+       the next change and a reload part-way down the page has already crossed. */
+    setScrolled(header.scrolled)
     const hear = (event: Event) => {
       setScrolled((event as CustomEvent<{ scrolled: boolean }>).detail.scrolled)
     }

@@ -96,7 +96,8 @@ import { inSectioningContent } from '../sectioning.js'
  * scroll threshold, with the new state. A custom state cannot be observed the
  * way an attribute can, so listen for this event to follow it. The event uses
  * the header's own threshold and hysteresis, so you do not need a second scroll
- * listener.
+ * listener. The position read when the header connects sends no event: read
+ * `scrolled` for it.
  * @event {ToggleEvent} toggle - The folded region opened or closed. The event carries `newState` and `oldState`.
  *
  * @csspart content - The middle region.
@@ -362,7 +363,24 @@ export class HelixHeadlessAppHeader extends MixinControllerOpen(HelixElement) {
 
   /* Whether the bar currently believes the page has moved, kept alongside the
      custom state so a scroll that changes nothing writes nothing. */
-  private scrolled = false
+  private pastTop = false
+
+  /**
+   * Whether the page is scrolled down from the top, which is when the custom
+   * state `scrolled` is on the host. Read it once your code is ready, then
+   * follow `helix-scrolled`.
+   *
+   * **A property as well as the event, because a bar can start scrolled
+   * without crossing anything.** A reload partway down, or a position the
+   * browser restores, is read when the element connects, and that first read
+   * sends no event: in Next it ran while the element upgraded, before React had
+   * mounted the component holding the handler, so React warned about a state
+   * update on an unmounted component and the page never learned the state,
+   * short of reading `:state(scrolled)` on every scroll.
+   */
+  get scrolled(): boolean {
+    return this.pastTop
+  }
 
   /** What scroll is listened to now, so a change of `scroller` moves it. */
   private source: EventTarget | undefined
@@ -390,7 +408,7 @@ export class HelixHeadlessAppHeader extends MixinControllerOpen(HelixElement) {
     this.source?.removeEventListener('scroll', this.handleScroll)
     this.source = next
     next.addEventListener('scroll', this.handleScroll, { passive: true })
-    this.handleScroll()
+    this.read(false)
   }
 
   /**
@@ -412,19 +430,31 @@ export class HelixHeadlessAppHeader extends MixinControllerOpen(HelixElement) {
    * enough travel to mean the reader moved rather than the layout did.
    */
   private readonly handleScroll = (): void => {
+    this.read(true)
+  }
+
+  /**
+   * Reads the scroll position into the state, and announces a change when
+   * `announce` is set. A scroll announces; the read when the element connects
+   * or `scroller` moves does not, since nothing scrolled, and `scrolled` holds
+   * what it found.
+   */
+  private read(announce: boolean): void {
     const source = this.source ?? window
     const y = source instanceof Element ? source.scrollTop : window.scrollY
     this.follow(y)
-    const next = this.scrolled ? y > 2 : y > 8
-    if (next === this.scrolled) {
+    const next = this.pastTop ? y > 2 : y > 8
+    if (next === this.pastTop) {
       return
     }
-    this.scrolled = next
+    this.pastTop = next
     /* The state is what CSS selects; the event is what anything outside this
        element can hear. Both, because neither covers the other: a state cannot
        be observed and an event cannot be styled. */
     this.toggleState('scrolled', next)
-    this.dispatchEvent(new HelixScrolledEvent({ scrolled: next }))
+    if (announce) {
+      this.dispatchEvent(new HelixScrolledEvent({ scrolled: next }))
+    }
   }
 
   protected override willUpdate(changed: PropertyValues): void {

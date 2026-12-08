@@ -119,6 +119,30 @@ describe('app header', () => {
     window.dispatchEvent(new Event('scroll'))
     expect(seen).toEqual([])
   })
+
+  /* A reload partway down, or a restored position, crosses nothing. Announced
+     while the element upgraded, the event reached a framework before the
+     component holding its handler had mounted, so the page read `scrolled`
+     instead. */
+  test('reads a page that starts scrolled into `scrolled`, and announces only a scroll', async () => {
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 240 })
+    const header = document.createElement('helix-headless-app-header') as HTMLElement & {
+      scrolled: boolean
+    }
+    const heard: boolean[] = []
+    header.addEventListener('helix-scrolled', (event) => {
+      heard.push((event as CustomEvent<{ scrolled: boolean }>).detail.scrolled)
+    })
+    document.body.append(header)
+    expect(header.scrolled).toBe(true)
+    expect(heard).toEqual([])
+
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 })
+    window.dispatchEvent(new Event('scroll'))
+    expect(header.scrolled).toBe(false)
+    expect(heard).toEqual([false])
+    header.remove()
+  })
 })
 
 describe('an app header over a scrolling container', () => {
