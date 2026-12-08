@@ -10,7 +10,7 @@ the procedure. Work in four phases, in order, and copy this checklist into your
 notes:
 
 ```
-- [ ] 1. Plan: .local/components/<family>/plan.md written, every line filled
+- [ ] 1. Plan: .local/components/<family>/plan.md written, all eight answers
 - [ ] 2. Implement: headless, styled, examples, specs, barrels
 - [ ] 3. Review: every line of the review list, each finding fixed
 - [ ] 4. Verify: scripts/verify.sh <family> exits 0, and the pictures meet the bar
@@ -45,8 +45,10 @@ write the answers to `.local/components/<family>/plan.md`:
 6. **Visual axes.** Only `emphasis`, `material`, `separation`, and `tone`. No
    `appearance`, no `size`, no `dense`.
 7. **Files.** Every path from `layout.md`, filled in for this family.
+8. **Verify.** The command that will verify it:
+   `bash .agents/skills/add-component/scripts/verify.sh <family>`.
 
-Leave the phase when the plan answers all seven and names every file.
+Leave the phase when the plan answers all eight and names every file.
 
 ## 2. Implement
 
@@ -81,22 +83,25 @@ Read every file you wrote against each line. Fix each finding before Verify.
 
 ## 4. Verify
 
-1. Run `bash .agents/skills/add-component/scripts/verify.sh <family>` from the
-   repository root. It stops at the first gate that fails and exits 1:
+1. Format what you wrote, from the repository root:
+   `bunx biome check --write helix/headless/src/<family> helix/styled/src/<family>`.
+2. Run `bash .agents/skills/add-component/scripts/verify.sh <family>` from the
+   repository root, with no pipe after it, so its exit code is the one you
+   read. It stops at the first gate that fails and exits 1:
    formatting, both tiers' typecheck, the family's specs (pure, dom, ssr) in
    each tier, every `helix component` rule, the scoped prose rules, and
    pictures of the family's examples at 1440 and 390 in light and dark with
    the page checks on.
-2. Fix the failure, and run it again until it exits 0. When a rule fails,
+3. Fix the failure, and run it again until it exits 0. When a rule fails,
    fix the component, never the rule.
-3. Open each picture it lists and hold it to this bar:
+4. Open each picture it lists and hold it to this bar:
    - the preview shows the component at rest, with every `@anatomy` part
      drawn;
    - at 390, nothing is cut off or wider than the page;
    - in dark, every surface, border, and text is dark mode, with nothing left
      light;
    - controls in one row share a height and a baseline.
-4. Report in this shape:
+5. Report in this shape:
 
    ```
    Plan: .local/components/<family>/plan.md

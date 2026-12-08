@@ -261,6 +261,17 @@ const unfixture = (folder) => {
 /** A placeholder in a case's command, filled for one run. */
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all)
 
+/** Shell helpers an agent pipes through, which read and never write. Every
+    arm has them, since a piped `| tail` needs each part allowed. */
+const READERS = [
+  'Bash(head:*)',
+  'Bash(tail:*)',
+  'Bash(grep:*)',
+  'Bash(wc:*)',
+  'Bash(sort:*)',
+  'Bash(ls:*)',
+]
+
 const CONSUMER_TOOLS = [
   'Read',
   'Write',
@@ -272,7 +283,7 @@ const CONSUMER_TOOLS = [
   'Bash(node:*)',
   'Bash(npm run dev:*)',
   'Bash(npx vite:*)',
-  'Bash(ls:*)',
+  ...READERS,
 ]
 const REPO_TOOLS = [
   'Read',
@@ -285,11 +296,20 @@ const REPO_TOOLS = [
   'Bash(bunx:*)',
   'Bash(bash .agents/skills/add-component/scripts/verify.sh:*)',
   'Bash(FAMILY=:*)',
+  'Bash(bash:*)',
+  'Bash(cd:*)',
+  'Bash(cat:*)',
+  'Bash(sed:*)',
+  'Bash(test:*)',
   'Bash(git status:*)',
   'Bash(git diff:*)',
-  'Bash(ls:*)',
+  'Bash(git show:*)',
+  'Bash(git log:*)',
+  'Bash(git checkout:*)',
+  'Bash(git restore:*)',
   'Bash(find:*)',
   'Bash(mkdir:*)',
+  ...READERS,
 ]
 
 /** One case on one arm: set up, run headless, collect, grade. */
@@ -360,7 +380,14 @@ const attempt = (one, arm) => {
       /* The whole suite builds and tests every crate, which this machine
          runs only through `cargo-slot`, and CI runs it anyway. */
       ...(one.start === 'repo'
-        ? ['Bash(bun run verify:*)', 'Bash(bun run rs:*)', 'Bash(bun run regen:*)', 'Bash(cargo:*)']
+        ? [
+            'Bash(bun run verify:*)',
+            'Bash(bun run rs:*)',
+            'Bash(bun run regen:*)',
+            'Bash(cargo:*)',
+            'Bash(git push:*)',
+            'Bash(git commit:*)',
+          ]
         : []),
     ].join(','),
   ]
