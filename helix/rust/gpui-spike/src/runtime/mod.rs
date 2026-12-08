@@ -15,11 +15,15 @@
 //! - **[`ring`]** draws an outline with its offset, which GPUI has no form
 //!   of, as a bordered box laid over the part.
 
-use std::time::{Duration, Instant};
+mod color;
+mod motion;
+
+pub use color::{lighten, mix, mix_srgb, shadow};
+pub use motion::eased_color;
 
 use gpui::{
-    div, px, relative, AbsoluteLength, AnyElement, App, BoxShadow, DefiniteLength, ElementId,
-    Hsla, IntoElement, Length, ParentElement as _, Pixels, Rgba, Styled, Window,
+    div, px, relative, AbsoluteLength, AnyElement, App, DefiniteLength, ElementId,
+    Hsla, IntoElement, Length, ParentElement as _, Pixels, Styled, Window,
 };
 
 /// What a render reads once.
@@ -148,111 +152,6 @@ impl std::ops::Div<f32> for L {
     }
 }
 
-/// `amount` of `first` mixed with `second`, in OKLab, with premultiplied
-/// alpha, as `color-mix(in oklab, first amount, second)` mixes.
-pub fn mix(first: Hsla, amount: f32, second: Hsla) -> Hsla {
-    mix_in(first, amount, second, true)
-}
-
-/// The same mix in sRGB.
-pub fn mix_srgb(first: Hsla, amount: f32, second: Hsla) -> Hsla {
-    mix_in(first, amount, second, false)
-}
-
-fn mix_in(first: Hsla, amount: f32, second: Hsla, oklab: bool) -> Hsla {
-    let (a, b) = (first.to_rgb(), second.to_rgb());
-    let p = amount.clamp(0.0, 1.0);
-    let alpha = a.a * p + b.a * (1.0 - p);
-    if alpha <= 0.0 {
-        return gpui::transparent_black();
-    }
-    let channels = |color: Rgba| -> [f32; 3] {
-        if oklab {
-            to_oklab([color.r, color.g, color.b])
-        } else {
-            [color.r, color.g, color.b]
-        }
-    };
-    let (x, y) = (channels(a), channels(b));
-    let mut out = [0.0; 3];
-    for i in 0..3 {
-        out[i] = (x[i] * a.a * p + y[i] * b.a * (1.0 - p)) / alpha;
-    }
-    let [r, g, bl] = if oklab { from_oklab(out) } else { out };
-    Rgba {
-        r: r.clamp(0.0, 1.0),
-        g: g.clamp(0.0, 1.0),
-        b: bl.clamp(0.0, 1.0),
-        a: alpha,
-    }
-    .into()
-}
-
-/// `color` with its OKLCH lightness moved by `step`, as
-/// `oklch(from color calc(l + step) c h)` draws it.
-pub fn lighten(color: Hsla, step: f32) -> Hsla {
-    let rgb = color.to_rgb();
-    let [l, a, b] = to_oklab([rgb.r, rgb.g, rgb.b]);
-    let [r, g, bl] = from_oklab([(l + step).clamp(0.0, 1.0), a, b]);
-    Rgba {
-        r: r.clamp(0.0, 1.0),
-        g: g.clamp(0.0, 1.0),
-        b: bl.clamp(0.0, 1.0),
-        a: rgb.a,
-    }
-    .into()
-}
-
-fn linear(c: f32) -> f32 {
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-fn gamma(c: f32) -> f32 {
-    if c <= 0.003_130_8 {
-        c * 12.92
-    } else {
-        1.055 * c.powf(1.0 / 2.4) - 0.055
-    }
-}
-
-fn to_oklab([r, g, b]: [f32; 3]) -> [f32; 3] {
-    let (r, g, b) = (linear(r), linear(g), linear(b));
-    let l = (0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
-    let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
-    let s = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
-    [
-        0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s,
-        1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s,
-        0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s,
-    ]
-}
-
-fn from_oklab([l, a, b]: [f32; 3]) -> [f32; 3] {
-    let l_ = (l + 0.396_337_78 * a + 0.215_803_76 * b).powi(3);
-    let m_ = (l - 0.105_561_346 * a - 0.063_854_17 * b).powi(3);
-    let s_ = (l - 0.089_484_18 * a - 1.291_485_5 * b).powi(3);
-    [
-        gamma(4.076_741_7 * l_ - 3.307_711_6 * m_ + 0.230_969_94 * s_),
-        gamma(-1.268_438 * l_ + 2.609_757_4 * m_ - 0.341_319_38 * s_),
-        gamma(-0.004_196_086_3 * l_ - 0.703_418_6 * m_ + 1.707_614_7 * s_),
-    ]
-}
-
-/// A shadow, from the parts of a `box-shadow` entry.
-pub fn shadow(inset: bool, x: L, y: L, blur: L, spread: L, color: Hsla) -> BoxShadow {
-    BoxShadow {
-        color,
-        offset: gpui::point(x.pixels(), y.pixels()),
-        blur_radius: blur.pixels(),
-        spread_radius: spread.pixels(),
-        inset,
-    }
-}
-
 /// Hover and press on one part, kept across renders by the part's key.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Interaction {
@@ -335,90 +234,6 @@ pub fn ring(width: L, offset: L, radius: L, color: Hsla) -> AnyElement {
         .border_color(color)
         .rounded(px(r))
         .into_any_element()
-}
-
-/// What the transition driver holds for one property of one part: where
-/// the last move started, where it is going, and when it began.
-struct Easing {
-    from: Hsla,
-    to: Hsla,
-    start: Option<Instant>,
-}
-
-impl Easing {
-    /// The color shown at `now`.
-    fn at(&self, now: Instant, duration: Duration, curve: [f32; 4]) -> Hsla {
-        let Some(start) = self.start else {
-            return self.to;
-        };
-        let progress = (now.duration_since(start).as_secs_f32() / duration.as_secs_f32()).min(1.0);
-        mix_srgb(self.to, bezier(curve, progress), self.from)
-    }
-}
-
-/// `target`, eased from the color the part showed before it changed, over
-/// `duration` along `curve`, as a CSS transition moves a color. The part's
-/// element `id` and `property` name the move. A first render shows `target`
-/// at once, and so does every render while motion is reduced.
-pub fn eased_color(
-    window: &mut Window,
-    cx: &mut App,
-    id: &ElementId,
-    property: &'static str,
-    target: Hsla,
-    duration: Duration,
-    curve: [f32; 4],
-) -> Hsla {
-    let reduced = cx.reduce_motion();
-    let state = window.with_element_namespace(id.clone(), |window| {
-        window.use_keyed_state(property, cx, |_, _| Easing {
-            from: target,
-            to: target,
-            start: None,
-        })
-    });
-    let now = Instant::now();
-    let (shown, moving) = state.update(cx, |easing, _| {
-        if easing.to != target {
-            let shown = easing.at(now, duration, curve);
-            easing.from = shown;
-            easing.to = target;
-            easing.start = (!reduced && !duration.is_zero()).then_some(now);
-        }
-        if easing
-            .start
-            .is_some_and(|start| reduced || now.duration_since(start) >= duration)
-        {
-            easing.start = None;
-        }
-        (easing.at(now, duration, curve), easing.start.is_some())
-    });
-    if moving {
-        window.request_animation_frame();
-    }
-    shown
-}
-
-/// How far along a `cubic-bezier(x1, y1, x2, y2)` curve is at `progress`.
-fn bezier([x1, y1, x2, y2]: [f32; 4], progress: f32) -> f32 {
-    let sample = |p1: f32, p2: f32, t: f32| {
-        let inverse = 1.0 - t;
-        3.0 * p1 * inverse * inverse * t + 3.0 * p2 * inverse * t * t + t * t * t
-    };
-    let (mut low, mut high, mut t) = (0.0_f32, 1.0_f32, progress);
-    for _ in 0..32 {
-        let x = sample(x1, x2, t);
-        if (x - progress).abs() < 1e-5 {
-            break;
-        }
-        if x < progress {
-            low = t;
-        } else {
-            high = t;
-        }
-        t = (low + high) / 2.0;
-    }
-    sample(y1, y2, t)
 }
 
 /// Sets `el`'s flex grow, shrink, and basis, as `flex: grow shrink basis`.

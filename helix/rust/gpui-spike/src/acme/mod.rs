@@ -2,8 +2,13 @@
 //! Do not edit: change the source and run it again.
 #![allow(unused, clippy::all)]
 
+#[path = "theme.generated.rs"]
 pub mod theme;
+#[path = "badge.generated.rs"]
 pub mod badge;
+#[path = "button.generated.rs"]
 pub mod button;
+#[path = "tabs.generated.rs"]
 pub mod tabs;
+#[path = "tab.generated.rs"]
 pub mod tab;

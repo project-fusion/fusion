@@ -111,7 +111,7 @@ pub fn module(tokens: &Tokens, source: &str) -> String {
 }
 
 /// What the element modules call that belongs with the theme: reading it,
-/// picking a font, and building a shadow. The rest is `runtime.rs`, written
+/// picking a font, and building a shadow. The rest is the spike's `runtime` module, written
 /// by hand.
 const RUNTIME: &str = r#"/// Reads the theme an app sets as a global with `cx.set_global(Theme::light(cx))`.
 pub trait ActiveTheme {

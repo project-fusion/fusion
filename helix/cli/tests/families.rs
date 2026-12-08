@@ -312,7 +312,7 @@ fn the_gpui_spike_writes_acme_and_names_what_each_element_draws_without() {
         .expect("the binary runs");
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{said}");
-    let button = acme.read("out/gpui/button.rs");
+    let button = acme.read("out/gpui/button.generated.rs");
     for written in [
         "pub struct Button {",
         "pub enum ButtonEmphasis {",
@@ -328,15 +328,15 @@ fn the_gpui_spike_writes_acme_and_names_what_each_element_draws_without() {
     ] {
         assert!(button.contains(written), "{written}\n{button}");
     }
-    let badge = acme.read("out/gpui/badge.rs");
+    let badge = acme.read("out/gpui/badge.generated.rs");
     assert!(badge.contains(".role(gpui::Role::Status)"), "{badge}");
     assert!(badge.contains(".child(value.clone())"), "{badge}");
-    let tabs = acme.read("out/gpui/tabs.rs");
+    let tabs = acme.read("out/gpui/tabs.generated.rs");
     assert!(
         tabs.contains("the `roving-focus` machine: it is drawn at rest, and nothing runs it"),
         "{tabs}"
     );
-    let theme = acme.read("out/gpui/theme.rs");
+    let theme = acme.read("out/gpui/theme.generated.rs");
     assert!(
         theme.contains("color_accent: gpui::rgba(0x1a4de6ff).into(),"),
         "{theme}"

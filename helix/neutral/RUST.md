@@ -534,12 +534,12 @@ itself, on the pilot branch at `c0f7a3254e`. It has four pieces:
   press are kept in keyed state, so a rule under `:hover` is an `if` like any
   other. GPUI's one hover style per element no longer limits anything, and a
   transition sees a change that hover makes.
-- **A runtime module written by hand**, `src/runtime.rs`, about 450 lines:
+- **A runtime module written by hand**, `src/runtime/`, about 480 lines:
   lengths in pixels or shares, OKLab and sRGB mixing, relative OKLCH
   lightness, the transition driver, focus rings drawn as a bordered box, and
   hover and press tracking. `src/derive.rs` holds a Rust copy of core's
   `badgeMark`, the one derivation the spike ported.
-- **A gallery** in `src/main.rs` draws Button, Icon Button, Badge, Tag,
+- **A gallery** in `src/gallery.rs` draws Button, Icon Button, Badge, Tag,
   Card, and Divider in light or dark mode, and `web/` draws the same page with
   the web components, so the two can be captured side by side.
 
