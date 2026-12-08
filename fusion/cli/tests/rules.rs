@@ -1262,6 +1262,42 @@ fn links() {
     );
 }
 
+/// A host listed in `site.hosts` is a service we run beside the site, so a
+/// link to it is clean whatever its path, and one beside it that is not listed
+/// still fails.
+#[test]
+fn links_to_declared_hosts() {
+    let tag = |url: &str| format!("/**\n * @documentation {url}\n */\nexport class Thing {{}}\n");
+    let written = tag("https://tiles.sandbox.test/basemap/one.json");
+    let clean = [
+        (
+            "fusion.json",
+            r#"{ "site": { "address": "site/site.ts", "app": "site/app", "hosts": ["tiles.sandbox.test"], "routes": "site/public" } }"#,
+        ),
+        (
+            "site/site.ts",
+            "export const SITE = 'https://sandbox.test'\n",
+        ),
+        ("site/public/index.md", "---\ntitle: Home\n---\n"),
+        ("src/thing.ts", &written),
+    ];
+
+    plant_in(
+        "prose-links-hosts",
+        "prose",
+        "links",
+        &clean,
+        |tree| {
+            tree.write(
+                "src/thing.ts",
+                &tag("https://maps.sandbox.test/basemap/one.json"),
+            );
+        },
+        "`maps.sandbox.test` is not a host this site publishes",
+        "src/thing.ts:2",
+    );
+}
+
 /// A doc comment in a published package ships in its declarations, so a note
 /// to us there reaches a consumer; the same note in a private package does not.
 #[test]
