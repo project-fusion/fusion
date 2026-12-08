@@ -8,8 +8,8 @@
       "kind": "before",
       "name": "looks up a family before the first edit",
       "next": {
-        "input": "\\.(html|ts|tsx|css)\\\"",
-        "tool": "Write|Edit|MultiEdit"
+        "input": "(file_path\\\":[^,]*\\.(html|ts|tsx|css)\\\")|(>\\s*\\S*\\.(html|ts|tsx|css)\\b)",
+        "tool": "Write|Edit|MultiEdit|Bash"
       },
       "phase": "plan"
     },
@@ -26,8 +26,8 @@
       },
       "kind": "after",
       "last": {
-        "input": "\\.(html|ts|tsx|css)\\\"",
-        "tool": "Write|Edit|MultiEdit"
+        "input": "(file_path\\\":[^,]*\\.(html|ts|tsx|css)\\\")|(>\\s*\\S*\\.(html|ts|tsx|css)\\b)",
+        "tool": "Write|Edit|MultiEdit|Bash"
       },
       "name": "a check passed after the last edit",
       "phase": "verify"

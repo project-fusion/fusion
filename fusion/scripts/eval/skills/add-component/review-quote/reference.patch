@@ -1,0 +1,64 @@
+diff --git a/helix/headless/src/quote/root/quote-root.ts b/helix/headless/src/quote/root/quote-root.ts
+index 35beae3a53..bd93466046 100644
+--- a/helix/headless/src/quote/root/quote-root.ts
++++ b/helix/headless/src/quote/root/quote-root.ts
+@@ -41,6 +41,7 @@ import { typedMarks } from '../marks.js'
+  * @slot - The quoted text.
+  *
+  * @csspart quote - The quotation.
++ * @csspart source - Who said it, after the quotation, where `source` is set.
+  */
+ @customElement('helix-headless-quote')
+ export class HelixHeadlessQuote extends HelixElement {
+@@ -73,6 +74,12 @@ export class HelixHeadlessQuote extends HelixElement {
+   @property({ attribute: 'no-marks', reflect: true, type: Boolean })
+   noMarks = false
+ 
++  /**
++   * Who said it, set after the quotation in a `<cite>`.
++   */
++  @property()
++  source = ''
++
+   /** Whether this quote has said its text carries typed marks, so it says so once. */
+   private warned = false
+ 
+@@ -104,7 +111,9 @@ export class HelixHeadlessQuote extends HelixElement {
+   }
+ 
+   protected override render(): TemplateResult {
+-    return html`<q part="quote" cite=${this.cite || nothing}><slot></slot></q>`
++    return html`<q part="quote" cite=${this.cite || nothing}><slot></slot></q>${
++      this.source ? html` <cite part="source">${this.source}</cite>` : nothing
++    }`
+   }
+ }
+ 
+diff --git a/helix/styled/src/quote/root/quote-root.css b/helix/styled/src/quote/root/quote-root.css
+index d58ba1a82d..39c85f7945 100644
+--- a/helix/styled/src/quote/root/quote-root.css
++++ b/helix/styled/src/quote/root/quote-root.css
+@@ -20,6 +20,11 @@
+   font-weight: var(--quote-font-weight, inherit);
+ }
+ 
++[part="source"] {
++  color: var(--quote-source-color, var(--helix-color-foreground-subtle));
++  font-style: normal;
++}
++
+ /* `no-open-quote` draws nothing and still counts the level, so a quote nested
+    inside one without marks takes the inner marks. */
+ :host([no-marks]) [part="quote"]::before {
+diff --git a/helix/styled/src/quote/root/quote-root.ts b/helix/styled/src/quote/root/quote-root.ts
+index ae511c2dd8..471b574f32 100644
+--- a/helix/styled/src/quote/root/quote-root.ts
++++ b/helix/styled/src/quote/root/quote-root.ts
+@@ -25,6 +25,7 @@ import { styles } from './quote-root.css.js'
+  * @cssproperty --quote-font-family - The typeface of the quoted text, the paragraph's own by default.
+  * @cssproperty --quote-font-style - The slant of the quoted text, `italic` by default. Set `normal` for a face whose italic is too loud, or `oblique` for one with no italic of its own.
+  * @cssproperty --quote-font-weight - The weight of the quoted text, the paragraph's own by default.
++ * @cssproperty --quote-source-color - Color of the source after the quotation.
+  *
+  * @replaces q
+  */

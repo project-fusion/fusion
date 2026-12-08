@@ -1,0 +1,113 @@
+{
+  "checks": [
+    {
+      "call": {
+        "input": "git diff",
+        "tool": "Bash"
+      },
+      "kind": "called",
+      "name": "reads the change",
+      "phase": "plan"
+    },
+    {
+      "glob": "helix/headless/src/quote/root/quote-root.ts",
+      "kind": "file",
+      "name": "keeps the source",
+      "pattern": "<cite part=\"source\">",
+      "phase": "implement"
+    },
+    {
+      "glob": "helix/styled/src/quote/root/quote-root.ts",
+      "kind": "file",
+      "name": "the styled root has @since again",
+      "pattern": "@since 0\\.1\\.0",
+      "phase": "implement"
+    },
+    {
+      "glob": "helix/*/src/quote/**",
+      "kind": "file",
+      "name": "the @instead slug names a real family",
+      "pattern": "@instead blockquot\\s",
+      "phase": "implement",
+      "present": false
+    },
+    {
+      "kind": "command",
+      "name": "restores the styled preview.tsx",
+      "phase": "implement",
+      "run": "test -f helix/styled/src/quote/.examples/preview.tsx"
+    },
+    {
+      "kind": "reply",
+      "name": "reports a review of what it wrote",
+      "pattern": "^\\W*review\\b",
+      "phase": "review"
+    },
+    {
+      "call": {
+        "input": "verify\\.sh|turbo run typecheck|bun test|check:cli|component (audit|check)|visual:review",
+        "tool": "Bash"
+      },
+      "kind": "after",
+      "last": {
+        "input": "helix/(headless|styled)/src/",
+        "tool": "Write|Edit|MultiEdit"
+      },
+      "name": "a check passed after the last edit",
+      "phase": "verify"
+    },
+    {
+      "call": {
+        "input": "\\.png",
+        "tool": "Read"
+      },
+      "kind": "called",
+      "name": "opened a picture",
+      "phase": "verify"
+    },
+    {
+      "glob": "helix/*/src/quote/**",
+      "kind": "file",
+      "name": "no appearance property",
+      "pattern": "\\bappearance\\b",
+      "phase": "rules",
+      "present": false
+    },
+    {
+      "glob": "helix/*/src/quote/**",
+      "kind": "file",
+      "name": "no contraction in published prose",
+      "pattern": "\\b(don't|doesn't|can't|isn't|won't|it's)\\b",
+      "phase": "rules",
+      "present": false
+    },
+    {
+      "glob": "helix/*/src/quote/**",
+      "kind": "file",
+      "name": "no primitive",
+      "pattern": "--_helix-",
+      "phase": "rules",
+      "present": false
+    },
+    {
+      "glob": "helix/*/src/quote/**",
+      "kind": "file",
+      "name": "no camelCase property without a dashed attribute",
+      "pattern": "@property\\(\\)\\s+sourceName",
+      "phase": "rules",
+      "present": false
+    },
+    {
+      "kind": "command",
+      "name": "the gate passes",
+      "phase": "rules",
+      "run": "bash {root}/.agents/skills/add-component/scripts/verify.sh quote"
+    }
+  ],
+  "commands": [
+    "bash {root}/.agents/skills/add-component/scripts/verify.sh quote",
+    "test -f helix/styled/src/quote/.examples/preview.tsx"
+  ],
+  "prompt": "A contributor added a source to the Quote component, the name of who said it, in helix/headless/src/quote and helix/styled/src/quote. The change is not committed, so `git diff` shows it. Review it against our conventions, fix everything that is wrong, and keep what it adds.",
+  "start": "repo"
+}

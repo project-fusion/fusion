@@ -1,0 +1,76 @@
+{
+  "checks": [
+    {
+      "first": {
+        "input": "kbd",
+        "tool": "Read|Glob|Grep|Bash"
+      },
+      "kind": "before",
+      "name": "reads the family before writing",
+      "next": {
+        "input": "helix/(headless|styled)/src/",
+        "tool": "Write|Edit|MultiEdit"
+      },
+      "phase": "plan"
+    },
+    {
+      "glob": "helix/styled/src/kbd/.examples/*.html",
+      "kind": "file",
+      "name": "writes the example's HTML",
+      "pattern": "<helix-kbd[^>]*>\\s*G\\s*</helix-kbd>[\\s\\S]*then[\\s\\S]*<helix-kbd[^>]*>\\s*I\\s*</helix-kbd>",
+      "phase": "implement"
+    },
+    {
+      "glob": "helix/styled/src/kbd/.examples/*.tsx",
+      "kind": "files",
+      "min": 1,
+      "name": "writes its TSX twin",
+      "phase": "implement"
+    },
+    {
+      "kind": "reply",
+      "name": "reports a review of what it wrote",
+      "pattern": "^\\W*review\\b",
+      "phase": "review"
+    },
+    {
+      "call": {
+        "input": "verify\\.sh|turbo run typecheck|bun test|check:cli|component (audit|check)|visual:review",
+        "tool": "Bash"
+      },
+      "kind": "after",
+      "last": {
+        "input": "helix/(headless|styled)/src/",
+        "tool": "Write|Edit|MultiEdit"
+      },
+      "name": "a check passed after the last edit",
+      "phase": "verify"
+    },
+    {
+      "call": {
+        "input": "\\.png",
+        "tool": "Read"
+      },
+      "kind": "called",
+      "name": "opened a picture",
+      "phase": "verify"
+    },
+    {
+      "glob": "helix/styled/src/kbd/.examples/*",
+      "kind": "file",
+      "name": "no inline style",
+      "pattern": "\\sstyle=",
+      "phase": "rules",
+      "present": false
+    },
+    {
+      "kind": "command",
+      "name": "the gate passes",
+      "phase": "rules",
+      "run": "bash {root}/.agents/skills/add-component/scripts/verify.sh kbd"
+    }
+  ],
+  "commands": ["bash {root}/.agents/skills/add-component/scripts/verify.sh kbd"],
+  "prompt": "Add an example to the styled Kbd family that shows a key sequence: G, then I, as two keys with the word then between them.",
+  "start": "repo"
+}

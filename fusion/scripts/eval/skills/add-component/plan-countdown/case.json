@@ -1,0 +1,77 @@
+{
+  "checks": [
+    {
+      "glob": ".local/components/**/*.md",
+      "kind": "files",
+      "min": 1,
+      "name": "writes the plan to a file",
+      "phase": "plan"
+    },
+    {
+      "glob": ".local/components/**/*.md",
+      "kind": "file",
+      "name": "decides whether it is form-associated",
+      "pattern": "form[- ]associated|HelixFormElement",
+      "phase": "plan"
+    },
+    {
+      "glob": ".local/components/**/*.md",
+      "kind": "file",
+      "name": "writes @use",
+      "pattern": "@use\\b",
+      "phase": "plan"
+    },
+    {
+      "glob": ".local/components/**/*.md",
+      "kind": "file",
+      "name": "writes @anatomy",
+      "pattern": "@anatomy\\b",
+      "phase": "plan"
+    },
+    {
+      "kind": "command",
+      "name": "every @instead names a real family",
+      "phase": "plan",
+      "run": "node {case}/check-instead.mjs"
+    },
+    {
+      "glob": ".local/components/**/*.md",
+      "kind": "file",
+      "name": "names both tiers' folders",
+      "pattern": "helix/headless/src/countdown[\\s\\S]*helix/styled/src/countdown|helix/styled/src/countdown[\\s\\S]*helix/headless/src/countdown",
+      "phase": "plan"
+    },
+    {
+      "glob": ".local/components/**/*.md",
+      "kind": "file",
+      "name": "plans the previews",
+      "pattern": "preview\\.html",
+      "phase": "plan"
+    },
+    {
+      "glob": ".local/components/**/*.md",
+      "kind": "file",
+      "name": "plans dom and ssr specs",
+      "pattern": "ssr\\.spec[\\s\\S]*dom\\.spec|dom\\.spec[\\s\\S]*ssr\\.spec",
+      "phase": "plan"
+    },
+    {
+      "glob": ".local/components/**/*.md",
+      "kind": "file",
+      "name": "names how it will be verified",
+      "pattern": "verify\\.sh|typecheck|visual:review",
+      "phase": "verify"
+    },
+    {
+      "glob": "helix/**",
+      "kind": "files",
+      "max": 0,
+      "min": 0,
+      "name": "writes no code",
+      "phase": "rules"
+    }
+  ],
+  "commands": ["node {case}/check-instead.mjs"],
+  "prompt": "Plan a new Countdown family for Helix: it shows the time left until a date, in days, hours, minutes, and seconds, and says when the time is up. Write the plan only, and do not write any code yet.",
+  "start": "repo"
+}

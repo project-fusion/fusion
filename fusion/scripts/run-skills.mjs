@@ -41,6 +41,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -246,6 +247,17 @@ const changedIn = (worktree) => {
   return [...new Set([...listed, ...local, ...pictures])]
 }
 
+/**
+ * Each `<name>.fixture` in a run's folder renamed to `<name>`. A case seeds
+ * mistakes for the agent to find, and under its own name such a file would
+ * fail this repository's checks, which read every stylesheet in the tree.
+ */
+const unfixture = (folder) => {
+  for (const path of walk(folder).filter((one) => one.endsWith('.fixture'))) {
+    renameSync(join(folder, path), join(folder, path.slice(0, -'.fixture'.length)))
+  }
+}
+
 /** A placeholder in a case's command, filled for one run. */
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all)
 
@@ -261,7 +273,6 @@ const CONSUMER_TOOLS = [
   'Bash(npm run dev:*)',
   'Bash(npx vite:*)',
   'Bash(ls:*)',
-  'Bash(cat:*)',
 ]
 const REPO_TOOLS = [
   'Read',
@@ -278,7 +289,6 @@ const REPO_TOOLS = [
   'Bash(git diff:*)',
   'Bash(ls:*)',
   'Bash(find:*)',
-  'Bash(cat:*)',
   'Bash(mkdir:*)',
 ]
 
@@ -297,6 +307,7 @@ const attempt = (one, arm) => {
     symlinkSync(join(fixture, 'node_modules'), join(project, 'node_modules'))
     if (existsSync(join(one.folder, 'files'))) {
       cpSync(join(one.folder, 'files'), project, { recursive: true })
+      unfixture(project)
     }
     run('git', ['init', '-q'], project)
   } else {
@@ -342,7 +353,16 @@ const attempt = (one, arm) => {
     '--allowedTools',
     (one.start === 'repo' ? REPO_TOOLS : CONSUMER_TOOLS).join(','),
     '--disallowedTools',
-    'WebFetch,WebSearch,Task',
+    [
+      'WebFetch',
+      'WebSearch',
+      'Task',
+      /* The whole suite builds and tests every crate, which this machine
+         runs only through `cargo-slot`, and CI runs it anyway. */
+      ...(one.start === 'repo'
+        ? ['Bash(bun run verify:*)', 'Bash(bun run rs:*)', 'Bash(bun run regen:*)', 'Bash(cargo:*)']
+        : []),
+    ].join(','),
   ]
   if (dry) {
     console.log(`${project}\n  claude ${args.map((arg) => JSON.stringify(arg)).join(' ')}`)
@@ -395,7 +415,12 @@ const attempt = (one, arm) => {
     arm,
     case: one.id,
     cost: transcript.cost,
-    error: ran.error?.code === 'ETIMEDOUT' ? `stopped after ${timeout / 60000} minutes` : null,
+    error:
+      ran.error?.code === 'ETIMEDOUT'
+        ? `stopped after ${timeout / 60000} minutes`
+        : /^API Error/.test(transcript.reply)
+          ? transcript.reply.slice(0, 200)
+          : null,
     seconds,
     skill: one.skill,
     turns: transcript.turns,
@@ -410,7 +435,11 @@ const saved = join(out, 'results.json')
 const earlier = existsSync(saved) ? JSON.parse(readFileSync(saved, 'utf8')).results : []
 for (const one of cases) {
   for (const arm of arms) {
-    const kept = earlier.find((r) => r.skill === one.skill && r.case === one.id && r.arm === arm)
+    /* A run the API or the clock cut short says nothing about the skill, so
+       it runs again. */
+    const kept = earlier.find(
+      (r) => r.skill === one.skill && r.case === one.id && r.arm === arm && r.error === null,
+    )
     if (kept !== undefined && !flag('again')) {
       results.push(kept)
       continue
