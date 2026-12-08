@@ -245,7 +245,7 @@
     - listitem:
       - paragraph: Data
       - paragraph: Tiles
-      - text: Map tiles we will build from OpenStreetMap and serve with no API key or per-view cost. Until then, maps use OpenFreeMap tiles, which use the same format. Declared
+      - text: Map tiles from OpenStreetMap, built by OpenFreeMap and served by Fusion at tiles.fusion.dev, with no API key or per-view cost. Active
 - contentinfo:
   - img "Fusion"
   - text: Fusion Development Group Interface and AI software.
