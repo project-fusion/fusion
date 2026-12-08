@@ -2,6 +2,7 @@ import { VERSION } from '@fusion.dev/helix-core'
 import Link from 'next/link'
 import { FusionMark } from '@/components/fusion-mark/fusion-mark'
 import { PRODUCTS } from '@/content/products/products'
+import { SOCIALS } from '@/utils/site/site'
 import styles from './site-footer.module.css'
 
 /**
@@ -30,23 +31,6 @@ const FOOTER_GROUPS = [
     ],
   },
 ]
-
-/**
- * Where to find us, under the mark.
- *
- * **An empty `href` renders nothing**, so an account named before it exists can
- * sit here. Never guess the slug: a guessed `linkedin.com/company/...` is a link
- * to whoever does own it.
- */
-const SOCIALS = [
-  { href: 'https://github.com/project-fusion', icon: 'github-logo', label: 'Fusion on GitHub' },
-  {
-    href: 'https://www.linkedin.com/company/fusiondotdev',
-    icon: 'linkedin-logo',
-    label: 'Fusion on LinkedIn',
-  },
-  { href: 'https://x.com/fusiondotdev', icon: 'x-logo', label: 'Fusion on X' },
-] as const
 
 /**
  * The site's footer: the mark and where to find us, beside the whole site in
