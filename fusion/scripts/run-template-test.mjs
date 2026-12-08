@@ -231,8 +231,15 @@ writeFileSync(
    dropped that package and reported success. So `--version` waits for every
    package of the domain first, at that version and with the header bun sends,
    because the registry serves that shorter document separately. The last platform
-   package of Cortex 0.4.0 took about eight minutes to show. */
-const NOT_VISIBLE_YET = /No version matching|with tag "[^"]+" not found/
+   package of Cortex 0.4.0 took about eight minutes to show.
+
+   **A tarball can lag its own listing.** On December 8, 2026, every package of
+   Helix 0.262.0 showed in the registry's listing, and the install then got 404
+   for the `helix-styles` and `helix-docs` tarballs, which answered 200 a few
+   minutes later. The release stopped with the packages published under `next`
+   and spent the number. So a 404 on a tarball is asked again too, within the
+   same deadline. */
+const NOT_VISIBLE_YET = /No version matching|with tag "[^"]+" not found|\.tgz - 404/
 const VISIBLE_WITHIN_MS = 15 * 60 * 1000
 const installStarted = Date.now()
 
