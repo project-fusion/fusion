@@ -144,7 +144,9 @@ jobs:
     needs: [intent, cortex-binaries, helix-binaries]
     if: ${{ !cancelled() && needs.intent.result == 'success' && needs.intent.outputs.domains != '[]' && contains(fromJSON('["experimental", "on"]'), vars.PUBLISHING) }}  # dialect:quoted, GitHub's function
     runs-on: ubuntu-26.04
-    timeout-minutes: 40
+    # The proof waits up to 30 minutes for the registry to serve every tarball,
+    # and reaches that wait about 8 minutes in (measured December 8, 2026).
+    timeout-minutes: 55
     strategy:
       # One domain must not take another down with it, and two domains must
       # not race to move the same tag.
