@@ -1,0 +1,344 @@
+//! `cortex context`, run through the `cortex` binary against a Hartley
+//! backlog made with Hartley's own table definitions: two sessions hand an
+//! item on, and a third reads what it starts from.
+
+use std::{
+    path::{Path, PathBuf},
+    process::{Command, Output},
+};
+
+use serde_json::Value;
+
+/// The `items` and `notes` tables as Hartley's backlog store defines them
+/// (products, `hartley/cli/src/backlog/store.rs`, December 8, 2026).
+const HARTLEY: &str = r"
+create table if not exists items (
+  id text primary key,
+  scope text not null check (scope in ('personal', 'project')),
+  title text not null,
+  goal text not null,
+  acceptance text,
+  target text not null,
+  pipeline text not null default 'product',
+  source text not null,
+  source_id text,
+  parent text references items(id),
+  status text not null
+    check (status in ('proposed', 'ready', 'running', 'waiting', 'done', 'dropped')),
+  waiting_on text,
+  merge text not null default 'human',
+  budget text,
+  spent text,
+  text_at_approval text,
+  title_at_approval text,
+  pull_request text,
+  outcome text,
+  labels text not null default '[]',
+  changed integer not null,
+  unique (source, source_id)
+);
+create table if not exists notes (
+  item text not null references items(id),
+  seq integer not null,
+  at integer not null,
+  kind text not null check (kind in ('handover', 'note')),
+  author text not null,
+  body text not null,
+  primary key (item, seq)
+);
+";
+
+const WORKTREE: &str = "/Users/a/Development/fusion-next/.claude/worktrees/loop";
+
+const DECISIONS: &str = "# Decisions
+
+## 7 Dec 2026
+
+**Q9. Handover notes: Hartley.** The notes on row 557 live in the backlog.
+
+**Q10. Something else.** See console 557, which is another queue's row.
+
+## 8 Dec 2026
+
+Rows 486 and 557 start from `cortex context`.
+";
+
+fn handover(state: &str) -> String {
+    format!("## State\n{state}\n## Done\n- fusion#644\n## Open\n\n## Next\nRun the baseline.\n## Heads\nfeat/x at abc123\n")
+}
+
+/// A folder of its own, with a backlog and a decision log, removed when the
+/// test ends.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new() -> Self {
+        let dir = std::env::temp_dir().join(format!("cortex-context-{}", uuid::Uuid::now_v7()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("decisions.md"), DECISIONS).unwrap();
+        let scratch = Self(dir);
+        let path = scratch.backlog();
+        tokio::runtime::Runtime::new().unwrap().block_on(async move {
+            let options = sqlx::sqlite::SqliteConnectOptions::new()
+                .filename(&path)
+                .create_if_missing(true);
+            let pool = sqlx::SqlitePool::connect_with(options).await.unwrap();
+            sqlx::raw_sql(HARTLEY).execute(&pool).await.unwrap();
+            let items = [
+                ("01aa", "project", WORKTREE, "tracker:queue", Some("557"), "The loop's first items"),
+                ("01bb", "personal", "/Users/a", "person", None, "A personal errand"),
+                ("01cc", "project", "/Users/a/Development/console", "tracker:queue", Some("12"), "Console work"),
+            ];
+            for (id, scope, target, source, source_id, title) in items {
+                sqlx::query(
+                    "insert into items (id, scope, title, goal, target, source, source_id, status, changed)
+                     values (?, ?, ?, 'goal', ?, ?, ?, 'running', 0)",
+                )
+                .bind(id)
+                .bind(scope)
+                .bind(title)
+                .bind(target)
+                .bind(source)
+                .bind(source_id)
+                .execute(&pool)
+                .await
+                .unwrap();
+            }
+            let notes = [
+                ("01aa", 1, 1_765_200_000_000_i64, "handover", "session-1", handover("Test set drafted.")),
+                ("01aa", 2, 1_765_200_100_000, "note", "session-1", "Postgres suites never run in CI.\u{1b}[2J".to_owned()),
+                ("01aa", 3, 1_765_200_200_000, "handover", "session-2", handover("Runner merged, baseline next.")),
+                ("01bb", 1, 1_765_200_300_000, "handover", "owner", handover("Errand half done.")),
+                ("01cc", 1, 1_765_200_050_000, "handover", "session-3", handover("Console row started.")),
+            ];
+            for (item, seq, at, kind, author, body) in notes {
+                sqlx::query(
+                    "insert into notes (item, seq, at, kind, author, body) values (?, ?, ?, ?, ?, ?)",
+                )
+                .bind(item)
+                .bind(seq)
+                .bind(at)
+                .bind(kind)
+                .bind(author)
+                .bind(body)
+                .execute(&pool)
+                .await
+                .unwrap();
+            }
+            pool.close().await;
+        });
+        scratch
+    }
+
+    fn backlog(&self) -> PathBuf {
+        self.0.join("backlog.db")
+    }
+
+    fn decisions(&self) -> PathBuf {
+        self.0.join("decisions.md")
+    }
+
+    /// `cortex context` on this backlog and log, with none of your settings.
+    fn context(&self, args: &[&str]) -> Output {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_cortex"));
+        for name in [
+            "CORTEX_CONFIG",
+            "CORTEX_DECISIONS",
+            "CORTEX_HARTLEY",
+            "CORTEX_READ",
+            "CORTEX_SCOPE",
+            "CORTEX_STORE",
+        ] {
+            command.env_remove(name);
+        }
+        command
+            .env("NO_COLOR", "1")
+            .env("XDG_CONFIG_HOME", self.0.join("no-config"))
+            .arg("--store")
+            .arg(self.0.join("cortex.db"))
+            .arg("context")
+            .arg("--hartley")
+            .arg(self.backlog())
+            .arg("--decisions")
+            .arg(self.decisions())
+            .args(args)
+            .output()
+            .unwrap()
+    }
+
+    fn json(&self, args: &[&str]) -> Value {
+        let mut all = args.to_vec();
+        all.push("--json");
+        let output = self.context(&all);
+        assert!(
+            output.status.success(),
+            "cortex context {args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice(&output.stdout).unwrap()
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+const READ: [&str; 2] = ["--read", "project:fusion-next,organization"];
+
+fn with_read<'a>(args: &[&'a str]) -> Vec<&'a str> {
+    let mut all = args.to_vec();
+    all.extend(READ);
+    all
+}
+
+#[test]
+fn a_session_reads_the_latest_handover_its_notes_and_the_decisions_that_name_it() {
+    let scratch = Scratch::new();
+    let context = scratch.json(&with_read(&["#557"]));
+    assert_eq!(context["item"]["id"], "01aa");
+    assert_eq!(context["item"]["scope"], "project:fusion-next");
+    assert_eq!(context["handover_count"], 2);
+    assert_eq!(context["handovers"].as_array().unwrap().len(), 1);
+    assert_eq!(context["handovers"][0]["seq"], 3);
+    assert_eq!(context["handovers"][0]["author"], "session-2");
+    assert!(context["handovers"][0]["body"]
+        .as_str()
+        .unwrap()
+        .contains("Runner merged"));
+    assert!(context["handovers"][0]["address"]
+        .as_str()
+        .unwrap()
+        .ends_with("backlog.db#notes/01aa/3"));
+    assert_eq!(context["notes"][0]["seq"], 2);
+    let decisions: Vec<&str> = context["decisions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["text"].as_str().unwrap())
+        .collect();
+    assert_eq!(decisions.len(), 2, "{decisions:?}");
+    assert!(decisions[0].starts_with("**Q9."));
+    assert!(decisions[1].starts_with("Rows 486 and 557"));
+    assert!(context["note"]
+        .as_str()
+        .unwrap()
+        .contains("written by another session"));
+
+    let every = scratch.json(&with_read(&["#557", "--all"]));
+    assert_eq!(every["handovers"].as_array().unwrap().len(), 2);
+
+    let text = scratch.context(&with_read(&["#557"]));
+    let text = String::from_utf8(text.stdout).unwrap();
+    assert!(text.starts_with("#557 The loop's first items"), "{text}");
+    assert!(text.contains("Latest handover, 2 in all"), "{text}");
+    assert!(
+        !text.contains("Test set drafted"),
+        "only the latest handover: {text}"
+    );
+}
+
+#[test]
+fn an_escape_sequence_in_a_note_reaches_no_terminal() {
+    let scratch = Scratch::new();
+    let output = scratch.context(&with_read(&["#557"]));
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(!text.contains('\u{1b}'), "{text:?}");
+    assert!(text.contains("\\u{1b}[2J"), "{text}");
+    let context = scratch.json(&with_read(&["#557"]));
+    assert_eq!(
+        context["notes"][0]["body"],
+        "Postgres suites never run in CI.\\u{1b}[2J"
+    );
+}
+
+#[test]
+fn a_reader_sees_only_the_scopes_it_reads() {
+    let scratch = Scratch::new();
+    let hidden = scratch.context(&["#557"]);
+    assert_eq!(hidden.status.code(), Some(3));
+    let said = String::from_utf8_lossy(&hidden.stderr);
+    assert!(said.contains("--read project:fusion-next"), "{said}");
+
+    let overview = scratch.json(&with_read(&[]));
+    let titles: Vec<&str> = overview["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["item"]["title"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        titles,
+        ["The loop's first items"],
+        "no personal or console item"
+    );
+    assert_eq!(
+        overview["items"][0]["state"],
+        "Runner merged, baseline next."
+    );
+
+    let mine = scratch.json(&["--read", "personal,project:console"]);
+    let titles: Vec<&str> = mine["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["item"]["title"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        titles,
+        ["A personal errand", "Console work"],
+        "newest handover first"
+    );
+
+    let no_decisions = scratch.json(&["#557", "--read", "project:fusion-next"]);
+    assert_eq!(no_decisions["decisions"], Value::Array(Vec::new()));
+    assert!(no_decisions["skipped"][0]
+        .as_str()
+        .unwrap()
+        .contains("organization"));
+}
+
+#[test]
+fn a_question_is_found_in_the_decision_logs_alone() {
+    let scratch = Scratch::new();
+    let context = scratch.json(&with_read(&["Q9"]));
+    assert_eq!(context["item"], Value::Null);
+    assert_eq!(context["decisions"].as_array().unwrap().len(), 1);
+    assert!(context["decisions"][0]["address"]
+        .as_str()
+        .unwrap()
+        .ends_with("decisions.md:5"));
+}
+
+#[test]
+fn the_backlog_is_never_written_and_a_missing_one_is_never_made() {
+    let scratch = Scratch::new();
+    let before = std::fs::read(scratch.backlog()).unwrap();
+    scratch.json(&with_read(&["#557"]));
+    scratch.json(&with_read(&[]));
+    assert_eq!(std::fs::read(scratch.backlog()).unwrap(), before);
+
+    let missing = scratch.0.join("none").join("backlog.db");
+    let output = Command::new(env!("CARGO_BIN_EXE_cortex"))
+        .env("XDG_CONFIG_HOME", scratch.0.join("no-config"))
+        .args(["context", "#557", "--hartley"])
+        .arg(&missing)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(3));
+    assert!(!Path::new(&missing).exists());
+}
+
+#[test]
+fn an_item_resolves_by_its_id_or_the_start_of_it() {
+    let scratch = Scratch::new();
+    assert_eq!(
+        scratch.json(&with_read(&["01aa"]))["item"]["title"],
+        "The loop's first items"
+    );
+    let ambiguous = scratch.context(&with_read(&["01"]));
+    assert_eq!(ambiguous.status.code(), Some(3));
+    let unknown = scratch.context(&with_read(&["#999"]));
+    assert_eq!(unknown.status.code(), Some(3));
+}
