@@ -138,6 +138,33 @@
   );
   --_helix-clear-ink: var(--_helix-neutral-0);
   --_helix-clear-border: color-mix(in oklab, var(--_helix-neutral-0) 24%, transparent);
+  /* **Clear's tones are the light ink with a trace of the tone.** Clear is
+     dark in either mode, so a tone took its dark value, a mid-lightness red,
+     and over a white picture the 45% dim beneath it is a mid gray: danger
+     measured 1.01:1 and a Menu's danger item 1.36, December 8, 2026. A trace
+     of hue is all the dim leaves room for, since the light ink itself holds
+     only 3.15 there; text belongs on glass. */
+  --_helix-clear-primary: color-mix(
+    in oklab,
+    var(--_helix-clear-ink) 80%,
+    var(--helix-color-primary)
+  );
+  --_helix-clear-danger: color-mix(
+    in oklab,
+    var(--_helix-clear-ink) 80%,
+    var(--helix-color-danger)
+  );
+  --_helix-clear-info: color-mix(in oklab, var(--_helix-clear-ink) 80%, var(--helix-color-info));
+  --_helix-clear-success: color-mix(
+    in oklab,
+    var(--_helix-clear-ink) 80%,
+    var(--helix-color-success)
+  );
+  --_helix-clear-warning: color-mix(
+    in oklab,
+    var(--_helix-clear-ink) 80%,
+    var(--helix-color-warning)
+  );
   --_helix-frosted-muted: light-dark(
     color-mix(in oklab, var(--helix-color-foreground) 10%, var(--helix-color-foreground-muted)),
     color-mix(in oklab, var(--helix-color-foreground) 30%, var(--helix-color-foreground-muted))
@@ -255,6 +282,11 @@
   --helix-color-border-floating: var(--_helix-clear-border);
   --helix-color-foreground: var(--_helix-clear-ink);
   --helix-color-foreground-muted: var(--_helix-clear-ink);
+  --helix-color-primary: var(--_helix-clear-primary);
+  --helix-color-danger: var(--_helix-clear-danger);
+  --helix-color-info: var(--_helix-clear-info);
+  --helix-color-success: var(--_helix-clear-success);
+  --helix-color-warning: var(--_helix-clear-warning);
   --helix-material-backdrop: var(--helix-material-clear-backdrop);
   --helix-material-border: var(--_helix-clear-border);
   /* Worked out here from the dim and not read from `material-clear`, which
