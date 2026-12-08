@@ -13,6 +13,7 @@
 //! this binary's code untouched.
 
 mod diff;
+mod journal;
 mod memory;
 mod models;
 mod render;
@@ -261,6 +262,14 @@ enum Verb {
         /// Defaults to the latest answer.
         target: Option<String>,
     },
+    /// Write and read what sessions record about a piece of work: handovers,
+    /// decisions, findings, and notes, each about one item.
+    ///
+    /// Entries are kept in the same store as memory, in the scope `--scope`
+    /// names, and read in the scopes `--read` names. A model reads none of
+    /// them: the journal is what sessions hand to each other.
+    #[command(subcommand)]
+    Journal(journal::Verb),
 }
 
 /// What `cortex --version --json` prints: the version as one JSON object that
@@ -419,8 +428,12 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
         script: options.script,
         store: options.store,
     })?;
+    let verb = match cli.verb {
+        Verb::Journal(verb) => return journal::run(verb, &settings, json, paint).await,
+        other => other,
+    };
     let memory = Memory::open(&settings.store).await?;
-    match cli.verb {
+    match verb {
         Verb::Ingest {
             files,
             whole,
@@ -493,6 +506,7 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
             emit(&report, json, |report| render::replayed(report, paint));
             Ok(Code::Ok)
         }
+        Verb::Journal(_) => unreachable!("the journal runs before memory opens"),
     }
 }
 

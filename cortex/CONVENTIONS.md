@@ -11,7 +11,7 @@ spine, not a module.
 
 | Module | Crate | Owns |
 |---|---|---|
-| **Engram** | `fusion-cortex-engram` | Memory: episodic, semantic, consolidation, and scopes; later procedural |
+| **Engram** | `fusion-cortex-engram` | Memory: episodic, semantic, consolidation, and scopes; the journal sessions hand work on with; later procedural |
 | **Trace** | `fusion-cortex-trace` | Provenance: `why()`, replay, cascading deletion |
 | **Recall** | `fusion-cortex-recall` | Context assembly: pins, compaction, drop records |
 | Core | `fusion-cortex-core` | Ids, the provider and embedder abstractions, shared errors, storage locations, and the Postgres connection and migrations the stores share |
@@ -53,6 +53,15 @@ spine, not a module.
   fact's scope, and forgetting one never widens it. Recall's `relevant` takes
   the scopes a caller may read and places nothing outside them, and a scope
   matches only itself.
+- **The journal holds records, never rules.** `journal::Entry` is a handover,
+  a decision, a finding, or a note about one item, written once and replaced
+  by a later entry, never edited. An item has one current handover in each
+  scope, and an entry replaces only an entry about the same item in the same
+  scope, at the head of its line. Every store runs `Entry::check` before it
+  writes: one-line fields, limits, and no control character but a newline or
+  a tab in the body, so printing an entry never sends a terminal an escape
+  sequence. `Author::origin` is what the writer claims, and nothing checks it.
+  No model reads the journal: a reader takes an entry as data about the work.
 - **Consolidation reads each scope apart.** The pass batches a scope's
   episodes and shows the model only that scope's current facts, so a fact never
   rests on an episode some of its readers may not read.
