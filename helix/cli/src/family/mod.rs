@@ -490,13 +490,16 @@ pub fn gpui(
 ) -> Result<Code, Failure> {
     let project = open(config, args.package.as_ref(), from)?;
     let compiled = compile::all(&project)?;
-    let project::Tokens::Dtcg { file, modes } = &project.tokens else {
-        return Err(Failure::input(
-            "cannot write the GPUI theme",
-            "the GPUI spike reads a Design Tokens Format Module file, `tokens.dtcg`",
-        ));
+    let values = match &project.tokens {
+        project::Tokens::Dtcg { file, modes } => tokens::Read::file(file)?.values(modes)?,
+        project::Tokens::Styles { package, .. } => tokens::desktop_values(package)?,
+        project::Tokens::None => {
+            return Err(Failure::input(
+                "cannot write the GPUI theme",
+                "the project names no `tokens`: a styles package or a Design Tokens Format Module file",
+            ))
+        }
     };
-    let values = tokens::Read::file(file)?.values(modes)?;
     let source = format!("the sources in {}", project.named(&project.families));
     let written = gpui::modules(&compiled, &values, &source);
     if !json {

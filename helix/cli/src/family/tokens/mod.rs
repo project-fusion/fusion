@@ -285,6 +285,53 @@ pub fn phone_registry(styles: &Path) -> Result<Registry, Failure> {
     typed(&held, &written(styles)?)
 }
 
+/// The token layer under `styles` as a desktop window holds it, which is a
+/// fine pointer at the default density: each token's kind, and its value in
+/// each mode, as the native theme takes it.
+///
+/// # Errors
+///
+/// [`Failure`] when a source cannot be read, a token cannot be typed, or a
+/// value cannot be evaluated in a mode.
+#[cfg_attr(
+    not(feature = "internal"),
+    allow(dead_code, reason = "read by the GPUI spike alone")
+)]
+pub fn desktop_values(styles: &Path) -> Result<Values, Failure> {
+    let registry = typed(&declared(styles)?, &written(styles)?)?;
+    let mut faults = Vec::new();
+    let mut values = Values {
+        kinds: registry
+            .tokens()
+            .iter()
+            .map(|token| (token.name.clone(), kind_name(token.kind)))
+            .collect(),
+        modes: Vec::new(),
+    };
+    for (mode, name) in MODES {
+        let evaluated = registry
+            .tokens()
+            .iter()
+            .filter_map(|token| match registry.evaluate(token, mode) {
+                Ok(value) => Some((token.name.clone(), native(&value))),
+                Err(why) => {
+                    faults.push(why);
+                    None
+                }
+            })
+            .collect();
+        values.modes.push((name, evaluated));
+    }
+    if faults.is_empty() {
+        Ok(values)
+    } else {
+        Err(Failure::input(
+            format!("cannot evaluate {} of the token values", faults.len()),
+            faults.join("\n"),
+        ))
+    }
+}
+
 /// The tokens `written` typed over `declared`.
 ///
 /// # Errors

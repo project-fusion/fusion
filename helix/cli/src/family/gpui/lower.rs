@@ -1,0 +1,941 @@
+//! A declaration's value as a typed Rust expression, and a property as the
+//! GPUI call that sets it.
+//!
+//! **Every value is resolved in the render.** A token reads the theme, a
+//! hook the caller's value or the element's own, a private value the
+//! variable the render worked out for it, and a mix, a light and dark pair
+//! or `calc()` the runtime's arithmetic. A length is a `runtime::L`: pixels,
+//! a share of the parent, or `auto`.
+//!
+//! **An expression may hold nothing.** A hook with no default, or a private
+//! value no rule sets, is an `Option`, as a `var()` with no fallback is
+//! invalid on the web, and the declaration that reads it then sets nothing.
+
+use std::collections::BTreeMap;
+
+use super::field;
+use super::theme::{float, Kind, Tokens};
+use crate::family::ir::{Keyword, MixSpace, Op, Value};
+
+/// What an expression holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Ty {
+    Color,
+    Len,
+    Num,
+    Time,
+    Easing,
+    Family,
+    Shadows,
+    /// `flex`: grow, shrink, and basis.
+    Flex,
+    /// A keyword, as `&'static str`.
+    Word,
+}
+
+impl Ty {
+    /// The Rust type.
+    pub fn rust(self) -> &'static str {
+        match self {
+            Self::Color => "gpui::Hsla",
+            Self::Len => "crate::runtime::L",
+            Self::Num => "f32",
+            Self::Time => "std::time::Duration",
+            Self::Easing => "[f32; 4]",
+            Self::Family => "gpui::SharedString",
+            Self::Shadows => "Vec<gpui::BoxShadow>",
+            Self::Flex => "(f32, f32, crate::runtime::L)",
+            Self::Word => "&'static str",
+        }
+    }
+
+    fn of(kind: Kind) -> Self {
+        match kind {
+            Kind::Color => Self::Color,
+            Kind::Easing => Self::Easing,
+            Kind::Family => Self::Family,
+            Kind::Length => Self::Len,
+            Kind::Number => Self::Num,
+            Kind::Time => Self::Time,
+            Kind::Shadow => Self::Shadows,
+        }
+    }
+}
+
+/// A lowered value: its Rust code, and whether that code is an `Option`.
+#[derive(Clone, Debug)]
+pub struct Expr {
+    pub code: String,
+    pub optional: bool,
+}
+
+impl Expr {
+    fn sure(code: impl Into<String>) -> Self {
+        Self {
+            code: code.into(),
+            optional: false,
+        }
+    }
+
+    /// The code as an `Option`.
+    pub fn some(&self) -> String {
+        if self.optional {
+            self.code.clone()
+        } else {
+            format!("Some({})", self.code)
+        }
+    }
+
+    /// The code inside a closure that returns an `Option`, unwrapped with `?`.
+    fn inner(&self) -> String {
+        if self.optional {
+            format!("({})?", self.code)
+        } else {
+            format!("({})", self.code)
+        }
+    }
+}
+
+/// Builds an expression from `parts`: an `Option` where any part is one.
+fn compound(parts: &[&Expr], build: impl FnOnce(&[String]) -> String, ty: Ty) -> Expr {
+    if parts.iter().any(|part| part.optional) {
+        let inner: Vec<String> = parts.iter().map(|part| part.inner()).collect();
+        Expr {
+            code: format!("(|| -> Option<{}> {{ Some({}) }})()", ty.rust(), build(&inner)),
+            optional: true,
+        }
+    } else {
+        let codes: Vec<String> = parts.iter().map(|part| format!("({})", part.code)).collect();
+        Expr::sure(build(&codes))
+    }
+}
+
+/// Why a declaration is not written.
+#[derive(Debug)]
+pub enum Skip {
+    /// The web's alone, or `inherit`, which GPUI does by itself: nothing to say.
+    Quiet,
+    /// Something the spike cannot write, with why.
+    Fault(String),
+}
+
+impl From<String> for Skip {
+    fn from(why: String) -> Self {
+        Self::Fault(why)
+    }
+}
+
+/// What lowering reads.
+pub struct Reads<'a> {
+    pub tokens: &'a Tokens,
+    /// Each hook the element reads, with its type, added to as it is read.
+    pub hooks: &'a mut BTreeMap<String, Ty>,
+    /// Each private value's type, where it is known.
+    pub owns: &'a BTreeMap<String, Ty>,
+    /// The font size an `em` is a share of, as an expression of a `L`.
+    pub em: String,
+    /// The color `currentColor` is.
+    pub current: String,
+    /// The derived values, by name, with their Rust expression and type.
+    pub derived: &'a BTreeMap<String, (String, Ty)>,
+    /// Notes on what is left out, which the caller keeps.
+    pub notes: Vec<String>,
+}
+
+/// `value` as `ty`.
+///
+/// # Errors
+///
+/// [`Skip`] when the declaration is not written.
+pub fn lower(value: &Value, ty: Ty, reads: &mut Reads) -> Result<Expr, Skip> {
+    match value {
+        Value::Web(_) => Err(Skip::Quiet),
+        Value::Keyword(Keyword::Inherit) => Err(Skip::Quiet),
+        Value::Keyword(_) => Ok(Expr {
+            code: "None".to_owned(),
+            optional: true,
+        }),
+        Value::Token(name) => token(name, ty, reads),
+        Value::Hook {
+            name,
+            fallback,
+            of: Some(family),
+        } => {
+            reads
+                .notes
+                .push(format!("`{family}`'s hook `{name}`, set from outside, reads its default"));
+            match fallback {
+                Some(fallback) => lower(fallback, ty, reads),
+                None => Ok(Expr {
+                    code: "None".to_owned(),
+                    optional: true,
+                }),
+            }
+        }
+        Value::Hook {
+            name,
+            fallback,
+            of: None,
+        } => {
+            match reads.hooks.get(name) {
+                Some(known) if *known != ty => {
+                    return Err(Skip::Fault(format!(
+                        "the hook `{name}` is read as a {known:?} and as a {ty:?}"
+                    )))
+                }
+                _ => {
+                    reads.hooks.insert(name.clone(), ty);
+                }
+            }
+            let variable = format!("hook_{}", field(name));
+            read_with_fallback(&variable, fallback.as_deref(), ty, reads)
+        }
+        Value::Own { name, fallback } => {
+            let variable = format!("own_{}", field(name));
+            match reads.owns.get(name) {
+                Some(known) if *known == ty => {
+                    read_with_fallback(&variable, fallback.as_deref(), ty, reads)
+                }
+                /* A private value the rules never set, or set as another type:
+                   the fallback stands, as an invalid `var()` takes it. */
+                Some(known) => Err(Skip::Fault(format!(
+                    "the private value `{name}` holds a {known:?}, read here as a {ty:?}"
+                ))),
+                None => match fallback {
+                    Some(fallback) => lower(fallback, ty, reads),
+                    None => Ok(Expr {
+                        code: "None".to_owned(),
+                        optional: true,
+                    }),
+                },
+            }
+        }
+        Value::Derived { name, fallback, .. } => match reads.derived.get(name) {
+            Some((code, known)) if *known == ty => Ok(Expr::sure(code.clone())),
+            _ => match fallback {
+                Some(fallback) => lower(fallback, ty, reads),
+                None => Err(Skip::Fault(format!("the derived value `{name}` has no Rust copy"))),
+            },
+        },
+        Value::Number(number) => number_as(*number, ty),
+        Value::Text(text) => text_as(text, ty, reads),
+        Value::Mix {
+            first,
+            percent,
+            second,
+            space,
+        } => {
+            if ty != Ty::Color {
+                return Err(Skip::Fault(format!("a mix read as a {ty:?}")));
+            }
+            let first = lower(first, Ty::Color, reads)?;
+            let second = lower(second, Ty::Color, reads)?;
+            let function = match space {
+                Some(MixSpace::Srgb) => "mix_srgb",
+                None => "mix",
+            };
+            let amount = float(percent / 100.0);
+            Ok(compound(
+                &[&first, &second],
+                |codes| {
+                    format!(
+                        "crate::runtime::{function}({}, {amount}, {})",
+                        codes[0], codes[1]
+                    )
+                },
+                ty,
+            ))
+        }
+        Value::Scheme { light, dark } => {
+            let light = lower(light, ty, reads)?;
+            let dark = lower(dark, ty, reads)?;
+            Ok(compound(
+                &[&light, &dark],
+                |codes| format!("if rt.dark {{ {} }} else {{ {} }}", codes[1], codes[0]),
+                ty,
+            ))
+        }
+        Value::Calc { op, operands } => calc(*op, operands, ty, reads),
+        Value::Function { name, arguments } => function(name, arguments, ty, reads),
+        Value::Space(parts) if ty == Ty::Shadows => shadow(parts, reads),
+        Value::List(entries) if ty == Ty::Shadows => {
+            let mut lowered = Vec::new();
+            for entry in entries {
+                lowered.push(lower(entry, Ty::Shadows, reads)?);
+            }
+            let refs: Vec<&Expr> = lowered.iter().collect();
+            Ok(compound(
+                &refs,
+                |codes| format!("[{}].concat()", codes.join(", ")),
+                ty,
+            ))
+        }
+        Value::Space(parts) if ty == Ty::Flex => flex(parts, reads),
+        other => Err(Skip::Fault(format!(
+            "{} read as a {ty:?} is a later phase's",
+            describe(other)
+        ))),
+    }
+}
+
+/// `variable`, an `Option`, or its fallback where it holds nothing.
+fn read_with_fallback(
+    variable: &str,
+    fallback: Option<&Value>,
+    ty: Ty,
+    reads: &mut Reads,
+) -> Result<Expr, Skip> {
+    let Some(fallback) = fallback else {
+        return Ok(Expr {
+            code: format!("{variable}.clone()"),
+            optional: true,
+        });
+    };
+    let fallback = lower(fallback, ty, reads)?;
+    if fallback.optional {
+        Ok(Expr {
+            code: format!("{variable}.clone().or_else(|| {})", fallback.code),
+            optional: true,
+        })
+    } else {
+        Ok(Expr::sure(format!(
+            "{variable}.clone().unwrap_or_else(|| {})",
+            fallback.code
+        )))
+    }
+}
+
+fn describe(value: &Value) -> &'static str {
+    match value {
+        Value::Calc { .. } => "arithmetic",
+        Value::Derived { .. } => "a derived value",
+        Value::Fit(_) => "a grid share",
+        Value::Function { .. } => "a function",
+        Value::Hook { .. } => "a hook",
+        Value::List(_) => "a list",
+        Value::Inherited { .. } => "a value the element around sets",
+        Value::Keyword(_) => "a keyword",
+        Value::Measured { .. } => "a measured length",
+        Value::Mix { .. } => "a mix",
+        Value::Number(_) => "a number",
+        Value::Own { .. } => "a private value",
+        Value::Quote { .. } => "a quotation mark",
+        Value::Scheme { .. } => "a light and dark pair",
+        Value::Space(_) => "a value of several parts",
+        Value::Text(_) => "words",
+        Value::Token(_) => "a token",
+        Value::Web(_) => "the web's value",
+    }
+}
+
+fn token(name: &str, ty: Ty, reads: &Reads) -> Result<Expr, Skip> {
+    let kind = reads
+        .tokens
+        .kind(name)
+        .ok_or_else(|| Skip::Fault(format!("the theme holds no `{name}`")))?;
+    let field = field(name);
+    match (Ty::of(kind), ty) {
+        (Ty::Len, Ty::Len) => Ok(Expr::sure(format!("rt.px(theme.{field})"))),
+        (Ty::Family | Ty::Shadows, wanted) if wanted == Ty::of(kind) => {
+            Ok(Expr::sure(format!("theme.{field}.clone()")))
+        }
+        (held, wanted) if held == wanted => Ok(Expr::sure(format!("theme.{field}"))),
+        (held, wanted) => Err(Skip::Fault(format!(
+            "`{name}` is a {held:?} token, read here as a {wanted:?}"
+        ))),
+    }
+}
+
+fn number_as(number: f64, ty: Ty) -> Result<Expr, Skip> {
+    match ty {
+        Ty::Num => Ok(Expr::sure(format!("{}_f32", float(number)))),
+        Ty::Len if number == 0.0 => Ok(Expr::sure("crate::runtime::L::Px(0.0)")),
+        Ty::Shadows if number == 0.0 => Ok(Expr::sure("Vec::new()")),
+        _ => Err(Skip::Fault(format!("`{number}` read as a {ty:?}"))),
+    }
+}
+
+/// Words written in the source, read as `ty`.
+fn text_as(text: &str, ty: Ty, reads: &mut Reads) -> Result<Expr, Skip> {
+    let text = text.trim();
+    match ty {
+        Ty::Color => match text {
+            "transparent" => Ok(Expr::sure("gpui::transparent_black()")),
+            "currentColor" | "currentcolor" => Ok(Expr::sure(reads.current.clone())),
+            hex if hex.starts_with('#') => {
+                let rust = super::theme::color(hex)?;
+                Ok(Expr::sure(format!(
+                    "gpui::Hsla::from({})",
+                    rust.trim_end_matches(".into()")
+                )))
+            }
+            other => Err(Skip::Fault(format!("`{other}` is a color the spike does not read"))),
+        },
+        Ty::Len => length(text, reads).map(Expr::sure),
+        Ty::Num => {
+            if let Some(percent) = text.strip_suffix('%') {
+                return percent
+                    .parse::<f64>()
+                    .map(|number| Expr::sure(format!("{}_f32", float(number / 100.0))))
+                    .map_err(|_| Skip::Fault(format!("`{text}` is no number")));
+            }
+            text.parse::<f64>()
+                .map(|number| Expr::sure(format!("{}_f32", float(number))))
+                .map_err(|_| Skip::Fault(format!("`{text}` is no number")))
+        }
+        Ty::Shadows if text == "none" => Ok(Expr::sure("Vec::new()")),
+        Ty::Flex => flex_words(text).map(Expr::sure).map_err(Skip::Fault),
+        Ty::Word => Ok(Expr::sure(format!("{text:?}"))),
+        _ => Err(Skip::Fault(format!("`{text}` read as a {ty:?}"))),
+    }
+}
+
+/// A length written in the source, as the code of a `L`.
+fn length(text: &str, reads: &Reads) -> Result<String, Skip> {
+    let number = |digits: &str| -> Result<f64, Skip> {
+        digits
+            .parse::<f64>()
+            .map_err(|_| Skip::Fault(format!("`{text}` is no length")))
+    };
+    if text == "auto" {
+        return Ok("crate::runtime::L::Auto".to_owned());
+    }
+    if text == "0" || text == "none" {
+        return Ok("crate::runtime::L::Px(0.0)".to_owned());
+    }
+    if let Some(digits) = text.strip_suffix('%') {
+        return Ok(format!(
+            "crate::runtime::L::Frac({}_f32)",
+            float(number(digits)? / 100.0)
+        ));
+    }
+    if let Some(digits) = text.strip_suffix("px") {
+        return Ok(format!("crate::runtime::L::Px({}_f32)", float(number(digits)?)));
+    }
+    if let Some(digits) = text.strip_suffix("rem") {
+        return Ok(format!(
+            "crate::runtime::L::Px({}_f32 * rt.rem)",
+            float(number(digits)?)
+        ));
+    }
+    if let Some(digits) = text.strip_suffix("em") {
+        return Ok(format!("(({}) * {}_f32)", reads.em, float(number(digits)?)));
+    }
+    Err(Skip::Fault(format!("`{text}` is a length the spike does not read")))
+}
+
+fn calc(op: Op, operands: &[Value], ty: Ty, reads: &mut Reads) -> Result<Expr, Skip> {
+    let [left, right] = operands else {
+        return Err(Skip::Fault("arithmetic on other than two operands".to_owned()));
+    };
+    let (left_ty, right_ty, symbol) = match (op, ty) {
+        (Op::Add, _) => (ty, ty, "+"),
+        (Op::Subtract, _) => (ty, ty, "-"),
+        (Op::Multiply, Ty::Len) => (Ty::Len, Ty::Num, "*"),
+        (Op::Divide, Ty::Len) => (Ty::Len, Ty::Num, "/"),
+        (Op::Multiply, Ty::Num | Ty::Time) => (ty, Ty::Num, "*"),
+        (Op::Divide, Ty::Num | Ty::Time) => (ty, Ty::Num, "/"),
+        _ => return Err(Skip::Fault(format!("arithmetic read as a {ty:?}"))),
+    };
+    let left = lower(left, left_ty, reads)?;
+    let right = lower(right, right_ty, reads)?;
+    Ok(compound(
+        &[&left, &right],
+        |codes| format!("{} {symbol} {}", codes[0], codes[1]),
+        ty,
+    ))
+}
+
+fn function(name: &str, arguments: &[Value], ty: Ty, reads: &mut Reads) -> Result<Expr, Skip> {
+    match (name, arguments, ty) {
+        ("round", [value, step], Ty::Len) => {
+            let value = lower(value, Ty::Len, reads)?;
+            let step = lower(step, Ty::Len, reads)?;
+            Ok(compound(
+                &[&value, &step],
+                |codes| format!("{}.round({})", codes[0], codes[1]),
+                ty,
+            ))
+        }
+        ("max", [first, second], Ty::Len) => {
+            let first = lower(first, Ty::Len, reads)?;
+            let second = lower(second, Ty::Len, reads)?;
+            Ok(compound(
+                &[&first, &second],
+                |codes| format!("{}.max({})", codes[0], codes[1]),
+                ty,
+            ))
+        }
+        /* `oklch(from <color> calc(l - 0.03) c h)`: the lightness stepped. */
+        ("oklch", [Value::Space(parts)], Ty::Color) => match parts.as_slice() {
+            [Value::Text(from), color, Value::Text(lightness), Value::Text(c), Value::Text(h)]
+                if from == "from" && c == "c" && h == "h" =>
+            {
+                let step = lightness
+                    .strip_prefix("calc(l")
+                    .and_then(|rest| rest.strip_suffix(')'))
+                    .map(|rest| rest.replace(' ', ""))
+                    .and_then(|rest| rest.parse::<f64>().ok())
+                    .ok_or_else(|| {
+                        Skip::Fault(format!("`{lightness}` is a lightness the spike does not read"))
+                    })?;
+                let color = lower(color, Ty::Color, reads)?;
+                let step = float(step);
+                Ok(compound(
+                    &[&color],
+                    |codes| format!("crate::runtime::lighten({}, {step})", codes[0]),
+                    ty,
+                ))
+            }
+            _ => Err(Skip::Fault("a relative `oklch()` the spike does not read".to_owned())),
+        },
+        _ => Err(Skip::Fault(format!("`{name}()` read as a {ty:?} is a later phase's"))),
+    }
+}
+
+/// One `box-shadow` entry: `inset`, two to four lengths, and a color.
+fn shadow(parts: &[Value], reads: &mut Reads) -> Result<Expr, Skip> {
+    let (inset, rest) = match parts.first() {
+        Some(Value::Text(word)) if word == "inset" => (true, &parts[1..]),
+        _ => (false, parts),
+    };
+    let Some((color, lengths)) = rest.split_last() else {
+        return Err(Skip::Fault("a shadow with no parts".to_owned()));
+    };
+    if !(2..=4).contains(&lengths.len()) {
+        return Err(Skip::Fault("a shadow without two to four lengths".to_owned()));
+    }
+    let mut lowered = Vec::new();
+    for one in lengths {
+        lowered.push(lower(one, Ty::Len, reads)?);
+    }
+    while lowered.len() < 4 {
+        lowered.push(Expr::sure("crate::runtime::L::Px(0.0)"));
+    }
+    lowered.push(lower(color, Ty::Color, reads)?);
+    let refs: Vec<&Expr> = lowered.iter().collect();
+    Ok(compound(
+        &refs,
+        |codes| {
+            format!(
+                "vec![crate::runtime::shadow({inset}, {}, {}, {}, {}, {})]",
+                codes[0], codes[1], codes[2], codes[3], codes[4]
+            )
+        },
+        Ty::Shadows,
+    ))
+}
+
+/// `flex` written as words: `none`, `auto`, or grow, shrink, and basis.
+fn flex_words(text: &str) -> Result<String, String> {
+    let parts: Vec<&str> = text.split_whitespace().collect();
+    let basis = |word: &str| -> Result<String, String> {
+        match word {
+            "auto" => Ok("crate::runtime::L::Auto".to_owned()),
+            "0" | "0%" | "0px" => Ok("crate::runtime::L::Px(0.0)".to_owned()),
+            other => Err(format!("a flex basis of `{other}`")),
+        }
+    };
+    let number = |word: &str| -> Result<String, String> {
+        word.parse::<f64>()
+            .map(|one| format!("{}_f32", float(one)))
+            .map_err(|_| format!("`{word}` in a `flex`"))
+    };
+    match parts.as_slice() {
+        ["none"] => Ok("(0.0_f32, 0.0_f32, crate::runtime::L::Auto)".to_owned()),
+        ["auto"] => Ok("(1.0_f32, 1.0_f32, crate::runtime::L::Auto)".to_owned()),
+        [grow] => Ok(format!(
+            "({}, 1.0_f32, crate::runtime::L::Px(0.0))",
+            number(grow)?
+        )),
+        [grow, shrink, basis_word] => Ok(format!(
+            "({}, {}, {})",
+            number(grow)?,
+            number(shrink)?,
+            basis(basis_word)?
+        )),
+        _ => Err(format!("`flex: {text}`")),
+    }
+}
+
+/// `flex` written as parts: grow, shrink, and a basis that may be a token.
+fn flex(parts: &[Value], reads: &mut Reads) -> Result<Expr, Skip> {
+    let [grow, shrink, basis] = parts else {
+        return Err(Skip::Fault("a `flex` of other than three parts".to_owned()));
+    };
+    let grow = lower(grow, Ty::Num, reads)?;
+    let shrink = lower(shrink, Ty::Num, reads)?;
+    let basis = lower(basis, Ty::Len, reads)?;
+    Ok(compound(
+        &[&grow, &shrink, &basis],
+        |codes| format!("({}, {}, {})", codes[0], codes[1], codes[2]),
+        Ty::Flex,
+    ))
+}
+
+/// What a property becomes.
+pub enum Property {
+    /// Longhands, each with its value.
+    Longhands(Vec<(&'static str, Value)>),
+    /// Not drawn by GPUI, with why: a note, not a fault.
+    Dropped(&'static str),
+    /// Not the spike's to write, with why.
+    Unknown,
+}
+
+/// The longhand a declaration of `property` expands to, in physical sides
+/// for left to right.
+pub fn expand(property: &str, value: &Value) -> Property {
+    use Property::{Dropped, Longhands};
+    let one = |name: &'static str| Longhands(vec![(name, value.clone())]);
+    let sides = |names: [&'static str; 4]| {
+        let parts = match value {
+            Value::Space(parts) => parts.clone(),
+            other => vec![other.clone()],
+        };
+        let [top, right, bottom, left] = match parts.as_slice() {
+            [all] => [all, all, all, all],
+            [block, inline] => [block, inline, block, inline],
+            [top, inline, bottom] => [top, inline, bottom, inline],
+            [top, right, bottom, left] => [top, right, bottom, left],
+            _ => return Property::Unknown,
+        };
+        Longhands(
+            names
+                .into_iter()
+                .zip([top, right, bottom, left])
+                .map(|(name, value)| (name, value.clone()))
+                .collect(),
+        )
+    };
+    let pair = |names: [&'static str; 2]| {
+        let parts = match value {
+            Value::Space(parts) => parts.clone(),
+            other => vec![other.clone()],
+        };
+        match parts.as_slice() {
+            [both] => Longhands(names.into_iter().map(|name| (name, both.clone())).collect()),
+            [start, end] => Longhands(vec![(names[0], start.clone()), (names[1], end.clone())]),
+            _ => Property::Unknown,
+        }
+    };
+    match property {
+        "display" | "flex-direction" | "flex-wrap" | "align-items" | "align-self"
+        | "justify-content" | "align-content" | "position" | "overflow" | "visibility"
+        | "white-space" | "text-overflow" | "background-color" | "color" | "opacity"
+        | "font-size" | "font-weight" | "font-family" | "line-height" | "box-shadow"
+        | "gap" | "outline-offset" | "transition" | "flex" | "grid-template-columns" => {
+            one(match property {
+                "display" => "display",
+                "flex-direction" => "flex-direction",
+                "flex-wrap" => "flex-wrap",
+                "align-items" => "align-items",
+                "align-self" => "align-self",
+                "justify-content" => "justify-content",
+                "align-content" => "align-content",
+                "position" => "position",
+                "overflow" => "overflow",
+                "visibility" => "visibility",
+                "white-space" => "white-space",
+                "text-overflow" => "text-overflow",
+                "background-color" => "background-color",
+                "color" => "color",
+                "opacity" => "opacity",
+                "font-size" => "font-size",
+                "font-weight" => "font-weight",
+                "font-family" => "font-family",
+                "line-height" => "line-height",
+                "box-shadow" => "box-shadow",
+                "gap" => "gap",
+                "outline-offset" => "outline-offset",
+                "transition" => "transition",
+                "flex" => "flex",
+                _ => "grid-template-columns",
+            })
+        }
+        "background" => match value {
+            Value::Text(none) if none == "none" => Longhands(vec![(
+                "background-color",
+                Value::Text("transparent".to_owned()),
+            )]),
+            _ => Property::Unknown,
+        },
+        "inline-size" | "width" => one("width"),
+        "block-size" | "height" => one("height"),
+        "min-inline-size" | "min-width" => one("min-width"),
+        "min-block-size" | "min-height" => one("min-height"),
+        "max-inline-size" | "max-width" => one("max-width"),
+        "max-block-size" | "max-height" => one("max-height"),
+        "padding" => sides(["padding-top", "padding-right", "padding-bottom", "padding-left"]),
+        "padding-inline" => pair(["padding-left", "padding-right"]),
+        "padding-block" => pair(["padding-top", "padding-bottom"]),
+        "padding-inline-start" | "padding-left" => one("padding-left"),
+        "padding-inline-end" | "padding-right" => one("padding-right"),
+        "padding-block-start" | "padding-top" => one("padding-top"),
+        "padding-block-end" | "padding-bottom" => one("padding-bottom"),
+        "margin" => sides(["margin-top", "margin-right", "margin-bottom", "margin-left"]),
+        "margin-inline" => pair(["margin-left", "margin-right"]),
+        "margin-block" => pair(["margin-top", "margin-bottom"]),
+        "margin-inline-start" | "margin-left" => one("margin-left"),
+        "margin-inline-end" | "margin-right" => one("margin-right"),
+        "margin-block-start" | "margin-top" => one("margin-top"),
+        "margin-block-end" | "margin-bottom" => one("margin-bottom"),
+        "inset" => sides(["top", "right", "bottom", "left"]),
+        "inset-inline" => pair(["left", "right"]),
+        "inset-block" => pair(["top", "bottom"]),
+        "inset-inline-start" | "left" => one("left"),
+        "inset-inline-end" | "right" => one("right"),
+        "inset-block-start" | "top" => one("top"),
+        "inset-block-end" | "bottom" => one("bottom"),
+        "border-radius" => Longhands(
+            [
+                "radius-top-left",
+                "radius-top-right",
+                "radius-bottom-right",
+                "radius-bottom-left",
+            ]
+            .into_iter()
+            .map(|name| (name, value.clone()))
+            .collect(),
+        ),
+        "border-start-start-radius" | "border-top-left-radius" => one("radius-top-left"),
+        "border-start-end-radius" | "border-top-right-radius" => one("radius-top-right"),
+        "border-end-end-radius" | "border-bottom-right-radius" => one("radius-bottom-right"),
+        "border-end-start-radius" | "border-bottom-left-radius" => one("radius-bottom-left"),
+        "border-color" => sides([
+            "border-top-color",
+            "border-right-color",
+            "border-bottom-color",
+            "border-left-color",
+        ]),
+        "border-block-start-color" | "border-top-color" => one("border-top-color"),
+        "border-width" => sides([
+            "border-top-width",
+            "border-right-width",
+            "border-bottom-width",
+            "border-left-width",
+        ]),
+        "border" => border(value),
+        "border-style" => match value {
+            Value::Text(none) if none == "none" => sides([
+                "border-top-width",
+                "border-right-width",
+                "border-bottom-width",
+                "border-left-width",
+            ])
+            .with_value(Value::Number(0.0)),
+            _ => Dropped("GPUI draws a solid border alone"),
+        },
+        "outline" => match value {
+            Value::Space(parts) => match parts.as_slice() {
+                [width, Value::Text(style), color] if style == "solid" => Longhands(vec![
+                    ("outline-width", width.clone()),
+                    ("outline-color", color.clone()),
+                ]),
+                _ => Property::Unknown,
+            },
+            Value::Text(none) if none == "none" => {
+                Longhands(vec![("outline-width", Value::Number(0.0))])
+            }
+            _ => Property::Unknown,
+        },
+        "animation" | "animation-duration" => {
+            Dropped("keyframes are a later phase's: the runtime plays none yet")
+        }
+        "translate" | "rotate" | "scale" | "transform" => {
+            Dropped("GPUI transforms no `div`, so a translate, a scale, or a rotate waits")
+        }
+        "backdrop-filter" => Dropped("GPUI blurs nothing behind a `div`"),
+        "letter-spacing" => Dropped("GPUI's text style has no letter spacing"),
+        "font-feature-settings" | "font-variant-ligatures" => {
+            Dropped("font features are a later phase's")
+        }
+        "vertical-align" | "overflow-wrap" | "pointer-events" | "object-fit" | "order"
+        | "justify-self" | "box-sizing" | "text-decoration" | "font" | "all" | "cursor" => {
+            Dropped("it has no meaning in a GPUI layout, or GPUI already does it")
+        }
+        _ => Property::Unknown,
+    }
+}
+
+impl Property {
+    fn with_value(self, value: Value) -> Self {
+        match self {
+            Self::Longhands(names) => Self::Longhands(
+                names
+                    .into_iter()
+                    .map(|(name, _)| (name, value.clone()))
+                    .collect(),
+            ),
+            other => other,
+        }
+    }
+}
+
+/// `border: <width> <style> <color>`, or `none` or `0`.
+fn border(value: &Value) -> Property {
+    const WIDTHS: [&str; 4] = [
+        "border-top-width",
+        "border-right-width",
+        "border-bottom-width",
+        "border-left-width",
+    ];
+    const COLORS: [&str; 4] = [
+        "border-top-color",
+        "border-right-color",
+        "border-bottom-color",
+        "border-left-color",
+    ];
+    let zero = || {
+        Property::Longhands(
+            WIDTHS
+                .into_iter()
+                .map(|name| (name, Value::Number(0.0)))
+                .collect(),
+        )
+    };
+    match value {
+        Value::Number(number) if *number == 0.0 => zero(),
+        Value::Text(none) if none == "none" || none == "0" => zero(),
+        Value::Space(parts) => match parts.as_slice() {
+            [width, Value::Text(style), color] => {
+                if style == "none" {
+                    return zero();
+                }
+                let mut longhands: Vec<(&'static str, Value)> = WIDTHS
+                    .into_iter()
+                    .map(|name| (name, width.clone()))
+                    .collect();
+                longhands.extend(COLORS.into_iter().map(|name| (name, color.clone())));
+                Property::Longhands(longhands)
+            }
+            _ => Property::Unknown,
+        },
+        _ => Property::Unknown,
+    }
+}
+
+/// A longhand's type, and the call that sets it on `el` from `v`.
+pub fn setter(longhand: &str) -> Option<(Ty, String)> {
+    let call = |ty: Ty, call: &str| Some((ty, call.to_owned()));
+    let word = |arms: &[(&str, &str)]| {
+        let mut out = "match v { ".to_owned();
+        for (word, call) in arms {
+            out.push_str(&format!("{word:?} => el{call}, "));
+        }
+        out.push_str("_ => el }");
+        Some((Ty::Word, out))
+    };
+    match longhand {
+        "display" => word(&[
+            ("flex", ".flex()"),
+            ("inline-flex", ".flex()"),
+            ("block", ".block()"),
+            ("inline-block", ".block()"),
+            ("none", ".hidden()"),
+            /* A grid of one column is a column of rows, which flex draws. */
+            ("grid", ".flex().flex_col()"),
+        ]),
+        "flex-direction" => word(&[
+            ("row", ".flex_row()"),
+            ("column", ".flex_col()"),
+            ("row-reverse", ".flex_row_reverse()"),
+            ("column-reverse", ".flex_col_reverse()"),
+        ]),
+        "flex-wrap" => word(&[("wrap", ".flex_wrap()"), ("nowrap", ".flex_nowrap()")]),
+        "align-items" => word(&[
+            ("center", ".items_center()"),
+            ("start", ".items_start()"),
+            ("flex-start", ".items_start()"),
+            ("end", ".items_end()"),
+            ("flex-end", ".items_end()"),
+            ("baseline", ".items_baseline()"),
+            ("stretch", ".items_stretch()"),
+        ]),
+        "align-self" => word(&[
+            ("center", ".self_center()"),
+            ("start", ".self_start()"),
+            ("flex-start", ".self_flex_start()"),
+            ("end", ".self_end()"),
+            ("flex-end", ".self_flex_end()"),
+            ("baseline", ".self_baseline()"),
+            ("stretch", ".self_stretch()"),
+        ]),
+        "justify-content" => word(&[
+            ("center", ".justify_center()"),
+            ("start", ".justify_start()"),
+            ("flex-start", ".justify_start()"),
+            ("end", ".justify_end()"),
+            ("flex-end", ".justify_end()"),
+            ("space-between", ".justify_between()"),
+            ("space-around", ".justify_around()"),
+            ("space-evenly", ".justify_evenly()"),
+        ]),
+        "align-content" => word(&[
+            ("start", ".content_start()"),
+            ("center", ".content_center()"),
+            ("end", ".content_end()"),
+            ("space-between", ".content_between()"),
+            ("stretch", ".content_stretch()"),
+        ]),
+        "position" => word(&[
+            ("relative", ".relative()"),
+            ("absolute", ".absolute()"),
+            ("static", ".relative()"),
+        ]),
+        "overflow" => word(&[("hidden", ".overflow_hidden()"), ("clip", ".overflow_hidden()")]),
+        "visibility" => word(&[("hidden", ".invisible()"), ("visible", ".visible()")]),
+        "white-space" => word(&[
+            ("nowrap", ".whitespace_nowrap()"),
+            ("normal", ".whitespace_normal()"),
+        ]),
+        "text-overflow" => word(&[("ellipsis", ".text_ellipsis()")]),
+        "grid-template-columns" => word(&[("minmax(0, 1fr)", "")]),
+        "background-color" => call(Ty::Color, "el.bg(v)"),
+        "color" => call(Ty::Color, "el.text_color(v)"),
+        /* GPUI holds one border color: the top's stands for every side. */
+        "border-top-color" => call(Ty::Color, "el.border_color(v)"),
+        "border-right-color" | "border-bottom-color" | "border-left-color" => {
+            call(Ty::Color, "el")
+        }
+        "border-top-width" => call(Ty::Len, "el.border_t(v.abs())"),
+        "border-right-width" => call(Ty::Len, "el.border_r(v.abs())"),
+        "border-bottom-width" => call(Ty::Len, "el.border_b(v.abs())"),
+        "border-left-width" => call(Ty::Len, "el.border_l(v.abs())"),
+        "radius-top-left" => call(Ty::Len, "el.rounded_tl(v.abs())"),
+        "radius-top-right" => call(Ty::Len, "el.rounded_tr(v.abs())"),
+        "radius-bottom-right" => call(Ty::Len, "el.rounded_br(v.abs())"),
+        "radius-bottom-left" => call(Ty::Len, "el.rounded_bl(v.abs())"),
+        "width" => call(Ty::Len, "el.w(v.len())"),
+        "height" => call(Ty::Len, "el.h(v.len())"),
+        "min-width" => call(Ty::Len, "el.min_w(v.len())"),
+        "min-height" => call(Ty::Len, "el.min_h(v.len())"),
+        "max-width" => call(Ty::Len, "el.max_w(v.len())"),
+        "max-height" => call(Ty::Len, "el.max_h(v.len())"),
+        "padding-top" => call(Ty::Len, "el.pt(v.def())"),
+        "padding-right" => call(Ty::Len, "el.pr(v.def())"),
+        "padding-bottom" => call(Ty::Len, "el.pb(v.def())"),
+        "padding-left" => call(Ty::Len, "el.pl(v.def())"),
+        "margin-top" => call(Ty::Len, "el.mt(v.len())"),
+        "margin-right" => call(Ty::Len, "el.mr(v.len())"),
+        "margin-bottom" => call(Ty::Len, "el.mb(v.len())"),
+        "margin-left" => call(Ty::Len, "el.ml(v.len())"),
+        "top" => call(Ty::Len, "el.top(v.len())"),
+        "right" => call(Ty::Len, "el.right(v.len())"),
+        "bottom" => call(Ty::Len, "el.bottom(v.len())"),
+        "left" => call(Ty::Len, "el.left(v.len())"),
+        "gap" => call(Ty::Len, "el.gap(v.def())"),
+        "opacity" => call(Ty::Num, "el.opacity(v)"),
+        "font-size" => call(Ty::Len, "el.text_size(v.pixels())"),
+        "font-weight" => call(Ty::Num, "el.font_weight(gpui::FontWeight(v))"),
+        "font-family" => call(Ty::Family, "el.font_family(v)"),
+        /* A multiple of the font size; a length is read the same way, as
+           pixels over the font size, by the render. */
+        "line-height" => call(Ty::Num, "el.line_height(gpui::relative(v))"),
+        "box-shadow" => call(Ty::Shadows, "el.shadow(v)"),
+        "flex" => call(Ty::Flex, "crate::runtime::flex(el, v)"),
+        "outline-width" | "outline-offset" => call(Ty::Len, "el"),
+        "outline-color" => call(Ty::Color, "el"),
+        _ => None,
+    }
+}

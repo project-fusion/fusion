@@ -3,24 +3,24 @@
 //!
 //! **A spike.** `helix/neutral/RUST.md` holds the plan this module tests. It
 //! writes the elements whose form needs no more than the spike maps, and
-//! names each element it leaves out with why: a machine other than press, a
-//! node kind other than a box, a text, a pressable, a region, or a `when`, a
-//! condition or a property it has no GPUI form for.
+//! names each element it leaves out with why: a node kind it has no GPUI
+//! form for, or private values that read one another in a loop. What it
+//! draws without, a rule, a property, a machine, is named in the module's
+//! header.
 //!
-//! **The cascade is worked out here.** Every rule on one target ranks the
-//! same, so the later rule wins, and an element's rules are written in source
-//! order as conditional style calls, where the later call wins too. GPUI holds
-//! one hover style, one active style, and one focus-visible style for each
-//! element, so each is one closure. It applies, in order, every rule from the
-//! first that asks for that interaction which holds while it does, keeping the
-//! properties those rules set, so a later rule without the interaction still
-//! wins over an earlier one with it, as on the web.
+//! **The cascade is worked out in the render.** Every rule on one target
+//! ranks the same, so the later rule wins: each property of each styled
+//! place is one variable, written in rule order under each rule's
+//! conditions, and set once. Hover and press are conditions too, read from
+//! keyed state, so GPUI's one hover style per element never comes into it.
+//! `render.rs` says how.
 //!
 //! **Each element is a `RenderOnce` component**, as Zed's own `ui` crate
 //! writes its components: a struct of its props with a builder method for
 //! each, its regions as children, and its events as handlers.
 
-mod style;
+mod lower;
+mod render;
 mod theme;
 
 #[cfg(test)]
@@ -29,22 +29,16 @@ mod tests;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use crate::family::api::{Attribute, Binding, Literal, Node, NodeKind, Primitive, Prop, PropType};
+use crate::family::api::{Literal, NodeKind, Prop, PropType, Primitive};
+use crate::family::api::Node;
 use crate::family::compile::Compiled;
-use crate::family::ir::{Condition, Family, Item, Rule};
+use crate::family::ir::Family;
 use crate::family::tokens::Values;
 use crate::PRODUCT;
 
-use style::{Lowered, Reads};
+use lower::Ty;
+use render::Build;
 pub use theme::Tokens;
-
-/// The interactions an element holds one style for, each with the GPUI call
-/// that sets it.
-const INTERACTIONS: &[(&str, &str)] = &[
-    ("hover", "hover"),
-    ("active", "active"),
-    ("focus-visible", "focus_visible"),
-];
 
 /// Each module, by its file name, and each element left out, with why.
 pub struct Modules {
@@ -111,13 +105,30 @@ pub fn field(name: &str) -> String {
     }
     match out.as_str() {
         "type" | "move" | "loop" | "box" | "ref" | "self" | "use" | "where" | "in" | "id"
-        | "new" | "hooks" | "children" => format!("{out}_"),
+        | "new" | "hooks" | "children" | "as" | "if" | "for" | "match" | "fn" | "mod"
+        | "struct" | "enum" | "trait" | "impl" | "let" | "mut" | "const" | "static"
+        | "crate" | "super" | "async" | "await" | "dyn" | "else" | "while" | "return"
+        | "break" | "continue" | "extern" | "pub" | "unsafe" | "true" | "false" | "yield"
+        | "try" | "macro" | "override" | "final" | "virtual" | "abstract" | "typeof"
+        | "priv" | "unsized" | "become" | "do" | "gen" | "map" | "when" | "child"
+        | "render" | "into_any_element" => format!("{out}_"),
         _ => out,
     }
 }
 
+/// The field and builder method of the region `name`: its name, or with
+/// `_region` after it where a prop has that name, as Empty's `heading` does.
+pub fn region_field(props: &[(&Prop, Kind)], name: &str) -> String {
+    let named = field(name);
+    if props.iter().any(|(prop, _)| field(&prop.name) == named) {
+        format!("{named}_region")
+    } else {
+        named
+    }
+}
+
 /// A name as a Rust type: `top-start` is `TopStart`.
-fn pascal(name: &str) -> String {
+pub fn pascal(name: &str) -> String {
     field(name)
         .trim_end_matches('_')
         .split('_')
@@ -131,10 +142,12 @@ fn pascal(name: &str) -> String {
 }
 
 /// What a prop holds, as the component types it.
-enum Kind {
+pub enum Kind {
     Flag,
     Words { optional: bool },
     Choice { optional: bool, of: String },
+    /// A number, which a caller may leave unset.
+    Number,
 }
 
 /// One element, read for writing.
@@ -144,13 +157,10 @@ struct Element<'a> {
     name: String,
     ty: String,
     props: Vec<(&'a Prop, Kind)>,
-    hooks: BTreeMap<String, &'static str>,
+    hooks: BTreeMap<String, Ty>,
     left: Vec<String>,
-    faults: Vec<String>,
     /// The part the press machine binds, with the event it sends.
     press: Option<(String, String)>,
-    /// The lines the render runs before it draws: each eased color.
-    prelude: Vec<String>,
 }
 
 impl<'a> Element<'a> {
@@ -162,6 +172,7 @@ impl<'a> Element<'a> {
             .to_owned();
         let ty = pascal(&name);
         let mut faults = Vec::new();
+        let mut left = Vec::new();
         if family.tree.is_empty() {
             faults.push("it has no part tree".to_owned());
         }
@@ -170,22 +181,19 @@ impl<'a> Element<'a> {
             if machine.machine == "press" {
                 let part = machine.bind.get("part");
                 let sends = machine.bind.get("sends");
-                match (part, sends) {
-                    (
-                        Some(crate::family::ir::machines::Bound::Part(part)),
-                        Some(crate::family::ir::machines::Bound::Event(event)),
-                    ) => press = Some((part.clone(), event.clone())),
-                    _ => faults.push("its press binds no part and event".to_owned()),
+                if let (
+                    Some(crate::family::ir::machines::Bound::Part(part)),
+                    Some(crate::family::ir::machines::Bound::Event(event)),
+                ) = (part, sends)
+                {
+                    press = Some((part.clone(), event.clone()));
                 }
             } else {
-                faults.push(format!(
-                    "it runs `{}`, a later phase's machine",
+                left.push(format!(
+                    "the `{}` machine: it is drawn at rest, and nothing runs it",
                     machine.machine
                 ));
             }
-        }
-        if !family.api.states.is_empty() {
-            faults.push("it sets custom states, a later phase's".to_owned());
         }
         let mut props = Vec::new();
         for prop in &family.api.props {
@@ -198,13 +206,20 @@ impl<'a> Element<'a> {
                 PropType::Primitive(Primitive::String | Primitive::NumberOrString) => {
                     Kind::Words { optional }
                 }
-                PropType::Values(_) => Kind::Choice {
-                    optional,
-                    of: format!("{ty}{}", pascal(&prop.name)),
-                },
+                PropType::Primitive(Primitive::Number) => Kind::Number,
+                PropType::Values(values)
+                    if values.iter().all(|value| {
+                        value.starts_with(|first: char| first.is_ascii_alphabetic())
+                    }) =>
+                {
+                    Kind::Choice {
+                        optional,
+                        of: format!("{ty}{}", pascal(&prop.name)),
+                    }
+                }
                 _ => {
-                    faults.push(format!(
-                        "its prop `{}` holds a later phase's type",
+                    left.push(format!(
+                        "the prop `{}`, whose type is a later phase's",
                         prop.name
                     ));
                     continue;
@@ -220,9 +235,7 @@ impl<'a> Element<'a> {
                 ty,
                 props,
                 hooks: BTreeMap::new(),
-                left: Vec::new(),
-                faults,
-                prelude: Vec::new(),
+                left,
                 press,
             })
         } else {
@@ -232,10 +245,19 @@ impl<'a> Element<'a> {
 
     /// The module's file name and text.
     fn module(mut self, source: &str) -> Result<(String, String), Vec<String>> {
-        let tree = self.host();
-        if !self.faults.is_empty() {
-            return Err(self.faults);
+        let mut build = Build::new(
+            self.family,
+            self.tokens,
+            &self.props,
+            &self.ty,
+            self.press.clone(),
+        );
+        let (prelude, tree) = build.body();
+        if !build.faults.is_empty() {
+            return Err(build.faults);
         }
+        self.hooks = std::mem::take(&mut build.hooks);
+        self.left.extend(std::mem::take(&mut build.left));
         let mut out = header(
             &format!("the `{}` element of {source}", self.family.tag),
             &self.left,
@@ -243,7 +265,7 @@ impl<'a> Element<'a> {
         out.push_str(
             "use std::rc::Rc;\n\n\
              use gpui::prelude::*;\n\
-             use gpui::{div, AnyElement, App, ClickEvent, ElementId, Role, SharedString, Window};\n\n\
+             use gpui::{div, AnyElement, App, ClickEvent, ElementId, SharedString, Window};\n\n\
              use super::theme::ActiveTheme as _;\n\n",
         );
         self.choices(&mut out);
@@ -251,7 +273,7 @@ impl<'a> Element<'a> {
         self.hooks_type(&mut out);
         self.component(&mut out);
         self.builder(&mut out);
-        self.render(&mut out, &tree);
+        self.render(&mut out, &prelude, &tree);
         Ok((field(&self.name), out))
     }
 
@@ -295,7 +317,7 @@ impl<'a> Element<'a> {
             self.family.name, self.ty
         );
         for (hook, ty) in &self.hooks {
-            let _ = writeln!(out, "    pub {}: Option<{ty}>,", field(hook));
+            let _ = writeln!(out, "    pub {}: Option<{}>,", field(hook), ty.rust());
         }
         out.push_str("}\n\n");
     }
@@ -310,6 +332,7 @@ impl<'a> Element<'a> {
                 of,
             } => of.clone(),
             Kind::Choice { optional: true, of } => format!("Option<{of}>"),
+            Kind::Number => "Option<f64>".to_owned(),
         }
     }
 
@@ -320,7 +343,7 @@ impl<'a> Element<'a> {
             if node.kind == NodeKind::Region {
                 if node.name == "default" {
                     default = true;
-                } else {
+                } else if !named.contains(&node.name) {
                     named.push(node.name.clone());
                 }
             }
@@ -349,7 +372,11 @@ impl<'a> Element<'a> {
             );
         }
         for region in &named {
-            let _ = writeln!(out, "    {}: Option<AnyElement>,", field(region));
+            let _ = writeln!(
+                out,
+                "    {}: Option<AnyElement>,",
+                region_field(&self.props, region)
+            );
         }
         if default {
             out.push_str("    children: Vec<AnyElement>,\n");
@@ -378,6 +405,9 @@ impl<'a> Element<'a> {
                 (Kind::Words { optional: false }, Some(Literal::Text(text))) => {
                     format!("SharedString::new_static({text:?})")
                 }
+                (Kind::Words { optional: false }, Some(Literal::Number(number))) => {
+                    format!("SharedString::new_static(\"{number}\")")
+                }
                 (
                     Kind::Choice {
                         optional: false,
@@ -387,6 +417,7 @@ impl<'a> Element<'a> {
                 ) => {
                     format!("{of}::{}", pascal(text))
                 }
+                (Kind::Number, Some(Literal::Number(number))) => format!("Some({number:?})"),
                 _ => "None".to_owned(),
             };
             let _ = writeln!(out, "            {}: {default_value},", field(&prop.name));
@@ -396,7 +427,7 @@ impl<'a> Element<'a> {
             let _ = writeln!(out, "            on_{}: None,", field(&event.name));
         }
         for region in &named {
-            let _ = writeln!(out, "            {}: None,", field(region));
+            let _ = writeln!(out, "            {}: None,", region_field(&self.props, region));
         }
         if default {
             out.push_str("            children: Vec::new(),\n");
@@ -422,6 +453,7 @@ impl<'a> Element<'a> {
                         name.clone()
                     },
                 ),
+                Kind::Number => ("f64".to_owned(), format!("Some({name})")),
             };
             let _ = writeln!(
                 out,
@@ -446,7 +478,7 @@ impl<'a> Element<'a> {
             );
         }
         for region in &named {
-            let name = field(region);
+            let name = region_field(&self.props, region);
             let _ = writeln!(
                 out,
                 "\n    /// Fills the `{region}` region.\n    pub fn {name}(mut self, {name}: impl IntoElement) -> Self {{\n        self.{name} = Some({name}.into_any_element());\n        self\n    }}"
@@ -455,7 +487,7 @@ impl<'a> Element<'a> {
         out.push_str("}\n\n");
     }
 
-    fn render(&self, out: &mut String, tree: &str) {
+    fn render(&self, out: &mut String, prelude: &[String], tree: &str) {
         let (default, named) = self.regions();
         let mut fields = vec!["id".to_owned()];
         fields.extend(self.props.iter().map(|(prop, _)| field(&prop.name)));
@@ -467,7 +499,7 @@ impl<'a> Element<'a> {
                 .iter()
                 .map(|event| format!("on_{}", field(&event.name))),
         );
-        fields.extend(named.iter().map(|region| field(region)));
+        fields.extend(named.iter().map(|region| region_field(&self.props, region)));
         if default {
             fields.push("children".to_owned());
         }
@@ -478,513 +510,10 @@ impl<'a> Element<'a> {
             self.ty,
             fields.join(", ")
         );
-        if self.press.is_some() {
-            out.push_str(
-                "        let focus = window\n            .use_keyed_state(id.clone(), cx, |_, cx| cx.focus_handle())\n            .read(cx)\n            .clone();\n",
-            );
-        }
-        for line in &self.prelude {
+        for line in prelude {
             let _ = writeln!(out, "        {line}");
         }
         let _ = writeln!(out, "        {tree}\n    }}\n}}");
-    }
-
-    /// The host and the tree inside it, as one expression.
-    fn host(&mut self) -> String {
-        let mut out = "div()\n            .id(id.clone())".to_owned();
-        self.styles("host", None, &mut out, 3);
-        let nodes = &self.family.tree;
-        for node in nodes {
-            self.node(node, &mut out, 3);
-        }
-        out
-    }
-
-    /// `node`, appended to the element expression in `out` as a child.
-    fn node(&mut self, node: &'a Node, out: &mut String, depth: usize) {
-        let indent = "    ".repeat(depth);
-        match node.kind {
-            NodeKind::Box | NodeKind::Pressable | NodeKind::Text => {
-                let mut child = format!("div()\n{indent}        .id({:?})", node.name);
-                self.semantics(node, &mut child, depth + 2);
-                self.styles(&node.name, Some(node), &mut child, depth + 2);
-                if node.kind == NodeKind::Text {
-                    match node.attributes.get("says") {
-                        Some(Attribute::Bound(Binding::Bind(prop))) => {
-                            let _ =
-                                write!(child, "\n{indent}        .child({}.clone())", field(prop));
-                        }
-                        _ => self.faults.push(format!(
-                            "the text `{}` says words a later phase writes",
-                            node.name
-                        )),
-                    }
-                }
-                for inner in &node.children {
-                    self.node(inner, &mut child, depth + 2);
-                }
-                let _ = write!(out, "\n{indent}.child(\n{indent}    {child}\n{indent})");
-            }
-            NodeKind::Region => {
-                let part = match node.attributes.get("part") {
-                    Some(Attribute::Text(part)) => Some(part.clone()),
-                    _ => None,
-                };
-                let content = if node.name == "default" {
-                    ".children(children)".to_owned()
-                } else {
-                    format!(
-                        ".when_some({}, |el, child| el.child(child))",
-                        field(&node.name)
-                    )
-                };
-                if let Some(part) = part {
-                    let mut child = format!("div()\n{indent}        .id({part:?})");
-                    self.styles(&part, Some(node), &mut child, depth + 2);
-                    let _ = write!(
-                        out,
-                        "\n{indent}.child(\n{indent}    {child}\n{indent}        {content}\n{indent})"
-                    );
-                } else {
-                    let _ = write!(out, "\n{indent}{content}");
-                }
-            }
-            NodeKind::When => {
-                let Some(holds) = self.truthy(&node.name) else {
-                    self.faults
-                        .push(format!("a `when` reads `{}`, which is no prop", node.name));
-                    return;
-                };
-                let mut inner = "el".to_owned();
-                for child in &node.children {
-                    self.node(child, &mut inner, depth + 1);
-                }
-                let _ = write!(
-                    out,
-                    "\n{indent}.when({holds}, |el| {{\n{indent}    {inner}\n{indent}}})"
-                );
-            }
-            other => self.faults.push(format!(
-                "its `{other:?}` node `{}` is a later phase's",
-                node.name
-            )),
-        }
-    }
-
-    /// Whether the prop `name` holds, as a Rust expression.
-    fn truthy(&self, name: &str) -> Option<String> {
-        let (prop, kind) = self.props.iter().find(|(prop, _)| prop.name == name)?;
-        let name = field(&prop.name);
-        Some(match kind {
-            Kind::Flag => name,
-            Kind::Words { optional: false } => format!("!{name}.is_empty()"),
-            Kind::Words { optional: true } | Kind::Choice { optional: true, .. } => {
-                format!("{name}.is_some()")
-            }
-            Kind::Choice {
-                optional: false, ..
-            } => "true".to_owned(),
-        })
-    }
-
-    /// The role, the name, and the press of `node`.
-    fn semantics(&mut self, node: &Node, out: &mut String, depth: usize) {
-        let indent = "    ".repeat(depth);
-        for (name, attribute) in &node.attributes {
-            match (name.as_str(), attribute) {
-                ("role", Attribute::Text(role)) => match role_name(role) {
-                    Some(role) => {
-                        let _ = write!(out, "\n{indent}.role(Role::{role})");
-                    }
-                    None => self
-                        .faults
-                        .push(format!("the role `{role}` has no GPUI form in the spike")),
-                },
-                ("label", Attribute::Bound(Binding::Bind(prop))) => {
-                    let label = field(prop);
-                    let optional = self.props.iter().any(|(one, kind)| {
-                        one.name == *prop && matches!(kind, Kind::Words { optional: true })
-                    });
-                    if optional {
-                        let _ = write!(
-                            out,
-                            "\n{indent}.when_some({label}.clone(), |el, label| el.aria_label(label))"
-                        );
-                    } else {
-                        let _ = write!(
-                            out,
-                            "\n{indent}.when(!{label}.is_empty(), |el| el.aria_label({label}.clone()))"
-                        );
-                    }
-                }
-                ("disabled" | "sends" | "part" | "says", _) => {}
-                (other, _) => self.faults.push(format!(
-                    "`{}` carries `{other}`, which the spike does not draw",
-                    node.name
-                )),
-            }
-        }
-        let Some((part, event)) = self.press.clone() else {
-            return;
-        };
-        if part != node.name {
-            return;
-        }
-        let disabled = self
-            .attribute_holds(Some(node), "disabled")
-            .unwrap_or_else(|| "false".to_owned());
-        let detail: Vec<String> = self
-            .family
-            .api
-            .events
-            .iter()
-            .find(|one| one.name == event)
-            .map(|one| one.detail.clone())
-            .unwrap_or_default();
-        let fields: Vec<String> = detail
-            .iter()
-            .map(|name| {
-                if name == "pointerType" {
-                    "pointer_type: SharedString::new_static(match event { ClickEvent::Keyboard(_) => \"keyboard\", ClickEvent::Touch(_) => \"touch\", _ => \"mouse\" })".to_owned()
-                } else {
-                    format!("{}: SharedString::default()", field(name))
-                }
-            })
-            .collect();
-        let _ = write!(
-            out,
-            "\n{indent}.track_focus(&focus)\n{indent}.tab_stop(!({disabled}))\n{indent}.when_some(on_{}.filter(|_| !({disabled})), |el, handler| {{\n{indent}    el.on_click(move |event, window, cx| {{\n{indent}        handler(&{}{}Event {{ {} }}, window, cx);\n{indent}    }})\n{indent}}})",
-            field(&event),
-            self.ty,
-            pascal(&event),
-            fields.join(", ")
-        );
-    }
-
-    /// Whether `node`'s attribute `name` holds, as a Rust expression.
-    fn attribute_holds(&self, node: Option<&Node>, name: &str) -> Option<String> {
-        match node?.attributes.get(name)? {
-            Attribute::Flag(flag) => Some(flag.to_string()),
-            Attribute::Bound(Binding::Bind(prop)) => self.truthy(prop),
-            Attribute::Bound(Binding::Not(prop)) => {
-                self.truthy(prop).map(|holds| format!("!({holds})"))
-            }
-            _ => None,
-        }
-    }
-
-    /// The rules on `target`, appended to the element expression in `out`.
-    fn styles(&mut self, target: &str, node: Option<&Node>, out: &mut String, depth: usize) {
-        let indent = "    ".repeat(depth);
-        let rules: Vec<&Rule> = self
-            .family
-            .rules
-            .iter()
-            .filter_map(|item| match item {
-                Item::Rule(rule) if rule.target == target && !rule.web_only => Some(rule.as_ref()),
-                _ => None,
-            })
-            .collect();
-        /* Each rule's condition, and the interaction it asks for. */
-        let mut read = Vec::new();
-        for rule in &rules {
-            match self.condition(rule, node) {
-                Ok(Some(condition)) => read.push((*rule, condition)),
-                Ok(None) => {}
-                Err(why) => self.faults.push(format!("a rule on `{target}`: {why}")),
-            }
-        }
-        let eased = self.eased(target, &read, out, depth);
-        let without = |rule: &Rule| Rule {
-            set: rule
-                .set
-                .iter()
-                .filter(|(property, _)| !eased.iter().any(|one| one == property))
-                .cloned()
-                .collect(),
-            ..rule.clone()
-        };
-        for (rule, (holds, interaction)) in &read {
-            if interaction.is_some() {
-                continue;
-            }
-            let calls = self.calls(target, &without(rule));
-            if calls.is_empty() {
-                continue;
-            }
-            match holds {
-                None => {
-                    let _ = write!(out, "\n{indent}{}", calls.join(&format!("\n{indent}")));
-                }
-                Some(holds) => {
-                    let _ = write!(out, "\n{indent}.when({holds}, |el| el{})", calls.join(""));
-                }
-            }
-        }
-        for (interaction, call) in INTERACTIONS {
-            let Some(first) = read
-                .iter()
-                .position(|(_, (_, asks))| asks.as_deref() == Some(*interaction))
-            else {
-                continue;
-            };
-            let touched: Vec<&str> = read
-                .iter()
-                .filter(|(_, (_, asks))| asks.as_deref() == Some(*interaction))
-                .flat_map(|(rule, _)| rule.set.iter().map(|(property, _)| property.as_str()))
-                .collect();
-            let mut body = String::new();
-            for (rule, (holds, asks)) in &read[first..] {
-                if asks.as_deref().is_some_and(|asks| asks != *interaction) {
-                    continue;
-                }
-                let kept = Rule {
-                    set: without(rule)
-                        .set
-                        .into_iter()
-                        .filter(|(property, _)| touched.contains(&property.as_str()))
-                        .collect(),
-                    ..(*rule).clone()
-                };
-                let calls = self.calls(target, &kept);
-                if calls.is_empty() {
-                    continue;
-                }
-                match holds {
-                    None => {
-                        let _ = write!(body, "\n{indent}    let style = style{};", calls.join(""));
-                    }
-                    Some(holds) => {
-                        let _ = write!(
-                            body,
-                            "\n{indent}    let style = if {holds} {{ style{} }} else {{ style }};",
-                            calls.join("")
-                        );
-                    }
-                }
-            }
-            if *interaction == "focus-visible"
-                && node.is_none_or(|node| node.kind != NodeKind::Pressable)
-            {
-                self.faults.push(format!(
-                    "`{target}` draws a focus ring and takes no focus in the spike"
-                ));
-            }
-            let _ = write!(
-                out,
-                "\n{indent}.{call}(|style| {{{body}\n{indent}    style\n{indent}}})"
-            );
-        }
-    }
-
-    /// The colors on `target` its unconditional `transition` moves: each one's
-    /// rules resolved in order into one value in the render's prelude, eased
-    /// by the runtime's driver, and set once in `out`. Returns the properties
-    /// it eases, with `transition` among them, which the rules then leave out.
-    #[allow(clippy::type_complexity, reason = "the rules as `styles` reads them")]
-    fn eased(
-        &mut self,
-        target: &str,
-        read: &[(&Rule, (Option<String>, Option<String>))],
-        out: &mut String,
-        depth: usize,
-    ) -> Vec<String> {
-        let declared: Vec<&crate::family::ir::Value> = read
-            .iter()
-            .filter(|(_, (holds, asks))| holds.is_none() && asks.is_none())
-            .flat_map(|(rule, _)| rule.set.iter())
-            .filter(|(property, _)| property == "transition")
-            .map(|(_, value)| value)
-            .collect();
-        let [declared] = declared.as_slice() else {
-            return Vec::new();
-        };
-        let reads = Reads {
-            tokens: self.tokens,
-            hooks: &mut self.hooks,
-        };
-        let moves = match style::transitions(declared, &reads) {
-            Ok(moves) => moves,
-            Err(why) => {
-                self.left.push(format!("`{target}`: `transition`: {why}"));
-                return vec!["transition".to_owned()];
-            }
-        };
-        let indent = "    ".repeat(depth);
-        let mut eased = vec!["transition".to_owned()];
-        for one in moves {
-            let writers: Vec<(&Option<String>, &Option<String>, &crate::family::ir::Value)> = read
-                .iter()
-                .flat_map(|(rule, (holds, asks))| {
-                    rule.set
-                        .iter()
-                        .filter(|(property, _)| *property == one.property)
-                        .map(move |(_, value)| (holds, asks, value))
-                })
-                .collect();
-            if writers.iter().any(|(_, asks, _)| asks.is_some()) {
-                self.faults.push(format!(
-                    "`{target}`: `{}` changes under an interaction, which the spike does not ease",
-                    one.property
-                ));
-                continue;
-            }
-            let Some((None, _, _)) = writers.first() else {
-                self.faults.push(format!(
-                    "`{target}`: the spike eases `{}` from a rule without a condition",
-                    one.property
-                ));
-                continue;
-            };
-            let name = field(&format!("{target}-{}", one.property));
-            let mut resolved = String::new();
-            for (holds, _, value) in &writers {
-                let mut reads = Reads {
-                    tokens: self.tokens,
-                    hooks: &mut self.hooks,
-                };
-                let value = match style::color(value, &mut reads) {
-                    Ok(value) => value,
-                    Err(why) => {
-                        self.faults.push(format!("`{target}`: {why}"));
-                        continue;
-                    }
-                };
-                match holds {
-                    None => {
-                        let _ = write!(resolved, " value = {value};");
-                    }
-                    Some(holds) => {
-                        let _ = write!(resolved, " if {holds} {{ value = {value}; }}");
-                    }
-                }
-            }
-            self.prelude.push(format!(
-                "let {name} = {{ let mut value; {} value }};",
-                resolved.trim_start()
-            ));
-            self.prelude.push(format!(
-                "let {name} = super::theme::eased_color(window, cx, &id, {:?}, {name}, {}, {});",
-                format!("{target}-{}", one.property),
-                one.duration,
-                one.curve
-            ));
-            if let Some(setter) = style::eased_setter(&one.property) {
-                let _ = write!(out, "\n{indent}.{setter}({name})");
-            }
-            eased.push(one.property);
-        }
-        eased
-    }
-
-    /// The calls of `rule`'s declarations, with each one dropped noted.
-    fn calls(&mut self, target: &str, rule: &Rule) -> Vec<String> {
-        let mut calls = Vec::new();
-        for (property, value) in &rule.set {
-            let mut reads = Reads {
-                tokens: self.tokens,
-                hooks: &mut self.hooks,
-            };
-            match style::lower(property, value, &mut reads) {
-                Ok(Lowered::Calls(more)) => calls.extend(more),
-                Ok(Lowered::Dropped(why)) => {
-                    let note = format!("`{target}`: {why}");
-                    if !self.left.contains(&note) {
-                        self.left.push(note);
-                    }
-                }
-                Err(why) => self.faults.push(format!("`{target}`: {why}")),
-            }
-        }
-        calls
-    }
-
-    /// When `rule` holds, as a Rust expression, `None` where it always does,
-    /// with the interaction it asks for. `Ok(None)` where it never holds on a
-    /// desktop window.
-    #[allow(
-        clippy::type_complexity,
-        reason = "a pair read once, beside its reader"
-    )]
-    fn condition(
-        &self,
-        rule: &Rule,
-        node: Option<&Node>,
-    ) -> Result<Option<(Option<String>, Option<String>)>, String> {
-        if rule.web_selector() || rule.region.is_some() || rule.slotted.is_some() {
-            return Err("it is written with a selector, a region, or slotted children".to_owned());
-        }
-        let mut terms = Vec::new();
-        let mut interaction = None;
-        for condition in &rule.when {
-            match condition {
-                Condition::Attribute { name, value } => {
-                    terms.push(self.prop_is(name, value.as_deref())?);
-                }
-                Condition::Part {
-                    name,
-                    value,
-                    is: None,
-                } => {
-                    let holds = self
-                        .attribute_holds(node, name)
-                        .ok_or_else(|| format!("its part carries no `{name}` the spike reads"))?;
-                    terms.push(if *value { holds } else { format!("!({holds})") });
-                }
-                Condition::Disabled { value } => {
-                    let holds = self
-                        .attribute_holds(node, "disabled")
-                        .ok_or_else(|| "its part carries no `disabled`".to_owned())?;
-                    terms.push(if *value { holds } else { format!("!({holds})") });
-                }
-                Condition::Pseudo { names } => match names.as_slice() {
-                    [one] if INTERACTIONS.iter().any(|(name, _)| name == one) => {
-                        interaction = Some(one.clone());
-                    }
-                    _ => {
-                        return Err(format!(
-                            "`{}` is a later phase's interaction",
-                            names.join(" ")
-                        ))
-                    }
-                },
-                Condition::Media { query }
-                    if query == "print" || query == "(forced-colors: active)" =>
-                {
-                    return Ok(None);
-                }
-                other => return Err(format!("its condition {other:?} is a later phase's")),
-            }
-        }
-        let holds = if terms.is_empty() {
-            None
-        } else {
-            Some(terms.join(" && "))
-        };
-        Ok(Some((holds, interaction)))
-    }
-
-    /// Whether the prop `name` is `value`, or holds where `value` is `None`.
-    fn prop_is(&self, name: &str, value: Option<&str>) -> Result<String, String> {
-        let (prop, kind) = self
-            .props
-            .iter()
-            .find(|(prop, _)| prop.name == name)
-            .ok_or_else(|| format!("it reads `{name}`, which is no prop the spike draws"))?;
-        let field = field(&prop.name);
-        match (kind, value) {
-            (Kind::Flag, None | Some("" | "true")) => Ok(field),
-            (Kind::Choice { optional, of }, Some(value)) => Ok(if *optional {
-                format!("{field} == Some({of}::{})", pascal(value))
-            } else {
-                format!("{field} == {of}::{}", pascal(value))
-            }),
-            (Kind::Words { optional: true }, None) => Ok(format!("{field}.is_some()")),
-            (Kind::Words { optional: false }, Some(value)) => Ok(format!("{field} == {value:?}")),
-            _ => Err(format!(
-                "it asks `{name}` for a value the spike does not compare"
-            )),
-        }
     }
 }
 
@@ -1007,6 +536,10 @@ fn role_name(role: &str) -> Option<&'static str> {
         "tabpanel" => "TabPanel",
         "checkbox" => "CheckBox",
         "switch" => "Switch",
+        "separator" => "Splitter",
+        "img" => "Image",
+        "link" => "Link",
+        "presentation" | "none" => "GenericContainer",
         _ => return None,
     })
 }

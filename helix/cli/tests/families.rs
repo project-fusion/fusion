@@ -301,7 +301,7 @@ fn nothing_it_writes_names_helix_but_the_runtime_it_draws_with() {
 }
 
 #[test]
-fn the_gpui_spike_writes_the_badge_and_the_button_and_names_the_tab_set_it_leaves_out() {
+fn the_gpui_spike_writes_acme_and_names_what_each_element_draws_without() {
     let acme = Acme::new("gpui");
     let output = Command::new(binary())
         .args(["system", "gpui", "--out", "out/gpui", "--config"])
@@ -312,36 +312,35 @@ fn the_gpui_spike_writes_the_badge_and_the_button_and_names_the_tab_set_it_leave
         .expect("the binary runs");
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{said}");
-    assert!(said.contains("left out tabs/root"), "{said}");
     let button = acme.read("out/gpui/button.rs");
     for written in [
         "pub struct Button {",
         "pub enum ButtonEmphasis {",
-        ".role(Role::Button)",
-        ".track_focus(&focus)",
-        "radius: Option<gpui::AbsoluteLength>",
-        ".rounded(hooks.radius.unwrap_or(theme.radius_control))",
-        ".when(emphasis == Some(ButtonEmphasis::Outlined), |el| el.border_color(theme.color_line)",
-        "value = theme.color_accent; if emphasis == Some(ButtonEmphasis::Outlined) { value = gpui::transparent_black(); }",
-        "super::theme::eased_color(window, cx, &id, \"button-background-color\", button_background_color, theme.duration_quick, theme.easing_out)",
-        ".bg(button_background_color)",
-        ".focus_visible(|style| {",
-        "super::theme::ring(gpui::px(2.0), theme.color_focus)",
-        ".when(disabled, |el| el.opacity(0.5_f32))",
+        ".role(gpui::Role::Button)",
+        ".track_focus(&n1_focus)",
+        "pub radius: Option<crate::runtime::L>,",
+        "v = Some(hook_radius.clone().unwrap_or_else(|| rt.px(theme.radius_control)));",
+        "v = Some(theme.color_accent); if emphasis == Some(ButtonEmphasis::Outlined) { v = Some(gpui::transparent_black()); }",
+        "crate::runtime::eased_color(window, cx, &id, \"button-1-background-color\", c, theme.duration_quick, theme.easing_out)",
+        "if (n1_fv) { v = Some(theme.color_focus); }",
+        "crate::runtime::ring(w,",
+        "if disabled { v = Some(0.5_f32); }",
     ] {
         assert!(button.contains(written), "{written}\n{button}");
     }
-    assert!(
-        !button.contains("Left out"),
-        "the eased background leaves nothing out:\n{button}"
-    );
     let badge = acme.read("out/gpui/badge.rs");
-    assert!(badge.contains(".role(Role::Status)"), "{badge}");
+    assert!(badge.contains(".role(gpui::Role::Status)"), "{badge}");
     assert!(badge.contains(".child(value.clone())"), "{badge}");
+    let tabs = acme.read("out/gpui/tabs.rs");
+    assert!(
+        tabs.contains("the `roving-focus` machine: it is drawn at rest, and nothing runs it"),
+        "{tabs}"
+    );
     let theme = acme.read("out/gpui/theme.rs");
     assert!(
         theme.contains("color_accent: gpui::rgba(0x1a4de6ff).into(),"),
         "{theme}"
     );
     assert!(theme.contains("pub fn dark(cx: &App) -> Self"), "{theme}");
+    assert!(theme.contains("dark: true,"), "{theme}");
 }
