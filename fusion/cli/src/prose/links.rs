@@ -43,6 +43,9 @@
 //! claim about this site: a subdomain that answers nothing looks exactly like
 //! the canonical host in prose, and looking exactly right is how the last set
 //! rotted. A link to anywhere else is somebody else's address and is left alone.
+//! **A host listed in `site.hosts` is a service we run**, such as the tile
+//! server: a link to it is counted and not resolved, since its paths are not
+//! this site's routes.
 //!
 //! **The catalog has to have been built.** `check:prose` runs the generator
 //! first for that reason. Where the tree is not there this says so and names the
@@ -232,6 +235,9 @@ pub fn run(context: &Context) -> Report {
                 continue;
             }
             checked += 1;
+            if site.hosts.iter().any(|one| one.eq_ignore_ascii_case(host)) {
+                continue;
+            }
             let at = format!(
                 "{where_}:{}",
                 text[..found.get(0).expect("group zero always matches").start()]

@@ -150,6 +150,7 @@
   "site": {
     "address": "fusion/site/utils/site/site.ts",
     "app": "fusion/site/app",
+    "hosts": ["tiles.fusion.dev"],
     "routes": "fusion/site/public"
   },
   "spec": {

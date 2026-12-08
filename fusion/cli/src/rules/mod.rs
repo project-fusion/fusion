@@ -170,6 +170,11 @@ pub struct Site {
     /// The route tree, whose handlers answer at addresses that are not pages.
     pub app: String,
 
+    /// Other hosts under the published domain that we run as services of
+    /// their own, such as the tile server. A link to one is ours and is not
+    /// resolved against this site's routes, since the site does not serve it.
+    pub hosts: Vec<String>,
+
     /// The generated document per route, which is the catalog a link resolves
     /// against, and the assets served at their own paths beside it.
     pub routes: String,
