@@ -91,7 +91,7 @@ const verticalCopy = (path: string): PageCopy | undefined => {
 
 /** What a stage label means, stated rather than left to a reader to infer. */
 const STAGES: Record<string, string> = {
-  Active: 'It ships with users.',
+  Active: 'It is available, and you can use it today.',
   Building: 'Real work, with nothing shipped.',
   Declared: 'Committed direction, with no work started.',
 }

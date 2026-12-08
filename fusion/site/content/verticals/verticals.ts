@@ -44,7 +44,7 @@ export interface Vertical {
  *
  * One list, read by the navigation, the landing page, the megamenu's third
  * column, and each vertical's own page. Stage labels are the honest ones:
- * Active ships with users, Building is real work with nothing shipped,
+ * Active is available to use today, Building is real work with nothing shipped,
  * Declared is committed direction with no work started. Nothing here softens
  * them.
  *
