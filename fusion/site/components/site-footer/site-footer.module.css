@@ -154,6 +154,16 @@
 .siteFooterLink {
   color: var(--helix-color-foreground-muted);
   font-size: var(--helix-text-sm);
+  /* **A 24px target that hardly moves.** The links were 19.5px tall at a
+     23.5px pitch, under the 24px minimum of WCAG 2.5.8, and Lighthouse flagged
+     them on 11 of 15 pages on December 8, 2026. Each box now starts half a gap
+     above its text and is 24px tall, and its margins give the gap back, so the
+     first line stays put and each line after it moves half a pixel. */
+  align-items: flex-start;
+  display: flex;
+  margin-block: calc(var(--helix-space-2xs) / -2);
+  min-block-size: 1.5rem;
+  padding-block-start: calc(var(--helix-space-2xs) / 2);
   text-decoration: none;
   width: fit-content;
 }
@@ -176,9 +186,10 @@
   /* At least the target's width too: "Helix" is 29px of text. */
   .siteFooterLink {
     align-items: center;
-    display: flex;
+    margin-block: 0;
     min-block-size: var(--helix-size-target);
     min-inline-size: var(--helix-size-target);
+    padding-block-start: 0;
   }
 
   .footerSocials {
