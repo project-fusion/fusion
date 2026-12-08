@@ -16,7 +16,6 @@ use std::{
 };
 
 use async_trait::async_trait;
-use chrono::Utc;
 use fusion_cortex_core::{embed::Embedding, postgres::Database, storage, Error, Id, Result};
 use sqlx::{postgres::PgRow, PgConnection, Row};
 
@@ -512,7 +511,7 @@ impl Postgres {
                 "UPDATE episodes SET consolidated_at = $1
                  WHERE consolidated_at IS NULL AND id = ANY($2::uuid[])",
             )
-            .bind(Utc::now())
+            .bind(crate::now())
             .bind(ids)
             .execute(&mut *connection)
             .await
@@ -949,7 +948,7 @@ impl Store for Postgres {
         }
         self.database
             .query("UPDATE facts SET updated_at = $1 WHERE id = $2")
-            .bind(Utc::now())
+            .bind(crate::now())
             .bind(head.0)
             .execute(&mut *transaction)
             .await
@@ -1012,7 +1011,7 @@ impl Store for Postgres {
             .bind(narrowed.kind())
             .bind(narrowed.name())
             .bind(node.map(|node| node.0))
-            .bind(Utc::now())
+            .bind(crate::now())
             .bind(head.0)
             .execute(&mut *transaction)
             .await

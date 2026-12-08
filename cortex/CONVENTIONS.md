@@ -231,5 +231,11 @@ behavioral claims (`trace.len() == 4`) that no signature check could.
   suite's scratch schema would hold it, and dropping that schema would drop
   every other schema's vector column. Engram's Postgres tests install it in the
   database's default schema first.
+- **Take Engram's times from `fusion_cortex_engram::now`, which keeps
+  microseconds.** Postgres keeps a `timestamptz` to the microsecond, and
+  Linux's clock reads to the nanosecond, so `Utc::now()` made an episode that
+  read back from Postgres as another time. macOS's clock reads to the
+  microsecond, which hid it on every Mac until CI ran the Postgres suites on
+  Linux on December 8, 2026.
 - **Clamp elapsed time at zero when decaying confidence.** A negative age raises
   confidence above anything recorded, manufacturing belief from clock skew.

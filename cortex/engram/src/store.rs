@@ -679,7 +679,7 @@ mod sqlite {
                 "UPDATE episodes SET consolidated_at = ?
                  WHERE consolidated_at IS NULL AND id IN (SELECT value FROM json_each(?))",
             )
-            .bind(written(Utc::now()))
+            .bind(written(crate::now()))
             .bind(ids)
             .execute(executor)
             .await
@@ -967,7 +967,7 @@ mod sqlite {
                     .map_err(storage)?;
             }
             sqlx::query("UPDATE facts SET updated_at = ? WHERE id = ?")
-                .bind(written(Utc::now()))
+                .bind(written(crate::now()))
                 .bind(head.to_string())
                 .execute(&mut *transaction)
                 .await
@@ -1168,7 +1168,7 @@ mod sqlite {
             .bind(narrowed.kind())
             .bind(narrowed.name())
             .bind(node.map(|node| node.to_string()))
-            .bind(written(Utc::now()))
+            .bind(written(crate::now()))
             .bind(&head)
             .execute(&mut *transaction)
             .await
