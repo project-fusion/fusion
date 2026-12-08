@@ -256,9 +256,25 @@
 }
 
 /* Each row's own wash goes while the highlight draws it. A flyout's rows take
-   it back in `menu-item.css`, since they inherit this through their parent. */
+   it back in `menu-item.css`, since they inherit this through their parent.
+
+   **A press lies on the highlight, so the row draws only the rest of it.**
+   The row's press over the highlight's hover stacked to 22.7% in light and 29%
+   in dark, against the 16 and 19 a List, Tree or Option row draws, measured in
+   round 19. Two washes of one ink stack exactly, so the rest is what takes the
+   hover to the press: 1 - 0.84 / 0.92 in light and 1 - 0.81 / 0.88 in dark,
+   and for a destructive row, whose highlight is 12% of the danger, the same
+   against 16 and 20. A page that sets its own hover hook moves the sum. */
 :host(:state(gliding)) ::slotted(*) {
   --_menu-item-glide: transparent;
+  --_menu-item-glide-press: light-dark(
+    color-mix(in oklab, var(--helix-color-foreground) 8.7%, transparent),
+    color-mix(in oklab, var(--helix-color-foreground) 7.95%, transparent)
+  );
+  --_menu-item-glide-press-danger: light-dark(
+    color-mix(in oklab, var(--helix-color-danger) 4.55%, transparent),
+    color-mix(in oklab, var(--helix-color-danger) 9.09%, transparent)
+  );
 }
 
 /* Under forced colors each row draws its own system highlight. */
@@ -269,6 +285,8 @@
 
   :host(:state(gliding)) ::slotted(*) {
     --_menu-item-glide: initial;
+    --_menu-item-glide-press: initial;
+    --_menu-item-glide-press-danger: initial;
   }
 }
 

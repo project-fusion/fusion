@@ -90,6 +90,8 @@
    panel, which they are not on. */
 [part="surface"] ::slotted(*) {
   --_menu-item-glide: initial;
+  --_menu-item-glide-press: initial;
+  --_menu-item-glide-press-danger: initial;
 }
 
 [part="item"]:focus-visible {
@@ -323,8 +325,12 @@ slot[name="submenu"]::slotted(helix-divider) {
   transform-origin: 0 0;
 }
 
+/* Over the menu's highlight, only the rest of the press: see `menu-root.css`. */
 [part="item"]:not([aria-disabled="true"]):active {
-  background-color: var(--_menu-item-press, var(--helix-color-press));
+  background-color: var(
+    --_menu-item-glide-press,
+    var(--_menu-item-press, var(--helix-color-press))
+  );
 }
 
 /* A command that destroys something says so in its ink and its wash, its
@@ -360,11 +366,14 @@ slot[name="submenu"]::slotted(helix-divider) {
   );
 }
 
-/* **And a press a step past it, 20%**, as a normal row's press is a step past
-   its hover. Under the danger wash the press drew the same 12% as the hover,
-   so a pressed delete looked exactly like one under the pointer. */
-:host([tone="danger"]:not([disabled])) [part~="item"]:active {
-  background-color: color-mix(in oklab, var(--helix-color-danger) 20%, transparent);
+/* **And a press a step past it, 16 and 20%**, as a normal row's press is a
+   step past its hover. Under the danger wash the press drew the same 12% as
+   the hover, so a pressed delete looked exactly like one under the pointer:
+   **the hover rule above outranked this one** while the pointer held focus,
+   measured in round 19, so this takes the same weight and comes later. Over
+   the menu's highlight it draws only the rest, as a normal row does. */
+:host([tone="danger"]:not([disabled])) [part~="item"]:not([aria-disabled="true"]):active {
+  background-color: var(--_menu-item-glide-press-danger, var(--_menu-item-press));
 }
 
 /* **A disabled row under forced colors is GrayText, drawn whole**, as a
