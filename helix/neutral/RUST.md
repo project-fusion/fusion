@@ -710,8 +710,9 @@ elements.
 6. **Keyframes and translate in the runtime**: Badge, the spinner, Icon, and
    Skeleton draw without them.
 7. **The scope element** for hooks one element sets on another: 124 notes.
-8. **A keyboard and screen reader pass on macOS** for Button and Tag, driven
-   by a test harness that can send keys to the window.
+8. **A screen reader pass on macOS** for Button and Tag. The self-test
+   covers the keyboard and the pointer, and could grow into the visual tests
+   the risks below ask for.
 
 ## 5. Phases
 
