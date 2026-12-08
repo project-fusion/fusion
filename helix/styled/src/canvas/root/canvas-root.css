@@ -439,6 +439,15 @@
   cursor: grabbing;
 }
 
+/* The region takes keyboard focus for its arrow keys, and the ring sits inside
+   it, as Graph's and Map's do, so the edge of the page or a clipping parent
+   cannot cut it. Without it the board drew the browser's own ring, `auto 1px`
+   in the platform blue, the one family of the three to, in round 19. */
+[part="region"]:focus-visible {
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: calc(var(--helix-size-focus-offset) * -1);
+}
+
 /* **Printed as it stands, controls aside.** A board is the content of the page
    it is on, and the buttons are the part that means nothing on paper. */
 @media print {
