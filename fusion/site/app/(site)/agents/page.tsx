@@ -52,6 +52,12 @@ const ACCOUNTS = [
  * glass bands. A product page, so the hero is shorter than the landing's
  * screen and the first band is what the product is made of.
  */
+/**
+ * The command that installs Cortex, as `@fusion.dev/cortex-docs`' command page
+ * gives it, in the short form so it fits a phone's column.
+ */
+const CORTEX_INSTALL = 'npm i -g @fusion.dev/cortex-cli'
+
 export default function Page() {
   if (!vertical || !product) {
     return null
@@ -100,6 +106,23 @@ export default function Page() {
                 <Link data-button="subtle" href="/company/thesis">
                   Read the thesis
                 </Link>
+              </helix-flex>
+              {/* **The command, where a developer looks for it.** Cortex is
+                  something you install, and the page gave no way to: the owner
+                  decided on December 8, 2026 (console plan 35, D3) that it
+                  shows its install line, as the landing page shows Helix's. */}
+              <helix-flex
+                align-items="center"
+                class={hero.heroInstall}
+                gap="2xs"
+                justify-content="between"
+              >
+                <code>{CORTEX_INSTALL}</code>
+                <helix-copy-button
+                  copied-label="Copied"
+                  label="Copy the install command"
+                  value={CORTEX_INSTALL}
+                ></helix-copy-button>
               </helix-flex>
             </helix-flex>
           </helix-flex>
