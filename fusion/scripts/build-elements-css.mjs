@@ -161,7 +161,7 @@ const PENDING = [
   /* **A code block takes its lines, its padding and its header.** Its light DOM
      is the highlighted source, newlines included, so the lines are counted by
      `white-space: pre` at the block's own face, size and leading. The padding and
-     the borders are the block part's, and a labelled block adds the header with
+     the borders are the block part's, and a labeled block adds the header with
      its copy button, which supplies the block's top border. Unstyled it stood
      18px tall and grew to 87 when it upgraded, a layout shift of 0.07 on the
      installation guide (December 8, 2026). Measured after: 86.5px before and
