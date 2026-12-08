@@ -9,6 +9,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # For `verify-watch.yml`, which starts a run on `main` whose head no push
+  # started one for. A dispatched run has no `before`, so its base reads as
+  # unknown below and every job runs.
+  workflow_dispatch:
 
 # A second push to the same branch cancels the first. A run against a commit
 # nobody will merge is compute spent to learn nothing.
@@ -137,12 +141,13 @@ jobs:
         id: packages
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          key: playwright-deps-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}
+          key: playwright-deps-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}-
+          restore-keys: playwright-deps-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}-
           lookup-only: true
           path: ~/.cache/playwright-deps
       # Playwright, which installs the browser below.
       - name: Set up bun and the dependencies
-        if: steps.browser.outputs.cache-hit != 'true' || steps.packages.outputs.cache-hit != 'true'
+        if: steps.browser.outputs.cache-hit != 'true' || steps.packages.outputs.cache-matched-key == ''
         uses: ./.github/actions/setup
         with:
           # It reads the lockfile and builds nothing.
@@ -150,7 +155,7 @@ jobs:
       # Saves the browser and its system packages on its way out, each when it
       # missed.
       - name: Install Chromium
-        if: steps.browser.outputs.cache-hit != 'true' || steps.packages.outputs.cache-hit != 'true'
+        if: steps.browser.outputs.cache-hit != 'true' || steps.packages.outputs.cache-matched-key == ''
         uses: ./.github/actions/browser
       # A hit is one restore of the binary; a miss builds and saves it.
       - name: Put the helix binary on disk
@@ -186,16 +191,17 @@ jobs:
         id: packages
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          key: playwright-deps-webkit-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}
+          key: playwright-deps-webkit-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}-
+          restore-keys: playwright-deps-webkit-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}-
           lookup-only: true
           path: ~/.cache/playwright-deps
       - name: Set up bun and the dependencies
-        if: steps.browser.outputs.cache-hit != 'true' || steps.packages.outputs.cache-hit != 'true'
+        if: steps.browser.outputs.cache-hit != 'true' || steps.packages.outputs.cache-matched-key == ''
         uses: ./.github/actions/setup
         with:
           helix: false
       - name: Install WebKit
-        if: steps.browser.outputs.cache-hit != 'true' || steps.packages.outputs.cache-hit != 'true'
+        if: steps.browser.outputs.cache-hit != 'true' || steps.packages.outputs.cache-matched-key == ''
         uses: ./.github/actions/browser
         with:
           browser: webkit
@@ -383,7 +389,7 @@ jobs:
       - name: Decide what this push touched
         id: scope
         env:
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before || 'unknown' }}
           HEAD: ${{ github.sha }}
         run: .github/scripts/touched.sh
 
@@ -393,7 +399,7 @@ jobs:
       - name: Decide whether the typings can have changed
         id: typings
         env:
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before || 'unknown' }}
         run: |
           set -euo pipefail
           echo "typings=$(bun fusion/scripts/run-typings-test.mjs --touched "$BASE")" >> "$GITHUB_OUTPUT"
@@ -411,7 +417,7 @@ jobs:
       - name: Plan the browser jobs
         id: browser
         env:
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before || 'unknown' }}
         run: |
           set -euo pipefail
           matrix=$(bun fusion/scripts/plan-browser.mjs --changed "$BASE" 2> "$RUNNER_TEMP/plan.log")
@@ -1185,7 +1191,7 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       # What the scoped checks diff against, once for every entry `plan` wrote.
-      BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+      BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before || 'unknown' }}
     steps:
       # **Full history, because parity and hydration scope themselves by
       # diffing against the base and a depth-1 checkout has nothing to diff
@@ -1348,7 +1354,7 @@ jobs:
       contents: read
       pull-requests: write
     env:
-      BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+      BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before || 'unknown' }}
     steps:
       # Full history, for the diff a triage reads from `BASE`.
       - name: Check out

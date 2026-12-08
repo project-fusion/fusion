@@ -10,11 +10,18 @@
 # the shell unless it is given a channel, and `helix visual` gives none.
 #
 # **The system packages are cached as the `.deb` files apt fetched**, keyed on
-# the runner image and the Playwright version. On a hit `dpkg` installs them
-# from the cache and the job never contacts the Ubuntu mirror. On October 7,
-# 2026 the mirror stalled often enough that 45 of 3,007 of Fusion's browser
-# jobs reached their 15-minute timeout in `apt-get update`; from the cache the
-# step takes 7 to 20 seconds.
+# the runner image and the Playwright version. On a hit apt installs them with
+# no repository in view, so the job never contacts the Ubuntu mirror. On
+# October 7, 2026 the mirror stalled often enough that 45 of 3,007 of Fusion's
+# browser jobs reached their 15-minute timeout in `apt-get update`. With the
+# image's lists in view apt preferred the mirror's copy of every package it
+# also listed, and on December 7, 2026 four WebKit jobs reached their limit
+# fetching 136 MB a hit should have held.
+#
+# **A stale set is replaced, not served again.** When the cached files do not
+# install on their own, they come from the mirror instead and are saved under
+# a key of this run's own; the restore takes the newest entry for the image
+# and the version, so the next job gets the new set.
 #
 # **Keyed on the runner image because the set is a difference.** Most of what
 # Chromium needs is on the image already, and apt fetches the rest and upgrades
@@ -25,8 +32,9 @@
 #
 # **A miss installs from the mirror with a limit and a second try.** apt gives
 # up on a silent connection after 20 seconds and retries, each attempt is
-# capped at four minutes, and the second attempt drops the first mirror from
-# the runner's list. A miss caches what it fetched only when every package apt
+# capped at `limit`, four minutes by default, and the second attempt drops the
+# first mirror from the runner's list. A mirror slow on both fails the step
+# with an error that says so, well inside a 15-minute job. A miss caches what it fetched only when every package apt
 # installed or upgraded is there as a file, so a hit never installs part of the
 # set.
 #
@@ -47,6 +55,9 @@ inputs:
   version:
     description: The Playwright version, when the caller knows it. Read from the Playwright installed in the working directory when not given.
     default: ''
+  limit:
+    description: Seconds for each of the two tries at the Ubuntu mirror when the system packages are not in the cache. A job that fails here fails in twice this, not at its own timeout.
+    default: '240'
 
 runs:
   using: composite
@@ -89,19 +100,32 @@ runs:
         key: playwright${{ steps.version.outputs.kind }}-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}
         path: ~/.cache/ms-playwright
 
+    # **Restored by prefix and saved under the run**, so a set that turns out
+    # stale is replaced and not served again: an entry's key cannot be written
+    # twice. The newest entry for the image and the version is the one restored.
     - name: Restore the system packages
       id: packages
       if: steps.version.outputs.image != ''
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        key: playwright-deps${{ steps.version.outputs.kind }}-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}
+        key: playwright-deps${{ steps.version.outputs.kind }}-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: playwright-deps${{ steps.version.outputs.kind }}-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}-
         path: ~/.cache/playwright-deps
 
     - name: Install the system packages and the browser
+      id: install
       shell: bash
       env:
         BROWSER: ${{ inputs.browser }}
-        HIT: ${{ steps.packages.outputs.cache-hit }}
+        HIT: ${{ steps.packages.outputs.cache-matched-key != '' }}
         IMAGE: ${{ steps.version.outputs.image }}
+        LIMIT: ${{ inputs.limit }}
         PLAYWRIGHT: ${{ inputs.playwright }}
       run: bash "$GITHUB_ACTION_PATH/install.sh"
+
+    - name: Save the system packages
+      if: steps.install.outputs.save == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        key: playwright-deps${{ steps.version.outputs.kind }}-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ~/.cache/playwright-deps

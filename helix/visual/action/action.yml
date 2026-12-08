@@ -152,22 +152,33 @@ runs:
         key: playwright-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}
         path: ~/.cache/ms-playwright
 
+    # Restored by prefix and saved under the run, as `browser/action.yml` does
+    # and explains.
     - name: Restore the system packages
       if: inputs.browser == 'true' && inputs.mode != 'accept' && steps.version.outputs.image != ''
       id: packages
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        key: playwright-deps-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}
+        key: playwright-deps-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: playwright-deps-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}-
         path: ~/.cache/playwright-deps
 
     - name: Install the system packages and Chromium
       if: inputs.browser == 'true' && inputs.mode != 'accept'
+      id: install
       shell: bash
       env:
-        HIT: ${{ steps.packages.outputs.cache-hit }}
+        HIT: ${{ steps.packages.outputs.cache-matched-key != '' }}
         IMAGE: ${{ steps.version.outputs.image }}
         PLAYWRIGHT: ${{ inputs.playwright }}
       run: bash "$GITHUB_ACTION_PATH/browser/install.sh"
+
+    - name: Save the system packages
+      if: inputs.browser == 'true' && inputs.mode != 'accept' && steps.install.outputs.save == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        key: playwright-deps-${{ steps.version.outputs.image }}-${{ steps.version.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ~/.cache/playwright-deps
 
     - name: Compare every shot
       id: check
