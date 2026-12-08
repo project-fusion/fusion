@@ -36,7 +36,7 @@ Decisions that name it
 
 | You write | It names |
 | --- | --- |
-| `#557` | The Hartley item a tracker brought in as `557`, such as queue row 557 |
+| `#557` or `fusion#557` | The Hartley item a tracker brought in as `557`, such as queue row 557 |
 | `01aa…` | A Hartley item by its id, or by the start of exactly one id |
 | `Q23` | Question 23, found in the decision logs alone |
 
@@ -68,7 +68,9 @@ is skipped.
 - A Hartley item in the `project` scope reads as `project:<repository>`. The
   repository is the folder before `.claude/worktrees` in the item's target, or
   the target's last folder, so a worktree of `fusion-next` reads as
-  `project:fusion-next`.
+  `project:fusion-next`. The target is the workspace an item runs in, so
+  every queue row a backlog pulled while working in `fusion-next` reads as
+  `project:fusion-next`, a console row included.
 - Decision logs read as `organization`.
 
 An item outside the scopes you read is refused, and the message names the

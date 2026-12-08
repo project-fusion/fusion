@@ -55,8 +55,8 @@ spine, not a module.
   matches only itself.
 - **`cortex context` reads records others keep and writes none.** Hartley's
   backlog is the loop's authority for items and the handover notes on them,
-  and the command opens it read-only, falling back to an immutable open only
-  where no `-wal` file is left to miss. Decision logs are Markdown files read
+  and the command opens it read-only, never as immutable, since Hartley may
+  be writing. Decision logs are Markdown files read
   as they are. A Hartley `project` item reads as `project:<repository>`, the
   folder before `.claude/worktrees` in its target, and decision logs read as
   `organization`. Every record is printed with its control characters other

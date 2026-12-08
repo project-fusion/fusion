@@ -273,34 +273,7 @@ enum Verb {
     /// it. With no item, every item with a handover is listed, newest first.
     /// Only items in the scopes `--read` names are shown, and decision logs
     /// are read in the organization scope.
-    Context {
-        /// The item.
-        item: Option<String>,
-
-        /// Hartley's backlog.
-        ///
-        /// Defaults to backlog.db in Hartley's data folder,
-        /// `$XDG_DATA_HOME/hartley` or `~/.local/share/hartley`.
-        #[arg(long, env = "CORTEX_HARTLEY", value_name = "FILE")]
-        hartley: Option<PathBuf>,
-
-        /// A Markdown decision log to read, once for each.
-        #[arg(
-            long = "decisions",
-            env = "CORTEX_DECISIONS",
-            value_delimiter = ',',
-            value_name = "FILE"
-        )]
-        decisions: Vec<PathBuf>,
-
-        /// Print every handover, and not only the latest.
-        #[arg(long)]
-        all: bool,
-
-        /// The most notes to print, and the most items with no item named.
-        #[arg(long, default_value_t = 5, value_name = "COUNT")]
-        most: usize,
-    },
+    Context(context::Ask),
 }
 
 /// What `cortex --version --json` prints: the version as one JSON object that
@@ -460,24 +433,7 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
         store: options.store,
     })?;
     let verb = match cli.verb {
-        Verb::Context {
-            item,
-            hartley,
-            decisions,
-            all,
-            most,
-        } => {
-            let ask = context::Ask {
-                item,
-                hartley,
-                decisions,
-                all,
-                most,
-            };
-            let report = context::assemble(ask, &settings.read).await?;
-            emit(&report, json, |report| context::render(report, paint));
-            return Ok(Code::Ok);
-        }
+        Verb::Context(ask) => return context::run(ask, &settings.read, json, paint).await,
         other => other,
     };
     let memory = Memory::open(&settings.store).await?;
@@ -554,7 +510,7 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
             emit(&report, json, |report| render::replayed(report, paint));
             Ok(Code::Ok)
         }
-        Verb::Context { .. } => unreachable!("context runs before memory opens"),
+        Verb::Context(_) => unreachable!("context runs before memory opens"),
     }
 }
 

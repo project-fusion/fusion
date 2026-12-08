@@ -132,17 +132,12 @@ impl Backlog {
                 "name one with --hartley or CORTEX_HARTLEY",
             ));
         }
-        // A read-only connection to a file in write-ahead mode needs its
-        // `-shm` file, and makes it where it is missing. Where the folder
-        // cannot be written either, the file is read as immutable, which is
-        // safe only because no `-wal` file is left to miss.
-        let (pool, tables) = match Self::connect(path, false).await {
-            Ok(opened) => opened,
-            Err(error) if !path.with_extension("db-wal").exists() => Self::connect(path, true)
-                .await
-                .map_err(|_| failed("cannot read the Hartley backlog", &error))?,
-            Err(error) => return Err(failed("cannot read the Hartley backlog", &error)),
-        };
+        // A read-only connection to a file in write-ahead mode makes the
+        // `-shm` file where it is missing, which Hartley's own folder allows.
+        // The file is never opened as immutable: Hartley may be writing.
+        let (pool, tables) = Self::connect(path)
+            .await
+            .map_err(|error| failed("cannot read the Hartley backlog", &error))?;
         if !tables.iter().any(|table| table == "items") {
             return Err(Failure::input(
                 format!("{} is not a Hartley backlog", path.display()),
@@ -156,14 +151,10 @@ impl Backlog {
         })
     }
 
-    async fn connect(
-        path: &Path,
-        immutable: bool,
-    ) -> Result<(SqlitePool, Vec<String>), sqlx::Error> {
+    async fn connect(path: &Path) -> Result<(SqlitePool, Vec<String>), sqlx::Error> {
         let options = SqliteConnectOptions::new()
             .filename(path)
             .read_only(true)
-            .immutable(immutable)
             .create_if_missing(false);
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
@@ -183,13 +174,18 @@ impl Backlog {
 
     /// The item `wanted` names, as Hartley resolves it: `#557` is the item a
     /// tracker brought in as `557`, and anything else is an item's id or the
-    /// start of exactly one.
+    /// start of exactly one. `fusion#557` is read as `#557`, since the queue
+    /// a tracker reads is Fusion's.
     ///
     /// # Errors
     ///
     /// [`Failure`] if no item or more than one matches.
     pub async fn resolve(&self, wanted: &str) -> Outcome<Item> {
         let wanted = wanted.trim();
+        let wanted = wanted
+            .strip_prefix("fusion")
+            .filter(|rest| rest.starts_with('#'))
+            .unwrap_or(wanted);
         let rows = if let Some(number) = wanted.strip_prefix('#') {
             sqlx::query(
                 "SELECT * FROM items WHERE source LIKE 'tracker:%' AND source_id = ? LIMIT 5",
