@@ -193,7 +193,8 @@ pub(crate) async fn migrate(pool: &SqlitePool) -> std::result::Result<(), sqlx::
 /// Sets the title `trace` is found by, or takes it away. A trace the store
 /// does not hold gets none, so a title never outlives its trace.
 pub(crate) async fn title(pool: &SqlitePool, trace: Id, title: Option<&str>) -> Result<()> {
-    let mut transaction = pool.begin().await.map_err(storage)?;
+    // Immediate, as an append is, so it waits for another store's write.
+    let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await.map_err(storage)?;
     sqlx::query("DELETE FROM search_entries WHERE trace = ? AND kind = 'title'")
         .bind(trace.to_string())
         .execute(&mut *transaction)
