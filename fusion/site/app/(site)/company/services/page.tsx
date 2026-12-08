@@ -1,4 +1,5 @@
 import { findSitePage, sitePageSources } from '@fusion.dev/insights'
+import Link from 'next/link'
 import { Band, band } from '@/components/band/band'
 import documents from '@/components/document-page/document-page.module.css'
 import { PageHero } from '@/components/page-hero/page-hero'
@@ -6,7 +7,6 @@ import { ThemeScope } from '@/components/theme-context/theme-context'
 import { SERVICES } from '@/content/services/services'
 import { renderDocument } from '@/utils/mdx/mdx'
 import { pageMetadata } from '@/utils/metadata/metadata'
-import { EMAIL, MAILTO } from '@/utils/site/site'
 import styles from './page.module.css'
 
 export const metadata = pageMetadata({
@@ -197,12 +197,18 @@ export default async function Page() {
                   </div>
                   {/* The way in belongs with the half that describes it, which is
                       the second. On the first it would be an answer to a question
-                      that panel has not asked yet. */}
+                      that panel has not asked yet.
+
+                      **A conversation, and no price.** The owner decided on
+                      December 8, 2026 (console plan 35, D2) that the page names
+                      no figure: "I'd rather them contact us." So the way in is
+                      the contact page, as every other page ends, with a label
+                      that names the action where the address used to stand. */}
                   {index === sections.length - 1 && (
                     <helix-flex data-density="lg" gap="sm" wrap>
-                      <a data-button="solid" data-button-tone="primary" href={MAILTO}>
-                        {EMAIL}
-                      </a>
+                      <Link data-button="solid" data-button-tone="primary" href="/contact">
+                        Start a conversation
+                      </Link>
                     </helix-flex>
                   )}
                 </helix-flex>
