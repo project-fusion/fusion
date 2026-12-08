@@ -202,6 +202,23 @@ where
     let admin = Database::connect(&location)
         .await
         .expect("the test database");
+    // **`pgvector` goes in the database's default schema first**, where the
+    // server has it. A store that finds the extension missing creates it in
+    // the first schema of its search path, which here is the scratch schema,
+    // and dropping that schema drops the extension under every suite running
+    // beside it: "referenced function was concurrently dropped", as fusion#660's
+    // first CI run showed. Two suites may race to create it, and the one that
+    // loses finds it made, so the result is not read.
+    let _ = sqlx::raw_sql(
+        "DO $$ BEGIN
+             IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector')
+                AND NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector') THEN
+                 CREATE EXTENSION IF NOT EXISTS vector;
+             END IF;
+         END $$",
+    )
+    .execute(admin.pool())
+    .await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
         .execute(admin.pool())
         .await
