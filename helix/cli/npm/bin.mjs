@@ -95,6 +95,36 @@ const checkout = existsSync(join(CRATE, 'Cargo.toml'))
 /** Whether cargo is on the path, asked once and cheaply. */
 const hasCargo = () => spawnSync('cargo', ['--version'], { stdio: 'ignore' }).status === 0
 
+/**
+ * What a build here runs in place of `cargo`, where `FUSION_CARGO` names a
+ * command, such as a wrapper that queues builds.
+ *
+ * **Several checkouts on one machine each build the whole workspace**, and run
+ * together they filled a disk and the swap (December 8, 2026). A wrapper that
+ * lets two run at once and holds the rest is how a machine like that keeps
+ * them in line, and this build has to go through it as well. Unset, it is
+ * `cargo`. Read by `fusion/cli/npm/bin.mjs` and `helix/cli/npm/bin.mjs` alike.
+ */
+const CARGO = process.env.FUSION_CARGO || 'cargo'
+
+/**
+ * Says so before a build with nothing to start from.
+ *
+ * **A checkout's first build is the whole workspace**: about 4 GB under
+ * `target/` and several minutes, which a reader who ran one check did not
+ * expect and a full disk does not forgive. After the first, a build is
+ * incremental and quick, and this stays quiet.
+ */
+const sayIfCold = () => {
+  if (!existsSync(join(target, 'debug', NAME))) {
+    console.error(
+      `helix: nothing is built in this checkout yet, so this builds the whole workspace first,\n` +
+        '  about 4 GB and several minutes. Point `HELIX_BIN` at a built binary to skip it, or set\n' +
+        '  `FUSION_CARGO` to a command that queues builds.',
+    )
+  }
+}
+
 /** This file, resolved, which is what the `PATH` entry has to not be. */
 const SELF = realpathSync(fileURLToPath(import.meta.url))
 
@@ -256,7 +286,8 @@ if (
   checkout &&
   hasCargo()
 ) {
-  const fresh = spawnSync('cargo', ['build', ...SELECTION, '--quiet'], {
+  sayIfCold()
+  const fresh = spawnSync(CARGO, ['build', ...SELECTION, '--quiet'], {
     cwd: WORKSPACE,
     stdio: 'inherit',
   })
@@ -354,7 +385,8 @@ if (!hasCargo()) {
 }
 
 console.error(`helix: no binary yet, building it once (cargo build ${SELECTION.join(' ')})`)
-const build = spawnSync('cargo', ['build', ...SELECTION], {
+sayIfCold()
+const build = spawnSync(CARGO, ['build', ...SELECTION], {
   cwd: WORKSPACE,
   stdio: 'inherit',
 })
