@@ -165,20 +165,23 @@ if (unknown.length > 0) {
     `elements.css: no element registers ${unknown.join(', ')}. Take it out of PENDING.`,
   )
 }
-/* **A layout element lays out before it upgrades, by its own rules.** Flex and
-   Grid are only a layout: until their definitions load, a column of a heading,
-   a lede and a row of buttons stood as one line of overlapping inline boxes,
-   60px where the column is 254, and every section under it moved down when it
-   arrived. Measured on fusion.dev on December 8, 2026: a layout shift of 0.23
-   on `/contact`, 0.24 on `/design/docs/installation`, and 0.12 to 0.23 on
-   `/company/thesis`, every one of it between 550 and 950 ms.
+/* **A layout element lays out before it upgrades, by its own rules.** Flex,
+   Grid and Text are a layout and a type ramp. Until their definitions load, a
+   column of a heading, a lede and a row of buttons stood as one line of
+   overlapping inline boxes, 60px where the column is 254, and every section
+   under it moved down when it arrived. A Text stood inline at the inherited
+   size, so a guide's headings and paragraphs ran together and grew by 30px
+   each when they upgraded. Measured on fusion.dev on December 8, 2026: a
+   layout shift of 0.23 on `/contact`, 0.24 on `/design/docs/installation`,
+   and 0.12 to 0.23 on `/company/thesis`, all of it between 550 and 950 ms.
 
    So each takes its own stylesheet early. The root's `:host` rules are read
-   from the source and restated on the undefined tag, `::slotted()` as a child
-   combinator, all inside `:where()`: a `:host` rule loses to any rule on the
-   element from outside, and at zero specificity this one does too, so a page's
-   own class on the element wins before the upgrade as it does after. */
-const MIRRORED = ['flex', 'grid']
+   from the source and restated on the undefined tag, with `::slotted()` as a
+   child combinator and the rules for the shadow tree's own parts left out, all
+   inside `:where()`. A `:host` rule loses to any rule on the element from
+   outside, and at zero specificity this one does too, so a page's own class
+   on the element wins before the upgrade as it does after. */
+const MIRRORED = ['flex', 'grid', 'text']
 
 /** Each top-level selector of a list, split on the commas outside parentheses. */
 const selectors = (list) => {
@@ -241,6 +244,50 @@ const restate = (tag, selector) => {
   return `:where(${out.replace(/\s+/g, ' ').trim()})`
 }
 
+/** Whether a selector addresses the host or a child slotted into it, and so
+    means something in the light DOM. A rule for the shadow tree's own parts,
+    `[part="text"]` or `:host([as="em"]) [part="text"]`, does not. */
+const outside = (selector) =>
+  /^(?::host(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?)?\s*(?:::slotted\((?:[^()]|\([^()]*\))*\))?$/.test(
+    selector,
+  ) && selector.length > 0
+
+/** One root stylesheet, its outside rules restated on the undefined tag. */
+const mirror = (tag, css) => {
+  let out = ''
+  let at = 0
+  while (at < css.length) {
+    const open = css.indexOf('{', at)
+    const close = css.indexOf('}', at)
+    if (open === -1 || (close !== -1 && close < open)) {
+      /* The end of an at-rule's block, or of the file. */
+      out += css.slice(at, close === -1 ? css.length : close + 1)
+      at = close === -1 ? css.length : close + 1
+      continue
+    }
+    const prelude = css.slice(at, open)
+    const trimmed = prelude.trim()
+    if (trimmed.startsWith('@')) {
+      out += css.slice(at, open + 1)
+      at = open + 1
+      continue
+    }
+    const end = css.indexOf('}', open)
+    const body = css.slice(open, end + 1)
+    if (body.slice(1).includes('{')) {
+      throw new Error(`elements.css: ${tag}'s root stylesheet nests a rule in ${trimmed}`)
+    }
+    const kept = selectors(trimmed).filter(outside)
+    if (kept.length > 0) {
+      out += `${prelude.slice(0, prelude.length - prelude.trimStart().length)}${kept
+        .map((one) => restate(tag, one))
+        .join(',\n')} ${body}`
+    }
+    at = end + 1
+  }
+  return out
+}
+
 const mirrored = MIRRORED.map((name) => {
   const tag = `helix-${name}`
   if (!tags.has(tag)) {
@@ -250,15 +297,7 @@ const mirrored = MIRRORED.map((name) => {
     /\/\*[\s\S]*?\*\//g,
     '',
   )
-  /* A rule's selector list is whatever stands before its `{` and after the
-     previous `{`, `}` or `;`; an at-rule's prelude starts with `@` and stays. */
-  return css.replace(
-    /(^|[{};])(\s*)([^{};@]+?)(\s*\{)/g,
-    (_all, before, space, list, open) =>
-      `${before}${space}${selectors(list)
-        .map((one) => restate(tag, one))
-        .join(',\n')}${open}`,
-  )
+  return mirror(tag, css)
 }).join('\n')
 
 const pending = PENDING.map(
@@ -741,7 +780,7 @@ ${selector} {
  */
 ${pending}
 
-/* Flex and Grid, laid out by their own rules before they upgrade: see
+/* Flex, Grid and Text, laid out by their own rules before they upgrade: see
  * \`MIRRORED\` in the generator.
  */
 ${mirrored}
