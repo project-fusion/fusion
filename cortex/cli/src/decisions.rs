@@ -26,6 +26,10 @@ impl Reference {
     pub fn parse(text: &str) -> Option<Self> {
         let text = text.trim();
         let lower = text.to_lowercase();
+        let text = text
+            .strip_prefix("fusion")
+            .filter(|rest| rest.starts_with('#'))
+            .unwrap_or(text);
         if let Some(rest) = text.strip_prefix('#') {
             return rest.parse().ok().map(Self::Row);
         }
@@ -213,6 +217,7 @@ The verifier lands in rows 486 and 557. See console 12 and console#13.
     fn a_reference_parses_from_what_a_session_types() {
         assert_eq!(Reference::parse("#557"), Some(Reference::Row(557)));
         assert_eq!(Reference::parse("row 557"), Some(Reference::Row(557)));
+        assert_eq!(Reference::parse("fusion#557"), Some(Reference::Row(557)));
         assert_eq!(Reference::parse("Q23"), Some(Reference::Question(23)));
         assert_eq!(
             Reference::parse("question 23"),
