@@ -27,6 +27,15 @@
     var(--helix-color-foreground) 10%,
     var(--viewport-control-background-color, var(--helix-color-surface-overlay))
   );
+  /* **And pressed, twice that**, as every other Icon Button steps its press
+     past its hover. With the hover hook alone a press drew the hover: the
+     fill measured oklab(0.9 0 0) under the pointer and held down alike, in
+     round 19. */
+  --icon-button-background-color-active: color-mix(
+    in oklab,
+    var(--helix-color-foreground) 20%,
+    var(--viewport-control-background-color, var(--helix-color-surface-overlay))
+  );
   --icon-button-foreground-color: var(--helix-color-foreground);
   /* **A step below the region's control, so the cluster follows density**:
      32 at the default, 26 under `data-density="sm"` and 38 under `lg`. It was
