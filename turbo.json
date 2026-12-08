@@ -437,6 +437,8 @@
         "$TURBO_ROOT$/helix/docs/src/naming.ts",
         "$TURBO_ROOT$/helix/docs/content/**",
         "$TURBO_ROOT$/helix/docs/src/reference.ts",
+        "$TURBO_ROOT$/cortex/docs/content/**",
+        "$TURBO_ROOT$/cortex/docs/src/registry.ts",
         "content/**",
         "!content/catalog/catalog.generated.json",
         "utils/copy-markdown/**",
@@ -462,13 +464,14 @@
       //
       // The set is `.gitignore`'s, which is the list of what this task
       // generates and the only place it was written down: `public/*.md`,
-      // `public/design/*.md`, `public/design/components/`, `public/design/docs/`
-      // and `public/insights/`. Declaring them one failure at a time found
+      // `public/design/*.md`, `public/design/components/`, `public/design/docs/`,
+      // `public/insights/`, and `public/agents/` for Cortex's docs. Declaring them one failure at a time found
       // `insights` and then `helix/*.md` on the next run, because a `.md` is
       // written per route and a route is as deep as its path.
       "outputs": [
         "content/catalog/catalog.generated.json",
         "public/*.md",
+        "public/agents/**",
         "public/design/components/**",
         "public/design/docs/**",
         "public/design/*.md",
