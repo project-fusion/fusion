@@ -433,9 +433,13 @@ const attempt = (one, arm) => {
   return result
 }
 
-const results = []
 const saved = join(out, 'results.json')
 const earlier = existsSync(saved) ? JSON.parse(readFileSync(saved, 'utf8')).results : []
+/* The runs this call does not ask for stay as they were, so running one case
+   again keeps every other case's result. */
+const results = earlier.filter(
+  (r) => !cases.some((one) => one.skill === r.skill && one.id === r.case && arms.includes(r.arm)),
+)
 for (const one of cases) {
   for (const arm of arms) {
     /* A run the API or the clock cut short says nothing about the skill, so
