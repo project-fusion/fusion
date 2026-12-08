@@ -48,16 +48,16 @@ const ACCOUNTS = [
 ]
 
 /**
- * The Cortex page in the landing page's idiom: the light, a claim over it, and
- * glass bands. A product page, so the hero is shorter than the landing's
- * screen and the first band is what the product is made of.
- */
-/**
  * The command that installs Cortex, as `@fusion.dev/cortex-docs`' command page
  * gives it, in the short form so it fits a phone's column.
  */
 const CORTEX_INSTALL = 'npm i -g @fusion.dev/cortex-cli'
 
+/**
+ * The Cortex page in the landing page's idiom: the light, a claim over it, and
+ * glass bands. A product page, so the hero is shorter than the landing's
+ * screen and the first band is what the product is made of.
+ */
 export default function Page() {
   if (!vertical || !product) {
     return null
