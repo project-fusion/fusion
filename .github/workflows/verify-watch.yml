@@ -14,6 +14,12 @@
 # still be queued, and a duplicate would only cancel it through the
 # concurrency group.
 #
+# **A head that asks for no run is judged by its parent.** A release ends by
+# pushing a commit that stamps the new version into the manifests, with the
+# marker that skips CI, so after every release `main`'s head has no run by
+# design. The watch walks back past such commits to the first one without the
+# marker, and checks that one.
+#
 # **`workflow_dispatch` and not a push**, because a token's dispatch starts a
 # workflow where a token's push would not, and a run of `verify` on a dispatch
 # has no `before`, so every job runs: see `verify.yml`.
@@ -43,7 +49,13 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          read -r head pushed < <(gh api "repos/$REPOSITORY/commits/main" --jq '[.sha, .commit.committer.date] | @tsv')
+          sha=main
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            read -r head pushed skips parent < <(gh api "repos/$REPOSITORY/commits/$sha" --jq '[.sha, .commit.committer.date, (.commit.message | test("\\[(skip ci|ci skip|no ci|skip actions|actions skip)\\]"; "i")), (.parents[0].sha // "")] | @tsv')
+            if [ "$skips" != true ] || [ -z "$parent" ]; then break; fi
+            echo "Commit $head asks for no run, so its parent is checked." >> "$GITHUB_STEP_SUMMARY"
+            sha=$parent
+          done
           age=$(( $(date +%s) - $(date -d "$pushed" +%s) ))
           if [ "$age" -lt 900 ]; then
             echo "Main's head $head is $age seconds old, so its push run may still be queued." >> "$GITHUB_STEP_SUMMARY"
