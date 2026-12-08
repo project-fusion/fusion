@@ -187,10 +187,10 @@ impl RenderOnce for Step {
         let state_settled = true;
         let rt = crate::runtime::Rt::new(window, cx, theme.dark);
         let (n8_ix, n8_ix_state) = crate::runtime::Interaction::of(window, cx, &id, "label-8");
-        let n8_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("label-8-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone();
+        let n8_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("label-8-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone().tab_index(0).tab_stop(!(false));
         let n8_fv = crate::runtime::focus_visible(&n8_focus, window);
         let (n9_ix, n9_ix_state) = crate::runtime::Interaction::of(window, cx, &id, "label-9");
-        let n9_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("label-9-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone();
+        let n9_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("label-9-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone().tab_index(0).tab_stop(!(disabled));
         let n9_fv = crate::runtime::focus_visible(&n9_focus, window);
         let own_step_inset: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_sm)); v };
         let mut hook_complete_color: Option<gpui::Hsla> = hooks.complete_color.clone();
@@ -396,7 +396,6 @@ impl RenderOnce for Step {
                             .when_some(n8_white_space.clone(), |el, v| match v { "nowrap" => el.whitespace_nowrap(), "normal" => el.whitespace_normal(), _ => el })
                             .map(|el| crate::runtime::track(el, n8_ix_state.clone()))
                             .track_focus(&n8_focus)
-                            .tab_stop(!(false))
                             .when_some(on_before_select.clone().filter(|_| !(false)), |el, handler| {
                                 el.on_click(move |event, window, cx| {
                                     handler(&StepBeforeSelectEvent { value: SharedString::default() }, window, cx);
@@ -428,7 +427,6 @@ impl RenderOnce for Step {
                             .map(|el| crate::runtime::track(el, n9_ix_state.clone()))
                             .role(gpui::Role::Button)
                             .track_focus(&n9_focus)
-                            .tab_stop(!(disabled))
                             .when_some(on_before_select.clone().filter(|_| !(disabled)), |el, handler| {
                                 el.on_click(move |event, window, cx| {
                                     handler(&StepBeforeSelectEvent { value: SharedString::default() }, window, cx);

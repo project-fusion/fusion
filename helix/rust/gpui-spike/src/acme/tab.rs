@@ -2,7 +2,6 @@
 //! Do not edit: change the source and run it again.
 //!
 //! Left out:
-//! - `tab`: `border-block-end` has no GPUI form in the spike
 //! - `tab`: `border-block-end-color` has no GPUI form in the spike
 #![allow(unused, clippy::all)]
 
@@ -104,7 +103,7 @@ impl RenderOnce for Tab {
         let state_selected = selected;
         let rt = crate::runtime::Rt::new(window, cx, theme.dark);
         let (n1_ix, n1_ix_state) = crate::runtime::Interaction::of(window, cx, &id, "tab-1");
-        let n1_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("tab-1-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone();
+        let n1_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("tab-1-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone().tab_index(0).tab_stop(!(disabled));
         let n1_fv = crate::runtime::focus_visible(&n1_focus, window);
         let mut hook_color: Option<gpui::Hsla> = hooks.color.clone();
         let mut hook_selected_color: Option<gpui::Hsla> = hooks.selected_color.clone();
@@ -114,6 +113,8 @@ impl RenderOnce for Tab {
         let n1_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(hook_color.clone().unwrap_or_else(|| theme.color_muted)); if state_selected { v = Some(hook_selected_color.clone().unwrap_or_else(|| theme.color_ink)); } v };
         let n1_em = host_em;
         let n1_current = n1_color.unwrap_or(host_current);
+        let n1_border_bottom_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(2.0_f32)); v };
+        let n1_border_bottom_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(gpui::transparent_black()); v };
         let n1_padding_top: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_xs)); v };
         let n1_padding_bottom: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_xs)); v };
         let n1_padding_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_sm)); v };
@@ -131,6 +132,7 @@ impl RenderOnce for Tab {
             .child(
                 div()
                     .id("tab-1")
+                    .when_some(n1_border_bottom_width.clone(), |el, v| el.border_b(v.abs()))
                     .when_some(n1_color.clone(), |el, v| el.text_color(v))
                     .when_some(n1_padding_bottom.clone(), |el, v| el.pb(v.def()))
                     .when_some(n1_padding_left.clone(), |el, v| el.pl(v.def()))
@@ -139,7 +141,6 @@ impl RenderOnce for Tab {
                     .map(|el| crate::runtime::track(el, n1_ix_state.clone()))
                     .role(gpui::Role::Tab)
                     .track_focus(&n1_focus)
-                    .tab_stop(!(disabled))
                     .when_some(on_before_select.clone().filter(|_| !(disabled)), |el, handler| {
                         el.on_click(move |event, window, cx| {
                             handler(&TabBeforeSelectEvent { value: SharedString::default() }, window, cx);
@@ -148,6 +149,8 @@ impl RenderOnce for Tab {
                     .when(!children.is_empty(), |el| el.child(
                         div()
                             .id("label-2")
+                            .flex()
+                            .flex_col()
                             .children(std::mem::take(&mut children))
                     ))
                     .when(!count.is_empty(), |el| {

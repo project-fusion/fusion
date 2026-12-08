@@ -167,7 +167,7 @@ impl RenderOnce for FilterChip {
         let state_settled = true;
         let rt = crate::runtime::Rt::new(window, cx, theme.dark);
         let (n13_ix, n13_ix_state) = crate::runtime::Interaction::of(window, cx, &id, "dismiss-13");
-        let n13_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("dismiss-13-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone();
+        let n13_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("dismiss-13-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone().tab_index(0).tab_stop(!(false));
         let n13_fv = crate::runtime::focus_visible(&n13_focus, window);
         let own_chip_dismiss: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some((rt.px(theme.text_xs)).max(((((rt.px(theme.size_tag)) / (2.0_f32)).round((crate::runtime::L::Px(2.0_f32)))) - (crate::runtime::L::Px(2.0_f32))))); v };
         let mut hook_background_color: Option<gpui::Hsla> = hooks.background_color.clone();
@@ -362,7 +362,6 @@ impl RenderOnce for FilterChip {
                         .when_some(n13_outline_width.zip(n13_outline_color), |el, (w, c)| el.child(crate::runtime::ring(w, n13_outline_offset.unwrap_or(crate::runtime::L::Px(0.0)), n13_radius_top_left.unwrap_or(crate::runtime::L::Px(0.0)), c)))
                         .map(|el| crate::runtime::track(el, n13_ix_state.clone()))
                         .track_focus(&n13_focus)
-                        .tab_stop(!(false))
                         .when_some(on_dismiss.clone().filter(|_| !(false)), |el, handler| {
                             el.on_click(move |event, window, cx| {
                                 handler(&FilterChipDismissEvent { label: SharedString::default() }, window, cx);

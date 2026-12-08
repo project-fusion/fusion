@@ -159,7 +159,7 @@ impl RenderOnce for Tab {
         let rt = crate::runtime::Rt::new(window, cx, theme.dark);
         let (n1_ix, n1_ix_state) = crate::runtime::Interaction::of(window, cx, &id, "tab-1");
         let (n4_ix, n4_ix_state) = crate::runtime::Interaction::of(window, cx, &id, "dismiss-4");
-        let n4_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("dismiss-4-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone();
+        let n4_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("dismiss-4-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone().tab_index(0).tab_stop(!(disabled));
         let n4_fv = crate::runtime::focus_visible(&n4_focus, window);
         let mut hook_block_size: Option<crate::runtime::L> = hooks.block_size.clone();
         let mut hook_color: Option<gpui::Hsla> = hooks.color.clone();
@@ -315,7 +315,6 @@ impl RenderOnce for Tab {
                                 .map(|el| crate::runtime::track(el, n4_ix_state.clone()))
                                 .when(!dismiss_label.is_empty(), |el| el.aria_label(dismiss_label.clone()))
                                 .track_focus(&n4_focus)
-                                .tab_stop(!(disabled))
                                 .when_some(on_dismiss.clone().filter(|_| !(disabled)), |el, handler| {
                                     el.on_click(move |event, window, cx| {
                                         handler(&TabDismissEvent { label: SharedString::default() }, window, cx);

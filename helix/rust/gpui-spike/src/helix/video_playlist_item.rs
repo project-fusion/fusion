@@ -154,7 +154,7 @@ impl RenderOnce for VideoPlaylistItem {
         let state_settled = true;
         let rt = crate::runtime::Rt::new(window, cx, theme.dark);
         let (n2_ix, n2_ix_state) = crate::runtime::Interaction::of(window, cx, &id, "item-2");
-        let n2_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("item-2-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone();
+        let n2_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("item-2-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone().tab_index(0).tab_stop(!(disabled));
         let n2_fv = crate::runtime::focus_visible(&n2_focus, window);
         let mut hook_item_background_color: Option<gpui::Hsla> = hooks.item_background_color.clone();
         let mut hook_item_color: Option<gpui::Hsla> = hooks.item_color.clone();
@@ -272,7 +272,6 @@ impl RenderOnce for VideoPlaylistItem {
                             .map(|el| crate::runtime::track(el, n2_ix_state.clone()))
                             .role(gpui::Role::Button)
                             .track_focus(&n2_focus)
-                            .tab_stop(!(disabled))
                             .when_some(on_before_select.clone().filter(|_| !(disabled)), |el, handler| {
                                 el.on_click(move |event, window, cx| {
                                     handler(&VideoPlaylistItemBeforeSelectEvent { value: SharedString::default() }, window, cx);

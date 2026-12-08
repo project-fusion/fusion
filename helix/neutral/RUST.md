@@ -606,8 +606,18 @@ and dark mode all match by eye. What differs:
   GPUI page follows the pilot's source. A fair comparison needs the pilot's
   own web build, which this spike did not make.
 
-Not checked: pressing with the keyboard and the focus ring in the running
-window, hover and press transitions by eye, the screen reader, and Linux and
+**The gallery drives itself** with `cargo run -- top selftest`: it presses Tab
+and Enter, then moves the pointer over Ghost Primary, presses, and releases,
+through GPUI's own event dispatch. Tab reaches the first button and draws its
+focus ring with the offset gap the web's outline draws (`gpui-focus.png`),
+Enter presses it, which prints "pressed a button with keyboard", hover and
+press draw their washes (`gpui-press.png`), and the pointer's press prints
+"pressed a button with mouse". It found one bug: GPUI takes the Tab order from
+a tracked focus handle, never from the `div`, so the November spike's buttons
+were never reached by Tab. The emitter now sets the tab index and stop on the
+handle.
+
+Not checked: the transitions by eye, the screen reader, and Linux and
 Windows.
 
 #### Measurements

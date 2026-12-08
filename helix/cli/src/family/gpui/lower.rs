@@ -1109,7 +1109,10 @@ pub fn setter(longhand: &str) -> Option<(Ty, String)> {
         "color" => call(Ty::Color, "el.text_color(v)"),
         /* GPUI holds one border color: the top's stands for every side. */
         "border-top-color" => call(Ty::Color, "el.border_color(v)"),
-        "border-right-color" | "border-bottom-color" | "border-left-color" => call(Ty::Color, "el"),
+        /* Read by the top's color, the ring, or nothing: set by no call. */
+        "border-right-color" | "border-bottom-color" | "border-left-color" | "outline-color" => {
+            call(Ty::Color, "el")
+        }
         "border-top-width" => call(Ty::Len, "el.border_t(v.abs())"),
         "border-right-width" => call(Ty::Len, "el.border_r(v.abs())"),
         "border-bottom-width" => call(Ty::Len, "el.border_b(v.abs())"),
@@ -1147,7 +1150,6 @@ pub fn setter(longhand: &str) -> Option<(Ty, String)> {
         "box-shadow" => call(Ty::Shadows, "el.shadow(v)"),
         "flex" => call(Ty::Flex, "crate::runtime::flex(el, v)"),
         "outline-width" | "outline-offset" => call(Ty::Len, "el"),
-        "outline-color" => call(Ty::Color, "el"),
         _ => None,
     }
 }

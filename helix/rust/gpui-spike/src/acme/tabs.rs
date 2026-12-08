@@ -5,7 +5,6 @@
 //! - the `single-selection` machine: it is drawn at rest, and nothing runs it
 //! - the `roving-focus` machine: it is drawn at rest, and nothing runs it
 //! - the `typeahead` machine: it is drawn at rest, and nothing runs it
-//! - `tabs`: `border-block-end` has no GPUI form in the spike
 #![allow(unused, clippy::all)]
 
 use std::rc::Rc;
@@ -130,6 +129,8 @@ impl RenderOnce for Tabs {
         let host_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("block"); v };
         let n1_em = host_em;
         let n1_current = host_current;
+        let n1_border_bottom_width: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(crate::runtime::L::Px(1.0_f32)); v };
+        let n1_border_bottom_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(theme.color_line); v };
         let n1_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("flex"); v };
         let n1_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_gap.clone().unwrap_or_else(|| rt.px(theme.space_xs))); v };
         let n2_em = n1_em;
@@ -144,6 +145,7 @@ impl RenderOnce for Tabs {
                 div()
                     .id("tabs-1")
                     .when_some(n1_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
+                    .when_some(n1_border_bottom_width.clone(), |el, v| el.border_b(v.abs()))
                     .when_some(n1_gap.clone(), |el, v| el.gap(v.def()))
                     .when(!label.is_empty(), |el| el.aria_label(label.clone()))
                     .role(gpui::Role::TabList)

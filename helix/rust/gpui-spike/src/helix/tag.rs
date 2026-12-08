@@ -198,7 +198,7 @@ impl RenderOnce for Tag {
         let state_settled = true;
         let rt = crate::runtime::Rt::new(window, cx, theme.dark);
         let (n7_ix, n7_ix_state) = crate::runtime::Interaction::of(window, cx, &id, "dismiss-7");
-        let n7_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("dismiss-7-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone();
+        let n7_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("dismiss-7-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone().tab_index(0).tab_stop(!(disabled));
         let n7_fv = crate::runtime::focus_visible(&n7_focus, window);
         let own_tag_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(theme.color_foreground_muted); if tone == Some(TagTone::Primary) { v = Some(theme.color_primary); } if tone == Some(TagTone::Accent) { v = Some(theme.color_accent); } if tone == Some(TagTone::Info) { v = Some(theme.color_info); } if tone == Some(TagTone::Success) { v = Some(theme.color_success); } if tone == Some(TagTone::Warning) { v = Some(theme.color_warning); } if tone == Some(TagTone::Danger) { v = Some(theme.color_danger); } v };
         let own_tag_height: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.size_tag)); v };
@@ -425,7 +425,6 @@ impl RenderOnce for Tag {
                                 .when_some(n7_outline_width.zip(n7_outline_color), |el, (w, c)| el.child(crate::runtime::ring(w, n7_outline_offset.unwrap_or(crate::runtime::L::Px(0.0)), n7_radius_top_left.unwrap_or(crate::runtime::L::Px(0.0)), c)))
                                 .map(|el| crate::runtime::track(el, n7_ix_state.clone()))
                                 .track_focus(&n7_focus)
-                                .tab_stop(!(disabled))
                                 .when_some(on_dismiss.clone().filter(|_| !(disabled)), |el, handler| {
                                     el.on_click(move |event, window, cx| {
                                         handler(&TagDismissEvent { label: SharedString::default() }, window, cx);

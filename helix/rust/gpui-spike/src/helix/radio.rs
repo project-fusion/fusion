@@ -166,7 +166,7 @@ impl RenderOnce for Radio {
         let state_settled = true;
         let rt = crate::runtime::Rt::new(window, cx, theme.dark);
         let (n1_ix, n1_ix_state) = crate::runtime::Interaction::of(window, cx, &id, "item-1");
-        let n1_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("item-1-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone();
+        let n1_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("item-1-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone().tab_index(0).tab_stop(!(disabled));
         let n1_fv = crate::runtime::focus_visible(&n1_focus, window);
         let own_radio_chip_lift: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; if chip { v = Some((rt.px(theme.space_2xs)) / (2.0_f32)); } v };
         let mut hook_background_color: Option<gpui::Hsla> = hooks.background_color.clone();
@@ -306,7 +306,6 @@ impl RenderOnce for Radio {
                     .when_some(n1_outline_width.zip(n1_outline_color), |el, (w, c)| el.child(crate::runtime::ring(w, n1_outline_offset.unwrap_or(crate::runtime::L::Px(0.0)), n1_radius_top_left.unwrap_or(crate::runtime::L::Px(0.0)), c)))
                     .map(|el| crate::runtime::track(el, n1_ix_state.clone()))
                     .track_focus(&n1_focus)
-                    .tab_stop(!(disabled))
                     .when_some(on_before_select.clone().filter(|_| !(disabled)), |el, handler| {
                         el.on_click(move |event, window, cx| {
                             handler(&RadioBeforeSelectEvent { value: SharedString::default() }, window, cx);

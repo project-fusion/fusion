@@ -98,7 +98,7 @@ impl RenderOnce for Button {
         let theme = cx.theme().clone();
         let rt = crate::runtime::Rt::new(window, cx, theme.dark);
         let (n1_ix, n1_ix_state) = crate::runtime::Interaction::of(window, cx, &id, "button-1");
-        let n1_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("button-1-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone();
+        let n1_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("button-1-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone().tab_index(0).tab_stop(!(disabled));
         let n1_fv = crate::runtime::focus_visible(&n1_focus, window);
         let mut hook_padding_inline: Option<crate::runtime::L> = hooks.padding_inline.clone();
         let mut hook_radius: Option<crate::runtime::L> = hooks.radius.clone();
@@ -157,7 +157,6 @@ impl RenderOnce for Button {
                     .when_some(label.clone(), |el, label| el.aria_label(label))
                     .role(gpui::Role::Button)
                     .track_focus(&n1_focus)
-                    .tab_stop(!(disabled))
                     .when_some(on_press.clone().filter(|_| !(disabled)), |el, handler| {
                         el.on_click(move |event, window, cx| {
                             handler(&ButtonPressEvent { pointer_type: SharedString::new_static(match event { ClickEvent::Keyboard(_) => "keyboard", _ => "mouse" }) }, window, cx);
@@ -166,6 +165,8 @@ impl RenderOnce for Button {
                     .when(!children.is_empty(), |el| el.child(
                         div()
                             .id("text-2")
+                            .flex()
+                            .flex_col()
                             .children(std::mem::take(&mut children))
                     ))
             )

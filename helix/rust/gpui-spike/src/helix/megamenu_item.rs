@@ -135,7 +135,7 @@ impl RenderOnce for MegamenuItem {
         let state_settled = true;
         let rt = crate::runtime::Rt::new(window, cx, theme.dark);
         let (n1_ix, n1_ix_state) = crate::runtime::Interaction::of(window, cx, &id, "link-1");
-        let n1_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("link-1-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone();
+        let n1_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("link-1-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone().tab_index(0).tab_stop(!(false));
         let n1_fv = crate::runtime::focus_visible(&n1_focus, window);
         let host_em = crate::runtime::L::Px(rt.rem);
         let host_current = theme.color_foreground;
@@ -236,7 +236,6 @@ impl RenderOnce for MegamenuItem {
                     .when_some(n1_outline_width.zip(n1_outline_color), |el, (w, c)| el.child(crate::runtime::ring(w, n1_outline_offset.unwrap_or(crate::runtime::L::Px(0.0)), n1_radius_top_left.unwrap_or(crate::runtime::L::Px(0.0)), c)))
                     .map(|el| crate::runtime::track(el, n1_ix_state.clone()))
                     .track_focus(&n1_focus)
-                    .tab_stop(!(false))
                     .when_some(on_before_select.clone().filter(|_| !(false)), |el, handler| {
                         el.on_click(move |event, window, cx| {
                             handler(&MegamenuItemBeforeSelectEvent { value: SharedString::default() }, window, cx);

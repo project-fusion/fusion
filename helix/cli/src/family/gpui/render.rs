@@ -387,8 +387,13 @@ impl<'a, 'b> Build<'a, 'b> {
                 .as_ref()
                 .is_some_and(|(part, _)| *part == self.slots[at].target)
             {
+                /* The handle carries the tab order: GPUI reads `tab_index`
+                   and `tab_stop` from a tracked handle, never from the div. */
+                let disabled = self
+                    .attribute_holds(self.slots[at].node, "disabled")
+                    .unwrap_or_else(|| "false".to_owned());
                 self.prelude.push(format!(
-                    "let {key}_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state({:?}, cx, |_, cx| cx.focus_handle())).read(cx).clone();",
+                    "let {key}_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state({:?}, cx, |_, cx| cx.focus_handle())).read(cx).clone().tab_index(0).tab_stop(!({disabled}));",
                     format!("{name}-focus")
                 ));
                 self.prelude.push(format!(
@@ -1522,7 +1527,7 @@ impl<'a, 'b> Build<'a, 'b> {
             .collect();
         let _ = write!(
             out,
-            "\n{indent}.track_focus(&{key}_focus)\n{indent}.tab_stop(!({disabled}))\n{indent}.when_some(on_{}.clone().filter(|_| !({disabled})), |el, handler| {{\n{indent}    el.on_click(move |event, window, cx| {{\n{indent}        handler(&{}{}Event {{ {} }}, window, cx);\n{indent}    }})\n{indent}}})",
+            "\n{indent}.track_focus(&{key}_focus)\n{indent}.when_some(on_{}.clone().filter(|_| !({disabled})), |el, handler| {{\n{indent}    el.on_click(move |event, window, cx| {{\n{indent}        handler(&{}{}Event {{ {} }}, window, cx);\n{indent}    }})\n{indent}}})",
             field(&event),
             self.ty,
             pascal(&event),

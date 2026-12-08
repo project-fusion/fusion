@@ -257,7 +257,7 @@ impl RenderOnce for Button {
         let state_settled = true;
         let rt = crate::runtime::Rt::new(window, cx, theme.dark);
         let (n1_ix, n1_ix_state) = crate::runtime::Interaction::of(window, cx, &id, "button-1");
-        let n1_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("button-1-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone();
+        let n1_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("button-1-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone().tab_index(0).tab_stop(!(disabled));
         let n1_fv = crate::runtime::focus_visible(&n1_focus, window);
         let own_button_crawl: Option<std::time::Duration> = { let mut v: Option<std::time::Duration> = None; v = Some(theme.duration_crawl); v };
         let own_button_edge: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(theme.color_border); if tone == Some(ButtonTone::Primary) { v = Some(theme.color_primary); } if tone == Some(ButtonTone::Accent) { v = Some(theme.color_accent); } if tone == Some(ButtonTone::Danger) { v = Some(theme.color_danger); } if tone == Some(ButtonTone::Info) { v = Some(theme.color_info); } if tone == Some(ButtonTone::Success) { v = Some(theme.color_success); } if tone == Some(ButtonTone::Warning) { v = Some(theme.color_warning); } v };
@@ -417,7 +417,6 @@ impl RenderOnce for Button {
                     .when_some(label.clone(), |el, label| el.aria_label(label))
                     .role(gpui::Role::Button)
                     .track_focus(&n1_focus)
-                    .tab_stop(!(disabled))
                     .when_some(on_press.clone().filter(|_| !(disabled)), |el, handler| {
                         el.on_click(move |event, window, cx| {
                             handler(&ButtonPressEvent { pointer_type: SharedString::new_static(match event { ClickEvent::Keyboard(_) => "keyboard", _ => "mouse" }) }, window, cx);

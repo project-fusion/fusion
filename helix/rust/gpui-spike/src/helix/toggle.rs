@@ -145,7 +145,7 @@ impl RenderOnce for Toggle {
         let state_settled = true;
         let rt = crate::runtime::Rt::new(window, cx, theme.dark);
         let (n1_ix, n1_ix_state) = crate::runtime::Interaction::of(window, cx, &id, "item-1");
-        let n1_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("item-1-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone();
+        let n1_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state("item-1-focus", cx, |_, cx| cx.focus_handle())).read(cx).clone().tab_index(0).tab_stop(!(disabled));
         let n1_fv = crate::runtime::focus_visible(&n1_focus, window);
         let mut hook_item_color: Option<gpui::Hsla> = hooks.item_color.clone();
         let mut hook_item_color_selected: Option<gpui::Hsla> = hooks.item_color_selected.clone();
@@ -244,7 +244,6 @@ impl RenderOnce for Toggle {
                     .map(|el| crate::runtime::track(el, n1_ix_state.clone()))
                     .role(gpui::Role::Button)
                     .track_focus(&n1_focus)
-                    .tab_stop(!(disabled))
                     .when_some(on_before_select.clone().filter(|_| !(disabled)), |el, handler| {
                         el.on_click(move |event, window, cx| {
                             handler(&ToggleBeforeSelectEvent { value: SharedString::default() }, window, cx);
