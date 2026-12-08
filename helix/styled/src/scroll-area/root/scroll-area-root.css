@@ -5,10 +5,21 @@
   position: relative;
 }
 
+/* **A scroll that reaches the end stays in the box, on an axis the box
+   scrolls.** Containment on both axes trapped the page: a scroll area around a
+   wide table with no height of its own never scrolls up or down, and the
+   wheel over it still did not reach the page. Measured on the console's
+   outreach table on December 8, 2026: five wheel ticks over the table moved
+   the page 0 pixels, and over the filter bar beside it 500.
+
+   The block axis is contained while there is more to scroll to along it, read
+   from the edge states the fades are drawn from, below. The inline axis is always
+   contained, so a sideways swipe past the end of a wide table does not go back
+   a page in the browser's history. */
 [part="viewport"] {
   block-size: 100%;
   overflow: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-inline: contain;
 }
 
 /* The scrollbar, made to belong to the system rather than to the platform.
@@ -226,6 +237,13 @@
     --scroll-area-fade-inline-end,
     var(--scroll-area-fade, var(--helix-space-xl))
   );
+}
+
+/* The block axis keeps a scroll in while it has somewhere to go: see the note on
+   the viewport at the top. */
+:host(:state(more-block-start)) [part="viewport"],
+:host(:state(more-block-end)) [part="viewport"] {
+  overscroll-behavior-block: contain;
 }
 
 /* Only while the content scrolls, because a mask makes the viewport a stacking
