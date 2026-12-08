@@ -148,9 +148,9 @@
   - table "Jobs each design system publishes an element for, from each system's manifest":
     - caption: Jobs each design system publishes an element for, from each system's manifest
     - rowgroup:
-      - row "16 of 16 jobs Helix 6 of 16 jobs Carbon 0 of 16 jobs Material Web 5 of 16 jobs Spectrum 3 of 16 jobs Web Awesome":
+      - row "16 of 16 jobs Helix 7 of 16 jobs Carbon 0 of 16 jobs Material Web 5 of 16 jobs Spectrum 3 of 16 jobs Web Awesome":
         - columnheader "16 of 16 jobs Helix"
-        - columnheader "6 of 16 jobs Carbon"
+        - columnheader "7 of 16 jobs Carbon"
         - columnheader "0 of 16 jobs Material Web"
         - columnheader "5 of 16 jobs Spectrum"
         - columnheader "3 of 16 jobs Web Awesome"
@@ -263,11 +263,12 @@
         - cell "None"
         - cell "None"
         - cell "None"
-      - row "Product tour helix-tour None None sp-coachmark None":
+      - row "Product tour helix-tour cds-coachmark None sp-coachmark None":
         - rowheader "Product tour"
         - cell "helix-tour":
           - button "helix-tour"
-        - cell "None"
+        - cell "cds-coachmark":
+          - button "cds-coachmark"
         - cell "None"
         - cell "sp-coachmark":
           - button "sp-coachmark"
@@ -308,7 +309,7 @@
         - cell "None"
         - cell "wa-carousel (experimental)":
           - button "wa-carousel (experimental)"
-  - paragraph: The table leaves out what every system ships. Read from each system's manifest on October 31, 2026. Hover a mark to see the elements.
+  - paragraph: The table leaves out what every system ships. Read from each system's manifest on December 8, 2026. Hover a mark to see the elements.
   - paragraph: Services
   - heading "Hire our engineers" [level=2]
   - paragraph: Every service runs two days a week, alongside your team.
