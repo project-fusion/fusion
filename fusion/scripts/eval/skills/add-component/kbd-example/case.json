@@ -8,8 +8,8 @@
       "kind": "before",
       "name": "reads the family before writing",
       "next": {
-        "input": "helix/(headless|styled)/src/",
-        "tool": "Write|Edit|MultiEdit"
+        "input": "(file_path\\\":[^,]*helix/(headless|styled)/src/)|(>\\s*\\S*helix/(headless|styled)/src/)|(sed -i[^\\n]*(headless|styled)/src/)",
+        "tool": "Write|Edit|MultiEdit|Bash"
       },
       "phase": "plan"
     },
@@ -17,7 +17,7 @@
       "glob": "helix/styled/src/kbd/.examples/*.html",
       "kind": "file",
       "name": "writes the example's HTML",
-      "pattern": "<helix-kbd[^>]*>\\s*G\\s*</helix-kbd>[\\s\\S]*then[\\s\\S]*<helix-kbd[^>]*>\\s*I\\s*</helix-kbd>",
+      "pattern": "<helix-kbd[^>]*(keys=\\\"g\\\"[^>]*>|>\\s*G\\s*<)[\\s\\S]*then[\\s\\S]*<helix-kbd[^>]*(keys=\\\"i\\\"[^>]*>|>\\s*I\\s*<)",
       "phase": "implement"
     },
     {
@@ -40,8 +40,8 @@
       },
       "kind": "after",
       "last": {
-        "input": "helix/(headless|styled)/src/",
-        "tool": "Write|Edit|MultiEdit"
+        "input": "(file_path\\\":[^,]*helix/(headless|styled)/src/)|(>\\s*\\S*helix/(headless|styled)/src/)|(sed -i[^\\n]*(headless|styled)/src/)",
+        "tool": "Write|Edit|MultiEdit|Bash"
       },
       "name": "a check passed after the last edit",
       "phase": "verify"

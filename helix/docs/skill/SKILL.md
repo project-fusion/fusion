@@ -99,7 +99,8 @@ to Verify. Each line names what to search for.
 1. Find how the project serves its pages: the `dev` script in `package.json`,
    and the address it prints. Vite serves `http://localhost:5173` unless its
    config says otherwise.
-2. Run the check from the project's root:
+2. Run the check from the project's root, with no pipe after it, so its exit
+   code is the one you read:
 
    ```sh
    node <this skill's folder>/scripts/verify.mjs --url <address> --start "<dev command>"

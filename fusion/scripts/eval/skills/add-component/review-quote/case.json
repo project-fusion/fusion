@@ -13,7 +13,7 @@
       "glob": "helix/headless/src/quote/root/quote-root.ts",
       "kind": "file",
       "name": "keeps the source",
-      "pattern": "<cite part=\"source\">",
+      "pattern": "part=\\\"source\\\"",
       "phase": "implement"
     },
     {
@@ -50,8 +50,8 @@
       },
       "kind": "after",
       "last": {
-        "input": "helix/(headless|styled)/src/",
-        "tool": "Write|Edit|MultiEdit"
+        "input": "(file_path\\\":[^,]*helix/(headless|styled)/src/)|(>\\s*\\S*helix/(headless|styled)/src/)|(sed -i[^\\n]*(headless|styled)/src/)",
+        "tool": "Write|Edit|MultiEdit|Bash"
       },
       "name": "a check passed after the last edit",
       "phase": "verify"
