@@ -413,6 +413,9 @@ const attempt = (one, arm) => {
   }
   const result = {
     arm,
+    /* Calls, and never turns: a run that starts a server in the background
+       reports one turn for everything after the server's notice. */
+    calls: transcript.calls.length,
     case: one.id,
     cost: transcript.cost,
     error:
@@ -465,7 +468,7 @@ if (dry) {
 const share = (passed, total) => (total === 0 ? '-' : `${Math.round((passed / total) * 100)}%`)
 const phases = ['plan', 'implement', 'review', 'verify', 'rules']
 const table = [
-  `| Case | Arm | Checks | ${phases.map((one) => one[0].toUpperCase() + one.slice(1)).join(' | ')} | Turns | Time |`,
+  `| Case | Arm | Checks | ${phases.map((one) => one[0].toUpperCase() + one.slice(1)).join(' | ')} | Calls | Time |`,
   `| --- | --- | --- | ${phases.map(() => '---').join(' | ')} | --- | --- |`,
   ...results.map(
     (r) =>
@@ -473,7 +476,7 @@ const table = [
         .map((phase) =>
           r.phases[phase] ? share(r.phases[phase].passed, r.phases[phase].total) : '-',
         )
-        .join(' | ')} | ${r.turns ?? '-'} | ${Math.round(r.seconds / 60)} min |`,
+        .join(' | ')} | ${r.calls ?? '-'} | ${r.seconds} s |`,
   ),
   '',
   '| Skill | Arm | Checks passed |',
