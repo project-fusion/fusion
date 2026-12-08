@@ -38,7 +38,7 @@ export function InsightCard({ insight, slug = false }: { insight: Insight; slug?
           </helix-flex>
 
           <helix-flex direction="column" gap="xs">
-            <helix-text as="h3" scale="title">
+            <helix-text as="h2" scale="title">
               {insight.title}
             </helix-text>
             <helix-text class={styles.insightSummary} emphasis="muted" scale="caption">

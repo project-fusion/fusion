@@ -20,6 +20,14 @@
   .prose helix-text[as="h1"] {
     --text-font-size: calc((var(--helix-text-2xl) + var(--helix-text-3xl)) / 2);
   }
+
+  /* **And the section heading steps down with it**, between `xl` and `2xl`,
+     28. The title came down to 37 and the section heading stayed at 32, so the
+     two stood 1.16 apart on a phone against 1.31 on a desktop, and a section
+     read as loud as the page (round 19). 37 over 28 is 1.32. */
+  .prose helix-text[as="h2"] {
+    --text-font-size: calc((var(--helix-text-xl) + var(--helix-text-2xl)) / 2);
+  }
 }
 
 .prose helix-text[as="h2"] {
