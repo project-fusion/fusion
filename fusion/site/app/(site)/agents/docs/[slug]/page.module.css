@@ -1,0 +1,49 @@
+/*
+ *  A documentation page, set as prose.
+ */
+
+.prose > * + * {
+  margin-block-start: var(--helix-space-md);
+}
+
+/* The document's own `h1` is the page's title, so it sits tight under the
+   section label rather than taking the gap a heading mid-page takes. */
+.prose helix-text[as="h1"] {
+  margin-block-start: var(--helix-space-xs);
+}
+
+/* **Between the two top rungs on a phone**, 37 where the page's 42 took two
+   lines for a title of three words: measured at 390, "Deriving a theme"
+   wrapped to 99 tall, and 9 of 45 titles wrap at 37 against 13 at 42. Still a
+   step above the 32 of a section heading. */
+@media (width < 48rem) {
+  .prose helix-text[as="h1"] {
+    --text-font-size: calc((var(--helix-text-2xl) + var(--helix-text-3xl)) / 2);
+  }
+}
+
+.prose helix-text[as="h2"] {
+  margin-block-start: var(--helix-space-2xl);
+}
+
+.prose helix-text[as="h3"] {
+  margin-block-start: var(--helix-space-xl);
+}
+
+/* **A list is lines of the text**, at a paragraph's size and across the same
+   column, with the marker hung in the gutter and the items a step apart. */
+.prose :is(ul, ol) {
+  font-size: var(--helix-text-md);
+  line-height: var(--helix-leading-normal);
+  margin-block-end: 0;
+  padding-inline-start: var(--helix-space-lg);
+}
+
+.prose li + li,
+.prose li > :is(ul, ol) {
+  margin-block-start: var(--helix-space-2xs);
+}
+
+.prose li > :is(ul, ol) {
+  font-size: inherit;
+}

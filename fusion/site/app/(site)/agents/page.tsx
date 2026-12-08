@@ -97,8 +97,11 @@ export default function Page() {
                 <a data-button="solid" data-button-tone="primary" href="#trace-example">
                   See an example trace
                 </a>
-                <Link data-button="subtle" href="/company/thesis">
-                  Read the thesis
+                {/* The docs, where the thesis was: a developer who has read
+                    the claim looks for how to use it, and the kicker above
+                    still leads to where the work stands. */}
+                <Link data-button="subtle" href="/agents/docs">
+                  Read the docs
                 </Link>
               </helix-flex>
             </helix-flex>

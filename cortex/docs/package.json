@@ -26,10 +26,11 @@
   ],
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.types.json",
+    "build": "bun run docs && tsc -p tsconfig.build.json && tsc -p tsconfig.types.json",
+    "docs": "bun scripts/build-docs.mjs",
     "samples": "bun scripts/build-samples.mjs",
     "test": "bun test src",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "bun run docs && tsc -p tsconfig.json --noEmit"
   },
   "bugs": "https://github.com/project-fusion/fusion/issues",
   "devDependencies": {

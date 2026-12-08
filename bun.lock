@@ -93,6 +93,7 @@
       "version": "0.0.0-dev",
       "dependencies": {
         "@cosmos.gl/graph": "^3.6.1",
+        "@fusion.dev/cortex-docs": "workspace:*",
         "@fusion.dev/helix": "workspace:*",
         "@fusion.dev/helix-cem": "workspace:*",
         "@fusion.dev/helix-code-editor": "workspace:*",
