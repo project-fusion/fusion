@@ -47,6 +47,16 @@
   // `single-thread.json` decide what the build produces.
   "globalPassThroughEnv": ["GH_TOKEN", "GITHUB_OUTPUT", "HELIX_BIN"],
   "tasks": {
+    // **Cortex's docs write `src/sources.generated.ts` in their own build**, so it
+    // is declared beside `dist`: a cache hit that restored `dist` alone left
+    // `dist/sources.generated.js` with no source, which `fusion x workspace`'s
+    // `shipped` rule refuses, and a site build importing `docSources` would
+    // read a module only the compiled copy has.
+    "@fusion.dev/cortex-docs#build": {
+      "dependsOn": ["^build", "^analyze", "analyze", "icons", "styles"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.spec.ts"],
+      "outputs": ["dist/**", "src/sources.generated.ts"]
+    },
     // **The specs read packages this one does not depend on, so their files are
     // inputs here.** `dependenciesOf` walks the `dependencies` of
     // `helix/sandbox` and of every helix package it reaches, and the spec
