@@ -49,6 +49,30 @@ const config: NextConfig = {
    */
   async headers() {
     return [
+      /**
+       * **Three headers on every response, decided by the owner on December 8,
+       * 2026** (console `docs/plan/35-fusion-dev.md`, D8). The site sent only
+       * HSTS.
+       *
+       * - `nosniff`: a browser takes each file as the type it is served as, so
+       *   a `.md` sibling or a font is never run as a script.
+       * - The referrer: another site learns only that a reader came from
+       *   fusion.dev, never the page or its query, such as a sandbox's `?e=`.
+       * - `frame-ancestors 'self'`: no other site can frame a page here.
+       *   Nothing frames fusion.dev from another origin, checked across the
+       *   fusion, console, products and demos repositories the same day; the
+       *   sandbox frames its own preview from this origin, which this allows.
+       *
+       * A full content security policy comes later, report-only first.
+       */
+      {
+        headers: [
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
+        source: '/:path*',
+      },
       {
         headers: [
           { key: 'Cache-Control', value: 'no-store, must-revalidate' },
