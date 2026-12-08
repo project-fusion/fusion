@@ -113,9 +113,8 @@ Inks are the colors that go on grounds. The base ink is `foreground`.
 - `border-readonly` is the edge of a read-only mark that carries a value, such
   as a read-only Checkbox's box, a Radio's circle, a Switch's track, a Slider's
   thumb, or a Rating's empty stars. It is 44% of `foreground` in light and 36%
-  in dark, from 3.1:1 to 3.4:1 on the page and on each panel's own ground, so the
-  value still reads where the field edge is 1.23:1. On a raised rung it falls
-  under 3:1, to 2.97 in light and 2.66 in dark.
+  in dark, from 3.0:1 to 3.4:1 on every ground a mark sits on, nested rungs
+  included, so the value still reads where the field edge is 1.23:1.
 - `border-hover` is the edge of a field under the pointer. It is the brand color
   when one is set, and a gray at about 3:1 on the white page when none is.
 - `focus-ring` is the color of the focus ring. It is `primary`, held at a
@@ -194,9 +193,9 @@ tokens:
 
 - `--helix-scrollbar-thumb-color` is the thumb at rest. It is a mid gray that
   measures at least 3:1 against the page and every surface, in both modes. It
-  also clears 3:1 on the rungs inside a Dialog, a Drawer, or a Popover. On a
-  surface nested two deep, such as a filled Card in a sunken region, it can
-  fall just under, to 2.84.
+  also clears 3:1 on the rungs inside a Dialog, a Drawer, or a Popover, and on a
+  surface nested two deep, such as a filled Card in a sunken region: at least
+  3.2:1 on every rung.
 - `--helix-scrollbar-thumb-hover-color` is the thumb while the pointer is over
   its scroller. It is `foreground-muted`, a step closer to the text than the
   thumb at rest: darker in light mode and lighter in dark mode.
