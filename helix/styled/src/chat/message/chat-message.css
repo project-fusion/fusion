@@ -455,6 +455,12 @@ slot[name="indicator"]::slotted(helix-orb) {
   background-color: var(--helix-color-hover);
 }
 
+/* Held, the press wash a step past it, as Option's: a held retry drew its
+   hover, in round 19. */
+[part="retry"]:active {
+  background-color: var(--helix-color-press);
+}
+
 [part="retry"]:focus-visible {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
   outline-offset: var(--helix-size-focus-offset);

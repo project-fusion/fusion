@@ -123,6 +123,30 @@
   cursor: grab;
 }
 
+/* **The pin and the grip answer the pointer themselves**, inside the row's
+   own wash: the full ink under the pointer and the press wash held, as an
+   Icon Button's. They drew nothing of their own, in round 19. */
+[part="grip"],
+[part~="pin"] {
+  transition:
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
+[part="grip"]:hover,
+[part~="pin"]:hover {
+  color: var(--helix-color-foreground);
+}
+
+[part="grip"]:active,
+[part~="pin"]:active {
+  background-color: var(--helix-color-press);
+}
+
+[part="grip"]:active {
+  cursor: grabbing;
+}
+
 [part="grip-mark"],
 [part="pin-mark"] {
   block-size: var(--helix-size-icon-tight);

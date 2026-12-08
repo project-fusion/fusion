@@ -97,6 +97,13 @@
   color: var(--helix-color-foreground);
 }
 
+/* **A preset not yet chosen answers a press with the press wash**, as an
+   unchosen Toggle Group item does: the ink alone changed under the pointer
+   and nothing more when it was held, in round 19. */
+[part~="preset"]:not([part~="preset-pressed"]):active {
+  background-color: var(--helix-color-press);
+}
+
 [part~="preset-pressed"] {
   background-color: var(
     --quick-filters-pressed-background-color,
