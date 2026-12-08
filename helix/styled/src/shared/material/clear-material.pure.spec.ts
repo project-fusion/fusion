@@ -37,6 +37,24 @@ describe('the clear material', () => {
     expect(rule).toContain('color-scheme: dark')
   })
 
+  test('draws its light ink on a plain region, which inherits the page ink already worked out', () => {
+    const base = read('base.css')
+    const rule = base.slice(base.indexOf('[data-material="clear"] {'))
+    expect(rule.slice(0, rule.indexOf('}'))).toContain('color: var(--helix-color-foreground)')
+  })
+
+  test('moves every tone most of the way to the light ink, as glass moves them toward its foreground', () => {
+    const modes = read('_modes.css')
+    const rule = modes.slice(modes.indexOf('[material="clear"], [data-material="clear"] {'))
+    const block = rule.slice(0, rule.indexOf('}'))
+    for (const tone of ['primary', 'danger', 'info', 'success', 'warning']) {
+      expect(block).toContain(`--helix-color-${tone}: var(--_helix-clear-${tone})`)
+      expect(modes).toContain(
+        `--_helix-clear-${tone}: color-mix(in oklab, var(--_helix-clear-ink) 80%, var(--helix-color-${tone}))`,
+      )
+    }
+  })
+
   test('goes opaque and drops its blur where glass goes solid', () => {
     const body = solid()
     expect(body).toContain('--helix-material-clear-dim: 100%')

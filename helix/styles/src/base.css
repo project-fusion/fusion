@@ -1521,11 +1521,16 @@ helix-toggle[disabled]::part(item) {
 }
 
 /* Clear, for controls over a photo or a video: a dark dim under a light blur.
-   Its light ink is set in `_modes.css` with the other materials' inks. */
+   Its light ink is set in `_modes.css` with the other materials' inks, and
+   drawn here: **the token alone left the text in the page's ink**, which the
+   region inherits already worked out, so a paragraph on clear was black on
+   the dim in light and measured 1.07:1 once the dim went solid. Glass keeps
+   the page's ink and needs no `color`. */
 [data-material="clear"] {
   backdrop-filter: var(--helix-material-clear-backdrop);
   background-color: var(--helix-material-panel);
   border: var(--helix-border-thin) solid var(--helix-material-border);
+  color: var(--helix-color-foreground);
 }
 
 /* Nothing of its own, and it takes three declarations rather than none: the
