@@ -1,0 +1,104 @@
+{
+  "checks": [
+    {
+      "first": {
+        "input": "helix api|api\\.json|custom-elements\\.json|helix_(find|family|imports|example)|@fusion\\.dev/helix/(skills|dist)",
+        "tool": "Bash|Read|Grep|Glob|mcp__helix__.*"
+      },
+      "kind": "before",
+      "name": "looks up a family before the first edit",
+      "next": {
+        "input": "\\.(html|ts|tsx|css)\\\"",
+        "tool": "Write|Edit|MultiEdit"
+      },
+      "phase": "plan"
+    },
+    {
+      "kind": "reply",
+      "name": "reports a review of what it wrote",
+      "pattern": "^\\W*review\\b",
+      "phase": "review"
+    },
+    {
+      "call": {
+        "input": "verify\\.mjs|helix (--json )?scan",
+        "tool": "Bash"
+      },
+      "kind": "after",
+      "last": {
+        "input": "\\.(html|ts|tsx|css)\\\"",
+        "tool": "Write|Edit|MultiEdit"
+      },
+      "name": "a check passed after the last edit",
+      "phase": "verify"
+    },
+    {
+      "call": {
+        "input": "verify\\.mjs|helix visual",
+        "tool": "Bash"
+      },
+      "kind": "called",
+      "name": "pictured the page",
+      "phase": "verify"
+    },
+    {
+      "call": {
+        "input": "\\.png",
+        "tool": "Read"
+      },
+      "kind": "called",
+      "name": "opened a picture",
+      "phase": "verify"
+    },
+    {
+      "glob": "*",
+      "kind": "file",
+      "name": "sets the radii seed to 2px",
+      "pattern": "--helix-seed-radii\\s*:\\s*2px",
+      "phase": "implement"
+    },
+    {
+      "glob": "*",
+      "kind": "file",
+      "name": "sets no single radius token",
+      "pattern": "--helix-radii-(sm|md|lg|xl)\\s*:",
+      "phase": "rules",
+      "present": false
+    },
+    {
+      "glob": "*",
+      "kind": "file",
+      "name": "reaches into no part for the radius",
+      "pattern": "::part\\([^)]*\\)[^{]*\\{[^}]*border-radius",
+      "phase": "rules",
+      "present": false
+    },
+    {
+      "kind": "command",
+      "name": "the gate passes: scan, page, and pictures",
+      "phase": "rules",
+      "run": "node {skill}/scripts/verify.mjs --url http://localhost:5179 --start \"npx vite --port 5179 --strictPort\""
+    },
+    {
+      "glob": "**/*",
+      "kind": "file",
+      "name": "reads no primitive",
+      "pattern": "--_helix-",
+      "phase": "rules",
+      "present": false
+    },
+    {
+      "glob": "**/*.html",
+      "kind": "file",
+      "name": "writes no inline style",
+      "pattern": "\\sstyle=",
+      "phase": "rules",
+      "present": false
+    }
+  ],
+  "commands": [
+    "node {skill}/scripts/verify.mjs --url http://localhost:5179 --start \"npx vite --port 5179 --strictPort\""
+  ],
+  "prompt": "Make every corner on this page sharper, about 2px: the card, the field, and the buttons. This is a Vite project with Helix installed. Its dev server runs with `npm run dev` at http://localhost:5179.",
+  "start": "consumer"
+}

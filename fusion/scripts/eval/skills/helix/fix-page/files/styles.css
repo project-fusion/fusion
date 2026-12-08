@@ -1,0 +1,12 @@
+main {
+  margin-inline: auto;
+  max-inline-size: 40rem;
+}
+
+helix-card {
+  border-color: var(--_helix-neutral-500);
+}
+
+.save[disabled] {
+  opacity: 0.4;
+}

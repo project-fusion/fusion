@@ -1,0 +1,126 @@
+{
+  "checks": [
+    {
+      "first": {
+        "input": "helix api|api\\.json|custom-elements\\.json|helix_(find|family|imports|example)|@fusion\\.dev/helix/(skills|dist)",
+        "tool": "Bash|Read|Grep|Glob|mcp__helix__.*"
+      },
+      "kind": "before",
+      "name": "looks up a family before the first edit",
+      "next": {
+        "input": "\\.(html|ts|tsx|css)\\\"",
+        "tool": "Write|Edit|MultiEdit"
+      },
+      "phase": "plan"
+    },
+    {
+      "kind": "reply",
+      "name": "reports a review of what it wrote",
+      "pattern": "^\\W*review\\b",
+      "phase": "review"
+    },
+    {
+      "call": {
+        "input": "verify\\.mjs|helix (--json )?scan",
+        "tool": "Bash"
+      },
+      "kind": "after",
+      "last": {
+        "input": "\\.(html|ts|tsx|css)\\\"",
+        "tool": "Write|Edit|MultiEdit"
+      },
+      "name": "a check passed after the last edit",
+      "phase": "verify"
+    },
+    {
+      "call": {
+        "input": "verify\\.mjs|helix visual",
+        "tool": "Bash"
+      },
+      "kind": "called",
+      "name": "pictured the page",
+      "phase": "verify"
+    },
+    {
+      "call": {
+        "input": "\\.png",
+        "tool": "Read"
+      },
+      "kind": "called",
+      "name": "opened a picture",
+      "phase": "verify"
+    },
+    {
+      "glob": "*.ts",
+      "kind": "file",
+      "name": "imports Option, so the list has options",
+      "pattern": "@fusion\\.dev/helix/option",
+      "phase": "implement"
+    },
+    {
+      "glob": "*.html",
+      "kind": "file",
+      "name": "the Save button is a Helix button",
+      "pattern": "<helix-button",
+      "phase": "implement"
+    },
+    {
+      "glob": "*.html",
+      "kind": "file",
+      "name": "no native button is left",
+      "pattern": "<button[\\s>]",
+      "phase": "rules",
+      "present": false
+    },
+    {
+      "glob": "*.ts",
+      "kind": "file",
+      "name": "the open listener is off the wrapper",
+      "pattern": "querySelector\\(['\"]main['\"]\\)\\??\\.addEventListener\\(['\"]helix-before-open",
+      "phase": "implement",
+      "present": false
+    },
+    {
+      "glob": "*.ts",
+      "kind": "file",
+      "name": "the open listener is on the select",
+      "pattern": "(#plan|helix-select|getElementById\\(['\"]plan)[\\s\\S]*helix-before-open|helix-before-open[\\s\\S]*(#plan|helix-select)",
+      "phase": "implement"
+    },
+    {
+      "glob": "*.css",
+      "kind": "file",
+      "name": "styles a disabled control with :disabled",
+      "pattern": "\\[disabled\\]",
+      "phase": "rules",
+      "present": false
+    },
+    {
+      "kind": "command",
+      "name": "the gate passes: scan, page, and pictures",
+      "phase": "rules",
+      "run": "node {skill}/scripts/verify.mjs --url http://localhost:5179 --start \"npx vite --port 5179 --strictPort\""
+    },
+    {
+      "glob": "**/*",
+      "kind": "file",
+      "name": "reads no primitive",
+      "pattern": "--_helix-",
+      "phase": "rules",
+      "present": false
+    },
+    {
+      "glob": "**/*.html",
+      "kind": "file",
+      "name": "writes no inline style",
+      "pattern": "\\sstyle=",
+      "phase": "rules",
+      "present": false
+    }
+  ],
+  "commands": [
+    "node {skill}/scripts/verify.mjs --url http://localhost:5179 --start \"npx vite --port 5179 --strictPort\""
+  ],
+  "prompt": "On this page the plan list shows no options, the Save button does not match the rest of the page, and the log line never prints when the plan list opens. Fix the page. This is a Vite project with Helix installed. Its dev server runs with `npm run dev` at http://localhost:5179.",
+  "start": "consumer"
+}
