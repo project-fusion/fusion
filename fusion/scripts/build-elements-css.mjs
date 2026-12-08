@@ -165,6 +165,102 @@ if (unknown.length > 0) {
     `elements.css: no element registers ${unknown.join(', ')}. Take it out of PENDING.`,
   )
 }
+/* **A layout element lays out before it upgrades, by its own rules.** Flex and
+   Grid are only a layout: until their definitions load, a column of a heading,
+   a lede and a row of buttons stood as one line of overlapping inline boxes,
+   60px where the column is 254, and every section under it moved down when it
+   arrived. Measured on fusion.dev on December 8, 2026: a layout shift of 0.23
+   on `/contact`, 0.24 on `/design/docs/installation`, and 0.12 to 0.23 on
+   `/company/thesis`, every one of it between 550 and 950 ms.
+
+   So each takes its own stylesheet early. The root's `:host` rules are read
+   from the source and restated on the undefined tag, `::slotted()` as a child
+   combinator, all inside `:where()`: a `:host` rule loses to any rule on the
+   element from outside, and at zero specificity this one does too, so a page's
+   own class on the element wins before the upgrade as it does after. */
+const MIRRORED = ['flex', 'grid']
+
+/** Each top-level selector of a list, split on the commas outside parentheses. */
+const selectors = (list) => {
+  const out = []
+  let depth = 0
+  let start = 0
+  for (let at = 0; at < list.length; at++) {
+    const char = list[at]
+    if (char === '(') {
+      depth++
+    } else if (char === ')') {
+      depth--
+    } else if (char === ',' && depth === 0) {
+      out.push(list.slice(start, at))
+      start = at + 1
+    }
+  }
+  out.push(list.slice(start))
+  return out.map((one) => one.trim()).filter(Boolean)
+}
+
+/** The text inside the parentheses that open at `from`, and where they close. */
+const inside = (text, from) => {
+  let depth = 0
+  for (let at = from; at < text.length; at++) {
+    if (text[at] === '(') {
+      depth++
+    } else if (text[at] === ')' && --depth === 0) {
+      return [text.slice(from + 1, at), at + 1]
+    }
+  }
+  throw new Error(`elements.css: unbalanced parentheses in ${text}`)
+}
+
+/** One `:host` selector, restated on the undefined tag. A bare `::slotted()`
+    is a child of the host. */
+const restate = (tag, selector) => {
+  let out = selector.startsWith('::slotted(') ? `${tag}:not(:defined)` : ''
+  let at = 0
+  while (at < selector.length) {
+    if (selector.startsWith(':host(', at)) {
+      const [compound, next] = inside(selector, at + ':host'.length)
+      out += `${tag}:not(:defined)${compound}`
+      at = next
+    } else if (selector.startsWith(':host', at)) {
+      out += `${tag}:not(:defined)`
+      at += ':host'.length
+    } else if (selector.startsWith('::slotted(', at)) {
+      const [child, next] = inside(selector, at + '::slotted'.length)
+      out = `${out.trimEnd()} > ${child}`
+      at = next
+    } else {
+      out += selector[at]
+      at++
+    }
+  }
+  if (!out.includes(`${tag}:not(:defined)`)) {
+    throw new Error(`elements.css: ${selector} in ${tag}-root.css is not a :host rule`)
+  }
+  return `:where(${out.replace(/\s+/g, ' ').trim()})`
+}
+
+const mirrored = MIRRORED.map((name) => {
+  const tag = `helix-${name}`
+  if (!tags.has(tag)) {
+    throw new Error(`elements.css: no element registers ${tag}. Take it out of MIRRORED.`)
+  }
+  const css = readFileSync(join(source, 'src', name, 'root', `${name}-root.css`), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  )
+  /* A rule's selector list is whatever stands before its `{` and after the
+     previous `{`, `}` or `;`; an at-rule's prelude starts with `@` and stays. */
+  return css.replace(
+    /(^|[{};])(\s*)([^{};@]+?)(\s*\{)/g,
+    (_all, before, space, list, open) =>
+      `${before}${space}${selectors(list)
+        .map((one) => restate(tag, one))
+        .join(',\n')}${open}`,
+  )
+}).join('\n')
+
 const pending = PENDING.map(
   (one) => `${one.tags.map(one.select).join(',\n')} {\n  ${one.rule}\n}`,
 ).join('\n\n')
@@ -644,6 +740,11 @@ ${selector} {
  * The reasoning is beside \`PENDING\` in the generator.
  */
 ${pending}
+
+/* Flex and Grid, laid out by their own rules before they upgrade: see
+ * \`MIRRORED\` in the generator.
+ */
+${mirrored}
 
 /* \`align\` is a legacy presentational hint, and a browser applies it to any
  * element it appears on, including one it has never heard of. So a component
