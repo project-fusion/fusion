@@ -62,26 +62,84 @@ pub struct Note {
 }
 
 /// The scope Cortex reads an item in. A `personal` item is personal. A
-/// `project` item is `project:<repository>`, where the repository is the
-/// folder before `.claude/worktrees` in its target, or the target's last
-/// folder: a worktree reads as the repository it belongs to.
+/// `project` item is `project:<repository>`, named for the repository its
+/// target belongs to: the last part of the `origin` remote's URL, so a clone
+/// in `fusion-next` of `project-fusion/fusion` reads as `project:fusion`, and
+/// so does each of its worktrees. Where the target is in no repository with
+/// an `origin`, the name is the folder before `.claude/worktrees` in the
+/// target, or the target's last folder.
 #[must_use]
 pub fn scope(kind: &str, target: &str) -> Scope {
     if kind != "project" {
         return Scope::Personal;
     }
-    let path = Path::new(target);
-    let parts: Vec<&str> = path
+    let name = repository(Path::new(target)).unwrap_or_else(|| folder(target));
+    Scope::Project(name)
+}
+
+/// The folder a target is named for where no remote names it.
+fn folder(target: &str) -> String {
+    let parts: Vec<&str> = Path::new(target)
         .components()
         .filter_map(|part| part.as_os_str().to_str())
         .collect();
-    let name = parts
+    parts
         .windows(3)
         .find(|window| window[1] == ".claude" && window[2] == "worktrees")
         .map(|window| window[0])
         .or_else(|| parts.last().copied())
-        .unwrap_or("unnamed");
-    Scope::Project(name.to_owned())
+        .unwrap_or("unnamed")
+        .to_owned()
+}
+
+/// The repository `target` is in, named by its `origin` remote, read from the
+/// repository's config file. Nothing is run: a worktree's `.git` file names
+/// its folder in the main repository, whose `commondir` names the folder that
+/// holds the config.
+fn repository(target: &Path) -> Option<String> {
+    let dot_git = target
+        .ancestors()
+        .map(|folder| folder.join(".git"))
+        .find(|candidate| candidate.exists())?;
+    let common = if dot_git.is_dir() {
+        dot_git
+    } else {
+        let pointer = std::fs::read_to_string(&dot_git).ok()?;
+        let gitdir = pointer.trim().strip_prefix("gitdir:")?.trim();
+        let gitdir = dot_git.parent()?.join(gitdir);
+        match std::fs::read_to_string(gitdir.join("commondir")) {
+            Ok(common) => gitdir.join(common.trim()),
+            Err(_) => gitdir,
+        }
+    };
+    let config = std::fs::read_to_string(common.join("config")).ok()?;
+    origin_name(&config)
+}
+
+/// The repository name in a git config's `origin` URL: its last path part,
+/// without `.git`.
+fn origin_name(config: &str) -> Option<String> {
+    let mut in_origin = false;
+    for line in config.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_origin = line.replace(' ', "") == "[remote\"origin\"]";
+            continue;
+        }
+        if !in_origin {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if key.trim().eq_ignore_ascii_case("url") {
+            let url = value.trim().trim_end_matches('/');
+            let last = url.rsplit(['/', ':']).next()?;
+            let name = last.strip_suffix(".git").unwrap_or(last);
+            return (!name.is_empty()).then(|| name.to_owned());
+        }
+    }
+    None
 }
 
 /// The backlog at a path, open for reading.
@@ -307,23 +365,79 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_worktree_reads_as_the_repository_it_belongs_to() {
+    fn a_target_outside_a_repository_reads_as_its_folder() {
         let project = |name: &str| Scope::Project(name.to_owned());
         assert_eq!(
             scope(
                 "project",
-                "/Users/a/Development/fusion-next/.claude/worktrees/m6-fusion"
+                "/nowhere/Development/fusion-next/.claude/worktrees/m6-fusion"
             ),
             project("fusion-next")
         );
         assert_eq!(
-            scope("project", "/Users/a/Development/products"),
+            scope("project", "/nowhere/Development/products"),
             project("products")
         );
-        assert_eq!(
-            scope("project", "/Users/a/Development/console/"),
-            project("console")
-        );
         assert_eq!(scope("personal", "/anything"), Scope::Personal);
+    }
+
+    #[test]
+    fn the_origin_url_names_the_repository() {
+        let config = |url: &str| {
+            format!(
+                "[core]\n\tbare = false\n[remote \"upstream\"]\n\turl = https://x/other.git\n\
+                 [remote \"origin\"]\n\turl = {url}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+            )
+        };
+        for url in [
+            "https://github.com/project-fusion/fusion.git",
+            "https://github.com/project-fusion/fusion",
+            "git@github.com:project-fusion/fusion.git",
+            "ssh://git@github.com/project-fusion/fusion.git/",
+        ] {
+            assert_eq!(
+                origin_name(&config(url)).as_deref(),
+                Some("fusion"),
+                "{url}"
+            );
+        }
+        assert_eq!(
+            origin_name("[remote \"upstream\"]\n\turl = https://x/y.git\n"),
+            None
+        );
+    }
+
+    #[test]
+    fn a_worktree_reads_as_the_repository_its_origin_names() {
+        let root = std::env::temp_dir().join(format!("cortex-scope-{}", uuid::Uuid::now_v7()));
+        let clone = root.join("fusion-next");
+        let git = clone.join(".git");
+        std::fs::create_dir_all(git.join("worktrees").join("loop")).unwrap();
+        std::fs::write(
+            git.join("config"),
+            "[remote \"origin\"]\n\turl = https://github.com/project-fusion/fusion.git\n",
+        )
+        .unwrap();
+        std::fs::write(
+            git.join("worktrees").join("loop").join("commondir"),
+            "../..\n",
+        )
+        .unwrap();
+        let worktree = clone.join(".claude").join("worktrees").join("loop");
+        std::fs::create_dir_all(worktree.join("cortex")).unwrap();
+        std::fs::write(
+            worktree.join(".git"),
+            format!("gitdir: {}\n", git.join("worktrees").join("loop").display()),
+        )
+        .unwrap();
+        let project = Scope::Project("fusion".to_owned());
+        assert_eq!(scope("project", clone.to_str().unwrap()), project);
+        assert_eq!(scope("project", worktree.to_str().unwrap()), project);
+        assert_eq!(
+            scope("project", worktree.join("cortex").to_str().unwrap()),
+            project,
+            "a folder inside the worktree"
+        );
+        std::fs::remove_dir_all(root).unwrap();
     }
 }
