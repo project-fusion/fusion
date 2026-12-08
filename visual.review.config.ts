@@ -27,6 +27,7 @@ import { defineConfig, type Source } from '@fusion.dev/helix-cli/visual'
 import { SOURCE } from '@fusion.dev/scripts/workspace'
 import corpus from './visual.config.ts'
 
+// biome-ignore lint/suspicious/noUndeclaredEnvVars: `helix visual` runs outside turbo, so no task's cache reads it.
 const family = process.env.FAMILY
 if (family === undefined || !/^[a-z][a-z0-9-]*$/.test(family)) {
   throw new Error('Name the family to picture: FAMILY=<slug> bun run visual:review')
