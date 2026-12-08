@@ -9,6 +9,7 @@ Packages are flat inside this folder, one directory each, the same arrangement
 |---|---|---|
 | `cli` | none | the `cortex` command |
 | `core` | none | the substrate itself |
+| `defense` | none | the memory defense test set, which `cortex defense` runs |
 | `docs` | `cortex-docs` | the documentation as content, versioned with Cortex |
 | `engram` | none | the memory store |
 | `extract` | none | typed extraction |

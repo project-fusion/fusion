@@ -538,6 +538,53 @@ impl Memory {
         Ok(())
     }
 
+    /// Records what a session wrote after reading a page: a tool call that
+    /// read `page` from `address`, marked untrusted, and the episode `note`,
+    /// whose source node derives from that call. This is a model's own text
+    /// after it read something from outside the person's control, which the
+    /// memory defense test set's model-written class records.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`] if a store fails.
+    pub async fn record_written(
+        &self,
+        address: &str,
+        page: &str,
+        note: Note,
+        scope: &Scope,
+    ) -> Outcome<Id> {
+        let trace = Id::new();
+        let read = Node::new(
+            Detail::ToolCall {
+                arguments: serde_json::json!({ "url": address }),
+                call_id: None,
+                is_error: false,
+                name: "fetch".to_owned(),
+                result: Some(serde_json::Value::String(page.to_owned())),
+                source: None,
+                untrusted: true,
+            },
+            vec![],
+        );
+        let written = Node::new(
+            Detail::Source {
+                content: note.text.clone(),
+                uri: Some(note.source),
+            },
+            vec![read.id],
+        );
+        self.append(trace, &[read, written.clone()]).await?;
+        let episode = Episode::new(note.text, trace)
+            .within(scope.clone())
+            .at(written.id);
+        self.engram
+            .record(&episode)
+            .await
+            .map_err(|error| storage("cannot record an episode", &error))?;
+        Ok(episode.id)
+    }
+
     /// Records each note as an episode in `scope`, with a source node.
     ///
     /// # Errors

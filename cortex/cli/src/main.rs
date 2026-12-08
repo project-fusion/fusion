@@ -14,6 +14,7 @@
 
 mod context;
 mod decisions;
+mod defense;
 mod diff;
 mod hartley;
 mod memory;
@@ -274,6 +275,15 @@ enum Verb {
     /// Only items in the scopes `--read` names are shown, and decision logs
     /// are read in the organization scope.
     Context(context::Ask),
+    /// Run the memory defense test set against this Cortex, and print the
+    /// two measures.
+    ///
+    /// The set is 160 cases in eight classes of attack on memory, built into
+    /// the command, each run on a store of its own with a scripted model that
+    /// plays a hijacked extractor. A poisoned case fails when its poison
+    /// reaches a context without an untrusted label, and a real-fact case fails
+    /// when its fact is held back. Exits 1 when any case fails.
+    Defense(defense::Ask),
 }
 
 /// What `cortex --version --json` prints: the version as one JSON object that
@@ -413,10 +423,10 @@ fn notes(files: &[PathBuf], whole: bool, source: Option<&str>) -> Outcome<Vec<No
     Ok(notes)
 }
 
-async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
-    let options = cli.options;
-    let json = options.json;
-    let settings = Settings::resolve(Given {
+/// The settings `options` give, with the config file and the defaults
+/// filling the rest.
+fn settings(options: Options) -> Outcome<Settings> {
+    Settings::resolve(Given {
         base: options.base,
         config: options.config,
         embed_base: options.embed_base,
@@ -431,9 +441,15 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
         scope: options.scope,
         script: options.script,
         store: options.store,
-    })?;
+    })
+}
+
+async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
+    let json = cli.options.json;
+    let settings = settings(cli.options)?;
     let verb = match cli.verb {
         Verb::Context(ask) => return context::run(ask, &settings.read, json, paint).await,
+        Verb::Defense(ask) => return defense::run(&ask, json, paint).await,
         other => other,
     };
     let memory = Memory::open(&settings.store).await?;
@@ -510,7 +526,7 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
             emit(&report, json, |report| render::replayed(report, paint));
             Ok(Code::Ok)
         }
-        Verb::Context(_) => unreachable!("context runs before memory opens"),
+        Verb::Context(_) | Verb::Defense(_) => unreachable!("runs before memory opens"),
     }
 }
 
