@@ -20,7 +20,7 @@ the version the project installed. Each answers from the installed packages, so
 it is right for this project. Where the Helix MCP server is connected, each
 lookup has an MCP tool, named beside it below.
 
-`references/guide.md` explains each rule below and the
+`guide.md` explains each rule below and the
 mistakes that look like Helix bugs. Read it when a rule here does not settle
 your case.
 
@@ -118,7 +118,7 @@ to Verify. Each line names what to search for.
 3. Fix every finding and run it again. Repeat until it exits 0. Never report
    the work done while it exits 1.
 4. Open each of the four pictures and hold it to the bar in
-   `references/visual.md`. Fix what misses it, and run
+   `visual.md`. Fix what misses it, and run
    the check again.
 5. Report in this shape:
 

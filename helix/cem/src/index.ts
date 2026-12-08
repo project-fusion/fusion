@@ -49,7 +49,7 @@ export interface HelixCemOptions {
     folder: string
     /**
      * Documentation pages written into the folder as references, each by the
-     * path it takes there: `{ 'references/guide.md': '../docs/content/guide.mdx' }`.
+     * path it takes there: `{ 'guide.md': '../docs/content/guide.mdx' }`.
      */
     pages?: Record<string, string>
   }

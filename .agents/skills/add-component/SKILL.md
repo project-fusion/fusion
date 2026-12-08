@@ -1,148 +1,111 @@
 ---
 name: add-component
-description: Adds a component to the Helix design system, across the headless and styled tiers, with tokens, specs, manifest metadata, and the framework typings the analyzer emits. Use when creating a new Helix component or part, adding a part to an existing component family, or when the user mentions Helix components, helix/headless, helix/styled, or a component name like Button, Tabs, or Dialog.
+description: Plans, builds, reviews, and verifies a component in the Helix design system across the headless and styled tiers, with examples, specs, JSDoc guidance, and pictures at 1440 and 390 in light and dark. Use when creating a new Helix component or family, adding a part to a family, or when the user mentions Helix components, helix/headless, helix/styled, or a component name such as Button, Tabs, or Dialog.
 ---
 
 # Adding a Helix component
 
-Conventions live in `helix/CONVENTIONS.md` and load automatically. This is the
-procedure.
-
-## Checklist
+The rules are in `helix/CONVENTIONS.md`, which loads for `helix/**`. This is
+the procedure. Work in four phases, in order, and copy this checklist into your
+notes:
 
 ```
-- [ ] 1. Decide the family, parts, and whether it is form-associated
-- [ ] 2. Headless tier: structure, ARIA, state
-- [ ] 3. Styled tier: CSS file plus the element
-- [ ] 4. Barrels and registration
-- [ ] 5. Specs: dom, ssr, and any pure-logic
-- [ ] 6. Verify
+- [ ] 1. Plan: .local/components/<family>/plan.md written, every line filled
+- [ ] 2. Implement: headless, styled, examples, specs, barrels
+- [ ] 3. Review: every line of the review list, each finding fixed
+- [ ] 4. Verify: scripts/verify.sh <family> exits 0, and the pictures meet the bar
 ```
 
-## 1. Decide the shape
+`layout.md` lists every file a family has, with its path. `jsdoc.md` is the
+class comment, in its tag order. Read both before phase 2.
 
-- **Family and parts.** A part per folder:
-  `helix/<tier>/src/<family>/<part>/<family>-<part>.ts`. `Root` is the family's
-  primary element.
-- **A group is a part when it reports a form value** (`Radio.Group`,
-  `Toggle.Group`), and its own family when it does not (`Checkbox Group`,
-  `Button Group`). A container holding mixed content is its own family
-  (`Toolbar`). Not "where homogeneous": that is a fact about the members rather
-  than about the group, and by it `Checkbox Group` and `Button Group` would both
-  be violations.
-- **Form-associated?** Extend `HelixFormElement`, not `HelixElement`.
-  `formAssociated` must be a class field: it cannot be a controller.
-- **Reuse a mixin** if the component has open, checked, value, disabled, or
-  selection state. Do not reimplement the controlled/uncontrolled contract.
+## 1. Plan
 
-## 2. Headless tier
+Answer each question with the default unless the request says otherwise, and
+write the answers to `.local/components/<family>/plan.md`:
 
-`helix/headless/src/<family>/<part>/<family>-<part>.ts`
+1. **Family or part?** A part, when it only makes sense inside an existing
+   family (`Tabs.Tab`). A family, otherwise. A group is a part when it reports
+   a form value (`Radio.Group`), and its own family when it does not
+   (`Checkbox Group`). Check the name is free:
+   `ls helix/headless/src helix/styled/src`.
+2. **Slug and parts.** The slug is lowercase and hyphenated. `root` is the
+   primary element; list every other part.
+3. **Form-associated?** Yes when it submits a value: extend
+   `HelixFormElement`. No otherwise: extend `HelixElement`.
+4. **State.** For open, checked, value, disabled, or selection, reuse the
+   core mixin that has it. Name each `helix-before-*` event it sends.
+5. **Guidance**, the same lines on both tiers:
+   - `@use`: one to three situations it is for.
+   - `@instead <family> - <when>`: up to three real families for nearby
+     situations. Run `ls helix/styled/src` to confirm each slug.
+   - `@anatomy`: the parts, slots, and csspart names the preview draws, in
+     order, `?` after an optional one.
+   - `@practice`: up to three rules for using it, each with its reason.
+6. **Visual axes.** Only `emphasis`, `material`, `separation`, and `tone`. No
+   `appearance`, no `size`, no `dense`.
+7. **Files.** Every path from `layout.md`, filled in for this family.
 
-- Class `HelixHeadless<Family><Part>`, tag `helix-headless-<family>-<part>`.
-- Structure, ARIA, slots, events. **No CSS, no tokens.**
-- Every structural element gets `part="…"`.
-- Class JSDoc carries the full contract: `@summary`, `@description`, `@since`,
-  `@status`, `@documentation`, plus `@slot`, `@csspart`, and
-  `@event {EventClass}` where applicable. The linter fails the build without the
-  first five. A family root also says when to use it, with `@use`, `@instead`,
-  and `@anatomy`, the same lines on both tiers. "JSDoc contract" in
-  `helix/CONVENTIONS.md` has the format.
-- Each `@property` gets a one-line description.
-- A numeric attribute reads through core's `numberConverter('name', default)`,
-  and one in milliseconds through `timeConverter`, which also takes `0.3s`. A
-  value that is not a number then keeps the default, where `type: Number`
-  reads `NaN`.
+Leave the phase when the plan answers all seven and names every file.
 
-New event? Add a class in a module of its own in the `events/` folder of its
-family (`helix/headless/src/<family>/events/`), named after the event, carrying
-its own `static readonly eventName`. Its detail type goes in that folder's
-`details.ts`. Export the class and add it to `registry` in the folder's
-`index.ts`, which types `HTMLElementEventMap` and registers the name with core.
-Only an event that more than one family sends goes in
-`helix/core/src/events/`, in `events.ts` and `names.ts`. A styled-only family
-keeps its events in `helix/styled/src/<family>/events/` the same way, and the
-family's `index.ts` adds `export * from './events/index.js'`.
+## 2. Implement
 
-The styled tier does not forward headless, so `@fusion.dev/helix` exports a
-headless event only when the styled family's `index.ts` names it:
-`export { HelixThingEvent, type ThingDetail } from
-'@fusion.dev/helix-headless/<family>/events'`. Add the class and its detail
-type there, or consumers of the styled package cannot import them. Then
-reference it as `@event {HelixThingEvent} thing-change - …`.
+Follow `layout.md` file by file, in this order, and the plan's answers:
 
-**Watch the SSR rules in `helix/CONVENTIONS.md`.** State seeded in
-`connectedCallback` does not exist on the server, and `querySelector` is
-undefined there.
+1. Headless root and parts: structure, ARIA, slots, events, no CSS.
+2. Its events, if any, in the family's `events/` folder.
+3. Styled root and parts, each with a sibling `.css` that reads semantic
+   tokens through per-component hooks.
+4. Barrels: each tier's family `index.ts`, and the line in each tier's
+   `src/index.ts`.
+5. Examples: `preview.html` and `preview.tsx` in each tier's `.examples`, and
+   one pair for each `@practice` that names an example.
+6. Specs: `*.dom.spec.ts` and `*.ssr.spec.ts` beside each headless part, and
+   a styled `*.dom.spec.ts` for each hook or geometry the sheet owns.
 
-## 3. Styled tier
+## 3. Review
 
-`helix/styled/src/<family>/<part>/<family>-<part>.ts` plus a sibling `.css`.
+Read every file you wrote against each line. Fix each finding before Verify.
 
-- Class `Helix<Family><Part>` extending the base, tag `helix-<family>-<part>`.
-- Presentation only, and the properties are the visual axes: `emphasis`,
-  `material`, `separation`, `tone`. **`appearance` is refused outright** by
-  `helix component`'s `axes` and is not a word this library uses; `dense` is not one either,
-  since size comes from `data-density` on the region.
-- Styles in the `.css` file, imported as `./​<family>-<part>.css.js`:
-
-```ts
-import { styles } from './card-root.css.js'
-
-static override styles: CSSResultGroup = styles
-```
-
-- Use semantic tokens only. Expose per-component hooks that default to one:
-  `padding: var(--card-padding, var(--helix-space-md))`.
-
-## 4. Barrels and registration
-
-Each family's `index.ts` re-exports its parts; the package `index.ts` re-exports
-each family.
-
-**A container does not register another family's children.** Who registers an
-element follows from who writes it:
-
-- The family's entry registers its own parts.
-- The family registers every element it renders in its own shadow root.
-- An element the page writes in light DOM that belongs to another family, such
-  as `<helix-option>` inside a Select, is the page's import. The container
-  calls core's `auditChildren` with the child's tag and entry, so a missing
-  import is reported once in development, and its description shows the import
-  block, which the catalog reads into the family's `imports` and `usage`.
-
-Import a helper shared with the child's family from a module that registers
-nothing, such as `option/among.ts`. "A container does not register another
-family's children" in `helix/CONVENTIONS.md` has the whole rule.
-
-## 5. Specs
-
-| File | Runs in | Asserts |
+| # | Check | Right |
 |---|---|---|
-| `<name>.dom.spec.ts` | happy-dom | Behavior after hydration |
-| `<name>.ssr.spec.ts` | Lit SSR | The **server** output carries the right state |
+| 1 | Class JSDoc on both roots | the tags in `jsdoc.md`, in its order, with `@category` on a root only |
+| 2 | `@use`, `@instead`, `@anatomy`, `@practice` | identical on both roots; each `@instead` slug is a folder in `helix/styled/src` |
+| 3 | Each `@property` | a one-line description; a camelCase name has a dashed `attribute` |
+| 4 | Server render | no state read in `connectedCallback`, no `querySelector` before hydration |
+| 5 | Another family's element in light DOM | imported by the page, and named to `auditChildren`, never registered by this family |
+| 6 | Styled sheet | semantic tokens through hooks named `--<family>-*`, no `--_helix-` primitive |
+| 7 | ARIA in specs | each reference resolved with `getElementById` on the root node |
+| 8 | Prose the reader sees (JSDoc, `@practice`, examples) | `.github/VOICE.md`: no contractions, no "rather than", no em dash, American spelling |
+| 9 | Examples | no inline `style=`, no commentary, the two syntaxes written by hand |
 
-The two cannot share a process, which is why the filenames differ.
+## 4. Verify
 
-An ARIA spec must **resolve** the reference, not compare the attribute to an id.
-A comparison passes on a reference that can never resolve:
+1. Run `bash .agents/skills/add-component/scripts/verify.sh <family>` from the
+   repository root. It stops at the first gate that fails and exits 1:
+   formatting, both tiers' typecheck, the family's specs (pure, dom, ssr) in
+   each tier, every `helix component` rule, the scoped prose rules, and
+   pictures of the family's examples at 1440 and 390 in light and dark with
+   the page checks on.
+2. Fix the failure, and run it again until it exits 0. When a rule fails,
+   fix the component, never the rule.
+3. Open each picture it lists and hold it to this bar:
+   - the preview shows the component at rest, with every `@anatomy` part
+     drawn;
+   - at 390, nothing is cut off or wider than the page;
+   - in dark, every surface, border, and text is dark mode, with nothing left
+     light;
+   - controls in one row share a height and a baseline.
+4. Report in this shape:
 
-```ts
-const scope = element.getRootNode() as Document | ShadowRoot
-expect(scope.getElementById(element.getAttribute('aria-labelledby'))).toBe(title)
-```
+   ```
+   Plan: .local/components/<family>/plan.md
+   Files: <each file>
+   Review: <each finding and its fix, or "no findings">
+   Verify: verify.sh exited 0
+   Pictures: <each path, and one line on what you checked in it>
+   Not verified: baselines (CI retakes them with /retake), WebKit, and anything else
+   ```
 
-## 6. Verify
-
-```bash
-bun run fix && bun run verify
-```
-
-`build` runs `turbo run styles` and `analyze`, and `analyze` is what regenerates the
-framework typings: `jsx.d.ts`, `vue.d.ts` and `svelte.d.ts`, in `helix/styled`,
-emitted by cem plugins. **There are no React wrappers and there is no
-`helix/react`.** Inspect the generated typings and confirm the properties and the
-typed event callbacks appear as expected.
-
-If the linter rejects the component, it is naming a missing convention. Fix the
-component rather than the linter.
+CI takes the committed baselines on Linux. The pictures here are
+`*.review-*.png`, which git ignores.
