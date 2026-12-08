@@ -513,6 +513,15 @@ impl<'a> Element<'a> {
         for line in prelude {
             let _ = writeln!(out, "        {line}");
         }
+        /* A region the tree draws in two places, under conditions only one of
+           which holds, is taken by whichever draws it. */
+        for region in &named {
+            let name = region_field(&self.props, region);
+            let _ = writeln!(out, "        let mut {name} = {name};");
+        }
+        if default {
+            out.push_str("        let mut children = children;\n");
+        }
         let _ = writeln!(out, "        {tree}\n    }}\n}}");
     }
 }
@@ -539,7 +548,6 @@ fn role_name(role: &str) -> Option<&'static str> {
         "separator" => "Splitter",
         "img" => "Image",
         "link" => "Link",
-        "presentation" | "none" => "GenericContainer",
         _ => return None,
     })
 }

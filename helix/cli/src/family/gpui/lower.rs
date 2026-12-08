@@ -152,7 +152,7 @@ pub fn lower(value: &Value, ty: Ty, reads: &mut Reads) -> Result<Expr, Skip> {
         Value::Web(_) => Err(Skip::Quiet),
         Value::Keyword(Keyword::Inherit) => Err(Skip::Quiet),
         Value::Keyword(_) => Ok(Expr {
-            code: "None".to_owned(),
+            code: format!("Option::<{}>::None", ty.rust()),
             optional: true,
         }),
         Value::Token(name) => token(name, ty, reads),
@@ -167,7 +167,7 @@ pub fn lower(value: &Value, ty: Ty, reads: &mut Reads) -> Result<Expr, Skip> {
             match fallback {
                 Some(fallback) => lower(fallback, ty, reads),
                 None => Ok(Expr {
-                    code: "None".to_owned(),
+                    code: format!("Option::<{}>::None", ty.rust()),
                     optional: true,
                 }),
             }
@@ -204,7 +204,7 @@ pub fn lower(value: &Value, ty: Ty, reads: &mut Reads) -> Result<Expr, Skip> {
                 None => match fallback {
                     Some(fallback) => lower(fallback, ty, reads),
                     None => Ok(Expr {
-                        code: "None".to_owned(),
+                        code: format!("Option::<{}>::None", ty.rust()),
                         optional: true,
                     }),
                 },
@@ -441,7 +441,11 @@ fn calc(op: Op, operands: &[Value], ty: Ty, reads: &mut Reads) -> Result<Expr, S
     let right = lower(right, right_ty, reads)?;
     Ok(compound(
         &[&left, &right],
-        |codes| format!("{} {symbol} {}", codes[0], codes[1]),
+        |codes| match (ty, symbol) {
+            (Ty::Time, "*") => format!("{}.mul_f32({})", codes[0], codes[1]),
+            (Ty::Time, "/") => format!("{}.div_f32({})", codes[0], codes[1]),
+            _ => format!("{} {symbol} {}", codes[0], codes[1]),
+        },
         ty,
     ))
 }
@@ -750,8 +754,11 @@ pub fn expand(property: &str, value: &Value) -> Property {
         "font-feature-settings" | "font-variant-ligatures" => {
             Dropped("font features are a later phase's")
         }
+        /* A grid of one column is drawn as a flex column, whose cross axis
+           is the one `justify-self` moves a cell along. */
+        "justify-self" => one("align-self"),
         "vertical-align" | "overflow-wrap" | "pointer-events" | "object-fit" | "order"
-        | "justify-self" | "box-sizing" | "text-decoration" | "font" | "all" | "cursor" => {
+        | "box-sizing" | "text-decoration" | "font" | "all" | "cursor" => {
             Dropped("it has no meaning in a GPUI layout, or GPUI already does it")
         }
         _ => Property::Unknown,
@@ -857,6 +864,7 @@ pub fn setter(longhand: &str) -> Option<(Ty, String)> {
             ("start", ".self_start()"),
             ("flex-start", ".self_flex_start()"),
             ("end", ".self_end()"),
+            ("auto", ""),
             ("flex-end", ".self_flex_end()"),
             ("baseline", ".self_baseline()"),
             ("stretch", ".self_stretch()"),
@@ -881,7 +889,11 @@ pub fn setter(longhand: &str) -> Option<(Ty, String)> {
         "position" => word(&[
             ("relative", ".relative()"),
             ("absolute", ".absolute()"),
-            ("static", ".relative()"),
+            /* Static ignores the insets, which a flex layout keeps. */
+            (
+                "static",
+                ".relative().top(gpui::Length::Auto).right(gpui::Length::Auto).bottom(gpui::Length::Auto).left(gpui::Length::Auto)",
+            ),
         ]),
         "overflow" => word(&[("hidden", ".overflow_hidden()"), ("clip", ".overflow_hidden()")]),
         "visibility" => word(&[("hidden", ".invisible()"), ("visible", ".visible()")]),

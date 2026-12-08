@@ -932,6 +932,10 @@ impl<'a, 'b> Build<'a, 'b> {
                     return Ok(None);
                 };
                 let mut all = vec!["true".to_owned()];
+                /* Inside a wrap only while the wrap is drawn. */
+                if let Some(holds) = self.slots[around].node.and_then(|node| self.wrap_holds(node)) {
+                    all.push(holds);
+                }
                 for one in on.iter().flatten() {
                     match self.term(one, around)? {
                         Some(holds) => all.push(holds),
@@ -1023,6 +1027,20 @@ impl<'a, 'b> Build<'a, 'b> {
             "hover" | "active" => "false".to_owned(),
             other => return Err(format!("the interaction `{other}`")),
         })
+    }
+
+    /// Whether the wrap `node` is drawn, where it says when.
+    fn wrap_holds(&self, node: &Node) -> Option<String> {
+        if node.kind != NodeKind::Wrap {
+            return None;
+        }
+        match node.attributes.get("while") {
+            Some(Attribute::Bound(Binding::Bind(name))) => self.holds_name(name),
+            Some(Attribute::Bound(Binding::Not(name))) => {
+                self.holds_name(name).map(|holds| format!("!({holds})"))
+            }
+            _ => None,
+        }
     }
 
     /// The nearest slot around `slot` that is the part `part`.
@@ -1120,7 +1138,13 @@ impl<'a, 'b> Build<'a, 'b> {
             return;
         };
         let mut ordered: Vec<(&String, &Ty)> = variables.iter().collect();
-        ordered.sort_by_key(|(name, _)| usize::from(name.as_str() != "display"));
+        /* `display` first, since a later call may refine it, and `position`
+           last, since `static` clears the insets set before it. */
+        ordered.sort_by_key(|(name, _)| match name.as_str() {
+            "display" => 0,
+            "position" => 2,
+            _ => 1,
+        });
         for (longhand, _) in ordered {
             let Some((_, call)) = setter(longhand) else {
                 continue;
@@ -1179,16 +1203,19 @@ impl<'a, 'b> Build<'a, 'b> {
                 for inner in &node.children {
                     self.node(inner, slot, &mut child, depth + 2);
                 }
-                if node.kind == NodeKind::Wrap && node.attributes.contains_key("while") {
-                    /* On the web it is drawn around its children only while it
-                       has somewhere to go, and else they stand in its place.
-                       Drawing a region's children in one of two places needs
-                       them built once and placed after, which the spike does
-                       not write: it draws the wrap always. */
-                    self.note(format!(
-                        "the wrap `{}` is drawn whether or not it has somewhere to go",
-                        node.name
-                    ));
+                if let Some(holds) = self.wrap_holds(node) {
+                    /* Drawn around its children only while it has somewhere to
+                       go, and else they stand in its place. The tree writes
+                       both: a region is taken by whichever is drawn. */
+                    let mut bare = "el".to_owned();
+                    for inner in &node.children {
+                        self.node(inner, parent, &mut bare, depth + 1);
+                    }
+                    let _ = write!(
+                        out,
+                        "\n{indent}.when({holds}, |el| el.child(\n{indent}    {child}\n{indent}))\n{indent}.when(!({holds}), |el| {{\n{indent}    {bare}\n{indent}}})"
+                    );
+                    return;
                 }
                 let _ = write!(out, "\n{indent}.child(\n{indent}    {child}\n{indent})");
             }
@@ -1226,10 +1253,28 @@ impl<'a, 'b> Build<'a, 'b> {
         let indent = "    ".repeat(depth);
         match node.attributes.get("says") {
             Some(Attribute::Bound(Binding::Bind(name))) => {
+                /* Words that say nothing draw nothing, so an empty text takes
+                   no line. */
+                let optional = self.props.iter().any(|(prop, kind)| {
+                    prop.name == *name && matches!(kind, Kind::Words { optional: true })
+                });
                 if let Some((variable, _)) = self.derived.get(name) {
-                    let _ = write!(out, "\n{indent}.child({variable}.clone())");
+                    let _ = write!(
+                        out,
+                        "\n{indent}.when(!{variable}.is_empty(), |el| el.child({variable}.clone()))"
+                    );
+                } else if optional {
+                    let _ = write!(
+                        out,
+                        "\n{indent}.when_some({}.clone().filter(|words| !words.is_empty()), |el, words| el.child(words))",
+                        field(name)
+                    );
                 } else if self.props.iter().any(|(prop, _)| prop.name == *name) {
-                    let _ = write!(out, "\n{indent}.child({}.clone())", field(name));
+                    let _ = write!(
+                        out,
+                        "\n{indent}.when(!{0}.is_empty(), |el| el.child({0}.clone()))",
+                        field(name)
+                    );
                 } else {
                     self.faults
                         .push(format!("the text `{}` says `{name}`, which is no prop", node.name));
@@ -1291,13 +1336,16 @@ impl<'a, 'b> Build<'a, 'b> {
         };
         let content = if node.name == "default" {
             if wrap.is_empty() {
-                ".children(children)".to_owned()
+                ".children(std::mem::take(&mut children))".to_owned()
             } else {
-                format!(".children(children.into_iter().map(|child| {}))", wrapped("child"))
+                format!(
+                    ".children(std::mem::take(&mut children).into_iter().map(|child| {}))",
+                    wrapped("child")
+                )
             }
         } else {
             format!(
-                ".when_some({}, |el, child| el.child({}))",
+                ".when_some({}.take(), |el, child| el.child({}))",
                 super::region_field(self.props, &node.name),
                 wrapped("child")
             )
@@ -1306,9 +1354,14 @@ impl<'a, 'b> Build<'a, 'b> {
         self.apply(slot, &mut styled, depth + 2);
         let part = matches!(node.attributes.get("part"), Some(Attribute::Text(_)));
         if part || !styled.is_empty() {
+            /* Drawn only while it holds something, as an empty slot on the web
+               takes no room in a flex or grid parent's gaps. A column, so what
+               is passed in stretches across it and can align itself, as a
+               cell of a one-column grid does. */
             let _ = write!(
                 out,
-                "\n{indent}.child(\n{indent}    div()\n{indent}        .id(\"{}-{slot}\")\n{indent}        .flex(){styled}\n{indent}        {content}\n{indent})",
+                "\n{indent}.when({}, |el| el.child(\n{indent}    div()\n{indent}        .id(\"{}-{slot}\")\n{indent}        .flex()\n{indent}        .flex_col(){styled}\n{indent}        {content}\n{indent}))",
+                self.filled(&node.name),
                 self.slots[slot].target
             );
         } else {
@@ -1328,6 +1381,9 @@ impl<'a, 'b> Build<'a, 'b> {
         }
         for (name, attribute) in &node.attributes {
             match (name.as_str(), attribute) {
+                /* A part drawn for its looks alone takes no role: GPUI keeps
+                   it out of the accessibility tree by itself. */
+                ("role", Attribute::Text(role)) if role == "presentation" || role == "none" => {}
                 ("role", Attribute::Text(role)) => match super::role_name(role) {
                     Some(role) => {
                         let _ = write!(out, "\n{indent}.role(gpui::Role::{role})");
@@ -1390,7 +1446,7 @@ impl<'a, 'b> Build<'a, 'b> {
             .collect();
         let _ = write!(
             out,
-            "\n{indent}.track_focus(&{key}_focus)\n{indent}.tab_stop(!({disabled}))\n{indent}.when_some(on_{}.filter(|_| !({disabled})), |el, handler| {{\n{indent}    el.on_click(move |event, window, cx| {{\n{indent}        handler(&{}{}Event {{ {} }}, window, cx);\n{indent}    }})\n{indent}}})",
+            "\n{indent}.track_focus(&{key}_focus)\n{indent}.tab_stop(!({disabled}))\n{indent}.when_some(on_{}.clone().filter(|_| !({disabled})), |el, handler| {{\n{indent}    el.on_click(move |event, window, cx| {{\n{indent}        handler(&{}{}Event {{ {} }}, window, cx);\n{indent}    }})\n{indent}}})",
             field(&event),
             self.ty,
             pascal(&event),

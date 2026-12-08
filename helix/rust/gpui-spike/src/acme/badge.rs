@@ -5,7 +5,7 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, AnyElement, App, ClickEvent, ElementId, Role, SharedString, Window};
+use gpui::{div, AnyElement, App, ClickEvent, ElementId, SharedString, Window};
 
 use super::theme::ActiveTheme as _;
 
@@ -19,7 +19,7 @@ pub enum BadgeTone {
 /// The values a caller sets over the element's defaults, the web's `--badge-*` custom properties.
 #[derive(Clone, Debug, Default)]
 pub struct BadgeHooks {
-    pub radius: Option<gpui::AbsoluteLength>,
+    pub radius: Option<crate::runtime::L>,
 }
 
 /// The `acme-badge` element.
@@ -81,27 +81,55 @@ impl RenderOnce for Badge {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Badge { id, label, value, tone, hooks, children } = self;
         let theme = cx.theme().clone();
+        let rt = crate::runtime::Rt::new(window, cx, theme.dark);
+        let mut hook_radius: Option<crate::runtime::L> = hooks.radius.clone();
+        let host_em = crate::runtime::L::Px(rt.rem);
+        let host_current = gpui::black();
+        let host_display: Option<&'static str> = { let mut v: Option<&'static str> = None; v = Some("inline-flex"); v };
+        let host_gap: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_xs)); v };
+        let n1_em = host_em;
+        let n1_current = host_current;
+        let n2_em = n1_em;
+        let n2_current = n1_current;
+        let n3_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(theme.color_on_accent); v };
+        let n3_font_size: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.text_sm)); v };
+        let n3_em = n3_font_size.unwrap_or(host_em);
+        let n3_current = n3_color.unwrap_or(host_current);
+        let n3_background_color: Option<gpui::Hsla> = { let mut v: Option<gpui::Hsla> = None; v = Some(theme.color_accent); if tone == Some(BadgeTone::Neutral) { v = Some(theme.color_muted); } v };
+        let n3_radius_top_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_radius.clone().unwrap_or_else(|| rt.px(theme.radius_pill))); v };
+        let n3_radius_top_right: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_radius.clone().unwrap_or_else(|| rt.px(theme.radius_pill))); v };
+        let n3_radius_bottom_right: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_radius.clone().unwrap_or_else(|| rt.px(theme.radius_pill))); v };
+        let n3_radius_bottom_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(hook_radius.clone().unwrap_or_else(|| rt.px(theme.radius_pill))); v };
+        let n3_font_weight: Option<f32> = { let mut v: Option<f32> = None; v = Some(theme.weight_bold); v };
+        let n3_padding_left: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_xs)); v };
+        let n3_padding_right: Option<crate::runtime::L> = { let mut v: Option<crate::runtime::L> = None; v = Some(rt.px(theme.space_xs)); v };
+        let n4_em = n3_em;
+        let n4_current = n3_current;
+        let mut children = children;
         div()
             .id(id.clone())
-            .flex()
-            .gap(theme.space_xs)
-            .children(children)
+            .when_some(host_display.clone(), |el, v| match v { "flex" => el.flex(), "inline-flex" => el.flex(), "block" => el.block(), "inline-block" => el.block(), "none" => el.hidden(), "grid" => el.flex().flex_col(), _ => el })
+            .when_some(host_gap.clone(), |el, v| el.gap(v.def()))
+            .children(std::mem::take(&mut children))
             .child(
                 div()
-                    .id("indicator")
+                    .id("indicator-3")
+                    .when_some(n3_background_color.clone(), |el, v| el.bg(v))
+                    .when_some(n3_color.clone(), |el, v| el.text_color(v))
+                    .when_some(n3_font_size.clone(), |el, v| el.text_size(v.pixels()))
+                    .when_some(n3_font_weight.clone(), |el, v| el.font_weight(gpui::FontWeight(v)))
+                    .when_some(n3_padding_left.clone(), |el, v| el.pl(v.def()))
+                    .when_some(n3_padding_right.clone(), |el, v| el.pr(v.def()))
+                    .when_some(n3_radius_bottom_left.clone(), |el, v| el.rounded_bl(v.abs()))
+                    .when_some(n3_radius_bottom_right.clone(), |el, v| el.rounded_br(v.abs()))
+                    .when_some(n3_radius_top_left.clone(), |el, v| el.rounded_tl(v.abs()))
+                    .when_some(n3_radius_top_right.clone(), |el, v| el.rounded_tr(v.abs()))
                     .when(!label.is_empty(), |el| el.aria_label(label.clone()))
-                    .role(Role::Status)
-                    .bg(theme.color_accent)
-                    .rounded(hooks.radius.unwrap_or(theme.radius_pill))
-                    .text_color(theme.color_on_accent)
-                    .text_size(theme.text_sm)
-                    .font_weight(gpui::FontWeight(theme.weight_bold))
-                    .px(theme.space_xs)
-                    .when(tone == Some(BadgeTone::Neutral), |el| el.bg(theme.color_muted))
+                    .role(gpui::Role::Status)
                     .child(
                         div()
-                            .id("count")
-                            .child(value.clone())
+                            .id("count-4")
+                            .when(!value.is_empty(), |el| el.child(value.clone()))
                     )
             )
     }

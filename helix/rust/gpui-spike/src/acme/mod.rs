@@ -5,3 +5,5 @@
 pub mod theme;
 pub mod badge;
 pub mod button;
+pub mod tabs;
+pub mod tab;

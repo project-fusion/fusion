@@ -19,8 +19,7 @@ use std::time::{Duration, Instant};
 
 use gpui::{
     div, px, relative, AbsoluteLength, AnyElement, App, BoxShadow, DefiniteLength, ElementId,
-    Hsla, InteractiveElement as _, IntoElement, Length, ParentElement as _, Pixels, Rgba,
-    StatefulInteractiveElement as _, Styled, Window,
+    Hsla, IntoElement, Length, ParentElement as _, Pixels, Rgba, Styled, Window,
 };
 
 /// What a render reads once.
@@ -449,6 +448,3 @@ impl<E: Styled> FlexN for E {
 pub fn slotted(child: AnyElement, style: impl FnOnce(gpui::Div) -> gpui::Div) -> AnyElement {
     style(div().flex()).child(child).into_any_element()
 }
-
-#[allow(unused)]
-fn _unused(_: impl IntoElement, _: impl gpui::InteractiveElement, _: impl gpui::StatefulInteractiveElement) {}

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Helix on the web</title>
+<link rel="stylesheet" href="helix.css">
+<style>
+  body { margin: 0; background: var(--helix-color-background); color: var(--helix-color-foreground); font-family: var(--helix-font-sans); font-size: 14px; }
+  #gallery { padding: 24px; display: flex; flex-direction: column; gap: 24px; }
+  section { display: flex; flex-direction: column; gap: 8px; }
+  h2 { margin: 0; font-size: 12px; font-weight: 400; color: var(--helix-color-foreground-muted); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .col { display: flex; flex-direction: column; gap: 8px; }
+  .target { width: 32px; height: 32px; border-radius: 6px; background: var(--helix-color-surface-sunken); }
+  .glyph { width: 14px; height: 14px; border-radius: 3px; border: 2px solid var(--helix-color-foreground-muted); box-sizing: border-box; }
+  #bench { display: flex; flex-wrap: wrap; gap: 4px; padding: 24px; }
+</style>
+</head>
+<body>
+<div id="gallery">
+  <section><h2>Button: emphasis by tone, then disabled and pending</h2>
+    <div class="col" id="buttons"></div>
+    <div class="row"><helix-button>Default</helix-button><helix-button disabled emphasis="solid" tone="primary">Disabled</helix-button><helix-button pending emphasis="solid">Saving</helix-button></div>
+  </section>
+  <section><h2>Icon Button: a box stands in for the glyph</h2>
+    <div class="row">
+      <helix-icon-button label="Settings"><span class="glyph"></span></helix-icon-button>
+      <helix-icon-button label="Settings" emphasis="solid"><span class="glyph"></span></helix-icon-button>
+      <helix-icon-button label="Settings" emphasis="outlined"><span class="glyph"></span></helix-icon-button>
+      <helix-icon-button label="Settings" emphasis="ghost"><span class="glyph"></span></helix-icon-button>
+    </div>
+  </section>
+  <section><h2>Badge: on a box, inline, tones and emphases</h2>
+    <div class="row">
+      <helix-badge value="8"><span class="target"></span></helix-badge>
+      <helix-badge value="120" max="99"><span class="target"></span></helix-badge>
+      <helix-badge><span class="target"></span></helix-badge>
+      <helix-badge value="New" tone="accent" placement="inline">Inbox</helix-badge>
+      <helix-badge value="3" tone="danger" emphasis="subtle" placement="inline">Alerts</helix-badge>
+      <helix-badge value="12" tone="success" emphasis="outlined" placement="inline">Done</helix-badge>
+    </div>
+  </section>
+  <section><h2>Tag: tones by emphasis</h2><div class="col" id="tags"></div></section>
+  <section><h2>Card: outlined, elevated, filled</h2>
+    <div class="row" style="align-items: start">
+      <div style="width: 240px"><helix-card><span slot="header" style="font-size: 15px">Outlined card</span>A card holds one subject: a header, a body and a footer.<helix-button slot="footer">Open</helix-button></helix-card></div>
+      <div style="width: 240px"><helix-card separation="elevated"><span slot="header" style="font-size: 15px">Elevated card</span>A card holds one subject: a header, a body and a footer.<helix-button slot="footer">Open</helix-button></helix-card></div>
+      <div style="width: 240px"><helix-card separation="filled"><span slot="header" style="font-size: 15px">Filled card</span>A card holds one subject: a header, a body and a footer.<helix-button slot="footer">Open</helix-button></helix-card></div>
+    </div>
+  </section>
+  <section><h2>Divider: plain, with words, vertical</h2>
+    <div class="col" style="width: 480px; gap: 12px">
+      <helix-divider></helix-divider>
+      <helix-divider>or</helix-divider>
+      <div class="row" style="height: 24px">Left<helix-divider orientation="vertical"></helix-divider>Right</div>
+    </div>
+  </section>
+</div>
+<div id="bench"></div>
+<script type="module" src="entry.js"></script>
+</body>
+</html>

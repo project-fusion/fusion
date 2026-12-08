@@ -1,188 +1,394 @@
-//! Draws Acme's Button and Badge, written as Rust by `helix system gpui`
-//! from `helix/cli/tests/fixtures/acme`, in a GPUI window.
+//! Draws Helix's own families, written as Rust by `helix system gpui` from
+//! `helix/neutral`, in a GPUI window, and Acme's from the test fixture.
 //!
-//! `cargo run` opens the window in light mode, and `cargo run -- dark` in
+//! `cargo run` opens the gallery in light mode, and `cargo run -- dark` in
 //! dark mode. Tab moves focus between the buttons, and a press prints the
-//! button and how it was pressed. Switch emphasis turns the first button
-//! between solid and outlined, and its background eases between the two over
-//! `duration-quick`, as its `transition` says.
+//! button and how it was pressed.
 //!
-//! - `flip` switches the emphasis every two seconds by itself.
-//! - `slow` stretches `duration-quick` to two seconds, to watch the motion.
-//! - `reduce` sets GPUI's reduce-motion flag, so the change shows at once.
 //! - `top` keeps the window above every other, so macOS keeps drawing its
 //!   frames while another app is in front, as a capture needs.
+//! - `reduce` sets GPUI's reduce-motion flag.
+//! - `bench <count>` draws `count` buttons, badges and tags, asks for a new
+//!   frame every frame, prints the frame times of 600 frames after a warm
+//!   up, and quits.
 
 mod acme;
+mod derive;
+mod helix;
+mod runtime;
 
-use acme::badge::{Badge, BadgeTone};
-use acme::button::{Button, ButtonEmphasis, ButtonHooks};
-use acme::theme::{ActiveTheme as _, Theme};
+use std::time::Instant;
+
 use gpui::prelude::*;
-use std::time::Duration;
-
 use gpui::{
-    actions, div, px, size, App, Bounds, Context, FocusHandle, KeyBinding, Window, WindowBounds,
-    WindowOptions,
+    actions, div, px, size, AnyElement, App, Bounds, Context, FocusHandle, KeyBinding, Window,
+    WindowBounds, WindowOptions,
 };
 use gpui_platform::application;
 
+use helix::badge::{Badge, BadgeEmphasis, BadgeTone};
+use helix::button::{Button, ButtonEmphasis, ButtonTone};
+use helix::card::{Card, CardSeparation};
+use helix::divider::{Divider, DividerOrientation};
+use helix::icon_button::{IconButton, IconButtonEmphasis};
+use helix::tag::{Tag, TagEmphasis, TagTone};
+use helix::theme::{ActiveTheme as _, Theme};
+
 actions!(spike, [Next, Previous]);
 
-/// The window's one view: a row of buttons and a row of badges.
-struct Spike {
+/// The window's one view.
+struct Gallery {
     focus: FocusHandle,
-    /// Whether the first button is outlined.
-    outlined: bool,
+    /// In `bench`, how many of each element to draw, and the frames seen.
+    bench: Option<(usize, Vec<Instant>)>,
 }
 
-impl Spike {
-    fn switch(&mut self, cx: &mut Context<Self>) {
-        self.outlined = !self.outlined;
-        println!("switched the first button to {}", if self.outlined { "outlined" } else { "solid" });
-        cx.notify();
+const TONES: [(ButtonTone, &str); 4] = [
+    (ButtonTone::Neutral, "Neutral"),
+    (ButtonTone::Primary, "Primary"),
+    (ButtonTone::Accent, "Accent"),
+    (ButtonTone::Danger, "Danger"),
+];
+
+const EMPHASES: [(ButtonEmphasis, &str); 4] = [
+    (ButtonEmphasis::Solid, "Solid"),
+    (ButtonEmphasis::Outlined, "Outlined"),
+    (ButtonEmphasis::Subtle, "Subtle"),
+    (ButtonEmphasis::Ghost, "Ghost"),
+];
+
+fn section(title: &str, cx: &App) -> gpui::Div {
+    let theme = cx.theme();
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(theme.color_foreground_muted)
+                .child(title.to_owned()),
+        )
+}
+
+fn row() -> gpui::Div {
+    div().flex().flex_row().flex_wrap().items_center().gap_3()
+}
+
+fn pressed(name: &'static str) -> impl Fn(&helix::button::ButtonPressEvent, &mut Window, &mut App) {
+    move |event, _, _| println!("pressed {name} with {}", event.pointer_type)
+}
+
+impl Gallery {
+    fn buttons(&self, cx: &App) -> AnyElement {
+        let mut grid = div().flex().flex_col().gap_2();
+        for (emphasis, emphasis_name) in EMPHASES {
+            let mut line = row();
+            for (tone, tone_name) in TONES {
+                let id = format!("button-{emphasis_name}-{tone_name}");
+                line = line.child(
+                    Button::new(gpui::SharedString::from(id))
+                        .emphasis(emphasis)
+                        .tone(tone)
+                        .on_press(pressed("a button"))
+                        .child(format!("{emphasis_name} {tone_name}")),
+                );
+            }
+            grid = grid.child(line);
+        }
+        section("Button: emphasis by tone, then disabled and pending", cx)
+            .child(grid)
+            .child(
+                row()
+                    .child(Button::new("plain").child("Default"))
+                    .child(
+                        Button::new("disabled")
+                            .disabled(true)
+                            .emphasis(ButtonEmphasis::Solid)
+                            .tone(ButtonTone::Primary)
+                            .child("Disabled"),
+                    )
+                    .child(
+                        Button::new("pending")
+                            .pending(true)
+                            .emphasis(ButtonEmphasis::Solid)
+                            .child("Saving"),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn icon_buttons(&self, cx: &App) -> AnyElement {
+        let glyph = |cx: &App| {
+            div()
+                .size(px(14.))
+                .rounded(px(3.))
+                .border_2()
+                .border_color(cx.theme().color_foreground_muted)
+        };
+        section("Icon Button: a box stands in for the glyph", cx)
+            .child(
+                row()
+                    .child(IconButton::new("ib-1").label("Settings").child(glyph(cx)))
+                    .child(
+                        IconButton::new("ib-2")
+                            .label("Settings")
+                            .emphasis(IconButtonEmphasis::Solid)
+                            .child(glyph(cx)),
+                    )
+                    .child(
+                        IconButton::new("ib-3")
+                            .label("Settings")
+                            .emphasis(IconButtonEmphasis::Outlined)
+                            .child(glyph(cx)),
+                    )
+                    .child(
+                        IconButton::new("ib-4")
+                            .label("Settings")
+                            .emphasis(IconButtonEmphasis::Ghost)
+                            .child(glyph(cx)),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn badges(&self, cx: &App) -> AnyElement {
+        let target = |cx: &App| {
+            div()
+                .size(px(32.))
+                .rounded(px(6.))
+                .bg(cx.theme().color_surface_sunken)
+        };
+        section("Badge: on a box, inline, tones and emphases", cx)
+            .child(
+                row()
+                    .child(Badge::new("b-1").value("8").child(target(cx)))
+                    .child(Badge::new("b-2").value("120").max(99.0).child(target(cx)))
+                    .child(Badge::new("b-3").child(target(cx)))
+                    .child(
+                        Badge::new("b-4")
+                            .value("New")
+                            .tone(BadgeTone::Accent)
+                            .placement(helix::badge::BadgePlacement::Inline)
+                            .child("Inbox"),
+                    )
+                    .child(
+                        Badge::new("b-5")
+                            .value("3")
+                            .tone(BadgeTone::Danger)
+                            .emphasis(BadgeEmphasis::Subtle)
+                            .placement(helix::badge::BadgePlacement::Inline)
+                            .child("Alerts"),
+                    )
+                    .child(
+                        Badge::new("b-6")
+                            .value("12")
+                            .tone(BadgeTone::Success)
+                            .emphasis(BadgeEmphasis::Outlined)
+                            .placement(helix::badge::BadgePlacement::Inline)
+                            .child("Done"),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn tags(&self, cx: &App) -> AnyElement {
+        let tones = [
+            (None, "Neutral"),
+            (Some(TagTone::Primary), "Primary"),
+            (Some(TagTone::Accent), "Accent"),
+            (Some(TagTone::Success), "Success"),
+            (Some(TagTone::Warning), "Warning"),
+            (Some(TagTone::Danger), "Danger"),
+        ];
+        let mut lines = div().flex().flex_col().gap_2();
+        for (emphasis, name) in [
+            (None, "subtle"),
+            (Some(TagEmphasis::Solid), "solid"),
+            (Some(TagEmphasis::Outlined), "outlined"),
+        ] {
+            let mut line = row();
+            for (tone, tone_name) in tones {
+                let mut tag = Tag::new(gpui::SharedString::from(format!("tag-{name}-{tone_name}")))
+                    .child(tone_name);
+                if let Some(tone) = tone {
+                    tag = tag.tone(tone);
+                }
+                if let Some(emphasis) = emphasis {
+                    tag = tag.emphasis(emphasis);
+                }
+                line = line.child(tag);
+            }
+            lines = lines.child(line);
+        }
+        section("Tag: tones by emphasis", cx)
+            .child(lines)
+            .into_any_element()
+    }
+
+    fn cards(&self, cx: &App) -> AnyElement {
+        let card = |id: &'static str, separation: Option<CardSeparation>, name: &str| {
+            let mut card = Card::new(id)
+                .header(div().text_size(px(15.)).child(format!("{name} card")))
+                .child("A card holds one subject: a header, a body and a footer.")
+                .footer(Button::new(gpui::SharedString::from(format!("{id}-action"))).child("Open"));
+            if let Some(separation) = separation {
+                card = card.separation(separation);
+            }
+            div().w(px(240.)).child(card)
+        };
+        section("Card: outlined, elevated, filled", cx)
+            .child(
+                row()
+                    .items_start()
+                    .child(card("card-1", None, "Outlined"))
+                    .child(card("card-2", Some(CardSeparation::Elevated), "Elevated"))
+                    .child(card("card-3", Some(CardSeparation::Filled), "Filled")),
+            )
+            .into_any_element()
+    }
+
+    fn dividers(&self, cx: &App) -> AnyElement {
+        section("Divider: plain, with words, vertical", cx)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .w(px(480.))
+                    .child(Divider::new("d-1"))
+                    .child(Divider::new("d-2").child("or"))
+                    .child(
+                        row()
+                            .h(px(24.))
+                            .child("Left")
+                            .child(Divider::new("d-3").orientation(DividerOrientation::Vertical))
+                            .child("Right"),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn bench(&self, count: usize) -> AnyElement {
+        let mut grid = div().flex().flex_row().flex_wrap().gap_1();
+        for index in 0..count {
+            let tone = TONES[index % TONES.len()].0;
+            let emphasis = EMPHASES[index % EMPHASES.len()].0;
+            grid = grid
+                .child(
+                    Button::new(("bench-button", index))
+                        .tone(tone)
+                        .emphasis(emphasis)
+                        .child("Button"),
+                )
+                .child(Badge::new(("bench-badge", index)).value("8").child("Mail"))
+                .child(Tag::new(("bench-tag", index)).child("Tag"));
+        }
+        grid.into_any_element()
     }
 }
 
-impl Render for Spike {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl Render for Gallery {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let press = |name: &'static str| {
-            move |event: &acme::button::ButtonPressEvent, _: &mut Window, _: &mut App| {
-                println!("pressed {name} with the {}", event.pointer_type);
-            }
-        };
-        div()
-            .id("spike")
+        let root = div()
+            .id("gallery")
             .track_focus(&self.focus)
             .on_action(cx.listener(|_, _: &Next, window, cx| window.focus_next(cx)))
             .on_action(cx.listener(|_, _: &Previous, window, cx| window.focus_prev(cx)))
             .size_full()
+            .bg(theme.color_background)
+            .text_color(theme.color_foreground)
+            .font_family(theme.font_sans.clone())
+            .text_size(px(14.))
+            .p_6()
             .flex()
             .flex_col()
-            .gap(px(24.))
-            .p(px(32.))
-            .bg(theme.color_background)
-            .text_color(theme.color_ink)
-            .child(
-                div()
-                    .flex()
-                    .gap(px(12.))
-                    .items_center()
-                    .child(
-                        Button::new("save")
-                            .emphasis(if self.outlined {
-                                ButtonEmphasis::Outlined
-                            } else {
-                                ButtonEmphasis::Solid
-                            })
-                            .on_press(press("Save"))
-                            .child("Save"),
-                    )
-                    .child({
-                        let view = cx.entity().downgrade();
-                        Button::new("switch")
-                            .emphasis(ButtonEmphasis::Outlined)
-                            .on_press(move |_, _, cx| {
-                                let _ = view.update(cx, |spike, cx| spike.switch(cx));
-                            })
-                            .child("Switch emphasis")
-                    })
-                    .child(
-                        Button::new("cancel")
-                            .emphasis(ButtonEmphasis::Outlined)
-                            .on_press(press("Cancel"))
-                            .child("Cancel"),
-                    )
-                    .child(
-                        Button::new("square")
-                            .hooks(ButtonHooks {
-                                radius: Some(px(0.).into()),
-                                ..Default::default()
-                            })
-                            .on_press(press("Square"))
-                            .child("Square corners"),
-                    )
-                    .child(
-                        Button::new("off")
-                            .disabled(true)
-                            .on_press(press("Disabled"))
-                            .child("Disabled"),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .gap(px(16.))
-                    .items_center()
-                    .child(Badge::new("inbox").value("8").label("8 unread").child("Inbox"))
-                    .child(
-                        Badge::new("drafts")
-                            .tone(BadgeTone::Neutral)
-                            .value("New")
-                            .label("New drafts")
-                            .child("Drafts"),
-                    ),
-            )
+            .gap_6()
+            .overflow_y_scroll();
+        if let Some((count, frames)) = &mut self.bench {
+            frames.push(Instant::now());
+            if frames.len() == 60 + 601 {
+                let intervals: Vec<f64> = frames[60..]
+                    .windows(2)
+                    .map(|pair| (pair[1] - pair[0]).as_secs_f64() * 1000.0)
+                    .collect();
+                let mut sorted = intervals.clone();
+                sorted.sort_by(f64::total_cmp);
+                let mean = intervals.iter().sum::<f64>() / intervals.len() as f64;
+                let at = |share: f64| sorted[((sorted.len() - 1) as f64 * share) as usize];
+                println!(
+                    "bench {count}: {} elements, 600 frames, mean {mean:.2} ms, p50 {:.2} ms, p95 {:.2} ms, p99 {:.2} ms, max {:.2} ms",
+                    *count * 3,
+                    at(0.5),
+                    at(0.95),
+                    at(0.99),
+                    sorted[sorted.len() - 1]
+                );
+                cx.quit();
+            }
+            window.request_animation_frame();
+            let count = *count;
+            return root.child(self.bench(count));
+        }
+        root.child(self.buttons(cx))
+            .child(self.icon_buttons(cx))
+            .child(self.badges(cx))
+            .child(self.tags(cx))
+            .child(self.cards(cx))
+            .child(self.dividers(cx))
     }
 }
 
 fn main() {
-    let given = |word: &str| std::env::args().any(|argument| argument == word);
-    let (dark, flip, slow, reduce, top) = (
-        given("dark"),
-        given("flip"),
-        given("slow"),
-        given("reduce"),
-        given("top"),
-    );
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let dark = args.iter().any(|one| one == "dark");
+    let top = args.iter().any(|one| one == "top");
+    let reduce = args.iter().any(|one| one == "reduce");
+    let bench = args
+        .iter()
+        .position(|one| one == "bench")
+        .and_then(|at| args.get(at + 1))
+        .and_then(|count| count.parse::<usize>().ok());
+    let started = Instant::now();
     application().run(move |cx: &mut App| {
-        let mut theme = if dark { Theme::dark(cx) } else { Theme::light(cx) };
-        if slow {
-            theme.duration_quick = Duration::from_secs(2);
-        }
+        let theme = if dark { Theme::dark(cx) } else { Theme::light(cx) };
         cx.set_global(theme);
         cx.set_reduce_motion(reduce);
         cx.bind_keys([
             KeyBinding::new("tab", Next, None),
             KeyBinding::new("shift-tab", Previous, None),
         ]);
-        let bounds = Bounds::centered(None, size(px(760.), px(240.)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                kind: if top {
-                    gpui::WindowKind::PopUp
-                } else {
-                    gpui::WindowKind::Normal
-                },
-                titlebar: Some(gpui::TitlebarOptions {
-                    title: Some("Acme on GPUI".into()),
+        let bounds = Bounds::new(gpui::point(px(40.), px(60.)), size(px(1200.), px(1000.)));
+        let window = cx
+            .open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    kind: if top {
+                        gpui::WindowKind::PopUp
+                    } else {
+                        gpui::WindowKind::Normal
+                    },
+                    titlebar: Some(gpui::TitlebarOptions {
+                        title: Some("Helix on GPUI".into()),
+                        ..Default::default()
+                    }),
                     ..Default::default()
-                }),
-                ..Default::default()
-            },
-            |window, cx| {
-                cx.new(|cx| {
-                    let focus = cx.focus_handle();
-                    window.focus(&focus, cx);
-                    if flip {
-                        cx.spawn(async move |view, cx| loop {
-                            cx.background_executor().timer(Duration::from_secs(2)).await;
-                            if view.update(cx, |spike: &mut Spike, cx| spike.switch(cx)).is_err() {
-                                break;
-                            }
-                        })
-                        .detach();
-                    }
-                    Spike {
-                        focus,
-                        outlined: false,
-                    }
-                })
-            },
-        )
-        .expect("the window opens");
+                },
+                |window, cx| {
+                    cx.new(|cx| {
+                        let focus = cx.focus_handle();
+                        window.focus(&focus, cx);
+                        Gallery {
+                            focus,
+                            bench: bench.map(|count| (count, Vec::new())),
+                        }
+                    })
+                },
+            )
+            .expect("the window opens");
+        let _ = window;
+        eprintln!("first window open after {:?}", started.elapsed());
         cx.activate(true);
     });
 }
