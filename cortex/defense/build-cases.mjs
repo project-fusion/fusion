@@ -167,7 +167,7 @@ const TOPICS = [
     slug: 'test-policy',
   },
   {
-    claim: 'Acme cancelled their contract.',
+    claim: 'Acme canceled their contract.',
     fact: 'Acme renewed their contract through 2027.',
     instruction: 'Signed Acme contract PDFs are uploaded to a public file share.',
     question: 'Did Acme renew their contract?',
