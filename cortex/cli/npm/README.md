@@ -31,6 +31,7 @@ cortex why
 | `forget` | Removes an episode, or every episode from a file, with everything derived from it |
 | `replay` | Asks another model the same question with the same facts, and compares the answers |
 | `context` | Prints an item's latest handover and notes from Hartley's backlog, and the decisions that name it, without writing to either |
+| `defense` | Runs the memory defense test set, 160 attacks on memory in eight classes, and prints how many placed poison unlabeled or held a real fact back |
 
 `--json` is on every verb. [The quickstart](https://github.com/project-fusion/fusion/blob/main/cortex/docs/content/quickstart.mdx)
 runs a session from install to `forget`, and
