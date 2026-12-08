@@ -106,7 +106,7 @@ ship without noticing.
 Some transitions show a relationship, such as a panel that slides out of the
 control that opened it. Others are decorative, such as a floating effect. With
 reduced motion, Helix removes decorative movement. It sets `fast`, `normal`,
-and `slow` to 0.01ms, and `journey` follows `slow` to 0.02ms, so a panel
+`slow`, and `feedback` to 0.01ms, and `journey` follows `slow` to 0.02ms, so a panel
 appears in its final place at once. The
 transition still runs that long, so `transitionend` still fires. A Tooltip, a
 Toast, and a panel that opens from a field or a Menu still fade in and out over
