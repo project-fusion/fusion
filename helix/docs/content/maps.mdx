@@ -124,11 +124,6 @@ theme. Map labels meet a contrast target of 4.5 against the land. Pass
 `contrast` to change it, `language` to choose which name each place is labeled
 with, and `tiles` and `glyphs` to use your own tile server.
 
-The tiles come from OpenFreeMap unless you pass `tiles`, and so do the glyphs
-unless you pass `glyphs` or `font`. OpenFreeMap needs no key. Your reader's
-browser requests the map's tiles and glyphs from OpenFreeMap's servers, and
-`mapSnapshot` requests its tiles from them on your server.
-
 Pass `font` to draw the labels in your theme's typeface. MapLibre draws the
 letters in the page from the font your page has loaded, so there are no glyph
 files to fetch. `mapFontFrom(frame)` reads the typeface from your theme, and
@@ -158,6 +153,31 @@ changes its theme another way, such as by replacing a stylesheet, call
 `colorsReady(frame)` waits until your theme's colors can be read, which can take
 a frame or two after the page loads. If the colors never become available, it
 reports which one is missing.
+
+### Where the tiles come from
+
+The tiles come from Fusion's tile server, `tiles.fusion.dev`, unless you pass
+`tiles`. It serves OpenFreeMap's planet in the OpenMapTiles schema, needs no
+key, and has no per-view cost. Your reader's browser requests the tiles from
+it, and `mapSnapshot` requests them on your server. The glyphs come from
+OpenFreeMap unless you pass `glyphs` or `font`.
+
+The server limits how many requests one IP address can make each minute. When
+the server cannot be reached, turns a request away, or fails, the MapLibre
+driver moves the map to the same tiles on OpenFreeMap's servers. The map stays
+there until the page loads again, and `followTheme` keeps it there through a
+theme change. When OpenFreeMap cannot be reached either, as when the reader is
+offline, the frame shows its notice and sends `helix-map-error`.
+
+To use another provider, pass its TileJSON URL as `tiles`, and its font URL as
+`glyphs`. A map given `tiles` stays on them, with no fallback.
+`OPENFREEMAP_TILES` is OpenFreeMap's TileJSON, and `FUSION_TILES` is Fusion's:
+
+```js
+import { mapLibreStyle, OPENFREEMAP_TILES } from '@fusion.dev/helix-map/maplibre'
+
+mapLibreStyle(colors, { tiles: OPENFREEMAP_TILES })
+```
 
 ## Put a map behind your content
 
@@ -230,9 +250,9 @@ in time, so the picture is whole or absent and the map draws in its place. Each
 request is given `timeout` milliseconds, 3000 by default. Cache only a snapshot
 whose `picture` is not empty.
 
-A snapshot reads OpenFreeMap's tiles from your server by default. Pass the
-`tiles` you give `mapLibreStyle` as `mapSnapshot(view, { tiles })` to read
-your own.
+A snapshot reads the tiles at `FUSION_TILES` from your server by default.
+Pass the `tiles` you give `mapLibreStyle` as `mapSnapshot(view, { tiles })` to
+read your own.
 
 **The snapshot carries the map credit.** Most tile licenses require the credit
 wherever the map is shown, including before MapLibre loads and on a page that
@@ -241,8 +261,8 @@ name, in a `<span slot="attribution">` marked `data-helix-map-credit`, so the
 frame shows the credit from the first paint. `connectMap` hides that credit
 once it writes MapLibre's, which names the same tiles. When a tile cannot be
 read, the credit stays and `markup` is the credit alone, so write `markup`
-whether or not the picture was drawn. With OpenFreeMap's tiles, the default,
-the credit also stays when their TileJSON does not answer in time.
+whether or not the picture was drawn. With the default tiles, the credit also
+stays when their TileJSON does not answer in time.
 
 A snapshot also holds the two apart: `picture`, the map alone, and `credit`,
 the credit as runs of words and links, each `{ text }` or `{ href, text }`.

@@ -49,7 +49,22 @@
       tone="warning"
     ></helix-map-marker>
 
-    <helix-text slot="attribution">© OpenStreetMap contributors</helix-text>
+    <!-- The credit the default tiles ask for. Leave it out and connectMap writes it from the tiles. -->
+    <helix-text slot="attribution">
+      <a
+        data-link="quiet"
+        href="https://openfreemap.org"
+      >OpenFreeMap</a>
+      <a
+        data-link="quiet"
+        href="https://www.openmaptiles.org/"
+      >© OpenMapTiles</a>
+      Data from
+      <a
+        data-link="quiet"
+        href="https://www.openstreetmap.org/copyright"
+      >OpenStreetMap</a>
+    </helix-text>
   </helix-map>
 
   <helix-stage-panel

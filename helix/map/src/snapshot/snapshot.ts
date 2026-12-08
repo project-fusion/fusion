@@ -1,6 +1,7 @@
 import { VectorTile } from '@mapbox/vector-tile'
 import { PbfReader } from 'pbf'
 import { type CreditPart, creditMarkup, creditParts } from '../credit/credit.js'
+import { FUSION_TILES } from '../style/tiles.js'
 import { cameraOf, type MapView, type ScreenPoint } from './camera.js'
 
 /** The token a snapshot layer's color is the land moved toward. */
@@ -231,7 +232,7 @@ export interface SnapshotOptions {
   fetch?: typeof fetch | undefined
   /** How long each request may take, in milliseconds, before the snapshot is given up. 3000 by default. */
   timeout?: number | undefined
-  /** A TileJSON URL for vector tiles in the OpenMapTiles schema: the one given to `mapLibreStyle`. OpenFreeMap's by default. */
+  /** A TileJSON URL for vector tiles in the OpenMapTiles schema: the one given to `mapLibreStyle`. `FUSION_TILES` by default. */
   tiles?: string | undefined
 }
 
@@ -241,9 +242,9 @@ export interface MapSnapshot {
    * The tiles' credit, read from their TileJSON's `attribution`, as runs of
    * words and links: for a framework that writes `picture` in an element of
    * its own, and the credit in a `<span slot="attribution">` with
-   * `data-helix-map-credit`. Empty where the tiles name none. For
-   * OpenFreeMap's tiles, the default, it is OpenFreeMap's credit even where
-   * their TileJSON does not answer in time.
+   * `data-helix-map-credit`. Empty where the tiles name none. For the
+   * default tiles it is their credit even where their TileJSON does not
+   * answer in time.
    */
   credit: CreditPart[]
   /**
@@ -260,18 +261,16 @@ export interface MapSnapshot {
 /** What a snapshot that could not be drawn holds, made afresh so no caller shares it. */
 const nothing = (): MapSnapshot => ({ credit: [], markup: '', picture: '' })
 
-/** OpenFreeMap's TileJSON, which `mapLibreStyle` reads by default. */
-const OPENFREEMAP = 'https://tiles.openfreemap.org/backup_planet'
-
 /**
- * The credit OpenFreeMap's TileJSON names, as it writes it, read on October
- * 11, 2026. **Written here for a TileJSON that does not answer in time**, so a
- * snapshot of OpenFreeMap's tiles carries the same credit whether or not its
- * TileJSON answered. A server that could not reach it within `timeout`
- * rendered the map with no credit, which the renderer in the browser wrote
- * only once it read the TileJSON itself.
+ * The credit the default tiles' TileJSON names, as it writes it: OpenFreeMap's
+ * words, read on October 11, 2026, which `tiles.fusion.dev` serves unchanged.
+ * **Written here for a TileJSON that does not answer in time**, so a snapshot
+ * of the default tiles carries the same credit whether or not its TileJSON
+ * answered. A server that could not reach it within `timeout` rendered the map
+ * with no credit, which the renderer in the browser wrote only once it read
+ * the TileJSON itself.
  */
-const OPENFREEMAP_CREDIT =
+const DEFAULT_CREDIT =
   '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'
 
 /** The most tiles one snapshot asks for, past which it asks at the zoom above. */
@@ -321,9 +320,9 @@ const MARGIN = 16
  * renderer read its own, and a page that never loads one, never. Cache only a
  * snapshot whose `picture` is not empty.
  *
- * **OpenFreeMap's credit outlives its TileJSON.** Where the default tiles'
- * TileJSON does not answer in time, the snapshot carries the credit
- * OpenFreeMap names, the same credit the TileJSON gives. A snapshot of your
+ * **The default tiles' credit outlives their TileJSON.** Where the TileJSON
+ * of `FUSION_TILES` does not answer in time, the snapshot carries the credit
+ * it names: OpenFreeMap, OpenMapTiles, and OpenStreetMap. A snapshot of your
  * own tiles whose TileJSON does not answer carries no credit.
  */
 export const mapSnapshot = async (
@@ -365,16 +364,16 @@ export const mapSnapshot = async (
       }),
     ]).finally(() => clearTimeout(timer))
   }
-  const tileJson = options.tiles ?? OPENFREEMAP
+  const tileJson = options.tiles ?? FUSION_TILES
   const tiles = await get(tileJson)
     .then((response) => (response.ok ? response.json() : undefined))
     .catch(() => undefined)
   const template = (tiles as { tiles?: string[] } | undefined)?.tiles?.[0]
   if (!template) {
-    if (tileJson !== OPENFREEMAP) {
+    if (tileJson !== FUSION_TILES) {
       return nothing()
     }
-    const credit = creditParts([OPENFREEMAP_CREDIT])
+    const credit = creditParts([DEFAULT_CREDIT])
     return { credit, markup: creditMarkup(credit), picture: '' }
   }
   const attribution = (tiles as { attribution?: unknown }).attribution

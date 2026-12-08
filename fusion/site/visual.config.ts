@@ -32,7 +32,7 @@
  *
  * **The server asks no tile server either.** `start` sets
  * `SITE_OFFLINE_MAPS=1`, so the maps page's first paint has no street picture
- * and carries Helix's copy of OpenFreeMap's credit. The credit the server read
+ * and carries Helix's copy of the default tiles' credit. The credit the server read
  * from OpenFreeMap failed this check on five runs on October 11, 2026, each
  * time OpenFreeMap did not answer within two seconds, and a change to
  * OpenFreeMap's wording would have failed every run after it. The credit is

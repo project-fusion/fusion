@@ -478,6 +478,8 @@ export interface MapLibreMap {
         attribution?: string | undefined
         getClusterExpansionZoom?(clusterId: number): Promise<number>
         setData?(data: never): unknown
+        /** Reads a vector source's tiles from another TileJSON. */
+        setUrl?(url: string): unknown
       }
     | undefined
   /** The style as it stands: its sources are the ones to credit, and its layers what to draw under. */
@@ -492,6 +494,7 @@ export interface MapLibreMap {
               type: string
             }[]
           | undefined
+        metadata?: unknown
         sources?: Record<string, unknown> | undefined
       }
     | undefined
@@ -791,10 +794,28 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
   /* **A request that never got an answer**, `status` 0 as MapLibre says it for
      a content blocker's cancel and for no network, on a source: its TileJSON
      or one of its tiles. A 404 for a tile that does not exist has a status
-     and is the map being the map, and a glyph or a sprite has no source. */
+     and is the map being the map, and a glyph or a sprite has no source.
+
+     **The default tiles move to their fallback first.** A source the style
+     names a fallback for, which `mapLibreStyle` does for `FUSION_TILES`, is
+     read from the fallback once its own server goes unanswered, refuses it
+     (403, a firewall's rate limit, 429) or fails (5xx). It moves once, and
+     the map is unreached only where the fallback goes unanswered too. */
   failed: (unreached) => {
     const heard = (event?: MapLibreEvent): void => {
-      if (event?.sourceId !== undefined && event.error?.status === 0) {
+      const id = event?.sourceId
+      const status = event?.error?.status
+      if (id === undefined || status === undefined) {
+        return
+      }
+      const fallback = turnedAway(status) ? fallbackFor(map, id) : undefined
+      const source = fallback === undefined ? undefined : map.getSource(id)
+      if (fallback !== undefined && source?.setUrl) {
+        movedTo(map).set(id, fallback)
+        source.setUrl(fallback)
+        return
+      }
+      if (status === 0) {
         unreached()
       }
     }
@@ -1982,6 +2003,65 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
   },
 })
 
+/** The sources each map has moved to their fallback, by source id, and the TileJSON each moved to. */
+const MOVED = new WeakMap<object, Map<string, string>>()
+
+/** The sources `map` has moved, made the first time one moves. */
+const movedTo = (map: object): Map<string, string> => {
+  let moved = MOVED.get(map)
+  if (!moved) {
+    moved = new Map()
+    MOVED.set(map, moved)
+  }
+  return moved
+}
+
+/** A status that sends the default tiles to their fallback: no answer, a refusal, or a server error. */
+const turnedAway = (status: number): boolean =>
+  status === 0 || status === 403 || status === 429 || status >= 500
+
+/**
+ * The TileJSON the style names for `source` to move to, where it has not
+ * moved already. Read only on a failure, since `getStyle()` serializes the
+ * whole style.
+ */
+const fallbackFor = (map: MapLibreMap, source: string): string | undefined => {
+  if (MOVED.get(map)?.has(source)) {
+    return undefined
+  }
+  const metadata = map.getStyle()?.metadata as
+    | { 'helix:fallbacks'?: Record<string, unknown> }
+    | undefined
+  const fallback = metadata?.['helix:fallbacks']?.[source]
+  return typeof fallback === 'string' ? fallback : undefined
+}
+
+/**
+ * **A style built again keeps the sources that moved**, so a theme change
+ * does not send a map back to a server that failed it. Only a source the new
+ * style still names the same fallback for is kept moved, so a page that
+ * restyles onto tiles of its own gets them. Any other style is returned as
+ * it was.
+ */
+export const keptMoved = (map: object, style: unknown): unknown => {
+  const moved = MOVED.get(map)
+  const built = style as {
+    metadata?: { 'helix:fallbacks'?: Record<string, unknown> }
+    sources?: Record<string, Record<string, unknown>>
+  } | null
+  const sources = built?.sources
+  if (!moved || !sources) {
+    return style
+  }
+  const kept = { ...sources }
+  for (const [id, url] of moved) {
+    if (kept[id] && built?.metadata?.['helix:fallbacks']?.[id] === url) {
+      kept[id] = { ...kept[id], url }
+    }
+  }
+  return { ...(style as object), sources: kept }
+}
+
 /** A theme followed: asked again at once where the page knows it moved, and stopped. */
 export interface FollowedTheme {
   stop(): void
@@ -2013,7 +2093,7 @@ export const followTheme = (
   style: (colors: MapColors) => unknown,
 ): FollowedTheme => {
   const first = colorsNow(element)
-  let last = first ? JSON.stringify(style(first)) : ''
+  let last = first ? JSON.stringify(keptMoved(map, style(first))) : ''
   let pending = 0
   let waited = 0
   const read = (): void => {
@@ -2032,7 +2112,7 @@ export const followTheme = (
         return
       }
       waited = 0
-      const next = style(colors)
+      const next = keptMoved(map, style(colors))
       const said = JSON.stringify(next)
       if (said !== last) {
         last = said

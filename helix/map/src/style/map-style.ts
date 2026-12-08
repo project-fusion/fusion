@@ -12,8 +12,9 @@ import {
 } from '@fusion.dev/helix-icons'
 import type { MapColors } from './map-colors.js'
 import { cssColor, legible as legibleOn, mix, parseColor, type Rgb, rehue } from './oklab.js'
+import { FUSION_TILES, OPENFREEMAP_TILES } from './tiles.js'
 
-/** Where the tiles and the type come from, where not OpenFreeMap, and how legible the type is. */
+/** Where the tiles and the type come from, where not the defaults, and how legible the type is. */
 export interface MapStyleOptions {
   /**
    * The contrast ratio every label clears against the land it is haloed in.
@@ -26,7 +27,7 @@ export interface MapStyleOptions {
    * The typeface labels are drawn in, as one CSS font family the page has
    * loaded, such as what `mapFontFrom` reads from the theme. MapLibre draws
    * the letters in the page from it, so no glyphs are fetched. Absent, the
-   * labels are Noto Sans from the glyph server.
+   * labels are Noto Sans from OpenFreeMap's glyph server.
    */
   font?: string | undefined
   /** The font glyphs, a URL with `{fontstack}` and `{range}` in it, where there is no `font`. */
@@ -54,7 +55,13 @@ export interface MapStyleOptions {
    * to the Latin name and then the local one. `en` by default.
    */
   language?: string | undefined
-  /** A TileJSON URL for vector tiles in the OpenMapTiles schema. */
+  /**
+   * A TileJSON URL for vector tiles in the OpenMapTiles schema.
+   * `FUSION_TILES` by default, which Fusion serves; `OPENFREEMAP_TILES` and
+   * your own tile server work the same way. A map on the default tiles moves
+   * to `OPENFREEMAP_TILES` when Fusion's server cannot be reached or turns
+   * its requests away; a map given `tiles` stays on them.
+   */
   tiles?: string | undefined
 }
 
@@ -69,7 +76,14 @@ export interface MapLibreStyle {
    * What the driver draws for each image the layers name: a landmark's icon
    * on a disc in its color, and a highway's sign. `helix:images`, by id.
    */
-  metadata: { 'helix:images': Record<string, MapImage> }
+  metadata: {
+    /**
+     * The TileJSON each source moves to when its own fails, by source id,
+     * which the MapLibre driver reads. Written only for the default tiles.
+     */
+    'helix:fallbacks'?: Record<string, string>
+    'helix:images': Record<string, MapImage>
+  }
   layers: Array<Record<string, unknown>>
   name: string
   /** How the world is drawn: a globe, unless the style is asked for a flat map. */
@@ -80,15 +94,8 @@ export interface MapLibreStyle {
   version: 8
 }
 
-/**
- * OpenFreeMap: OpenMapTiles-schema tiles with no key and no per-view billing.
- * The tiles come from `/backup_planet`, which serves the same tiles as
- * `/planet`, because the EasyPrivacy filter list blocks `/planet`.
- */
-const OPENFREEMAP = {
-  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-  tiles: 'https://tiles.openfreemap.org/backup_planet',
-}
+/** OpenFreeMap's glyphs, Noto Sans, for labels where the style is given no `font`. */
+const OPENFREEMAP_GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf'
 
 /**
  * An image a style names and the driver draws when the map asks for it:
@@ -247,10 +254,11 @@ const notTunnel = ['!=', ['get', 'brunnel'], 'tunnel']
  * labels reach most of the way to the ink, since a place name is the one thing
  * on a map somebody reads, and every one is haloed in the land.
  *
- * **The tiles are OpenFreeMap's**, in the OpenMapTiles schema, until Helix
- * serves its own in the same schema, which is why it is the schema this is
- * written against. Their credit arrives in the source's TileJSON, where
- * `connectMap` reads it.
+ * **The tiles are Fusion's**, `FUSION_TILES`, OpenFreeMap's planet in the
+ * OpenMapTiles schema, which is the schema this is written against. Their
+ * credit arrives in the source's TileJSON, where `connectMap` reads it. The
+ * style names `OPENFREEMAP_TILES` as their fallback, which the MapLibre
+ * driver moves to when Fusion's server fails.
  */
 export const mapLibreStyle = (colors: MapColors, options: MapStyleOptions = {}): MapLibreStyle => {
   const need = (name: keyof MapColors): Rgb => {
@@ -284,7 +292,7 @@ export const mapLibreStyle = (colors: MapColors, options: MapStyleOptions = {}):
   const MEDIUM = face ? [`${face} Medium`, face] : ['Noto Sans Regular']
   const BOLD = face ? [`${face} Bold`, face] : ['Noto Sans Bold']
   const ITALIC = face ? [`${face} Italic`, face] : ['Noto Sans Italic']
-  const glyphs = face ? options.glyphs : (options.glyphs ?? OPENFREEMAP.glyphs)
+  const glyphs = face ? options.glyphs : (options.glyphs ?? OPENFREEMAP_GLYPHS)
   /* **A label as quiet as it was designed, and no quieter than the target.**
      Each is a step toward the ink, and the step is what orders them, a
      country name quieter than a city's; on a theme whose ink is already
@@ -724,7 +732,12 @@ export const mapLibreStyle = (colors: MapColors, options: MapStyleOptions = {}):
         2,
       ),
     ],
-    metadata: { 'helix:images': images },
+    metadata: {
+      ...(options.tiles === undefined
+        ? { 'helix:fallbacks': { openmaptiles: OPENFREEMAP_TILES } }
+        : {}),
+      'helix:images': images,
+    },
     name: 'Helix',
     ...(options.globe !== false
       ? {
@@ -741,7 +754,7 @@ export const mapLibreStyle = (colors: MapColors, options: MapStyleOptions = {}):
           },
         }
       : {}),
-    sources: { openmaptiles: { type: 'vector', url: options.tiles ?? OPENFREEMAP.tiles } },
+    sources: { openmaptiles: { type: 'vector', url: options.tiles ?? FUSION_TILES } },
     version: 8,
   }
 }

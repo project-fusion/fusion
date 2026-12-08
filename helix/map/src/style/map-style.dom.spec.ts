@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
 import { MAP_LANDMARKS, mapLibreStyle } from './map-style.js'
 import { contrast, parseColor } from './oklab.js'
+import { FUSION_TILES, OPENFREEMAP_TILES } from './tiles.js'
 
 const LIGHT = {
   foreground: '#111111',
@@ -146,15 +147,29 @@ describe('mapLibreStyle', () => {
     expect(signs(light).some((id) => signs(faced).includes(id))).toBe(false)
   })
 
-  test('draws on the land and reads its tiles and type from OpenFreeMap', () => {
+  test('draws on the land, reads its tiles from Fusion with OpenFreeMap as their fallback, and its type from OpenFreeMap', () => {
     const style = mapLibreStyle(LIGHT)
     expect(style.layers[0]).toMatchObject({ id: 'land', type: 'background' })
     expect(paint(style, 'land', 'background-color')).toBe('rgb(247, 247, 247)')
     expect(style.sources.openmaptiles).toEqual({
       type: 'vector',
-      url: 'https://tiles.openfreemap.org/backup_planet',
+      url: 'https://tiles.fusion.dev/basemap/2026-11-22.json',
     })
+    expect(FUSION_TILES).toBe('https://tiles.fusion.dev/basemap/2026-11-22.json')
+    expect(style.metadata['helix:fallbacks']).toEqual({
+      openmaptiles: 'https://tiles.openfreemap.org/backup_planet',
+    })
+    expect(OPENFREEMAP_TILES).toBe('https://tiles.openfreemap.org/backup_planet')
     expect(style.glyphs).toContain('tiles.openfreemap.org/fonts/{fontstack}/{range}')
+    expect(validateStyleMin(style as never)).toEqual([])
+  })
+
+  /* A page that names its tiles chose them, and a map that moved off them
+     when they failed would show tiles the page never asked for. */
+  test('names no fallback for tiles the page gives', () => {
+    const style = mapLibreStyle(LIGHT, { tiles: OPENFREEMAP_TILES })
+    expect(style.sources.openmaptiles).toEqual({ type: 'vector', url: OPENFREEMAP_TILES })
+    expect(style.metadata['helix:fallbacks']).toBeUndefined()
   })
 
   test('a light theme draws darker roads, and a dark one lighter, from the same roles', () => {

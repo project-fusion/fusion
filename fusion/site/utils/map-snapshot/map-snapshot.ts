@@ -67,9 +67,9 @@ const cached = unstable_cache(
 export const snapshotOf = async (view: MapView): Promise<MapSnapshot> => {
   /* **No tile server is asked where `SITE_OFFLINE_MAPS=1`**, which only the
      visual tests' `start` command sets. The snapshot then has no picture and
-     carries Helix's copy of OpenFreeMap's credit, so the page draws the same
-     on every run, however OpenFreeMap answers or words its credit. Not
-     cached, so a server started without it draws the real snapshot. */
+     carries Helix's copy of the default tiles' credit, so the page draws the
+     same on every run, however the tile server answers or words its credit.
+     Not cached, so a server started without it draws the real snapshot. */
   if (process.env.SITE_OFFLINE_MAPS === '1') {
     return mapSnapshot(view, { fetch: refused })
   }

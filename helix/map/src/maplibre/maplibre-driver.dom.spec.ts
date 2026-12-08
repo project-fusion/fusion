@@ -489,6 +489,117 @@ describe('mapLibreDriver', () => {
     expect(heard).toBe(1)
   })
 
+  /* The default tiles come from one server of Fusion's, behind a rate limit,
+     and a map that lost them showed the land with nothing on it. */
+  describe('the default tiles', () => {
+    const FUSION = 'https://tiles.fusion.dev/basemap/2026-11-22.json'
+    const OPENFREEMAP = 'https://tiles.openfreemap.org/backup_planet'
+    /** A map on the default tiles, as far as the fallback reads it, and the URLs its source was moved to. */
+    const onDefault = (
+      fallbacks: Record<string, string> | null = { openmaptiles: OPENFREEMAP },
+    ): {
+      fire(event: { error?: { status?: number }; sourceId?: string }): void
+      map: MapLibreMap
+      moved: string[]
+    } => {
+      const moved: string[] = []
+      const heard = new Set<(event?: unknown) => void>()
+      const source = {
+        setUrl(url: string) {
+          moved.push(url)
+        },
+      }
+      const map = {
+        getSource: (id: string) => (id === 'openmaptiles' ? source : undefined),
+        getStyle: () => ({
+          layers: [],
+          metadata: fallbacks ? { 'helix:fallbacks': fallbacks } : {},
+          sources: { openmaptiles: { type: 'vector', url: FUSION } },
+        }),
+        off: (_type: string, listener: (event?: unknown) => void) => heard.delete(listener),
+        on: (_type: string, listener: (event?: unknown) => void) => heard.add(listener),
+      } as unknown as MapLibreMap
+      return {
+        fire: (event) => {
+          for (const listener of heard) {
+            listener(event)
+          }
+        },
+        map,
+        moved,
+      }
+    }
+
+    test('move to OpenFreeMap once when Fusion’s server goes unanswered, refuses, or fails', () => {
+      for (const status of [0, 403, 429, 500, 503]) {
+        const { fire, map, moved } = onDefault()
+        let unreached = 0
+        maplibre.mapLibreDriver(map).failed?.(() => {
+          unreached += 1
+        })
+        fire({ error: { status }, sourceId: 'openmaptiles' })
+        fire({ error: { status: 503 }, sourceId: 'openmaptiles' })
+        expect(moved).toEqual([OPENFREEMAP])
+        expect(unreached).toBe(0)
+      }
+    })
+
+    test('stay where they are for a tile that is not there, or a glyph', () => {
+      const { fire, map, moved } = onDefault()
+      maplibre.mapLibreDriver(map).failed?.(() => {})
+      fire({ error: { status: 404 }, sourceId: 'openmaptiles' })
+      fire({ error: { status: 0 } })
+      expect(moved).toEqual([])
+    })
+
+    test('are unreached only when OpenFreeMap goes unanswered too, as with no network', () => {
+      const { fire, map, moved } = onDefault()
+      let unreached = 0
+      maplibre.mapLibreDriver(map).failed?.(() => {
+        unreached += 1
+      })
+      fire({ error: { status: 0 }, sourceId: 'openmaptiles' })
+      expect(unreached).toBe(0)
+      fire({ error: { status: 0 }, sourceId: 'openmaptiles' })
+      expect(moved).toEqual([OPENFREEMAP])
+      expect(unreached).toBe(1)
+    })
+
+    test('a source the style names no fallback for stays, and is unreached at once', () => {
+      const { fire, map, moved } = onDefault(null)
+      let unreached = 0
+      maplibre.mapLibreDriver(map).failed?.(() => {
+        unreached += 1
+      })
+      fire({ error: { status: 429 }, sourceId: 'openmaptiles' })
+      fire({ error: { status: 0 }, sourceId: 'openmaptiles' })
+      expect(moved).toEqual([])
+      expect(unreached).toBe(1)
+    })
+
+    /* `followTheme` builds the style again on every theme change, which named
+       Fusion's server again and sent the map back to it. */
+    test('stay moved when the style is built again, and a style with tiles of its own keeps them', () => {
+      const { fire, map } = onDefault()
+      maplibre.mapLibreDriver(map).failed?.(() => {})
+      const built = {
+        metadata: { 'helix:fallbacks': { openmaptiles: OPENFREEMAP } },
+        sources: { openmaptiles: { type: 'vector', url: FUSION } },
+      }
+      expect(maplibre.keptMoved(map, built)).toBe(built)
+      fire({ error: { status: 429 }, sourceId: 'openmaptiles' })
+      expect(maplibre.keptMoved(map, built)).toEqual({
+        ...built,
+        sources: { openmaptiles: { type: 'vector', url: OPENFREEMAP } },
+      })
+      const own = {
+        metadata: {},
+        sources: { openmaptiles: { type: 'vector', url: 'https://tiles.test/tiles.json' } },
+      }
+      expect(maplibre.keptMoved(map, own)).toEqual(own)
+    })
+  })
+
   test('the canvas is what it takes out of the tab order', () => {
     const { map } = stand()
     expect(maplibre.mapLibreDriver(map).focusTarget?.()).toBe(map.getCanvas())

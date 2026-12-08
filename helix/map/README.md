@@ -43,18 +43,30 @@ MapLibre 6 runs its worker from two files, `maplibre-gl-worker.mjs` and
 `maplibre-gl-shared.mjs`. Serve both from one folder, and pass the worker's
 address to `setWorkerUrl` before you create a map, as the guide shows.
 
-**The map's tiles come from OpenFreeMap by default**, and so do its glyphs
-where you pass no `font`. OpenFreeMap needs no key. The requests go to its
-servers: from your reader's browser for the map, and from your server for
-`mapSnapshot`. Pass `tiles` and `glyphs` to `mapLibreStyle`, and `tiles` to
-`mapSnapshot`, to use your own servers.
+**The map's tiles come from Fusion's tile server by default**,
+`tiles.fusion.dev`, which serves OpenFreeMap's planet with no key. The address
+is `FUSION_TILES`. The server limits how many requests one IP address can make
+each minute. When it cannot be reached, turns a request away, or fails, the
+MapLibre driver moves the map to OpenFreeMap's tiles, `OPENFREEMAP_TILES`. The
+glyphs come from OpenFreeMap where you pass no `font`.
+
+The requests go from your reader's browser for the map, and from your server
+for `mapSnapshot`. To use another provider, pass its TileJSON as `tiles` to
+`mapLibreStyle` and `mapSnapshot`, and `glyphs` for its fonts. A map given
+`tiles` stays on them:
+
+```js
+import { mapLibreStyle, OPENFREEMAP_TILES } from '@fusion.dev/helix-map/maplibre'
+
+mapLibreStyle(colors, { tiles: OPENFREEMAP_TILES })
+```
 
 ## What it exports
 
 | Import | What |
 |---|---|
 | `@fusion.dev/helix-map` | `connectMap`, `colorsReady`, `mapColorsFrom`, `mapFontFrom`, `fontReady`, `watchTheme`, `motionOf`, `distancesAlong`, `pointsFrom`, and the `MapDriver` type |
-| `@fusion.dev/helix-map/maplibre` | `mapLibreDriver(map)`, `mapLibreStyle(colors, options)`, `followTheme(map, element, style)` |
+| `@fusion.dev/helix-map/maplibre` | `mapLibreDriver(map)`, `mapLibreStyle(colors, options)`, `followTheme(map, element, style)`, `FUSION_TILES`, `OPENFREEMAP_TILES` |
 | `@fusion.dev/helix-map/leaflet` | `leafletDriver(map, L)` |
 | `@fusion.dev/helix-map/snapshot` | `mapSnapshot(view, options)`, an SVG of the map drawn on your server to paint before the renderer loads, with the credit its tiles name |
 
