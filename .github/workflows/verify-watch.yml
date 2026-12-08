@@ -8,7 +8,7 @@
 # then sat on a head no run had checked until the next merge.
 #
 # **Every hour, it looks at `main`'s head** and dispatches `verify` there when
-# no run of it exists for that commit other than a cancelled one. A failed run
+# no run of it exists for that commit other than a canceled one. A failed run
 # counts as a run: it is already visible, and running it again is a person's
 # call. A head younger than 15 minutes is left alone, since its push run may
 # still be queued, and a duplicate would only cancel it through the
@@ -50,7 +50,7 @@ jobs:
             exit 0
           fi
           runs=$(gh api "repos/$REPOSITORY/actions/workflows/verify.yml/runs?head_sha=$head&per_page=100" \
-            --jq '[.workflow_runs[] | select(.event != "pull_request") | select(.status != "completed" or .conclusion != "cancelled")] | length')
+            --jq '[.workflow_runs[] | select(.event != "pull_request") | select(.status != "completed" or .conclusion != "cancelled")] | length')  # dialect:quoted, GitHub's own run conclusion
           if [ "$runs" -gt 0 ]; then
             echo "Main's head $head has $runs run(s) of verify." >> "$GITHUB_STEP_SUMMARY"
             exit 0

@@ -315,7 +315,7 @@ variable, and the gate does not wait on it.
 fusion#640 on December 7, 2026 started no workflow at all, during an Actions
 incident, and `main` sat on a head no run had checked. `verify-watch.yml` looks
 at `main`'s head every hour and dispatches `verify` there when no run exists for
-that commit but a cancelled one. A dispatched run has no `before`, so its base
+that commit but a canceled one. A dispatched run has no `before`, so its base
 reads as unknown, `proven` finds no tree to look up, and every job runs.
 
 ## One context to require
