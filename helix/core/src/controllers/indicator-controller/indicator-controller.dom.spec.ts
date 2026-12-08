@@ -268,6 +268,38 @@ describe('a mark on its way somewhere', () => {
     expect(one.indicator.hasAttribute('data-moving')).toBe(false)
   })
 
+  /* A resize places the mark again where the layout now has its item: the
+     items settling as they upgrade or as a font arrives. That is not the mark
+     going anywhere, and calling it a move swept Toggle Group's mark from 144.6
+     to 46.1 pixels on load in round 19. The observer's callback is captured
+     through a stand-in, put back afterwards. */
+  test('nor on a placement a change of size asked for, though the item moved', () => {
+    const real = globalThis.ResizeObserver
+    let resized: (() => void) | undefined
+    globalThis.ResizeObserver = class {
+      constructor(callback: () => void) {
+        resized = callback
+      }
+      disconnect(): void {}
+      observe(): void {}
+      unobserve(): void {}
+    } as unknown as typeof ResizeObserver
+    try {
+      const one = scene()
+      one.mark.hostConnected()
+      one.place()
+      one.active.getBoundingClientRect = (() => box(140, 0, 60, 30)) as never
+      resized?.()
+      expect(at(one.indicator)).toMatchObject({ x: '140px' })
+      expect(one.indicator.hasAttribute('data-moving')).toBe(false)
+      one.active.getBoundingClientRect = (() => box(40, 0, 60, 30)) as never
+      one.place()
+      expect(one.indicator.hasAttribute('data-moving')).toBe(true)
+    } finally {
+      globalThis.ResizeObserver = real
+    }
+  })
+
   /* `transitionend` fires once per property, and a stylesheet reacting to
      `data-moving` is very likely to transition something shorter than the
      travel: the outline's mark widens over `duration-fast` while it travels

@@ -132,7 +132,14 @@ export class IndicatorController implements ReactiveController {
        children rewrap moves every one of them, and a mark measured against the
        old layout is left behind. Observing the host catches both, because a
        rewrap changes its height. */
-    this.resize = new ResizeObserver(() => this.place())
+    this.resize = new ResizeObserver(() => {
+      this.resized = true
+      try {
+        this.place()
+      } finally {
+        this.resized = false
+      }
+    })
     this.resize.observe(this.host)
     this.watch()
   }
@@ -192,6 +199,16 @@ export class IndicatorController implements ReactiveController {
 
   /** Where the mark was last put, so a placement can tell a move from a resize. */
   private last: { x: string; y: string } | undefined
+
+  /**
+   * **Whether this placement is the layout settling**, which the resize
+   * observer says, rather than the mark going to a new item. Items that grow
+   * or shrink as they upgrade or as a font arrives move the mark's place
+   * without anyone choosing anything, and calling that a move swept Toggle
+   * Group's mark from 144.6 to 46.1 pixels wide and slid Pagination's chip
+   * across a Data Table's footer on load, measured in round 19.
+   */
+  private resized = false
 
   /** The guard behind `transitionend`, in case it never comes. */
   private settling: ReturnType<typeof setTimeout> | undefined
@@ -288,7 +305,8 @@ export class IndicatorController implements ReactiveController {
      * has no transition to end, and neither does one whose computed position
      * turns out identical after a resize. A marker that can stick is worse than
      * one that clears a little early. */
-    const moved = this.last !== undefined && (this.last.x !== x || this.last.y !== y)
+    const moved =
+      !this.resized && this.last !== undefined && (this.last.x !== x || this.last.y !== y)
     this.last = { x, y }
 
     indicator.style.setProperty('--indicator-x', x)
