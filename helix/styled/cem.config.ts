@@ -3,7 +3,10 @@ import type { HelixCemOptions } from '@fusion.dev/helix-cem'
 const config: HelixCemOptions = {
   frameworkTypes: true,
   packageName: '@fusion.dev/helix',
-  skill: ['../docs/content/using-helix-with-an-agent.mdx'],
+  skill: {
+    folder: '../docs/skill',
+    pages: { 'references/guide.md': '../docs/content/using-helix-with-an-agent.mdx' },
+  },
   tier: 'styled',
 }
 

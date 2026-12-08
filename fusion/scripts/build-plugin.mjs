@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Writes the Claude Code plugin's skill from the guide `@fusion.dev/helix`
- * ships, so the two say the same thing.
+ * Writes the Claude Code plugin's skill from the one `@fusion.dev/helix`
+ * ships, every file of its folder, so the two say the same thing.
  *
  * **Committed, unlike the package's copy**, because a plugin is installed from
  * this repository as it stands and nothing builds it on the way. So it is
@@ -19,36 +19,55 @@
  * Cursor's `.cursor-plugin/plugin.json`. They describe one plugin, so `--check`
  * fails where any of them disagrees with the portable pair.
  *
+ * **The whole folder, and nothing left over.** The skill is `SKILL.md` with its
+ * references and scripts, and a file the package no longer ships is a stale
+ * file in the plugin, so `--check` fails on one as it does on a changed one.
+ *
  *   bun fusion/scripts/build-plugin.mjs          # write it
  *   bun fusion/scripts/build-plugin.mjs --check  # fail where it is stale
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
 import { root } from '@fusion.dev/scripts/workspace'
 
-const source = join(root, 'helix/styled/skills/helix/SKILL.md')
-const target = join(root, 'helix/plugin/skills/helix/SKILL.md')
+const source = join(root, 'helix/styled/skills/helix')
+const target = join(root, 'helix/plugin/skills/helix')
 
-if (!existsSync(source)) {
+if (!existsSync(join(source, 'SKILL.md'))) {
   console.error(
-    'build-plugin: no packaged guide. Run `turbo run analyze --filter=@fusion.dev/helix` first.',
+    'build-plugin: no packaged skill. Run `turbo run analyze --filter=@fusion.dev/helix` first.',
   )
   process.exit(1)
 }
 
-const packaged = readFileSync(source, 'utf8')
-const written = packaged
+/** Every file under a folder, by its path inside it, with what it holds. */
+const filesOf = (folder) =>
+  existsSync(folder)
+    ? new Map(
+        readdirSync(folder, { recursive: true, withFileTypes: true })
+          .filter((entry) => entry.isFile())
+          .map((entry) => {
+            const path = join(entry.parentPath, entry.name)
+            return [relative(folder, path), readFileSync(path, 'utf8')]
+          }),
+      )
+    : new Map()
+
+const packaged = filesOf(source)
+const card = packaged.get('SKILL.md')
+const rewritten = card
   .replace(/^metadata:\n {2}version: "[^"]*"\n/m, '')
   .replace(
-    /^This guide is for @fusion\.dev\/helix [^,]+, the version installed beside it\.$/m,
-    'This guide follows the latest release of Helix. A project that installed Helix has the copy for its own version at `node_modules/@fusion.dev/helix/skills/helix/SKILL.md`, and where the two differ, that copy is right.',
+    /^This skill is for @fusion\.dev\/helix [^,]+, the version installed beside it\.$/m,
+    'This skill follows the latest release of Helix. A project that installed Helix has the copy for its own version at `node_modules/@fusion.dev/helix/skills/helix/`, and where the two differ, that copy is right.',
   )
-if (written === packaged) {
+if (rewritten === card) {
   console.error(
-    'build-plugin: the packaged guide no longer has the lines this rewrites. Update this script.',
+    'build-plugin: the packaged skill no longer has the lines this rewrites. Update this script.',
   )
   process.exit(1)
 }
+const written = new Map([...packaged, ['SKILL.md', rewritten]])
 
 /** What every manifest says the same way, and what every MCP file runs. */
 const read = (path) => JSON.parse(readFileSync(join(root, 'helix/plugin', path), 'utf8'))
@@ -73,13 +92,20 @@ if (process.argv.includes('--check')) {
     console.error(`build-plugin: ${disagreeing.join('; ')}.`)
     process.exit(1)
   }
-  const committed = existsSync(target) ? readFileSync(target, 'utf8') : ''
-  if (committed !== written) {
+  const committed = filesOf(target)
+  const stale = [...new Set([...committed.keys(), ...written.keys()])]
+    .filter((file) => committed.get(file) !== written.get(file))
+    .sort()
+  if (stale.length > 0) {
     console.error(
-      'build-plugin: helix/plugin/skills/helix/SKILL.md is stale. Run `bun fusion/scripts/build-plugin.mjs`.',
+      `build-plugin: helix/plugin/skills/helix is stale in ${stale.join(', ')}. Run \`bun fusion/scripts/build-plugin.mjs\`.`,
     )
     process.exit(1)
   }
 } else {
-  writeFileSync(target, written)
+  rmSync(target, { force: true, recursive: true })
+  for (const [file, text] of written) {
+    mkdirSync(dirname(join(target, file)), { recursive: true })
+    writeFileSync(join(target, file), text)
+  }
 }

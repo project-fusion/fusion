@@ -27,7 +27,7 @@ import { basename } from 'node:path'
  * @property {string} prompt The task, as the agent reads it.
  * @property {string[]} reach Folders outside `folder` the agent may read, such as the installed packages.
  * @property {string} scratch A folder for the run's own configuration, outside every agent's reach.
- * @property {string | undefined} skill The SKILL.md the `skill` and `mcp` arms add.
+ * @property {string | undefined} skill The skill's folder, which the `skill` and `mcp` arms add.
  */
 
 /*
@@ -105,7 +105,7 @@ const claude = {
     const files = []
     if ((run.arm === 'skill' || run.arm === 'mcp') && run.skill) {
       /* Where the guide says to link it, for Claude Code. */
-      files.push({ from: run.skill, to: '.claude/skills/helix/SKILL.md' })
+      files.push({ from: run.skill, to: '.claude/skills/helix' })
       tools.push('Skill')
     }
     if (run.arm === 'mcp' && run.mcp) {
@@ -200,7 +200,7 @@ const opencode = {
       }),
     }
     if ((run.arm === 'skill' || run.arm === 'mcp') && run.skill) {
-      files.push({ from: run.skill, to: '.opencode/skills/helix/SKILL.md' })
+      files.push({ from: run.skill, to: '.opencode/skills/helix' })
     }
     if (run.arm === 'mcp' && run.mcp) {
       env.OPENCODE_CONFIG_CONTENT = JSON.stringify({
@@ -280,7 +280,7 @@ const pi = {
     /* Pi loads a project's own skills and MCP servers only when `--approve`
        says to, which is the switch the two arms that add them flip. */
     if ((run.arm === 'skill' || run.arm === 'mcp') && run.skill) {
-      files.push({ from: run.skill, to: '.agents/skills/helix/SKILL.md' })
+      files.push({ from: run.skill, to: '.agents/skills/helix' })
       args.push('--approve')
     }
     if (run.arm === 'mcp' && run.mcp) {
@@ -374,7 +374,7 @@ const codex = {
       'web_search="disabled"',
     ]
     if ((run.arm === 'skill' || run.arm === 'mcp') && run.skill) {
-      files.push({ from: run.skill, to: '.agents/skills/helix/SKILL.md' })
+      files.push({ from: run.skill, to: '.agents/skills/helix' })
     }
     if (run.arm === 'mcp' && run.mcp) {
       args.push(
@@ -488,7 +488,7 @@ const copilot = {
       ...run.reach.flatMap((folder) => ['--add-dir', folder]),
     ]
     if ((run.arm === 'skill' || run.arm === 'mcp') && run.skill) {
-      files.push({ from: run.skill, to: '.agents/skills/helix/SKILL.md' })
+      files.push({ from: run.skill, to: '.agents/skills/helix' })
     }
     if (run.arm === 'mcp' && run.mcp) {
       args.push(

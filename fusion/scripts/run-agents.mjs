@@ -202,7 +202,7 @@ if (!dry) {
   run('bun', ['install'], project)
   console.error(`run-agents: Helix installed in ${project}`)
 }
-const skill = join(modules, '@fusion.dev/helix/skills/helix/SKILL.md')
+const skill = join(modules, '@fusion.dev/helix/skills/helix')
 
 /** Whether a path is something the agent wrote, and not the bundle built from
     it or the link to the installed packages a harness was given. */
@@ -243,7 +243,7 @@ const attempt = ({ harness, model }, arm, task) => {
     } else if (file.from === undefined) {
       writeFileSync(to, file.content ?? '')
     } else {
-      cpSync(file.from, to)
+      cpSync(file.from, to, { recursive: true })
     }
   }
   const options = {
