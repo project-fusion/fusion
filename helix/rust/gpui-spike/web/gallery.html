@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Helix on the web</title>
-<link rel="stylesheet" href="helix.css">
+<link href="helix.css" rel="stylesheet" >
 <style>
   body { margin: 0; background: var(--helix-color-background); color: var(--helix-color-foreground); font-family: var(--helix-font-sans); font-size: 14px; }
   #gallery { padding: 24px; display: flex; flex-direction: column; gap: 24px; }
@@ -20,24 +20,24 @@
 <div id="gallery">
   <section><h2>Button: emphasis by tone, then disabled and pending</h2>
     <div class="col" id="buttons"></div>
-    <div class="row"><helix-button>Default</helix-button><helix-button disabled emphasis="solid" tone="primary">Disabled</helix-button><helix-button pending emphasis="solid">Saving</helix-button></div>
+    <div class="row"><helix-button>Default</helix-button><helix-button disabled emphasis="solid" tone="primary">Disabled</helix-button><helix-button emphasis="solid" pending >Saving</helix-button></div>
   </section>
   <section><h2>Icon Button: a box stands in for the glyph</h2>
     <div class="row">
       <helix-icon-button label="Settings"><span class="glyph"></span></helix-icon-button>
-      <helix-icon-button label="Settings" emphasis="solid"><span class="glyph"></span></helix-icon-button>
-      <helix-icon-button label="Settings" emphasis="outlined"><span class="glyph"></span></helix-icon-button>
-      <helix-icon-button label="Settings" emphasis="ghost"><span class="glyph"></span></helix-icon-button>
+      <helix-icon-button emphasis="solid" label="Settings" ><span class="glyph"></span></helix-icon-button>
+      <helix-icon-button emphasis="outlined" label="Settings" ><span class="glyph"></span></helix-icon-button>
+      <helix-icon-button emphasis="ghost" label="Settings" ><span class="glyph"></span></helix-icon-button>
     </div>
   </section>
   <section><h2>Badge: on a box, inline, tones and emphases</h2>
     <div class="row">
       <helix-badge value="8"><span class="target"></span></helix-badge>
-      <helix-badge value="120" max="99"><span class="target"></span></helix-badge>
+      <helix-badge max="99" value="120" ><span class="target"></span></helix-badge>
       <helix-badge><span class="target"></span></helix-badge>
-      <helix-badge value="New" tone="accent" placement="inline">Inbox</helix-badge>
-      <helix-badge value="3" tone="danger" emphasis="subtle" placement="inline">Alerts</helix-badge>
-      <helix-badge value="12" tone="success" emphasis="outlined" placement="inline">Done</helix-badge>
+      <helix-badge placement="inline" tone="accent" value="New" >Inbox</helix-badge>
+      <helix-badge emphasis="subtle" placement="inline" tone="danger" value="3" >Alerts</helix-badge>
+      <helix-badge emphasis="outlined" placement="inline" tone="success" value="12" >Done</helix-badge>
     </div>
   </section>
   <section><h2>Tag: tones by emphasis</h2><div class="col" id="tags"></div></section>
@@ -57,6 +57,6 @@
   </section>
 </div>
 <div id="bench"></div>
-<script type="module" src="entry.js"></script>
+<script src="entry.js" type="module" ></script>
 </body>
 </html>
