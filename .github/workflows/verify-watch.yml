@@ -1,0 +1,60 @@
+# Starts `verify` on `main` when nothing else did.
+#
+# **A push GitHub never acted on leaves `main` unverified, and nothing says
+# so.** The merge of fusion#640 at 19:20 UTC on December 7, 2026 started no
+# workflow at all: not `verify`, not `release`, not the cleanup its closed pull
+# request starts. GitHub declared an Actions incident from 19:29 to 20:09 UTC
+# that day, and the events of that push were dropped rather than delayed. Main
+# then sat on a head no run had checked until the next merge.
+#
+# **Every hour, it looks at `main`'s head** and dispatches `verify` there when
+# no run of it exists for that commit other than a cancelled one. A failed run
+# counts as a run: it is already visible, and running it again is a person's
+# call. A head younger than 15 minutes is left alone, since its push run may
+# still be queued, and a duplicate would only cancel it through the
+# concurrency group.
+#
+# **`workflow_dispatch` and not a push**, because a token's dispatch starts a
+# workflow where a token's push would not, and a run of `verify` on a dispatch
+# has no `before`, so every job runs: see `verify.yml`.
+name: verify watch
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  main:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Start verify on main's head when nothing has
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          read -r head pushed < <(gh api "repos/$REPOSITORY/commits/main" --jq '[.sha, .commit.committer.date] | @tsv')
+          age=$(( $(date +%s) - $(date -d "$pushed" +%s) ))
+          if [ "$age" -lt 900 ]; then
+            echo "Main's head $head is $age seconds old, so its push run may still be queued." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          runs=$(gh api "repos/$REPOSITORY/actions/workflows/verify.yml/runs?head_sha=$head&per_page=100" \
+            --jq '[.workflow_runs[] | select(.event != "pull_request") | select(.status != "completed" or .conclusion != "cancelled")] | length')
+          if [ "$runs" -gt 0 ]; then
+            echo "Main's head $head has $runs run(s) of verify." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh workflow run verify.yml --repo "$REPOSITORY" --ref main
+          echo "::warning::No run of verify checked main's head $head, so one was started."
+          echo "No run of verify checked main's head $head, so one was started." >> "$GITHUB_STEP_SUMMARY"

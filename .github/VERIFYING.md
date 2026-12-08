@@ -311,6 +311,13 @@ browser shard keeps its runs as an artifact, and on a push to `main` the
 nothing without the `HELIX_TELEMETRY_KEY` secret and the `HELIX_TELEMETRY_URL`
 variable, and the gate does not wait on it.
 
+**A push GitHub never acted on is caught within the hour.** The merge of
+fusion#640 on December 7, 2026 started no workflow at all, during an Actions
+incident, and `main` sat on a head no run had checked. `verify-watch.yml` looks
+at `main`'s head every hour and dispatches `verify` there when no run exists for
+that commit but a cancelled one. A dispatched run has no `before`, so its base
+reads as unknown, `proven` finds no tree to look up, and every job runs.
+
 ## One context to require
 
 **The job names are not stable enough to require directly.** A branch protection
