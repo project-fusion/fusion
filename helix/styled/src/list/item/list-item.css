@@ -24,14 +24,18 @@
      space. Stretched, an empty description row took half of it under the
      label, and a one-line label sat 1.38 pixels above the row's center. */
   align-content: center;
-  /* The height of a control at this density, and two lines grow from it. */
-  min-block-size: var(--helix-size-control);
+  /* The height of a control at this density, and two lines grow from it, less
+     the rule a `divided` list draws above it. */
+  min-block-size: calc(var(--helix-size-control) - var(--_list-rule, 0px));
   /* **The inline inset steps with density**, 4 past a field's at every stop:
-     12, 16 and 20. A fixed 16 stood beside fields at 8 in an `sm` region. */
+     12, 16 and 20. A fixed 16 stood beside fields at 8 in an `sm` region. The
+     top inset gives a `divided` list's rule back too, since at `sm` the words
+     and their inset fill the whole row: the minimum alone left it at 33. */
   padding: var(
     --list-item-padding,
-    calc(var(--helix-space-control) * 0.5)
+    calc(var(--helix-space-control) * 0.5 - var(--_list-rule, 0px))
       var(--_list-bleed, calc(var(--helix-space-field) + var(--helix-space-2xs)))
+      calc(var(--helix-space-control) * 0.5)
   );
   /* Out by the list's `bleed`, with the inset above the same amount, so the
      words stay on the list's edge and the fill reaches past it. None by
@@ -355,6 +359,10 @@ slot[name="end"]::slotted(*) {
    they agree at 40 under a mouse. The row was 40 against Tree's 48. */
 @media (pointer: coarse) {
   [part~="row"] {
-    min-block-size: calc(var(--helix-size-target) + var(--helix-space-2xs));
+    min-block-size: calc(
+      var(--helix-size-target) +
+      var(--helix-space-2xs) -
+      var(--_list-rule, 0px)
+    );
   }
 }
