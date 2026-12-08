@@ -415,8 +415,9 @@ What each comparison says about Helix:
   Rust desktop app in Fusion's orbit would most likely pick. Its API changes
   often.
 
-**Recommendation: GPUI first, with the framework-neutral parts in their own
-crate.** A generic Rust runtime trait with GPUI behind it would sit at the
+**The November recommendation among the Rust targets: GPUI first, with the
+framework-neutral parts in their own crate.** The December spike puts a short
+Blitz spike before it, as "GPUI or a webview" below says. A generic Rust runtime trait with GPUI behind it would sit at the
 level where the frameworks differ most: state, events, and drawing. The parts
 that are the same for any Rust target are the machines, the derivations, the
 token values, and the lowered style form. Those go in a crate that depends on
