@@ -337,6 +337,11 @@ fn an_item_resolves_by_its_id_or_the_start_of_it() {
         scratch.json(&with_read(&["01aa"]))["item"]["title"],
         "The loop's first items"
     );
+    assert_eq!(
+        scratch.json(&with_read(&["fusion#557"]))["item"]["id"],
+        "01aa",
+        "fusion#557 is row 557"
+    );
     let ambiguous = scratch.context(&with_read(&["01"]));
     assert_eq!(ambiguous.status.code(), Some(3));
     let unknown = scratch.context(&with_read(&["#999"]));
