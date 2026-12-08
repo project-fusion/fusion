@@ -26,8 +26,8 @@
   grid-template-columns: minmax(0, 1fr) auto;
   inline-size: 100%;
   column-gap: var(--helix-space-xs);
-  /* The current step, not the fixed `md` one. */
-  min-block-size: var(--helix-size-control);
+  /* The current step, not the fixed `md` one, less the seam above it. */
+  min-block-size: calc(var(--helix-size-control) - var(--_accordion-rule, 0px));
   /* The inline inset steps with density, as a List row's: 4 past a field's at
      every stop, 12, 16 and 20. The block inset is a whole pixel: the 21 pixel
      line in a 32 pixel row left 5.5 at `sm`. */
@@ -187,10 +187,15 @@
 /* Rows sit against each other, so a box reaching past a row would take the press
    from the row beside it. On a touch screen the row itself reaches the target,
    and keeps its density's height where that is taller: the target alone took
-   an `lg` row from 48 down to 45 on a phone. */
+   an `lg` row from 48 down to 45 on a phone. **The target and the hair a List
+   row adds**, so the three row families agree at 48 on a phone: the
+   Accordion stood at 44 beside List and Tree at 48, in round 19. */
 @media (pointer: coarse) {
   [part="trigger"] {
-    min-block-size: max(var(--helix-size-control), var(--helix-size-target));
+    min-block-size: calc(
+      max(var(--helix-size-control), var(--helix-size-target) + var(--helix-space-2xs)) -
+      var(--_accordion-rule, 0px)
+    );
   }
 }
 

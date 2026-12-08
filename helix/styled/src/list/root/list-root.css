@@ -25,8 +25,12 @@
 }
 
 /* Between rows rather than around them, so the first and last edges stay open
-   and the list reads as one object. */
+   and the list reads as one object. **The row gives the rule's pixel back**,
+   through `--_list-rule`, so a divided row keeps the pitch an undivided one
+   and a Tree row keep: on top of the row it ran 33, 41 and 49, a pixel a row
+   behind a Tree beside it, measured in round 19. */
 :host([divided]) ::slotted(*:not(:first-child)) {
+  --_list-rule: var(--helix-border-thin);
   border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
 }
 

@@ -40,6 +40,9 @@
    selector, so the combinator made the whole rule invalid, the parser dropped
    it, and no seam was ever drawn. */
 :host(:not([separation="outlined"])) ::slotted(:not(:first-child)) {
+  /* The trigger gives the seam's pixel back, as a divided List row does, so
+     the rows keep the pitch: 33, 41 and 49 after the first, in round 19. */
+  --_accordion-rule: var(--helix-border-thin);
   border-block-start: var(--helix-border-thin) solid
     var(--accordion-border-color, var(--helix-color-border));
 }
