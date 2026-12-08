@@ -62,9 +62,12 @@ const holds = (entry: NavEntry, path: string): boolean =>
   entry.href === path || (entry.children ?? []).some((child) => child.href === path)
 
 export function DocsNav({
+  label = 'Helix documentation',
   path,
   sections,
 }: {
+  /** What the rail and its folded menu are called: whose documentation it is. */
+  label?: string | undefined
   /**
    * The page the rail marks current, where it is not the address. Only the
    * reference page's loading stand-in passes one: it is drawn at
@@ -123,7 +126,7 @@ export function DocsNav({
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: delegates to real anchors
     <nav
-      aria-label="Helix documentation"
+      aria-label={label}
       className={docsShell.docsNav}
       onClick={navigate}
       onFocus={warm}
@@ -152,7 +155,7 @@ export function DocsNav({
         onClick={() => setShownOn(shown ? null : pathname)}
         type="button"
       >
-        Helix documentation
+        {label}
         {/* Turned by Icon's own `rotate`, which a rule here would overrule. */}
         <helix-icon name="caret-down" rotate={shown ? 180 : undefined}></helix-icon>
       </button>
@@ -162,7 +165,7 @@ export function DocsNav({
         class={docsShell.docsNavTree}
         data-shown={shown ? '' : undefined}
         id={tree}
-        label="Helix documentation"
+        label={label}
         nesting="heading"
       >
         {sections.map((section, index) => (

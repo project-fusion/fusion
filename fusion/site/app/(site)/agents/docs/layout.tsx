@@ -6,5 +6,9 @@ import { cortexNavigation } from '@/content/cortex-nav/cortex-nav'
  * Cortex's docs, in the shell Helix's use, with Cortex's own sidebar.
  */
 export default function CortexDocsLayout({ children }: { children: ReactNode }) {
-  return <DocsShell sections={cortexNavigation()}>{children}</DocsShell>
+  return (
+    <DocsShell label="Cortex documentation" sections={cortexNavigation()}>
+      {children}
+    </DocsShell>
+  )
 }

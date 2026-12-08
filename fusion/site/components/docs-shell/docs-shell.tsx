@@ -8,10 +8,13 @@ import styles from './docs-shell.module.css'
  */
 export function DocsShell({
   children,
+  label,
   path,
   sections,
 }: {
   children: ReactNode
+  /** Whose documentation the rail holds, where it is not Helix's. */
+  label?: string | undefined
   /** The page the rail marks current, where it is not the address. */
   path?: string | undefined
   /** The sidebar, where it is not Helix's: Cortex's docs pass their own. */
@@ -19,7 +22,7 @@ export function DocsShell({
 }) {
   return (
     <div className={styles.docsShell}>
-      <DocsNav path={path} sections={sections ?? helixNavigation()} />
+      <DocsNav label={label} path={path} sections={sections ?? helixNavigation()} />
       {children}
     </div>
   )
