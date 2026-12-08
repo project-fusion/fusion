@@ -158,6 +158,36 @@ const PENDING = [
     select: (tag) => `${tag}:not(:defined)`,
     tags: ['helix-app-header'],
   },
+  /* **A code block takes its lines, its padding and its header.** Its light DOM
+     is the highlighted source, newlines included, so the lines are counted by
+     `white-space: pre` at the block's own face, size and leading. The padding and
+     the borders are the block part's, and a labelled block adds the header with
+     its copy button, which supplies the block's top border. Unstyled it stood
+     18px tall and grew to 87 when it upgraded, a layout shift of 0.07 on the
+     installation guide (December 8, 2026). Measured after: 86.5px before and
+     after at 1440, 90.5 at 390 under a coarse pointer. */
+  {
+    rule: `--_code-block-header-inset: var(--helix-space-2xs);
+  border-block: var(--helix-border-thin) solid transparent;
+  display: block;
+  font-family: var(--code-block-font-family, var(--helix-font-mono));
+  font-size: var(--code-block-font-size, var(--helix-text-sm));
+  line-height: var(--code-block-line-height, var(--helix-leading-normal));
+  overflow: hidden;
+  padding-block: var(--helix-space-sm);
+  white-space: pre;`,
+    select: (tag) => `${tag}:not(:defined)`,
+    tags: ['helix-code-block'],
+  },
+  {
+    rule: `border-block-start-width: 0;
+  padding-block-start: calc(
+    var(--helix-space-sm) + var(--helix-size-control-sm) + 2 * var(--_code-block-header-inset) +
+      2 * var(--helix-border-thin)
+  );`,
+    select: (tag) => `${tag}:not(:defined)[label]:not([no-copy])`,
+    tags: ['helix-code-block'],
+  },
 ]
 const unknown = PENDING.flatMap((one) => one.tags).filter((tag) => !tags.has(tag))
 if (unknown.length > 0) {
@@ -303,6 +333,17 @@ const mirrored = MIRRORED.map((name) => {
 const pending = PENDING.map(
   (one) => `${one.tags.map(one.select).join(',\n')} {\n  ${one.rule}\n}`,
 ).join('\n\n')
+
+/* A touch screen pads a code block's header to the target height, as the
+   header's own coarse-pointer rule does, so the reserved box follows it. */
+const coarse = `@media (pointer: coarse) {
+  helix-code-block:not(:defined) {
+    --_code-block-header-inset: max(
+      var(--helix-space-2xs),
+      (var(--helix-size-target) - var(--helix-size-control-sm)) / 2
+    );
+  }
+}`
 
 /* **A data table's first page, served as rows.** The page writes the first page
    as `helix-table-row` and `helix-table-cell` children under the columns, so the
@@ -779,6 +820,8 @@ ${selector} {
  * The reasoning is beside \`PENDING\` in the generator.
  */
 ${pending}
+
+${coarse}
 
 /* Flex, Grid and Text, laid out by their own rules before they upgrade: see
  * \`MIRRORED\` in the generator.
