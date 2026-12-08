@@ -87,7 +87,7 @@ const OUTPUT = join(ROOT, 'helix/docs/peers.json')
  */
 const SYSTEMS = [
   {
-    dependencies: { '@carbon/web-components': '2.61.0' },
+    dependencies: { '@carbon/web-components': '2.69.0' },
     entries: {
       button: '@carbon/web-components/es/components/button/index.js',
       checkbox: '@carbon/web-components/es/components/checkbox/index.js',
@@ -121,14 +121,14 @@ const SYSTEMS = [
   },
   {
     dependencies: {
-      '@spectrum-web-components/bundle': '1.12.2',
-      '@spectrum-web-components/button': '1.12.2',
-      '@spectrum-web-components/checkbox': '1.12.2',
-      '@spectrum-web-components/dialog': '1.12.2',
-      '@spectrum-web-components/radio': '1.12.2',
-      '@spectrum-web-components/switch': '1.12.2',
-      '@spectrum-web-components/tabs': '1.12.2',
-      '@spectrum-web-components/tooltip': '1.12.2',
+      '@spectrum-web-components/bundle': '1.12.6',
+      '@spectrum-web-components/button': '1.12.6',
+      '@spectrum-web-components/checkbox': '1.12.6',
+      '@spectrum-web-components/dialog': '1.12.6',
+      '@spectrum-web-components/radio': '1.12.6',
+      '@spectrum-web-components/switch': '1.12.6',
+      '@spectrum-web-components/tabs': '1.12.6',
+      '@spectrum-web-components/tooltip': '1.12.6',
     },
     entries: {
       button: '@spectrum-web-components/button/sp-button.js',
@@ -149,7 +149,7 @@ const SYSTEMS = [
     prefix: 'sp-',
   },
   {
-    dependencies: { '@awesome.me/webawesome': '3.14.0' },
+    dependencies: { '@awesome.me/webawesome': '3.15.0' },
     entries: {
       button: '@awesome.me/webawesome/dist/components/button/button.js',
       checkbox: '@awesome.me/webawesome/dist/components/checkbox/checkbox.js',
