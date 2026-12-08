@@ -66,6 +66,23 @@ struct Slot<'a> {
     siblings: usize,
 }
 
+/// Each private value's or hook's writes, by its name: the place, the rule,
+/// and the value.
+type Writes<'a> = BTreeMap<String, Vec<(usize, &'a Rule, &'a Value)>>;
+
+/// Each longhand a place sets, with its type and its writes.
+type Longhands<'a> = Vec<(String, Ty, Vec<(usize, &'a Rule, Value)>)>;
+
+/// When a rule holds on a place.
+enum When {
+    /// Always.
+    Always,
+    /// Never on a desktop window: print, forced colors, right to left.
+    Never,
+    /// While this Rust condition holds.
+    If(String),
+}
+
 /// One write to a variable: under what condition, with what value.
 struct Write {
     holds: Option<String>,
@@ -154,9 +171,8 @@ impl<'a, 'b> Build<'a, 'b> {
         self.state_values();
         let rules = self.rules();
         self.track(&rules);
-        self.prelude.push(
-            "let rt = crate::runtime::Rt::new(window, cx, theme.dark);".to_owned(),
-        );
+        self.prelude
+            .push("let rt = crate::runtime::Rt::new(window, cx, theme.dark);".to_owned());
         self.interactions();
         self.variables_first(&rules);
         for index in 0..self.slots.len() {
@@ -166,7 +182,7 @@ impl<'a, 'b> Build<'a, 'b> {
         self.apply(0, &mut out, 3);
         let nodes = &self.family.tree;
         for node in nodes {
-            self.node(node, 0, &mut out, 3);
+            self.node(node, &mut out, 3);
         }
         (std::mem::take(&mut self.prelude), out)
     }
@@ -231,15 +247,15 @@ impl<'a, 'b> Build<'a, 'b> {
                     Some(holds) => (holds, Ty::Word),
                     None => continue,
                 },
-                Attribute::Derived { derive } => match derivation(derive, self.props) {
-                    Some(found) => found,
-                    None => {
+                Attribute::Derived { derive } => {
+                    let Some(found) = derivation(derive, self.props) else {
                         self.note(format!(
                             "`{name}`: core's `{derive}` has no Rust copy in the spike"
                         ));
                         continue;
-                    }
-                },
+                    };
+                    found
+                }
                 _ => continue,
             };
             let variable = format!("derived_{}", field(name));
@@ -253,7 +269,7 @@ impl<'a, 'b> Build<'a, 'b> {
         for state in &self.family.api.states {
             let holds = if state == "settled" {
                 /* The web sets it once the element has drawn, to start its
-                   transitions; a GPUI component has drawn by its first frame. */
+                transitions; a GPUI component has drawn by its first frame. */
                 Some("true".to_owned())
             } else if let Some(region) = state.strip_prefix("has-") {
                 Some(self.filled(region))
@@ -320,16 +336,18 @@ impl<'a, 'b> Build<'a, 'b> {
         self.slots
             .iter()
             .enumerate()
-            .filter(|(_, slot)| match (&rule.region, &rule.slotted, &slot.place) {
-                (None, None, Where::Host | Where::Node) => slot.target == rule.target,
-                (Some(region), None, Where::Region(name)) => {
-                    rule.target == "host" && (region == "*" || region == name)
-                }
-                (Some(region), Some(tag), Where::Slotted(name)) => {
-                    tag == "*" && rule.target == "host" && (region == "*" || region == name)
-                }
-                _ => false,
-            })
+            .filter(
+                |(_, slot)| match (&rule.region, &rule.slotted, &slot.place) {
+                    (None, None, Where::Host | Where::Node) => slot.target == rule.target,
+                    (Some(region), None, Where::Region(name)) => {
+                        rule.target == "host" && (region == "*" || region == name)
+                    }
+                    (Some(region), Some(tag), Where::Slotted(name)) => {
+                        tag == "*" && rule.target == "host" && (region == "*" || region == name)
+                    }
+                    _ => false,
+                },
+            )
             .map(|(index, _)| index)
             .collect()
     }
@@ -364,7 +382,11 @@ impl<'a, 'b> Build<'a, 'b> {
             self.prelude.push(format!(
                 "let ({key}_ix, {key}_ix_state) = crate::runtime::Interaction::of(window, cx, &id, {name:?});"
             ));
-            if self.press.as_ref().is_some_and(|(part, _)| *part == self.slots[at].target) {
+            if self
+                .press
+                .as_ref()
+                .is_some_and(|(part, _)| *part == self.slots[at].target)
+            {
                 self.prelude.push(format!(
                     "let {key}_focus = window.with_element_namespace(id.clone(), |window| window.use_keyed_state({:?}, cx, |_, cx| cx.focus_handle())).read(cx).clone();",
                     format!("{name}-focus")
@@ -379,19 +401,44 @@ impl<'a, 'b> Build<'a, 'b> {
     /// Works out the types of the private values and the hooks the rules set,
     /// then writes each in the order they read one another.
     fn variables_first(&mut self, rules: &[&'a Rule]) {
-        /* Each private value's and each hook override's writes, in order. */
-        let mut own_writes: BTreeMap<String, Vec<(usize, &'a Rule, &'a Value)>> = BTreeMap::new();
-        let mut hook_writes: BTreeMap<String, Vec<(usize, &'a Rule, &'a Value)>> = BTreeMap::new();
+        let (own_writes, hook_writes) = self.collect_writes(rules);
+        self.type_owns(&own_writes);
+        self.type_hooks(rules, &own_writes);
+        let Some(ordered) = self.order(&own_writes, &hook_writes) else {
+            self.faults
+                .push("its private values and hooks read one another in a loop".to_owned());
+            return;
+        };
+        for (hook, name) in ordered {
+            let line = if hook {
+                self.hook_line(&name, hook_writes.get(&name).map(Vec::as_slice))
+            } else {
+                self.own_line(&name, own_writes.get(&name).map(Vec::as_slice))
+            };
+            self.prelude.push(line);
+        }
+    }
+
+    /// Each private value's and each hook override's writes, in rule order.
+    fn collect_writes(&mut self, rules: &[&'a Rule]) -> (Writes<'a>, Writes<'a>) {
+        let mut own_writes = Writes::new();
+        let mut hook_writes = Writes::new();
         let prefix = format!("--{}-", self.family.name);
         for rule in rules {
             let slots = self.slots_of(rule);
             let Some(&slot) = slots.first() else { continue };
             for (name, value) in &rule.values {
-                own_writes.entry(name.clone()).or_default().push((slot, rule, value));
+                own_writes
+                    .entry(name.clone())
+                    .or_default()
+                    .push((slot, rule, value));
             }
             for (property, value) in &rule.set {
                 if let Some(hook) = property.strip_prefix(&prefix) {
-                    hook_writes.entry(hook.to_owned()).or_default().push((slot, rule, value));
+                    hook_writes
+                        .entry(hook.to_owned())
+                        .or_default()
+                        .push((slot, rule, value));
                 } else if property.starts_with("--") {
                     self.note(format!(
                         "`{property}` sets another element's hook, which waits on the scope element"
@@ -399,9 +446,13 @@ impl<'a, 'b> Build<'a, 'b> {
                 }
             }
         }
-        /* The types: each private value takes the first type one of its
-           values reads as, given the types known so far, until none moves. */
-        let order = [
+        (own_writes, hook_writes)
+    }
+
+    /// Types each private value: the first type one of its values reads as,
+    /// given the types known so far, until none moves.
+    fn type_owns(&mut self, own_writes: &Writes<'a>) {
+        const ORDER: [Ty; 7] = [
             Ty::Color,
             Ty::Len,
             Ty::Time,
@@ -412,15 +463,15 @@ impl<'a, 'b> Build<'a, 'b> {
         ];
         loop {
             let mut moved = false;
-            for (name, writes) in &own_writes {
+            for (name, writes) in own_writes {
                 if self.owns.contains_key(name) {
                     continue;
                 }
                 'found: for (slot, _, value) in writes {
-                    for ty in order {
-                        if !references_known(value, &self.owns) {
-                            continue;
-                        }
+                    if !references_known(value, &self.owns) {
+                        continue;
+                    }
+                    for ty in ORDER {
                         let mut hooks = self.hooks.clone();
                         let mut reads = self.reads(*slot, Scope::Root, &mut hooks);
                         if lower(value, ty, &mut reads).is_ok() {
@@ -442,16 +493,18 @@ impl<'a, 'b> Build<'a, 'b> {
                 ));
             }
         }
-        /* The hooks the rules override take the type their reads give them,
-           which the places below find, so the overrides are written after a
-           dry run of every place. */
+    }
+
+    /// Types each hook by how the places and the private values read it,
+    /// with a dry run of each, since a hook override is written before them.
+    fn type_hooks(&mut self, rules: &[&'a Rule], own_writes: &Writes<'a>) {
         for index in 0..self.slots.len() {
             let mut hooks = self.hooks.clone();
             let mut sink = Vec::new();
             self.dry_place(index, rules, &mut hooks, &mut sink);
             self.hooks = hooks;
         }
-        for (name, writes) in &own_writes {
+        for (name, writes) in own_writes {
             for (slot, _, value) in writes {
                 let mut hooks = self.hooks.clone();
                 if let Some(ty) = self.owns.get(name).copied() {
@@ -461,7 +514,15 @@ impl<'a, 'b> Build<'a, 'b> {
                 self.hooks = hooks;
             }
         }
-        /* Order: a variable after every variable it reads. */
+    }
+
+    /// The private values and hooks, `(is a hook, name)`, each after every
+    /// one it reads, or `None` where they read one another in a loop.
+    fn order(
+        &self,
+        own_writes: &Writes<'a>,
+        hook_writes: &Writes<'a>,
+    ) -> Option<Vec<(bool, String)>> {
         let mut names: Vec<(bool, String)> = own_writes
             .keys()
             .filter(|name| self.owns.contains_key(*name))
@@ -498,45 +559,48 @@ impl<'a, 'b> Build<'a, 'b> {
                 }
             }
             if ordered.len() == before {
-                self.faults
-                    .push("its private values and hooks read one another in a loop".to_owned());
-                return;
+                return None;
             }
         }
-        for (hook, name) in ordered {
-            if hook {
-                let ty = self.hooks[&name];
-                let variable = format!("hook_{}", field(&name));
-                let mut line = format!(
-                    "let mut {variable}: Option<{}> = hooks.{}.clone();",
-                    ty.rust(),
-                    field(&name)
-                );
-                let writes = self.writes(hook_writes.get(&name).map(Vec::as_slice), ty);
-                if !writes.is_empty() {
-                    let _ = write!(line, " if hooks.{}.is_none() {{", field(&name));
-                    for one in writes {
-                        let _ = write!(line, " {}", assign(&variable, &one));
-                    }
-                    line.push_str(" }");
-                }
-                self.prelude.push(line);
-            } else {
-                let ty = self.owns[&name];
-                let variable = format!("own_{}", field(&name));
-                let writes = self.writes(own_writes.get(&name).map(Vec::as_slice), ty);
-                let mut line = format!(
-                    "let {variable}: Option<{}> = {{ let mut v: Option<{}> = None;",
-                    ty.rust(),
-                    ty.rust()
-                );
-                for one in writes {
-                    let _ = write!(line, " {}", assign("v", &one));
-                }
-                line.push_str(" v };");
-                self.prelude.push(line);
+        Some(ordered)
+    }
+
+    /// The line that resolves the hook `name`: the caller's value, or else
+    /// the element's own rules that set it.
+    fn hook_line(&mut self, name: &str, writes: Option<&[(usize, &'a Rule, &'a Value)]>) -> String {
+        let ty = self.hooks[name];
+        let variable = format!("hook_{}", field(name));
+        let mut line = format!(
+            "let mut {variable}: Option<{}> = hooks.{}.clone();",
+            ty.rust(),
+            field(name)
+        );
+        let writes = self.writes(writes, ty);
+        if !writes.is_empty() {
+            let _ = write!(line, " if hooks.{}.is_none() {{", field(name));
+            for one in writes {
+                let _ = write!(line, " {}", assign(&variable, &one));
             }
+            line.push_str(" }");
         }
+        line
+    }
+
+    /// The line that resolves the private value `name`.
+    fn own_line(&mut self, name: &str, writes: Option<&[(usize, &'a Rule, &'a Value)]>) -> String {
+        let ty = self.owns[name];
+        let variable = format!("own_{}", field(name));
+        let writes = self.writes(writes, ty);
+        let mut line = format!(
+            "let {variable}: Option<{}> = {{ let mut v: Option<{}> = None;",
+            ty.rust(),
+            ty.rust()
+        );
+        for one in writes {
+            let _ = write!(line, " {}", assign("v", &one));
+        }
+        line.push_str(" v };");
+        line
     }
 
     /// The writes of `writes`, lowered as `ty`.
@@ -544,8 +608,9 @@ impl<'a, 'b> Build<'a, 'b> {
         let mut out = Vec::new();
         for (slot, rule, value) in writes.unwrap_or_default() {
             let holds = match self.condition(rule, *slot) {
-                Ok(Some(holds)) => holds,
-                Ok(None) => continue,
+                Ok(When::Always) => None,
+                Ok(When::If(holds)) => Some(holds),
+                Ok(When::Never) => continue,
                 Err(why) => {
                     self.note(format!("a rule on `{}` is left out: {why}", rule.target));
                     continue;
@@ -651,7 +716,7 @@ impl<'a, 'b> Build<'a, 'b> {
         let key = self.slots[slot].key.clone();
         let target = self.slots[slot].target.clone();
         /* Each longhand's writes, in order, with the transitions declared. */
-        let mut longhands: Vec<(String, Ty, Vec<(usize, &'a Rule, Value)>)> = Vec::new();
+        let mut longhands: Longhands<'a> = Vec::new();
         let mut transitions: Vec<(&'a Rule, &'a Value)> = Vec::new();
         for rule in rules {
             if !self.slots_of(rule).contains(&slot) {
@@ -768,8 +833,9 @@ impl<'a, 'b> Build<'a, 'b> {
         let mut out = Vec::new();
         for (slot, rule, value) in writes {
             let holds = match self.condition(rule, *slot) {
-                Ok(Some(holds)) => holds,
-                Ok(None) => continue,
+                Ok(When::Always) => None,
+                Ok(When::If(holds)) => Some(holds),
+                Ok(When::Never) => continue,
                 Err(why) => {
                     self.note(format!("a rule on `{}` is left out: {why}", rule.target));
                     continue;
@@ -855,21 +921,20 @@ impl<'a, 'b> Build<'a, 'b> {
         }
     }
 
-    /// When `rule` holds on `slot`, as a Rust condition: `Some(None)` where
-    /// it always does, `None` where it never does on a desktop window.
-    fn condition(&self, rule: &Rule, slot: usize) -> Result<Option<Option<String>>, String> {
+    /// When `rule` holds on `slot`.
+    fn condition(&self, rule: &Rule, slot: usize) -> Result<When, String> {
         let mut terms = Vec::new();
         for condition in &rule.when {
             match self.term(condition, slot)? {
                 Some(term) => terms.push(term),
-                None => return Ok(None),
+                None => return Ok(When::Never),
             }
         }
-        Ok(Some(if terms.is_empty() {
-            None
+        Ok(if terms.is_empty() {
+            When::Always
         } else {
-            Some(terms.join(" && "))
-        }))
+            When::If(terms.join(" && "))
+        })
     }
 
     /// One condition on `slot`, `None` where it never holds.
@@ -897,11 +962,7 @@ impl<'a, 'b> Build<'a, 'b> {
                     .attribute_holds(node, "disabled")
                     .or_else(|| self.truthy("disabled"))
                     .unwrap_or_else(|| "false".to_owned());
-                if *value {
-                    holds
-                } else {
-                    format!("!({holds})")
-                }
+                negated(holds, *value)
             }
             Condition::Part { name, value, is } => {
                 let holds = match (is, self.attribute_holds(node, name)) {
@@ -909,11 +970,7 @@ impl<'a, 'b> Build<'a, 'b> {
                     (None, None) => "false".to_owned(),
                     (Some(_), _) => return Err(format!("it compares `{name}` with a value")),
                 };
-                if *value {
-                    holds
-                } else {
-                    format!("!({holds})")
-                }
+                negated(holds, *value)
             }
             Condition::State { name } => match self.holds_name(name) {
                 Some(holds) => holds,
@@ -927,66 +984,14 @@ impl<'a, 'b> Build<'a, 'b> {
                     .collect::<Result<_, _>>()?;
                 format!("({})", any.join(" || "))
             }
-            Condition::Within { part, on } => {
-                let Some(around) = self.ancestor(slot, part) else {
-                    return Ok(None);
-                };
-                let mut all = vec!["true".to_owned()];
-                /* Inside a wrap only while the wrap is drawn. */
-                if let Some(holds) = self.slots[around].node.and_then(|node| self.wrap_holds(node)) {
-                    all.push(holds);
-                }
-                for one in on.iter().flatten() {
-                    match self.term(one, around)? {
-                        Some(holds) => all.push(holds),
-                        None => return Ok(None),
-                    }
-                }
-                format!("({})", all.join(" && "))
-            }
-            Condition::Holds { names, part } => {
-                let Some(inside) = self
-                    .slots
-                    .iter()
-                    .position(|one| &one.target == part && one.place == Where::Node)
-                else {
-                    return Ok(None);
-                };
-                if names.is_empty() {
-                    "true".to_owned()
-                } else {
-                    let any: Vec<String> = names
-                        .iter()
-                        .map(|name| self.interaction(inside, name))
-                        .collect::<Result<_, _>>()?;
-                    format!("({})", any.join(" || "))
-                }
-            }
-            Condition::Media { query } => match query.as_str() {
-                "print" | "(forced-colors: active)" | "(pointer: coarse)" | "(hover: none)" => {
-                    return Ok(None)
-                }
-                "(prefers-reduced-motion: reduce)" => "rt.reduced".to_owned(),
-                "(prefers-reduced-motion: no-preference)" => "!rt.reduced".to_owned(),
-                "(pointer: fine)" | "(hover: hover)" | "(any-hover: hover)" => "true".to_owned(),
-                other => return Err(format!("the media query `{other}`")),
-            },
+            Condition::Within { part, on } => return self.within(slot, part, on.as_deref()),
+            Condition::Holds { names, part } => return self.holds(names, part),
+            Condition::Media { query } => return media(query),
             Condition::Dir { value } => match value {
                 crate::family::ir::Direction::Ltr => "true".to_owned(),
                 crate::family::ir::Direction::Rtl => return Ok(None),
             },
-            Condition::Place { place } => {
-                let (index, count) = (self.slots[slot].index, self.slots[slot].siblings);
-                let holds = match place {
-                    Place::First => index == 0,
-                    Place::Last => index + 1 == count,
-                    Place::Only => count == 1,
-                    Place::Even => index % 2 == 1,
-                    Place::Odd => index % 2 == 0,
-                    Place::Nth { .. } => return Err("an `nth` place".to_owned()),
-                };
-                holds.to_string()
-            }
+            Condition::Place { place } => self.place_holds(slot, *place)?,
             Condition::Defined => "true".to_owned(),
             Condition::Entering => return Ok(None),
             Condition::Also { value, .. } => {
@@ -997,6 +1002,68 @@ impl<'a, 'b> Build<'a, 'b> {
             }
             other => return Err(format!("its condition {other:?} is a later phase's")),
         }))
+    }
+
+    /// Whether `slot` is drawn inside the part `part`, with `on` holding of
+    /// that part. Inside a wrap only while the wrap is drawn.
+    fn within(
+        &self,
+        slot: usize,
+        part: &str,
+        on: Option<&[Condition]>,
+    ) -> Result<Option<String>, String> {
+        let Some(around) = self.ancestor(slot, part) else {
+            return Ok(None);
+        };
+        let mut all = vec!["true".to_owned()];
+        if let Some(holds) = self.slots[around]
+            .node
+            .and_then(|node| self.wrap_holds(node))
+        {
+            all.push(holds);
+        }
+        for one in on.into_iter().flatten() {
+            match self.term(one, around)? {
+                Some(holds) => all.push(holds),
+                None => return Ok(None),
+            }
+        }
+        Ok(Some(format!("({})", all.join(" && "))))
+    }
+
+    /// Whether the part `part` holds one of the interactions `names`, or is
+    /// drawn at all where `names` is empty.
+    fn holds(&self, names: &[String], part: &str) -> Result<Option<String>, String> {
+        let Some(inside) = self
+            .slots
+            .iter()
+            .position(|one| one.target == part && one.place == Where::Node)
+        else {
+            return Ok(None);
+        };
+        if names.is_empty() {
+            return Ok(Some("true".to_owned()));
+        }
+        let any: Vec<String> = names
+            .iter()
+            .map(|name| self.interaction(inside, name))
+            .collect::<Result<_, _>>()?;
+        Ok(Some(format!("({})", any.join(" || "))))
+    }
+
+    /// Whether `slot` stands at `place` among its siblings, which the tree
+    /// says at build time.
+    fn place_holds(&self, slot: usize, place: Place) -> Result<String, String> {
+        let (index, count) = (self.slots[slot].index, self.slots[slot].siblings);
+        let holds = match place {
+            Place::First => index == 0,
+            Place::Last => index + 1 == count,
+            Place::Only => count == 1,
+            Place::Even => index % 2 == 1,
+            Place::Odd => index % 2 == 0,
+            Place::Nth { .. } => return Err("an `nth` place".to_owned()),
+        };
+        Ok(holds.to_string())
     }
 
     /// The interaction `name` on `slot`.
@@ -1070,9 +1137,9 @@ impl<'a, 'b> Build<'a, 'b> {
         Some(match kind {
             Kind::Flag => name,
             Kind::Words { optional: false } => format!("!{name}.is_empty()"),
-            Kind::Words { optional: true }
-            | Kind::Choice { optional: true, .. }
-            | Kind::Number => format!("{name}.is_some()"),
+            Kind::Words { optional: true } | Kind::Choice { optional: true, .. } | Kind::Number => {
+                format!("{name}.is_some()")
+            }
             Kind::Choice {
                 optional: false, ..
             } => "true".to_owned(),
@@ -1107,7 +1174,9 @@ impl<'a, 'b> Build<'a, 'b> {
         let Some((prop, kind)) = self.props.iter().find(|(prop, _)| prop.name == name) else {
             return match (self.derived.get(name), value) {
                 (Some((variable, _)), None) => Ok(variable.clone()),
-                _ => Err(format!("it reads `{name}`, which is no prop the spike draws")),
+                _ => Err(format!(
+                    "it reads `{name}`, which is no prop the spike draws"
+                )),
             };
         };
         let field = field(&prop.name);
@@ -1119,7 +1188,7 @@ impl<'a, 'b> Build<'a, 'b> {
                 format!("{field} == {of}::{}", pascal(value))
             }),
             (Kind::Choice { optional: true, .. }, None) => Ok(format!("{field}.is_some()")),
-            (Kind::Words { optional: true }, None) | (Kind::Number, None) => {
+            (Kind::Words { optional: true } | Kind::Number, None) => {
                 Ok(format!("{field}.is_some()"))
             }
             (Kind::Words { optional: false }, None) => Ok(format!("!{field}.is_empty()")),
@@ -1139,7 +1208,7 @@ impl<'a, 'b> Build<'a, 'b> {
         };
         let mut ordered: Vec<(&String, &Ty)> = variables.iter().collect();
         /* `display` first, since a later call may refine it, and `position`
-           last, since `static` clears the insets set before it. */
+        last, since `static` clears the insets set before it. */
         ordered.sort_by_key(|(name, _)| match name.as_str() {
             "display" => 0,
             "position" => 2,
@@ -1184,7 +1253,7 @@ impl<'a, 'b> Build<'a, 'b> {
     }
 
     /// `node`, appended to the element expression in `out` as a child.
-    fn node(&mut self, node: &'a Node, parent: usize, out: &mut String, depth: usize) {
+    fn node(&mut self, node: &'a Node, out: &mut String, depth: usize) {
         let indent = "    ".repeat(depth);
         match node.kind {
             NodeKind::Box | NodeKind::Pressable | NodeKind::Text | NodeKind::Wrap => {
@@ -1201,7 +1270,7 @@ impl<'a, 'b> Build<'a, 'b> {
                     self.glyph(node, slot, &mut child, depth + 2);
                 }
                 for inner in &node.children {
-                    self.node(inner, slot, &mut child, depth + 2);
+                    self.node(inner, &mut child, depth + 2);
                 }
                 if let Some(holds) = self.wrap_holds(node) {
                     /* Drawn around its children only while it has somewhere to
@@ -1209,7 +1278,7 @@ impl<'a, 'b> Build<'a, 'b> {
                        both: a region is taken by whichever is drawn. */
                     let mut bare = "el".to_owned();
                     for inner in &node.children {
-                        self.node(inner, parent, &mut bare, depth + 1);
+                        self.node(inner, &mut bare, depth + 1);
                     }
                     let _ = write!(
                         out,
@@ -1230,7 +1299,7 @@ impl<'a, 'b> Build<'a, 'b> {
                 let holds = if unless { format!("!({holds})") } else { holds };
                 let mut inner = "el".to_owned();
                 for child in &node.children {
-                    self.node(child, parent, &mut inner, depth + 1);
+                    self.node(child, &mut inner, depth + 1);
                 }
                 let _ = write!(
                     out,
@@ -1254,7 +1323,7 @@ impl<'a, 'b> Build<'a, 'b> {
         match node.attributes.get("says") {
             Some(Attribute::Bound(Binding::Bind(name))) => {
                 /* Words that say nothing draw nothing, so an empty text takes
-                   no line. */
+                no line. */
                 let optional = self.props.iter().any(|(prop, kind)| {
                     prop.name == *name && matches!(kind, Kind::Words { optional: true })
                 });
@@ -1276,8 +1345,10 @@ impl<'a, 'b> Build<'a, 'b> {
                         field(name)
                     );
                 } else {
-                    self.faults
-                        .push(format!("the text `{}` says `{name}`, which is no prop", node.name));
+                    self.faults.push(format!(
+                        "the text `{}` says `{name}`, which is no prop",
+                        node.name
+                    ));
                 }
             }
             Some(Attribute::Text(words)) => {
@@ -1301,7 +1372,10 @@ impl<'a, 'b> Build<'a, 'b> {
                 format!("format!(\"icons/{{}}.svg\", {})", field(prop))
             }
             _ => {
-                self.note(format!("`{}` draws a glyph the spike cannot name", node.name));
+                self.note(format!(
+                    "`{}` draws a glyph the spike cannot name",
+                    node.name
+                ));
                 return;
             }
         };
@@ -1355,9 +1429,9 @@ impl<'a, 'b> Build<'a, 'b> {
         let part = matches!(node.attributes.get("part"), Some(Attribute::Text(_)));
         if part || !styled.is_empty() {
             /* Drawn only while it holds something, as an empty slot on the web
-               takes no room in a flex or grid parent's gaps. A column, so what
-               is passed in stretches across it and can align itself, as a
-               cell of a one-column grid does. */
+            takes no room in a flex or grid parent's gaps. A column, so what
+            is passed in stretches across it and can align itself, as a
+            cell of a one-column grid does. */
             let _ = write!(
                 out,
                 "\n{indent}.when({}, |el| el.child(\n{indent}    div()\n{indent}        .id(\"{}-{slot}\")\n{indent}        .flex()\n{indent}        .flex_col(){styled}\n{indent}        {content}\n{indent}))",
@@ -1382,13 +1456,15 @@ impl<'a, 'b> Build<'a, 'b> {
         for (name, attribute) in &node.attributes {
             match (name.as_str(), attribute) {
                 /* A part drawn for its looks alone takes no role: GPUI keeps
-                   it out of the accessibility tree by itself. */
+                it out of the accessibility tree by itself. */
                 ("role", Attribute::Text(role)) if role == "presentation" || role == "none" => {}
                 ("role", Attribute::Text(role)) => match super::role_name(role) {
                     Some(role) => {
                         let _ = write!(out, "\n{indent}.role(gpui::Role::{role})");
                     }
-                    None => self.note(format!("the role `{role}` has no AccessKit form in the spike")),
+                    None => self.note(format!(
+                        "the role `{role}` has no AccessKit form in the spike"
+                    )),
                 },
                 ("label", Attribute::Bound(Binding::Bind(prop))) => {
                     if let Some((variable, _)) = self.derived.get(prop) {
@@ -1455,6 +1531,28 @@ impl<'a, 'b> Build<'a, 'b> {
     }
 }
 
+/// `holds`, or its negation where `value` is false.
+fn negated(holds: String, value: bool) -> String {
+    if value {
+        holds
+    } else {
+        format!("!({holds})")
+    }
+}
+
+/// A media query on a desktop window: `None` where it never holds.
+fn media(query: &str) -> Result<Option<String>, String> {
+    Ok(Some(match query {
+        "print" | "(forced-colors: active)" | "(pointer: coarse)" | "(hover: none)" => {
+            return Ok(None)
+        }
+        "(prefers-reduced-motion: reduce)" => "rt.reduced".to_owned(),
+        "(prefers-reduced-motion: no-preference)" => "!rt.reduced".to_owned(),
+        "(pointer: fine)" | "(hover: hover)" | "(any-hover: hover)" => "true".to_owned(),
+        other => return Err(format!("the media query `{other}`")),
+    }))
+}
+
 /// `variable = value` under `write`'s condition.
 fn assign(variable: &str, write: &Write) -> String {
     let set = format!("{variable} = {};", write.value.some());
@@ -1473,7 +1571,8 @@ fn line_height_ty(_value: &Value) -> Ty {
 fn references_known(value: &Value, owns: &BTreeMap<String, Ty>) -> bool {
     let mut read = BTreeSet::new();
     references(value, &mut read);
-    read.iter().all(|(hook, name)| *hook || owns.contains_key(name))
+    read.iter()
+        .all(|(hook, name)| *hook || owns.contains_key(name))
 }
 
 /// Every private value and hook `value` reads, as `(is a hook, name)`.
@@ -1537,11 +1636,11 @@ fn pseudo_targets(condition: &Condition, slot: usize, slots: &[Slot], out: &mut 
                 at = slots[index].parent;
             }
         }
-        Condition::Holds { names, part } => {
-            if names.iter().any(|name| name == "hover" || name == "active") {
-                if let Some(index) = slots.iter().position(|one| one.target == *part) {
-                    out.push(index);
-                }
+        Condition::Holds { names, part }
+            if names.iter().any(|name| name == "hover" || name == "active") =>
+        {
+            if let Some(index) = slots.iter().position(|one| one.target == *part) {
+                out.push(index);
             }
         }
         _ => {}
@@ -1568,7 +1667,10 @@ fn derivation(name: &str, props: &[(&Prop, Kind)]) -> Option<(String, Ty)> {
         "badgeIsSingle" => (format!("{}.single", badge()?), Ty::Word),
         "badgeIsUnset" => (format!("{}.unset", badge()?), Ty::Word),
         "badgeShows" => (format!("SharedString::from({}.text)", badge()?), Ty::Family),
-        "badgeSays" => (format!("SharedString::from({}.words)", badge()?), Ty::Family),
+        "badgeSays" => (
+            format!("SharedString::from({}.words)", badge()?),
+            Ty::Family,
+        ),
         _ => return None,
     })
 }

@@ -278,7 +278,9 @@ fn shadows(text: &str) -> Result<String, String> {
             numbers.push("0.0".to_owned());
         }
         if numbers.len() != 4 {
-            return Err(format!("`{text}` is a shadow of other than two to four lengths"));
+            return Err(format!(
+                "`{text}` is a shadow of other than two to four lengths"
+            ));
         }
         out.push(format!(
             "shadow({inset}, {}, {}, {}, {}, {color})",

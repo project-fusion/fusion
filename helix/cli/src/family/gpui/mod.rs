@@ -29,8 +29,8 @@ mod tests;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use crate::family::api::{Literal, NodeKind, Prop, PropType, Primitive};
 use crate::family::api::Node;
+use crate::family::api::{Literal, NodeKind, Primitive, Prop, PropType};
 use crate::family::compile::Compiled;
 use crate::family::ir::Family;
 use crate::family::tokens::Values;
@@ -106,12 +106,12 @@ pub fn field(name: &str) -> String {
     match out.as_str() {
         "type" | "move" | "loop" | "box" | "ref" | "self" | "use" | "where" | "in" | "id"
         | "new" | "hooks" | "children" | "as" | "if" | "for" | "match" | "fn" | "mod"
-        | "struct" | "enum" | "trait" | "impl" | "let" | "mut" | "const" | "static"
-        | "crate" | "super" | "async" | "await" | "dyn" | "else" | "while" | "return"
-        | "break" | "continue" | "extern" | "pub" | "unsafe" | "true" | "false" | "yield"
-        | "try" | "macro" | "override" | "final" | "virtual" | "abstract" | "typeof"
-        | "priv" | "unsized" | "become" | "do" | "gen" | "map" | "when" | "child"
-        | "render" | "into_any_element" => format!("{out}_"),
+        | "struct" | "enum" | "trait" | "impl" | "let" | "mut" | "const" | "static" | "crate"
+        | "super" | "async" | "await" | "dyn" | "else" | "while" | "return" | "break"
+        | "continue" | "extern" | "pub" | "unsafe" | "true" | "false" | "yield" | "try"
+        | "macro" | "override" | "final" | "virtual" | "abstract" | "typeof" | "priv"
+        | "unsized" | "become" | "do" | "gen" | "map" | "when" | "child" | "render"
+        | "into_any_element" => format!("{out}_"),
         _ => out,
     }
 }
@@ -144,8 +144,13 @@ pub fn pascal(name: &str) -> String {
 /// What a prop holds, as the component types it.
 pub enum Kind {
     Flag,
-    Words { optional: bool },
-    Choice { optional: bool, of: String },
+    Words {
+        optional: bool,
+    },
+    Choice {
+        optional: bool,
+        of: String,
+    },
     /// A number, which a caller may leave unset.
     Number,
 }
@@ -427,7 +432,11 @@ impl<'a> Element<'a> {
             let _ = writeln!(out, "            on_{}: None,", field(&event.name));
         }
         for region in &named {
-            let _ = writeln!(out, "            {}: None,", region_field(&self.props, region));
+            let _ = writeln!(
+                out,
+                "            {}: None,",
+                region_field(&self.props, region)
+            );
         }
         if default {
             out.push_str("            children: Vec::new(),\n");
@@ -514,7 +523,7 @@ impl<'a> Element<'a> {
             let _ = writeln!(out, "        {line}");
         }
         /* A region the tree draws in two places, under conditions only one of
-           which holds, is taken by whichever draws it. */
+        which holds, is taken by whichever draws it. */
         for region in &named {
             let name = region_field(&self.props, region);
             let _ = writeln!(out, "        let mut {name} = {name};");

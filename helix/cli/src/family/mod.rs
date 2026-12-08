@@ -493,12 +493,10 @@ pub fn gpui(
     let values = match &project.tokens {
         project::Tokens::Dtcg { file, modes } => tokens::Read::file(file)?.values(modes)?,
         project::Tokens::Styles { package, .. } => tokens::desktop_values(package)?,
-        project::Tokens::None => {
-            return Err(Failure::input(
-                "cannot write the GPUI theme",
-                "the project names no `tokens`: a styles package or a Design Tokens Format Module file",
-            ))
-        }
+        project::Tokens::None => return Err(Failure::input(
+            "cannot write the GPUI theme",
+            "the project names no `tokens`: a styles package or a Design Tokens Format Module file",
+        )),
     };
     let source = format!("the sources in {}", project.named(&project.families));
     let written = gpui::modules(&compiled, &values, &source);
