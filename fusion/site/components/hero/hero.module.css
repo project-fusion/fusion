@@ -163,7 +163,11 @@
    animation never ran. */
 
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  /* **Held on its first frame until the Helix elements are in and drawn.**
+  /* **The product pages' heroes, whose column is still a `helix-flex`.** The
+     landing page's column is plain markup and rises from the first paint,
+     below.
+
+     **Held on its first frame until the Helix elements are in and drawn.**
      The column is a `helix-flex`, hidden until it is defined. Running from
      the first paint, the rise played unseen, started again from nothing when
      the column's shadow root arrived, and then held through the expensive
@@ -181,31 +185,31 @@
      **Only where scripts run.** The mark comes from a script, so with
      JavaScript off the column held its first frame for good: the heading at
      0.01 behind a 12px blur. The query below leaves it at rest. */
-  .heroShell > * {
+  .heroShell:not(.heroWords) > * {
     animation: site-hero-arrive calc(var(--helix-duration-slow) * 2) var(--helix-easing-decelerate)
       backwards;
     animation-play-state: paused;
   }
 
-  :root[data-helix-elements] .heroShell > * {
+  :root[data-helix-elements] .heroShell:not(.heroWords) > * {
     animation-play-state: running;
   }
 
   /* Each element waits a beat longer than the one above it. `fast` is the step
      rather than a round number, so the cadence moves with the motion scale. */
-  .heroShell > :nth-child(1) {
+  .heroShell:not(.heroWords) > :nth-child(1) {
     animation-delay: var(--helix-duration-fast);
   }
 
-  .heroShell > :nth-child(2) {
+  .heroShell:not(.heroWords) > :nth-child(2) {
     animation-delay: calc(var(--helix-duration-fast) * 2);
   }
 
-  .heroShell > :nth-child(3) {
+  .heroShell:not(.heroWords) > :nth-child(3) {
     animation-delay: calc(var(--helix-duration-fast) * 3);
   }
 
-  .heroShell > :nth-child(4) {
+  .heroShell:not(.heroWords) > :nth-child(4) {
     animation-delay: calc(var(--helix-duration-fast) * 4);
   }
 }
@@ -261,4 +265,97 @@
   letter-spacing: -0.028em;
   line-height: 1.02;
   text-wrap: balance;
+}
+
+/* ── The landing page's column, as plain markup ────────────────────── */
+
+/* The layout `helix-flex` gave the column and its rows, restated: a centered
+   column at the large gap, the actions at the medium one, the buttons in a
+   wrapping row at the small one, and the install line with its copy button at
+   the far end. */
+.heroWords {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: var(--helix-space-lg);
+}
+
+.heroWords .heroActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--helix-space-md);
+}
+
+.heroButtons {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--helix-space-sm);
+  justify-content: center;
+}
+
+.heroWords .heroInstall {
+  align-items: center;
+  display: flex;
+  gap: var(--helix-space-2xs);
+  justify-content: space-between;
+}
+
+/* The copy button's square before it is defined, so the line does not grow
+   when it arrives. */
+.heroInstall helix-copy-button:not(:defined) {
+  block-size: var(--icon-button-size);
+  display: inline-block;
+  inline-size: var(--icon-button-size);
+}
+
+/**
+ * **The rise, from the first paint.** Opacity and a short lift, and nothing
+ * else: both run on the compositor, so the frame in which Helix's definitions
+ * land, about 200 ms on a cold load and 900 ms at a quarter of the CPU, does not
+ * hold the motion the way it held the old blur, which had to be painted. That
+ * hold is why the rise used to wait for the definitions.
+ *
+ * From 0.01, never 0, so Chromium counts the heading as painted from its first
+ * frame (see `site-hero-arrive`).
+ */
+@keyframes site-hero-rise {
+  from {
+    opacity: 0.01;
+    transform: translateY(var(--_hero-lift, var(--helix-space-sm)));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* **Long and soft at the end, quick at the start.** The heading reads within
+     about 150 ms and takes the rest of 640 ms to settle, on an exponential
+     ease-out the decelerate token is too even for: at the token's curve the
+     heading was still half-faded at 250 ms. */
+  .heroWords > * {
+    animation: site-hero-rise calc(var(--helix-duration-slow) * 2) cubic-bezier(0.16, 1, 0.3, 1)
+      backwards;
+  }
+
+  /* The heading lifts furthest, being the largest. */
+  .heroWords > :first-child {
+    --_hero-lift: var(--helix-space-md);
+  }
+
+  /* Each line after the heading a beat later, two thirds of the fast step. */
+  .heroWords > :nth-child(2) {
+    animation-delay: calc(var(--helix-duration-fast) * 2 / 3);
+  }
+
+  .heroWords > :nth-child(3) {
+    animation-delay: calc(var(--helix-duration-fast) * 4 / 3);
+  }
+
+  .heroWords > :nth-child(4) {
+    animation-delay: calc(var(--helix-duration-fast) * 2);
+  }
 }
