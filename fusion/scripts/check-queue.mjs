@@ -10,7 +10,8 @@
  *
  * It also catches rows below a blank line, which is where a markdown table
  * ends. Those render as raw text: in the queue by intention and not in it at
- * all in fact.
+ * all in fact. And rows a line break split, and rows without their closing
+ * pipe.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -122,7 +123,9 @@ for (const [index, line] of lines.entries()) {
    * The header is read per table, because the sweeps could take a different
    * shape later and a number hard coded here would be a second definition. */
   if (width !== undefined) {
-    const cells = line.split('|').length - 2
+    /* An escaped pipe, `\|`, is text inside a cell (GitHub reads it so, in
+       code spans too), so it does not start one. */
+    const cells = line.split(/(?<!\\)\|/).length - 2
     if (cells > width) {
       problems.push(
         `${FILE}:${at}: #${number} has ${cells} cells where the table's header has ` +
@@ -209,6 +212,29 @@ for (const [index, line] of lines.entries()) {
     problems.push(
       `${FILE}:${index + 1}: this row is below a blank line, so it is not in the ` +
         'table and renders as raw text. Move it into one.',
+    )
+  }
+  /* **A line break inside a row splits it.** A table runs to the first blank
+     line, so a line in a table that does not start with `|` is not the rest of
+     the row above: GitHub renders it as a row of its own, one cell wide, and the
+     text after the break leaves its row. */
+  if (inTable && !line.startsWith('|')) {
+    problems.push(
+      `${FILE}:${index + 1}: this line is inside a table but does not start with \`|\`, ` +
+        'so a line break has split the row above it. Join it back onto that row; use ' +
+        '`<br>` for a break inside a cell.',
+    )
+  }
+  /* **And every row closes with `|`.** GitHub renders a row without the
+     closing pipe, so this is the file's own rule rather than the renderer's:
+     every other row has it, a row without it reads as cut off, and tools that
+     read the queue (Hartley's `backlog pull --queue` until products#183) took
+     the pipe as the end of the row. */
+  const open = row.exec(line)
+  if (open && !line.trimEnd().endsWith('|')) {
+    problems.push(
+      `${FILE}:${index + 1}: #${open[1]} has no closing \`|\`. Every row ends with one, ` +
+        'so add it.',
     )
   }
 }
