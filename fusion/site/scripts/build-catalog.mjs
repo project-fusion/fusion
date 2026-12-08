@@ -35,6 +35,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { pages as cortexDocPages, docSources as cortexDocSources } from '@fusion.dev/cortex-docs'
 import { bubblingOf, catalog, tierOf } from '@fusion.dev/helix-cem'
 import { pages as docPages, reference } from '@fusion.dev/helix-docs'
 import { findSitePage, sitePageSources } from '@fusion.dev/insights'
@@ -354,6 +355,17 @@ for (const page of docPages) {
     continue
   }
   writeFileSync(join(DOCS, `${page.slug}.md`), readFileSync(file, 'utf8'))
+}
+
+/* Cortex's docs, the same way: the MDX its package ships, as each page's
+ * Markdown sibling. Read from the inlined sources, which the package's own
+ * build writes, so a page its registry names and has no file for has already
+ * failed that build. */
+const CORTEX_DOCS = join(PUBLIC, 'agents/docs')
+rmSync(CORTEX_DOCS, { force: true, recursive: true })
+mkdirSync(CORTEX_DOCS, { recursive: true })
+for (const page of cortexDocPages) {
+  writeFileSync(join(CORTEX_DOCS, `${page.slug}.md`), cortexDocSources[page.slug] ?? '')
 }
 
 /* The prose pages.

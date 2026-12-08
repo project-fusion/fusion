@@ -1,3 +1,4 @@
+import { pages as cortexDocPages } from '@fusion.dev/cortex-docs'
 import { pages as docPages, navigation } from '@fusion.dev/helix-docs'
 import { findSitePage } from '@fusion.dev/insights'
 import { LANDING } from '@/content/landing/landing'
@@ -147,6 +148,14 @@ const PROSE: Route[] = [
     title: 'Cortex',
   },
   {
+    description: 'Install Cortex, record notes, and trace each answer to where it came from.',
+    kind: 'page',
+    path: '/agents/docs',
+    priority: 0.8,
+    section: 'Cortex',
+    title: 'Cortex docs',
+  },
+  {
     description:
       'Twelve animated backgrounds colored by your tokens, with controls for every parameter.',
     kind: 'page',
@@ -223,6 +232,17 @@ const docs = (): Route[] => {
   }))
 }
 
+/** Every page of Cortex's docs, from `@fusion.dev/cortex-docs`. */
+const cortexDocs = (): Route[] =>
+  cortexDocPages.map((page) => ({
+    description: page.description,
+    kind: 'doc' as const,
+    path: `/agents/docs/${page.slug}`,
+    priority: page.section === 'Overview' ? 0.7 : 0.5,
+    section: `Cortex docs: ${page.section}`,
+    title: page.title,
+  }))
+
 /** Every published insight. */
 const insights = (): Route[] => [
   {
@@ -251,7 +271,13 @@ const insights = (): Route[] => [
  * `@fusion.dev/helix-docs` both appear here without anyone editing this file, which is
  * the only arrangement under which the two can not drift apart.
  */
-export const routes = (): Route[] => [...PROSE, ...docs(), ...components(), ...insights()]
+export const routes = (): Route[] => [
+  ...PROSE,
+  ...docs(),
+  ...cortexDocs(),
+  ...components(),
+  ...insights(),
+]
 
 /** The route at a given path, if this site serves one. */
 export const findRoute = (path: string): Route | undefined =>
