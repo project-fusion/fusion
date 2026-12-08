@@ -28,6 +28,7 @@ import { DocumentActions } from './document-actions'
 import api from './page.module.css'
 import { FamilyPicture } from './picture'
 import { ComponentPreview, type PreviewLayout } from './preview'
+import { SandboxLink } from './sandbox-link'
 import { TierAddress } from './tier-address'
 
 /**
@@ -613,28 +614,31 @@ function Picture({ slug }: { slug: string }) {
   )
 }
 
-export default async function FamilyDocs({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ family: string }>
-  searchParams: Promise<{ tier?: string }>
-}) {
-  const family = findFamily((await params).family)
-  /* **The address may say which tier this page is about, and the server can
-     act on it, which is what the preference never could.**
-     The tier is a reader's own setting in `localStorage`, so the server has
-     never seen it and the attribute is applied in an effect: a reader who
-     prefers base gets a frame of styled before it switches. A query parameter
-     is in the request, so the attribute can be in the HTML, and this is the
-     first tier state on the site that does not flash.
+/**
+ * **The address may say which tier this page is about, and the page acts on it
+ * before it paints.**
+ *
+ * The tier is a reader's own setting in `localStorage`, applied in an effect, so
+ * a reader who prefers base gets a frame of styled before it switches. `?tier=`
+ * is read by this script instead, which runs as the parser reaches it, before
+ * the article under it is parsed, so the forced tier does not flash either.
+ *
+ * In the page and not on the server, so the page reads no request and is built
+ * once: reading `searchParams` made all 145 reference pages render on every
+ * request, 0.3 s warm and up to 3 s cold, measured December 8, 2026.
+ *
+ * It forces the page and never writes storage. Following somebody's link must
+ * not re-set your own drawer, which is why `preferences.tsx` skips its stored
+ * value when the address said something. Only the two literals reach the
+ * attribute.
+ */
+const TIER_FROM_ADDRESS =
+  "(function(){var t=new URLSearchParams(location.search).get('tier');" +
+  "if(t==='headless')document.documentElement.dataset.apiTier='headless';" +
+  "else if(t==='styled')delete document.documentElement.dataset.apiTier})()"
 
-     It forces the page and never writes storage. Following somebody's link must
-     not re-set your own drawer, which is why `preferences.tsx` skips its stored
-     value when the address said something. Validated against the two literals
-     before it reaches a script tag. */
-  const asked = (await searchParams).tier
-  const forced = asked === 'headless' || asked === 'styled' ? asked : undefined
+export default async function FamilyDocs({ params }: { params: Promise<{ family: string }> }) {
+  const family = findFamily((await params).family)
   if (!family) {
     notFound()
   }
@@ -685,17 +689,10 @@ export default async function FamilyDocs({
        between families and keeps the state a reader set on it. */
     <>
       <TierAddress />
-      {forced && (
-        <script
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: one of two literals this file chose
-          dangerouslySetInnerHTML={{
-            __html:
-              forced === 'headless'
-                ? "document.documentElement.dataset.apiTier='headless'"
-                : 'delete document.documentElement.dataset.apiTier',
-          }}
-        />
-      )}
+      <script
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: a constant this file wrote
+        dangerouslySetInnerHTML={{ __html: TIER_FROM_ADDRESS }}
+      />
       <article className={docsShell.docsMain}>
         {/* `3xl`, the top of the scale, because a section break should be the
             largest space on the page: at `2xl` Import sits as far from Preview as
@@ -804,11 +801,9 @@ export default async function FamilyDocs({
                        reference who opens the sandbox was looking at the headless
                        API and arrived at the styled example, because the sandbox
                        reads its own tier from a preference this page had already
-                       overridden. Carried only when it was forced, so an ordinary
-                       link stays `?e=family.slug`. */
-                    sandboxHref={`/design/sandbox?e=${family.slug}.${example.slug}${
-                      forced ? `&tier=${forced}` : ''
-                    }`}
+                       overridden. The preview adds the address's tier after it
+                       mounts, so an ordinary link stays `?e=family.slug`. */
+                    sandboxHref={`/design/sandbox?e=${family.slug}.${example.slug}`}
                   />
                 </div>
               ))
@@ -1020,14 +1015,9 @@ export default async function FamilyDocs({
                           need every row underlined and blue. The variant carries
                           the muted color, drops the rule, and moves to full
                           foreground on hover. */}
-                        <Link
-                          data-link="quiet"
-                          href={`/design/sandbox?e=${family.slug}.${example.slug}${
-                            forced ? `&tier=${forced}` : ''
-                          }`}
-                        >
+                        <SandboxLink href={`/design/sandbox?e=${family.slug}.${example.slug}`}>
                           {example.label}
-                        </Link>
+                        </SandboxLink>
                       </helix-table-cell>
                       {/* A dash where nobody has written one yet. An empty cell
                         reads as data that failed to load; a dash reads as a

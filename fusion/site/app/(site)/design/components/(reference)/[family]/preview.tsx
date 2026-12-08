@@ -7,6 +7,7 @@ import type {
   HelixSandboxPreview,
 } from '@fusion.dev/helix'
 import { useEffect, useRef, useState } from 'react'
+import { useAddressTier, withAddressTier } from '@/hooks/use-address-tier/use-address-tier'
 import { useSandboxEditor } from '@/hooks/use-sandbox-editor/use-sandbox-editor'
 import { PREVIEW_RELAY } from '@/preview/preview-relay'
 import {
@@ -166,6 +167,9 @@ export function ComponentPreview({
   /* Solid until the reader asks, as the sandbox starts: the example as it
      was written. */
   const [material, setMaterial] = useState<PreviewMaterial>('solid')
+  /* The tier the address named, carried on to the sandbox. */
+  const tier = useAddressTier()
+  const openHref = withAddressTier(sandboxHref, tier)
   /* **The editor is a subpath and it is asked for after hydration**, which is
      two decisions rather than one. The subpath because it carries CodeMirror
      and a page showing a sandbox without an editable pane should not pay for
@@ -364,7 +368,7 @@ export function ComponentPreview({
             <a
               aria-label="Open in the sandbox"
               className={sheet.docsPreviewOpen}
-              href={material === 'solid' ? sandboxHref : `${sandboxHref}&m=${material}`}
+              href={material === 'solid' ? openHref : `${openHref}&m=${material}`}
             >
               <helix-icon name="arrow-square-out"></helix-icon>
             </a>
