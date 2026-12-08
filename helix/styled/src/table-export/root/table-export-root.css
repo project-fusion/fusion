@@ -84,6 +84,20 @@
   color: var(--helix-color-foreground);
 }
 
+/* **An unchosen segment answers the pointer as Toggle Group's do**: the light
+   wash under the pointer and the press wash held. Hiding the radio's circle
+   took its hover with it, and the segments drew nothing new under the pointer
+   or the press, 235 at all three in light, in round 19. */
+:is([part="columns"], [part="values"], [part="format"])
+  [part~="choice"]:not([part~="choice-checked"])::part(item):hover {
+  background-color: var(--helix-color-hover-subtle);
+}
+
+:is([part="columns"], [part="values"], [part="format"])
+  [part~="choice"]:not([part~="choice-checked"])::part(item):active {
+  background-color: var(--helix-color-press);
+}
+
 :is([part="columns"], [part="values"], [part="format"]) [part~="choice"]::part(item):focus-visible {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
   outline-offset: var(--helix-size-focus-offset);

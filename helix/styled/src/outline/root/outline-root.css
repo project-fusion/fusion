@@ -104,6 +104,12 @@
   text-decoration: none;
 }
 
+/* And held, the press wash, a step past the hover, as a List or Tree row's
+   press is: a link held down drew its hover, in round 19. */
+::slotted(a:active) {
+  background-color: var(--helix-color-press);
+}
+
 ::slotted(a[aria-current]) {
   color: var(--outline-link-current-color, var(--helix-color-foreground));
   /* One step above the rest. */
