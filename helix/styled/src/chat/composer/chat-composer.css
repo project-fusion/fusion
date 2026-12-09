@@ -488,6 +488,19 @@
   padding: var(--helix-space-none);
 }
 
+/* **Dictate's press reaches `--helix-size-target`**, as Send's does below, in
+   a transparent box, so nothing drawn moves. It drew 24 by 28 to a finger
+   (round 18). */
+[part~="voice"] {
+  position: relative;
+}
+
+[part~="voice"]::after {
+  content: "";
+  inset: calc((var(--helix-size-target) - 100%) / -2);
+  position: absolute;
+}
+
 [part="mark"],
 [part~="voice"] svg {
   block-size: var(--helix-size-icon-tight);
