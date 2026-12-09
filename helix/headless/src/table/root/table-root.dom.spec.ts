@@ -558,6 +558,36 @@ describe('an empty table', () => {
   })
 })
 
+describe('a loading table that keeps room for its rows', () => {
+  /* A loading table stood 100 pixels tall and 208 once four rows came, so the
+     page under it moved. `loading-rows` hands the count to the sheet, on the
+     `table` part and never on the host, and only while there are no rows. */
+  test('names the rows it keeps room for while loading with none, and nothing otherwise', async () => {
+    const host = (await mount(
+      '<helix-headless-table label="Deployments" loading loading-rows="4"><helix-headless-table-column>A</helix-headless-table-column></helix-headless-table>',
+    )) as Updating & { loading: boolean; loadingRows: number }
+    await settle(host)
+    const table = part(host, 'table') as HTMLElement
+    expect(host.loadingRows).toBe(4)
+    expect(table.style.getPropertyValue('--_table-loading-rows')).toBe('4')
+    expect(host.getAttributeNames().sort()).toEqual(['label', 'loading', 'loading-rows'])
+
+    host.loading = false
+    await settle(host)
+    expect(table.style.getPropertyValue('--_table-loading-rows')).toBe('')
+  })
+
+  test('keeps no room unless asked', async () => {
+    const host = (await mount(
+      '<helix-headless-table label="Deployments" loading><helix-headless-table-column>A</helix-headless-table-column></helix-headless-table>',
+    )) as Updating
+    await settle(host)
+    expect(
+      (part(host, 'table') as HTMLElement).style.getPropertyValue('--_table-loading-rows'),
+    ).toBe('')
+  })
+})
+
 describe('a table sort, told after it stood', () => {
   test('sends helix-sort with the order, and nothing for a refused one', async () => {
     const host = (await mount(sortable)) as Sorting

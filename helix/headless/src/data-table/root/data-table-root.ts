@@ -595,6 +595,20 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   protected override statusSlots = true
 
   /**
+   * How many rows' height a loading table with no rows keeps, so the page
+   * under it holds still when they arrive. Unset, 0, a paginated table keeps
+   * a page, `page-size` rows, and any other keeps the loading line's one.
+   *
+   * **A page because a page is what comes back.** A loading table stood 100
+   * pixels tall, its headings and the loading line, and 208 once four rows
+   * arrived, so everything under it moved down the moment the data came.
+   * Only while `loading` is set and there are no rows: a table that reloads
+   * keeps the rows it has, dimmed, and needs no room.
+   */
+  @property({ attribute: 'loading-rows', converter: numberConverter('loading-rows', 0, 'rows') })
+  loadingRows = 0
+
+  /**
    * The word for an ascending sort, in a `sorted-label` that writes `{order}`.
    *
    * @deprecated Write the whole sentence for each order in `sorted-label`, with
@@ -4555,11 +4569,25 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
        it has one page and draws nothing, and then a row appears under the rows
        once they arrive. Held while the served page is full, so the result may
        run on; a shorter one is the whole result, on one page. */
+    /* The rows a loading table with nothing to show keeps room for: those
+       `loading-rows` asks, or a page of a paginated table. */
+    const asked = Math.max(0, Math.floor(this.loadingRows) || 0)
+    const reserved =
+      this.loading && !filled && this.errorText === ''
+        ? asked > 0
+          ? asked
+          : this.paginated
+            ? this.pageSize
+            : 0
+        : 0
     const held =
-      serving &&
-      this.paginated &&
-      !countKnown &&
-      (!this.sourceKnown || this.servedRows.length >= this.pageSize)
+      (serving &&
+        this.paginated &&
+        !countKnown &&
+        (!this.sourceKnown || this.servedRows.length >= this.pageSize)) ||
+      /* And while a paginated table loads its first page into the room it
+         keeps, so the pagination's row is there before the page is. */
+      (this.paginated && reserved > 0)
     /* **On the grid, which is the host.** `aria-rowcount` and `aria-colcount`
        belong to a table or a grid and mean nothing on a `rowgroup`, which is
        where they sat, so a windowed or paged result never said how long it
@@ -4577,7 +4605,16 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
         role="rowgroup"
         aria-busy=${this.loading ? 'true' : nothing}
         ?data-scroller=${this.windowed}
-        style=${template ? `--data-table-template: ${template}` : nothing}
+        style=${
+          template || reserved > 0
+            ? [
+                template ? `--data-table-template: ${template}` : '',
+                reserved > 0 ? `--_data-table-loading-rows: ${reserved}` : '',
+              ]
+                .filter(Boolean)
+                .join('; ')
+            : nothing
+        }
         @scroll=${this.handleScroll}
       >
         <div part="head" role="row" aria-rowindex="1">

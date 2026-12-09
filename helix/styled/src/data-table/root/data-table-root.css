@@ -580,6 +580,17 @@
   );
 }
 
+/* On a touch screen the pages grow to the target, and so does the row held
+   for them: at the control height alone it stood 12 pixels short at 390. */
+@media (pointer: coarse) {
+  [part="footer"][data-held] {
+    min-block-size: calc(
+      max(var(--pagination-size, var(--helix-size-control-tight)), var(--helix-size-target)) +
+      var(--data-table-footer-gap, var(--helix-space-sm))
+    );
+  }
+}
+
 [part="footer"][data-held] [part="pagination"] {
   visibility: hidden;
 }
@@ -602,6 +613,15 @@
 [part="empty"],
 [part="loading"] {
   grid-column: 1 / -1;
+}
+
+/* **A loading table with no rows keeps the room its rows will take**: as many
+   as `loading-rows` asks, or a page of a paginated table, a row being the
+   control height every cell is held to. The line stays at the top of it,
+   where the first row will be. Nothing while it asks for none. */
+[part="loading"] {
+  box-sizing: border-box;
+  min-block-size: calc(var(--_data-table-loading-rows, 0) * var(--helix-size-control));
 }
 
 /* What the table says when its rows did not load: the same line as the empty
