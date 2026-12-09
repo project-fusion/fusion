@@ -199,6 +199,21 @@ describe('a loading table that keeps room for its rows', () => {
     remove()
   })
 
+  test('draws no loading line under rows it already shows, and still says it', async () => {
+    const { element, remove } = await mount(
+      `<helix-headless-data-table label="Invoices" page-size="4">
+        <helix-headless-table-column field="name">Name</helix-headless-table-column>
+      </helix-headless-data-table>`,
+      rows,
+    )
+    await settled(element)
+    ;(element as Table & { loading: boolean }).loading = true
+    await settled(element)
+    expect(part(element, 'loading')).toBeNull()
+    expect(part(element, 'live')?.textContent).not.toBe('')
+    remove()
+  })
+
   test('keeps no room for a table that is not paginated and asks for none', async () => {
     const { element, remove } = await mount(
       `<helix-headless-data-table label="Invoices" loading>

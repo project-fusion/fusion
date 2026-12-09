@@ -62,6 +62,18 @@ describe('which message a field shows', () => {
     expect(host.resolvedFeedback).toBe('Pick a color')
   })
 
+  test('and none once the attribute is removed or the property unset', async () => {
+    const host = await field('feedback="Pick a color"')
+    host.removeAttribute('feedback')
+    await host.updateComplete
+    expect(host.feedback).toBe('')
+    expect(host.resolvedFeedback).toBe('')
+    host.feedback = 'Again'
+    ;(host as { feedback: string | undefined }).feedback = undefined
+    await host.updateComplete
+    expect(host.feedback).toBe('')
+  })
+
   /* The consumer's wins outright, even over a platform verdict, because they
      said something specific about their own form and the browser said something
      generic about an input. */

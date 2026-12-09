@@ -4652,7 +4652,15 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
               : nothing
             : html`${this.renderSpacer('before', kept)}${this.renderRows(rows, page)}${this.renderSpacer('after', kept)}`
         }
-        ${this.renderMore(page)}${this.errorText === '' ? this.renderStatus(filled, 'gridcell') : this.renderError()}
+        ${this.renderMore(page)}${
+          this.errorText !== ''
+            ? this.renderError()
+            : /* A table that reloads keeps its rows, dimmed, and draws no line under
+                 them to push the page down: the live region still says it. */
+              filled
+              ? nothing
+              : this.renderStatus(filled, 'gridcell')
+        }
       </div>
       ${this.errorText === '' ? this.renderLive(filled) : html`<span part="live" role="status">${this.errorText}</span>`}
       ${this.renderEdits()}
