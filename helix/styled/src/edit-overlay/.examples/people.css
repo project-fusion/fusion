@@ -1,0 +1,48 @@
+/* Three blocks of a page: a quote another person is editing, and a row of
+   dates the assistant proposes, under a heading. */
+.studio {
+  background-color: var(--helix-color-surface);
+  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-md);
+  color: var(--helix-color-foreground);
+  font-family: var(--helix-font-sans);
+  overflow: hidden;
+  position: relative;
+}
+
+.studio section {
+  padding: var(--helix-space-xl) var(--helix-space-lg);
+}
+
+.studio section + section {
+  border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
+}
+
+.studio h2 {
+  font-family: var(--helix-font-display);
+  font-size: var(--helix-text-2xl);
+  margin: 0;
+}
+
+.studio blockquote {
+  font-family: var(--helix-font-display);
+  font-size: var(--helix-text-lg);
+  line-height: 1.4;
+  margin: 0;
+  max-inline-size: 48ch;
+}
+
+.dates {
+  display: grid;
+  gap: var(--helix-space-md);
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+
+.dates strong {
+  display: block;
+}
+
+.dates span {
+  color: var(--helix-color-foreground-muted);
+  font-size: var(--helix-text-sm);
+}

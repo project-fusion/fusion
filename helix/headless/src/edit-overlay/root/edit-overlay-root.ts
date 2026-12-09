@@ -317,6 +317,23 @@ export class HelixHeadlessEditOverlay extends HelixElement {
       }
     }
     this.watch(targets)
+    for (const child of this.knownChildren) {
+      ;(child as { replace?: () => void }).replace?.()
+    }
+    /* A block's tools and the format bar crowd a field's tag as another
+       field does: the tag moves to the bottom edge rather than run under
+       them. */
+    const tools = outlines
+      .filter((outline) => outline.status !== undefined)
+      .flatMap((outline) => [...outline.children].filter((child) => child.slot === 'toolbar'))
+      .concat(
+        this.knownChildren.flatMap((child) => {
+          const surface = (child as { surface?: HTMLElement | null }).surface
+          return surface ? [surface] : []
+        }),
+      )
+      .map((child) => boxOf(child, origin))
+      .filter((box) => box.width > 0 && box.height > 0)
     for (const outline of outlines) {
       const box = outline.box
       if (!box) {
@@ -326,6 +343,7 @@ export class HelixHeadlessEditOverlay extends HelixElement {
         .filter((other) => other !== outline && other.status !== undefined)
         .filter((other) => other.block === outline.block)
         .flatMap((other) => (other.box ? [other.box] : []))
+        .concat(outline.block ? [] : tools)
       const tag = outline.tagElement
       if (tag && outline.tagEdge === 'top') {
         const rise = origin.top + box.y - tag.getBoundingClientRect().top

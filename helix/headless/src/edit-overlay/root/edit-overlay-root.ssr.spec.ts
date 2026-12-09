@@ -18,7 +18,7 @@ describe('edit overlay server output', () => {
       <helix-headless-edit-overlay-tools slot="toolbar"></helix-headless-edit-overlay-tools>
     </helix-headless-edit-overlay-outline>
     <helix-headless-edit-overlay-outline
-      scope="field"
+      kind="field"
       name="Title"
       status="hover"
       rects="100 120 600 48, 160 168 480 48"

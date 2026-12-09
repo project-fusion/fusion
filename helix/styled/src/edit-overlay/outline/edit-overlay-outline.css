@@ -10,8 +10,8 @@
    line sits off the letters. The boxes are measured from the overlay's left
    edge, so the outline is placed with physical edges. */
 [part="outline"] {
-  --_color: var(--edit-overlay-color, var(--helix-color-primary));
-  --_ink: var(--helix-color-foreground-on-primary);
+  --_color: var(--edit-overlay-color, var(--helix-color-accent));
+  --_ink: var(--helix-color-foreground-on-accent);
   --_pad-block: 0px;
   --_pad-inline: 0px;
   --_tag-height: var(--helix-size-tag);
@@ -62,11 +62,12 @@
   --_color: var(--edit-overlay-outline-person-color, var(--helix-color-foreground-muted));
 }
 
-/* **A proposal is the accent**, with the faintest wash of it over the
-   content, so it reads as not yet kept. */
+/* **A proposal is the success green**, apart from the selection's accent,
+   with the faintest wash of it over the content, so it reads as not yet
+   kept. */
 :host(:state(proposed)) [part="outline"] {
-  --_color: var(--edit-overlay-proposed-color, var(--helix-color-accent));
-  --_ink: var(--helix-color-foreground-on-accent);
+  --_color: var(--edit-overlay-proposed-color, var(--helix-color-success));
+  --_ink: var(--helix-color-foreground-on-status);
 
   background-color: color-mix(in oklab, var(--_color) 5%, transparent);
 }
@@ -77,7 +78,7 @@
 }
 
 /* **The tag.** On a block it sits inside the top left corner; on a field it
-   straddles the top edge near the right corner, out of the way of the words.
+   stands on the top edge near the right corner, out of the way of the words.
    Physical corners, as the boxes are measured from the overlay's left edge. */
 [part="tag"] {
   align-items: center;
@@ -118,16 +119,18 @@
   top: auto;
 }
 
+/* **A field's tag stands just outside its edge**, so it never covers the
+   field's own words, however short a line the field is. */
 :host(:state(field)) [part="tag"] {
-  border-radius: var(--helix-radii-sm);
-  box-shadow: 0 0 0 var(--helix-border-thick) var(--_ink);
+  border-radius: var(--helix-radii-sm) var(--helix-radii-sm) 0 0;
   left: auto;
   right: var(--helix-space-xs);
-  top: calc(var(--_tag-height) / -2);
+  top: calc(var(--_tag-height) * -1);
 }
 
 :host(:state(field):state(tag-bottom)) [part="tag"] {
-  bottom: calc(var(--_tag-height) / -2);
+  border-radius: 0 0 var(--helix-radii-sm) var(--helix-radii-sm);
+  bottom: calc(var(--_tag-height) * -1);
   top: auto;
 }
 

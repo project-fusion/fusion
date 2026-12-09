@@ -1,0 +1,63 @@
+<!-- @summary A site's hero chosen with its block tools and its title open for typing, the row of facts under the pointer with a button that adds a block after it, and a section below. -->
+<link
+  href="styles.css"
+  rel="stylesheet"
+>
+
+<div class="studio">
+  <div class="site">
+    <section
+      class="hero"
+      id="hero"
+    >
+      <h1 id="hero-title">Where summer starts on the water</h1>
+      <p>Two weeks of lake days, cabin nights, and friends who stay.</p>
+    </section>
+    <section
+      class="facts"
+      id="facts"
+    >
+      <div><strong>Since 1971</strong><span>Run by former campers</span></div>
+      <div><strong>34 activities</strong><span>Chosen each morning</span></div>
+      <div><strong>6-acre lake</strong><span>Canoes and paddleboards</span></div>
+      <div><strong>50 counselors</strong><span>From across the country</span></div>
+    </section>
+    <section
+      class="story"
+      id="story"
+    >
+      <h2>What a day at camp holds</h2>
+      <p>Mornings on the water, afternoons in the woodshop, and a campfire to end every night.</p>
+    </section>
+  </div>
+
+  <helix-edit-overlay>
+    <helix-edit-overlay-outline
+      for="hero"
+      movable
+      name="Hero"
+      status="chosen"
+      value="hero"
+    >
+      <helix-edit-overlay-tools slot="toolbar"></helix-edit-overlay-tools>
+    </helix-edit-overlay-outline>
+    <helix-edit-overlay-outline
+      for="hero-title"
+      kind="field"
+      name="Title"
+      status="chosen"
+    ></helix-edit-overlay-outline>
+    <helix-edit-overlay-outline
+      addable
+      for="facts"
+      name="Facts"
+      status="hover"
+      value="facts"
+    ></helix-edit-overlay-outline>
+    <helix-edit-overlay-outline
+      for="story"
+      name="Section"
+      value="story"
+    ></helix-edit-overlay-outline>
+  </helix-edit-overlay>
+</div>

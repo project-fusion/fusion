@@ -1,0 +1,76 @@
+/* A small site for the overlay to draw over: a hero, a row of facts, and a
+   section. The site is the page's own markup; the overlay sits over it. */
+.studio {
+  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-md);
+  overflow: hidden;
+  position: relative;
+}
+
+.site {
+  background-color: var(--helix-color-surface);
+  color: var(--helix-color-foreground);
+  font-family: var(--helix-font-sans);
+}
+
+.hero {
+  align-items: center;
+  background-image: linear-gradient(160deg, #1d3557 0%, #2a6f97 55%, #8ab17d 100%);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: var(--helix-space-sm);
+  padding: var(--helix-space-3xl) var(--helix-space-lg);
+  text-align: center;
+}
+
+.hero h1 {
+  font-family: var(--helix-font-display);
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  font-weight: 600;
+  line-height: 1.1;
+  margin: 0;
+  max-inline-size: 16ch;
+}
+
+.hero p {
+  margin: 0;
+  max-inline-size: 36ch;
+  opacity: 0.9;
+}
+
+.facts {
+  display: grid;
+  gap: var(--helix-space-md);
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  padding: var(--helix-space-xl) var(--helix-space-lg);
+}
+
+.facts strong {
+  display: block;
+  font-family: var(--helix-font-display);
+  font-size: var(--helix-text-lg);
+}
+
+.facts span {
+  color: var(--helix-color-foreground-muted);
+  font-size: var(--helix-text-sm);
+}
+
+.story {
+  border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
+  padding: var(--helix-space-xl) var(--helix-space-lg) var(--helix-space-2xl);
+}
+
+.story h2 {
+  font-family: var(--helix-font-display);
+  font-size: var(--helix-text-2xl);
+  font-weight: 600;
+  margin: 0 0 var(--helix-space-xs);
+}
+
+.story p {
+  color: var(--helix-color-foreground-muted);
+  margin: 0;
+  max-inline-size: 60ch;
+}

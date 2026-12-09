@@ -11,7 +11,7 @@ import { styles } from './edit-overlay-root.css.js'
  * A layer the size of the box it is placed in, `position: absolute` with
  * `inset: 0`, that takes no pointer events, so put it inside the positioned
  * box that holds the content or the frame. The selection color is the theme's
- * primary, and a proposal is drawn in its accent.
+ * accent, and a proposal is drawn in its success green.
  *
  * The tools and the format bar are the one glass, as every floating surface
  * is. A line drawn across the gap marks where a moved block lands.
@@ -30,7 +30,7 @@ import { styles } from './edit-overlay-root.css.js'
  * @practice Set `inset-top` to the height of the site's fixed header. - Tags and tools then stay below the header the site draws over its content.
  * @documentation https://fusion.dev/design/components/edit-overlay
  *
- * @cssproperty --edit-overlay-color - The color of the outlines, tags, and the line a move draws. Defaults to the theme's primary.
+ * @cssproperty --edit-overlay-color - The color of the outlines, tags, and the line a move draws. Defaults to the theme's accent.
  * @cssproperty --edit-overlay-drag-preview-shadow - The shadow under the tag a pointer drags. Defaults to `--helix-shadow-floating`.
  * @cssproperty --edit-overlay-insertion-size - The thickness of the line that marks where a moved block lands. Defaults to 4 pixels.
  *
