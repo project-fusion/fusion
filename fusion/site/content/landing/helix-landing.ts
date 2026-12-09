@@ -35,7 +35,7 @@ export const HERO = {
    * thing. Two fields keep one sentence in one place and let the page decide
    * which half is painted.
    */
-  accent: 'software with AI agents',
+  accent: 'Software With AI Agents',
   /** The longer form, for a search result and a link preview. */
   description:
     'Helix gives your agents one design system, Cortex gives them memory, and our engineers build with you.',
@@ -96,17 +96,17 @@ export const PROBLEM = {
 export const MECHANISMS: readonly Capability[] = [
   {
     bullets: ['Enter one brand color and get a full palette'],
-    claim: 'Set your brand with one color',
+    claim: 'Set Your Brand With One Color',
     name: 'Theming',
   },
   {
     bullets: ['Custom elements that run in any framework, or in none'],
-    claim: 'Use one system in every framework',
+    claim: 'Use One System in Every Framework',
     name: 'Components',
   },
   {
     bullets: ['Contrast is measured on every release'],
-    claim: 'Catch what an agent gets wrong',
+    claim: 'Catch What an Agent Gets Wrong',
     name: 'Checks',
   },
   {
@@ -116,7 +116,7 @@ export const MECHANISMS: readonly Capability[] = [
        a description of it. The CLI serves the same derivation over MCP and is
        deliberately not cited here: it does not publish yet. */
     bullets: ['Every tag, property, and event in one manifest at a URL'],
-    claim: 'Give AI agents the reference you read',
+    claim: 'Give AI Agents the Reference You Read',
     name: 'Agents',
   },
 ]

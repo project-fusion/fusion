@@ -113,7 +113,7 @@ export default async function Home() {
               explains, so you can see it is the same subject in more depth. */}
           <helix-flex class={band.bandSection} direction="column" gap="md">
             <Eyebrow>Theming</Eyebrow>
-            <SectionTitle>Every pair Helix solves, checked for contrast</SectionTitle>
+            <SectionTitle>Every Pair Helix Solves, Checked for Contrast</SectionTitle>
             <Lede>You enter one brand color, and Helix computes every token from it.</Lede>
           </helix-flex>
           <DerivationDiagrams className={band.bandSection} engine={await serverTheme()} />
@@ -131,7 +131,7 @@ export default async function Home() {
               {/* Named after the card above that this band explains, like the
                   Theming band. */}
               <Eyebrow>Components</Eyebrow>
-              <SectionTitle>The panel runs in your browser</SectionTitle>
+              <SectionTitle>The Panel Runs in Your Browser</SectionTitle>
               <helix-flex
                 align-items="start"
                 class="siteActions"
@@ -248,7 +248,7 @@ export default async function Home() {
             <helix-flex align-items="center" gap="md" justify-content="between" wrap>
               <helix-flex direction="column" gap="sm">
                 <Eyebrow>Insights</Eyebrow>
-                <SectionTitle>How we decide, and why</SectionTitle>
+                <SectionTitle>How We Decide, and Why</SectionTitle>
               </helix-flex>
               <Link className="siteActions" data-button="subtle" href="/insights">
                 Read all articles
@@ -284,7 +284,7 @@ export default async function Home() {
 
         <section className={styles.closingCard} data-band data-closing id="close">
           <helix-flex align-items="center" data-shell direction="column" gap="lg">
-            <SectionTitle>Work with us</SectionTitle>
+            <SectionTitle>Work With Us</SectionTitle>
             <Lede>
               Tell us what you need built. If we are not the right team for it, we will tell you.
             </Lede>
