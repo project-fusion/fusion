@@ -97,7 +97,7 @@ const PROSE: Route[] = [
     path: '/legal/terms',
     priority: 0.3,
     section: 'Fusion',
-    title: 'Terms of use',
+    title: 'Terms of Use',
   },
   {
     description: findSitePage('/legal/privacy')?.description ?? '',
@@ -113,7 +113,7 @@ const PROSE: Route[] = [
     path: '/legal/acceptable-use',
     priority: 0.3,
     section: 'Fusion',
-    title: 'Acceptable use',
+    title: 'Acceptable Use',
   },
   {
     description: 'A design system of web components, themed from your brand color.',
@@ -153,7 +153,7 @@ const PROSE: Route[] = [
     path: '/agents/docs',
     priority: 0.8,
     section: 'Cortex',
-    title: 'Cortex docs',
+    title: 'Cortex Docs',
   },
   {
     description:
@@ -197,7 +197,7 @@ const PROSE: Route[] = [
     path: '/design/theme',
     priority: 0.6,
     section: 'Helix',
-    title: 'Theme builder',
+    title: 'Theme Builder',
   },
 ]
 
