@@ -4,14 +4,9 @@
    message gives them the values its turns take there. Outside `data-prose`
    they stay plain, as the base layer resets them on the web. */
 import type { Row as ChartRow, RowCell } from '@fusion.dev/helix-core/chart'
-import {
-  publishChartSource,
-  type Tokens,
-  useInheritedText,
-  useTokens,
-} from '@fusion.dev/helix-native'
 import * as React from 'react'
 import { ScrollView, Text, View } from 'react-native'
+import { publishChartSource, type Tokens, useInheritedText, useTokens } from '../helix-native'
 import { type Props, proseInk, Span } from './words.native'
 
 type Kind = 'document' | 'plain' | 'turn'

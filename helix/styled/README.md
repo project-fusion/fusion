@@ -49,7 +49,7 @@ gives it `HelixTabs`, `HelixTab`, and `HelixTabPanel`, drawn with
 [`@fusion.dev/helix-native`](https://www.npmjs.com/package/@fusion.dev/helix-native).
 
 ```sh
-npx expo install @fusion.dev/helix react-native-gesture-handler react-native-reanimated react-native-worklets
+npx expo install @fusion.dev/helix @fusion.dev/helix-native react-native-gesture-handler react-native-reanimated react-native-worklets
 ```
 
 ```tsx

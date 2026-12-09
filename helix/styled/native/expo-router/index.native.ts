@@ -16,7 +16,6 @@ import {
   routeOf,
   trailOf,
 } from '@fusion.dev/helix-core/route-paths'
-import { HelixRoot, type HelixRootProps, useInsideHelixRoot } from '@fusion.dev/helix-native'
 import { router, usePathname } from 'expo-router'
 import {
   createElement,
@@ -27,6 +26,7 @@ import {
   useRef,
 } from 'react'
 import { Linking } from 'react-native'
+import { HelixRoot, type HelixRootProps, useInsideHelixRoot } from '../helix-native'
 
 /** What `HelixAppRoot` takes: `HelixRoot`'s theme and keyboard, and the app. */
 export interface HelixAppRootProps extends HelixRootProps {

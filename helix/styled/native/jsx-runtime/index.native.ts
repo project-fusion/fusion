@@ -34,8 +34,9 @@
    On the web, `src/jsx-runtime/jsx-runtime.ts` is React's own runtime, since
    the web draws the elements themselves, so one `jsxImportSource` serves
    both platforms. The `JSX` namespace is React's on both. */
-import { HelixTheme, hookPrefix, regionNames, warnWebTag } from '@fusion.dev/helix-native'
+
 import * as React from 'react'
+import { HelixTheme, hookPrefix, regionNames, warnWebTag } from '../helix-native'
 import { Paragraph, Prose } from './prose.native'
 import { hasComponent, PROSE_SPACED, TAGS } from './tags.native'
 import { Box, camel, Missing, noteFragment, type Props, Section, Span } from './words.native'
