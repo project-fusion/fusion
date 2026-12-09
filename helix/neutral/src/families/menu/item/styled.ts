@@ -1,10 +1,11 @@
+import floatingEntrance from '../../../fragments/floating-entrance.js'
+import floatingPanel from '../../../fragments/floating-panel.js'
 import rowFragment from '../../../fragments/row.js'
 import {
   difference,
   first,
   fn,
   hookOf,
-  list,
   measured,
   mix,
   native,
@@ -49,8 +50,10 @@ export default styles(
       itemStart: '0px',
     }),
     own: {
+      floatingBorderColor: null,
+      floatingBorderWidth: null,
+      floatingShadow: null,
       menuBleed: null,
-      menuFrom: null,
       menuItemGlide: null,
       menuItemInk: null,
       menuItemPress: null,
@@ -58,12 +61,10 @@ export default styles(
       menuItemWash: null,
       menuMaterialBackdrop: null,
       menuMaterialFill: null,
-      menuTravel: null,
     },
     stylesheet: 'menu/item/menu-item.generated.css',
   },
   ({ hook, include, on, own, rule }) => {
-    const fast = token('duration-fast')
     const ring = [token('size-focus-ring'), 'solid', token('color-focus-ring')] as const
     const column = sum(token('size-icon'), token('space-xs'))
     /* **The menu's highlight draws the wash while it glides**, and says so
@@ -92,8 +93,15 @@ export default styles(
                 token('color-danger'),
                 mix(token('color-danger'), 75, token('color-foreground')),
               ),
-              menuItemPress: mix(token('color-danger'), 20, 'transparent'),
-              menuItemWash: mix(token('color-danger'), 12, 'transparent'),
+              menuItemPress: scheme(
+                mix(token('color-danger'), 16, 'transparent'),
+                mix(token('color-danger'), 20, 'transparent'),
+              ),
+              /* The hover wash's own strengths, 8 and 12 percent. */
+              menuItemWash: scheme(
+                mix(token('color-danger'), 8, 'transparent'),
+                mix(token('color-danger'), 12, 'transparent'),
+              ),
             },
           },
         ),
@@ -273,63 +281,22 @@ export default styles(
       on({ part: 'surface', selector: '[part="surface"] ::slotted(*)' }, [
         web([rule({ own: { menuItemGlide: 'initial' } })]),
       ]),
-      /* The flyout, the menu's own surface beside the row. */
+      /* The flyout, the menu's own floating panel and entrance beside the row,
+         handed the menu's hooks. */
+      include(floatingPanel),
+      include(floatingEntrance),
       on('surface', [
         rule({
+          own: {
+            floatingBorderColor: hookOf('menu', 'border-color', token('color-border-floating')),
+            floatingBorderWidth: hookOf('menu', 'border-width', token('border-floating')),
+            floatingShadow: hookOf('menu', 'shadow', token('shadow-floating')),
+          },
           backgroundColor: first(
             hookOf('menu', 'background-color'),
             own.menuMaterialFill,
             token('color-surface-overlay'),
           ),
-          border: [
-            hookOf('menu', 'border-width', token('border-floating')),
-            'solid',
-            hookOf('menu', 'border-color', token('color-border')),
-          ],
-          borderRadius: token('radii-sm'),
-          boxShadow: hookOf('menu', 'shadow', token('shadow-floating')),
-          web: { inset: 'auto' },
-          margin: token('space-none'),
-        }),
-      ]),
-      on('surface', [web([rule({ part: { hidden: true } }, { display: 'none' })])]),
-      /* Written out: the vocabulary names no `:popover-open`. */
-      on({ part: 'surface', selector: '[part="surface"]:not(:popover-open)' }, [
-        web([rule({ display: 'none' })]),
-      ]),
-      on('surface', [
-        rule({
-          own: { menuTravel: product(token('space-2xs'), '-1'), menuFrom: 0.96 },
-          opacity: 0,
-          scale: own.menuFrom,
-          transform: fn('translateY', own.menuTravel),
-          transition: list(
-            ['opacity', fast, token('easing-standard')],
-            ['scale', fast, token('easing-emphasized')],
-            ['transform', fast, token('easing-emphasized')],
-            ['display', fast, 'allow-discrete'],
-            ['overlay', fast, 'allow-discrete'],
-          ),
-        }),
-        rule(
-          { placedTop: true },
-          {
-            own: { menuTravel: token('space-2xs') },
-            transformOrigin: [measured('floating-arrow-x', '50%'), '100%'],
-          },
-        ),
-        rule({ placedBottom: true }, { transformOrigin: [measured('floating-arrow-x', '50%'), 0] }),
-        rule({ part: { 'data-placed': true } }, { opacity: 1, scale: 1, transform: 'none' }),
-        rule(
-          { reducedMotion: true },
-          {
-            scale: 1,
-            transform: 'none',
-            transition: 'none',
-          },
-        ),
-        web([rule({ supports: 'not (overlay: auto)' }, { transitionBehavior: 'normal' })]),
-        rule({
           '--menu-item-start': '0px',
           '--menu-item-end': '0px',
           backdropFilter: own.menuMaterialBackdrop('none'),
