@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import type { ColorBytes } from '@fusion.dev/helix-core'
-import { paletteOf, RESTING_PALETTE, type StrandsPaletteStyle } from './palette.js'
+import {
+  LIGHT_INK_ENERGY,
+  paletteOf,
+  RESTING_PALETTE,
+  type StrandsPaletteStyle,
+} from './palette.js'
 
 /** Reads `rgb(r, g, b)`, the form a computed color comes back in, and nothing else. */
 const read = (value: string): ColorBytes | undefined => {
@@ -43,5 +48,47 @@ describe('strands palette', () => {
       read,
     )
     expect(palette).toEqual({ ...RESTING_PALETTE })
+  })
+
+  /* The ink theme on a light page: its glow is the ink, near black, which
+     carries almost no light, so the ribbon measured 1.53:1 at its darkest in
+     round 19. A gray glow carries the ink theme's light instead, and its ink
+     keeps the glow's own level, so it darkens to near black. */
+  test("the ink theme's light ribbon carries light to darken with, and keeps its ink", () => {
+    const palette = paletteOf(
+      {
+        caretColor: 'rgb(240, 240, 240)',
+        color: 'rgb(5, 5, 5)',
+        columnRuleColor: 'rgb(5, 5, 5)',
+        outlineColor: 'rgb(255, 255, 255)',
+        textDecorationColor: 'rgb(30, 30, 30)',
+      },
+      read,
+    )
+    const { glow, tint } = LIGHT_INK_ENERGY
+    expect(palette.glow).toEqual([glow, glow, glow])
+    expect(palette.tint).toEqual([tint, tint, tint])
+    expect(palette.shade).toBeCloseTo(5 / 255, 6)
+  })
+
+  test("a brand's light ribbon is drawn as it was", () => {
+    const palette = paletteOf(style('rgb(247, 248, 250)'), read)
+    expect(palette.glow).toEqual([66 / 255, 138 / 255, 254 / 255])
+    expect(palette.shade).toBeUndefined()
+  })
+
+  test("the ink theme's dark ribbon is drawn as it was", () => {
+    const palette = paletteOf(
+      {
+        caretColor: 'rgb(255, 255, 255)',
+        color: 'rgb(237, 237, 237)',
+        columnRuleColor: 'rgb(5, 5, 5)',
+        outlineColor: 'rgb(0, 0, 0)',
+        textDecorationColor: 'rgb(200, 200, 200)',
+      },
+      read,
+    )
+    expect(palette.glow).toEqual([237 / 255, 237 / 255, 237 / 255])
+    expect(palette.shade).toBeUndefined()
   })
 })
