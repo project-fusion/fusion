@@ -83,4 +83,29 @@ describe('a graph legend beside a bottom panel', () => {
     expect(getComputedStyle(legend).marginBlockEnd).toBe('0px')
     expect(legend.getBoundingClientRect().right).toBeLessThanOrEqual(panel.left)
   })
+
+  geometry('scrolls on a narrow stage with its cut edge faded', async () => {
+    const stage = await staged('bottom', 390)
+    const legend = part(stage.querySelector('helix-graph') as HTMLElement, 'legend') as HTMLElement
+    expect(legend.scrollWidth).toBeGreaterThan(legend.clientWidth)
+    expect(getComputedStyle(legend).maskImage).toContain('gradient')
+  })
+})
+
+describe('a narrow graph legend that fits', () => {
+  geometry('is not faded', async () => {
+    const stage =
+      (await mount(`<helix-stage style="display: block; inline-size: 390px; block-size: 600px">
+      <helix-graph label="Two" legend no-panel style="block-size: 100%"><div></div></helix-graph>
+    </helix-stage>`)) as Updatable
+    const graph = stage.querySelector('helix-graph') as Updatable & { nodes: unknown[] }
+    graph.nodes = ['A', 'B'].map((group, at) => ({ group, id: String(at), label: group }))
+    for (let pass = 0; pass < 6; pass++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      await graph.updateComplete
+    }
+    const legend = part(graph, 'legend') as HTMLElement
+    expect(legend.scrollWidth).toBeLessThanOrEqual(legend.clientWidth)
+    expect(getComputedStyle(legend).maskImage).toBe('none')
+  })
 })

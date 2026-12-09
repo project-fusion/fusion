@@ -9,3 +9,16 @@ helix-stage {
 helix-graph {
   --graph-block-size: 100%;
 }
+
+/* On a narrow stage the pause control is its button alone, at its own size:
+   the pace beside it crushed the panel to 89 pixels and broke over four
+   lines. The button's name still says what it does. */
+helix-stage {
+  container-type: inline-size;
+}
+
+@container (inline-size < 40rem) {
+  #pace {
+    display: none;
+  }
+}
