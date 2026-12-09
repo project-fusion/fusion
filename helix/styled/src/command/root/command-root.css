@@ -82,9 +82,14 @@ helix-listbox::part(search-field) {
   font-size: max(var(--helix-text-field-min), var(--helix-text-md));
 }
 
-/* Room to read, because a palette is scanned rather than filled in. */
+/* Room to read, because a palette is scanned rather than filled in. **The
+   field step, which every density sets**: 8, 12 and 16. The density rules
+   that moved it were `:host(:where([data-density] *))`, a complex selector
+   inside `:host()`, which Chromium drops, so its rows measured 42, 43.5 and
+   45 against WebKit's 26, 43.5 and 53 (round 25). A token the density sets
+   reaches this root in every engine. */
 :host {
-  --_command-row: var(--helix-space-sm);
+  --_command-row: var(--helix-space-field);
   /* Set on the host, not reached for through a part. They are not parts of
      anything here, so `::part(option)` matched nothing at all: measured, the
      rows kept the select's 2xs and the rule did nothing. Read through the
@@ -92,15 +97,6 @@ helix-listbox::part(search-field) {
   --option-block-padding: var(--_command-row);
 }
 
-:host([data-density="sm"]),
-:host(:where([data-density="sm"] *)) {
-  --_command-row: var(--helix-space-2xs);
-}
-
-:host([data-density="lg"]),
-:host(:where([data-density="lg"] *)) {
-  --_command-row: var(--helix-space-md);
-}
 
 /* The keys a reader can press, under the list. */
 [part="footer"] {
