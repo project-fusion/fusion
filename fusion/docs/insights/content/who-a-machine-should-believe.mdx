@@ -1,0 +1,84 @@
+---
+author: Ross Sheppard
+date: 2026-12-08
+description: Trust in an AI rests less on what it knows than on whether it can account for each belief, the standard we already hold a human witness to.
+kicker: Insights
+kind: Essay
+path: /insights/who-a-machine-should-believe
+title: Who a machine should believe
+topic: Agents
+---
+
+When a colleague tells you a customer is unhappy, you weigh it before you act.
+You ask, or you already know, where they heard it: from the customer, from a
+support ticket, or from someone in the hallway. You discount a rumor and act on
+a signed complaint. Most human trust works this way. We rarely trust a claim on
+its own. We trust it through its source.
+
+Language models break this habit. A model learns from a vast number of
+documents and folds them into its weights, and what comes out speaks in one
+voice. A fact from a careful manual and a guess from a forum arrive in the same
+confident sentence. When we ask whether an AI can be trusted, we usually ask
+whether it is accurate. I think the better question is whether it can account
+for what it believes.
+
+## Three questions
+
+An honest witness can answer three questions about any claim. Where did you
+learn it? How sure are you? And what would change if that source turned out to
+be wrong? We ask these of courts, of journalists, and of scientists, and we
+enforce them imperfectly. We should ask them of machines too. For a machine,
+the answers cannot be an afterthought. They have to be part of how it
+remembers.
+
+That is what we built Cortex to do. It keeps what a system knows as records
+with their origins attached. Engram holds two stores: what the system has seen,
+and what it has learned from that. Every learned fact points to the notes it
+came from. Trace links every answer to the facts, the retrievals, and the
+context that produced it, so any claim can be followed back to its source. Each
+fact carries how far to trust it.
+
+The Cortex page shows a small example. A support assistant has answered four
+questions about pricing, and you can choose any answer and see everything it was
+built from. One answer, given in September, cites a price that has since been
+replaced. Engram keeps the old price for exactly that reason: an answer still
+rests on it, and erasing the price would leave that answer pointing at nothing.
+A memory that knows what depends on it can tell the difference between a fact
+that is wrong and a fact that is merely old.
+
+## Forgetting is a duty
+
+People are asked to forget all the time. A statement is retracted, consent is
+withdrawn, a record is sealed. A system that cannot forget precisely can only
+forget everything or nothing, and neither is acceptable.
+
+Precise forgetting depends on provenance. You can remove what came from a
+source only if you recorded what came from it. When you delete a memory in
+Cortex, the context built from it and the answers that context produced go with
+it, and the facts and sources that were never derived from it remain. The right
+to be forgotten turns out to be a question of record keeping. A machine that
+cannot say where it learned something cannot honestly promise to unlearn it.
+
+## The record outlasts the model
+
+Models are replaced every few months. If what a system knows lives only inside
+its model, every replacement is a kind of amnesia: the new model may be smarter,
+but it remembers nothing of what the old one was told, and it cannot explain
+what the old one said.
+
+Institutions solved this problem long ago. A court outlives its judges and a
+company outlives its staff, because the record is kept apart from the people
+who come and go. Memory for AI systems needs the same separation. Cortex keeps
+the record outside the model, so when you replace the model, what the system
+knows and where each piece came from stay where they were.
+
+## Who should believe the machine
+
+So who should a machine believe? The same sources a careful person would:
+sources it can name, trusted in proportion to how much they have earned, and
+never so firmly that it cannot let go when a source is withdrawn.
+
+The harder question runs the other way: who should believe the machine? My
+answer is anyone who can check where it learned what it says. Trust that cannot
+be checked is faith, and we should not ask people to place faith in software.
+We should give them the record, and let them decide.
