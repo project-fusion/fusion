@@ -87,6 +87,8 @@ export const embedUrl = (
  * @practice Give every embed a `poster` of your own. - A frame with no picture in it reads as a gap, and the provider's thumbnail would load from the provider before anyone asked for the video.
  * @documentation https://fusion.dev/design/components/video-embed
  *
+ * @slot play-icon - Replaces the glyph on the play control.
+ *
  * @csspart frame - The box the video plays in, which keeps the video's shape before and after the press.
  * @csspart play - The control that loads and plays the video. Gone once the player loads.
  * @csspart player - The provider's player, an `iframe`, once the press loads it.
@@ -193,6 +195,20 @@ export class HelixHeadlessVideoEmbed extends HelixElement {
     return formatWords(this, 'playLabel', { label: this.label }).trim()
   }
 
+  /**
+   * The play control, with the glyph the `play-icon` slot replaces. Disabled
+   * without a `video-id`, which would load nothing.
+   */
+  protected renderPlay(): TemplateResult {
+    return html`<button
+      part="play"
+      type="button"
+      aria-label=${this.playName}
+      ?disabled=${!this.videoId}
+      @click=${this.handlePlay}
+    ><slot name="play-icon">${drawIcon(play)}</slot></button>`
+  }
+
   protected override render(): TemplateResult {
     const id = this.videoId
     return html`<div part="frame">${
@@ -209,13 +225,7 @@ export class HelixHeadlessVideoEmbed extends HelixElement {
             this.poster
               ? html`<img part="poster" src=${this.poster} alt="" decoding="async" loading="lazy" />`
               : nothing
-          }<button
-            part="play"
-            type="button"
-            aria-label=${this.playName}
-            ?disabled=${!id}
-            @click=${this.handlePlay}
-          >${drawIcon(play)}</button>`
+          }${this.renderPlay()}`
     }</div>`
   }
 }
