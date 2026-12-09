@@ -1,5 +1,33 @@
 <!-- @summary Two hundred tracks running down with the resting `vertical`, and running across as a strip of cards with `horizontal`. -->
 
+<style>
+  #playlist {
+    --virtual-list-block-size: 12em;
+  }
+
+  .trackRow {
+    align-items: center;
+    block-size: max(40px, var(--helix-size-target));
+    display: flex;
+    justify-content: space-between;
+    padding-inline: var(--helix-space-sm);
+  }
+
+  .trackCard {
+    box-sizing: border-box;
+    display: grid;
+    gap: var(--helix-space-2xs);
+    inline-size: 128px;
+    padding: var(--helix-space-2xs);
+  }
+
+  .trackCover {
+    aspect-ratio: 1;
+    background-color: color-mix(in oklab, var(--helix-color-primary) 18%, transparent);
+    border-radius: var(--helix-radii-sm);
+  }
+</style>
+
 <helix-flex
   direction="column"
   gap="lg"
@@ -41,31 +69,3 @@
   document.getElementById('playlist').items = tracks
   document.getElementById('recent').items = tracks
 </script>
-
-<style>
-  #playlist {
-    --virtual-list-block-size: 12em;
-  }
-
-  .trackRow {
-    align-items: center;
-    block-size: max(40px, var(--helix-size-target));
-    display: flex;
-    justify-content: space-between;
-    padding-inline: var(--helix-space-sm);
-  }
-
-  .trackCard {
-    box-sizing: border-box;
-    display: grid;
-    gap: var(--helix-space-2xs);
-    inline-size: 128px;
-    padding: var(--helix-space-2xs);
-  }
-
-  .trackCover {
-    aspect-ratio: 1;
-    background-color: color-mix(in oklab, var(--helix-color-primary) 18%, transparent);
-    border-radius: var(--helix-radii-sm);
-  }
-</style>

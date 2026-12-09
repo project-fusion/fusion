@@ -1,5 +1,16 @@
 <!-- @summary Five hundred people to choose from, with Shift for a range and Control or Command with A for all of them. -->
 
+<style>
+  .personRow {
+    align-items: center;
+    block-size: max(32px, var(--helix-size-target));
+    cursor: default;
+    display: flex;
+    justify-content: space-between;
+    padding-inline: var(--helix-space-sm);
+  }
+</style>
+
 <helix-virtual-list
   id="people"
   key-field="id"
@@ -25,14 +36,3 @@
     team: teams[index % teams.length],
   }))
 </script>
-
-<style>
-  .personRow {
-    align-items: center;
-    block-size: max(32px, var(--helix-size-target));
-    cursor: default;
-    display: flex;
-    justify-content: space-between;
-    padding-inline: var(--helix-space-sm);
-  }
-</style>

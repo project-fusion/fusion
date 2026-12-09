@@ -1,5 +1,21 @@
 <!-- @summary Three thousand swatches four to a line, windowed a line at a time, with the arrow keys moving along a line and down a column. -->
 
+<style>
+  .swatchCell {
+    block-size: 72px;
+    box-sizing: border-box;
+    display: grid;
+    gap: var(--helix-space-2xs);
+    grid-template-rows: 1fr auto;
+    padding: var(--helix-space-2xs);
+  }
+
+  .swatchChip {
+    background-color: color-mix(in oklab, var(--helix-color-primary) 18%, transparent);
+    border-radius: var(--helix-radii-sm);
+  }
+</style>
+
 <helix-virtual-list
   columns="4"
   estimate="72"
@@ -21,19 +37,3 @@
     name: `Swatch ${index + 1}`,
   }))
 </script>
-
-<style>
-  .swatchCell {
-    block-size: 72px;
-    box-sizing: border-box;
-    display: grid;
-    gap: var(--helix-space-2xs);
-    grid-template-rows: 1fr auto;
-    padding: var(--helix-space-2xs);
-  }
-
-  .swatchChip {
-    background-color: color-mix(in oklab, var(--helix-color-primary) 18%, transparent);
-    border-radius: var(--helix-radii-sm);
-  }
-</style>

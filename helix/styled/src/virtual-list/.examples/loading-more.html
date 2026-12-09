@@ -1,5 +1,15 @@
 <!-- @summary Files given as an array and drawn from a row template with links, with more added as you near the end. -->
 
+<style>
+  .fileRow {
+    align-items: center;
+    block-size: max(32px, var(--helix-size-target));
+    display: flex;
+    justify-content: space-between;
+    padding-inline: var(--helix-space-sm);
+  }
+</style>
+
 <helix-virtual-list
   id="files"
   label="Files"
@@ -37,13 +47,3 @@
     }
   })
 </script>
-
-<style>
-  .fileRow {
-    align-items: center;
-    block-size: max(32px, var(--helix-size-target));
-    display: flex;
-    justify-content: space-between;
-    padding-inline: var(--helix-space-sm);
-  }
-</style>
