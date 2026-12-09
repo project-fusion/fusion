@@ -1755,3 +1755,20 @@ describe('an update that changes no column and no row', () => {
     expect(calls).toBe(0)
   })
 })
+
+/* **A value written as text keeps its own direction** (round 25). A formatted
+   size in a right to left table read "MB 4.8": the cell's text is isolated in a
+   `<bdi>`, so the value reads in its own direction and the cell keeps the
+   table's for its alignment. A cell a column draws itself is left as drawn. */
+describe('a text value in a cell', () => {
+  test('is isolated in its own direction', async () => {
+    const { element, remove } = await mount(
+      '<helix-headless-data-table label="Files"><helix-headless-table-column field="name">Name</helix-headless-table-column></helix-headless-data-table>',
+    )
+    const isolated = [...(element.shadowRoot?.querySelectorAll('[part~="cell"] > bdi') ?? [])].map(
+      (one) => one.textContent,
+    )
+    expect(isolated).toContain('delta')
+    remove()
+  })
+})
