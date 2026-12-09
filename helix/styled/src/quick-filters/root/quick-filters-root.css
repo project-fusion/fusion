@@ -113,6 +113,21 @@
   color: var(--helix-color-foreground);
 }
 
+/* **Under forced colors the chosen preset is filled with Highlight**, as a
+   Toggle Group's thumb is: every background becomes Canvas there, so the chosen
+   preset drew exactly as the others did (round 23). */
+@media (forced-colors: active) {
+  [part~="preset-pressed"] {
+    background-color: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  [part~="preset-pressed"] [part="count"] {
+    color: HighlightText;
+  }
+}
+
 [part="count"] {
   color: var(--helix-color-foreground-muted);
   font-variant-numeric: tabular-nums;
