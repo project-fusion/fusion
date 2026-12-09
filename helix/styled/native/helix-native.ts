@@ -37,8 +37,6 @@ export const {
   followLink,
   HelixRoot,
   HelixTheme,
-  behaviorFor,
-  element,
   hookPrefix,
   publishChartSource,
   regionNames,
@@ -53,6 +51,11 @@ export const {
   warnWebTag,
   webOnly,
 } = native
+
+/* Typed by the runtime's own names, which a declaration file of this module
+   can then write: inferred, their types reached a module inside the package. */
+export const behaviorFor: typeof Native.behaviorFor = native.behaviorFor
+export const element: typeof Native.element = native.element
 
 export type {
   DataTableHandle,
