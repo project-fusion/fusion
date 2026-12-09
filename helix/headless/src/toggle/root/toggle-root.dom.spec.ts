@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import { hasState, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
 beforeAll(async () => {
   registerDom()
@@ -189,5 +189,56 @@ describe('a toggle with no name', () => {
     ]) {
       expect([named, ...(await warnedOn(named))]).toEqual([named])
     }
+  })
+})
+
+/* **A toggle that holds only an icon says so**, so the styled tier can draw it
+   square, as an Icon Button is (the owner, December 9, 2026). Words, or a count
+   in `end`, make it a labelled toggle. */
+describe('a toggle that holds only an icon', () => {
+  const icon = '<svg viewBox="0 0 1 1"></svg>'
+
+  test('an icon in start and no words is icon-only', async () => {
+    const host = (await mount(
+      `<helix-headless-toggle value="a" aria-label="Desktop">\n  ${icon.replace('<svg', '<svg slot="start"')}\n</helix-headless-toggle>`,
+    )) as Toggle
+    await host.updateComplete
+    expect(hasState(host, 'icon-only')).toBe(true)
+  })
+
+  test('an icon in the label slot is icon-only too', async () => {
+    const host = (await mount(
+      `<helix-headless-toggle value="a" aria-label="Phone">${icon}</helix-headless-toggle>`,
+    )) as Toggle
+    await host.updateComplete
+    expect(hasState(host, 'icon-only')).toBe(true)
+  })
+
+  test('words beside the icon are not', async () => {
+    const host = (await mount(
+      `<helix-headless-toggle value="a">${icon.replace('<svg', '<svg slot="start"')}Light</helix-headless-toggle>`,
+    )) as Toggle
+    await host.updateComplete
+    expect(hasState(host, 'icon-only')).toBe(false)
+  })
+
+  test('a count in end is not', async () => {
+    const host = (await mount(
+      `<helix-headless-toggle value="a" aria-label="Inbox">${icon}<span slot="end">3</span></helix-headless-toggle>`,
+    )) as Toggle
+    await host.updateComplete
+    expect(hasState(host, 'icon-only')).toBe(false)
+  })
+
+  test('words added later end it', async () => {
+    const host = (await mount(
+      `<helix-headless-toggle value="a" aria-label="Desktop">${icon}</helix-headless-toggle>`,
+    )) as Toggle
+    await host.updateComplete
+    const words = document.createElement('span')
+    words.textContent = 'Desktop'
+    host.append(words)
+    await new Promise((settled) => setTimeout(settled, 0))
+    expect(hasState(host, 'icon-only')).toBe(false)
   })
 })

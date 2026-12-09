@@ -49,6 +49,7 @@ import { property } from 'lit/decorators.js'
  * @csspart item - The button: a radio in a group where one is chosen, and a button with `aria-pressed` on its own or in a group where several can be.
  * @csspart label - The words, between the `start` and `end` slots.
  *
+ * @cssstate icon-only - The toggle holds only an icon, in `start` or the label slot, and no words.
  * @cssstate pressed - The item is pressed, on its own or in a group where several can be.
  * @cssstate selected - The item is chosen.
  *
@@ -171,6 +172,41 @@ export class HelixHeadlessToggle extends MixinSelectableItem(HelixElement) {
     /* A toggle that shows only an icon is announced as "toggle button,
        pressed" and nothing else. Development builds only. */
     auditName(this, () => this.partNamed('item'), 'toggle')
+    this.markIconOnly()
+  }
+
+  /**
+   * Says on the host whether the toggle holds only an icon, so a sheet can draw
+   * it square, as an Icon Button is: a segment sized to a label it does not
+   * have read as a wide pill around one glyph (the owner, December 9, 2026).
+   *
+   * **Read from the toggle's own children, not from a slot's text.** An icon in
+   * `start` or in the label slot, and nothing else that draws: no words, and no
+   * `end`, which holds a count. Whitespace between tags is not a word. Asked
+   * again whenever a slot's content changes.
+   */
+  private markIconOnly = (): void => {
+    let icons = 0
+    let other = false
+    for (const node of this.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        if ((node.textContent ?? '').trim() !== '') {
+          other = true
+        }
+        continue
+      }
+      if (!(node instanceof Element)) {
+        continue
+      }
+      const slot = node.getAttribute('slot')
+      const icon = node.localName.endsWith('-icon') || node.localName === 'svg'
+      if (slot === 'end' || !icon) {
+        other = true
+      } else {
+        icons++
+      }
+    }
+    this.toggleState('icon-only', icons > 0 && !other)
   }
 
   /**
@@ -208,7 +244,7 @@ export class HelixHeadlessToggle extends MixinSelectableItem(HelixElement) {
       ?disabled=${this.disabled}
       tabindex=${alone || (this.focusable ?? this.selected) || !this.childrenKnown ? '0' : '-1'}
       @click=${() => this.select()}
-    ><slot name="start"></slot><span part="label"><slot></slot></span><slot name="end"></slot></button>`
+    ><slot name="start" @slotchange=${this.markIconOnly}></slot><span part="label"><slot @slotchange=${this.markIconOnly}></slot></span><slot name="end" @slotchange=${this.markIconOnly}></slot></button>`
   }
 }
 

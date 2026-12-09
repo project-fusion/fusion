@@ -33,6 +33,12 @@
   margin-inline-start: var(--helix-space-xs);
 }
 
+/* The icon alone sits in the middle of a square item, with no step after it
+   for a label that is not there. */
+:host(:state(icon-only)) ::slotted([slot="start"]) {
+  margin-inline-end: 0;
+}
+
 /* **A label longer than its segment ends in an ellipsis.** The words sat in the
    button's own line, which a flex box cannot cut short, so a 299 pixel segment
    clipped a 328 pixel label 29 pixels at each end with nothing to say so. The
