@@ -25,7 +25,7 @@ tags:
           text: Current step
 - openLink: helix://steps/events/preview
 - extendedWaitUntil:
-    visible: .*Press a step.*
+    visible: .*No events yet.*
     timeout: 15000
 # The first touch on a new screen is lost on the iOS simulator, as
 # `button.yaml` says.
