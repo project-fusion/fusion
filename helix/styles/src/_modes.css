@@ -276,9 +276,10 @@
    photo or a video. Its ground is a dark dim, so the ink is the light one in
    either mode, and a chart's marks take clear's coverage. Where glass goes
    solid, the dim goes to 100%, an opaque dark surface the light ink still
-   reads on. Menu, Popover and Tooltip take it on their surface instead
-   (`shared/material/clear.css`), so the trigger beside it keeps the page's ink:
-   set on the host, a white trigger sat on a light page at 1:1 (round 21). */
+   reads on. Menu, Popover and Tooltip take it on their surface and on the
+   children they show in it, and not on the host, so the trigger beside it
+   keeps the page's ink: set on the host, a white trigger sat on a light page
+   at 1:1 (round 21). */
 :where(
   helix-app-header,
   helix-canvas-node,
@@ -290,6 +291,13 @@
   helix-map-marker,
   helix-stage-panel
 )[material="clear"],
+:where(helix-menu, helix-popover)[material="clear"] > :not([slot="trigger"]),
+helix-tooltip[material="clear"] > [slot="content"],
+helix-menu[material="clear"]::part(surface),
+helix-popover[material="clear"]::part(surface),
+helix-popover[material="clear"]::part(arrow),
+helix-tooltip[material="clear"]::part(surface),
+helix-tooltip[material="clear"]::part(arrow),
 [data-material="clear"] {
   --helix-color-border: var(--_helix-clear-border);
   --helix-color-border-floating: var(--_helix-clear-border);

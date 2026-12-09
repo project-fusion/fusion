@@ -34,7 +34,7 @@ describe('the clear material', () => {
 
   test('works its ground out from the dim on the surface, and sets light ink', () => {
     const modes = read('_modes.css')
-    const rule = modes.slice(modes.indexOf('[material="clear"], [data-material="clear"] {'))
+    const rule = modes.slice(modes.indexOf('[data-material="clear"] {'))
     expect(rule).toContain('var(--helix-material-clear-dim)')
     expect(rule).toContain('--helix-color-foreground: var(--_helix-clear-ink)')
     expect(rule).toContain('color-scheme: dark')
@@ -48,7 +48,7 @@ describe('the clear material', () => {
 
   test('moves every tone most of the way to the light ink, as glass moves them toward its foreground', () => {
     const modes = read('_modes.css')
-    const rule = modes.slice(modes.indexOf('[material="clear"], [data-material="clear"] {'))
+    const rule = modes.slice(modes.indexOf('[data-material="clear"] {'))
     const block = rule.slice(0, rule.indexOf('}'))
     for (const tone of ['primary', 'danger', 'info', 'success', 'warning']) {
       expect(block).toContain(`--helix-color-${tone}: var(--_helix-clear-${tone})`)
@@ -66,26 +66,18 @@ describe('the clear material', () => {
   })
   /* Round 21: on the host, clear's ink and scheme reached the trigger beside
      the panel, a white button on a light page at 1:1. */
-  test('reaches a Menu, Popover or Tooltip through its surface, so the trigger keeps the page ink', () => {
+  test('reaches a Menu, Popover or Tooltip through its surface and its shown children, not its trigger', () => {
     const modes = read('_modes.css')
     const rule = modes.slice(0, modes.indexOf('[data-material="clear"] {'))
-    const list = rule.slice(rule.lastIndexOf(':where('))
-    for (const host of ['helix-menu', 'helix-popover', 'helix-tooltip']) {
-      expect(list).not.toContain(host)
-    }
-    const shared = readFileSync(join(import.meta.dir, 'clear.css'), 'utf8').replace(
-      /\/\*[\s\S]*?\*\//g,
-      '',
+    const list = rule.slice(rule.lastIndexOf(':where( helix-app-header'))
+    const hosts = list.slice(list.indexOf(':where('), list.indexOf(')[material="clear"]'))
+    expect(list).toContain(
+      ':where(helix-menu, helix-popover)[material="clear"] > :not([slot="trigger"])',
     )
-    expect(shared).toContain(':host([material="clear"]) [part~="surface"]')
-    expect(shared).toContain('--helix-color-foreground: var(--_helix-clear-ink)')
-    expect(shared).toContain('color-scheme: dark')
-    for (const family of ['menu', 'popover', 'tooltip']) {
-      const source = readFileSync(
-        join(import.meta.dir, `../../${family}/root/${family}-root.ts`),
-        'utf8',
-      )
-      expect(source).toContain("from '../../shared/material/clear.css.js'")
+    expect(list).toContain('helix-tooltip[material="clear"] > [slot="content"]')
+    for (const host of ['helix-menu', 'helix-popover', 'helix-tooltip']) {
+      expect(list).toContain(`${host}[material="clear"]::part(surface)`)
+      expect(hosts).not.toContain(host)
     }
   })
 })
