@@ -705,7 +705,7 @@ describe('a read-only color picker', () => {
       await settle(host as Parameters<typeof settle>[0])
       expect(part(host, 'format')?.hasAttribute('disabled')).toBe(true)
       expect(part(host, 'eyedropper')?.hasAttribute('disabled')).toBe(true)
-      host.readOnly = false
+      host.removeAttribute('readonly')
       await host.updateComplete
       expect(part(host, 'format')?.hasAttribute('disabled')).toBe(false)
       expect(part(host, 'eyedropper')?.hasAttribute('disabled')).toBe(false)
