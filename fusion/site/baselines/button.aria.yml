@@ -205,7 +205,7 @@
       - text: Guidelines
       - link "Link to Guidelines":
         - /url: "#guidelines"
-    - heading "When to use" [level=3]
+    - heading "When to Use" [level=3]
     - list:
       - listitem:
         - paragraph: An action on the page or a form's submit, such as Save, Delete, or Open settings.
@@ -240,8 +240,8 @@
       - listitem:
         - code: ::part(text)
         - text: The button's words, which the styled button trims to their capitals and baseline so the letters sit at the middle in any font.
-    - heading "API reference Link to API reference" [level=2]:
-      - text: API reference
+    - heading "API Reference Link to API reference" [level=2]:
+      - text: API Reference
       - link "Link to API reference":
         - /url: "#api"
     - heading "Root Link to Root" [level=3]:

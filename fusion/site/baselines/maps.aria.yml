@@ -15,7 +15,7 @@
 - button "Preferences"
 - main:
   - text: Helix
-  - heading "Interactive maps in your brand’s colors" [level=1]
+  - heading "Interactive Maps in Your Brand’s Colors" [level=1]
   - paragraph: Add places, routes, and live positions to a map drawn by MapLibre or Leaflet, styled with your theme.
   - link "Get started":
     - /url: "#get-started"
@@ -70,7 +70,7 @@
     - radio "Light"
     - radio "Dark"
   - paragraph: Why Helix
-  - heading "Themed maps, written in HTML" [level=2]
+  - heading "Themed Maps, Written in HTML" [level=2]
   - paragraph: Your brand
   - paragraph: Styled with your theme.
   - list:
@@ -93,7 +93,7 @@
     - listitem: Connect another renderer by writing a small driver.
     - listitem: Map tiles from OpenStreetMap, with no API key.
   - paragraph: Thousands of points
-  - heading "Austin’s cafés, bars, and restaurants" [level=2]
+  - heading "Austin’s Cafés, Bars, and Restaurants" [level=2]
   - paragraph: 3,252 places, loaded from one GeoJSON file.
   - text: The markup
   - button "Copy code, The markup"
@@ -115,7 +115,7 @@
       - /url: https://www.openstreetmap.org/copyright
     - status
   - paragraph: What you can add
-  - heading "All HTML elements" [level=2]
+  - heading "All HTML Elements" [level=2]
   - paragraph: Place markers, routes, and live positions inside the map. Each takes a tone, such as primary or danger, for its color.
   - paragraph: Markers
   - text: Named places on the map. A marker can hold a letter or an icon, take a shape such as a ring or a pin, and be marked as passed once someone has visited it.
@@ -123,11 +123,11 @@
   - paragraph: Clusters
   - text: Markers that would overlap combine into one count, which splits apart as you zoom in. Places at the same address spread out when you press their count.
   - code: <helix-map cluster>
-  - paragraph: Routes and areas
+  - paragraph: Routes and Areas
   - text: Lines and shapes drawn under the map’s place names. A route can show how much of it has been traveled, and dotted sections for the walk to a place off the road.
   - code: <helix-map-route>
   - code: <helix-map-area>
-  - paragraph: A live position
+  - paragraph: A Live Position
   - text: A moving point or arrow, with a ring that shows how accurate its location is. Update its description, such as “Two stops away”, and screen readers announce it.
   - code: <helix-map-position>
   - paragraph: Terrain
@@ -150,28 +150,28 @@
       - button "Face north"
     - status
   - paragraph: Layers
-  - heading "One menu for every layer" [level=2]
+  - heading "One Menu for Every Layer" [level=2]
   - paragraph: Terrain, buildings, imagery, and weather are each an HTML element you place inside the map.
-  - paragraph: 3D buildings
+  - paragraph: 3D Buildings
   - text: Buildings raised to their real heights, from the map’s own tiles. Press the 3D button to tilt the map and see them, and press it again to lay them flat.
   - code: <helix-map-buildings>
   - paragraph: Terrain
   - text: Hills and valleys shaded by their slopes. Add the raised attribute and the ground rises to its real height when you tilt the map.
   - code: <helix-map-terrain>
-  - paragraph: Contour lines
+  - paragraph: Contour Lines
   - text: Lines of equal height, closer together as you zoom in. Every fifth line is heavier and labeled with its height, in meters or feet.
   - code: <helix-map-contours>
-  - paragraph: Land cover
+  - paragraph: Land Cover
   - text: The ground colored by what covers it, such as forest, farmland, sand, and ice. Each color is mixed into your theme’s land color.
   - code: <helix-map-landcover>
-  - paragraph: Satellite imagery
+  - paragraph: Satellite Imagery
   - text: Aerial photographs of the ground. The layers menu shows Standard, Hybrid, and Satellite as cards, each with a picture of the map.
   - code: <helix-map-raster ground>
-  - paragraph: Weather radar
+  - paragraph: Weather Radar
   - text: Tiles laid over the map, such as weather radar, under your routes and place names. Give the layer several frames, such as the last hour of radar, and it plays them in order.
   - code: <helix-map-raster frames>
   - paragraph: Weather radar
-  - heading "Rain across the United States" [level=2]
+  - heading "Rain Across the United States" [level=2]
   - paragraph: Rain and storms across the United States over the last 50 minutes, in 10-minute steps, laid over a map in your theme.
   - text: The markup
   - button "Copy code, The markup"
@@ -188,28 +188,28 @@
     - status
   - button "Show the next frame"
   - paragraph: On every map
-  - heading "Landmarks, highway signs, and your typeface" [level=2]
+  - heading "Landmarks, Highway Signs, and Your Typeface" [level=2]
   - paragraph: The style Helix makes from your theme draws landmarks, highway signs, and a globe on every map. An option on the style or the frame adds each of the rest.
   - paragraph: Landmarks
   - text: Parks, museums, schools, hotels, hospitals, and stations, each marked with an icon in a color for its kind. Cafés and shops appear as you zoom in to a street.
   - code: mapLibreStyle(colors)
-  - paragraph: Highway signs
+  - paragraph: Highway Signs
   - text: Interstate, US route, and state route numbers on signs drawn from the official shapes, placed along the road.
   - code: mapLibreStyle(colors)
-  - paragraph: Your typeface
+  - paragraph: Your Typeface
   - text: Place names, road names, and sign numbers in the typeface your theme uses. MapLibre draws the letters from the font your page has already loaded.
   - code: "mapLibreStyle(colors, { font })"
-  - paragraph: A globe
+  - paragraph: A Globe
   - text: "Zoom out and the world is drawn as a globe. It turns into the flat map as you zoom in. Pass globe: false for a flat map at every zoom."
   - code: mapLibreStyle(colors)
-  - paragraph: A compass and a 3D button
+  - paragraph: A Compass and a 3D Button
   - text: The compass needle points north as the map turns, and pressing it turns the map back to north. The 3D button tilts the map and raises its buildings and terrain.
   - code: controls="compass tilt"
-  - paragraph: A layers menu
+  - paragraph: A Layers Menu
   - text: One button opens a menu with a tile for each layer you add. Press a tile to turn its layer on or off. A route and its dotted legs share one tile.
   - code: controls="layers"
   - paragraph: Get started
-  - heading "Install with one command" [level=2]
+  - heading "Install With One Command" [level=2]
   - paragraph: Helix, the map connector, and MapLibre.
   - text: Install
   - button "Copy code, Install"
@@ -217,7 +217,7 @@
   - link "Read the Maps guide":
     - /url: /design/docs/maps
   - paragraph: Under the hood
-  - heading "Six parts, from elements to tiles" [level=2]
+  - heading "Six Parts, From Elements to Tiles" [level=2]
   - paragraph: MapLibre or Leaflet draws the map itself.
   - list:
     - listitem:
@@ -226,19 +226,19 @@
       - text: Markers, routes, areas, live positions, and data layers, written as HTML elements inside the map. Active
     - listitem:
       - paragraph: Interface
-      - paragraph: The frame
+      - paragraph: The Frame
       - text: The box around the map, with a column of controls, keyboard controls, and a footer for the map credit. The controls are zoom buttons, a compass, a 3D button, and a layers menu. Active
     - listitem:
       - paragraph: Integration
-      - paragraph: The connector
+      - paragraph: The Connector
       - text: Connects the frame to the renderer. It turns the frame’s buttons and keys into map movement, draws the layers you add, and moves the renderer’s credit into the frame. Active
     - listitem:
       - paragraph: Rendering
-      - paragraph: The renderer
+      - paragraph: The Renderer
       - text: Draws the map. Use MapLibre, Leaflet, or a driver you write for another renderer. MapLibre or Leaflet
     - listitem:
       - paragraph: Theme
-      - paragraph: The style
+      - paragraph: The Style
       - text: A MapLibre style made from your theme, with your brand color on the main roads and light and dark versions from the same settings. It draws landmarks, highway signs, and labels in your theme’s typeface. Active
     - listitem:
       - paragraph: Data

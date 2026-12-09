@@ -3,7 +3,7 @@
   - /url: /
 - button "Search"
 - button "Preferences"
-- heading "Theme builder" [level=1]
+- heading "Theme Builder" [level=1]
 - button "Reset" [disabled]
 - text: Preview
 - button "Preview Logistics platform": Logistics platform

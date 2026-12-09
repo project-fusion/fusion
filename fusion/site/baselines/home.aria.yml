@@ -14,7 +14,7 @@
   - /url: https://github.com/project-fusion
 - button "Preferences"
 - main:
-  - heading "The foundation for building software with AI agents" [level=1]
+  - heading "The Foundation for Building Software With AI Agents" [level=1]
   - paragraph: Ship faster because the system does the checking.
   - link "Open Fusion Helix":
     - /url: /design
@@ -25,31 +25,31 @@
   - paragraph: Works in React, Angular, Vue, Svelte, or no framework.
   - figure:
     - img "What goes into Fusion and what comes out Your brand, your code and your decisions flow into Fusion. Out of it come Helix, which checks every screen, and Cortex, which keeps every decision with its reason.": What you bring your brand your code your decisions What comes out Helix every screen, checked Cortex every decision kept with its reason
-  - heading "AI writes a screen in seconds, and every agent writes a different one" [level=2]
+  - heading "AI Writes a Screen in Seconds, and Every Agent Writes a Different One" [level=2]
   - paragraph: Helix gives every agent the same components and checks what each one writes.
   - paragraph: Theming
-  - paragraph: Set your brand with one color
+  - paragraph: Set Your Brand With One Color
   - list:
     - listitem: Enter one brand color and get a full palette
   - paragraph: Components
-  - paragraph: Use one system in every framework
+  - paragraph: Use One System in Every Framework
   - list:
     - listitem: Custom elements that run in any framework, or in none
   - paragraph: Checks
-  - paragraph: Catch what an agent gets wrong
+  - paragraph: Catch What an Agent Gets Wrong
   - list:
     - listitem: Contrast is measured on every release
   - paragraph: Agents
-  - paragraph: Give AI agents the reference you read
+  - paragraph: Give AI Agents the Reference You Read
   - list:
     - listitem: Every tag, property, and event in one manifest at a URL
   - paragraph: Theming
-  - heading "Every pair Helix solves, checked for contrast" [level=2]
+  - heading "Every Pair Helix Solves, Checked for Contrast" [level=2]
   - paragraph: You enter one brand color, and Helix computes every token from it.
   - figure:
     - img "How a palette is derived from one color A brand color, a saturation, a density and a radius feed a derivation engine, which emits 47 color tokens in both schemes with 145 foreground and ground pairs measured.": What you choose brand saturation density radius AA Aa 4.9:1 measured contrast What comes out 47 color tokens both schemes 145 pairs measured
   - paragraph: Components
-  - heading "The panel runs in your browser" [level=2]
+  - heading "The Panel Runs in Your Browser" [level=2]
   - link "Explore components":
     - /url: /design
   - link "Open the sandbox":
@@ -60,7 +60,7 @@
   - text: Outline the Helix elements
   - status
   - text: Helix
-  - heading "Use the behavior with your own design" [level=3]
+  - heading "Use the Behavior With Your Own Design" [level=3]
   - text: The headless tier holds structure, state, and form behavior. You write the styling.
   - link "Read about the tiers":
     - /url: /design/docs/tiers
@@ -105,7 +105,7 @@
   - radio "Good" [checked]
   - radio "Great"
   - paragraph: Checks
-  - heading "Catch what an agent gets wrong" [level=2]
+  - heading "Catch What an Agent Gets Wrong" [level=2]
   - paragraph: Contrast is measured on every release
   - text: One pair that failed
   - paragraph: Body text in this gray
@@ -121,7 +121,7 @@
   - code: themed-page
   - code: token-layer
   - paragraph: Agents
-  - heading "Give AI agents the reference you read" [level=2]
+  - heading "Give AI Agents the Reference You Read" [level=2]
   - paragraph: Every tag, property, and event in one manifest at a URL
   - text: Question
   - paragraph: What attributes and events does helix-button have?
@@ -310,7 +310,7 @@
           - button "wa-carousel (experimental)"
   - paragraph: Read from each system's manifest on December 8, 2026.
   - paragraph: Services
-  - heading "Hire our engineers" [level=2]
+  - heading "Hire Our Engineers" [level=2]
   - paragraph: Every service runs two days a week, alongside your team.
   - paragraph: AI capability audit
   - paragraph: Up to two weeks to find out which AI work is worth building.
@@ -325,26 +325,26 @@
   - link "Compare the services":
     - /url: /company/services
   - paragraph: Insights
-  - heading "How we decide, and why" [level=2]
+  - heading "How We Decide, and Why" [level=2]
   - link "Read all articles":
     - /url: /insights
-  - link "Agents Essay Who a machine should believe":
+  - link "Agents Essay Who a Machine Should Believe":
     - /url: /insights/who-a-machine-should-believe
     - text: Agents Essay
-    - heading "Who a machine should believe" [level=3]
-  - link "Design Essay What an interface is for, once machines make it":
+    - heading "Who a Machine Should Believe" [level=3]
+  - link "Design Essay What an Interface Is For, Once Machines Make It":
     - /url: /insights/what-an-interface-is-for
     - text: Design Essay
-    - heading "What an interface is for, once machines make it" [level=3]
-  - link "Design Essay Taste is what remains when making is free":
+    - heading "What an Interface Is For, Once Machines Make It" [level=3]
+  - link "Design Essay Taste Is What Remains When Making Is Free":
     - /url: /insights/taste-when-making-is-free
     - text: Design Essay
-    - heading "Taste is what remains when making is free" [level=3]
-  - link "Design Decision Helix ships as one open tier":
+    - heading "Taste Is What Remains When Making Is Free" [level=3]
+  - link "Design Decision Helix Ships as One Open Tier":
     - /url: /insights/helix-ships-as-one-open-tier
     - text: Design Decision
-    - heading "Helix ships as one open tier" [level=3]
-  - heading "Work with us" [level=2]
+    - heading "Helix Ships as One Open Tier" [level=3]
+  - heading "Work With Us" [level=2]
   - paragraph: Tell us what you need built. If we are not the right team for it, we will tell you.
   - link "Start a conversation":
     - /url: /contact
