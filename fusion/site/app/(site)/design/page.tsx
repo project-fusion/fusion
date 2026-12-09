@@ -72,7 +72,7 @@ export default function Page() {
               </span>
             </h1>
 
-            <Lede>
+            <Lede balance>
               {`${families} component families, from a form field to a 3D chart and a live map, in one system.`}
             </Lede>
 
