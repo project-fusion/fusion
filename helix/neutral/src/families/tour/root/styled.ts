@@ -42,7 +42,6 @@ export default styles(
       on('spotlight', [
         rule({
           borderRadius: hook.spotlightRadius,
-          boxShadow: [0, 0, 0, '200vmax', scrim],
           pointerEvents: 'none',
           web: { position: 'fixed' },
           transition: list(
@@ -54,6 +53,8 @@ export default styles(
           ),
           zIndex: token('layer-overlay'),
         }),
+        /* The scrim around the opening, which the web draws with its ring below. */
+        native([rule({ boxShadow: [0, 0, 0, '200vmax', scrim] })]),
         /* **A ring around the opening in dark.** There the scrim over a black
            page is still black, so the opening drew nothing, measured by two
            scorers in round 16. The hover edge, 3:1, which light does not need,

@@ -1,4 +1,4 @@
-import { fn, measured, mix, native, product, token, web } from '../style.js'
+import { fn, measured, mix, native, product, scheme, token, web } from '../style.js'
 import { fragment } from '../table.js'
 import visuallyHidden from './visually-hidden.js'
 
@@ -142,7 +142,13 @@ export default fragment(
             'color-mix',
             'in oklab',
             [
-              own.legendFill(own.legendPaint),
+              /* The cells' resting fill behind the paint, which is always set
+                   here: the value then names the theme's token it falls back to. */
+              own.legendFill(
+                own.legendPaint(
+                  scheme(token('color-surface-sunken'), token('color-surface-overlay')),
+                ),
+              ),
               product(product(own.legendArea(1), own.spatialHeatmapThrough(1)), '100%'),
             ],
             'transparent',

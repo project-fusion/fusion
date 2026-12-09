@@ -227,12 +227,11 @@ export default styles(
     /* The marker's look, which a pressed toggle shares where several can be
        pressed, since one marker cannot travel to two places. */
     on('indicator', [
-      rule({
-        backgroundColor: hook.indicatorColor,
-        /* The track always sets it, and the marker and the items inherit it there. */
-        borderRadius: own.toggleRadius,
-        boxShadow: list(own.indicatorEdge([0, 0, '#0000']), hook.indicatorShadow),
-      }),
+      /* The track always sets the radius, and the marker and the items
+         inherit it there. The shadow is the travelling marker's below, and
+         the web's fill is the lens below it: a phone draws this one. */
+      rule({ borderRadius: own.toggleRadius }),
+      native([rule({ backgroundColor: hook.indicatorColor })]),
       /* **One marker that travels**, and on a glass or clear surface a lens:
          it lets `material-thumb-through` of the track through, filtered by
          `material-thumb-backdrop`, and while it moves, from `data-moving`

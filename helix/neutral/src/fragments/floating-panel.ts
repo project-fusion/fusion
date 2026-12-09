@@ -20,13 +20,23 @@ export default fragment(
     own: {
       floatingBorderColor: null,
       floatingBorderWidth: null,
+      floatingBackgroundColor: null,
       floatingLine: null,
       floatingShadow: null,
     },
   },
   ({ on, own, rule }) => [
-    /* The page's line as it stands outside, read on the surface below. */
-    on('host', [rule({ own: { floatingLine: token('color-border') } })]),
+    /* The page's line as it stands outside, read on the surface below, and
+       the panel's fill, which a family with a fill of its own sets on the
+       surface: the line inside is mixed over it, so one value draws both. */
+    on('host', [
+      rule({
+        own: {
+          floatingBackgroundColor: token('color-surface-overlay'),
+          floatingLine: token('color-border'),
+        },
+      }),
+    ]),
     on('surface', [
       rule({
         /* **A line inside sits the step above the panel that it sits above the page**,
@@ -34,9 +44,9 @@ export default fragment(
            where the page's line measured 1.03:1 on it. Light keeps the page's line. */
         '--helix-color-border': scheme(
           own.floatingLine,
-          mix(token('color-foreground'), 12, token('color-surface-overlay')),
+          mix(token('color-foreground'), 12, own.floatingBackgroundColor),
         ),
-        backgroundColor: token('color-surface-overlay'),
+        backgroundColor: own.floatingBackgroundColor,
         border: [
           own.floatingBorderWidth(token('border-floating')),
           'solid',

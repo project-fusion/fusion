@@ -782,6 +782,11 @@
       "+ slot[name=\"panel-header\"]::slotted(*) { margin }: var(--helix-space-sm)var(--helix-space-sm)var(--helix-space-none)",
       "+ slot[name=\"panel-footer\"]::slotted(*) { display }: block",
       "+ slot[name=\"panel-footer\"]::slotted(*) { margin }: var(--helix-space-none)var(--helix-space-sm)var(--helix-space-sm)"
+    ],
+    "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
+      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color)))",
+      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--_floating-background-color)",
+      "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)"
     ]
   },
   "helix/styled/src/color-picker/root/color-picker-root.css": {
@@ -911,6 +916,11 @@
       "+ [part~=\"create\"] { padding-block }: var(--helix-space-xs)",
       "+ [part~=\"create\"] { padding-inline }: var(--helix-space-sm)",
       "+ [part~=\"create\"][part~=\"create-active\"] { background-color }: var(--helix-color-hover)"
+    ],
+    "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
+      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color)))",
+      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--_floating-background-color)",
+      "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)"
     ]
   },
   "helix/styled/src/command/root/command-root.css": {
@@ -1039,6 +1049,11 @@
       "+ slot[name=\"panel-header\"]::slotted(*) { margin-block-end }: var(--helix-space-sm)",
       "+ slot[name=\"panel-footer\"]::slotted(*) { display }: block",
       "+ slot[name=\"panel-footer\"]::slotted(*) { margin-block-start }: var(--helix-space-sm)"
+    ],
+    "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
+      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color)))",
+      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--_floating-background-color)",
+      "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)"
     ]
   },
   "helix/styled/src/date-picker/root/date-picker-root.css": {
@@ -1615,6 +1630,11 @@
       "+ slot[name=\"tags\"]::slotted(*) { flex }: 0 0 auto",
       "+ slot[name=\"tags\"]::slotted(*) { max-inline-size }: 100%",
       "+ [part=\"field\"] [part=\"control\"] { flex }: 1 1 var(--filter-input-control-size,6ch)"
+    ],
+    "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
+      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color)))",
+      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--_floating-background-color)",
+      "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)"
     ]
   },
   "helix/styled/src/flex/root/flex-root.css": {
@@ -1709,6 +1729,9 @@
     ],
     "Left by the December 9, 2026 port of main's edits: the compiler writes the same rule another way (a selector it spells differently, calc() inside max()), or cannot write it yet (a color-mix percentage read from a variable, as the panel steps are).": [
       "~ [part=\"legend-swatch\"] { border-radius }: var(--heatmap-cell-radius,calc(var(--helix-radii-sm)* .5)) → var(--heatmap-cell-radius)"
+    ],
+    "The same paint, with the cells' resting fill as the fallback of `--_legend-paint`, which the swatch's own rule always sets: the value then names a theme token, which the component audit's `tokens` rule asks of a value on one line (December 9, 2026).": [
+      "~ [part=\"legend-swatch\"] { background-color }: color-mix(in oklab,var(--_legend-fill,var(--_legend-paint))calc(var(--_legend-area,1)*var(--_heatmap-through,1)*100%),transparent) → color-mix(in oklab,var(--_legend-fill,var(--_legend-paint,light-dark(var(--helix-color-surface-sunken),var(--helix-color-surface-overlay))))calc(var(--_legend-area,1)*var(--_heatmap-through,1)*100%),transparent)"
     ]
   },
   "helix/styled/src/icon-button/root/icon-button-root.css": {
@@ -2278,6 +2301,11 @@
     "Left by the December 9, 2026 port of main's edits: the compiler writes the same rule another way (a selector it spells differently, calc() inside max()), or cannot write it yet (a color-mix percentage read from a variable, as the panel steps are).": [
       "- :active:not([aria-disabled=\"true\"])[part=\"item\"] { background-color }: var(--_menu-item-glide-press,var(--_menu-item-press,var(--helix-color-press)))",
       "- :host(:not([disabled])[tone=\"danger\"]) :active:not([aria-disabled=\"true\"])[part~=\"item\"] { background-color }: var(--_menu-item-glide-press-danger,var(--_menu-item-press))"
+    ],
+    "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
+      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color)))",
+      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--_floating-background-color)",
+      "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)"
     ]
   },
   "helix/styled/src/menu/root/menu-root.css": {
@@ -2330,6 +2358,11 @@
       "+ [part=\"back-mark\"] { block-size }: var(--helix-size-icon)",
       "+ [part=\"back-mark\"] { inline-size }: var(--helix-size-icon)",
       "+ slot:not([name])::slotted(helix-divider) { margin-block }: var(--helix-space-2xs)"
+    ],
+    "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
+      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color)))",
+      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--_floating-background-color)",
+      "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)"
     ]
   },
   "helix/styled/src/meter/root/meter-root.css": {
@@ -2836,6 +2869,11 @@
       "+ slot[name=\"indicator\"]::slotted(*) { flex }: 0 0 auto",
       "+ slot[name=\"indicator\"]::slotted(*) { inline-size }: var(--helix-size-icon-tight)",
       "+ :host(:not(:disabled):not([readonly])) :active[part=\"trigger\"] { background-color }: var(--helix-color-press)"
+    ],
+    "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
+      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color)))",
+      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--_floating-background-color)",
+      "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)"
     ]
   },
   "helix/styled/src/skeleton/root/skeleton-root.css": {
@@ -3023,6 +3061,9 @@
       "+ @media (forced-colors:active) [part~=\"cell\"][part~=\"cell-selected\"] > * { stroke }: Highlight",
       "+ @media (forced-colors:active) [part~=\"cell\"][part~=\"cell-active\"] > * { stroke-width }: var(--helix-border-thick)",
       "+ @media (forced-colors:active) [part~=\"cell\"][part~=\"cell-selected\"] > * { stroke-width }: var(--helix-border-thick)"
+    ],
+    "The same paint, with the cells' resting fill as the fallback of `--_legend-paint`, which the swatch's own rule always sets: the value then names a theme token, which the component audit's `tokens` rule asks of a value on one line (December 9, 2026).": [
+      "~ [part=\"legend-swatch\"] { background-color }: color-mix(in oklab,var(--_legend-fill,var(--_legend-paint))calc(var(--_legend-area,1)*var(--_spatial-heatmap-through,1)*100%),transparent) → color-mix(in oklab,var(--_legend-fill,var(--_legend-paint,light-dark(var(--helix-color-surface-sunken),var(--helix-color-surface-overlay))))calc(var(--_legend-area,1)*var(--_spatial-heatmap-through,1)*100%),transparent)"
     ]
   },
   "helix/styled/src/spatial-ribbon-chart/root/spatial-ribbon-chart-root.css": {
@@ -3613,6 +3654,11 @@
       "+ slot[name=\"panel-footer\"]::slotted(*) { display }: block",
       "+ slot[name=\"panel-footer\"]::slotted(*) { margin-block-start }: var(--helix-space-sm)",
       "+ slot[name=\"panel-footer\"]::slotted(*) { margin-inline }: var(--helix-space-sm)"
+    ],
+    "The same fill in another form: main reads `var(--_floating-background-color, var(--helix-color-surface-overlay))` on the surface, and the compiler, which refuses a private value only read with a fallback, sets it to the overlay rung on the host and reads it plainly. Menu sets it on its surface, as main's Menu does (December 9, 2026, after the component audit's `redeclared` rule).": [
+      "~ [part=\"surface\"] { --helix-color-border }: light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color,var(--helix-color-surface-overlay)))) → light-dark(var(--_floating-line),color-mix(in oklab,var(--helix-color-foreground)12%,var(--_floating-background-color)))",
+      "~ [part=\"surface\"] { background-color }: var(--_floating-background-color,var(--helix-color-surface-overlay)) → var(--_floating-background-color)",
+      "+ :host { --_floating-background-color }: var(--helix-color-surface-overlay)"
     ]
   },
   "helix/styled/src/time-picker/root/time-picker-root.css": {
