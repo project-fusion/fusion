@@ -64,4 +64,22 @@ describe('the clear material', () => {
     expect(body).toContain('--helix-material-clear-dim: 100%')
     expect(body).toContain('--helix-material-clear-backdrop: none')
   })
+  /* Round 21: on the host, clear's ink and scheme reached the trigger beside
+     the panel, a white button on a light page at 1:1. */
+  test('reaches a Menu, Popover or Tooltip through its surface, so the trigger keeps the page ink', () => {
+    const modes = read('_modes.css')
+    const rule = modes.slice(0, modes.indexOf('[data-material="clear"] {'))
+    const list = rule.slice(rule.lastIndexOf(':where('))
+    for (const host of ['helix-menu', 'helix-popover', 'helix-tooltip']) {
+      expect(list).not.toContain(host)
+    }
+    const shared = readFileSync(join(import.meta.dir, 'clear.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(shared).toContain(':host([material="clear"]) [part~="surface"]')
+    expect(shared).toContain('--helix-color-foreground: var(--_helix-clear-ink)')
+    expect(shared).toContain('color-scheme: dark')
+    for (const family of ['menu', 'popover', 'tooltip']) {
+      const source = readFileSync(join(import.meta.dir, `../../${family}/root/${family}-root.ts`), 'utf8')
+      expect(source).toContain("from '../../shared/material/clear.css.js'")
+    }
+  })
 })
