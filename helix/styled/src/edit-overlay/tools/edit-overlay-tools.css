@@ -5,21 +5,21 @@
 /* **The one glass**, as every surface that floats over content is: the
    panel's material, its edge, and the floating shadow, so the strip reads
    over a photo and over plain text alike. */
-[part="toolbar"] {
+[part="controls"] {
   --toolbar-gap: 2px;
   --toolbar-padding: var(--helix-space-2xs);
-  --toolbar-radius: var(--helix-radii-md);
+  --toolbar-radius: var(--helix-radii-sm);
 
   backdrop-filter: var(--helix-material-backdrop);
   background-color: var(--edit-overlay-tools-background-color, var(--helix-material-panel));
   border: var(--helix-border-floating) solid var(--helix-material-border);
-  border-radius: var(--helix-radii-md);
+  border-radius: var(--helix-radii-sm);
   box-shadow: var(--helix-shadow-floating);
   color: var(--helix-color-foreground);
 }
 
 @media (forced-colors: active) {
-  [part="toolbar"] {
+  [part="controls"] {
     border-color: CanvasText;
   }
 }

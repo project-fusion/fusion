@@ -1,6 +1,6 @@
 import { customElement, drawIcon, HelixElement, stopPress, words } from '@fusion.dev/helix-core'
 import { arrowDown, arrowUp, copy, eyeSlash } from '@fusion.dev/helix-icons'
-import { nothing, type TemplateResult } from 'lit'
+import { nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
 import { html } from 'lit/static-html.js'
 import { HelixBlockDuplicateEvent, HelixBlockHideEvent } from '../events/index.js'
@@ -30,6 +30,7 @@ export type EditOverlayTool = 'duplicate' | 'hide' | 'move-down' | 'move-up'
  *
  * @since 0.274.0
  * @status experimental
+ * @documentation https://fusion.dev/design/components/edit-overlay
  *
  * @slot - Your own controls, after the built-in tools, such as a `Menu` for more.
  *
@@ -56,8 +57,9 @@ export type EditOverlayTool = 'duplicate' | 'hide' | 'move-down' | 'move-up'
  * @csspart move-up-live - The move up button's live region.
  * @csspart move-up-spinner - The ring the move up button turns while it is pending.
  * @csspart move-up-text - The box the move up button's icon sits in.
- * @csspart toolbar - The strip that holds the tools.
- * @csspart toolbar-focus - The strip's focus ring, which travels from tool to tool.
+ * @csspart controls - The strip that holds the tools, a `Toolbar`.
+ * @csspart controls-focus - The strip's focus ring, which travels from tool to tool.
+ * @csspart controls-toolbar - The strip's row of tools.
  */
 @customElement('helix-headless-edit-overlay-tools')
 export class HelixHeadlessEditOverlayTools extends HelixElement {
@@ -72,15 +74,19 @@ export class HelixHeadlessEditOverlayTools extends HelixElement {
   @property({ attribute: 'duplicate-label' })
   duplicateLabel = 'Duplicate'
 
+  /** The name the strip gives itself where `label` is empty. */
+  @words
+  @property({ attribute: 'fallback-label' })
+  fallbackLabel = 'Block tools'
+
   /** The name of the hide button. */
   @words
   @property({ attribute: 'hide-label' })
   hideLabel = 'Hide'
 
-  /** The name of the strip, read by screen readers. */
-  @words
+  /** The name of the strip, read by screen readers. Empty leaves the name to `fallbackLabel`. */
   @property()
-  label = 'Block tools'
+  label = ''
 
   /** The name of the move down button. */
   @words
@@ -131,16 +137,24 @@ export class HelixHeadlessEditOverlayTools extends HelixElement {
     }
   }
 
-  private send(event: typeof HelixBlockDuplicateEvent | typeof HelixBlockHideEvent): void {
-    const value = this.outline?.value ?? ''
-    this.dispatchEvent(new event({ value }))
+  private duplicate(): void {
+    this.dispatchEvent(new HelixBlockDuplicateEvent({ value: this.outline?.value ?? '' }))
+  }
+
+  private hide(): void {
+    this.dispatchEvent(new HelixBlockHideEvent({ value: this.outline?.value ?? '' }))
+  }
+
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed)
+    this.finishHydration()
   }
 
   protected override render(): TemplateResult {
     const toolbar = this.tag('toolbar')
     const button = this.tag('icon-button')
     const { at, count } = this.place
-    return html`<${toolbar} part="toolbar" exportparts="focus: toolbar-focus, toolbar: toolbar" label=${this.label}>
+    return html`<${toolbar} part="controls" exportparts="focus: controls-focus, toolbar: controls-toolbar" label=${this.label || this.fallbackLabel}>
       ${
         this.offers('move-up')
           ? html`<${button}
@@ -169,7 +183,7 @@ export class HelixHeadlessEditOverlayTools extends HelixElement {
               part="duplicate"
               exportparts="button: duplicate-button, live: duplicate-live, spinner: duplicate-spinner, text: duplicate-text"
               label=${this.duplicateLabel}
-              @click=${() => this.send(HelixBlockDuplicateEvent)}
+              @click=${() => this.duplicate()}
               @helix-press=${stopPress}
             >${drawIcon(copy)}</${button}>`
           : nothing
@@ -179,7 +193,7 @@ export class HelixHeadlessEditOverlayTools extends HelixElement {
               part="hide"
               exportparts="button: hide-button, live: hide-live, spinner: hide-spinner, text: hide-text"
               label=${this.hideLabel}
-              @click=${() => this.send(HelixBlockHideEvent)}
+              @click=${() => this.hide()}
               @helix-press=${stopPress}
             >${drawIcon(eyeSlash)}</${button}>`
           : nothing

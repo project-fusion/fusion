@@ -293,7 +293,7 @@ describe('the block tools', () => {
 
   test('are a named toolbar of four tools', async () => {
     const overlay = await make()
-    const strip = part(tools(overlay), 'toolbar') as HTMLElement
+    const strip = part(tools(overlay), 'controls') as HTMLElement
     expect(strip.localName).toBe('helix-headless-toolbar')
     expect(strip.getAttribute('label')).toBe('Block tools')
     for (const name of ['move-up', 'move-down', 'duplicate', 'hide']) {
@@ -334,5 +334,24 @@ describe('the block tools', () => {
     await strip.updateComplete
     expect(part(strip, 'move-up')).toBeNull()
     expect(part(strip, 'duplicate')).not.toBeNull()
+  })
+})
+
+describe('boxes measured in a frame', () => {
+  test('are moved by the overlay origin, and again when it changes', async () => {
+    const overlay = (await make()) as Overlay & { originX: number; originY: number }
+    const hero = outline(overlay, 'hero')
+    hero.status = 'hover'
+    overlay.originX = 240
+    overlay.originY = 56
+    await settle(overlay)
+    const box = part(hero, 'outline') as HTMLElement
+    expect(box.style.getPropertyValue('--edit-overlay-outline-x')).toBe('240px')
+    expect(box.style.getPropertyValue('--edit-overlay-outline-y')).toBe('56px')
+    overlay.originY = 0
+    await settle(overlay)
+    expect(
+      (part(hero, 'outline') as HTMLElement).style.getPropertyValue('--edit-overlay-outline-y'),
+    ).toBe('0px')
   })
 })

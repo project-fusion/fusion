@@ -55,7 +55,10 @@ const sameBoxes = (one: readonly EditBox[] | undefined, other: readonly EditBox[
  * `rects`, in the overlay's coordinates. An overlay laid exactly over a frame
  * takes the boxes the frame's own script measures there, as they are, so a
  * studio can draw the chrome for a site in a frame from the messages its
- * script sends. Measure a field as the lines of its text: a `Range` over
+ * script sends. Where the overlay covers more than the frame, set
+ * `origin-x` and `origin-y` to where the frame's top left corner sits in it,
+ * and send the boxes in the frame's viewport coordinates as they are. Send
+ * them again when the frame scrolls or changes size. Measure a field as the lines of its text: a `Range` over
  * its contents gives one box per line from `getClientRects()`, which is what
  * the family's `lineBoxesOf` does. For content in the same document, give an
  * outline `for` and the overlay measures it.
@@ -151,6 +154,24 @@ export class HelixHeadlessEditOverlay extends HelixElement {
   @words
   @property({ attribute: 'moved-label' })
   movedLabel = '{name} moved to position {position} of {count}'
+
+  /**
+   * Where the origin of every outline's `rects` and the format bar's `rect`
+   * sits across the overlay, in pixels: the left edge of the frame whose
+   * viewport the boxes were measured in, when the overlay covers more than
+   * that frame. 0, the default, lays the boxes from the overlay's own left
+   * edge.
+   */
+  @property({ attribute: 'origin-x', converter: numberConverter('origin-x', 0) })
+  originX = 0
+
+  /**
+   * Where the origin of the boxes sits down the overlay, in pixels: the top
+   * edge of the frame whose viewport they were measured in. 0, the default,
+   * lays them from the overlay's own top edge.
+   */
+  @property({ attribute: 'origin-y', converter: numberConverter('origin-y', 0) })
+  originY = 0
 
   /** What screen readers hear when a key or a click picks up a block. `{name}` is the block's name. */
   @words
@@ -397,6 +418,12 @@ export class HelixHeadlessEditOverlay extends HelixElement {
 
   override connectedCallback(): void {
     super.connectedCallback()
+    /* Moved in the page, so the overlay is watched again; the elements its
+       outlines measure are watched again as it arranges. */
+    if (this.sizes) {
+      this.sizes.observe(this)
+      this.watched.add(this)
+    }
     this.arrangeSoon()
     void document.fonts?.ready.then(() => this.arrangeSoon())
   }
@@ -404,7 +431,6 @@ export class HelixHeadlessEditOverlay extends HelixElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback()
     this.sizes?.disconnect()
-    this.sizes = undefined
     this.watched.clear()
     cancelAnimationFrame(this.arranging)
     this.arranging = 0
@@ -419,6 +445,14 @@ export class HelixHeadlessEditOverlay extends HelixElement {
     super.willUpdate(changed)
     this.toggleState('moving', this.reorder.held !== undefined)
     if (changed.has('insetTop')) {
+      this.arrangeSoon()
+    }
+    /* The outlines and the bar draw their boxes from the origin. */
+    if (this.hasUpdated && (changed.has('originX') || changed.has('originY'))) {
+      for (const child of this.knownChildren) {
+        ;(child as Partial<HelixElement>).requestUpdate?.()
+        ;(child as { replace?: () => void }).replace?.()
+      }
       this.arrangeSoon()
     }
     for (const block of this.blocks) {

@@ -154,3 +154,15 @@ export const lineBoxesOf = (element: Element, origin = { x: 0, y: 0 }): EditBox[
     y: line.top - origin.y,
   }))
 }
+
+/** The boxes moved by an origin, for boxes measured in a frame placed inside the overlay. */
+export const shiftBoxes = (boxes: readonly EditBox[], x: number, y: number): EditBox[] =>
+  x === 0 && y === 0 ? [...boxes] : boxes.map((box) => ({ ...box, x: box.x + x, y: box.y + y }))
+
+/** The origin the overlay an element is in gives its boxes. */
+export const originOf = (element: Element): { x: number; y: number } => {
+  const overlay = element.parentElement as { originX?: unknown; originY?: unknown } | null
+  const x = typeof overlay?.originX === 'number' ? overlay.originX : 0
+  const y = typeof overlay?.originY === 'number' ? overlay.originY : 0
+  return { x, y }
+}

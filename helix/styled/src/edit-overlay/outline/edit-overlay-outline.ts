@@ -15,6 +15,7 @@ import { styles } from './edit-overlay-outline.css.js'
  *
  * @since 0.274.0
  * @status experimental
+ * @documentation https://fusion.dev/design/components/edit-overlay
  *
  * @cssproperty --edit-overlay-field-padding-block - The room between a field's text and its outline, above and below. Defaults to `--helix-space-2xs`.
  * @cssproperty --edit-overlay-field-padding-inline - The room between a field's text and its outline, at either side. Defaults to `--helix-space-xs`.

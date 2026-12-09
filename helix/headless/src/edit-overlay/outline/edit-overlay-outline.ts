@@ -4,7 +4,14 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
 import { styleMap } from 'lit/directives/style-map.js'
 import { HelixBlockAddEvent } from '../events/index.js'
-import { boxesConverter, type EditBox, type TagSide, unionOf } from '../geometry.js'
+import {
+  boxesConverter,
+  type EditBox,
+  originOf,
+  shiftBoxes,
+  type TagSide,
+  unionOf,
+} from '../geometry.js'
 
 /**
  * @summary One outline over a block or a field of content the editor does not own, with its name on a tag.
@@ -36,6 +43,7 @@ import { boxesConverter, type EditBox, type TagSide, unionOf } from '../geometry
  *
  * @since 0.274.0
  * @status experimental
+ * @documentation https://fusion.dev/design/components/edit-overlay
  *
  * @slot toolbar - The block's tools, an `Edit Overlay Tools`, drawn at the outline's top end corner.
  *
@@ -96,11 +104,30 @@ export class HelixHeadlessEditOverlayOutline extends HelixElement {
   for = ''
 
   /**
+   * What the outline goes around: a `block`, which can be moved and carries
+   * tools, or a `field` inside one. Unset is `block`.
+   */
+  @property()
+  kind?: 'block' | 'field'
+
+  /**
+   * @internal The boxes the overlay measured for `for`. Set by the overlay.
+   */
+  @property({ attribute: false })
+  measured: EditBox[] | undefined
+
+  /**
    * Makes the tag the block's grip, which drags or picks up the block to move
    * it. Only a block moves: a `field` outline ignores it.
    */
   @property({ type: Boolean })
   movable = false
+
+  /**
+   * @internal Where the block stands in a move. Set by the overlay.
+   */
+  @property({ attribute: false })
+  move: 'dragging' | 'drop-after' | 'drop-before' | undefined
 
   /** The name of a `movable` block's grip. `{name}` is the block's `name`. */
   @words
@@ -110,6 +137,13 @@ export class HelixHeadlessEditOverlayOutline extends HelixElement {
   /** The name on the tag, such as Hero or Title. */
   @property()
   name = ''
+
+  /**
+   * @internal How much of the outline's top the overlay's `inset-top` covers.
+   * Set by the overlay.
+   */
+  @property({ attribute: false })
+  obscured = 0
 
   /** The name of the person a `presence` outline stands for, shown on its tag. */
   @property()
@@ -121,19 +155,13 @@ export class HelixHeadlessEditOverlayOutline extends HelixElement {
   proposedLabel = '{name}, proposed'
 
   /**
-   * The boxes the outline goes around, in the overlay's coordinates: the line
-   * boxes of a field's text, or a block's box. As an attribute, four numbers to
+   * The boxes the outline goes around, in the overlay's coordinates, moved by
+   * the overlay's `origin-x` and `origin-y`: the line boxes of a field's text,
+   * or a block's box. As an attribute, four numbers to
    * a box, `x y width height`, with boxes separated by commas, or JSON.
    */
   @property({ converter: boxesConverter })
   rects: EditBox[] = []
-
-  /**
-   * What the outline goes around: a `block`, which can be moved and carries
-   * tools, or a `field` inside one. Unset is `block`.
-   */
-  @property()
-  kind?: 'block' | 'field'
 
   /**
    * What the outline shows: `hover`, `chosen`, `presence`, or `proposed`.
@@ -142,29 +170,6 @@ export class HelixHeadlessEditOverlayOutline extends HelixElement {
   @property()
   status?: 'chosen' | 'hover' | 'presence' | 'proposed'
 
-  /** The key of the block, which moves and tool events carry. */
-  @property()
-  value = ''
-
-  /**
-   * @internal The boxes the overlay measured for `for`. Set by the overlay.
-   */
-  @property({ attribute: false })
-  measured: EditBox[] | undefined
-
-  /**
-   * @internal How much of the outline's top the overlay's `inset-top` covers.
-   * Set by the overlay.
-   */
-  @property({ attribute: false })
-  obscured = 0
-
-  /**
-   * @internal Where the block stands in a move. Set by the overlay.
-   */
-  @property({ attribute: false })
-  move: 'dragging' | 'drop-after' | 'drop-before' | undefined
-
   /**
    * @internal Which edge the tag sits on. Set by the overlay, which knows the
    * other outlines.
@@ -172,9 +177,17 @@ export class HelixHeadlessEditOverlayOutline extends HelixElement {
   @property({ attribute: false })
   tagEdge: TagSide = 'top'
 
+  /** The key of the block, which moves and tool events carry. */
+  @property()
+  value = ''
+
   /** The boxes in force: the measured ones for `for`, or `rects`. */
   get boxes(): EditBox[] {
-    return this.for !== '' && this.measured ? this.measured : this.rects
+    if (this.for !== '' && this.measured) {
+      return this.measured
+    }
+    const origin = originOf(this)
+    return shiftBoxes(this.rects, origin.x, origin.y)
   }
 
   /** The one rectangle around every box, or nothing while there are none. */
@@ -210,9 +223,10 @@ export class HelixHeadlessEditOverlayOutline extends HelixElement {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed)
-    for (const status of ['chosen', 'hover', 'presence', 'proposed'] as const) {
-      this.toggleState(status, this.status === status)
-    }
+    this.toggleState('chosen', this.status === 'chosen')
+    this.toggleState('hover', this.status === 'hover')
+    this.toggleState('presence', this.status === 'presence')
+    this.toggleState('proposed', this.status === 'proposed')
     this.toggleState('field', !this.block)
     this.toggleState('tag-bottom', this.tagEdge === 'bottom')
     this.toggleState('dragging', this.move === 'dragging')

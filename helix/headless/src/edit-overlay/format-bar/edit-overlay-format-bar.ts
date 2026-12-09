@@ -26,8 +26,10 @@ import {
   boxesConverter,
   type EditBox,
   lineBoxesOf,
+  originOf,
   type Placed,
   placeBar,
+  shiftBoxes,
   unionOf,
 } from '../geometry.js'
 /* Side-effect, for the controls this renders. Both tiers import them, because
@@ -99,6 +101,7 @@ const listOf = (value: string): string[] => value.split(/\s+/).filter(Boolean)
  *
  * @since 0.274.0
  * @status experimental
+ * @documentation https://fusion.dev/design/components/edit-overlay
  *
  * @slot - Your own controls, after the marks.
  *
@@ -111,11 +114,12 @@ const listOf = (value: string): string[] => value.split(/\s+/).filter(Boolean)
  * @csspart mark-pressed - A mark's button while the selection carries the mark, beside `mark`.
  * @csspart mark-spinner - The ring a mark button turns while it is pending.
  * @csspart mark-text - The box a mark button's icon sits in.
- * @csspart toolbar - The bar. It carries where it goes as `--edit-overlay-format-bar-x` and `-y`, and `data-placed` once it has been measured.
- * @csspart toolbar-focus - The bar's focus ring, which travels from mark to mark.
+ * @csspart controls - The bar, a `Toolbar`. It carries where it goes as `--edit-overlay-format-bar-x` and `-y`, and `data-placed` once it has been measured.
+ * @csspart controls-focus - The bar's focus ring, which travels from mark to mark.
+ * @csspart controls-toolbar - The bar's row of marks.
  *
- * @cssproperty --edit-overlay-format-bar-x - The bar's left edge, from the overlay's left edge, in pixels. Written on the `toolbar` part.
- * @cssproperty --edit-overlay-format-bar-y - The bar's top edge, from the overlay's top edge, in pixels. Written on the `toolbar` part.
+ * @cssproperty --edit-overlay-format-bar-x - The bar's left edge, from the overlay's left edge, in pixels. Written on the `controls` part.
+ * @cssproperty --edit-overlay-format-bar-y - The bar's top edge, from the overlay's top edge, in pixels. Written on the `controls` part.
  *
  * @cssstate below - The bar sits below the selection, there being no room above it.
  */
@@ -142,6 +146,11 @@ export class HelixHeadlessEditOverlayFormatBar extends HelixElement {
   @property({ attribute: 'code-label' })
   codeLabel = 'Code'
 
+  /** The name the bar gives itself where `label` is empty. */
+  @words
+  @property({ attribute: 'fallback-label' })
+  fallbackLabel = 'Format'
+
   /**
    * The id of an element in the same document whose text is the selection, in
    * place of `rect`, such as a highlight you draw over the selected words. The
@@ -160,10 +169,9 @@ export class HelixHeadlessEditOverlayFormatBar extends HelixElement {
   @property({ attribute: 'italic-label' })
   italicLabel = 'Italic'
 
-  /** The name of the bar, read by screen readers. */
-  @words
+  /** The name of the bar, read by screen readers. Empty leaves the name to `fallbackLabel`. */
   @property()
-  label = 'Format'
+  label = ''
 
   /** The name of the link mark. */
   @words
@@ -187,14 +195,18 @@ export class HelixHeadlessEditOverlayFormatBar extends HelixElement {
   @property({ attribute: 'ordered-list-label' })
   orderedListLabel = 'Numbered list'
 
+  /** Where the bar goes, once it has been measured. */
+  @state()
+  private placed: Placed | undefined
+
   /** The name of the quote mark. */
   @words
   @property({ attribute: 'quote-label' })
   quoteLabel = 'Quote'
 
   /**
-   * The boxes of the selected text, in the overlay's coordinates, which the
-   * bar sits above. As an attribute, four numbers to a box, `x y width
+   * The boxes of the selected text, in the overlay's coordinates, moved by the
+   * overlay's `origin-x` and `origin-y`, which the bar sits above. As an attribute, four numbers to a box, `x y width
    * height`, with boxes separated by commas, or JSON. Without any, the bar
    * draws nothing.
    */
@@ -209,10 +221,6 @@ export class HelixHeadlessEditOverlayFormatBar extends HelixElement {
   /** The marks the selection carries, each pressed, as a list like `marks`. */
   @property()
   value = ''
-
-  /** Where the bar goes, once it has been measured. */
-  @state()
-  private placed: Placed | undefined
 
   /** The marks the bar draws: the ones `marks` allows, in the bar's order. */
   get offered(): EditMark[] {
@@ -266,7 +274,7 @@ export class HelixHeadlessEditOverlayFormatBar extends HelixElement {
 
   /** @internal The bar's own box, which crowds an outline's tag. Read by the overlay. */
   get surface(): HTMLElement | null {
-    return this.partNamed('toolbar')
+    return this.partNamed('controls')
   }
 
   /** Where the bar went last time, so a move it made asks the overlay to place the tags again. */
@@ -290,9 +298,9 @@ export class HelixHeadlessEditOverlayFormatBar extends HelixElement {
     const anchor = unionOf(
       target && overlayBox
         ? lineBoxesOf(target, { x: overlayBox.left, y: overlayBox.top })
-        : this.rect,
+        : shiftBoxes(this.rect, originOf(this).x, originOf(this).y),
     )
-    const bar = this.partNamed('toolbar')
+    const bar = this.partNamed('controls')
     const overlay = this.parentElement as (HTMLElement & { insetTop?: number }) | null
     if (!anchor || !bar || !overlay) {
       return
@@ -328,9 +336,9 @@ export class HelixHeadlessEditOverlayFormatBar extends HelixElement {
         }
       : {}
     return html`<${toolbar}
-      part="toolbar"
-      exportparts="focus: toolbar-focus, toolbar: toolbar"
-      label=${this.label}
+      part="controls"
+      exportparts="focus: controls-focus, toolbar: controls-toolbar"
+      label=${this.label || this.fallbackLabel}
       style=${styleMap(facts)}
       ?data-placed=${placed !== undefined}
     >
