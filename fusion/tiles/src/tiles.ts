@@ -42,7 +42,7 @@ export function notFound(): Response {
   return problem(404, 'not_found', 'Nothing is served at this address.')
 }
 
-/** `/health` when the server cannot even be configured: nothing is read and nothing is said of why. */
+/** Any answer that needs storage, `/health` among them, when the server cannot be configured: nothing is read and nothing is said of why. */
 export function unconfigured(version: string = release()): Response {
   return json(503, { docs: DOCS, service: SERVICE, status: 'unconfigured', version })
 }
