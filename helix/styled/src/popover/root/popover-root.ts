@@ -2,6 +2,7 @@ import { customElement, type Placement, reducedMotion } from '@fusion.dev/helix-
 import { HelixHeadlessPopover } from '@fusion.dev/helix-headless/popover'
 import type { CSSResultGroup, PropertyValues } from 'lit'
 import { property } from 'lit/decorators.js'
+import { styles as clearStyles } from '../../shared/material/clear.css.js'
 import { styles as panelStepStyles } from '../../shared/panel/panel-steps.css.js'
 import { styles } from './popover-root.css.js'
 
@@ -91,7 +92,7 @@ export class HelixPopover extends HelixHeadlessPopover {
   @property({ reflect: true })
   separation?: 'plain'
 
-  static override styles: CSSResultGroup = [panelStepStyles, styles]
+  static override styles: CSSResultGroup = [clearStyles, panelStepStyles, styles]
 
   /** Where the panel was last placed while open, and on which side. */
   private lastPlace: { placement: Placement; translate: string } | undefined

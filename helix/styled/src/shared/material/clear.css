@@ -1,0 +1,60 @@
+/*
+ * **Clear on the floating surface, not on its host**, for Menu, Popover and
+ * Tooltip, whose trigger is a child of the host beside the panel's content. Set
+ * on the host, clear's light ink and dark scheme reached the trigger too, and
+ * a white button sat on a light page at 1:1 (round 21). Inheritance follows the
+ * slots, so the items slotted into the surface take it and the trigger, in its
+ * own slot outside it, keeps the page's. The declarations are `_modes.css`'s
+ * clear rule, which the other hosts still take.
+ */
+:host([material="clear"]) [part~="surface"],
+:host([material="clear"]) [part~="arrow"] {
+  --helix-color-border: var(--_helix-clear-border);
+  --helix-color-border-floating: var(--_helix-clear-border);
+  --helix-color-foreground: var(--_helix-clear-ink);
+  --helix-color-foreground-muted: var(--_helix-clear-ink);
+  /* **The ink washes again, from the light ink.** A token is worked out where
+     it is declared, so the root's washes carry the page's ink: over a clear
+     surface they laid dark ink where the light ink belongs. */
+  --helix-color-wash-sm: color-mix(in oklab, var(--helix-color-foreground) 5%, transparent);
+  --helix-color-wash-md: color-mix(in oklab, var(--helix-color-foreground) 8%, transparent);
+  --helix-color-wash-lg: color-mix(in oklab, var(--helix-color-foreground) 10%, transparent);
+  --helix-color-primary: var(--_helix-clear-primary);
+  --helix-color-danger: var(--_helix-clear-danger);
+  --helix-color-info: var(--_helix-clear-info);
+  --helix-color-success: var(--_helix-clear-success);
+  --helix-color-warning: var(--_helix-clear-warning);
+  --helix-material-backdrop: var(--helix-material-clear-backdrop);
+  --helix-material-border: var(--_helix-clear-border);
+  /* Worked out here from the dim and not read from `material-clear`, which
+     is resolved at the root: so a page that lowers the dim around its player
+     lowers it here. */
+  --helix-material-panel: color-mix(
+    in oklab,
+    var(--_helix-neutral-950) var(--helix-material-clear-dim),
+    transparent
+  );
+  --helix-material-translucent: var(--helix-material-panel);
+  /* What it holds presses as glass does, as on glass. */
+  --helix-material-inner-press-ink: 0%;
+  --helix-material-inner-press-scale: var(--helix-material-press-scale);
+  /* In dark, 10% of white over the 12% hover it lies on, as a glass Icon
+     Button's press lies over its hovered ground, since the control's own ink
+     goes: 10% alone left the press under the hover, 59 against 64. */
+  --helix-material-inner-press-wash: inset 0 0 0 100vmax
+    light-dark(
+      color-mix(in oklab, var(--_helix-neutral-0) 40%, transparent),
+      color-mix(in oklab, var(--_helix-neutral-0) 21%, transparent)
+    );
+  color-scheme: dark;
+  /* Clear takes the glass thumb as it takes the rim: the
+     marker lets the track through as a lens, and brightens and swells as a
+     pressed glass control does while it travels. Worked out here, so the
+     press is the theme's and the brightness is this surface's mode. */
+  --helix-material-thumb-backdrop: blur(2px) saturate(1.25)
+    brightness(var(--_helix-material-luminosity));
+  --helix-material-thumb-highlight: var(--helix-material-highlight);
+  --helix-material-thumb-press-highlight: var(--helix-material-press-highlight);
+  --helix-material-thumb-scale: var(--helix-material-press-scale);
+  --helix-material-thumb-through: 28%;
+}
