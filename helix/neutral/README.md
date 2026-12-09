@@ -20,6 +20,9 @@ Trend, and Virtual List.
 | `src/rules.ts` | The conditions a rule applies under, and the shape a table compiles to |
 | `src/fragments/<name>.ts` | Rules or declarations several families share, taken in with `include()` |
 | `src/tree.ts` | The features a source declares, each in its own module, and `derive()`, `bind()`, and `not()` |
+| `docs/intermediate-layer-spec.md` | The plan the pilot was built to, as decided on October 10, 2026 |
+| `docs/pipeline-review.md` | The review of the first three families, and what had to hold before the rest moved |
+| `scripts/sheet-parity` | The check that holds each generated stylesheet to the hand-written sheet it replaced on main |
 
 The package publishes the helpers as `@fusion.dev/helix-neutral`, for a
 design system of your own: `render.ts`, `style.ts`, `table.ts`, and `tree.ts`
