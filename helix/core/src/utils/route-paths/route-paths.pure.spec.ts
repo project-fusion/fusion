@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'bun:test'
-import { currentOf, routeOf, routesTo, trailOf, withBase, withoutBase } from './route-paths.js'
+import {
+  currentOf,
+  resolveRoute,
+  routeOf,
+  routesTo,
+  trailOf,
+  withBase,
+  withoutBase,
+} from './route-paths.js'
 
 describe('routeOf', () => {
   test('keeps one leading slash and drops a trailing one, the query, and the fragment', () => {
@@ -71,5 +79,27 @@ describe('withBase and withoutBase', () => {
   test('name no route for an address outside the base URL', () => {
     expect(withoutBase('/design/app/proof', '/design/app/proofs')).toBeUndefined()
     expect(withoutBase('/design/app/proof', '/pricing')).toBeUndefined()
+  })
+})
+
+describe('resolveRoute', () => {
+  test('reads a relative destination as a browser reads a relative link', () => {
+    expect(resolveRoute('details/1', '/projects/website')).toBe('/projects/details/1')
+    expect(resolveRoute('./details', '/projects/website')).toBe('/projects/details')
+    expect(resolveRoute('../activity', '/projects/website/notes')).toBe('/projects/activity')
+    expect(resolveRoute('../../..', '/projects/website')).toBe('/')
+    expect(resolveRoute('details', '/')).toBe('/details')
+  })
+
+  test('keeps a query and a fragment, and stays on the route for one alone', () => {
+    expect(resolveRoute('details?tab=notes#top', '/projects/website')).toBe(
+      '/projects/details?tab=notes#top',
+    )
+    expect(resolveRoute('?sort=due', '/projects/')).toBe('/projects?sort=due')
+    expect(resolveRoute('#notes', '/projects/website')).toBe('/projects/website#notes')
+  })
+
+  test('leaves a route as it is', () => {
+    expect(resolveRoute('/search?q=b', '/projects')).toBe('/search?q=b')
   })
 })

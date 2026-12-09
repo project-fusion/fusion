@@ -29,6 +29,40 @@ export const routeOf = (path: string): string => {
 }
 
 /**
+ * `destination` as the route it names from the route `path`, read as a browser
+ * reads a relative link: `details/1` from `/projects/website` is
+ * `/projects/details/1`, `../activity` climbs one segment more, and `?sort=due`
+ * or `#notes` stays on `path`. A destination that starts with `/` is a route
+ * already. The query and the fragment are kept, so a router can tell
+ * `/search?q=a` from `/search?q=b`.
+ */
+export const resolveRoute = (destination: string, path: string): string => {
+  if (destination.startsWith('/')) {
+    return destination
+  }
+  const at = destination.search(/[?#]/)
+  const relative = at === -1 ? destination : destination.slice(0, at)
+  const after = at === -1 ? '' : destination.slice(at)
+  const segments = routeOf(path)
+    .split('/')
+    .filter((segment) => segment !== '')
+  if (relative === '') {
+    return `/${segments.join('/')}${after}`
+  }
+  /* The last segment names the page, as a file in its folder, so a relative
+     link starts from the folder around it. */
+  segments.pop()
+  for (const segment of relative.split('/')) {
+    if (segment === '..') {
+      segments.pop()
+    } else if (segment !== '' && segment !== '.') {
+      segments.push(segment)
+    }
+  }
+  return `/${segments.join('/')}${after}`
+}
+
+/**
  * How `destination` stands against the route `path`: `page` where it is that
  * route, `true` where it is a route above it, as `/projects` is above
  * `/projects/website`, and nothing otherwise. The root is above every route,
