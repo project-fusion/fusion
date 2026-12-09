@@ -1984,13 +1984,27 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
    * column widths the rows will take (round 22). Presentation only: the live
    * region says it is loading.
    */
-  private renderSkeleton(rows: number, cells: number): TemplateResult {
+  private renderSkeleton(
+    rows: number,
+    lead: number,
+    columns: readonly HelixHeadlessTableColumn[],
+  ): TemplateResult {
+    /* A fixed sequence, so the bars vary down a column and across a row but a
+       render draws the same table every time: the same rows, never random. */
+    const widths = [72, 58, 84, 64, 78, 55, 68, 80]
     return html`${Array.from(
       { length: rows },
-      () =>
+      (_, row) =>
         html`<div part="skeleton-row" aria-hidden="true">${Array.from(
-          { length: Math.max(1, cells) },
-          () => html`<span part="skeleton-cell"></span>`,
+          { length: lead },
+          () => html`<span part="skeleton-cell" data-lead></span>`,
+        )}${columns.map(
+          (column, at) =>
+            html`<span
+              part="skeleton-cell"
+              data-align=${column.textAlign ?? nothing}
+              style=${`--_skeleton-width: ${widths[(row * 3 + at) % widths.length]}%`}
+            ></span>`,
         )}</div>`,
     )}`
   }
@@ -2036,7 +2050,8 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
           ? this.reservedRows > 0
             ? this.renderSkeleton(
                 this.reservedRows,
-                this.lead.length + this.tableColumns.filter((column) => column.shown).length,
+                this.lead.length,
+                this.tableColumns.filter((column) => column.shown),
               )
             : this.renderStatus(this.hasRows, grid ? 'gridcell' : 'cell')
           : html`<p part="error" role="row"><span role=${grid ? 'gridcell' : 'cell'}>${this.errorText}<slot name="error"></slot></span></p>`
