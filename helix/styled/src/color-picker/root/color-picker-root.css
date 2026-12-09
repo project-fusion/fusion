@@ -408,6 +408,13 @@
   border-color: var(--helix-color-foreground-muted);
 }
 
+/* **A read-only field keeps its resting edge under the pointer**, since an edge
+   that firmed offered an edit the field refuses. Unfocused only, through
+   `:where()`, so the focus ring and the invalid edge below still win. */
+:host([readonly]) [part="value"]:where(:not(:focus-visible)):hover {
+  border-color: var(--helix-color-border);
+}
+
 [part="value"]:focus-visible {
   border-color: var(--helix-color-focus-ring);
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
@@ -678,6 +685,15 @@
 :host([readonly]) [part="grid"],
 :host([readonly]) [part="swatch"] {
   cursor: default;
+}
+
+/* **The value field is drawn as a read-only field is**: it keeps its edge and
+   drops its well, flush with its ground, as every field that takes the shared
+   frame does. The syntax toggle and the eyedropper are drawn disabled by the
+   tier below, since each refuses its press. Before, a read-only picker differed
+   from an editable one by the cursor alone (round 18). */
+:host([readonly]) [part="value"] {
+  background-color: transparent;
 }
 
 /* Print: a control prints the value it holds, and the state has to survive: a
