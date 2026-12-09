@@ -45,10 +45,21 @@
    line starts at one indent, whatever the mark is in the passage's language,
    and the mark's column spans every row the passage takes. Centered or at the
    end the mark stands on its own line, below. */
-:host([marks]:not([text-align="center"]):not([text-align="end"])) [part="blockquote"] {
+/* **The attribution hangs from the mark too.** It is the figure's and not the
+   quotation's, so it began under the mark, 27 pixels outside the column every
+   line of the passage starts on (round 20). The figure holds the two columns
+   and the quotation takes them as a subgrid, so the attribution can stand in
+   the passage's column whatever width the mark is in its language. */
+:host([marks]:not([text-align="center"]):not([text-align="end"])) [part="figure"] {
   column-gap: var(--helix-space-xs);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
+}
+
+:host([marks]:not([text-align="center"]):not([text-align="end"])) [part="blockquote"] {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 
 :host([marks]:not([text-align="center"]):not([text-align="end"])) [part="blockquote"]::before {
@@ -111,7 +122,6 @@ slot:not([name]) {
 slot:not([name])::slotted(*) {
   margin: var(--helix-space-none);
 }
-
 [part="attribution"] {
   color: var(--blockquote-attribution-color, var(--helix-color-foreground-muted));
   font-family: var(--blockquote-attribution-font-family, inherit);
@@ -124,6 +134,11 @@ slot:not([name])::slotted(*) {
 /* Nothing said it, so no caption and no gap under the quote. */
 [part="attribution"][data-empty] {
   display: none;
+}
+
+/* Under marks at the start, in the passage's column of the figure's grid. */
+:host([marks]:not([text-align="center"]):not([text-align="end"])) [part="attribution"] {
+  grid-column: 2;
 }
 
 /* Print: the same. */

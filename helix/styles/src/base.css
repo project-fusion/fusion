@@ -79,6 +79,17 @@ body {
   margin: 0;
 }
 
+/* **In a Blockquote, a paragraph after another is set apart from it**, by the
+   step its attribution stands off by. Taken to nothing by the rule above, a
+   second paragraph began one line after the first, so a quote of two read as
+   one broken mid-thought (round 20). Here and not in the Blockquote's sheet,
+   because a page's rule outranks a `::slotted()` one whatever its weight.
+   Counted among the passage's own children, so an attribution written first
+   in the markup does not make the first paragraph a second. */
+:where(helix-blockquote > :not([slot]) ~ :not([slot])) {
+  margin-block-start: var(--helix-space-sm);
+}
+
 :where(ul, ol) {
   margin: 0;
   padding: 0;
