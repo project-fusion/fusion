@@ -1,9 +1,9 @@
 import printExact from '../../../fragments/print-exact.js'
+import timePickerPress from '../../../fragments/time-picker-press.js'
 import {
   difference,
   fn,
   measured,
-  mix,
   native,
   product,
   quotient,
@@ -46,10 +46,7 @@ export default styles(
       listBorderWidth: token('border-thin'),
       markRadius: token('radii-sm'),
       nowColor: token('color-primary'),
-      rangeColor: scheme(
-        mix(token('color-foreground'), 10, 'transparent'),
-        token('color-selected'),
-      ),
+      rangeColor: scheme(token('color-wash-lg'), token('color-selected')),
       rowSize: token('size-control'),
       /* The chosen time takes the primary fill, as Date Picker's chosen day does: an
          ink written as a ground went pale exactly when the page went dark. */
@@ -128,8 +125,12 @@ export default styles(
           rule({ reducedMotion: true }, { animation: 'none' }),
         ]),
       ]),
+      /* And the fade steps aside while the ring shows: the mask took the ring
+         out at every edge it faded. */
       on({ part: 'list', selector: '[part="list"]::part(items):focus-visible' }, [
-        web([rule({ outlineOffset: product(token('size-focus-offset'), '-1') })]),
+        web([
+          rule({ maskImage: 'none', outlineOffset: product(token('size-focus-offset'), '-1') }),
+        ]),
       ]),
       keyframes('time-picker-edges', {
         '0%': { '--_time-picker-fade-end': token('space-xl'), '--_time-picker-fade-start': '0rem' },
@@ -369,11 +370,8 @@ export default styles(
           fontWeight: token('weight-medium'),
           marginBlockStart: token('space-xs'),
           paddingInline: token('space-xs'),
-          transition: web([
-            'background-color',
-            token('duration-feedback'),
-            token('easing-feedback'),
-          ]),
+          position: 'relative',
+          transition: web(['background-color', ...feedback]),
         }),
         rule({ disabled: false, hover: true }, { backgroundColor: token('color-surface-raised') }),
         rule(
@@ -389,6 +387,7 @@ export default styles(
         ),
         native([rule({ alignSelf: 'flex-start', flexDirection: 'row' })]),
       ]),
+      include(timePickerPress),
       include(printExact),
     ]
   },

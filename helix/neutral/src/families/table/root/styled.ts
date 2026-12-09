@@ -6,6 +6,7 @@ import {
   measured,
   native,
   product,
+  scheme,
   sum,
   token,
   web,
@@ -44,6 +45,7 @@ export default styles(
     prefix: 'table',
     hooks: {
       blockSize: '24em',
+      cellMinBlockSize: token('size-control'),
       columns: null,
       dragPreviewBackgroundColor: token('color-surface-raised'),
       dragPreviewBorderColor: token('color-border'),
@@ -55,6 +57,7 @@ export default styles(
       headingBackgroundColor: token('color-background'),
       moveDuration: null,
       moveEasing: null,
+      ruleColor: token('color-border'),
       titleColor: token('color-foreground'),
       titleGap: token('space-sm'),
       titleText: token('text-md'),
@@ -228,7 +231,72 @@ export default styles(
          there, as List and Listbox do. */
       on('error', [rule({ color: hook.errorColor }), web([rule({ contain: 'inline-size' })])]),
       on({ region: 'error', slotted: '*' }, [rule({ marginInlineStart: token('space-sm') })]),
-      on('loading', [native([rule(said)])]),
+      on('loading', [
+        native([rule(said)]),
+        /* **A loading table with no rows keeps the room its rows will take**,
+           as many as `loading-rows` asks, a row being a cell's height. The
+           line stays at the top of it, where the first row will be. Nothing
+           while it asks for none. */
+        web([
+          rule({
+            boxSizing: 'border-box',
+            minBlockSize: product(measured('_table-loading-rows', 0), hook.cellMinBlockSize),
+          }),
+        ]),
+      ]),
+      /* **A loading table with no rows draws the rows it keeps room for**, a
+         cell under each column at the row pitch and the column widths the rows
+         will take, with a rule under each as a row has, so nothing changes
+         shape when they arrive. A bar in each cell at a length from a fixed
+         sequence, so neither a row nor a column reads as one block. They pulse
+         slowly, and hold still for a reader who asked for less motion. */
+      on('skeleton-row', [web([rule({ display: 'contents' })])]),
+      on('skeleton-cell', [
+        web([
+          rule({
+            alignItems: 'center',
+            borderBlockEnd: [token('border-thin'), 'solid', hook.ruleColor],
+            boxSizing: 'border-box',
+            display: 'flex',
+            minBlockSize: hook.cellMinBlockSize,
+            paddingInline: [token('space-none'), token('space-md')],
+          }),
+          /* A bar keeps to its column's edge. */
+          rule({ part: { 'data-align': 'end' } }, { justifyContent: 'flex-end' }),
+          rule({ part: { 'data-align': 'center' } }, { justifyContent: 'center' }),
+          /* The last column ends on the rule, as a row's last cell does. */
+          rule({ child: 'last' }, { paddingInlineEnd: token('space-none') }),
+        ]),
+      ]),
+      on({ before: 'skeleton-cell' }, [
+        web([
+          rule({
+            animation: [
+              'table-skeleton-pulse',
+              product(token('duration-slow'), 4),
+              token('easing-cycle'),
+              'infinite',
+            ],
+            /* A surface step in dark, #181818 on the black page, where the
+               ink's wash drew #141414 and the rows read as empty; the ink's 8%
+               wash in light. */
+            backgroundColor: scheme(token('color-wash-md'), token('color-surface-raised')),
+            blockSize: '0.75em',
+            borderRadius: token('radii-sm'),
+            content: '""',
+            inlineSize: measured('_skeleton-width', '64%'),
+          }),
+          /* A figure's bar is shorter, as an amount is beside a name. The
+             lead columns, the checkbox and the grip, draw none. */
+          rule(
+            { part: { 'data-align': 'end' } },
+            { inlineSize: product(measured('_skeleton-width', '64%'), 0.6) },
+          ),
+          rule({ part: { 'data-lead': true } }, { content: 'none' }),
+          rule({ reducedMotion: true }, { animation: 'none' }),
+        ]),
+      ]),
+      keyframes('table-skeleton-pulse', { '50%': { opacity: 0.4 } }),
       /* The message spans the columns, as Data Table's does. */
       on('empty', [native([rule(said)]), web([rule({ gridColumn: '1 / -1' })])]),
       on({ slotted: 'helix-table-column' }, [

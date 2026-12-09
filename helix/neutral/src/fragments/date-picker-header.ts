@@ -1,16 +1,18 @@
-import { difference, native, product, quotient, sum, token, web } from '../style.js'
+import { difference, list, native, product, quotient, sum, token, web } from '../style.js'
 import { fragment } from '../table.js'
 
 /**
  * Date Picker's month header and its periods: the heading between the two
  * controls, the controls themselves, the button that opens the months or
  * the years, and the grid of periods it opens, the chosen one in the chosen
- * day's fill. Date Picker's table takes it in after the months.
+ * day's fill, and the read-only mark on a chosen day or period. Date Picker's
+ * table takes it in last.
  */
 export default fragment(
   'date-picker-header',
   {
     parts: [
+      'day',
       'header',
       'heading',
       'previous',
@@ -24,7 +26,8 @@ export default fragment(
       'period',
     ],
     hooks: { periodSize: null, selectedBackgroundColor: null },
-    own: { day: null, reach: null, row: null, track: null },
+    props: ['readonly'],
+    own: { calendarDay: null, calendarReach: null, calendarRow: null, calendarTrack: null },
   },
   ({ hook, on, own, rule }) => {
     /* The web's own selectors, for what the vocabulary reads on no part. */
@@ -32,6 +35,8 @@ export default fragment(
       '[part="previous"]:hover:not(:disabled, [aria-disabled="true"]), [part="next"]:hover:not(:disabled, [aria-disabled="true"])'
     const sel1 =
       ':host(:not(:disabled)) [part="previous"]:disabled, :host(:not(:disabled)) [part="previous"][aria-disabled="true"], :host(:not(:disabled)) [part="next"]:disabled, :host(:not(:disabled)) [part="next"][aria-disabled="true"]'
+    const sel3 =
+      '[part="previous"]:active:not(:disabled, [aria-disabled="true"]), [part="next"]:active:not(:disabled, [aria-disabled="true"])'
     const sel2 = '[part~="period"]:hover:not([aria-disabled])'
     const ring = {
       outline: [token('size-focus-ring'), 'solid', token('color-focus-ring')],
@@ -41,12 +46,21 @@ export default fragment(
       backgroundColor: hook.selectedBackgroundColor(token('color-primary-surface')),
       color: token('color-foreground-on-primary'),
     }
+    const readonlyMark = {
+      backgroundColor: 'transparent',
+      boxShadow: ['inset', 0, 0, 0, token('border-thick'), token('color-border-readonly')],
+      color: token('color-foreground'),
+    }
     const spent = { cursor: 'default', opacity: token('opacity-disabled') }
     const glyph = {
       '--icon-size': token('size-icon-tight'),
       blockSize: token('size-icon-tight'),
       inlineSize: token('size-icon-tight'),
     }
+    const fade = list(
+      ['background-color', token('duration-feedback'), token('easing-feedback')],
+      ['color', token('duration-feedback'), token('easing-feedback')],
+    )
     const reach = {
       content: '""',
       inset: quotient(difference(token('size-target'), '100%'), '-2'),
@@ -58,7 +72,7 @@ export default fragment(
           alignItems: 'center',
           display: 'grid',
           gap: token('space-2xs'),
-          gridTemplateColumns: [own.day, '1fr', own.day],
+          gridTemplateColumns: [own.calendarDay, '1fr', own.calendarDay],
           /* With density, so the title keeps its distance from the names. */
           marginBlockEnd: sum(token('space-control'), token('space-xs')),
         }),
@@ -76,13 +90,13 @@ export default fragment(
           rule(
             { part: { 'data-lone-start': true } },
             {
-              marginInlineStart: sum(own.day, token('space-2xs')),
+              marginInlineStart: sum(own.calendarDay, token('space-2xs')),
             },
           ),
           rule(
             { part: { 'data-lone-end': true } },
             {
-              marginInlineEnd: sum(own.day, token('space-2xs')),
+              marginInlineEnd: sum(own.calendarDay, token('space-2xs')),
             },
           ),
         ]),
@@ -94,18 +108,24 @@ export default fragment(
             web: { all: 'unset' },
             boxSizing: 'border-box',
             alignItems: 'center',
-            blockSize: own.day,
+            blockSize: own.calendarDay,
             borderRadius: token('radii-sm'),
             color: token('color-foreground-muted'),
             cursor: 'pointer',
             display: 'inline-flex',
-            inlineSize: own.day,
+            inlineSize: own.calendarDay,
             justifyContent: 'center',
             position: 'relative',
+            /* The hover wash fades in and out, over `feedback` on its curve, as
+               Menu Item and Button do; it snapped. */
+            transition: fade,
           }),
           rule({ focusVisible: true }, ring),
-          rule({ active: true }, { backgroundColor: token('color-press') }),
           native([
+            rule(
+              { active: true, part: { disabled: false } },
+              { backgroundColor: token('color-press') },
+            ),
             rule({ formDisabled: false, part: { disabled: true } }, spent),
             rule({ part: { 'data-hidden': true } }, { display: 'none' }),
           ]),
@@ -120,6 +140,10 @@ export default fragment(
           ),
         ]),
       ]),
+      /* A press, at the hover's weight and after it, which outranked it. */
+      on({ part: 'previous', selector: sel3 }, [
+        web([rule({ backgroundColor: token('color-press') })]),
+      ]),
       on({ part: 'previous', selector: sel1 }, [web([rule(spent)])]),
       on('previous', [rule({ gridColumn: 1 })]),
       on('next', [rule({ gridColumn: 3 })]),
@@ -133,6 +157,7 @@ export default fragment(
           borderRadius: token('radii-sm'),
           cursor: 'pointer',
           paddingInline: token('space-2xs'),
+          transition: fade,
         }),
         rule(
           { hover: true, part: { disabled: false } },
@@ -146,10 +171,10 @@ export default fragment(
         rule({
           display: 'grid',
           gap: token('space-2xs'),
-          inlineSize: product(own.track, 7),
+          inlineSize: product(own.calendarTrack, 7),
           maxInlineSize: '100%',
         }),
-        rule({ coarsePointer: true }, { inlineSize: product(own.reach, 7) }),
+        rule({ coarsePointer: true }, { inlineSize: product(own.calendarReach, 7) }),
       ]),
       on('period-row', [
         rule({
@@ -171,7 +196,7 @@ export default fragment(
       on('period', [
         rule({
           alignItems: 'center',
-          blockSize: hook.periodSize(product(own.row, 1.5)),
+          blockSize: hook.periodSize(product(own.calendarRow, 1.5)),
           borderRadius: token('radii-sm'),
           cursor: 'pointer',
           display: 'inline-flex',
@@ -194,7 +219,28 @@ export default fragment(
           },
         ),
         rule({ focusVisible: true }, ring),
+        /* Read-only, the chosen month or year is a ring at the read-only edge,
+           as the chosen day is. */
+        native([rule({ also: { 'period-selected': true }, readonly: true }, readonlyMark)]),
       ]),
+      /* **Read-only, the chosen day is a ring at the read-only edge**, as a
+         read-only Slider's handle is: the fill drops to the ground and a ring
+         of `color-border-readonly`, 3:1 on every ground, marks the day, in the
+         foreground ink. A solid fill reads as a control waiting for a press,
+         and a read-only calendar takes none. Decided by the owner on December
+         9, 2026, for a chosen day, the ends of a range, a chosen month or
+         year, and Time Picker's wheels. The ring replaces the halo around a
+         single date. Written out, as the halo and the hover are, so it
+         outranks them by coming after. */
+      on(
+        {
+          part: 'period',
+          selector:
+            ':host([readonly]) [part~="cell"][aria-selected]:not([data-range-middle]) [part~="day"], :host([readonly]) [part~="period-selected"]',
+        },
+        [web([rule(readonlyMark)])],
+      ),
+      on('day', [native([rule({ also: { 'day-selected': true }, readonly: true }, readonlyMark)])]),
       /* A track gives way down to the day where the box is narrower than
          seven tracks. */
     ]

@@ -375,6 +375,10 @@ export default styles(
           paddingInline: token('space-sm'),
           web: { cursor: 'pointer', whiteSpace: 'nowrap' },
         }),
+        /* On a touch screen a file tab reaches the target itself. The strip
+           scrolls sideways and clips what passes its edge, so a box past the
+           tab would be cut: a tab pressed 34 tall. The strip grows with it. */
+        rule({ coarsePointer: true }, { minBlockSize: token('size-target') }),
         rule({ hover: true }, { color: token('color-foreground') }),
         native([
           rule(
@@ -439,6 +443,7 @@ export default styles(
           color: hook.expandColor,
           fontSize: token('text-sm'),
           padding: token('space-xs'),
+          position: 'relative',
           web: { cursor: 'pointer' },
         }),
         rule({ hover: true }, { color: token('color-foreground') }),
@@ -447,6 +452,19 @@ export default styles(
           rule({ alignSelf: 'flex-start', display: 'flex', flexDirection: 'row' }),
           rule({ fontFamily: token('font-sans') }),
           rule({ part: { 'data-gone': true } }, { display: 'none' }),
+        ]),
+      ]),
+      /* The press reaches `--helix-size-target`, in a transparent box, so
+         nothing drawn moves: Show all lines was 35 tall to a finger. The file
+         tabs take none, since their strip scrolls sideways and clips a box
+         above and below them. */
+      on({ after: 'expand' }, [
+        web([
+          rule({
+            content: '""',
+            inset: quotient(difference(token('size-target'), '100%'), '-2'),
+            position: 'absolute',
+          }),
         ]),
       ]),
       on({ region: 'expand-icon', slotted: '[slot="expand-icon"]' }, [

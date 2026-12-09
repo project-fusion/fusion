@@ -97,8 +97,10 @@ export default styles(
         /* Figures take one width each. A value breaks only where a word is wider than
            the whole column, so "99.9%" stays together. `anywhere`, since `break-word`
            leaves the word's full width as the `auto` column's minimum, and the column
-           then runs past the host. */
-        fontVariantNumeric: 'tabular-nums',
+           then runs past the host. Lining, so the digits stand on one line in
+           any face: a display face with old-style figures set "1983" and "34"
+           at uneven heights. */
+        fontVariantNumeric: 'lining-nums tabular-nums',
         web: { overflowWrap: 'anywhere' },
         fontWeight: token('weight-semibold'),
         letterSpacing: token('tracking-tight'),
@@ -163,6 +165,42 @@ export default styles(
       rule({ gridColumn: '1 / -1', web: { overflowWrap: 'anywhere' } }),
     ]),
     on({ region: 'label' }, [rule({ direction: 'row-reverse' }, { order: 1 })]),
+    /* **Centered or at the end, the column wraps rather than spans.** On the
+       `auto 1fr` grid a label wider than the figure spread the two tracks, and
+       the unit moved away from its figure. Wrapping, the label and the trend
+       each take a line of their own, and the figure and its unit share one, on
+       its last baseline, set against the edge `justify` names. A phone's stat
+       is a column already, so it sets each line against that edge. */
+    on('host', [
+      web([
+        rule(
+          { direction: { not: ['row', 'row-reverse'] }, justify: true },
+          {
+            alignItems: 'last baseline',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: hook.gap(token('space-2xs')),
+          },
+        ),
+        rule({ justify: 'center' }, { justifyContent: 'center', textAlign: 'center' }),
+        rule({ justify: 'end' }, { justifyContent: 'flex-end', textAlign: 'end' }),
+      ]),
+      native([
+        rule(
+          { direction: { not: ['row', 'row-reverse'] }, justify: 'center' },
+          { alignItems: 'center' },
+        ),
+        rule(
+          { direction: { not: ['row', 'row-reverse'] }, justify: 'end' },
+          { alignItems: 'flex-end' },
+        ),
+      ]),
+    ]),
+    on({ region: ['label', 'trend'], slotted: '*' }, [
+      web([
+        rule({ direction: { not: ['row', 'row-reverse'] }, justify: true }, { flexBasis: '100%' }),
+      ]),
+    ]),
     include(printEconomy),
     /* **A new `value` counts to the new number, slowing as it arrives**, at
        the pace of a panel arriving. The stat reads these from its script, so

@@ -1,5 +1,5 @@
 import chatTyping from '../../../fragments/chat-typing.js'
-import { difference, fn, mix, native, product, quotient, sum, token, web } from '../../../style.js'
+import { difference, fn, native, product, quotient, sum, token, web } from '../../../style.js'
 import { styles } from '../../../table.js'
 import message from './headless.js'
 
@@ -26,7 +26,7 @@ export default styles(
     prefix: 'chat',
     hooks: {
       indicatorBackgroundColor: token('color-surface-sunken'),
-      messageBackgroundColor: mix(token('color-foreground'), 8, 'transparent'),
+      messageBackgroundColor: token('color-wash-md'),
       messageBackgroundColorMe: token('color-primary-wash'),
       messageColor: token('color-foreground'),
       messageColorMe: null,
@@ -327,7 +327,15 @@ export default styles(
         textDecoration: 'underline',
         web: { cursor: 'pointer', textUnderlineOffset: '0.2em' },
       }),
+      /* The hover wash fades in and out, over `feedback` on its curve, as Menu
+         Item and Button do; it snapped. */
+      rule({
+        transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
+      }),
       rule({ hover: true }, { backgroundColor: token('color-hover') }),
+      /* Held, the press wash a step past it, as Option's: a held retry drew
+         its hover. */
+      rule({ active: true }, { backgroundColor: token('color-press') }),
       rule(
         { focusVisible: true },
         {

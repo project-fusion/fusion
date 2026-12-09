@@ -43,6 +43,8 @@ export const props = {
   hideColumnLabel: 'Hide column',
   label: '',
   loading: false,
+  /* The rows' height a loading table with no rows keeps, which the web draws as skeleton rows. */
+  loadingRows: web(0),
   loadingText: 'Loading more',
   loadMore: false,
   loadMoreLabel: 'Load more',

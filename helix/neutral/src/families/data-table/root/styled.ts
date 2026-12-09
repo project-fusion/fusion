@@ -10,6 +10,7 @@ import {
   mix,
   native,
   product,
+  quotient,
   scheme,
   sum,
   token,
@@ -88,7 +89,7 @@ export default styles(
     props: { bleed: oneOf([true, 'inset'], false) },
     stylesheet: 'data-table/root/data-table-root.generated.css',
   },
-  ({ hook, include, on, own, rule }) => {
+  ({ hook, include, keyframes, on, own, rule }) => {
     const said = {
       fontFamily: token('font-sans'),
       fontSize: token('text-sm'),
@@ -106,6 +107,12 @@ export default styles(
       justifyContent: 'center',
       paddingBlock: hook.paddingBlock,
       paddingInline: first(hook.paddingInline, token('space-sm')),
+    } as const
+    /* The press reaches `--helix-size-target`, in a transparent box. */
+    const reach = {
+      content: '""',
+      inset: quotient(difference(token('size-target'), '100%'), '-2'),
+      position: 'absolute',
     } as const
     const heldHead = {
       backgroundColor: hook.headingBackgroundColor,
@@ -237,11 +244,17 @@ export default styles(
             cursor: 'grab',
             display: 'inline-flex',
             paddingBlock: token('space-2xs'),
+            position: 'relative',
             touchAction: 'none',
           }),
           rule({ active: true }, { cursor: 'grabbing' }),
         ]),
       ]),
+      /* **The press reaches `--helix-size-target`**, in a transparent box, so
+         nothing drawn moves: a row's grip was 14 by 22 and Load more 28 tall to
+         a finger. Against the row above and below, a grip's box reaches 2
+         pixels into a 40 pixel row's neighbors. */
+      on({ after: 'row-grip-button' }, [web([rule(reach)])]),
       on({ part: 'row-grip-button', selector: '[part="row-grip-button"][aria-disabled="true"]' }, [
         web([
           rule({
@@ -348,6 +361,22 @@ export default styles(
               ),
             },
           ),
+          /* On a touch screen the pages grow to the target, and so does the
+             row held for them: at the control height alone it stood 12 pixels
+             short at 390. */
+          rule(
+            { coarsePointer: true, part: { 'data-held': true } },
+            {
+              minBlockSize: sum(
+                fn(
+                  'max',
+                  first(measured('pagination-size'), token('size-control-tight')),
+                  token('size-target'),
+                ),
+                hook.footerGap,
+              ),
+            },
+          ),
           rule({ print: true }, { display: 'none' }),
         ]),
       ]),
@@ -362,6 +391,71 @@ export default styles(
           native([rule({ ...said, color: token('color-foreground-muted') })]),
         ],
       ),
+      /* **A loading table with no rows keeps the room its rows will take**: as
+         many as `loading-rows` asks, or a page of a paginated table, a row
+         being the control height every cell is held to. The line stays at the
+         top of it. Nothing while it asks for none. */
+      on('loading', [
+        web([
+          rule({
+            boxSizing: 'border-box',
+            minBlockSize: product(measured('_data-table-loading-rows', 0), token('size-control')),
+          }),
+        ]),
+      ]),
+      /* **A loading table with no rows draws the rows it keeps room for**, a
+         cell under each column at the row pitch and the column widths the rows
+         will take, with a rule under each as a row has, so nothing changes
+         shape when they arrive. A bar in each cell at a length from a fixed
+         sequence, so neither a row nor a column reads as one block. They pulse
+         slowly, and hold still for a reader who asked for less motion. */
+      on('skeleton-row', [web([rule({ display: 'contents' })])]),
+      on('skeleton-cell', [
+        web([
+          rule({
+            alignItems: 'center',
+            borderBlockEnd: [token('border-thin'), 'solid', hook.ruleColor],
+            boxSizing: 'border-box',
+            display: 'flex',
+            minBlockSize: token('size-control'),
+            paddingInline: [token('space-none'), token('space-md')],
+          }),
+          /* A bar keeps to its column's edge. */
+          rule({ part: { 'data-align': 'end' } }, { justifyContent: 'flex-end' }),
+          rule({ part: { 'data-align': 'center' } }, { justifyContent: 'center' }),
+          /* The last column ends on the rule, as a row's last cell does. */
+          rule({ child: 'last' }, { paddingInlineEnd: token('space-none') }),
+        ]),
+      ]),
+      on({ before: 'skeleton-cell' }, [
+        web([
+          rule({
+            animation: [
+              'data-table-skeleton-pulse',
+              product(token('duration-slow'), 4),
+              token('easing-cycle'),
+              'infinite',
+            ],
+            /* A surface step in dark, #181818 on the black page, where the
+               ink's wash drew #141414 and the rows read as empty; the ink's 8%
+               wash in light. */
+            backgroundColor: scheme(token('color-wash-md'), token('color-surface-raised')),
+            blockSize: '0.75em',
+            borderRadius: token('radii-sm'),
+            content: '""',
+            inlineSize: measured('_skeleton-width', '64%'),
+          }),
+          /* A figure's bar is shorter, as an amount is beside a name. The
+             lead columns, the checkbox and the grip, draw none. */
+          rule(
+            { part: { 'data-align': 'end' } },
+            { inlineSize: product(measured('_skeleton-width', '64%'), 0.6) },
+          ),
+          rule({ part: { 'data-lead': true } }, { content: 'none' }),
+          rule({ reducedMotion: true }, { animation: 'none' }),
+        ]),
+      ]),
+      keyframes('data-table-skeleton-pulse', { '50%': { opacity: 0.4 } }),
       /* **The error line wraps inside the columns it spans**, as Table's does.
          On one line its words set the columns' widths: at 280 a 58 character
          message and a button to try again widened the grid to 500. */
@@ -406,10 +500,18 @@ export default styles(
           color: hook.color,
           fontFamily: token('font-sans'),
           fontSize: hook.text,
+          position: 'relative',
           web: { cursor: 'pointer' },
+        }),
+        /* The hover wash fades in and out, over `feedback` on its curve, as
+           Menu Item and Button do; it snapped. */
+        rule({
+          transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
         }),
         rule({ hover: true }, { backgroundColor: hook.moreHoverBackgroundColor }),
       ]),
+      /* The same box, for this part too. */
+      on({ after: 'more-button' }, [web([rule(reach)])]),
       on('drag-preview', [
         web([
           rule({
@@ -426,16 +528,13 @@ export default styles(
          hand, a sort included. The table reads these from its script, so they are set here
          rather than read with a fallback, and a page setting either on the element
          wins over this rule. A phone moves nothing: its rows stand in their new
-         places at once. **A changed row lights up in the info color**, the
-         wash core's `flashChange` draws by default: with no brand, a wash of
-         the primary or the accent reads as the hover or a selected row. */
+         places at once. **A changed row lights up in `--helix-color-changed`**,
+         the wash every live-update highlight takes and core's `flashChange`
+         draws by default, so a theme that sets it sets this too. */
       on('host', [
         web([
           rule({
-            '--data-table-flash-color': scheme(
-              mix(token('color-info'), 14, 'transparent'),
-              mix(token('color-info'), 22, 'transparent'),
-            ),
+            '--data-table-flash-color': token('color-changed'),
             '--data-table-move-duration': token('duration-normal'),
             '--data-table-move-easing': token('easing-standard'),
           }),

@@ -140,9 +140,11 @@ export default styles(
         marginInlineStart: first(own.logCaretStart, difference(numbers, token('size-icon-sm'))),
         order: first(own.logCaretOrder, 0),
         rotate: '-90deg',
-        transitionDuration: list(token('duration-feedback'), token('duration-fast')),
-        transitionProperty: 'color, rotate',
-        transitionTimingFunction: list(token('easing-feedback'), token('easing-standard')),
+        /* The caret turns over `normal` on `emphasized`, on Accordion's beat. */
+        transition: list(
+          ['color', token('duration-feedback'), token('easing-feedback')],
+          ['rotate', token('duration-normal'), token('easing-emphasized')],
+        ),
       }),
       rule({ dir: 'rtl' }, { rotate: '90deg' }),
       rule({ open: true }, { rotate: 'none' }),
@@ -230,6 +232,24 @@ export default styles(
         ),
         rule({ reducedMotion: true, steps: false }, { animation: 'none' }),
         rule({ print: true }, { maxBlockSize: 'none', overflow: 'visible' }),
+        /* A group opens and shuts on Accordion's beat, its height over `normal`
+           on `standard`: it snapped open, 106 pixels in one frame.
+           `interpolate-size` lets the height run to and from `auto`, and
+           `content-visibility` holds until a shutting group has folded. The
+           block axis clips while it runs, so the lines do not spill over the
+           rows below; the inline axis stays open for a row's bleed. Where
+           `interpolate-size` is missing, as in WebKit, it opens at once. */
+        rule({
+          interpolateSize: 'allow-keywords',
+          overflowClipMargin: token('size-focus-ring'),
+          transition: list(
+            ['block-size', token('duration-normal'), token('easing-standard')],
+            ['margin-block', token('duration-normal'), token('easing-standard')],
+            ['padding-block', token('duration-normal'), token('easing-standard')],
+            ['content-visibility', token('duration-normal'), 'allow-discrete'],
+          ),
+        }),
+        rule({ steps: true }, { overflowX: 'visible', overflowY: 'clip' }),
         /* The box draws nothing while the step is shut. Last, so it outranks the
            surface's rules above, which select as strongly. */
         rule(
@@ -237,6 +257,7 @@ export default styles(
           {
             animation: 'none',
             backgroundColor: 'transparent',
+            blockSize: 0,
             border: 'none',
             margin: '0',
             maxBlockSize: 'none',

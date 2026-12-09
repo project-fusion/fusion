@@ -461,6 +461,10 @@ export default styles(
           },
         }),
         web([rule({ disabled: true }, { cursor: 'not-allowed' })]),
+        /* A press draws the copy's step in at once, before the copy lands. A
+           chip has no wash to take: a wash over the color would change the
+           color it offers. */
+        rule({ active: true, disabled: false }, { scale: 0.94 }),
         rule({ focusVisible: true }, { outline: ring, outlineOffset: token('size-focus-offset') }),
         native([rule({ copied: true }, { scale: 0.94 })]),
         rule({ reducedMotion: true, platform: 'web' }, { transition: 'none' }),
@@ -666,6 +670,13 @@ export default styles(
           flex: '1 1 auto',
         }),
         rule({ hover: true }, { borderColor: token('color-foreground-muted') }),
+        /* A read-only field keeps its resting edge under the pointer, since an
+           edge that firmed offered an edit the field refuses. Unfocused only,
+           so the focus ring and the invalid edge below still win. */
+        rule(
+          { focusVisible: false, hover: true, readonly: true },
+          { borderColor: token('color-border') },
+        ),
         rule(
           { focusVisible: true },
           { borderColor: token('color-focus-ring'), outline: ring, outlineOffset: 0 },
@@ -675,6 +686,10 @@ export default styles(
           { invalid: true },
           { borderColor: token('color-danger'), outlineColor: token('color-danger') },
         ),
+        /* The value field is drawn as a read-only field is: it keeps its edge
+           and drops its well, flush with its ground, as every field that takes
+           the shared frame does. */
+        rule({ readonly: true }, { backgroundColor: 'transparent' }),
       ]),
       on('fields', [
         rule({

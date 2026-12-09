@@ -150,7 +150,7 @@ export default styles(
     on('count', [
       rule({
         alignSelf: 'center',
-        backgroundColor: mix(token('color-foreground'), 10, 'transparent'),
+        backgroundColor: token('color-wash-lg'),
         borderRadius: token('radii-full'),
         /* Full ink, since the pill is what is quieter, and a tinted row takes muted ink
            under 4.5:1 at this size. */

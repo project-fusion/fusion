@@ -6,6 +6,7 @@ import {
   native,
   product,
   quotient,
+  scheme,
   sum,
   token,
   web,
@@ -166,7 +167,10 @@ export default styles(
       ]),
     ]),
     /* The light is a soft spot cut to a ring by two masks, so it follows whatever
-       radius the box has. The element's script moves it. */
+       radius the box has. The element's script moves it. Its bright center is
+       the glow mixed toward the lightest ink the theme has, the page in light
+       and the foreground in dark, which a literal white only matched while the
+       theme kept white in both. */
     on({ before: 'composer' }, [
       web([
         rule(
@@ -181,7 +185,7 @@ export default styles(
                 own.chatComposerLightX('0px'),
                 own.chatComposerLightY('0px'),
               ],
-              mix(hook.glowColor, 60, 'white'),
+              mix(hook.glowColor, 60, scheme(token('color-background'), token('color-foreground'))),
               [hook.glowColor, '35%'],
               'transparent 100%',
             ),
@@ -475,6 +479,14 @@ export default styles(
           padding: token('space-none'),
           web: { cursor: 'pointer' },
         }),
+        /* The hover wash fades in and out, over `feedback` on its curve, as
+           Menu Item and Button do; it snapped. */
+        rule({
+          transition: list(
+            ['background-color', token('duration-feedback'), token('easing-feedback')],
+            ['color', token('duration-feedback'), token('easing-feedback')],
+          ),
+        }),
         rule(
           { disabled: false, hover: true },
           {
@@ -507,6 +519,35 @@ export default styles(
     /* The press reaches `--helix-size-target`, in a transparent box, so nothing drawn
        moves. Where the control is already that size the box sits inside it. */
     on({ after: 'send' }, [
+      web([
+        rule({
+          content: '""',
+          inset: quotient(difference(token('size-target'), '100%'), '-2'),
+          position: 'absolute',
+        }),
+      ]),
+    ]),
+    /* Dictate's press reaches `--helix-size-target`, as Send's does, in a
+       transparent box, so nothing drawn moves. It drew 24 by 28 to a finger. */
+    on('voice', [
+      rule({ position: 'relative' }),
+      /* On a touch screen, room for both boxes, since Send's sits after
+         Dictate's and took the overlap: a tap just past the microphone sent
+         the draft. The margin is the target less `control-tight`: the target
+         less the drawn size (`control-tight` less `2xs`) less the row's gap.
+         Nothing under a mouse, where 28 already clears 24. */
+      rule(
+        { coarsePointer: true },
+        {
+          marginInlineEnd: fn(
+            'max',
+            '0px',
+            difference(token('size-target'), token('size-control-tight')),
+          ),
+        },
+      ),
+    ]),
+    on({ after: 'voice' }, [
       web([
         rule({
           content: '""',

@@ -37,7 +37,12 @@ export default styles(
       descriptionListValueAlign: null,
       descriptionListValueFigures: null,
     },
-    props: { divided: false, justify: oneOf(['between']), width: oneOf(['auto']) },
+    props: {
+      divided: false,
+      justify: oneOf(['between']),
+      stack: oneOf(['never']),
+      width: oneOf(['auto']),
+    },
     stylesheet: 'description-list/root/description-list-root.generated.css',
   },
   ({ hook, on, own, rule }) => [
@@ -49,7 +54,7 @@ export default styles(
         rule({ own: { descriptionListGap: hook.gap(token('space-md')) } }),
         rule({ direction: 'row' }, { own: { descriptionListGap: hook.gap(token('space-sm')) } }),
         rule(
-          { direction: 'row', inlineSize: { below: '22rem' } },
+          { direction: 'row', inlineSize: { below: '22rem' }, stack: { not: 'never' } },
           { own: { descriptionListGap: hook.gap(token('space-md')) } },
         ),
       ]),
@@ -97,8 +102,11 @@ export default styles(
           { gridTemplateColumns: [hook.labelWidth('max-content'), 'minmax(0, 1fr)'] },
         ),
       ]),
+      /* Below 22rem a label column leaves the values a sliver, so each label
+         stacks over its value. Not with `stack="never"`, which keeps short
+         pairs side by side in a narrow card. */
       rule(
-        { direction: 'row', inlineSize: { below: '22rem' } },
+        { direction: 'row', inlineSize: { below: '22rem' }, stack: { not: 'never' } },
         {
           gridTemplateColumns: 'minmax(0, 1fr)',
           rowGap: own.descriptionListGap,
@@ -115,7 +123,7 @@ export default styles(
           },
         ),
         rule(
-          { direction: 'row', inlineSize: { below: '22rem' } },
+          { direction: 'row', inlineSize: { below: '22rem' }, stack: { not: 'never' } },
           { own: { descriptionListDirection: 'column' } },
         ),
       ]),

@@ -1,5 +1,17 @@
 import { oneOf } from '../../../render.js'
-import { fn, measured, mix, native, product, scheme, sum, token, web } from '../../../style.js'
+import {
+  difference,
+  fn,
+  measured,
+  mix,
+  native,
+  product,
+  quotient,
+  scheme,
+  sum,
+  token,
+  web,
+} from '../../../style.js'
 import { styles } from '../../../table.js'
 import terminal from './headless.js'
 
@@ -76,6 +88,13 @@ export default styles(
   ({ hook, on, rule }) => {
     /* A line in the frame's own edge, or the edge a page sets. */
     const edge = [token('border-thin'), 'solid', hook.borderColor]
+    /* A target apart, on a touch screen, between controls drawn `control-sm`. */
+    const touchGap = fn(
+      'max',
+      token('space-2xs'),
+      difference(token('size-target'), token('size-control-sm')),
+    )
+    const touchInset = quotient(difference(token('size-target'), token('size-control-sm')), 2)
     const dense = {
       '--helix-size-checkbox': token('size-checkbox-sm'),
       '--helix-size-checkbox-loose': fn('round', product(token('size-checkbox'), 1.2), '1px'),
@@ -176,6 +195,21 @@ export default styles(
           borderBlockEnd: edge,
           minBlockSize: sum(token('size-control'), product(token('space-2xs'), 2)),
         }),
+        /* On a touch screen the header's controls stand a target apart, as a
+           Toolbar's do: 32 buttons a `2xs` apart pressed 42 across, and the
+           body under the header took the bottom of each press. The header
+           keeps the room a press needs inside the terminal's clipped edge,
+           and sits over the body, so each press keeps its whole box. */
+        rule(
+          { coarsePointer: true },
+          {
+            gap: touchGap,
+            paddingBlock: touchInset,
+            paddingInlineEnd: touchInset,
+            position: 'relative',
+            zIndex: 1,
+          },
+        ),
       ]),
       on(['header', 'status'], [rule({ part: { hidden: true } }, { display: 'none' })]),
       on('label', [
@@ -216,6 +250,7 @@ export default styles(
           flexDirection: 'row',
           gap: token('space-2xs'),
         }),
+        rule({ coarsePointer: true }, { gap: touchGap }),
       ]),
       on('find-toggle', [
         rule(

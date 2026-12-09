@@ -9,6 +9,7 @@ import {
   Text,
   View,
   Wrap,
+  web,
 } from '../../../render.js'
 
 /**
@@ -35,8 +36,9 @@ import {
  * drawn outside what scrolls. The rows are still all in the page's markup.
  *
  * **The web's**: `error-text`'s live region, the drag's preview that follows the
- * pointer in the top layer, the `--table-columns` hook, printing, and Tab's ends
- * of a grid. A phone announces what a live region says.
+ * pointer in the top layer, the `--table-columns` hook, the skeleton rows a
+ * loading table keeps room for, printing, and Tab's ends of a grid. A phone
+ * announces what a live region says.
  *
  * **Held to `helix-table`.** `helix system check` compares the props, the events,
  * the states, the regions, and the parts with what the manifest says the element
@@ -61,6 +63,8 @@ export default headless('table', {
     grid: false,
     label: '',
     loading: false,
+    /* The rows' height a loading table with no rows keeps, which the web draws as skeleton rows. */
+    loadingRows: web(0),
     loadingText: 'Loading more',
     loadMore: false,
     movedLabel: '{name} moved to position {position} of {count}',
@@ -245,6 +249,12 @@ export default headless('table', {
               </Slot>
             </View>
           )}
+          <View
+            part="skeleton-row"
+            platform="web"
+          >
+            <View part="skeleton-cell" />
+          </View>
           {tableRoot.empty && (
             <View part="empty">
               <Slot name="empty">

@@ -214,6 +214,11 @@ export default styles(
          press from the row beside it. On a touch screen the row itself reaches the
          target. */
       rule({ coarsePointer: true }, { minBlockSize: token('size-target') }),
+      /* The hover wash fades in and out, over `feedback` on its curve, as Menu
+         Item and Button do; it snapped. */
+      rule({
+        transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
+      }),
       rule({ hover: true }, { backgroundColor: token('color-hover') }),
     ]),
     /* An even size, so the caret's center lands on a whole pixel. */

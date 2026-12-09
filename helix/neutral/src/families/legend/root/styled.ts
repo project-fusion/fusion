@@ -1,6 +1,16 @@
 import printEconomy from '../../../fragments/print-economy.js'
 import { oneOf } from '../../../render.js'
-import { fn, measured, mix, native, product, token, web } from '../../../style.js'
+import {
+  difference,
+  fn,
+  measured,
+  mix,
+  native,
+  product,
+  quotient,
+  token,
+  web,
+} from '../../../style.js'
 import { styles } from '../../../table.js'
 import root from './headless.js'
 
@@ -45,7 +55,7 @@ export default styles(
     props: {
       emphasis: oneOf(['outlined', 'solid', 'subtle']),
       glass: '',
-      material: oneOf(['frosted', 'glass']),
+      material: oneOf(['clear', 'frosted', 'glass']),
       outlined: '',
       placement: oneOf(['end', 'start']),
       subtle: '',
@@ -154,10 +164,17 @@ export default styles(
             border: [hook.swatchStroke, 'solid', series],
           }),
         ]),
-        /* Glass thins whatever emphasis drew. */
-        rule([{ 'data-material': 'glass' }, { 'data-material': false, material: 'glass' }], {
-          own: { legendThrough: token('material-glass-opacity') },
-        }),
+        /* Glass thins whatever emphasis drew, and `clear`, glass's other
+           name, thins it as much. */
+        rule(
+          [
+            { 'data-material': 'glass' },
+            { 'data-material': 'clear' },
+            { 'data-material': false, material: 'glass' },
+            { 'data-material': false, material: 'clear' },
+          ],
+          { own: { legendThrough: token('material-glass-opacity') } },
+        ),
         rule(
           { 'data-material': false, material: 'frosted' },
           { own: { legendThrough: token('material-frosted-opacity') } },
@@ -169,6 +186,7 @@ export default styles(
           web: { all: 'unset', cursor: 'pointer' },
           borderRadius: token('radii-sm'),
           boxSizing: 'border-box',
+          position: 'relative',
         }),
         rule(
           { focusVisible: true },
@@ -178,6 +196,18 @@ export default styles(
           },
         ),
         web([rule({ canHover: true, hover: true }, { color: token('color-foreground') })]),
+      ]),
+      /* The press reaches `--helix-size-target`, 24 under a mouse and 44 on a
+         touch screen, in a transparent box, so nothing drawn moves: a series
+         toggle pressed 14 tall. */
+      on({ after: 'toggle' }, [
+        web([
+          rule({
+            content: '""',
+            inset: quotient(difference(token('size-target'), '100%'), '-2'),
+            position: 'absolute',
+          }),
+        ]),
       ]),
       /* A hidden series fades, and its swatch empties to an outline. */
       on('entry', [rule({ also: { 'entry-hidden': true } }, { opacity: hook.hiddenOpacity })]),

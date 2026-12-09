@@ -247,6 +247,11 @@ export default styles(
         web: { cursor: 'pointer', whiteSpace: 'nowrap' },
       }),
       native([rule({ flexDirection: 'row' })]),
+      /* The hover wash fades in and out, over `feedback` on its curve, as Menu
+         Item and Button do; it snapped. */
+      rule({
+        transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
+      }),
       rule(
         { hover: true },
         { backgroundColor: mix(token('color-foreground'), 6, token('color-surface-raised')) },
@@ -407,7 +412,7 @@ export default styles(
     /* A skeleton's fill: 8% of the ink, light enough to read as a shape. */
     on('placeholder-line', [
       rule({
-        backgroundColor: mix(token('color-foreground'), 8, 'transparent'),
+        backgroundColor: token('color-wash-md'),
         blockSize: '1em',
         borderRadius: token('radii-sm'),
       }),
