@@ -1011,9 +1011,13 @@ helix-toggle::part(item) {
   /* Nothing of its own behind it: the group's traveling thumb is the one
      surface, and this sits above it. */
   background-color: transparent;
+  /* The press on glass swells as a glass control's does, over `slow` on the
+     spring, and its wash fades over `feedback`. */
   transition:
     background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
-    color var(--helix-duration-feedback) var(--helix-easing-feedback);
+    box-shadow var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    scale var(--helix-duration-slow) var(--helix-easing-spring);
   white-space: nowrap;
 }
 
@@ -1042,15 +1046,32 @@ helix-toggle-group helix-toggle:not([disabled])::part(item):hover {
   background-color: transparent;
 }
 
+/* **On glass or clear, the press of glass**, as a Button's there: a white
+   wash and a swell, carried by `material-inner-press-*`, which are no press
+   of their own elsewhere. A Toggle Group item in a glass Card or a glass
+   Stage Panel darkened #ebebeb to #bbbbbb under the ink press while a Button
+   beside it brightened (round 20). Decided by the owner on December 9, 2026. */
 helix-toggle:not([disabled])::part(item):active {
-  background-color: var(--helix-color-press);
+  background-color: color-mix(
+    in oklab,
+    var(--helix-color-press) var(--helix-material-inner-press-ink),
+    transparent
+  );
+  box-shadow: var(--helix-material-inner-press-wash);
+  scale: var(--helix-material-inner-press-scale);
 }
 
 /* **And in a group, at the weight of the group's hover rule, after it**: a
    press is also a hover, and that rule's transparent ground outranked the
    press above, so a pressed segment drew nothing new (round 18). */
 helix-toggle-group helix-toggle:not([disabled])::part(item):active {
-  background-color: var(--helix-color-press);
+  background-color: color-mix(
+    in oklab,
+    var(--helix-color-press) var(--helix-material-inner-press-ink),
+    transparent
+  );
+  box-shadow: var(--helix-material-inner-press-wash);
+  scale: var(--helix-material-inner-press-scale);
 }
 
 /* In a group the traveling thumb is behind this item, so the label goes to full strength.
