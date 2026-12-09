@@ -37,15 +37,16 @@
   box-shadow: 0 0 0 var(--helix-border-thin) var(--_color);
 }
 
-/* **Chosen is a firm 2 pixel line with a ring of the ink beside it**, so the
-   line reads on a photo and on a site's own brand color alike. */
+/* **Chosen is one firm 2 pixel line in one color**, with a soft glow of the
+   contrasting ink under it, so the line reads on a photo and on a site's own
+   brand color alike without a second hard edge. */
 :host(:state(chosen)) [part="outline"],
 :host(:state(presence)) [part="outline"],
 :host(:state(proposed)) [part="outline"] {
   box-shadow:
     inset 0 0 0 var(--helix-border-thick) var(--_color),
-    inset 0 0 0 calc(var(--helix-border-thick) + var(--helix-border-thin))
-    color-mix(in oklab, var(--_ink) 70%, transparent);
+    inset 0 0 var(--helix-space-xs) var(--helix-border-thin)
+    color-mix(in oklab, var(--_ink) 35%, transparent);
 }
 
 :host(:state(field):state(chosen)) [part="outline"],
@@ -53,8 +54,8 @@
 :host(:state(field):state(proposed)) [part="outline"] {
   box-shadow:
     0 0 0 var(--helix-border-thick) var(--_color),
-    0 0 0 calc(var(--helix-border-thick) + var(--helix-border-thin))
-    color-mix(in oklab, var(--_ink) 80%, transparent);
+    0 0 var(--helix-space-xs) var(--helix-border-thin)
+    color-mix(in oklab, var(--_ink) 45%, transparent);
 }
 
 /* Another person draws in their own color. */
