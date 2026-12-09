@@ -1,0 +1,156 @@
+/**
+ * The arithmetic of the Edit Overlay: rectangles in the overlay's own
+ * coordinates, from the top left of its box, in CSS pixels.
+ */
+
+/** A rectangle in the overlay's coordinates. */
+export interface EditBox {
+  height: number
+  width: number
+  x: number
+  y: number
+}
+
+/** Which edge of its outline a name tag sits on. */
+export type TagSide = 'bottom' | 'top'
+
+const finite = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value)
+
+/** Whether a value is a rectangle with four finite numbers. */
+export const isBox = (value: unknown): value is EditBox => {
+  const box = value as Partial<EditBox> | null
+  return (
+    typeof box === 'object' &&
+    box !== null &&
+    finite(box.x) &&
+    finite(box.y) &&
+    finite(box.width) &&
+    finite(box.height)
+  )
+}
+
+/**
+ * Reads rectangles from an attribute: JSON, an array of `{ x, y, width,
+ * height }`, or the short form of four numbers to a rectangle, `x y width
+ * height`, rectangles separated by commas. Anything else reads as none.
+ */
+export const readBoxes = (value: string | null): EditBox[] => {
+  const text = value?.trim() ?? ''
+  if (text === '') {
+    return []
+  }
+  if (text.startsWith('[') || text.startsWith('{')) {
+    try {
+      const parsed: unknown = JSON.parse(text)
+      return (Array.isArray(parsed) ? parsed : [parsed]).filter(isBox)
+    } catch {
+      return []
+    }
+  }
+  return text.split(',').flatMap((one) => {
+    const numbers = one.trim().split(/\s+/).map(Number)
+    const [x, y, width, height] = numbers
+    const box = { height, width, x, y }
+    return numbers.length === 4 && isBox(box) ? [box] : []
+  })
+}
+
+/** Writes rectangles in the short form `readBoxes` reads. */
+export const writeBoxes = (boxes: readonly EditBox[]): string =>
+  boxes.map(({ height, width, x, y }) => `${x} ${y} ${width} ${height}`).join(', ')
+
+/** The attribute converter for a list of rectangles. */
+export const boxesConverter = {
+  fromAttribute: readBoxes,
+  toAttribute: writeBoxes,
+}
+
+/**
+ * The one rectangle around every box, or nothing for none. A heading that
+ * wraps onto three lines has three line boxes and one union, which is the
+ * shape its outline takes. Empty boxes, which a line break measures as, are
+ * left out.
+ */
+export const unionOf = (boxes: readonly EditBox[]): EditBox | undefined => {
+  const drawn = boxes.filter((box) => box.width > 0 || box.height > 0)
+  if (drawn.length === 0) {
+    return undefined
+  }
+  const left = Math.min(...drawn.map((box) => box.x))
+  const top = Math.min(...drawn.map((box) => box.y))
+  const right = Math.max(...drawn.map((box) => box.x + box.width))
+  const bottom = Math.max(...drawn.map((box) => box.y + box.height))
+  return { height: bottom - top, width: right - left, x: left, y: top }
+}
+
+/** Whether two rectangles share any area. Touching edges share none. */
+export const overlaps = (one: EditBox, other: EditBox): boolean =>
+  one.x < other.x + other.width &&
+  other.x < one.x + one.width &&
+  one.y < other.y + other.height &&
+  other.y < one.y + one.height
+
+/**
+ * Which edge of its outline a name tag goes on. It sits on the top edge,
+ * reaching `reach` pixels above it, and moves to the bottom edge where that
+ * band is crowded: where it would rise above `top`, the first line the overlay
+ * shows, such as the foot of a fixed header, or where it would cover one of
+ * `others`, such as the field right above.
+ */
+export const tagSide = (
+  box: EditBox,
+  others: readonly EditBox[],
+  reach: number,
+  top = 0,
+): TagSide => {
+  const band = { height: reach, width: box.width, x: box.x, y: box.y - reach }
+  const crowded = band.y < top || others.some((other) => overlaps(band, other))
+  return crowded ? 'bottom' : 'top'
+}
+
+/** Where a floating bar goes against a rectangle, and which side of it. */
+export interface Placed {
+  side: 'above' | 'below'
+  x: number
+  y: number
+}
+
+/**
+ * Places a bar of `size` centered over `anchor`, `gap` pixels above it, or
+ * below it where above would rise past `bounds`' top. Kept inside `bounds`
+ * across, so a selection at the edge of the page keeps its bar on the page.
+ */
+export const placeBar = (
+  anchor: EditBox,
+  size: { height: number; width: number },
+  bounds: EditBox,
+  gap: number,
+): Placed => {
+  const above = anchor.y - gap - size.height
+  const side = above >= bounds.y ? 'above' : 'below'
+  const centered = anchor.x + anchor.width / 2 - size.width / 2
+  const furthest = bounds.x + bounds.width - size.width
+  const x = Math.max(bounds.x, Math.min(centered, furthest))
+  return { side, x, y: side === 'above' ? above : anchor.y + anchor.height + gap }
+}
+
+/**
+ * The line boxes of an element's text, in the coordinates of `origin`, the
+ * top left corner of the overlay's box as the window measures it. A heading
+ * measures as the lines its words take, so a centered title ends where its
+ * longest line does. An element with no text measures as its own box.
+ * Browser only.
+ */
+export const lineBoxesOf = (element: Element, origin = { x: 0, y: 0 }): EditBox[] => {
+  const range = element.ownerDocument.createRange()
+  range.selectNodeContents(element)
+  const lines = [...range.getClientRects()]
+  const measured = lines.some((line) => line.width > 0) ? lines : [element.getBoundingClientRect()]
+  return measured.map((line) => ({
+    height: line.height,
+    width: line.width,
+    x: line.left - origin.x,
+    y: line.top - origin.y,
+  }))
+}
