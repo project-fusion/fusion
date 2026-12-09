@@ -57,7 +57,10 @@ slot[name="label"]::slotted(*) {
      offer no break of their own, so they keep `anywhere`: `break-word` leaves
      the word's full width as the `auto` column's minimum, and the column then
      runs past the host. A number is kept whole below. */
-  font-variant-numeric: tabular-nums;
+  /* **Lining, so the digits stand on one line in any face.** A display face
+     with old-style figures set "1983" and "34" at uneven heights, and only
+     `::part(value)` reached them (Camp Hollymont, November 3, 2026). */
+  font-variant-numeric: lining-nums tabular-nums;
   overflow-wrap: anywhere;
   color: var(--stat-value-color, var(--helix-color-foreground));
   font-family: var(--helix-font-display);
@@ -173,6 +176,35 @@ slot[name="trend"]::slotted(*) {
 
 :host([direction="row-reverse"]) slot[name="label"] {
   order: 1;
+}
+
+/* **Centered or at the end, the column wraps rather than spans.** On the
+   `auto 1fr` grid a label wider than the figure spreads the two tracks, and the
+   unit moved away from the figure it belongs to. Wrapping, the label and the
+   trend each take a line of their own, and the figure and its unit share one,
+   on its last baseline, set against the edge `justify` names. */
+:host([justify]:not([direction="row"]):not([direction="row-reverse"])) {
+  align-items: last baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--stat-gap, var(--helix-space-2xs));
+}
+
+:host([justify]:not([direction="row"]):not([direction="row-reverse"]))
+  slot[name="label"]::slotted(*),
+:host([justify]:not([direction="row"]):not([direction="row-reverse"]))
+  slot[name="trend"]::slotted(*) {
+  flex-basis: 100%;
+}
+
+:host([justify="center"]) {
+  justify-content: center;
+  text-align: center;
+}
+
+:host([justify="end"]) {
+  justify-content: flex-end;
+  text-align: end;
 }
 
 /* Print: a figure and its label, which need no ground. */

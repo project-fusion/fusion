@@ -150,6 +150,21 @@ export class HelixHeadlessStat extends HelixElement {
   formatOptions?: Intl.NumberFormatOptions
 
   /**
+   * Which edge the label, the figure and its unit line up on.
+   *
+   * Absent is the start. `center` centers each line, for a stat set alone in
+   * a band or a card, and `end` sets them against the end edge, for a column
+   * of figures read down a table's end. The unit stays on the figure's
+   * baseline either way. A page centered a stat by replacing the host's grid
+   * from outside, since the `auto 1fr` it is drawn on has no other way in.
+   *
+   * Named as Description List names the same idea: the edge, and not the CSS
+   * property that sets it. Optional, so the host carries nothing nobody wrote.
+   */
+  @property({ reflect: true })
+  justify?: 'center' | 'end'
+
+  /**
    * The locale `value` is written in, such as `de` for `1.234.567`.
    *
    * Absent reads the nearest `lang`, then the runtime's own. Set it on a page
