@@ -7,8 +7,9 @@ import { styles } from './edit-overlay-outline.css.js'
  * @summary One outline over a block or a field of content the editor does not own, with its name on a tag.
  *
  * @description
- * A hovered outline is a hairline, and a chosen one a firm line with a ring of
- * light beside it, so it reads over a photo or the site's own brand color. A
+ * A hovered outline is a hairline, and a chosen one a firm line in one color
+ * with a soft glow beside it, so it reads over a photo or the site's own
+ * brand color. A
  * field's outline stands a little off its text with rounded corners; a
  * block's is its own box. Another person's outline is their color, and a
  * proposal is the theme's success green with a faint wash.
