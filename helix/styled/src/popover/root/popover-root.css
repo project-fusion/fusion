@@ -103,6 +103,10 @@
   opacity: 0;
   transform: translateY(var(--_travel));
   scale: var(--_popover-from);
+  /* **WebKit closes it at once.** It has no `overlay` transition, so the
+     element leaves the top layer the moment it closes and the exit never
+     draws. Left as WebKit's limit, decided December 9, 2026: no script holds
+     the close open. */
   transition:
     opacity var(--helix-duration-fast) var(--helix-easing-accelerate),
     scale var(--helix-duration-fast) var(--helix-easing-accelerate),

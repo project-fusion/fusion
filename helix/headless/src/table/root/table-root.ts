@@ -299,6 +299,8 @@ const ESTIMATE = 40
  * @csspart live - A live region that repeats the empty and loading text, and says each step of a move, so screen readers announce it when it changes. Visually hidden in the styled tier.
  * @csspart loading - The text shown while the rows are loading.
  * @csspart select-all - The heading that holds the checkbox that selects every row.
+ * @csspart skeleton-cell - A placeholder cell in a row a loading table keeps room for, one under each column. Hidden from screen readers.
+ * @csspart skeleton-row - A placeholder row a loading table with no rows draws for each row `loading-rows` keeps room for, in place of the loading text. Hidden from screen readers, which hear the live region.
  * @csspart table - The grid.
  *
  * @cssproperty --table-move-duration - How long a row takes to slide to its new place, or to fade in. Unset, nothing moves.
@@ -1976,6 +1978,23 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
       : 0
   }
 
+  /**
+   * **The rows a loading table keeps room for, drawn as rows**: as many as
+   * `loading-rows` asks, a cell under each column, at the row pitch and in the
+   * column widths the rows will take (round 22). Presentation only: the live
+   * region says it is loading.
+   */
+  private renderSkeleton(rows: number, cells: number): TemplateResult {
+    return html`${Array.from(
+      { length: rows },
+      () =>
+        html`<div part="skeleton-row" aria-hidden="true">${Array.from(
+          { length: Math.max(1, cells) },
+          () => html`<span part="skeleton-cell"></span>`,
+        )}</div>`,
+    )}`
+  }
+
   protected override render(): TemplateResult {
     const template = this.template
     const grid = this.grid
@@ -2014,7 +2033,12 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
       ${room ? html`<div part="after" role="presentation" style="block-size: ${room.after}px"></div>` : nothing}
       ${
         this.errorText === ''
-          ? this.renderStatus(this.hasRows, grid ? 'gridcell' : 'cell')
+          ? this.reservedRows > 0
+            ? this.renderSkeleton(
+                this.reservedRows,
+                this.lead.length + this.tableColumns.filter((column) => column.shown).length,
+              )
+            : this.renderStatus(this.hasRows, grid ? 'gridcell' : 'cell')
           : html`<p part="error" role="row"><span role=${grid ? 'gridcell' : 'cell'}>${this.errorText}<slot name="error"></slot></span></p>`
       }
     </div>${end}${this.loadMore ? html`<span data-end aria-hidden="true"></span>` : nothing}${
