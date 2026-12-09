@@ -241,6 +241,15 @@
   white-space: nowrap;
 }
 
+/* **On a touch screen a file tab reaches the target itself.** The strip scrolls
+   sideways and clips what passes its edge, so a box past the tab would be cut:
+   a tab pressed 34 tall (round 22). The strip grows with it, on touch only. */
+@media (pointer: coarse) {
+  [part="file-tab"] {
+    min-block-size: var(--helix-size-target);
+  }
+}
+
 [part="file-tab"]:hover,
 [part="file-tab"][aria-selected="true"] {
   color: var(--helix-color-foreground);

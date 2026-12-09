@@ -81,7 +81,16 @@
 button[part="rest"] {
   border-radius: var(--helix-radii-sm);
   cursor: pointer;
+  position: relative;
   transition: color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
+/* **The press reaches `--helix-size-target`** in a transparent box, so nothing
+   drawn moves: "+2 Show all" pressed 14 by 18 on touch (round 22). */
+button[part="rest"]::after {
+  content: "";
+  inset: calc((var(--helix-size-target) - 100%) / -2);
+  position: absolute;
 }
 
 button[part="rest"]:hover {

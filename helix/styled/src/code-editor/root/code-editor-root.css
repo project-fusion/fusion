@@ -203,6 +203,15 @@
   padding: var(--helix-space-2xs) var(--helix-space-sm);
 }
 
+/* **On a touch screen a problem row reaches the target itself**, as a list's
+   row does: rows sit against each other, so a box past one would take the
+   press from the next. It pressed 26 tall (round 22). */
+@media (pointer: coarse) {
+  [part~="diagnostic"] {
+    min-block-size: var(--helix-size-target);
+  }
+}
+
 [part~="diagnostic"]:hover {
   background-color: var(--helix-color-hover);
 }

@@ -247,6 +247,18 @@
   touch-action: none;
 }
 
+/* **The press reaches `--helix-size-target`**, 24 under a mouse and 44 on a
+   touch screen, in a transparent box, so nothing drawn moves (round 22: a column grip pressed 24 by 24 on touch). */
+[part="grip"] {
+  position: relative;
+}
+
+[part="grip"]::after {
+  content: "";
+  inset: calc((var(--helix-size-target) - 100%) / -2);
+  position: absolute;
+}
+
 /* The sort button shrinks to its words where a grip follows them, so the grip
    sits beside the chevrons. Grown, it pushed the grip to the heading's end,
    against the next heading's grip. */

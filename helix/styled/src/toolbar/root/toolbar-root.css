@@ -124,6 +124,13 @@
   min-inline-size: 0;
 }
 
+/* **Pagination takes the toolbar's control height**, as its buttons and fields
+   do, rather than its own tighter step: on its own it is 26 tall, and in a
+   toolbar beside 32 pixel controls it sat off their line (round 22). */
+::slotted(helix-pagination) {
+  --pagination-size: var(--helix-size-control);
+}
+
 /* **On a touch screen the controls stand a target apart.** Each control's press
    already reaches `--helix-size-target` in a transparent box, but at a `2xs`
    gap the boxes overlapped and each neighbor took half the overlap: measured on
