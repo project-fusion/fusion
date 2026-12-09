@@ -166,7 +166,7 @@
       "runtime": {
         "eventType": "HelixEvent",
         "layerHost": "HelixRoot",
-        "native": "@fusion.dev/helix-native",
+        "native": "../helix-native",
         "sources": { "core": "helix/core", "native": "helix/native" }
       },
       "tokens": { "styles": "helix/styles", "vendor": "dev.fusion.helix" }

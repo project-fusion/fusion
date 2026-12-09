@@ -1,5 +1,8 @@
 /* The words and boxes the JSX runtime draws for the DOM elements shared code
    may hold, and the placeholder for a tag a phone has no component for. */
+
+import * as React from 'react'
+import { Pressable, Text, View } from 'react-native'
 import {
   Density,
   densityOf,
@@ -14,9 +17,7 @@ import {
   useTokens,
   useWrapWidth,
   vectorPackage,
-} from '@fusion.dev/helix-native'
-import * as React from 'react'
-import { Pressable, Text, View } from 'react-native'
+} from '../helix-native'
 
 export type Props = Readonly<Record<string, unknown>> & { readonly children?: React.ReactNode }
 
