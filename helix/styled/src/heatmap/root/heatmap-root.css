@@ -312,6 +312,38 @@
   display: none;
 }
 
+/* **The legend, at the trailing edge under the footer**, as a contribution
+   graph's is: the first threshold, a swatch of each tone at the size of the
+   words beside it, and the last threshold. The swatch takes the cell's corner,
+   so the legend reads as the cells it stands for. Copied in Spatial Heatmap's
+   sheet, which may not import this one. */
+[part="legend"] {
+  align-items: center;
+  color: var(--helix-color-foreground-muted);
+  display: flex;
+  font-family: var(--helix-font-sans);
+  font-size: var(--helix-text-xs);
+  font-variant-numeric: tabular-nums;
+  gap: var(--helix-space-2xs);
+  justify-content: flex-end;
+  padding-block-start: var(--helix-space-2xs);
+}
+
+[part="legend-low"] {
+  margin-inline-end: var(--helix-space-2xs);
+}
+
+[part="legend-high"] {
+  margin-inline-start: var(--helix-space-2xs);
+}
+
+[part="legend-swatch"] {
+  background-color: var(--heatmap-tone);
+  block-size: 1em;
+  border-radius: var(--heatmap-cell-radius, calc(var(--helix-radii-sm) * 0.5));
+  inline-size: 1em;
+}
+
 /* A sibling of the strip rather than a cell inside it, which is what lets both
    tiers say this in one rule. Inside, it was a grid item spanning `1 / -1` in a
    grid whose columns are the width of a cell, so "No readings" wrapped one
@@ -369,7 +401,8 @@
    on any canvas. The cell the keys rest on and a selected cell take the
    system's Highlight, thicker than the hairline, so neither is lost in it. */
 @media (forced-colors: active) {
-  [part~="cell"] {
+  [part~="cell"],
+  [part="legend-swatch"] {
     forced-color-adjust: none;
     outline: var(--helix-border-thin) solid CanvasText;
     outline-offset: calc(var(--helix-border-thin) * -1);

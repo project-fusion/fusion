@@ -3,6 +3,7 @@ export function Example() {
     <helix-spatial-heatmap
       for="commits"
       label="Commits, last sixteen weeks"
+      legend
       rows={7}
       thresholds="1 3 5 7 9"
       tones="1 2 3 4 5"

@@ -323,6 +323,35 @@
   }
 }
 
+/* **The legend, at the trailing edge under the footer**, Heatmap's, copied: this
+   sheet may not import that one. The swatch takes the flat cell's corner. */
+[part="legend"] {
+  align-items: center;
+  color: var(--helix-color-foreground-muted);
+  display: flex;
+  font-family: var(--helix-font-sans);
+  font-size: var(--helix-text-xs);
+  font-variant-numeric: tabular-nums;
+  gap: var(--helix-space-2xs);
+  justify-content: flex-end;
+  padding-block-start: var(--helix-space-2xs);
+}
+
+[part="legend-low"] {
+  margin-inline-end: var(--helix-space-2xs);
+}
+
+[part="legend-high"] {
+  margin-inline-start: var(--helix-space-2xs);
+}
+
+[part="legend-swatch"] {
+  background-color: var(--heatmap-tone);
+  block-size: 1em;
+  border-radius: calc(var(--helix-radii-sm) * 0.5);
+  inline-size: 1em;
+}
+
 /* Forced colors: the tones are the reading, so the faces keep them, and every
    edge is drawn in the system's text color. The prism the keys rest on and a
    selected prism take the system's Highlight. */
@@ -335,6 +364,12 @@
   [part~="base"] > * {
     fill: Canvas;
     stroke: CanvasText;
+  }
+
+  [part="legend-swatch"] {
+    forced-color-adjust: none;
+    outline: var(--helix-border-thin) solid CanvasText;
+    outline-offset: calc(var(--helix-border-thin) * -1);
   }
 
   [part~="cell-active"] > *,

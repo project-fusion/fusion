@@ -5,6 +5,7 @@ import {
   commaList,
   customElement,
   drawTooltip,
+  formatNumber,
   formatWords,
   HelixElement,
   HelixReadingChangeEvent,
@@ -189,6 +190,10 @@ const dayOf = (when: string | undefined, locale: string): string | undefined => 
  * @csspart end - The trailing slot's box.
  * @csspart error - The words in place of the cells while `error-text` is set and there are no readings, followed by the `error` slot. Announced as it appears.
  * @csspart footer - The three-slot row under the strip.
+ * @csspart legend - The legend under the footer, under `legend`: the first threshold, a swatch for each tone, and the last threshold. Hidden from screen readers.
+ * @csspart legend-high - The last threshold in the legend, with a plus.
+ * @csspart legend-low - The first threshold in the legend.
+ * @csspart legend-swatch - One tone's swatch in the legend, which carries its `data-tone`.
  * @csspart live - The readout: a polite live region that says the cell the keys moved to. Hide it visually.
  * @csspart loading - The words in place of the cells while `loading` is set and there are no readings: the `loading` slot, falling back to `loading-text`.
  * @csspart mark - The invisible point the tooltip is anchored to.
@@ -289,6 +294,17 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
    */
   @property({ attribute: 'grow-again', reflect: true, type: Boolean })
   growAgain = false
+
+  /**
+   * Draws a legend under the strip: the first of `thresholds`, a swatch of each
+   * of `tones` in order, and the last threshold with a plus, so a reader can
+   * tell what a tone stands for. Drawn only where `thresholds` and `tones`
+   * are both set, since a cell's own `data-tone` has no scale to show, and
+   * hidden from assistive technology, which hears the busiest reading and the
+   * total from the strip's own overview.
+   */
+  @property({ reflect: true, type: Boolean })
+  legend = false
 
   /**
    * The smallest a cell may get before the strip draws fewer of them, in CSS pixels.
@@ -951,6 +967,39 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
     this.announced = showing
   }
 
+  /**
+   * The legend under the strip, under `legend`: the first threshold, a swatch for
+   * each tone in order, and the last threshold with a plus, in the chart's
+   * locale. A threshold is a lower bound, so the last tone holds the last
+   * threshold and everything above it. Round 19 of the style review found no
+   * reading could be recovered from either heatmap without one. Nothing where
+   * there are no thresholds or no tones, and nothing for a reader, who hears
+   * the strip's overview.
+   *
+   * @internal
+   */
+  protected renderLegend(
+    bounds: readonly number[],
+    palette: readonly string[],
+  ): TemplateResult | typeof nothing {
+    if (!this.legend || bounds.length === 0 || palette.length === 0) {
+      return nothing
+    }
+    const locale = wordsLocale(this)
+    const first = bounds[0] ?? 0
+    const last = bounds[Math.min(bounds.length, palette.length) - 1] ?? first
+    return html`<div part="legend" aria-hidden="true">
+      <span part="legend-low">${formatNumber(first, locale)}</span>${palette.map(
+        (tone) =>
+          html`<span
+            part="legend-swatch"
+            data-tone=${tone}
+            style="--heatmap-tone: var(--heatmap-tone-${tone})"
+          ></span>`,
+      )}<span part="legend-high">${formatNumber(last, locale)}+</span>
+    </div>`
+  }
+
   protected override render(): TemplateResult {
     const bounds = writtenNumbers(this.thresholds)
     const palette = writtenList(this.tones)
@@ -1047,7 +1096,7 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
         <span part="start"><slot ?hidden=${drawnStart !== ''} name="start" @slotchange=${() => this.requestUpdate()}></slot>${drawnStart}</span>
         <span part="summary"><slot name="summary"></slot></span>
         <span part="end"><slot name="end"></slot></span>
-      </div>${readable ? this.renderOverview(cells) : nothing}${
+      </div>${this.renderLegend(bounds, palette)}${readable ? this.renderOverview(cells) : nothing}${
         this.status.spoken
           ? html`<span part="selection" role="status">${this.status.said}</span>`
           : nothing
