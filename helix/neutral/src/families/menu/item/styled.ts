@@ -52,6 +52,7 @@ export default styles(
     own: {
       floatingBorderColor: null,
       floatingBorderWidth: null,
+      floatingBackgroundColor: null,
       floatingShadow: null,
       menuBleed: null,
       menuItemGlide: null,
@@ -312,13 +313,13 @@ export default styles(
           own: {
             floatingBorderColor: hookOf('menu', 'border-color', token('color-border-floating')),
             floatingBorderWidth: hookOf('menu', 'border-width', token('border-floating')),
+            floatingBackgroundColor: first(
+              hookOf('menu', 'background-color'),
+              own.menuMaterialFill,
+              token('color-surface-overlay'),
+            ),
             floatingShadow: hookOf('menu', 'shadow', token('shadow-floating')),
           },
-          backgroundColor: first(
-            hookOf('menu', 'background-color'),
-            own.menuMaterialFill,
-            token('color-surface-overlay'),
-          ),
           '--menu-item-start': '0px',
           '--menu-item-end': '0px',
           backdropFilter: own.menuMaterialBackdrop('none'),
