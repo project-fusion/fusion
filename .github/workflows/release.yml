@@ -342,7 +342,12 @@ jobs:
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ vars.STAMP_APP_ID }}
+          # **A secret of the `production` environment and nowhere else**, so
+          # only this job, which runs on `main` alone, can mint the one token
+          # that bypasses `main`'s ruleset. Narrowed to what the stamp does: one
+          # push of a commit.
           private-key: ${{ secrets.STAMP_APP_PRIVATE_KEY }}
+          permission-contents: write
 
       - name: Stamp the version back into the manifests
         if: vars.PUBLISHING == 'on'
