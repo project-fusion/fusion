@@ -321,7 +321,7 @@ impl Reader<'_> {
             };
             let name = match &property.key {
                 PropertyKey::StaticIdentifier(name) => name.name.as_str(),
-                PropertyKey::StringLiteral(name) => {
+                PropertyKey::StaticStringLiteral(name) => {
                     /* A key that is not valid UTF-8 is no custom property name. */
                     let Some(name) = name.value.as_str() else {
                         continue;
