@@ -11,17 +11,12 @@
 -->
 <script lang="ts">
   import { firstPage, members } from './data.ts'
-  import { DOCS } from './docs.ts'
 </script>
 
 <div class="stack">
   <header class="hero">
     <helix-text emphasis="muted" scale="label">Data view</helix-text>
     <helix-text as="h1" scale="heading">Roster</helix-text>
-    <helix-text as="p" class="lede" emphasis="muted" scale="body">
-      Twelve people from a local module. Sort a column, turn a page, or tick a row and watch the
-      rule in <helix-code>src/app.css</helix-code> paint it.
-    </helix-text>
   </header>
 
   <section class="section">
@@ -70,11 +65,5 @@
       </helix-text>
     </helix-data-table>
 
-    <!-- A footnote to the table, so it takes the section's gap. -->
-    <helix-text as="p" emphasis="muted" scale="caption">
-      Filtering, column reordering, resizing, virtualized rows, and a server mode for large results
-      are on
-      <a data-link href={DOCS.table}>the component's own page</a>.
-    </helix-text>
   </section>
 </div>

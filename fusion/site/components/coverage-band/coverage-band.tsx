@@ -260,10 +260,7 @@ export const CoverageBand = () => {
             </table>
           </CoverageCards>
           <helix-text as="p" class={styles.source} emphasis="muted" scale="caption">
-            The table leaves out what every system ships. Read from each system's manifest on{' '}
-            {measuredOn(MEASURED)}.{' '}
-            <span className={styles.hint}>Hover a mark to see the elements.</span>
-            <span className={styles.hintTouch}>Press a mark to see the elements.</span>
+            Read from each system's manifest on {measuredOn(MEASURED)}.
           </helix-text>
         </div>
       </div>

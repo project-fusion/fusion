@@ -1013,10 +1013,6 @@ export function ThemeBuilder({
                 ) : null}
               </helix-flex>
             </helix-flex>
-            <helix-text className="themeControlsLede" scale="caption">
-              Start from ink, or describe a brand. Each foreground Helix solves is measured against
-              the ground it lands on.
-            </helix-text>
 
             {/*
              * *A preview control, in the form, because every input is.** The
@@ -1025,7 +1021,6 @@ export function ThemeBuilder({
              *                 second place to look for the same kind of thing.
              */}
             <helix-select
-              hint="Only the words change. The palette is the same whichever you pick."
               label="Preview"
               name="context"
               onChange={(event) => setContext(event.currentTarget.value)}
@@ -1048,7 +1043,6 @@ export function ThemeBuilder({
              *                 two facts they are choosing.
              */}
             <helix-select
-              hint="How much page there is. Minimal has no chart and nothing that floats; Local business is a services site, with prices and questions; Map is a live map with a panel over it."
               label="Layout"
               name="layout"
               onChange={(event) => setLayout(event.currentTarget.value)}
@@ -1067,17 +1061,11 @@ export function ThemeBuilder({
                 and turning it off and on again brings that color back. */}
             <helix-switch
               checked={brand !== ''}
-              hint={
-                brand
-                  ? 'On, the palette is derived from the color below.'
-                  : 'Off, the palette is ink: near-black in light mode and near-white in dark.'
-              }
               label="Brand color"
               onChange={(event) => setBrand(event.currentTarget.checked ? brandColor : '')}
             ></helix-switch>
             {brand ? (
               <helix-color-input
-                hint="The one color you own. Everything else is derived from it."
                 label="Brand"
                 name="brand"
                 onChange={(event) => brandTyped(event.currentTarget.value)}
@@ -1114,7 +1102,6 @@ export function ThemeBuilder({
             ) : null}
 
             <helix-select
-              hint="Which half of the palette you see. Site follows the site's own mode; both halves are emitted either way."
               label="Color scheme"
               name="scheme"
               onChange={(event) =>
@@ -1133,7 +1120,6 @@ export function ThemeBuilder({
                 take its tint. A page no text can be read on is set aside, and
                 the caption says so under the fields. */}
             <helix-color-input
-              hint="The page's color in light."
               label="Light page"
               name="page-light"
               onChange={(event) =>
@@ -1147,7 +1133,6 @@ export function ThemeBuilder({
               value={pageLightText}
             ></helix-color-input>
             <helix-color-input
-              hint="The page's color in dark."
               label="Dark page"
               name="page-dark"
               onChange={(event) =>
@@ -1168,13 +1153,11 @@ export function ThemeBuilder({
                 from the same inputs with the band's color as its page. */}
             <helix-switch
               checked={band !== ''}
-              hint="The figures band in Marketing site, or the announcement in Local business, in a color of its own."
               label="Color one band"
               onChange={(event) => setBand(event.currentTarget.checked ? bandColor : '')}
             ></helix-switch>
             {band ? (
               <helix-color-input
-                hint="Dark text or light, whichever reads better on it."
                 label="Band color"
                 name="band"
                 onChange={(event) =>
@@ -1205,7 +1188,6 @@ export function ThemeBuilder({
             ) : null}
 
             <helix-select
-              hint="The ratio each foreground Helix solves has to clear against the ground it lands on."
               label="Contrast target"
               name="contrast"
               onChange={(event) => setContrastTarget(Number(event.currentTarget.value))}
@@ -1234,7 +1216,6 @@ export function ThemeBuilder({
             <helix-slider
               {...BOUNDS.chromaScale}
               className="themeChannel"
-              hint="How much of the brand’s chroma the palette keeps. Zero is gray."
               label="Saturation"
               name="chroma"
               onInput={(event) => setChromaScale(Number(event.currentTarget.value))}
@@ -1249,7 +1230,6 @@ export function ThemeBuilder({
               {...BOUNDS.accentHue}
               className="themeChannel"
               disabled={brand === '' || undefined}
-              hint="How far around the wheel the accent sits from the brand, in degrees. At 0 it is the brand. With no brand, it is the ink."
               label="Accent angle"
               name="accent"
               onInput={(event) => setAccentHue(Number(event.currentTarget.value))}
@@ -1260,7 +1240,6 @@ export function ThemeBuilder({
 
             <helix-slider
               {...BOUNDS.density}
-              hint="Control heights and the spacing scale, as a percentage of the shipped one."
               label="Density"
               name="density"
               onInput={(event) => setDensity(Number(event.currentTarget.value))}
@@ -1270,7 +1249,6 @@ export function ThemeBuilder({
 
             <helix-slider
               {...BOUNDS.radius}
-              hint="The base corner in hundredths of a rem. The shipped corner is 50, and zero is square."
               label="Corner radius"
               name="radius"
               onInput={(event) => setRadius(Number(event.currentTarget.value))}
@@ -1292,7 +1270,6 @@ export function ThemeBuilder({
                 it, and name the stylesheet that declares it here, as Google
                 Fonts, Adobe Fonts or your own server gives one. */}
             <helix-input
-              hint="The stylesheet that declares your own faces. Type a family's name into a face field to use it. Loaded only in the preview."
               label="Font stylesheet"
               name="font-css"
               onChange={(event) => {
@@ -1323,7 +1300,6 @@ export function ThemeBuilder({
             <helix-combobox
               creatable
               create-label="Use"
-              hint="Headings. Follows the body face where it is left alone."
               label="Display face"
               name="display-face"
               onChange={(event) => setDisplayFace(event.currentTarget.value)}
@@ -1358,7 +1334,6 @@ export function ThemeBuilder({
               against a muted brand, which is a red that shouts. */}
             <helix-slider
               {...BOUNDS.harmony}
-              hint="How far the statuses follow the palette's loudness."
               label="Status harmony"
               name="harmony"
               onInput={(event) => setHarmony(Number(event.currentTarget.value))}
@@ -1373,7 +1348,6 @@ export function ThemeBuilder({
               is worse than one that only collides. */}
             <helix-slider
               {...BOUNDS.allowance}
-              hint="How far a status may rotate, in degrees, to clear a role it collides with."
               label="Status hue allowance"
               name="allowance"
               onInput={(event) => setAllowance(Number(event.currentTarget.value))}
@@ -1388,7 +1362,6 @@ export function ThemeBuilder({
               obviously not the last, so they compound. One control for each. */}
             <helix-slider
               {...BOUNDS.textBase}
-              hint="The base size in pixels. Every UI step is measured off it."
               label="Body size"
               name="text-base"
               onInput={(event) => setTextBase(Number(event.currentTarget.value))}
@@ -1398,7 +1371,6 @@ export function ThemeBuilder({
 
             <helix-slider
               {...BOUNDS.textScale}
-              hint="The ratio between the display steps."
               label="Type scale"
               name="text-scale"
               onInput={(event) => setTextScale(Number(event.currentTarget.value))}
@@ -1430,7 +1402,6 @@ export function ThemeBuilder({
               nothing had been picked for a theme that does have a pace, the
               stylesheet's own. */}
             <helix-select
-              hint="The pace and the curve together. Default keeps the stylesheet’s own."
               label="Motion"
               name="motion"
               onChange={(event) => setMotion(event.currentTarget.value as Character)}
@@ -1485,7 +1456,6 @@ export function ThemeBuilder({
              */}
             <helix-slider
               {...BOUNDS.blur}
-              hint="Pixels behind a translucent surface. Zero is flat."
               label="Material blur"
               name="material-blur"
               onInput={(event) => setBlur(Number(event.currentTarget.value))}
@@ -1495,7 +1465,6 @@ export function ThemeBuilder({
 
             <helix-slider
               {...BOUNDS.translucency}
-              hint="How opaque those surfaces are. Below 100 they stop being a known ground."
               label="Material opacity"
               name="material-opacity"
               onInput={(event) => setTranslucency(Number(event.currentTarget.value))}
@@ -1682,9 +1651,7 @@ export function ThemeBuilder({
                 <div className="themeFindings">
                   {failures.length === 0 ? (
                     <helix-text scale="caption">
-                      All {counts.pass ?? 0} measured pairs clear their target. Each is a foreground
-                      against a ground the surface model says it lands on, rather than against the
-                      page alone.
+                      All {counts.pass ?? 0} measured pairs clear their target.
                     </helix-text>
                   ) : (
                     <helix-table label="Contrast failures">
@@ -1709,9 +1676,7 @@ export function ThemeBuilder({
                 <div className="themeFindings">
                   {theme.collisions.length === 0 ? (
                     <helix-text scale="caption">
-                      Every role is distinguishable from every other. A collision is two roles a
-                      reader cannot tell apart, which no contrast measurement can see: both may
-                      clear the page and still say the same thing.
+                      Every role is distinguishable from every other.
                     </helix-text>
                   ) : (
                     <helix-flex direction="column" gap="sm">

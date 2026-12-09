@@ -4,7 +4,7 @@ export function Example() {
   return (
     <div className="page">
       <helix-text className="lead">
-        Scroll this box. The cards below come in as they reach the view.
+        Release checklist
       </helix-text>
       <helix-reveal>
         <helix-card>Plan the release</helix-card>

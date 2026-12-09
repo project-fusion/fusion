@@ -44,10 +44,6 @@ export function SignupForm() {
         <helix-text as="h1" scale="heading">
           Join the roster
         </helix-text>
-        <helix-text as="p" className="lede" emphasis="muted" scale="body">
-          Five controls, and a <helix-code>&lt;form&gt;</helix-code> reads every one of them the way
-          it reads an <helix-code>input</helix-code>.
-        </helix-text>
       </header>
 
       {/* The form takes a column of its own and the notes take what is left. At
@@ -123,18 +119,6 @@ export function SignupForm() {
             The form posts nothing. Submit it, and a message shows exactly what a server would
             receive.
           </helix-callout>
-          <helix-text as="h2" scale="title">
-            What the form shows
-          </helix-text>
-          <helix-text as="p" emphasis="muted" scale="body">
-            Every control is a form-associated custom element, so the submit reads them all
-            with <helix-code>new FormData(form)</helix-code>. Reset the form and they all go back,
-            the way an <helix-code>input</helix-code> does.
-          </helix-text>
-          <helix-text as="p" emphasis="muted" scale="body">
-            Leave the email wrong and the browser shows its own message, in your language. Handle is
-            the controlled field: the page refuses each change and writes back a cleaned value.
-          </helix-text>
           <a data-link href={DOCS.forms}>
             Forms
           </a>

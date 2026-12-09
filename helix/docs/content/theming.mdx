@@ -246,6 +246,10 @@ on a light page. Where it does not, the engine changes only its lightness, by as
 little as the target needs. Your brand color stays recognizable, and its
 contrast is guaranteed.
 
+A brand color within 0.02 of gray in OKLCH chroma is read as gray. Chrome
+reports such a color's hue as none, and every step rebuilt from it would turn
+toward red, so #71717a draws a gray primary rather than a mauve one.
+
 ## Errors the engine prevents
 
 The engine prevents two errors. Each one produces a palette that passes review

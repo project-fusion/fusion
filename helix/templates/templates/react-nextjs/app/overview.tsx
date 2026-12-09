@@ -1,5 +1,4 @@
 import { firstPage, members } from './data'
-import { DOCS } from './docs'
 
 /**
  * The data view.
@@ -28,10 +27,6 @@ export function Overview() {
         </helix-text>
         <helix-text as="h1" scale="heading">
           Roster
-        </helix-text>
-        <helix-text as="p" className="lede" emphasis="muted" scale="body">
-          Twelve people from a local module. Sort a column, turn a page, or tick a row and watch the
-          rule in <helix-code>app/app.css</helix-code> paint it.
         </helix-text>
       </header>
 
@@ -92,15 +87,6 @@ export function Overview() {
           </helix-text>
         </helix-data-table>
 
-        {/* A footnote to the table, so it takes the section's gap. */}
-        <helix-text as="p" emphasis="muted" scale="caption">
-          Filtering, column reordering, resizing, virtualized rows, and a server mode for large
-          results are on{' '}
-          <a data-link href={DOCS.table}>
-            the component's own page
-          </a>
-          .
-        </helix-text>
       </section>
     </div>
   )
