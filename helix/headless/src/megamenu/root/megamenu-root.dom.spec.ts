@@ -760,3 +760,45 @@ describe('the section you are in', () => {
     expect(hasState(host, 'current')).toBe(true)
   })
 })
+
+/* A panel of Megamenu Items, which draw their own links. */
+describe('a panel of Megamenu Items', () => {
+  const tick = (): Promise<void> => new Promise((done) => setTimeout(done, 0))
+
+  test('is current while an item in it is the page, and follows the page as it moves', async () => {
+    const host = (await mount(`<helix-headless-megamenu label="Docs">
+      <helix-headless-megamenu-item href="#a">A</helix-headless-megamenu-item>
+      <helix-headless-megamenu-item href="#b" current="page">B</helix-headless-megamenu-item>
+    </helix-headless-megamenu>`)) as Section
+    expect(hasState(host, 'current')).toBe(true)
+    host.querySelector('[current]')?.removeAttribute('current')
+    await tick()
+    expect(hasState(host, 'current')).toBe(false)
+    host.querySelector('helix-headless-megamenu-item')?.setAttribute('current', 'page')
+    await tick()
+    expect(hasState(host, 'current')).toBe(true)
+  })
+
+  test('closes when you choose an item, and stays open where its helix-before-select was refused', async () => {
+    const host = (await mount(`<helix-headless-megamenu label="Products">
+      <helix-headless-megamenu-item href="#one">One</helix-headless-megamenu-item>
+    </helix-headless-megamenu>`)) as Section
+    await host.updateComplete
+    press(host, 'none', 0)
+    await host.updateComplete
+    expect(host.open).toBe(true)
+    const item = host.querySelector('helix-headless-megamenu-item') as HTMLElement
+    item.addEventListener('helix-before-select', (event) => event.preventDefault(), { once: true })
+    const link = part(item, 'link') as HTMLElement
+    const click = () =>
+      link.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, composed: true }),
+      )
+    click()
+    await host.updateComplete
+    expect(host.open).toBe(true)
+    click()
+    await host.updateComplete
+    expect(host.open).toBe(false)
+  })
+})
