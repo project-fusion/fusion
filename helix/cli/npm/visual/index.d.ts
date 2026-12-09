@@ -281,6 +281,8 @@ export interface Inspect<Result = unknown> {
 
 /** One exception to the comparison, with the reason it exists. */
 export interface Exception {
+  /** A second kept picture for the shot, `<stem><suffix>.alternate.png` beside its baseline: a capture that differs from the baseline and matches it passes, named in every run. For a shot that draws one of two ways on the machines a check runs on. Names a `shot`. */
+  alternate?: boolean
   /**
    * Page checks whose findings on this entry are excused, by name: `clipped`, `code`, `contrast` or
    * `overlap`. Each fails the run once its check finds nothing on the entry.
