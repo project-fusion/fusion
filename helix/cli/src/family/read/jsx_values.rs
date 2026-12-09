@@ -199,7 +199,7 @@ impl Render<'_> {
                             "a spread in an object of parts: write each one",
                         ));
                     };
-                    let Some(key) = property.key.static_name().filter(|_| !property.computed)
+                    let Some(key) = property.key.static_name().filter(|_| !property.key.is_computed())
                     else {
                         return Err(
                             self.at(property.span, "a computed key: write each part's name")

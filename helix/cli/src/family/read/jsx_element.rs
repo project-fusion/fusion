@@ -288,7 +288,7 @@ impl Render<'_> {
             let Some(name) = property
                 .key
                 .static_name()
-                .filter(|_| !property.computed)
+                .filter(|_| !property.key.is_computed())
                 .map(|name| name.display().to_string())
             else {
                 return Err(refuse());
