@@ -65,7 +65,7 @@ export function SignupForm() {
             `preventDefault()`, then setting the value you want. Leaving
             `handle` as it was does not refuse anything. */}
         <helix-input
-          hint="Lowercase and hyphens, whatever you type."
+          hint="Lowercase letters and hyphens."
           label="Handle"
           name="handle"
           on:helix-before-change={(event) => {

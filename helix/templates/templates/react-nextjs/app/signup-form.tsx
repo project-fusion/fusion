@@ -86,7 +86,7 @@ export function SignupForm() {
             by Playwright with no delay, `Ada L!` left the handle empty without
             `flushSync`, and `adal` with it. */}
         <helix-input
-          hint="Lowercase and hyphens, whatever you type."
+          hint="Lowercase letters and hyphens."
           label="Handle"
           name="handle"
           onhelix-before-change={(event) => {
