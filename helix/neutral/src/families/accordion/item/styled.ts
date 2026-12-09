@@ -36,7 +36,7 @@ export default styles(
       hoverBackgroundColor: token('color-hover'),
       padding: null,
     },
-    own: { accordionPad: null },
+    own: { accordionPad: null, accordionRule: null },
     stylesheet: 'accordion/item/accordion-item.generated.css',
   },
   ({ hook, on, own, rule }) => {
@@ -101,7 +101,8 @@ export default styles(
           fontSize: hook.fontSize,
           fontWeight: hook.fontWeight,
           inlineSize: '100%',
-          minBlockSize: token('size-control'),
+          /* The current step, less the seam above it. */
+          minBlockSize: difference(token('size-control'), own.accordionRule('0px')),
           /* A long unbroken word breaks inside the column it was given. */
           minInlineSize: 0,
           /* The inline inset steps with density, as a List row's. */
@@ -142,10 +143,18 @@ export default styles(
         rule({ active: true, lacks: 'disabled' }, { backgroundColor: token('color-press') }),
         /* Rows sit against each other, so a box reaching past a row would take the
            press from the row beside it. On a touch screen the row itself reaches
-           the target, and keeps its density's height where that is taller. */
+           the target, and keeps its density's height where that is taller.
+           **The target and the hair a List row adds**, so the three row
+           families agree at 48 on a phone: the Accordion stood at 44 beside
+           List and Tree, in round 19. */
         rule(
           { coarsePointer: true },
-          { minBlockSize: fn('max', token('size-control'), token('size-target')) },
+          {
+            minBlockSize: difference(
+              fn('max', token('size-control'), sum(token('size-target'), token('space-2xs'))),
+              own.accordionRule('0px'),
+            ),
+          },
         ),
       ]),
       on('chevron', [

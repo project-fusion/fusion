@@ -2,7 +2,7 @@ import field from '../../../fragments/field.js'
 import fieldFrame from '../../../fragments/field-frame.js'
 import fieldStacked from '../../../fragments/field-stacked.js'
 import printExact from '../../../fragments/print-exact.js'
-import { fn, list, measured, native, token, web } from '../../../style.js'
+import { fn, list, measured, native, product, token, web } from '../../../style.js'
 import { styles } from '../../../table.js'
 import fileInput from './headless.js'
 
@@ -124,6 +124,10 @@ export default styles(
         gap: token('space-2xs'),
         textAlign: 'center',
       }),
+      /* **A whole-pixel line**, so the box the content sizes is a whole pixel
+         too: at `sm` the 13px line was 19.5 and the field 37.5 beside 32px
+         neighbors (round 18). The web's alone, as a List row's rounded line is. */
+      web([rule({ lineHeight: fn('round', product('1em', token('leading-normal')), '1px') })]),
     ]),
     on(['control', 'trigger'], [web([rule({ formDisabled: true }, { cursor: 'not-allowed' })])]),
     on('list', [

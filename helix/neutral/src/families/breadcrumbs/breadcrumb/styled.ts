@@ -1,4 +1,4 @@
-import { difference, fn, native, product, quotient, sum, token, web } from '../../../style.js'
+import { difference, fn, list, native, product, quotient, sum, token, web } from '../../../style.js'
 import { styles } from '../../../table.js'
 import breadcrumb from './headless.js'
 
@@ -220,6 +220,17 @@ export default styles(
         }),
         /* The first link is pulled back, as the first slotted anchor is. */
         rule({ lacks: 'current', has: 'href', place: 'first' }, pulled),
+        /* **The hover wash fades in and out**, over `feedback` on its curve,
+           as Menu Item and Button do; it snapped (round 17). */
+        rule(
+          { lacks: 'current', has: 'href' },
+          {
+            transition: list(
+              ['background-color', token('duration-feedback'), token('easing-feedback')],
+              ['color', token('duration-feedback'), token('easing-feedback')],
+            ),
+          },
+        ),
         /* The block half of the padding is the hover fill's, which a crumb that
            is no link does not draw, and the inline half is for words the crumb
            draws itself, the current page's. */

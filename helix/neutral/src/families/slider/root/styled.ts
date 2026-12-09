@@ -146,6 +146,14 @@ export default styles(
       token('space-2xs'),
       own.sliderHalo,
     ])
+    /* Held, the halo a step wider. */
+    const held = list([0, 0, 0, token('border-thick'), hook.thumbRingColor], token('shadow-md'), [
+      0,
+      0,
+      0,
+      token('space-xs'),
+      own.sliderHalo,
+    ])
     /* Under the pointer, the halo at half its strength. */
     const hovered = list(
       [0, 0, 0, token('border-thick'), hook.thumbRingColor],
@@ -580,6 +588,15 @@ export default styles(
         },
         [web([rule({ boxShadow: haloed })])],
       ),
+      /* Written out: **held, the halo reaches a step further**, so a press
+         reads past the hover: at the same width, 24% against the hover's 12%
+         was taken for the same thumb by two scorers (round 17). */
+      on({ part: 'control', selector: '[part="control"]:active::-webkit-slider-thumb' }, [
+        web([rule({ boxShadow: held })]),
+      ]),
+      on({ part: 'control', selector: '[part="control"]:active::-moz-range-thumb' }, [
+        web([rule({ boxShadow: held })]),
+      ]),
       /* Written out: Firefox's thumb, whose own border is stated away. */
       on({ part: 'control', selector: '[part="control"]::-moz-range-thumb' }, [
         web([rule({ ...thumbLook, transition: halo })]),

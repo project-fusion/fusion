@@ -1,4 +1,4 @@
-import { token, web } from '../style.js'
+import { difference, quotient, token, web } from '../style.js'
 import { fragment } from '../table.js'
 
 /**
@@ -41,7 +41,20 @@ export default fragment('tags', { parts: ['tags', 'rest'] }, ({ on, rule }) => [
       rule({
         borderRadius: token('radii-sm'),
         cursor: 'pointer',
+        position: 'relative',
         transition: ['color', token('duration-feedback'), token('easing-feedback')],
+      }),
+    ]),
+  ]),
+  /* Written out: the count's button, whose press reaches `size-target` in a
+     transparent box, so nothing drawn moves: "+2 Show all" pressed 14 by 18
+     on touch (round 22). */
+  on({ part: 'rest', selector: 'button[part="rest"]::after' }, [
+    web([
+      rule({
+        content: '""',
+        inset: quotient(difference(token('size-target'), '100%'), '-2'),
+        position: 'absolute',
       }),
     ]),
   ]),

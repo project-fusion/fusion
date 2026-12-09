@@ -1,4 +1,15 @@
-import { first, fn, inherited, native, product, sum, token, web } from '../../../style.js'
+import {
+  difference,
+  first,
+  fn,
+  inherited,
+  native,
+  product,
+  quotient,
+  sum,
+  token,
+  web,
+} from '../../../style.js'
 import { styles } from '../../../table.js'
 import item from './headless.js'
 
@@ -32,16 +43,19 @@ export default styles(
       dropIndicatorSize: token('border-thick'),
       gripColor: token('color-foreground-muted'),
       hoverBackgroundColor: token('color-hover'),
+      /* The top inset gives a `divided` list's rule back too: at `sm` the
+         words and their inset fill the row, and the minimum left it at 33. */
       padding: [
-        product(token('space-control'), '0.5'),
+        difference(product(token('space-control'), '0.5'), own.listRule('0px')),
         first(own.listBleed, sum(token('space-field'), token('space-2xs'))),
+        product(token('space-control'), '0.5'),
       ],
       railContent: '""',
       railDisplay: 'none',
       selectedBackgroundColor: token('color-selected'),
       termWeight: token('weight-regular'),
     }),
-    own: { listBleed: null },
+    own: { listBleed: null, listRule: null },
     stylesheet: 'list/item/list-item.generated.css',
   },
   ({ hook, on, own, rule }) => [
@@ -62,8 +76,9 @@ export default styles(
            content's min-content width: a code block in an item widened the row past
            its list. */
         gridTemplateColumns: 'auto auto minmax(0, 1fr) auto auto',
-        /* The height of a control at this density, and two lines grow from it. */
-        minBlockSize: token('size-control'),
+        /* The height of a control at this density, and two lines grow from
+           it, less the rule a `divided` list draws above it. */
+        minBlockSize: difference(token('size-control'), own.listRule('0px')),
         /* A long unbroken word breaks inside the column it was given. */
         minInlineSize: 0,
         padding: hook.padding,
@@ -72,6 +87,8 @@ export default styles(
            by default, where the inset is the row's own. */
         marginInline: product(own.listBleed(token('space-none')), '-1'),
         position: 'relative',
+        /* The hover wash fades, as Menu Item's and Button's do (round 17). */
+        transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
         web: {
           lineHeight: fn('round', 'up', product(token('text-sm'), token('leading-normal')), '1px'),
           overflowWrap: 'break-word',
@@ -80,7 +97,12 @@ export default styles(
       /* A finger's target, and a step more, where the pointer is coarse. */
       rule(
         { coarsePointer: true },
-        { minBlockSize: sum(token('size-target'), token('space-2xs')) },
+        {
+          minBlockSize: difference(
+            sum(token('size-target'), token('space-2xs')),
+            own.listRule('0px'),
+          ),
+        },
       ),
       native([rule({ lineHeight: product(token('text-sm'), token('leading-normal')) })]),
       /* A phone's press on a row it chooses. */
@@ -361,6 +383,17 @@ export default styles(
           outlineOffset: token('size-focus-offset'),
         },
       ),
+    ]),
+    /* The press reaches `size-target` in a transparent box, so nothing drawn
+       moves. The grip was 14 by 22 to a finger (round 18). */
+    on({ after: 'grip' }, [
+      web([
+        rule({
+          content: '""',
+          inset: quotient(difference(token('size-target'), '100%'), '-2'),
+          position: 'absolute',
+        }),
+      ]),
     ]),
     on('grip-mark', [rule({ blockSize: '1em', inlineSize: '1em' })]),
   ],
