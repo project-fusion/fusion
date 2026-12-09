@@ -2,13 +2,13 @@
 description: This site keeps three preferences in your browser, and uses no cookies and no analytics.
 kicker: Privacy
 path: /legal/privacy
-title: Privacy policy
+title: Privacy Policy
 ---
 
 Last updated December 8, 2026. This page describes what the site does with
 your data. The site stores very little, so the page is short.
 
-## We do not collect what you type
+## We Do Not Collect What You Type
 
 The site has no forms. The [contact](/contact) page is a `mailto:` link, so
 writing to us opens your own mail client, and the message goes from you to us
@@ -18,7 +18,7 @@ The same is true of the sandbox. The code you write there runs in your browser
 with an opaque origin, and it is never sent to a server. The
 [terms](/legal/terms) explain how this works.
 
-## Three preferences in local storage
+## Three Preferences in Local Storage
 
 The site stores three values in your browser's local storage:
 
@@ -37,7 +37,7 @@ preferences.
 tracking script from us or from anyone else, and no pixel, tag manager, or
 advertising identifier. We do not know how many people visit.
 
-## Maps load pictures from other services
+## Maps Load Pictures From Other Services
 
 The streets, places, and names on the site's maps come from our own tile
 server, `tiles.fusion.dev`, which our hosting provider runs. When that server
@@ -56,7 +56,7 @@ and which part of the map you are looking at. The weather radar comes through
 our own server from the Iowa Environmental Mesonet, which sees our server and
 not you. The map labels use the site's own fonts, so they add no font service.
 
-## What our hosting provider records
+## What Our Hosting Provider Records
 
 A hosting provider serves the site. Like every web server, it records each
 request: an IP address, a URL, a user agent, and a timestamp. We do not use
@@ -66,7 +66,7 @@ We mention the logs because they exist on infrastructure we do not control.
 The site serves its own fonts, so loading a page does not tell a font service
 that you visited.
 
-## Why the policy is short
+## Why the Policy Is Short
 
 The site holds almost no data: three preferences in your browser, no cookies,
 and no analytics. What leaves your device is what a page needs to work, such as
@@ -76,7 +76,7 @@ hold.
 If this changes, this page changes with it, and the previous wording stays in
 the repository's history.
 
-## Contact us
+## Contact Us
 
 Send questions, or a request to remove something, to the address on the
 [contact](/contact) page.
