@@ -98,20 +98,25 @@ pub fn neutral_inks(
 
 /// What `border` is solved to against the page.
 ///
-/// **Dark is the token's figure.** The stylesheet's dark `color-border` is
-/// `neutral-700` mixed 90 percent into `neutral-800`, #333, which stands 1.66:1
-/// on the black page (#728). This solved a flat 1.4 in both schemes and wrote
-/// #272727, the line #728 replaced because two reviews found dark screens with
-/// no visible edges, so `helix theme build` and the site's theme builder handed
-/// every consumer the old line after Helix itself had moved off it.
+/// **Both are the token's figures**, so a generated theme draws the line Helix
+/// itself draws. This solved a flat 1.4 in both schemes, and each scheme came
+/// out a different line from the stylesheet's.
 ///
-/// **Light keeps 1.4**, #d9d9d9 on white, which is darker than the stylesheet's
-/// light mix of `neutral-300` into `neutral-200`, about #e8e8e8 at 1.23:1.
-/// Lightening every generated light border is a change of its own.
+/// Dark: the stylesheet's `color-border` is `neutral-700` mixed 90 percent
+/// into `neutral-800`, #333, which stands 1.66:1 on the black page (#728). At
+/// 1.4 this wrote #272727, the line #728 replaced because two reviews found
+/// dark screens with no visible edges.
+///
+/// Light: the stylesheet mixes `neutral-300` 60 percent into `neutral-200`,
+/// oklch 0.93, #e8e8e8, which stands 1.225:1 on white. At 1.4 this wrote
+/// #d9d9d9, a heavier line than every Helix page draws, and the owner chose
+/// Helix's own (December 9, 2026). 1.22 lands on #e8e8e8: #e7e7e7 is 1.236 and
+/// #e9e9e9 is 1.214, so the figure sits between the line it means and the next
+/// lighter one.
 fn border_target(scheme: Scheme) -> f64 {
     match scheme {
         Scheme::Dark => 1.66,
-        Scheme::Light => 1.4,
+        Scheme::Light => 1.22,
     }
 }
 
