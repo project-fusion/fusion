@@ -132,7 +132,7 @@
   - code: <helix-map-position>
   - paragraph: Terrain
   - heading "Yosemite Valley in 3D" [level=2]
-  - paragraph: Terrain raises Yosemite Valley to its real height, contour lines trace its heights in feet, and land cover colors its forests and bare rock. Open the layers menu to switch to satellite imagery.
+  - paragraph: Terrain raises Yosemite Valley to its real height, contour lines trace its heights in feet, and land cover colors its forests and bare rock.
   - text: The markup
   - button "Copy code, The markup"
   - code: "<helix-map controls=\"zoom compass tilt layers fullscreen\" > <div id=\"map\"></div> <helix-map-landcover></helix-map-landcover> <helix-map-terrain src=\"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png\" raised ></helix-map-terrain> <helix-map-contours src=\"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png\" unit=\"feet\" ></helix-map-contours> </helix-map>"
@@ -172,7 +172,7 @@
   - code: <helix-map-raster frames>
   - paragraph: Weather radar
   - heading "Rain across the United States" [level=2]
-  - paragraph: Rain and storms across the United States over the last 50 minutes, in 10-minute steps, laid over a map in your theme. Press Play radar to watch the rain move.
+  - paragraph: Rain and storms across the United States over the last 50 minutes, in 10-minute steps, laid over a map in your theme.
   - text: The markup
   - button "Copy code, The markup"
   - code: "<helix-map label=\"Weather radar over the United States\" > <div id=\"map\"></div> <helix-map-raster label=\"Weather radar\" attribution=\"NWS radar from the Iowa Environmental Mesonet\" max-zoom=\"10\" frames=\" /maps/radar/50/{z}/{x}/{y}.png /maps/radar/40/{z}/{x}/{y}.png /maps/radar/30/{z}/{x}/{y}.png /maps/radar/20/{z}/{x}/{y}.png /maps/radar/10/{z}/{x}/{y}.png /maps/radar/0/{z}/{x}/{y}.png \" ></helix-map-raster> </helix-map>"
@@ -210,7 +210,7 @@
   - code: controls="layers"
   - paragraph: Get started
   - heading "Install with one command" [level=2]
-  - paragraph: Helix, the map connector, and MapLibre. The Maps guide shows how to add a map, connect it, and style it with your theme.
+  - paragraph: Helix, the map connector, and MapLibre.
   - text: Install
   - button "Copy code, Install"
   - code: bun add @fusion.dev/helix @fusion.dev/helix-map maplibre-gl
