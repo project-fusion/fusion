@@ -1,7 +1,7 @@
 {
   "name": "@fusion.dev/cortex-cli-darwin-arm64",
   "description": "The `cortex` binary for macOS on Apple silicon. Installed by `@fusion.dev/cortex-cli`, which runs it.",
-  "version": "0.7.0",
+  "version": "0.7.2",
   "license": "MIT",
   "author": "Fusion Development Group",
   "repository": {
