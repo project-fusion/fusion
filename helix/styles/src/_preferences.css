@@ -18,8 +18,8 @@
    thing that crosses. This replaced 57 `prefers-reduced-motion` blocks
    across 45 component sheets.
 
-   **`0.01ms` rather than `0` or `none`**, because a transition that still runs
-   still fires `transitionend`. **Animations are deliberately left out**: they
+   **`0.01ms` keeps each transition running**, so it still fires
+   `transitionend`. **Animations are deliberately left out**: they
    are not all written with these tokens, and seven sheets animate `infinite`:
    a spinner handed a 0.01ms cycle does not stop, it runs flat out. `turn` and
    `crawl` are left out for the same reason. */
@@ -43,9 +43,9 @@
    and glass stayed see-through there, with only the browser's backplates
    keeping its text legible. Each glass and frosted ground becomes the overlay
    surface, the blur goes, and so does the lit edge; the edge each surface
-   draws stays, being a line rather than a see-through. The coverage tokens
-   are left alone, because a chart's washes read them and a wash is not a
-   surface. */
+   draws stays, because it is a line and nothing shows through it. The
+   coverage tokens are left alone, because a chart's washes read them and a
+   wash is not a surface. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   :root,
   [data-helix-theme] {
