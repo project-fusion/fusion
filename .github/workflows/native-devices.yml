@@ -106,15 +106,24 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Each family a flow opens a link to, such as `helix://checkbox/…`,
-          # less the gallery's own screens.
+          # What the native package reaches: all of core, whose capabilities
+          # and utilities it imports as well as its machines, the icons, the
+          # tokens and the theme it draws in, and the dependencies the
+          # workspace pins.
+          # Then each family a flow opens a link to, such as
+          # `helix://checkbox/…`, less the gallery's own screens.
           paths=(
             .github/actions/maestro
             .github/workflows/native-devices.yml
+            bun.lock
+            package.json
             helix/app
-            helix/core/src/machines
+            helix/core/src
+            helix/icons
             helix/native
             helix/neutral
+            helix/styles/src
+            helix/theme
           )
           while read -r family; do
             paths+=("helix/headless/src/$family" "helix/styled/src/$family")
