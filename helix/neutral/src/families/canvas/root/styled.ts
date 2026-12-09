@@ -113,7 +113,7 @@ export default styles(
             mix(token('color-foreground'), 8, own.canvasOverlay),
           ),
           '--helix-color-surface-filled': scheme(
-            mix(token('color-foreground'), 5, 'transparent'),
+            token('color-wash-sm'),
             mix(token('color-foreground'), 6, 'transparent'),
           ),
           boxSizing: 'border-box',
@@ -134,6 +134,18 @@ export default styles(
         /* A phone lays the frame out as a column: the header, the viewport
            taking the rest, and the footer. */
         native([rule({ display: 'flex', flexDirection: 'column' })]),
+        /* The region takes keyboard focus for its arrow keys, and the ring
+           sits inside it, as Graph's and Map's do, so the edge of the page or
+           a clipping parent cannot cut it. */
+        web([
+          rule(
+            { focusVisible: true },
+            {
+              outline: [token('size-focus-ring'), 'solid', token('color-focus-ring')],
+              outlineOffset: product(token('size-focus-offset'), '-1'),
+            },
+          ),
+        ]),
       ]),
       on('viewport', [
         rule({ minBlockSize: 0, overflow: 'hidden', position: 'relative' }),
@@ -170,6 +182,38 @@ export default styles(
         rule([{ controlsPlacement: 'bottom-start' }, { controlsPlacement: 'bottom-end' }], {
           insetBlock: [token('space-sm'), 'auto'],
         }),
+        /* Clear of a Stage's panels, as the controls are: the corner below
+           them, or the top end one where the controls take the bottom. */
+        web([
+          rule({
+            marginBlockEnd: first(
+              inherited('viewport-inset-bottom-end-block'),
+              inherited('viewport-inset-bottom'),
+              '0px',
+            ),
+            marginInlineEnd: first(
+              inherited('viewport-inset-bottom-end-inline'),
+              inherited('viewport-inset-end'),
+              '0px',
+            ),
+            transition: ['margin', token('duration-normal'), token('easing-standard')],
+          }),
+          rule([{ controlsPlacement: 'bottom-start' }, { controlsPlacement: 'bottom-end' }], {
+            marginBlock: [
+              first(
+                inherited('viewport-inset-top-end-block'),
+                inherited('viewport-inset-top'),
+                '0px',
+              ),
+              0,
+            ],
+            marginInlineEnd: first(
+              inherited('viewport-inset-top-end-inline'),
+              inherited('viewport-inset-end'),
+              '0px',
+            ),
+          }),
+        ]),
       ]),
       on('minimap-node', [
         rule({ fill: token('color-foreground-subtle') }),

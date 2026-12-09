@@ -65,7 +65,7 @@ export default styles(
       mapMarkerY: null,
     },
     props: {
-      material: oneOf(['frosted', 'glass', 'transparent']),
+      material: oneOf(['clear', 'frosted', 'glass', 'transparent']),
       separation: oneOf(['elevated', 'filled', 'outlined', 'plain']),
       shape: oneOf(['diamond', 'pin', 'ring', 'rounded', 'square']),
       tone: oneOf(['accent', 'danger', 'info', 'neutral', 'success', 'warning']),
@@ -598,10 +598,10 @@ export default styles(
            frame: glass lets the map through under a blur, frosted turns the
            pair up, and transparent leaves the name on the map with its halo
            of nothing. */
-        rule(
-          { material: 'glass' },
-          { backdropFilter: token('material-backdrop'), background: token('material-panel') },
-        ),
+        rule([{ material: 'glass' }, { material: 'clear' }], {
+          backdropFilter: token('material-backdrop'),
+          background: token('material-panel'),
+        }),
         rule(
           { material: 'frosted' },
           {

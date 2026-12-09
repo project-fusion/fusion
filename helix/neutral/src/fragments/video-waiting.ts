@@ -1,4 +1,4 @@
-import { mix, native, token, web } from '../style.js'
+import { fn, mix, native, token, web } from '../style.js'
 import { fragment } from '../table.js'
 
 /**
@@ -27,8 +27,18 @@ export default fragment(
           padding: [token('space-xs'), token('space-sm')],
           position: 'absolute',
         }),
+        /* **As wide as the words, up to most of the picture**, as a caption
+           is. Placed at the middle and moved back by half itself, the box
+           could take only the half past the middle, so at 390 "This video
+           could not be played" broke onto two lines. */
         web([
-          rule({ insetBlockStart: '50%', insetInlineStart: '50%', translate: ['-50%', '-50%'] }),
+          rule({
+            inlineSize: 'max-content',
+            insetBlockStart: '50%',
+            insetInlineStart: '50%',
+            maxInlineSize: fn('min', '80%', '36rem'),
+            translate: ['-50%', '-50%'],
+          }),
         ]),
         native([rule({ flexDirection: 'row' })]),
       ],

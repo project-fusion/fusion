@@ -48,7 +48,7 @@ export default styles(
     },
     props: {
       emphasis: oneOf(['outlined', 'solid', 'subtle']),
-      material: oneOf(['frosted', 'glass']),
+      material: oneOf(['clear', 'frosted', 'glass']),
       separation: oneOf(['filled', 'plain']),
     },
     stylesheet: 'spatial-treemap/root/spatial-treemap-root.generated.css',
@@ -139,11 +139,11 @@ export default styles(
           { own: { spatialTreemapArea: 0.2, spatialTreemapLine: color } },
         ),
       ]),
-      /* `frosted` admits less, which on a mark is more ink: 0.88 against
+      /* `frosted` admits less, which on a mark is more ink: 0.8 against
          glass's 0.72, the material tokens every glass surface reads. */
       on('host', [
         rule(
-          { material: 'glass' },
+          { material: ['glass', 'clear'] },
           { own: { spatialTreemapThrough: token('material-glass-opacity') } },
         ),
         rule(

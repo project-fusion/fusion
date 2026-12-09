@@ -62,7 +62,7 @@ export default styles(
       headingInk: null,
     },
     props: {
-      material: oneOf(['frosted', 'glass', 'transparent']),
+      material: oneOf(['clear', 'frosted', 'glass', 'transparent']),
       separation: oneOf(['elevated', 'filled', 'outlined', 'plain']),
     },
     stylesheet: 'canvas/node/canvas-node.generated.css',
@@ -87,7 +87,7 @@ export default styles(
             headingInk: token('color-foreground'),
             canvasCardTone: token('color-border'),
             canvasCardColor: hook.color(own.canvasCardTone),
-            canvasCardWash: mix(token('color-foreground'), 10, 'transparent'),
+            canvasCardWash: token('color-wash-lg'),
             canvasCardHookFill: mix(hook.color, 16, token('color-surface')),
             canvasCardEdge: hook.color(own.canvasCardWash),
             canvasHandleColor: own.canvasCardColor,
@@ -180,7 +180,10 @@ export default styles(
         /* **Glass is a pair**: a filter behind a translucent ground, so the
            ruling shows through. */
         rule(
-          { material: 'glass', group: false },
+          [
+            { material: 'glass', group: false },
+            { material: 'clear', group: false },
+          ],
           {
             own: { canvasCardWash: token('material-border') },
             backdropFilter: token('material-backdrop'),
@@ -368,7 +371,13 @@ export default styles(
             stroke: own.canvasCardEdge,
             strokeWidth: token('border-thin'),
           }),
-          rule({ shape: 'diamond', material: 'glass' }, { fill: token('material-panel') }),
+          rule(
+            [
+              { shape: 'diamond', material: 'glass' },
+              { shape: 'diamond', material: 'clear' },
+            ],
+            { fill: token('material-panel') },
+          ),
           rule(
             { shape: 'diamond', material: 'frosted' },
             { fill: token('material-translucent-strong') },

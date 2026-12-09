@@ -16,6 +16,13 @@ const glyph = {
 
 const fills = { flex: '1 1 0', minBlockSize: 0, minInlineSize: 0 } as const
 
+/* The transparent box a control's press reaches to, `--helix-size-target` across. */
+const reach = {
+  content: '""',
+  inset: quotient(difference(token('size-target'), '100%'), '-2'),
+  position: 'absolute',
+} as const
+
 /**
  * Carousel's styled tier: a frame around the track, with each group of chrome
  * placed on a side of it or over it.
@@ -389,6 +396,10 @@ export default styles(
           ),
         }),
         native([rule({ display: 'flex' })]),
+        /* **The press reaches `--helix-size-target`**, 24 under a mouse and 44
+           on a touch screen, in a transparent box, so nothing drawn moves. The
+           rotation button drew 32 by 32 to a finger (round 18). */
+        web([rule({ position: 'relative' })]),
         /* At an end a stepper keeps focus and says so with `aria-disabled`, so
            it has to look it, and offers no wash under the pointer. */
         rule(
@@ -428,6 +439,9 @@ export default styles(
         ),
       ],
     ),
+    on({ after: 'rotation' }, [web([rule(reach)])]),
+    on({ after: 'previous' }, [web([rule(reach)])]),
+    on({ after: 'next' }, [web([rule(reach)])]),
     on({ inner: 'svg', part: 'rotation' }, [web([rule(glyph)])]),
     on({ inner: 'svg', part: 'previous' }, [web([rule(glyph)])]),
     on({ inner: 'svg', part: 'next' }, [web([rule(glyph)])]),

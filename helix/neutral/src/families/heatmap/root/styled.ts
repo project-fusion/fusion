@@ -73,7 +73,7 @@ export default styles(
     },
     props: {
       emphasis: oneOf(['outlined', 'solid', 'subtle']),
-      material: oneOf(['frosted', 'glass']),
+      material: oneOf(['clear', 'frosted', 'glass']),
     },
     stylesheet: 'heatmap/root/heatmap-root.generated.css',
   },
@@ -113,6 +113,17 @@ export default styles(
           rule([{ empty: true }, { error: true }, { loading: true }], {
             gridTemplateColumns: fn('minmax', 0, '1fr'),
           }),
+          /* How much of each mark comes through, which the cells and the
+             legend's swatches read. `frosted` admits less, which on a mark is
+             more ink: 0.8 against glass's 0.72. */
+          rule(
+            { material: ['glass', 'clear'] },
+            { own: { heatmapThrough: token('material-glass-opacity') } },
+          ),
+          rule(
+            { material: 'frosted' },
+            { own: { heatmapThrough: token('material-frosted-opacity') } },
+          ),
         ]),
         native([rule({ alignItems: 'flex-start', display: 'flex', flexDirection: 'column' })]),
       ]),
@@ -204,11 +215,6 @@ export default styles(
             { own: { heatmapFill: mix(paint, 60, token('color-background')) } },
           ),
           rule({ emphasis: 'subtle' }, { own: { heatmapArea: 0.2 } }),
-          rule({ material: 'glass' }, { own: { heatmapThrough: token('material-glass-opacity') } }),
-          rule(
-            { material: 'frosted' },
-            { own: { heatmapThrough: token('material-frosted-opacity') } },
-          ),
         ]),
         native([
           rule(edged, {
@@ -255,7 +261,7 @@ export default styles(
       ]),
       /* Quieter by the bubble's own ink, never a page color. */
       on('tooltip-label', [
-        rule({ fontWeight: token('weight-medium'), opacity: 0.72 }),
+        rule({ fontWeight: token('weight-medium'), opacity: token('opacity-quiet') }),
         web([rule({ display: 'block' })]),
       ]),
       /* Name and value on one line, the value at the end so a column of them lines up. */
@@ -280,7 +286,7 @@ export default styles(
           ]),
         ],
       ),
-      on('tooltip-name', [rule({ opacity: 0.72 })]),
+      on('tooltip-name', [rule({ opacity: token('opacity-quiet') })]),
       on('tooltip-value', [
         rule({ fontVariantNumeric: 'tabular-nums', fontWeight: token('weight-medium') }),
       ]),

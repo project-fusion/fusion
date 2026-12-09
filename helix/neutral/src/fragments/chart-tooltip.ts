@@ -80,7 +80,7 @@ export default fragment(
         }),
       ]),
     ]),
-    on('tooltip-name', [native([rule({ flexGrow: 1, opacity: 0.72 })])]),
+    on('tooltip-name', [native([rule({ flexGrow: 1, opacity: token('opacity-quiet') })])]),
     on('tooltip-value', [native([rule({ fontVariantNumeric: 'tabular-nums' })])]),
     on('plot', [
       native([
