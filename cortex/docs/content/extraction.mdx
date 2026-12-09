@@ -1,9 +1,9 @@
 ---
-title: Extracting typed values
+title: Extracting Typed Values
 description: Get a Rust value from a model reply, checked against a schema, with one retry and a trace of every step.
 ---
 
-# Extracting typed values
+# Extracting Typed Values
 
 Typed extraction turns a model reply into a Rust value. The
 `fusion-cortex-extract` crate asks a model for JSON that matches a schema,
@@ -11,7 +11,7 @@ checks the reply, and returns the value with a Trace record of how it was
 made. A small local model writes broken JSON often, and the check and the
 retry are what make its replies usable.
 
-## Describe the value with a schema
+## Describe the Value With a Schema
 
 A `Schema` is the JSON Schema of the value you want, with a name. Derive it
 from the Rust type the reply becomes, so the schema and the type always agree.
@@ -42,7 +42,7 @@ assert_eq!(errors[0].at, "/confidence");
 A name is 1 to 64 letters, digits, `_`, and `-`, because some APIs require a
 name of that form.
 
-## Extract a value
+## Extract a Value
 
 `extract` takes a provider, a prompt, the schema, the input text, and the
 Trace nodes the input came from. It works in four steps:
@@ -88,7 +88,7 @@ lists of violations, so you can tell a model that misread the schema from one
 that cannot write JSON. Each violation names where in the reply it is, as a
 JSON Pointer such as `/facts/0/confidence`.
 
-## Structured output by API
+## Structured Output by API
 
 Each client sends the schema in the field its API reads. The reply is checked
 either way, because an API may enforce only part of a schema.
@@ -101,7 +101,7 @@ either way, because an API may enforce only part of a schema.
 | `Gemini` | `generationConfig.responseFormat` | Keywords it does not support are ignored |
 | `Anthropic` | `output_config.format` | Every object is closed, and number and length bounds are left out |
 
-## Trace every step
+## Trace Every Step
 
 Every step is a Trace node:
 

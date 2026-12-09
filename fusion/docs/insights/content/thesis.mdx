@@ -15,7 +15,7 @@ We put the intelligence in the foundation:
 - tooling that checks the work and reports what it found
 - services from the people who built both
 
-## An intelligent design system
+## An Intelligent Design System
 
 [Helix](/design) computes its palette from one brand color, so contrast is part
 of how the colors are made. Helix rejects a palette that misses its own
@@ -26,7 +26,7 @@ from the source.
 That is what intelligent means here: a system a model can read correctly, and
 one that does not return a broken result the model has no way to detect.
 
-## Intelligent tooling
+## Intelligent Tooling
 
 Our tools check the work and report numbers. `helix component` audits the
 library rule by rule and returns a count for each rule. `fusion x prose`, `fusion x
@@ -37,14 +37,14 @@ stdio to the client you choose.
 AI makes generating code cheap, so checking the code is now the expensive part.
 We build the tools that check it.
 
-## Intelligent services
+## Intelligent Services
 
 [Fusion Studio](/company/services) is our services team. We deliver interface
 and AI work into your repository under your license, in three offers. We take on
 work that also improves Helix or Cortex, so each engagement adds to the
 foundation.
 
-## What holds the three together
+## What Holds the Three Together
 
 [Cortex](/agents) is the memory layer under all three. It records what a system
 knows, where it learned it, and how far to trust it:
@@ -58,7 +58,7 @@ can account for itself. Helix can say what it contains, the tooling can say what
 it checked, and Cortex can say where a fact came from. That mattered less when a
 person wrote every line of code. It matters now that most lines are generated.
 
-## Where the work stands
+## Where the Work Stands
 
 - **Helix** is Active. Its packages are published, and you can use it today.
 - **Cortex** is Active. Its command line and documentation are published, and

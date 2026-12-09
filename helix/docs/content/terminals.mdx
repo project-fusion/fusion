@@ -13,7 +13,7 @@ connects the frame to the emulator and themes it from your tokens. Helix does
 not start processes. You connect the frame to yours, such as a pseudo-terminal
 on your server or in a desktop app.
 
-## Add a terminal
+## Add a Terminal
 
 Install Helix, the terminal connector, xterm.js, and the xterm.js addons you
 want:
@@ -66,7 +66,7 @@ terminal created before the face loads keeps the fallback face's cell size.
 
 Pass each addon new. The driver loads them, so do not load them yourself.
 
-## Connect a process
+## Connect a Process
 
 The frame takes the process's output and sends what the reader types and the
 size of the grid. This example connects a pseudo-terminal on your server over
@@ -107,7 +107,7 @@ carries its output back. The frame takes the same three calls.
   `helix-terminal-input`, wrapped in the bracketed paste codes when the program
   asked for them.
 
-### Keep up with a fast process
+### Keep Up With a Fast Process
 
 `write()` returns a promise that resolves once xterm.js has parsed the output.
 A process can write faster than a terminal draws, so pause it while too much
@@ -129,7 +129,7 @@ pty.onData(async (chunk) => {
 })
 ```
 
-### When the process exits
+### When the Process Exits
 
 Set `exit-code` when the process exits. The status line says how it exited,
 the frame stops sending input, and a Restart button appears. Restart sends
@@ -151,7 +151,7 @@ frame.addEventListener('helix-terminal-restart', () => {
 })
 ```
 
-## What the connector does
+## What the Connector Does
 
 `connectTerminal` links the frame to the emulator:
 
@@ -174,7 +174,7 @@ frame.addEventListener('helix-terminal-restart', () => {
 Use `xtermDriver(terminal, addons)` for xterm.js 6. xterm.js is not bundled
 with Helix, so you can use the version you already have.
 
-## Use other xterm.js addons
+## Use Other xterm.js Addons
 
 You create the xterm.js terminal, so you load any addon on it the way
 xterm.js describes, before or after you connect. This loads the WebGL renderer
@@ -215,7 +215,7 @@ the contrast floor.
 - **The key handler stays yours.** The frame takes its own keys before xterm.js
   sees them, so `attachCustomKeyEventHandler` is free for keys of your own.
 
-## Style the terminal with your theme
+## Style the Terminal With Your Theme
 
 The frame reads each color from a custom property, and the connector draws
 the terminal in it. The styled frame sets every one from your tokens. Set one
@@ -271,7 +271,7 @@ The grid is drawn in the viewport's face, which the styled frame sets from
 `--terminal-radius`. The [Terminal reference](/design/components/terminal) lists
 what each one draws.
 
-## Show a command's output
+## Show a Command's Output
 
 Set `readonly` to show output that takes no input, such as a command an agent
 ran. The frame draws no cursor and sends no input. Set `columns` and `rows` to
@@ -289,7 +289,7 @@ draw the output at the size the command ran at:
 </helix-terminal>
 ```
 
-## Fill a pane
+## Fill a Pane
 
 Set `fill` for a terminal that fills a pane, such as one side of a `Splitter`.
 The frame covers its container, which needs a position of its own, such as
@@ -338,7 +338,7 @@ frame.addEventListener('helix-terminal-link', (event) => {
 Links a program writes as hyperlinks always work. Pass `WebLinksAddon` to
 `xtermDriver` to also make the addresses in plain text into links.
 
-## Keyboard and screen readers
+## Keyboard and Screen Readers
 
 - Every key goes to the program, including Tab, Shift+Tab, and Escape, except
   the keys below.
@@ -377,21 +377,21 @@ Links a program writes as hyperlinks always work. Pass `WebLinksAddon` to
   returns every line the scrollback holds, which is how an assistant reads a
   terminal it has been allowed to see.
 
-## Write a driver
+## Write a Driver
 
 To use another emulator, write a driver: an object that draws the frame's
 output and tells the frame what the reader typed. `connectTerminal` calls it.
 `xtermDriver` is one, and the `TerminalDriver` type in
 `@fusion.dev/helix-terminal` describes every method.
 
-### Required methods
+### Required Methods
 
 - `write(data, done)` draws the program's output, a string or a `Uint8Array`,
   and calls `done` once it has been parsed.
 - `onInput(input)` calls `input(data, binary)` with what the reader types or
   pastes, encoded for the program, and returns a function that stops.
 
-### Optional methods
+### Optional Methods
 
 Each optional method turns on a feature. Without it, the feature is off and
 nothing fails. A control in the header that a driver cannot answer is not
@@ -424,7 +424,7 @@ drawn.
 `connection.disconnect()` calls every function a method returned, detaches the
 driver from the frame, and calls `release()`.
 
-### Draw your own terminal
+### Draw Your Own Terminal
 
 A page that draws a terminal without a driver hands the frame a renderer of
 its own with `frame.attach(renderer)`. It returns the calls that tell the frame
@@ -432,7 +432,7 @@ what happened: `input`, `resized`, `title`, `bell`, `link`, `selected`, `found`,
 and `detach`. The `TerminalRenderer` and `TerminalSink` types in
 `@fusion.dev/helix-headless/terminal` describe both.
 
-### Test a driver
+### Test a Driver
 
 Our specs test the xterm.js driver twice. A stand-in terminal records what the
 driver asks of it, which runs anywhere. Then the browser specs connect a frame

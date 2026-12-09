@@ -11,7 +11,7 @@ a theme. Each color token is named for its role. No token is named for how it
 looks, because a name like `--brand-blue-500` becomes wrong as soon as you change
 the theme.
 
-## Color roles
+## Color Roles
 
 ### Grounds
 
@@ -107,7 +107,7 @@ Inks are the colors that go on grounds. The base ink is `foreground`.
   - `foreground-on-status` on the four status `-surface` fills
   - `background` on `warning-solid`
 
-### Lines and focus
+### Lines and Focus
 
 - `border` is the hairline edge of a card, a field, a divider, or a segmented
   control's groove.
@@ -166,7 +166,7 @@ Intent colors show what something means.
   graphic needs, so `brand-mark` stays closer to the color you chose. With no
   brand color set, it matches `primary`.
 
-### Rise and fall
+### Rise and Fall
 
 `rise` and `fall` color a value by which way it moved, such as a price. They
 are `success` and `danger` unless you set them. Mainland China, Taiwan, and
@@ -211,7 +211,7 @@ or `--chat-scrollbar-thumb-color`, so you can recolor one scroller and leave
 the rest. Set the tokens to recolor all three. Other families that scroll keep
 the browser's own scrollbar.
 
-## Why colors use OKLCH
+## Why Colors Use OKLCH
 
 Every Helix color is written in OKLCH. In sRGB, equal numeric steps do not look
 equal, which makes ramps and contrast math unreliable. A ramp with even numeric
@@ -221,7 +221,7 @@ target that it can measure.
 OKLCH lets the theme engine *solve* for a palette from your brand color. See
 [Deriving a theme](./theming).
 
-## How the engine meets contrast targets
+## How the Engine Meets Contrast Targets
 
 The engine measures each ink against the ground it will be painted on. A brand
 color that already meets the target there is used as it is. For any other color,
@@ -260,7 +260,7 @@ in the library set an ink and a ground together. Another 165 set only an ink,
 and 112 set only a ground. The cascade combines them into the rest of the
 pairs, and each of those pairs must still be readable.
 
-## Use only semantic tokens
+## Use Only Semantic Tokens
 
 ```css
 /* Yours to read. */

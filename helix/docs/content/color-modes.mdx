@@ -1,16 +1,16 @@
 ---
 description: Switch between light and dark mode with one attribute. Each token declares both values once.
 section: Foundations
-title: Color modes
+title: Color Modes
 ---
 
-# Color modes
+# Color Modes
 
 One attribute switches between light and dark mode. Each token declares its
 light and dark values together. You do not need a second stylesheet, a `.dark`
 class, or a second copy of any value.
 
-## How color modes work
+## How Color Modes Work
 
 ```css
 :root {
@@ -25,7 +25,7 @@ inherits, so one property sets the mode for an element and everything inside
 it. A component that sets a color of its own for each mode uses `light-dark()`
 the same way.
 
-## Set the mode
+## Set the Mode
 
 ```html
 <html data-color-mode="dark">
@@ -43,7 +43,7 @@ Because `color-scheme` inherits, **the attribute works on any element**:
 The theme builder uses the same attribute to show a component in light and dark
 mode side by side in one document.
 
-## Switch the mode from the page
+## Switch the Mode From the Page
 
 `Theme Toggle` is a button that switches the page between light and dark. A
 press spreads the new mode in a circle from the button, and `transition` picks
@@ -60,7 +60,7 @@ Both write `data-color-mode` on the document element, and change it at once
 under reduced motion. To keep a reader's choice across visits, listen for the
 toggle's `change` event and write the mode into the page you serve next.
 
-## Follow the operating system
+## Follow the Operating System
 
 When you do not set a mode, `:root` declares `color-scheme: light dark`, and the
 operating system decides the mode. This is the default, and it is usually the
@@ -71,7 +71,7 @@ The token layer uses a `prefers-color-scheme` media query in one case.
 from the mode cannot use `light-dark()`, so a media query checks which mode is
 current.
 
-## Toast uses the opposite mode
+## Toast Uses the Opposite Mode
 
 `Toast` renders in the opposite mode to the page it is on. The base layer sets
 this with one rule:
@@ -86,7 +86,7 @@ A toast sits over the page. The opposite mode sets it apart from the page
 without a border. To choose a toast's mode yourself, set `data-color-mode` on
 it. The rule applies only to a toast without that attribute.
 
-## Colors in your own CSS
+## Colors in Your Own CSS
 
 Write your own colors with `light-dark()`. You do not need anything else:
 

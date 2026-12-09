@@ -10,7 +10,7 @@ Helix components come in families, parts, and groups. Each kind has a different
 purpose. When you know which kind you are looking at, you know what to import
 and what to write.
 
-## A namespace means one component goes inside another
+## A Namespace Means One Component Goes Inside Another
 
 `Tabs.Root` contains `Tabs.Tab`. A namespace means the part goes inside the
 family's root.
@@ -24,7 +24,7 @@ A filled button and an outlined button are the same component with a different
 `emphasis`. A button that holds only an icon has different requirements for its
 accessible name and a different shape, so it is its own component.
 
-## When a region is an element and when it is a slot
+## When a Region Is an Element and When It Is a Slot
 
 A region is an element when it has behavior, state, or an API. Otherwise it is a
 slot.
@@ -40,7 +40,7 @@ row, no flex item, and no gap. A wrapper generates a box either way. We measured
 and the ideal is 53px. With bare slots, it rendered at 53px with no hiding logic
 at all.
 
-## When a group is a part of a family
+## When a Group Is a Part of a Family
 
 A group is a part of a family when it reports a form value.
 
@@ -59,7 +59,7 @@ A container that holds mixed content is its own family for the same reason.
 `Toolbar` holds buttons, dropdowns, and inputs, so it is not a part of any of
 their families.
 
-## A content property is the fallback for its slot
+## A Content Property Is the Fallback for Its Slot
 
 A property that holds content, such as a tooltip's text, is the fallback content
 for a slot of the same name. Helix never renders both.
@@ -95,7 +95,7 @@ A text node that holds only whitespace is assigned to the default slot and hides
 its fallback. A newline between the tags is enough. For this reason, some
 examples put the closing tag on the same line as the opening tag.
 
-## Set a button's width with the layout
+## Set a Button's Width With the Layout
 
 A button has no `fill` property and no `size` property. How wide a control is
 depends on the region it is in. `width="full"` fills the row a button sits in,
@@ -146,7 +146,7 @@ it once, where your other page constants are defined:
 For the same reason, a hero's type size is outside the component scale. A
 marketing hero is not a component, so its measurements belong to your site.
 
-## Name a field control with `label` or `aria-label`
+## Name a Field Control With `label` or `aria-label`
 
 Every field control is named the same way, and there are two cases:
 
@@ -173,7 +173,7 @@ through the same `<label for>` that a visible label uses.
 `hide-label` was a boolean beside `label`, and we removed it. Setting a label
 and then a second attribute to hide it is the same as having no visible label.
 
-## Shared behavior is its own family
+## Shared Behavior Is Its Own Family
 
 `Option`, `Listbox`, and `Select` are three families so that the keyboard
 handling, the filtering, the multi-select rules, and the active-item tracking

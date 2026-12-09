@@ -13,7 +13,7 @@ graph, and it makes three things possible:
 - replay, which re-runs a trace against another model
 - cascading deletion, which removes everything derived from deleted data
 
-## What a node carries
+## What a Node Carries
 
 A node's payload is typed. A replay has to rebuild the call that produced a
 node, so it needs every field present and spelled the same way from one release
@@ -127,7 +127,7 @@ assert_eq!(replay.graph.len(), 3);      // a replay is itself a trace
 
 [//]: # (/rust)
 
-### What a replay recomputes
+### What a Replay Recomputes
 
 A replay recomputes the `Output` nodes in a trace and keeps everything else
 fixed:
@@ -146,7 +146,7 @@ Replay cannot substitute a different prompt yet. Looking up the prompt that a
 version names needs a prompt registry, which does not exist. A field that only
 changed the version label would misreport what ran.
 
-### The judge has to be pinned
+### The Judge Has to Be Pinned
 
 Deciding whether two outputs give the same answer is the hard part. If a model
 judges the outputs and the judge itself changes between runs, you cannot tell
@@ -196,7 +196,7 @@ depths, breadth-first order places it at the shallower one, but it has to run
 before the deepest node that reads it. The result is a recomputation that reads
 an input that does not exist yet, and it still looks like a valid answer.
 
-## Cascading deletion
+## Cascading Deletion
 
 Deleting a memory also removes the summaries, embeddings, and outputs computed
 from it. Otherwise the deleted data would live on in what was derived from it.

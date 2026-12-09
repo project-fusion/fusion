@@ -11,9 +11,9 @@ keys, and focus. You handle the parts that depend on your content, such as
 names, heading order, and language. A page built from accessible components is
 accessible only when you also handle your parts.
 
-## What the components handle
+## What the Components Handle
 
-### Roles, states, and keyboard interaction
+### Roles, States, and Keyboard Interaction
 
 Every component implements the keyboard pattern for its role. You do not write
 any of it:
@@ -38,7 +38,7 @@ includes the many rules that set only a text color or only a background, so a
 pairing nobody planned is still checked. See [Surfaces and
 separation](./surfaces-and-separation).
 
-### Reduced motion
+### Reduced Motion
 
 Fifty-nine stylesheets respond to `prefers-reduced-motion` individually. Each
 component needs its own rule because the base layer's global rule is
@@ -46,13 +46,13 @@ component needs its own rule because the base layer's global rule is
 boundary. That rule reaches your prose and none of the components. The build
 fails when a component animates without responding to `prefers-reduced-motion`.
 
-### Disabled controls
+### Disabled Controls
 
 `disabled` is mirrored to `aria-disabled`, and the control stays in the
 accessibility tree. A screen reader can still announce that the control exists
 and is turned off.
 
-## What you handle
+## What You Handle
 
 ### Names
 
@@ -87,18 +87,18 @@ its code.
 only when the page already makes the control's purpose plain. That case is less
 common than it seems.
 
-### Heading order
+### Heading Order
 
 Components render the heading levels you give them. A `Card` does not add an
 `h2` for you, because the right level depends on the headings above the card.
 
-### Language and direction
+### Language and Direction
 
 Set `lang` and `dir` on the document. Components use logical properties
 throughout, so a right-to-left document lays out correctly. Helix does not
 detect the direction for you. See [Localization and RTL](./localization).
 
-### Live regions for your own updates
+### Live Regions for Your Own Updates
 
 Components announce their own state changes. To announce a message from your
 application, put it in an `Announcement`:
@@ -117,7 +117,7 @@ a moment later, and it is always safe to use.
 `Callout` is a different component. It is a passage that interrupts a document
 and is read where it sits. Neither component is a variant of the other.
 
-## Two things the shadow boundary changes
+## Two Things the Shadow Boundary Changes
 
 `aria-labelledby` and `aria-describedby` inside a shadow root cannot point to an
 id in your document. The browser drops the reference silently and reports no
@@ -145,7 +145,7 @@ When a relationship has to cross the boundary, the components use
 that works across the boundary. Use the same tools when your own components need
 such a relationship.
 
-## Hide text visually
+## Hide Text Visually
 
 To hide text on screen and keep it for screen readers, add
 `data-hidden-visually`:
@@ -158,7 +158,7 @@ The base layer's `[data-hidden-visually]` rule clips the element.
 `display: none` and `visibility: hidden` both remove the element from the
 accessibility tree, so they hide the text from screen readers too.
 
-## What we do not test
+## What We Do Not Test
 
 We test Helix in Chromium with automated specs and pixel baselines. We do not
 run it through a screen reader on every release. The component patterns follow

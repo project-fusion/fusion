@@ -37,7 +37,7 @@ export const LANDING: PageCopy = {
         'Your brand, your code, and your decisions flow into Fusion. Out of it come Fusion Helix, which checks every screen, and Cortex, which keeps every decision with its reason.',
       ],
       from: 'products',
-      title: 'What goes into Fusion and what comes out',
+      title: 'What Goes Into Fusion and What Comes Out',
     },
     {
       body: [PROBLEM.lede],
@@ -47,12 +47,12 @@ export const LANDING: PageCopy = {
     {
       body: ['You enter one brand color, and Helix computes every token from it.'],
       kicker: 'Theming',
-      title: 'Every pair Helix solves, checked for contrast',
+      title: 'Every Pair Helix Solves, Checked for Contrast',
     },
     {
       body: ['Each control in it is a custom element from the Helix package.'],
       kicker: 'Components',
-      title: 'The panel runs in your browser',
+      title: 'The Panel Runs in Your Browser',
     },
     {
       /* **The catch in words, without its measured ratio.** The page measures
@@ -85,7 +85,7 @@ export const LANDING: PageCopy = {
         'Compare the systems: /design/docs/metrics#what-each-system-ships',
       ],
       kicker: 'Coverage',
-      title: 'Every component in one package',
+      title: 'Every Component in One Package',
     },
     {
       body: [DELIVERY.lede],
@@ -97,11 +97,11 @@ export const LANDING: PageCopy = {
     {
       from: 'insights',
       kicker: 'Insights',
-      title: 'How we decide, and why',
+      title: 'How We Decide, and Why',
     },
     {
       body: ['Tell us what you need built. If we are not the right team for it, we will tell you.'],
-      title: 'Work with us',
+      title: 'Work With Us',
     },
   ],
   /**

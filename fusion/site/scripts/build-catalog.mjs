@@ -235,11 +235,11 @@ for (const family of families) {
     /^[A-Z](?![A-Z])/.test(text) ? text[0].toLowerCase() + text.slice(1) : text
   const guidance = [
     ...(family.use.length > 0
-      ? ['# When to use', '', ...family.use.map((line) => `- ${line}`), '']
+      ? ['# When to Use', '', ...family.use.map((line) => `- ${line}`), '']
       : []),
     ...(family.instead.length > 0
       ? [
-          '# When to use something else',
+          '# When to Use Something Else',
           '',
           ...family.instead.map(
             (one) =>
@@ -408,7 +408,7 @@ for (const route of routes()) {
       written.appends === 'services'
         ? [
             '',
-            '## What we take on',
+            '## What We Take On',
             '',
             '| Offer | Duration | What it includes | What it leaves you |',
             '| --- | --- | --- | --- |',

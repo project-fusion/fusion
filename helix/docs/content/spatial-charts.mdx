@@ -1,10 +1,10 @@
 ---
 description: Add charts drawn in three dimensions to your site, styled with your theme, in SVG or with three.js.
 section: Essentials
-title: Spatial charts
+title: Spatial Charts
 ---
 
-# Spatial charts
+# Spatial Charts
 
 Helix has six charts drawn in three dimensions. Each reads its numbers from a
 table in the document, as every Helix chart does:
@@ -30,7 +30,7 @@ three.js, in a view you can drag round and zoom.
 **Every spatial chart is experimental**, so its API can change.
 [Versioning](./versioning#stability) lists each status.
 
-## Draw a spatial chart
+## Draw a Spatial Chart
 
 Put the table in the document, and point the chart at it with `for`:
 
@@ -84,7 +84,7 @@ Each chart reads its columns in its own way:
 The drawing is SVG. A server writes the chart's frame, and the drawing arrives
 when the chart reads its table in the browser.
 
-## Draw it with three.js
+## Draw It With three.js
 
 Install the package and three.js:
 
@@ -165,7 +165,7 @@ Chromium on an Apple silicon Mac:
 A slower machine reaches these sizes sooner. three.js draws each chart on the
 graphics card.
 
-## Read a place more closely
+## Read a Place More Closely
 
 Two options help you read where a reading stands:
 
@@ -178,7 +178,7 @@ Two options help you read where a reading stands:
 
 three.js draws both as well.
 
-## Draw a chart for a landing page
+## Draw a Chart for a Landing Page
 
 `no-box` draws `Spatial Bar Chart`, `Spatial Ribbon Chart`, `Spatial Scatter
 Chart`, `Spatial Surface Chart`, or `Spatial Treemap` with no box, grid,
@@ -198,13 +198,13 @@ three.js draws no box under `no-box` either. `Spatial Heatmap` has no box, and i
 `end` slots are the only names it draws, so leave them empty for the same
 picture.
 
-## Give a chart a ground
+## Give a Chart a Ground
 
 A spatial chart draws nothing behind its plot, as a flat chart does. Set
 `separation="filled"` on any of the six to draw a ground of
 `--helix-color-surface-filled`, the fill every `filled` surface takes.
 
-## Read a chart's colors
+## Read a Chart's Colors
 
 `Spatial Heatmap` draws a legend under its strip, as `Heatmap` does: the first
 threshold, a swatch for each tone, and the last threshold with a plus. Set
@@ -214,7 +214,7 @@ Where the colors stand for a `group-by` column, as in `Spatial Treemap` and
 `Spatial Scatter Chart`, set `entries="groups"` and the same `group-by` on the
 `Legend`, and it lists the groups in the colors the chart draws them in.
 
-## When a 3D bar or ribbon chart fits
+## When a 3D Bar or Ribbon Chart Fits
 
 A flat `Bar Chart` is read more exactly. Studies of 3D bars measure readers
 judging a value less closely than on flat ones, and a bar can stand behind
@@ -227,7 +227,7 @@ The same holds for `Spatial Ribbon Chart` beside `Line Chart`. Use it where
 series cross often enough that their lines tangle, and each in its own depth
 reads apart.
 
-## Read a chart with the pointer and the keys
+## Read a Chart With the Pointer and the Keys
 
 A pointer resting on a reading shows its row in the chart's tooltip, the same
 tooltip every Helix chart shows. A tap shows it until a tap lands elsewhere. A
@@ -276,7 +276,7 @@ reader, and move to other edges as the view turns. A number that would cover
 another is left out. `Spatial Heatmap` stands its first and last labels under
 the two ends of its front edge, clear of the relief.
 
-## Color a spatial chart
+## Color a Spatial Chart
 
 Each chart takes its colors from your theme, and these hooks change them:
 
@@ -316,7 +316,7 @@ agree. It lights the
 prisms and the surface itself, so the two shade hooks apply to the SVG drawing
 alone.
 
-## Many drawings on one page
+## Many Drawings on One Page
 
 Every three.js drawing Helix makes on a page shares six WebGL contexts, the
 spatial charts' and the graphs' alike. Past six, a drawing far off screen gives

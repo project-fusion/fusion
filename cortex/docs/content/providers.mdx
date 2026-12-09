@@ -1,9 +1,9 @@
 ---
-title: Choosing a provider
+title: Choosing a Provider
 description: How to pick the model client Cortex calls, starting with a model on your own machine.
 ---
 
-# Choosing a provider
+# Choosing a Provider
 
 A provider is the client Cortex uses to call a model. The `fusion-cortex-provider`
 crate has one client for each model API, and each one implements Core's
@@ -18,7 +18,7 @@ whichever client you choose.
 | `Anthropic` | `anthropic` | Anthropic Messages | Anthropic |
 | `Gemini` | `gemini` | Gemini `generateContent` | Google |
 
-## Start with a local model
+## Start With a Local Model
 
 A model on your own machine keeps every request on the device. Start there, and
 add a hosted model when a task needs more than the local one can do.
@@ -57,7 +57,7 @@ assert!(provider.is_local());
 
 [//]: # (/rust)
 
-## Tell people when data leaves the device
+## Tell People When Data Leaves the Device
 
 `is_local` reports whether a provider runs on your own hardware. A hosted
 client always reports `false`. An application can read it before each call and
@@ -75,13 +75,13 @@ assert!(!provider.is_local());
 
 [//]: # (/rust)
 
-## Take only the clients you call
+## Take Only the Clients You Call
 
 Each client is a feature, and the default takes all of them and `http`. Turn
 the default off and name the ones you call, so your build compiles only those
 clients.
 
-## Embed text
+## Embed Text
 
 The `ollama` and `gemini` features also add an embedding client, and the
 `embeddings` feature adds one for OpenAI's `/v1/embeddings` and the servers that
@@ -97,7 +97,7 @@ The `http` feature adds `Reqwest`, the one transport that opens a socket. Leave
 it out to send requests through your own HTTP stack: implement the `Transport`
 trait and pass it to any client.
 
-## Retry what can succeed later
+## Retry What Can Succeed Later
 
 A failed call returns an `Error`. `is_retryable` is true for a rate limit, an
 overloaded or failing server, and a dropped connection. It is false for a

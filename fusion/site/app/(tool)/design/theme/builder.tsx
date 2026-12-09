@@ -1013,7 +1013,7 @@ export function ThemeBuilder({
               justify-content="between"
             >
               <helix-text as="h1" scale="subheading">
-                Theme builder
+                Theme Builder
               </helix-text>
               <helix-flex align-items="center" gap="2xs">
                 <helix-tooltip content="Back to the shipped values" placement="bottom">

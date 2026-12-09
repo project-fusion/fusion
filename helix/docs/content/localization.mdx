@@ -6,7 +6,7 @@ title: Localization and RTL
 
 # Localization and RTL
 
-## Right-to-left layout
+## Right-to-Left Layout
 
 Set `dir`, and the layout flips:
 
@@ -40,7 +40,7 @@ change, and numerals are not reversed. Two charts keep their direction:
 
 See [Charting](./charting) for the rest.
 
-### Carets and arrow keys
+### Carets and Arrow Keys
 
 These carets point along the line of text:
 
@@ -58,7 +58,7 @@ direction it points on screen. On a right-to-left page, the Left Arrow key:
 
 A slider and a splitter's divider move in the direction of the key.
 
-### Media players and pin inputs
+### Media Players and Pin Inputs
 
 These two components run left to right on every page.
 
@@ -70,7 +70,7 @@ number. The first character you type goes in the leftmost box, a pasted code
 fills to the right, and the Right Arrow key moves to the next box. The pin
 input's label, hint, and error follow the direction of the page.
 
-### Floating panel placement
+### Floating Panel Placement
 
 In `placement`, the side is physical and the alignment is logical:
 
@@ -81,12 +81,12 @@ In `placement`, the side is physical and the alignment is logical:
 A panel with no room on its side flips to the other side. A `right-start` panel
 beside a rail at the start of a right-to-left page opens to its left.
 
-### Your own styles
+### Your Own Styles
 
 Use logical properties in your own styles, so your layout flips with the
 components. Styles written with `left` and `right` do not flip.
 
-## Locale-aware controls
+## Locale-Aware Controls
 
 Six families format numbers or dates and take a `locale`:
 
@@ -155,7 +155,7 @@ The value is `YYYY-MM-DD` in every calendar. In a `segmented` Date Input, the
 segments hold the Gregorian day, month, and year, so a Buddhist date is typed
 with the year 2026.
 
-## Translate the built-in words
+## Translate the Built-In Words
 
 Components have English words built in: the names a screen reader hears, the
 sentences a live region says, and the text on buttons such as "Load more".
@@ -201,7 +201,7 @@ Tag's `Remove {label}`, keeps it until you register another.
 The name a family gives itself where nothing else names it is `fallbackLabel`
 in every family, such as `{ 'helix-table': { fallbackLabel: 'Tabelle' } }`.
 
-### Which words an element uses
+### Which Words an Element Uses
 
 1. **A value you set on the element**, as an attribute or a property. The
    English counts as a value, so `no-results-text="No matches"` keeps the English
@@ -213,7 +213,7 @@ Set the property to `null`, or remove the attribute, to return to the
 registered words. Reading the property gives the word the element uses, in its
 locale.
 
-### Which locale an element speaks
+### Which Locale an Element Speaks
 
 1. The element's `locale` property.
 2. The nearest `lang` attribute, read through shadow roots, such as
@@ -234,7 +234,7 @@ When you register words, or change the `lang` of the `<html>` element, every
 element on the page updates once. When you change the `lang` of another
 element, call `refreshWords()`.
 
-### Write a message
+### Write a Message
 
 Words are messages in a small part of the ICU MessageFormat syntax, which
 translation tools read:
@@ -254,7 +254,7 @@ not parse shows as written, so a typo appears on the page where you can see it.
 `formatMessage(message, values, locale)` formats a message for your own
 elements, and `wordsLocale(element)` gives the locale an element speaks.
 
-### Server rendering
+### Server Rendering
 
 A server knows the element's own attributes and the words your server code
 registered. It does not know the page around the element. So on a server, and
@@ -272,7 +272,7 @@ nearest `lang` and updates once if its words change.
 The registry holds no current language, so two requests in two languages in
 one process do not affect each other.
 
-### Set the words of other families
+### Set the Words of Other Families
 
 A value set on the element always wins, so any family takes its words as
 properties too, such as `empty-text` on a listbox. Properties that combine
@@ -334,7 +334,7 @@ Aria's `@react-stately/color` translates, so you can reuse that table.
 Helix ships English words and no translations. Pass the words from your own
 translation system, either to `registerWords` or to the properties.
 
-## Rise and fall colors
+## Rise and Fall Colors
 
 Markets draw a price movement in different colors:
 
@@ -409,7 +409,7 @@ Sources:
 - [Benzinga, on the colors of stock prices in China, Japan, and Taiwan](https://www.benzinga.com/general/education/21/10/23258001/did-you-know-you-dont-want-to-be-in-the-green-if-youre-trading-in-china-japan-or-taiwan)
 - [Feng Jiang, Rui Zhang, and Su Lu, on red and green in the Chinese and Hong Kong markets](https://www.behavioraleconomics.com/when-red-means-go)
 
-## What to check when you add a language
+## What to Check When You Add a Language
 
 - **Long strings.** Labels in German and Finnish are often long. A control sized
   for a short label may not fit them. Controls take their width from the
@@ -438,7 +438,7 @@ Sources:
   </helix-button>
   ```
 
-## What Helix does not provide
+## What Helix Does Not Provide
 
 Helix does not include:
 

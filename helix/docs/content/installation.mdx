@@ -16,7 +16,7 @@ use its semantic tokens and draw nothing without them. If the elements are
 installed and the tokens are missing, your page shows unstyled boxes. There is
 no fallback theme.
 
-## Start a new project
+## Start a New Project
 
 If you do not have a project yet, the scaffolder writes one with Helix
 installed, the stylesheets imported, and every element registered:
@@ -40,7 +40,7 @@ Each template starts with the same three pages:
 
 The rest of this page adds Helix to a project you already have.
 
-## Import the stylesheets
+## Import the Stylesheets
 
 ```ts
 import '@fusion.dev/helix-styles/helix.css'
@@ -62,7 +62,7 @@ resolves a bare specifier like this one. If you serve CSS through a `<link>`,
 link `helix.css` by its path, as [Without a bundler](./without-a-bundler)
 shows.
 
-### Import the files one at a time
+### Import the Files One at a Time
 
 Each file has its own export. If you bring your own reset or your own ramp,
 import the two files you want and skip `helix.css`.
@@ -90,7 +90,7 @@ import the two files you want and skip `helix.css`.
 Import the files from a stylesheet you control, and keep them out of individual
 components. The order then stays visible in one place.
 
-## Register the elements
+## Register the Elements
 
 Import each family you use from its subpath:
 
@@ -110,7 +110,7 @@ which is the whole library in your bundle. Use it for a prototype, and use
 subpaths in an app. [Metrics](./metrics) lists the size of each family and of
 the whole package.
 
-## Check the installation
+## Check the Installation
 
 Render one element and check whether it upgraded:
 
@@ -137,7 +137,7 @@ To check the rest of your markup and styles against the Helix you installed,
 start [Diagnostics](./diagnostics) in development, and run `helix scan` on your
 code. Each template starts diagnostics for you.
 
-## Framework setup
+## Framework Setup
 
 The elements are custom elements, and every framework can render them.
 Frameworks differ in three ways:

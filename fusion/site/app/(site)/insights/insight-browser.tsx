@@ -287,7 +287,7 @@ export function InsightBrowser({
         {shown === 0 ? (
           <helix-empty>
             <helix-text as="h2" slot="heading">
-              Nothing matches
+              Nothing Matches
             </helix-text>
             Try a shorter word, or clear the topic filter.
           </helix-empty>

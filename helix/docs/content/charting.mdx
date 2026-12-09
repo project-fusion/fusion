@@ -27,7 +27,7 @@ Helix has these chart families, and each one has its own API page:
 This guide covers which chart fits which question, and how data gets into a
 chart. Data gets in the same way for every chart.
 
-## Choose a chart
+## Choose a Chart
 
 Choose a chart by the question it answers.
 
@@ -82,7 +82,7 @@ turns. `@fusion.dev/helix-plot` can also draw all six with three.js, lit and
 in perspective, in a view you can drag round and zoom. The
 [spatial charts guide](./spatial-charts) covers both.
 
-## Charts read their data from a table
+## Charts Read Their Data From a Table
 
 ```html
 <table id="revenue">
@@ -156,7 +156,7 @@ reading a chart is usually read for:
 
 `Heatmap` and `Spatial Heatmap` are each an image with that name. `Sparkline` takes a `label` of its own.
 
-## The scale beside the plot
+## The Scale Beside the Plot
 
 `Line Chart`, `Area Chart`, and `Bar Chart` draw the numbers of their scale
 beside the plot, with a rule across the plot at each number. The top of the
@@ -171,7 +171,7 @@ the top edge.
 
 `Sparkline` draws no scale, and `Scatter Chart` draws both of its axes.
 
-## Tables that change
+## Tables That Change
 
 A chart follows its table. It redraws when you edit a cell, add a row, or
 replace the table with a new one under the same id. It also draws a table that
@@ -195,7 +195,7 @@ formatted cell, write its number in `data-value`:
 The chart reads `data-value` when a cell has one, and the cell's text otherwise.
 The table and the tooltip still show `$1.2k`.
 
-## Charts with many readings
+## Charts With Many Readings
 
 A chart builds what it can show, and that is bounded by its size. The readings
 themselves are read again each time the table or the data changes.
@@ -234,7 +234,7 @@ themselves are read again each time the table or the data changes.
   the table is part of your page, however many rows it has. Where the readings
   are too many to put in the document, draw the chart from `data`.
 
-## Series colors
+## Series Colors
 
 Helix has twenty-four series color tokens, in order, from
 `--helix-color-series-1` to `--helix-color-series-24`. A chart with three series
@@ -250,7 +250,7 @@ tracks which series each bar belongs to, and CSS cannot count that. With the
 custom property, you can restyle a series from outside the chart without knowing
 the drawing order.
 
-## Add a legend
+## Add a Legend
 
 ```html
 <helix-legend for="revenue"></helix-legend>
@@ -260,7 +260,7 @@ the drawing order.
 The legend reads the same table as the chart, so their names and colors always
 match. They can differ only if you point them at two different tables.
 
-## Charts on right-to-left pages
+## Charts on Right-to-Left Pages
 
 On a page with `dir="rtl"`, an axis that follows reading order starts on the
 right, where the text starts. Categories and time follow reading order. The
@@ -300,12 +300,12 @@ These parts keep their direction:
 To keep a chart left to right on a right-to-left page, such as a number line in
 a mathematics text, set `dir="ltr"` on the chart element. You need nothing else.
 
-## Chart animation and reduced motion
+## Chart Animation and Reduced Motion
 
 Charts animate when they appear and when their data changes. Every chart
 responds to `prefers-reduced-motion`. See [Motion](./motion).
 
-## What Helix charts do not include
+## What Helix Charts Do Not Include
 
 Helix charts have no axis configuration language, no plugin system, and no chart
 types that you build by composing scales. Each chart is a drawing that reads a

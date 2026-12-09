@@ -1,10 +1,10 @@
 ---
 description: Change a component's styles with tokens, per-component hooks, or parts, and choose which one to use.
 section: Theming
-title: Overriding a component
+title: Overriding a Component
 ---
 
-# Overriding a component
+# Overriding a Component
 
 Every Helix component draws inside a shadow root, so your stylesheet cannot
 reach the elements inside it. Your rules cannot break a component's internals
@@ -34,7 +34,7 @@ component consistent.
 
 See [Tokens](./tokens) and [Deriving a theme](./theming).
 
-## 2. Per-component hooks
+## 2. Per-Component Hooks
 
 ```css
 helix-card {
@@ -85,7 +85,7 @@ documented part that nothing renders would be the worse failure for you. A
 
 Each component's page lists its parts.
 
-### Parts of a component inside another component
+### Parts of a Component Inside Another Component
 
 `::part()` crosses only one shadow boundary. When a component renders another
 component, the child's parts would be out of reach. Every such component
@@ -128,7 +128,7 @@ color input, and every part the date picker publishes from inside a date input.
 
 If you find a part you cannot reach, report it to us. The missing part is a bug.
 
-### Part names shared by every component
+### Part Names Shared by Every Component
 
 Some parts name a role. Every component uses the same fixed set of role names,
 so you learn each name once:
@@ -145,7 +145,7 @@ so you learn each name once:
 A part that names something specific to one component, such as `thumb`,
 `swatch`, or `weekday`, is listed on that component's page.
 
-## What not to do
+## What Not to Do
 
 **Do not raise specificity to override a component.** `helix-button.thing.thing`
 is still outside the shadow root, so it reaches nothing that `helix-button` did
@@ -161,7 +161,7 @@ is harder to find than an error.
 you want none of our styling. Changing one value does not need it. See
 [Tiers](./tiers).
 
-## Replace all of the styling
+## Replace All of the Styling
 
 ```ts
 import '@fusion.dev/helix-headless'

@@ -1,10 +1,10 @@
 ---
 description: Controls take their height from the density of the region they are in. Set the density once on the region.
 section: Theming
-title: Size and density
+title: Size and Density
 ---
 
-# Size and density
+# Size and Density
 
 **A control has no size. It takes its height from the region it is in.**
 
@@ -19,7 +19,7 @@ title: Size and density
 
 Buttons, inputs, selects, and checkboxes have no `size` prop.
 
-## What size is used for
+## What Size Is Used For
 
 Size does three jobs:
 
@@ -31,7 +31,7 @@ Size does three jobs:
   a list and at 96 on a profile are two different pictures. That is why
   `Avatar`, `Loader`, and `Orb` keep a `size`.
 
-## The steps
+## The Steps
 
 | Density | Control height | Tight row | Control text |
 | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ Select, or a Combobox. A Table and a List row take the control height. The
 control text in the table is for a mouse or a trackpad. On a touch screen it is
 a step larger, as [On a touch screen](#on-a-touch-screen) describes.
 
-## Can two controls differ in height?
+## Can Two Controls Differ in Height?
 
 Ask whether two controls placed together can ever differ in height:
 
@@ -71,7 +71,7 @@ Three regions take a `size` by the same test:
 This also helps when you or a model generate code. There is no size to get wrong
 on each element, and you make one choice for each region.
 
-## Set the density of a region
+## Set the Density of a Region
 
 Put `data-density` on any container, with a value of `sm`, `md`, or `lg`. `md`
 is the default, so you never write it.
@@ -104,7 +104,7 @@ every shadow boundary.
 The `-sm`, `-md`, and `-lg` tokens are the scale, and they never change. The
 unsuffixed tokens hold the current step, and `data-density` changes them.
 
-## A step either side
+## A Step Either Side
 
 `-tight` and `-loose` are a step either side of the current one: 0.8 and 1.2
 times the unsuffixed token, rounded to a whole pixel. An icon rounds to an even
@@ -137,7 +137,7 @@ with `--helix-seed-density`:
   for a strip denser than a toolbar. Find and the Editor's link bar set
   it as their own control height. It is not a density step.
 
-## On a touch screen
+## On a Touch Screen
 
 Where the primary pointer is coarse, such as on a phone, these sizes change:
 
@@ -182,7 +182,7 @@ track with a thumb inside it and a checkbox is a box with a mark in it. The
 component sets this once, and it applies to every instance. You do not set a
 height on each instance.
 
-## Narrowest supported width
+## Narrowest Supported Width
 
 Helix supports a column down to 280px. Every family's examples fit at that width
 with no sideways scroll. Below it, a control may overflow or a figure may wrap.

@@ -1,9 +1,9 @@
 ---
-title: Scoring memory by meaning
+title: Scoring Memory by Meaning
 description: Embed facts with a local model, store the vectors in SQLite or Postgres, and find a fact asked about in other words.
 ---
 
-# Scoring memory by meaning
+# Scoring Memory by Meaning
 
 An embedding model turns text into a vector, and two texts that mean the same
 thing get vectors that point the same way. Cortex embeds each fact Engram
@@ -14,7 +14,7 @@ none of its words.
 Start with a model on your own machine. The text you embed is your memory, and
 a local model keeps it on the device.
 
-## Embed with a local model
+## Embed With a Local Model
 
 Ollama serves embedding models beside chat models. Pull one, and the
 `ollama::Embeddings` client calls it at `http://localhost:11434`.
@@ -70,7 +70,7 @@ assert!(embedder.is_local());
 
 [//]: # (/rust)
 
-## Choose a local model
+## Choose a Local Model
 
 We measured two local models on October 26, 2026, with four notes and the
 question "Who writes up what changed in each release?". Its answer is "Dana is
@@ -85,7 +85,7 @@ responsible for writing the changelog.", which shares none of its words.
 shares the question's words, such as "Each release changed how the docs site
 looks.", draws it away from the answer. Use `nomic-embed-text` where you can.
 
-## Embed facts as they are written
+## Embed Facts as They Are Written
 
 Pass an embedder to `consolidate_with`, and the consolidation pass embeds each
 fact before it writes it, in one call for each batch. When the embedder fails,
@@ -109,7 +109,7 @@ assert_eq!(fact.embedding.as_ref().unwrap().model, "scripted/embed");
 
 [//]: # (/rust)
 
-## Embed what is already stored
+## Embed What Is Already Stored
 
 `backfill` embeds every current fact without a vector, or with a vector from
 another model. Run it once after you configure an embedder for the first time,
@@ -135,7 +135,7 @@ assert!(backfill(&store, &embedder, 32).await.unwrap().is_empty(), "nothing is l
 
 [//]: # (/rust)
 
-## A vector from another model is never compared
+## A Vector From Another Model Is Never Compared
 
 Two models place the same text in different spaces, so a similarity between
 their vectors means nothing. Each `Embedding` names the model that made it,
@@ -161,7 +161,7 @@ An embedder's model name includes the length when you set one, as in
 two spaces. After a change of model, a fact embedded by the old one scores
 nothing by vector until `backfill` embeds it again.
 
-## Rank facts with Recall
+## Rank Facts With Recall
 
 `Vector` is a Recall scorer. It embeds the question as a query and scores each
 fact by the cosine similarity of the two vectors. `Weighted` combines scorers,
@@ -201,7 +201,7 @@ Each scorer has a versioned id that names its parts, such as
 `explain` says how a fact scored on each part. Record it as the reason a fact
 was placed.
 
-## Find candidates in a large memory
+## Find Candidates in a Large Memory
 
 `relevant` ranks the facts you pass it. For a large memory, ask the store for
 the facts nearest the question first, and rank those. `nearest` returns the current facts in the scopes you pass, most similar first,
@@ -236,7 +236,7 @@ Each backend finds the nearest facts its own way:
 
 The Choosing storage guide describes when a Postgres store uses `pgvector`.
 
-## Test without a model
+## Test Without a Model
 
 `embed::Scripted` returns the vector you script for each text, so a test can
 place a paraphrase near its fact with no model and no network.

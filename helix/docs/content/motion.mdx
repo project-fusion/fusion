@@ -6,7 +6,7 @@ title: Motion
 
 # Motion
 
-## Duration and easing tokens
+## Duration and Easing Tokens
 
 [//]: # (tokens:duration)
 
@@ -75,7 +75,7 @@ Dialog, a Drawer, a Lightbox, and a Toast come over the page and move over
 The theme engine takes a `motion` intent input. Use it to make every component
 faster or slower at once.
 
-## Each component handles reduced motion
+## Each Component Handles Reduced Motion
 
 The base layer has a global rule that caps animation and transition durations
 when a user has asked for reduced motion. **The global rule does not apply
@@ -107,7 +107,7 @@ ship without noticing.
 }
 ```
 
-## What reduced motion changes
+## What Reduced Motion Changes
 
 Some transitions show a relationship, such as a panel that slides out of the
 control that opened it. Others are decorative, such as a floating effect. With
@@ -129,7 +129,7 @@ The turning `Loader` slows to one turn every four seconds. A loader that stops
 looks broken, and the turn still shows that work is in progress. The pending
 ring on `IconButton` slows the same way.
 
-## Pause the page's motion
+## Pause the Page's Motion
 
 Motion that starts by itself and runs longer than five seconds needs a way to
 pause it, under WCAG 2.2.2. `Motion Toggle` pauses all of it on the page at
@@ -169,7 +169,7 @@ they settle.
 A graph layout that runs past five seconds also offers its own button, in the
 graph's frame, that stops it where the notes stand.
 
-## Rows, tags, and items that move
+## Rows, Tags, and Items That Move
 
 When you sort, add, remove, or hide the rows of a `List`, the tags of a
 `Tag.Group`, the items of a `Tree`, the rows of `Notifications`, or the entries
@@ -203,7 +203,7 @@ even where a hook holds a duration of its own.
 `Toast` makes room for a message and closes the gap after one in its own
 stylesheet, so its stack has no hooks of this kind.
 
-## The wash under the pointer
+## The Wash Under the Pointer
 
 In `Navigation`, `Tabs`, and `Toggle Group`, the hover wash is one shape that
 glides from item to item as a mouse or pen moves along the row, and fades out
@@ -219,7 +219,7 @@ the arrow keys move focus, and holds while the pointer crosses a divider. It
 reads `--menu-item-hover-background-color`, and a `danger` row keeps its own
 hue. A submenu that opens beside its row lights its own rows.
 
-## Focus that travels
+## Focus That Travels
 
 In `Toolbar`, `Tabs`, and `Toggle Group`, the focus ring is one ring that
 travels from control to control as the arrow keys move focus, so the eye can
@@ -228,7 +228,7 @@ its offset, and it shows at full strength in the frame focus arrives. It
 follows only focus that shows, so a click draws none. Under reduced motion it
 moves at once, and under forced colors each control draws its own system ring.
 
-## Loading that ends in place
+## Loading That Ends in Place
 
 A `Skeleton` around content crossfades to it when you take `loading` off. The
 placeholder fades out as the content fades in, in the same place, and the
@@ -242,7 +242,7 @@ default, along `--skeleton-reveal-easing`, `--helix-easing-standard` by
 default, and `0ms` turns it off. Under reduced motion the height changes at
 once and the two sides crossfade over `--helix-duration-fade`.
 
-## Swipes that carry through
+## Swipes That Carry Through
 
 A touch or a pen drags a `Toast` toward the edge its stack sits at, a
 `Drawer` toward the edge it came from, and a `Menu` that opened as a sheet down
@@ -263,7 +263,7 @@ at once. `DragDismissController` in `@fusion.dev/helix-core` gives a component
 of your own the same gesture, and `SheetController` gives a floating surface of
 your own the whole sheet: the scrim, the drag, and the page held still.
 
-## Figures that count
+## Figures That Count
 
 A new `value` on a `Stat` or a `Trend` counts to the new number from the one
 before. A screen reader reads only the new number. The count takes
@@ -279,7 +279,7 @@ way, at the pace of the fill, from `--progress-count-duration` and
 duration. A `Badge` whose count changes swells and settles over
 `--badge-bump-duration`.
 
-## Charts that follow their readings
+## Charts That Follow Their Readings
 
 When a chart's readings change, its marks move from the old readings to the
 new: the bars of a `Bar Chart` and a `Sparkline`, the line and area of a
@@ -321,7 +321,7 @@ back. The chart's summary and table say what is shown at once. In Safari, a
 and a hidden series still fades. Under reduced motion the reading's marks and a
 hidden series take their new place at once.
 
-## 3D charts that grow in and follow their readings
+## 3D Charts That Grow in and Follow Their Readings
 
 The 3D charts draw their own marks, in SVG and through three.js, so their
 motion runs in script. They are `Spatial Bar Chart`, `Spatial Scatter Chart`,
@@ -354,7 +354,7 @@ timing, a second for each mark, because the page asked for it by name. Under
 a column at a time. Its cells already take a new color through the
 stylesheet, so it reads no move hooks.
 
-## Starting styles and view transitions
+## Starting Styles and View Transitions
 
 Overlays use `@starting-style` to animate in. It sets a starting value and needs
 no duration token of its own. The transition that runs from it uses the tokens
@@ -370,7 +370,7 @@ from the button, wipe it across, or fade it, and change it at once under
 reduced motion. Any other view transition is yours to start from your own
 code, and the next section covers the one most sites want.
 
-## Moving between pages
+## Moving Between Pages
 
 A site can move from one page to the next as a fade or a slide. Import the
 page transition sheet after `helix.css`, on every page that takes part:
@@ -457,7 +457,7 @@ Backgrounds and the page:
 - [Cursor](/design/components/cursor) shows another person's pointer on a
   shared surface.
 
-## Motion on your own elements
+## Motion on Your Own Elements
 
 Seven functions in `@fusion.dev/helix-core` give elements you write yourself
 the motion Helix's own families have, with no component around them:
@@ -478,7 +478,7 @@ nothing moves, the figure changes at once, the pointer is not followed, and no
 confetti is drawn.
 `moveItems`, `followPointer`, and `trackIndicator` return the way to stop.
 
-### Items that move
+### Items That Move
 
 `moveItems` watches an element's children. When you or your framework add,
 remove, reorder, or hide them, each item slides from its old place to its new
@@ -506,7 +506,7 @@ manages, so give the box `position: relative` and put the list inside it.
 When every item is new at once, as when a framework draws the whole list
 again, the list appears without moving.
 
-### A mark that travels
+### A Mark That Travels
 
 `trackIndicator` places one mark on the item that is marked now, and places it
 again whenever an attribute inside the element changes, an item arrives or
@@ -554,7 +554,7 @@ belongs. `data-moving` is on it while it travels. With nothing marked, the
 mark loses `data-placed`. Call `place()` on what it returns after a change it
 cannot see, such as a new stylesheet, and `stop()` to end it.
 
-### A figure that counts
+### A Figure That Counts
 
 `countTo` counts the number an element shows to a new one, and resolves once
 the new figure is written:
@@ -575,7 +575,7 @@ started during one carries on from the figure drawn.
 The element's text changes on every frame, so keep it out of a live region and
 tell screen reader users the new number another way.
 
-### Following the pointer
+### Following the Pointer
 
 `followPointer` writes `--pointer-x` and `--pointer-y` on an element while a
 mouse or pen is over it, each from -1 to 1, with 0 and 0 in the middle. A
@@ -599,7 +599,7 @@ followPointer(document.querySelector('.card'))
 followed, since a finger is on the element only while it presses. Pass `moved`
 and `left` to hear the same positions in script.
 
-### What changed
+### What Changed
 
 `flashChange` lights up what changed. Call it on an element after you change
 it, such as a cell a live feed updated or a sentence an agent rewrote. A quiet

@@ -16,7 +16,7 @@ Helix tag in an SFC template has typed props and events. The generated file
 declares the augmentation under both `vue` and `@vue/runtime-core`, because
 different tools read different ones.
 
-## Report a misspelled prop
+## Report a Misspelled Prop
 
 `vue-tsc` checks the value of each prop a Helix tag declares. By default, it
 does not report a prop name that the tag does not declare, so a misspelled prop
@@ -33,7 +33,7 @@ compiles. To report one, turn on `checkUnknownProps` in `tsconfig.json`:
 `strictTemplates` turns it on with the rest of Vue's strict template checks.
 Either option also reports a `data-*` attribute on a Helix tag.
 
-## Mark Helix tags as custom elements
+## Mark Helix Tags as Custom Elements
 
 Without this setting, Vue treats `<helix-button>` as a component it cannot find
 and logs a warning on every render.
@@ -52,7 +52,7 @@ export default defineConfig({
 The prefix test is enough. Every Helix element name starts with `helix-`, in
 both tiers, and no other name in the library does.
 
-## Pass props and bind events
+## Pass Props and Bind Events
 
 Vue sets a property when the element has one, and sets an attribute otherwise.
 That works for every Helix element. A string goes through either path, and an
@@ -76,7 +76,7 @@ ambiguous:
 
 You will rarely need `.prop`.
 
-## Seed, mirror, or refuse a value
+## Seed, Mirror, or Refuse a Value
 
 `value`, `open`, `checked`, and `active` are seeds. The element starts with the
 value you set and then applies its own changes, so all three of these patterns

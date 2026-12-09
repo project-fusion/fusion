@@ -1,16 +1,16 @@
 ---
 description: How components render on a server with no DOM, and what waits for the browser.
 section: Essentials
-title: Server rendering
+title: Server Rendering
 ---
 
-# Server rendering
+# Server Rendering
 
 Every component renders on a server with no DOM. If you only use Helix
 components, they work in your server components with no configuration. If you
 extend a component, follow the rules below. They are the complete set.
 
-## The server has no DOM
+## The Server Has No DOM
 
 Lit's element shim has attributes and no element tree. `querySelector` and
 `this.children` are undefined, and any code that walks the DOM throws during
@@ -45,7 +45,7 @@ every client renders twice, and Lit's dev build warns about that.
 list on a server therefore does not render its "Nothing to show" message over
 items it cannot see.
 
-## Declarative shadow DOM
+## Declarative Shadow DOM
 
 If you render with Lit SSR, the declarative shadow DOM it writes hydrates in the
 browser. Load Lit's hydration support before the components:
@@ -92,12 +92,12 @@ React server components do not use declarative shadow DOM. Their output is
 replayed through DOM APIs, and declarative shadow DOM does not activate for
 nodes that a script inserts. See [React](./react).
 
-## Never initialize state in `connectedCallback`
+## Never Initialize State in `connectedCallback`
 
 SSR does not call `connectedCallback`. Derive state from properties, or set
 initial state in `willUpdate`, which SSR calls.
 
-## Guard generated ids
+## Guard Generated Ids
 
 ```ts
 if (!this.id) {
@@ -109,7 +109,7 @@ The server writes the id into the HTML. On the client, the id is already
 present, so the component does not generate a new one, and both ids match.
 Without the guard, the ids differ, and the association breaks on hydration.
 
-## Put semantics on the host and presentation in the shadow root
+## Put Semantics on the Host and Presentation in the Shadow Root
 
 IDREFs do not cross shadow boundaries, so `aria-labelledby` inside a shadow root
 cannot resolve to a light-DOM id. Use `ElementInternals`. It writes no
@@ -134,7 +134,7 @@ your elements and the element that takes focus is in its shadow root. Test for
 support before you use element references. Assigning to a property that an
 engine does not implement does nothing and throws no error.
 
-## A parent finds its children
+## A Parent Finds Its Children
 
 A child does not announce itself to its parent, and there is no ready event. A
 parent cannot wait on a child that has not upgraded, so what the parent needs
@@ -152,7 +152,7 @@ from the child decides how it finds it:
 - Where the child holds the answer, it finds its parent by identity with
   `closestInstance`, as `Accordion.Item` does.
 
-## Serve the values of a data table
+## Serve the Values of a Data Table
 
 A data table reads each cell from its column, and the server does not pass it
 its columns, so it serves its headings and no values. Write the first page under
@@ -166,7 +166,7 @@ A `Table` served with declarative shadow DOM lays out its headings and cells in
 columns before it hydrates. A column of sentences takes its width from its text once the table
 upgrades, so set `columns` on a table that has one.
 
-## Write a server spec
+## Write a Server Spec
 
 Every component has a `*.ssr.spec.ts` file. Breaking one rule for these specs
 has produced a false pass twice:

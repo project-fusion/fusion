@@ -1,17 +1,17 @@
 ---
 description: Make components navigate with real anchors, and use your framework's router with them.
 section: Essentials
-title: Routing and navigation
+title: Routing and Navigation
 ---
 
-# Routing and navigation
+# Routing and Navigation
 
 Some components navigate, such as a tree used as a sidebar, a menu item that
 opens another page, or a tab that is a page. Each of these should be a link. A
 framework router does not handle a link inside a shadow root the way it handles
 its own links.
 
-## A component that navigates renders its own anchor
+## A Component That Navigates Renders Its Own Anchor
 
 `Tree.Item`, `Tab`, and `Menu.Item` take an `href`. With an `href`, the element
 you press *is* an `<a>`:
@@ -39,7 +39,7 @@ anchor was 57px of a 240px row, so about three quarters of every row did nothing
 did nothing at all, because the tree reported a selection and no anchor
 received it.
 
-## `href` and a framework's `<Link>`
+## `href` and a Framework's `<Link>`
 
 You cannot give a component's internal anchor to `next/link`. `<Link>` renders
 *its own* `<a>` and attaches its own handlers to it. An element that renders an
@@ -47,7 +47,7 @@ anchor inside a shadow root cannot receive those handlers.
 
 Choose one: an `href` on the component, or a `<Link>`.
 
-## Do not wrap a component in a `<Link>`
+## Do Not Wrap a Component in a `<Link>`
 
 Wrapping a component in a `<Link>` only partly works:
 
@@ -70,7 +70,7 @@ query. The wrapper causes three problems:
   branch puts every descendant anchor inside an ancestor anchor. Nested anchors
   are invalid, and browsers rearrange them.
 
-## Some roles cannot contain a link
+## Some Roles Cannot Contain a Link
 
 In Helix, `treeitem` and `tab` are the two roles that cannot contain a link. You
 cannot nest an anchor in either role. A tree keeps the anchor and changes its
@@ -109,7 +109,7 @@ first, and canceling that keeps the browser from following, so a client-side
 router can follow it instead. Web Awesome drops the anchor and navigates in
 JavaScript, which loses every item in the list above.
 
-## Use client-side routing with real anchors
+## Use Client-Side Routing With Real Anchors
 
 A real anchor causes a full page load, because a framework intercepts only the
 anchors it rendered itself. To use the framework's router, add it on top of the
@@ -143,7 +143,7 @@ return <nav onClick={navigate} onPointerOver={warm}>{/* … */}</nav>
 One listener on the container handles every row. You do not need to add
 listeners again as rows are added and removed.
 
-### Prefetch when the pointer or focus reaches a link
+### Prefetch When the Pointer or Focus Reaches a Link
 
 `<Link>` prefetches when a link enters the viewport. In a sidebar of seventy
 links, that is seventy requests for one navigation. Prefetch on `pointerover`
@@ -164,7 +164,7 @@ const warm = (event) => {
 Next prefetches only in production, so this code has no effect in development.
 That is expected.
 
-## Components that take an `href`
+## Components That Take an `href`
 
 | Component | Notes |
 |---|---|
@@ -182,7 +182,7 @@ navigate, slot a link into it. `Tree.Item` follows a slotted anchor when you
 press anywhere in the row or use the keyboard, so a tree item can navigate
 without an `href`.
 
-## `Option` cannot take an `href`
+## `Option` Cannot Take an `href`
 
 A command palette is a common place to want links in a list, because its
 entries are often half commands and half destinations. It is the one place

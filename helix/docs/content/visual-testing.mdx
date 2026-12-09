@@ -1,10 +1,10 @@
 ---
 description: Picture every page and component in a real browser, compare each picture with a baseline kept in git, and fail the run when one changes.
 section: Tooling
-title: Visual testing
+title: Visual Testing
 ---
 
-# Visual testing
+# Visual Testing
 
 `helix visual` takes pictures of your pages and components in a real browser,
 compares each one to a baseline kept in your git repository, and fails the run
@@ -60,7 +60,7 @@ Each run ends with one line that says what it compared and what it skipped.
 `helix --json visual …` prints one JSON document on stdout and moves the
 sentences to stderr.
 
-## Picture a site
+## Picture a Site
 
 Picture a production build, because a dev server draws its own overlays, and they
 differ from run to run. `visual.config.ts`, for a Next.js site:
@@ -92,7 +92,7 @@ picture it wrote. Look at them, commit them, and run `helix visual test` from th
 on. Any page that answers 400 or above fails the entry, unless its route names that
 `status`.
 
-## The config
+## The Config
 
 `visual.config.ts`, in the directory you run `helix visual` from:
 
@@ -159,7 +159,7 @@ export default defineConfig({
 The command's own reference, with every option, is the README of
 `@fusion.dev/helix-cli`.
 
-## How Fusion uses it
+## How Fusion Uses It
 
 Fusion runs `helix visual` on every Helix example and on the site's pages on
 every push, and keeps the baselines in git. A change to how a component draws

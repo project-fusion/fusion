@@ -46,9 +46,9 @@ export const NEXT = [
 
 export const CONTACT: PageCopy = {
   blocks: [
-    { items: INCLUDE, title: 'What to include' },
-    { items: NEXT, title: 'What happens next' },
+    { items: INCLUDE, title: 'What to Include' },
+    { items: NEXT, title: 'What Happens Next' },
   ],
   lede: 'The people who would do the work read every message.',
-  title: 'Tell us what you need built',
+  title: 'Tell Us What You Need Built',
 }

@@ -228,7 +228,7 @@ export const PRODUCTS: Product[] = [
         column: 'Docs',
         href: '/design/docs/theming',
         summary: 'Tokens from your brand color.',
-        title: 'Deriving a theme',
+        title: 'Deriving a Theme',
       },
       {
         column: 'Tools',
@@ -240,7 +240,7 @@ export const PRODUCTS: Product[] = [
         column: 'Tools',
         href: '/design/theme',
         summary: 'A palette from your brand.',
-        title: 'Theme builder',
+        title: 'Theme Builder',
       },
       /* A tool with no page of its own: `helix visual` is a command, and its
          page is the one that documents it. */
@@ -248,7 +248,7 @@ export const PRODUCTS: Product[] = [
         column: 'Tools',
         href: '/design/docs/visual-testing',
         summary: 'Compare pages with baselines.',
-        title: 'Visual testing',
+        title: 'Visual Testing',
       },
     ],
     href: '/design',

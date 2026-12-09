@@ -1,10 +1,10 @@
 ---
 description: How a property you set becomes a starting value, and how to cancel or take over a change.
 section: Essentials
-title: State and control
+title: State and Control
 ---
 
-# State and control
+# State and Control
 
 A property you set is a starting value, and you can assign it again later to
 correct it. Set `value`, `open`, `checked`, or `active` on a Helix element. The
@@ -28,7 +28,7 @@ of them until you set the new value. That mode is removed. If you canceled
 changes by withholding a state update, rewrite that code to call
 `preventDefault()`. Nothing else has to change.*
 
-## Cancel or take over a change
+## Cancel or Take Over a Change
 
 You take control one change at a time. Each change sends a cancelable event
 before it is applied:
@@ -78,7 +78,7 @@ const applied = item.requestOpen(true)
 
 `false` means something canceled the change.
 
-## Follow the state with the change event
+## Follow the State With the Change Event
 
 Most of the time you do not need to cancel anything. Listen for the change
 event and let the element apply the change:
@@ -98,7 +98,7 @@ The native event carries no detail. The element has already applied the change
 when the event fires, so the value is on the target, where handlers expect to
 find it.
 
-## `default-value` sets the value a reset returns to
+## `default-value` Sets the Value a Reset Returns To
 
 ```html
 <helix-input
@@ -120,7 +120,7 @@ framework that sets `value` as a property writes no attribute, so write the
 starting value of a form control as `default-value`, or `default-checked` for a
 checkbox or a switch, when a reset has to return to it.
 
-## State is published as a custom state
+## State Is Published as a Custom State
 
 ```css
 helix-accordion-item:state(open) { … }

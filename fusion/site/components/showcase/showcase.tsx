@@ -224,7 +224,7 @@ export function Showcase(): React.ReactElement {
         <helix-flex direction="column" gap="md">
           <helix-text scale="label">Helix</helix-text>
           <helix-text as="h3" class={styles.anchorTitle}>
-            Use the behavior with your own design
+            Use the Behavior With Your Own Design
           </helix-text>
           <helix-text>
             The headless tier holds structure, state, and form behavior. You write the styling.

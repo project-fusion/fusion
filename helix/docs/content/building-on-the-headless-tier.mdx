@@ -1,10 +1,10 @@
 ---
 description: Build your own design system on the Helix headless tier, with your own tag names and styles.
 section: Essentials
-title: Building on the headless tier
+title: Building on the Headless Tier
 ---
 
-# Building on the headless tier
+# Building on the Headless Tier
 
 The headless tier is a set of components with no stylesheet. Each component
 provides:
@@ -23,7 +23,7 @@ Theming Helix keeps our components and changes their tokens. Building on the
 headless tier keeps our behavior and replaces the whole presentation layer,
 under names of your own.
 
-## Set your own tag prefix
+## Set Your Own Tag Prefix
 
 Every headless component renders its children with an interpolated tag name.
 The prefix of that name comes from a static on the class:
@@ -42,7 +42,7 @@ That one line sets the prefix. The styled tier sets its prefix the same way, wit
 `static override tier = 'helix-'` and nothing else. Every element in the
 headless manifest carries the static, so you can find it there.
 
-## Register every component a component renders
+## Register Every Component a Component Renders
 
 **When a component renders another component, register both.**
 
@@ -110,9 +110,9 @@ We generate the table from the manifest, which publishes the graph as
 hand until September 22, 2026. By then, four families in it were wrong. The
 generated table is always current.
 
-## What you write yourself
+## What You Write Yourself
 
-### A `:not(:defined)` rule
+### A `:not(:defined)` Rule
 
 `@fusion.dev/helix-styles` ships an `elements.css` that hides each of its tags until
 the tag's definition loads. Your page then does not show unstyled text that
@@ -130,7 +130,7 @@ acme-listbox:not(:defined) {
 The rule hides each element until its definition loads, and the layout
 settles when the elements upgrade.
 
-### A rule that hides the `live` parts
+### A Rule That Hides the `live` Parts
 
 A `live` part is a live region. It holds words only a screen reader should
 read, such as how many options a filter left, and the headless tier draws it
@@ -155,7 +155,7 @@ component forwards the `live` part of a component it renders under a name of
 its own, such as `listbox-live` on Combobox. The styled tier hides every one
 of them.
 
-### Typings for your tags
+### Typings for Your Tags
 
 Your typings come from a custom elements manifest of your package, written by
 `@custom-elements-manifest/analyzer`:
@@ -209,7 +209,7 @@ A subclass that adds properties joins its own to them with `&`.
 `@fusion.dev/helix-cem`, the step that writes our own typings from our manifests,
 is not published. It is build tooling for this repository.
 
-### The tag map
+### The Tag Map
 
 Write the tag map yourself, with one line per element, beside the class:
 
@@ -225,7 +225,7 @@ TypeScript declares custom elements this way. The interface merges from your
 source, and a generated file cannot name a class that is not in the same
 program.
 
-## Check your components with `helix component`
+## Check Your Components With `helix component`
 
 `helix component` checks the components you write on Helix's base classes. Name
 the folders that hold them in `helix.json` at your project's root:
@@ -267,9 +267,9 @@ findings as data. The rules check what your components document and write:
 
 `--only parts,states` runs a few of them.
 
-## What the headless tier handles for you
+## What the Headless Tier Handles for You
 
-### Tree-shaking
+### Tree-Shaking
 
 `@fusion.dev/helix-headless` declares `"sideEffects": true`, because its
 modules register elements when you import them. A bundler that treated them as
@@ -278,7 +278,7 @@ Import each family from its own entry, such as
 `@fusion.dev/helix-headless/combobox`, so your bundle carries only the families
 you use.
 
-### Documented parts
+### Documented Parts
 
 Every part has an `@csspart` entry, so every `::part()` you can use is
 published. You write your presentation layer against these named parts, and it
@@ -295,14 +295,14 @@ tag names:
 - form participation
 - validity
 
-## `tier` is not yet a versioned API
+## `tier` Is Not Yet a Versioned API
 
 `tier` is an implementation detail that is visible in the manifest. Using it to
 set your own prefix makes it an API that needs a stability contract, and we
 have not written that contract yet. The pattern is supported but not yet
 versioned, so pin your Helix version.
 
-## Building on the headless tier compared with white-labeling
+## Building on the Headless Tier Compared With White-Labeling
 
 Building on the headless tier fits you if you are building a design system on
 top of ours and our tags can appear beside yours.

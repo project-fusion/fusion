@@ -2,16 +2,16 @@
 description: Install Helix for a coding agent, and the files an agent can read to write Helix code.
 order: 4
 section: Getting started
-title: Coding agents
+title: Coding Agents
 ---
 
-# Coding agents
+# Coding Agents
 
 We publish Helix as text for agents that write Helix code, so an agent does not
 need to read the rendered website. Three sources give it the library as text.
 We generate all three from the same sources as this site.
 
-## Install the plugin
+## Install the Plugin
 
 Helix's plugin gives an agent the [Helix skill](./using-helix-with-an-agent) and
 the Helix MCP server in one install. The server runs
@@ -31,7 +31,7 @@ answers are your version's.
 The plugin follows the latest release of Helix. Its skill points to the copy in
 `node_modules`, which matches the version you installed.
 
-## Link the skill without a plugin
+## Link the Skill Without a Plugin
 
 **Point your tool at the skill, and do not copy it.** A copy starts to go stale
 as soon as you paste it, and the skill changes with the library. The skill in
@@ -65,7 +65,7 @@ have to maintain a file we generated in your repository against our changes. A
 tool that rewrote it on install would be a dependency you did not ask for, in a
 directory you own. You add the link or the line, and you can delete it.
 
-## Install the Helix MCP server
+## Install the Helix MCP Server
 
 ```sh
 helix mcp init --client claude
@@ -91,7 +91,7 @@ your machine, talks to a client you chose, and makes no network requests.
 Codex, Cline, Devin, and Zed read their servers from your own settings, outside
 the project, so add `npx @fusion.dev/helix-cli mcp` there.
 
-## The manifest
+## The Manifest
 
 ```
 https://fusion.dev/design/custom-elements.json
@@ -122,7 +122,7 @@ For the same reason, the analyzer requires literal unions for property types.
 `'ghost' | 'outlined' | 'solid' | 'subtle'` shows you what to write. A named
 type such as `ButtonEmphasis` sends you somewhere else to look.
 
-## Markdown and JSON for each component family
+## Markdown and JSON for Each Component Family
 
 ```
 https://fusion.dev/design/components/<family>.md
@@ -160,7 +160,7 @@ agent uses most:
 - `specifier` and `words` on each element: the line that registers it, and the
   properties `registerWords` translates
 
-## Check the code you wrote
+## Check the Code You Wrote
 
 `helix scan`, `helix diagnostics --once`, and `helix theme audit` check what an
 agent wrote, and the MCP server runs the same checks.
@@ -168,7 +168,7 @@ agent wrote, and the MCP server runs the same checks.
 lists what each finds, and [Diagnostics](./diagnostics) sets the checks up in
 your app and in CI.
 
-## The index
+## The Index
 
 ```
 /llms.txt
@@ -183,7 +183,7 @@ Start with `llms.txt`. In one request, it names every page on the site and the
 two machine-readable sources above. This guide gives no page count, because a
 number typed into prose goes stale.
 
-## Links on each component page
+## Links on Each Component Page
 
 Each family page has a menu beside its title with:
 
@@ -194,7 +194,7 @@ Each family page has a menu beside its title with:
 The links send the URL, because the URL stays current. A pasted copy starts to
 go stale as soon as you paste it.
 
-## The Helix MCP server
+## The Helix MCP Server
 
 ```sh
 helix mcp init --client claude
@@ -252,7 +252,7 @@ be one more service between you and your own tokens. `helix mcp` is a
 subcommand of a binary you installed. It talks to a client you chose and makes
 no network requests.
 
-## What we do not publish for agents
+## What We Do Not Publish for Agents
 
 **`llms-full.txt`, or any other whole-library download of the pages.** A single
 file with every page goes out of date as soon as anything changes. Each link in

@@ -19,7 +19,7 @@ Add this types-only import once, anywhere TypeScript sees it. `<helix-button>`
 then has typed props, and a value the component does not accept is a compile
 error.
 
-## Bind events with `onhelix-*`
+## Bind Events With `onhelix-*`
 
 ```tsx
 <helix-accordion-item onhelix-before-open={(event) => track(event.detail.open)} />
@@ -41,19 +41,19 @@ TypeScript does not check a JSX prop whose name has a hyphen, so the console is
 the only place these show. Vite and webpack use the `development` export
 condition while you develop. A production build carries none of the check.
 
-## The hydration bridge
+## The Hydration Bridge
 
 While React hydrates, it skips everything it would have to apply imperatively.
 That affects two things, and `HelixElement` repairs both.
 
-### Event handlers
+### Event Handlers
 
 React stores the event handlers it sees during hydration on the DOM node, but it
 does not bind them. An event fired before the next render reaches no listener.
 The element reads the handlers React stored on the node and binds them, so a
 handler works from the first paint.
 
-### Object and function properties
+### Object and Function Properties
 
 React drops object and function properties on both sides. The server renderer
 writes nothing for a prop whose value is an object, and hydration never applies
@@ -112,7 +112,7 @@ attribute and not a column's `width`, so the served rows are laid out at the
 widths the table draws, and nothing moves when it upgrades. The checkbox column of a
 `selectable` table and the pagination's row are held from the first paint too.
 
-### The React version
+### The React Version
 
 The bridge is runtime code in `@fusion.dev/helix-core`, which you already have,
 and it needs no configuration. It reads a React internal: the per-page key that
@@ -121,7 +121,7 @@ repairing, and your handlers again need a commit before they fire. We pin the
 React version we measured the bridge against, and our build fails when React
 moves past it, so a rename cannot go unnoticed.
 
-## Seed, mirror, or refuse a value
+## Seed, Mirror, or Refuse a Value
 
 Helix differs from React in one way that surprises people. This markup
 compiles, and the field stays editable:
@@ -181,7 +181,7 @@ constraint.*
 
 See [State and control](./state-and-control) for the full model.
 
-## Register in a client component
+## Register in a Client Component
 
 ```tsx
 'use client'
@@ -196,7 +196,7 @@ Render it once in your layout. **Your pages stay server components.** An
 unregistered tag is an unknown element in the HTML, and it upgrades when the
 definition loads. Your server components need no changes.
 
-## Server components get no declarative shadow DOM
+## Server Components Get No Declarative Shadow DOM
 
 React inserts a server component's output by replaying the flight payload
 through DOM APIs. The browser does not parse that output as HTML, and

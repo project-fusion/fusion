@@ -17,7 +17,7 @@ To build a playground of your own, use the same elements: the sandbox from
 The isolation described below makes it safe to run markup that someone else
 wrote.
 
-## How the preview is isolated
+## How the Preview Is Isolated
 
 The preview runs in a sandboxed iframe with an opaque origin. The script that
 drives it is a static classic script, served as a file. No route renders it.
@@ -32,7 +32,7 @@ fails without CORS headers. A classic `<script src>` is not CORS-checked. It is
 the only way to load the component library into a document that the page cannot
 reach into and that cannot reach back out.
 
-## How the source panes and the preview communicate
+## How the Source Panes and the Preview Communicate
 
 A source pane dispatches `helix-before-edit`, which bubbles. The sandbox passes
 the value to the preview slotted into it. The source pane and the preview do not
@@ -87,7 +87,7 @@ holds the `name` of the pane shown. The arrow keys move between the tabs, and
 `helix-before-change` with the pane's `name`, which you can cancel, and
 `change` once `file` holds it. The panes not shown carry `hidden`.
 
-## Packages and module files
+## Packages and Module Files
 
 In the built-in document, an example imports npm packages by name and its own
 files by path, as it would in a project. A `package.json` pane lists the
@@ -150,7 +150,7 @@ from another release and names the address to copy it to again.
 In both cases the policy's `script-src` names the `cdn`'s host, which the
 compiler and the packages load from.
 
-## Editing keys
+## Editing Keys
 
 In a source pane, Tab inserts two spaces. Shift+Tab moves focus back, and
 Escape then Tab moves it forward. The field's description says this to a
@@ -183,7 +183,7 @@ around it. The file tab of an edited pane has a dot after its name, and a
 screen reader reads it as modified. `reset()` on a pane, or on the sandbox for
 every pane, puts back the source it was given.
 
-## Your own editor
+## Your Own Editor
 
 Any element can be the source pane. Put it in the `source` slot, give it a
 `name`, and dispatch `helix-before-edit` with its text on each change, bubbling,
@@ -247,7 +247,7 @@ An error the example throws and does not catch shows over the preview, in its
 `error` part, until the next source is sent. Hide the part where you draw your
 own message from `:state(failed)`.
 
-## The frame document
+## The Frame Document
 
 `helix-sandbox-preview` runs each example in a sandboxed frame. The frame
 document either comes with the preview or is one you host.
@@ -326,7 +326,7 @@ preview's `floating-material` reaches them. The styled manifest marks each one
 `layer: "floating"`. A frame gives each of those tags that names no material of
 its own the material asked for. The source a reader copies is left as written.
 
-## Console output from the example
+## Console Output From the Example
 
 Logs from the example appear in the console panel. Logs from the page around it
 do not. We patch the console inside the frame on purpose, so the panel shows
@@ -336,7 +336,7 @@ The panel is a Log. It keeps the last 200 lines, and a line logged again
 straight after itself is one line with a count. A screen reader hears each new
 line with its level, and a repeat once.
 
-## The editor and the highlighter
+## The Editor and the Highlighter
 
 `@fusion.dev/helix-sandbox` is the editor the component pages use, and the
 highlighter that colors their code. Install it beside the library:

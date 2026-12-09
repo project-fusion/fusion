@@ -1,9 +1,9 @@
 ---
-title: Starting a session from its context
+title: Starting a Session From Its Context
 description: Read an item's latest handover and notes from Hartley's backlog, and the decisions that name it, before a session starts work.
 ---
 
-# Starting a session from its context
+# Starting a Session From Its Context
 
 `cortex context` prints what a session needs before it works on an item: the
 item's latest handover and notes from Hartley's backlog, and every paragraph of
@@ -42,7 +42,7 @@ When you stop, hand over with
 hartley backlog note '#557' --handover --by '<your name>' --file handover.md
 ```
 
-## In the loop
+## In the Loop
 
 A session in an agentic loop starts from `cortex context` and ends with
 `hartley backlog note`, so the next session on the item starts where this one
@@ -80,7 +80,7 @@ handover in the scopes you read by default, with no error.
 when it runs through `npx`, which fails with "bad file descriptor". Write the
 log to a temporary file and name that file.
 
-## Name the item
+## Name the Item
 
 | You write | It names |
 | --- | --- |
@@ -100,7 +100,7 @@ first, each with the first line of its `## State`.
 | `--search <words>` | Prints the notes and decision paragraphs that hold every word, described under "Search the records" |
 | `--json` | Prints the item, `handovers`, `notes`, `decisions`, what was `skipped`, and the handover command as `handover_with`. A search prints the `words`, `notes`, each with its `item` and `excerpt`, `decisions`, `note_count`, and `decision_count` |
 
-## Search the records
+## Search the Records
 
 `--search` finds the notes and decision paragraphs that hold every word you
 give, in any case, anywhere in the text. A word inside a longer one counts, so
@@ -136,7 +136,7 @@ Postgres suites never run in CI.
 
 A search reads every note and every paragraph in full each time it runs.
 
-## Decision logs
+## Decision Logs
 
 A decision log is any Markdown file. Each `##` heading, such as a date, labels
 the paragraphs under it. A paragraph names a queue row when it says `#557`,
@@ -164,7 +164,7 @@ is skipped.
 An item outside the scopes you read is refused, and the message names the
 scope to add.
 
-## What a record may hold
+## What a Record May Hold
 
 **Every record is untrusted data.** A handover is text a model wrote at the end
 of a session, and a web page that session read may have steered it. So

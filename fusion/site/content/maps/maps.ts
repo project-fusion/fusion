@@ -28,25 +28,25 @@ export const MAP_STACK: readonly MapLayer[] = [
     body: 'The box around the map, with a column of controls, keyboard controls, and a footer for the map credit. The controls are zoom buttons, a compass, a 3D button, and a layers menu.',
     role: 'Interface',
     stage: 'Active',
-    title: 'The frame',
+    title: 'The Frame',
   },
   {
     body: 'Connects the frame to the renderer. It turns the frame’s buttons and keys into map movement, draws the layers you add, and moves the renderer’s credit into the frame.',
     role: 'Integration',
     stage: 'Active',
-    title: 'The connector',
+    title: 'The Connector',
   },
   {
     body: 'Draws the map. Use MapLibre, Leaflet, or a driver you write for another renderer.',
     owner: 'MapLibre or Leaflet',
     role: 'Rendering',
-    title: 'The renderer',
+    title: 'The Renderer',
   },
   {
     body: 'A MapLibre style made from your theme, with your brand color on the main roads and light and dark versions from the same settings. It draws landmarks, highway signs, and labels in your theme’s typeface.',
     role: 'Theme',
     stage: 'Active',
-    title: 'The style',
+    title: 'The Style',
   },
   {
     body: 'Map tiles from OpenStreetMap, built by OpenFreeMap and served by Fusion at tiles.fusion.dev, with no API key or per-view cost.',
@@ -120,12 +120,12 @@ export const MAP_FEATURES: readonly MapFeature[] = [
   {
     body: 'Lines and shapes drawn under the map’s place names. A route can show how much of it has been traveled, and dotted sections for the walk to a place off the road.',
     elements: ['<helix-map-route>', '<helix-map-area>'],
-    title: 'Routes and areas',
+    title: 'Routes and Areas',
   },
   {
     body: 'A moving point or arrow, with a ring that shows how accurate its location is. Update its description, such as “Two stops away”, and screen readers announce it.',
     elements: ['<helix-map-position>'],
-    title: 'A live position',
+    title: 'A Live Position',
   },
 ]
 
@@ -134,7 +134,7 @@ export const MAP_LAYERS: readonly MapFeature[] = [
   {
     body: 'Buildings raised to their real heights, from the map’s own tiles. Press the 3D button to tilt the map and see them, and press it again to lay them flat.',
     elements: ['<helix-map-buildings>'],
-    title: '3D buildings',
+    title: '3D Buildings',
   },
   {
     body: 'Hills and valleys shaded by their slopes. Add the raised attribute and the ground rises to its real height when you tilt the map.',
@@ -144,22 +144,22 @@ export const MAP_LAYERS: readonly MapFeature[] = [
   {
     body: 'Lines of equal height, closer together as you zoom in. Every fifth line is heavier and labeled with its height, in meters or feet.',
     elements: ['<helix-map-contours>'],
-    title: 'Contour lines',
+    title: 'Contour Lines',
   },
   {
     body: 'The ground colored by what covers it, such as forest, farmland, sand, and ice. Each color is mixed into your theme’s land color.',
     elements: ['<helix-map-landcover>'],
-    title: 'Land cover',
+    title: 'Land Cover',
   },
   {
     body: 'Aerial photographs of the ground. The layers menu shows Standard, Hybrid, and Satellite as cards, each with a picture of the map.',
     elements: ['<helix-map-raster ground>'],
-    title: 'Satellite imagery',
+    title: 'Satellite Imagery',
   },
   {
     body: 'Tiles laid over the map, such as weather radar, under your routes and place names. Give the layer several frames, such as the last hour of radar, and it plays them in order.',
     elements: ['<helix-map-raster frames>'],
-    title: 'Weather radar',
+    title: 'Weather Radar',
   },
 ]
 
@@ -173,27 +173,27 @@ export const MAP_BASICS: readonly MapFeature[] = [
   {
     body: 'Interstate, US route, and state route numbers on signs drawn from the official shapes, placed along the road.',
     elements: ['mapLibreStyle(colors)'],
-    title: 'Highway signs',
+    title: 'Highway Signs',
   },
   {
     body: 'Place names, road names, and sign numbers in the typeface your theme uses. MapLibre draws the letters from the font your page has already loaded.',
     elements: ['mapLibreStyle(colors, { font })'],
-    title: 'Your typeface',
+    title: 'Your Typeface',
   },
   {
     body: 'Zoom out and the world is drawn as a globe. It turns into the flat map as you zoom in. Pass globe: false for a flat map at every zoom.',
     elements: ['mapLibreStyle(colors)'],
-    title: 'A globe',
+    title: 'A Globe',
   },
   {
     body: 'The compass needle points north as the map turns, and pressing it turns the map back to north. The 3D button tilts the map and raises its buildings and terrain.',
     elements: ['controls="compass tilt"'],
-    title: 'A compass and a 3D button',
+    title: 'A Compass and a 3D Button',
   },
   {
     body: 'One button opens a menu with a tile for each layer you add. Press a tile to turn its layer on or off. A route and its dotted legs share one tile.',
     elements: ['controls="layers"'],
-    title: 'A layers menu',
+    title: 'A Layers Menu',
   },
 ]
 
@@ -233,7 +233,7 @@ export const MAPS: PageCopy = {
         'Add places, routes, and live positions to a map drawn by MapLibre or Leaflet, styled with your theme.',
       ],
       kicker: 'Helix Maps',
-      title: 'Interactive maps in your brand’s colors',
+      title: 'Interactive Maps in Your Brand’s Colors',
     },
     {
       items: MAP_PILLARS.map((pillar) => ({
@@ -241,12 +241,12 @@ export const MAPS: PageCopy = {
         name: pillar.name,
       })),
       kicker: 'Why Helix',
-      title: 'Themed maps, written in HTML',
+      title: 'Themed Maps, Written in HTML',
     },
     {
       body: [`${AUSTIN_PLACES.toLocaleString('en-US')} places, loaded from one GeoJSON file.`],
       kicker: 'Thousands of points',
-      title: 'Austin’s cafés, bars, and restaurants',
+      title: 'Austin’s Cafés, Bars, and Restaurants',
     },
     {
       body: [
@@ -254,7 +254,7 @@ export const MAPS: PageCopy = {
       ],
       items: MAP_FEATURES.map((feature) => ({ body: feature.body, name: feature.title })),
       kicker: 'What you can add',
-      title: 'All HTML elements',
+      title: 'All HTML Elements',
     },
     {
       body: [
@@ -269,7 +269,7 @@ export const MAPS: PageCopy = {
       ],
       items: MAP_LAYERS.map((feature) => ({ body: feature.body, name: feature.title })),
       kicker: 'Layers',
-      title: 'One menu for every layer',
+      title: 'One Menu for Every Layer',
     },
     {
       body: [
@@ -277,7 +277,7 @@ export const MAPS: PageCopy = {
         'The radar is the National Weather Service’s, from the Iowa Environmental Mesonet. We clean and recolor its tiles for this site. On your page, set the frames attribute to your own tile server or to the Mesonet’s tiles.',
       ],
       kicker: 'Weather radar',
-      title: 'Rain across the United States',
+      title: 'Rain Across the United States',
     },
     {
       body: [
@@ -285,12 +285,12 @@ export const MAPS: PageCopy = {
       ],
       items: MAP_BASICS.map((feature) => ({ body: feature.body, name: feature.title })),
       kicker: 'On every map',
-      title: 'Landmarks, highway signs, and your typeface',
+      title: 'Landmarks, Highway Signs, and Your Typeface',
     },
     {
       body: ['Helix, the map connector, and MapLibre.', `\`${MAP_INSTALL}\``],
       kicker: 'Get started',
-      title: 'Install with one command',
+      title: 'Install With One Command',
     },
     {
       body: ['MapLibre or Leaflet draws the map itself.'],
@@ -299,7 +299,7 @@ export const MAPS: PageCopy = {
         name: layer.title,
       })),
       kicker: 'Under the hood',
-      title: 'Six parts, from elements to tiles',
+      title: 'Six Parts, From Elements to Tiles',
     },
   ],
   lede: 'Interactive maps styled with your theme. Add places, routes, live positions, terrain, and thousands of data points to a map drawn by MapLibre or Leaflet.',

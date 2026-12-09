@@ -25,7 +25,7 @@ Both judge your code against the lint data of the Helix version you installed.
 A fault that both find has the same kind and the same fingerprint in each, so a
 report can join a page's findings to the scan's.
 
-## Start diagnostics in your app
+## Start Diagnostics in Your App
 
 ```sh
 npm install --save-dev @fusion.dev/helix-diagnostics
@@ -91,7 +91,7 @@ after the page changes. It prints each finding once per page, and the badge
 shows only while the page has findings. Hover over a finding in the badge's
 list to outline the element it is about.
 
-## Print the findings in your terminal
+## Print the Findings in Your Terminal
 
 A page cannot write to your terminal, so the Helix command line receives each
 run beside your dev server. Install it, and turn the relay on where you call
@@ -120,7 +120,7 @@ there. The command prints each finding the first time a page has it. It listens
 on `127.0.0.1:7417`, takes runs only from pages on a local host, and serves the
 `helix-diagnostics.json` in the directory it runs in to the page.
 
-## Scan your code
+## Scan Your Code
 
 ```sh
 npx helix scan
@@ -160,7 +160,7 @@ helix scan: 1 error, 0 warnings, 0 info, and 0 unsettled, in 42 files
 It exits 1 on a finding at `error`, and 3 where it cannot run, such as where no
 installed Helix package has lint data.
 
-## Run the checks in CI
+## Run the Checks in CI
 
 `--out` writes a run to a CI file, and each command keeps the runs the others
 wrote there, so one file holds your code's run and your pages' runs:
@@ -192,7 +192,7 @@ A fault found on many pages is one line, with the pages it was on. A finding at
 `failOn: 'never'` reports without failing. `ciSink` writes the whole file, so
 run `helix scan --out` after it to add your code's run.
 
-## What it finds
+## What It Finds
 
 | Kind | Severity | Found by | Means |
 | --- | --- | --- | --- |
@@ -225,7 +225,7 @@ pressable. A framework's component, such as a router's `<Link>`, places its
 children itself, so `helix scan` stops at it, and the page sees the `<a>` it
 renders.
 
-## Configure the checks
+## Configure the Checks
 
 Both tools read `helix-diagnostics.json` from your project. The page cannot read
 files, so import it and pass it as `file`, or let the relay serve it:
