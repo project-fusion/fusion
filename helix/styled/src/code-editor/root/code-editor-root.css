@@ -258,9 +258,25 @@
   opacity: var(--helix-opacity-disabled);
 }
 
-/* Wrong, and the frame says so, as a field's edge does. */
-:host(:state(invalid)) [part="field"] {
+/* **Typing in the code rings the frame**, as Editor's frame and a field's
+   edge are ringed while they have focus: the edge thickens rather than a
+   second one drawing. Tab landed on the code and nothing changed on any part
+   (round 20, three scorers). Focus on a tool in the header draws that tool's
+   own ring and not this one. */
+:host(:not([separation="plain"]))
+  [part="field"]:has([part="control"]:focus-visible, [part="view"]:focus-within) {
+  border-color: var(--helix-color-focus-ring);
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: 0;
+}
+
+/* Wrong, and the frame says so, as a field's edge does, and its ring while
+   the reader types in it. */
+:host(:state(invalid)) [part="field"],
+:host(:state(invalid))
+  [part="field"]:has([part="control"]:focus-visible, [part="view"]:focus-within) {
   border-color: var(--helix-color-danger);
+  outline-color: var(--helix-color-danger);
 }
 
 /* Print: the code prints as it is drawn, and the controls, the find bar and
