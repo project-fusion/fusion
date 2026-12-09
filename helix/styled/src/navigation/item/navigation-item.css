@@ -1,0 +1,76 @@
+/* The destination's box, which the navigation's marker measures, drawn as the
+   `data-navigation-item` recipe draws a link of your own, hook for hook. The
+   bar's height, with a floor as well, because the percentage resolves only
+   for a destination that is the bar's child. Above the marker, which sits
+   behind every destination. What the navigation around it says arrives in
+   private values: a column's display and start-aligned words, and the floor a
+   segmented track takes away. */
+:host {
+  block-size: var(--_navigation-item-block-size, 100%);
+  display: var(--_navigation-item-display, inline-flex);
+  min-block-size: var(--_navigation-item-floor, var(--helix-size-control-sm));
+  position: relative;
+  z-index: var(--helix-layer-raised);
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+[part="link"] {
+  align-items: center;
+  background-color: transparent;
+  border-radius: var(--navigation-item-radius, var(--helix-radii-sm));
+  color: var(--navigation-item-color, var(--helix-color-foreground-muted));
+  cursor: pointer;
+  display: flex;
+  flex-grow: 1;
+  font-family: var(--helix-font-sans);
+  font-size: var(--navigation-item-font-size, var(--helix-text-sm));
+  font-weight: var(--navigation-item-font-weight, var(--helix-weight-medium));
+  justify-content: var(--_navigation-item-justify, center);
+  min-inline-size: 0;
+  padding-inline: var(--navigation-item-padding-inline, var(--helix-space-sm));
+  text-decoration: none;
+  transition:
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
+  white-space: nowrap;
+}
+
+/* A row of destinations reaches the target in a transparent box, above and
+   below only, since the destinations sit side by side. A column turns it off,
+   since rows touch and a box past one would take the press from its neighbor. */
+[part="link"]::after {
+  content: "";
+  display: var(--_navigation-item-target, block);
+  inset-block: calc((var(--helix-size-target) - 100%) / -2);
+  inset-inline: 0;
+  position: absolute;
+}
+
+/* While the navigation's highlight glides under the pointer, it draws the
+   wash, so the navigation sets the private value to take this one away. */
+[part="link"]:hover {
+  background-color: var(
+    --_navigation-item-hover-surface,
+    var(--navigation-item-hover-background-color, var(--helix-color-hover-subtle))
+  );
+  color: var(--navigation-item-hover-color, var(--helix-color-foreground));
+}
+
+a[part="link"]:active {
+  background-color: var(--helix-color-press);
+}
+
+/* No surface of its own: the marker is the navigation's. */
+:host([current="page"]) [part="link"] {
+  color: var(--navigation-item-current-color, var(--helix-color-foreground));
+  font-weight: var(--navigation-item-current-font-weight, var(--helix-weight-semibold));
+}
+
+/* The ring turns inward, because the bar has no room to draw it outside. */
+[part="link"]:focus-visible {
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: calc(var(--helix-size-focus-offset) * -1);
+}

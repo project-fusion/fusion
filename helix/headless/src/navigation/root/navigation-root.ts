@@ -31,16 +31,35 @@ const isList = (element: Element): boolean =>
   element.localName === 'ol' ||
   element.getAttribute('role') === 'list'
 
+/** A Navigation Item, which draws its link in its own shadow root. */
+const ITEM = 'helix-navigation-item, helix-headless-navigation-item'
+
 /**
- * The element on a destination that says it is current: the destination
- * itself, or the link inside a list item.
+ * What says a destination is current: a link's `aria-current`, or the
+ * `current` of a Navigation Item, or of a Megamenu Item in a megamenu's panel.
  */
-const markOf = (item: HTMLElement): Element | null =>
-  item.hasAttribute('aria-current') ? item : item.querySelector('[aria-current]')
+const MARKED = `[aria-current], :is(${ITEM}, helix-megamenu-item, helix-headless-megamenu-item)[current]`
+
+/**
+ * The value that says a destination is current, or `null` where nothing
+ * does: on the destination itself, or on the link or item inside it. An
+ * item's bare `current` is `true`.
+ */
+const currentOf = (item: HTMLElement): string | null => {
+  const mark = item.matches(MARKED) ? item : item.querySelector(MARKED)
+  if (mark === null) {
+    return null
+  }
+  const current = mark.getAttribute('aria-current') ?? mark.getAttribute('current')
+  return current === '' ? 'true' : current
+}
+
+/** What carries its own control, as a Navigation Item and a Megamenu do. */
+type Controlled = HTMLElement & { navigationControl?: HTMLElement | undefined }
 
 /**
  * A destination as the keyboard controller moves through it: the link itself,
- * a `Megamenu`'s trigger, or the first thing inside it that takes focus.
+ * a Navigation Item's link, a `Megamenu`'s trigger, or the first thing inside it that takes focus.
  *
  * `contains` is that control and what is inside it, and not the whole
  * destination, so an arrow pressed among the links of an open megamenu panel
@@ -48,7 +67,8 @@ const markOf = (item: HTMLElement): Element | null =>
  */
 const navigable = (item: HTMLElement): NavigableItem => {
   const control = (): HTMLElement | undefined =>
-    (item as HTMLElement & { navigationControl?: HTMLElement }).navigationControl ??
+    (item as Controlled).navigationControl ??
+    item.querySelector<Controlled>(ITEM)?.navigationControl ??
     (item.matches(FOCUSABLE) ? item : focusableElements(item)[0])
   return focusItemOf(item, {
     focus: () => control()?.focus(),
@@ -59,14 +79,18 @@ const navigable = (item: HTMLElement): NavigableItem => {
   })
 }
 
-/** The link a destination leads to: the destination itself, or the link inside a list item. */
-const linkOf = (item: HTMLElement): HTMLAnchorElement | null =>
-  item.matches('a[href]')
-    ? (item as HTMLAnchorElement)
-    : item.querySelector<HTMLAnchorElement>(':scope > a[href]')
+/**
+ * The link a destination leads to: the destination itself, the link inside a
+ * list item, or a Navigation Item with an `href`, which carries the same
+ * attributes on its host.
+ */
+const linkOf = (item: HTMLElement): Element | null =>
+  item.matches(`a[href], :is(${ITEM})[href]:not([href=""])`)
+    ? item
+    : item.querySelector(`:scope > :is(a[href], :is(${ITEM})[href]:not([href=""]))`)
 
 /** A destination's name, as its link gives it. */
-const nameOf = (link: HTMLAnchorElement): string =>
+const nameOf = (link: Element): string =>
   (link.getAttribute('aria-label') ?? link.textContent ?? '').replace(/\s+/g, ' ').trim()
 
 /** The navigations on the page, to tell two with one name apart. */
@@ -83,15 +107,17 @@ const warned = new WeakSet<HelixHeadlessNavigation>()
  * Navigation is its own component, separate from `AppHeader`, so you can use it
  * in a header, a footer, or a sidebar.
  *
- * **It renders no links.** Bring your own, mark the current one with
- * `aria-current="page"`, and style them with the `data-navigation-item` recipe.
- * A router renders its own anchors and cannot render them inside the
- * component's shadow root.
+ * **The destinations are Navigation Items or links of your own.** An item
+ * draws its link and says it is current with `current`. A link of your own
+ * says it with `aria-current="page"`, and the `data-navigation-item` recipe
+ * styles it as an item is styled. Use links of your own where a router
+ * renders the anchors, since it cannot render them inside the component's
+ * shadow root.
  *
- * The component moves a marker to the current item. Any `aria-current` value
- * but `false` counts, so a sidebar of sections on
- * one page can mark the section in view with `aria-current="location"`. Where
- * several are marked, `page` wins.
+ * The component moves a marker to the current item. Any `current` or
+ * `aria-current` value but `false` counts, so a sidebar of sections on one
+ * page can mark the section in view as `location`. Where several are marked,
+ * `page` wins.
  *
  * **The destinations can be a list.** Slot a `<ul>` or an `<ol>` of `<li>`
  * elements, each holding a link, and a screen reader says how many there are
@@ -148,7 +174,7 @@ const warned = new WeakSet<HelixHeadlessNavigation>()
  * @practice Mark the current link with `aria-current`. - The marker reads it, so the attribute a screen reader announces also places the marker.
  * @documentation https://fusion.dev/design/components/navigation
  *
- * @slot - The destinations, as your own links.
+ * @slot - The destinations: Navigation Items, or links of your own.
  * @slot indicator - A marker of your own, drawn inside the `indicator` part, where the current destination's place and size reach it.
  * @slot menu-icon - Replaces the glyph on the overflow button where it is too narrow for words.
  * @slot more-icon - Replaces the caret on the button that opens the overflow menu.
@@ -204,12 +230,10 @@ export class HelixHeadlessNavigation extends HelixElement {
     active: () => {
       const items = this.items
       const marked = (item: HTMLElement): boolean => {
-        const current = markOf(item)?.getAttribute('aria-current')
-        return current !== null && current !== undefined && current !== 'false'
+        const current = currentOf(item)
+        return current !== null && current !== 'false'
       }
-      const current =
-        items.find((item) => markOf(item)?.getAttribute('aria-current') === 'page') ??
-        items.find(marked)
+      const current = items.find((item) => currentOf(item) === 'page') ?? items.find(marked)
       /* A current destination that folded is named by the button. */
       if (current?.hidden) {
         const button = this.buttonAt(this.fold.step)
@@ -407,13 +431,12 @@ export class HelixHeadlessNavigation extends HelixElement {
   /** The current destination among those that can fold, where it is one. */
   private get currentFoldable(): HTMLElement | undefined {
     const foldable = this.foldable
-    const current = (item: HTMLElement): string | null | undefined =>
-      markOf(item)?.getAttribute('aria-current')
+    const current = (item: HTMLElement): string | null => currentOf(item)
     return (
       foldable.find((item) => current(item) === 'page') ??
       foldable.find((item) => {
         const value = current(item)
-        return value !== null && value !== undefined && value !== 'false'
+        return value !== null && value !== 'false'
       })
     )
   }
@@ -588,7 +611,7 @@ export class HelixHeadlessNavigation extends HelixElement {
     })
     for (const item of this.items) {
       /* The subtree too, for the link inside a list item. */
-      this.current.observe(item, { attributeFilter: ['aria-current'], subtree: true })
+      this.current.observe(item, { attributeFilter: ['aria-current', 'current'], subtree: true })
     }
   }
 
@@ -693,7 +716,7 @@ export class HelixHeadlessNavigation extends HelixElement {
         >
       </button>
       ${rows.map((one) => {
-        const link = linkOf(one) as HTMLAnchorElement
+        const link = linkOf(one) as Element
         return html`<${item}
           part="overflow-option"
           exportparts="end: overflow-option-end, item: overflow-option-item, mark: overflow-option-mark,

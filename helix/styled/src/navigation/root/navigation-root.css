@@ -6,6 +6,39 @@
   min-inline-size: 0;
 }
 
+/* **What a Navigation Item takes from the navigation around it**, as private
+   values it reads, which match what `base.css` gives a link of your own. Down
+   a column an item fills it and reads from its start, and has no press box
+   past its row. */
+:host([orientation="vertical"]) {
+  --_navigation-item-display: flex;
+  --_navigation-item-justify: start;
+  --_navigation-item-target: none;
+}
+
+/* Inside a segmented track the items take the track's height, which is under
+   the floor an item keeps in a bar. */
+:host([marker="segmented"]) {
+  --_navigation-item-floor: 0px;
+}
+
+/* The gliding highlight draws the hover wash, so an item draws none. */
+:host(:state(gliding)) {
+  --_navigation-item-hover-surface: transparent;
+}
+
+/* On a touch screen a column's rows grow to the target, and a row of items
+   keeps its drawn height in the bar that grows to the target. */
+@media (pointer: coarse) {
+  :host([orientation="vertical"]) {
+    --_navigation-item-floor: var(--helix-size-target);
+  }
+
+  :host(:not([orientation="vertical"], [marker="segmented"])) {
+    --_navigation-item-block-size: var(--helix-size-control-sm);
+  }
+}
+
 [part="nav"] {
   align-items: center;
   /* The fixed step, because it is the floor the items take in `base.css`, and
