@@ -862,6 +862,98 @@ export function ThemeBuilder({
   const failures = theme.pairings.filter((pair) => pair.status === 'fail')
   const unmeasured = theme.pairings.filter((pair) => pair.status === 'unverifiable')
 
+  /* **The audit, written once**: in the sandbox's panel, and on a phone's Audit pane under its toolbar. */
+  const auditPanel = (slot?: string) => (
+    <helix-tabs
+      active={audit}
+      data-density="sm"
+      label="The audit"
+      onClick={() => {
+        if (!narrow) {
+          setAuditSize((size) => Math.max(size, AUDIT_OPEN))
+        }
+      }}
+      onhelix-before-activate={(event) => setAudit(event.detail.value)}
+      slot={slot}
+    >
+      <helix-tab value="contrast">
+        Contrast
+        {failures.length > 0 ? ` (${failures.length})` : ''}
+      </helix-tab>
+      <helix-tab value="collisions">
+        Collisions
+        {theme.collisions.length > 0 ? ` (${theme.collisions.length})` : ''}
+      </helix-tab>
+      <helix-tab value="unmeasured">
+        Unverifiable
+        {unmeasured.length > 0 ? ` (${unmeasured.length})` : ''}
+      </helix-tab>
+
+      <helix-tab-panel slot="panels" value="contrast">
+        <div className="themeFindings">
+          {failures.length === 0 ? (
+            <helix-text scale="caption">
+              All {counts.pass ?? 0} measured pairs clear their target.
+            </helix-text>
+          ) : (
+            <helix-table label="Contrast failures">
+              <helix-table-column slot="columns">Foreground</helix-table-column>
+              <helix-table-column slot="columns">Ground</helix-table-column>
+              <helix-table-column slot="columns">Measured</helix-table-column>
+              <helix-table-column slot="columns">Target</helix-table-column>
+              {failures.map((pair) => (
+                <helix-table-row key={`${pair.foreground}-${pair.background}`}>
+                  <helix-table-cell>{pair.foreground}</helix-table-cell>
+                  <helix-table-cell>{pair.background}</helix-table-cell>
+                  <helix-table-cell>{pair.ratio?.toFixed(2)}:1</helix-table-cell>
+                  <helix-table-cell>{pair.target}:1</helix-table-cell>
+                </helix-table-row>
+              ))}
+            </helix-table>
+          )}
+        </div>
+      </helix-tab-panel>
+
+      <helix-tab-panel slot="panels" value="collisions">
+        <div className="themeFindings">
+          {theme.collisions.length === 0 ? (
+            <helix-text scale="caption">Every role is distinguishable from every other.</helix-text>
+          ) : (
+            <helix-flex direction="column" gap="sm">
+              {theme.collisions.map((collision) => (
+                <helix-callout key={collision} tone="warning">
+                  <helix-text>{collision}</helix-text>
+                </helix-callout>
+              ))}
+              <helix-text scale="caption">
+                The accent yields on its own, and a status may rotate within its meaning up to the
+                allowance. What is left here could not be repaired by either.
+              </helix-text>
+            </helix-flex>
+          )}
+        </div>
+      </helix-tab-panel>
+
+      <helix-tab-panel slot="panels" value="unmeasured">
+        <div className="themeFindings">
+          <helix-flex direction="column" gap="sm">
+            <helix-text scale="caption">
+              Not a softer failure: these pairs were never measured, because the ground is not
+              knowable: what sits behind a caption over a photograph is the photograph. Folding them
+              into the passes is how a guarantee becomes a claim about the pairs that happened to be
+              easy.
+            </helix-text>
+            {unmeasured.map((pair) => (
+              <helix-text key={`${pair.foreground}-${pair.background}`}>
+                {pair.foreground} on {pair.background}
+              </helix-text>
+            ))}
+          </helix-flex>
+        </div>
+      </helix-tab-panel>
+    </helix-tabs>
+  )
+
   return (
     <>
       {/* The sandbox's header, not one shaped like it. Same component, same
@@ -1582,194 +1674,9 @@ export function ThemeBuilder({
                 is a ground nobody can know. Stacked in one column they read as
                 one list of complaints, and a reader looking for the second kind
                 has to know it exists. */}
-            {auditInStage ? null : (
-              <helix-tabs
-                active={audit}
-                data-density="sm"
-                label="The audit"
-                onClick={() => {
-                  if (!narrow) {
-                    setAuditSize((size) => Math.max(size, AUDIT_OPEN))
-                  }
-                }}
-                onhelix-before-activate={(event) => setAudit(event.detail.value)}
-                slot="panel"
-              >
-                <helix-tab value="contrast">
-                  Contrast
-                  {failures.length > 0 ? ` (${failures.length})` : ''}
-                </helix-tab>
-                <helix-tab value="collisions">
-                  Collisions
-                  {theme.collisions.length > 0 ? ` (${theme.collisions.length})` : ''}
-                </helix-tab>
-                <helix-tab value="unmeasured">
-                  Unverifiable
-                  {unmeasured.length > 0 ? ` (${unmeasured.length})` : ''}
-                </helix-tab>
-
-                <helix-tab-panel slot="panels" value="contrast">
-                  <div className="themeFindings">
-                    {failures.length === 0 ? (
-                      <helix-text scale="caption">
-                        All {counts.pass ?? 0} measured pairs clear their target. Each is a
-                        foreground against a ground the surface model says it lands on, rather than
-                        against the page alone.
-                      </helix-text>
-                    ) : (
-                      <helix-table label="Contrast failures">
-                        <helix-table-column slot="columns">Foreground</helix-table-column>
-                        <helix-table-column slot="columns">Ground</helix-table-column>
-                        <helix-table-column slot="columns">Measured</helix-table-column>
-                        <helix-table-column slot="columns">Target</helix-table-column>
-                        {failures.map((pair) => (
-                          <helix-table-row key={`${pair.foreground}-${pair.background}`}>
-                            <helix-table-cell>{pair.foreground}</helix-table-cell>
-                            <helix-table-cell>{pair.background}</helix-table-cell>
-                            <helix-table-cell>{pair.ratio?.toFixed(2)}:1</helix-table-cell>
-                            <helix-table-cell>{pair.target}:1</helix-table-cell>
-                          </helix-table-row>
-                        ))}
-                      </helix-table>
-                    )}
-                  </div>
-                </helix-tab-panel>
-
-                <helix-tab-panel slot="panels" value="collisions">
-                  <div className="themeFindings">
-                    {theme.collisions.length === 0 ? (
-                      <helix-text scale="caption">
-                        Every role is distinguishable from every other. A collision is two roles a
-                        reader cannot tell apart, which no contrast measurement can see: both may
-                        clear the page and still say the same thing.
-                      </helix-text>
-                    ) : (
-                      <helix-flex direction="column" gap="sm">
-                        {theme.collisions.map((collision) => (
-                          <helix-callout key={collision} tone="warning">
-                            <helix-text>{collision}</helix-text>
-                          </helix-callout>
-                        ))}
-                        <helix-text scale="caption">
-                          The accent yields on its own, and a status may rotate within its meaning
-                          up to the allowance. What is left here could not be repaired by either.
-                        </helix-text>
-                      </helix-flex>
-                    )}
-                  </div>
-                </helix-tab-panel>
-
-                <helix-tab-panel slot="panels" value="unmeasured">
-                  <div className="themeFindings">
-                    <helix-flex direction="column" gap="sm">
-                      <helix-text scale="caption">
-                        Not a softer failure: these pairs were never measured, because the ground is
-                        not knowable: what sits behind a caption over a photograph is the
-                        photograph. Folding them into the passes is how a guarantee becomes a claim
-                        about the pairs that happened to be easy.
-                      </helix-text>
-                      {unmeasured.map((pair) => (
-                        <helix-text key={`${pair.foreground}-${pair.background}`}>
-                          {pair.foreground} on {pair.background}
-                        </helix-text>
-                      ))}
-                    </helix-flex>
-                  </div>
-                </helix-tab-panel>
-              </helix-tabs>
-            )}
+            {auditInStage ? null : auditPanel('panel')}
           </helix-sandbox>
-          {auditInStage ? (
-            <helix-tabs
-              active={audit}
-              data-density="sm"
-              label="The audit"
-              onClick={() => {
-                if (!narrow) {
-                  setAuditSize((size) => Math.max(size, AUDIT_OPEN))
-                }
-              }}
-              onhelix-before-activate={(event) => setAudit(event.detail.value)}
-            >
-              <helix-tab value="contrast">
-                Contrast
-                {failures.length > 0 ? ` (${failures.length})` : ''}
-              </helix-tab>
-              <helix-tab value="collisions">
-                Collisions
-                {theme.collisions.length > 0 ? ` (${theme.collisions.length})` : ''}
-              </helix-tab>
-              <helix-tab value="unmeasured">
-                Unverifiable
-                {unmeasured.length > 0 ? ` (${unmeasured.length})` : ''}
-              </helix-tab>
-
-              <helix-tab-panel slot="panels" value="contrast">
-                <div className="themeFindings">
-                  {failures.length === 0 ? (
-                    <helix-text scale="caption">
-                      All {counts.pass ?? 0} measured pairs clear their target.
-                    </helix-text>
-                  ) : (
-                    <helix-table label="Contrast failures">
-                      <helix-table-column slot="columns">Foreground</helix-table-column>
-                      <helix-table-column slot="columns">Ground</helix-table-column>
-                      <helix-table-column slot="columns">Measured</helix-table-column>
-                      <helix-table-column slot="columns">Target</helix-table-column>
-                      {failures.map((pair) => (
-                        <helix-table-row key={`${pair.foreground}-${pair.background}`}>
-                          <helix-table-cell>{pair.foreground}</helix-table-cell>
-                          <helix-table-cell>{pair.background}</helix-table-cell>
-                          <helix-table-cell>{pair.ratio?.toFixed(2)}:1</helix-table-cell>
-                          <helix-table-cell>{pair.target}:1</helix-table-cell>
-                        </helix-table-row>
-                      ))}
-                    </helix-table>
-                  )}
-                </div>
-              </helix-tab-panel>
-
-              <helix-tab-panel slot="panels" value="collisions">
-                <div className="themeFindings">
-                  {theme.collisions.length === 0 ? (
-                    <helix-text scale="caption">
-                      Every role is distinguishable from every other.
-                    </helix-text>
-                  ) : (
-                    <helix-flex direction="column" gap="sm">
-                      {theme.collisions.map((collision) => (
-                        <helix-callout key={collision} tone="warning">
-                          <helix-text>{collision}</helix-text>
-                        </helix-callout>
-                      ))}
-                      <helix-text scale="caption">
-                        The accent yields on its own, and a status may rotate within its meaning up
-                        to the allowance. What is left here could not be repaired by either.
-                      </helix-text>
-                    </helix-flex>
-                  )}
-                </div>
-              </helix-tab-panel>
-
-              <helix-tab-panel slot="panels" value="unmeasured">
-                <div className="themeFindings">
-                  <helix-flex direction="column" gap="sm">
-                    <helix-text scale="caption">
-                      Not a softer failure: these pairs were never measured, because the ground is
-                      not knowable: what sits behind a caption over a photograph is the photograph.
-                      Folding them into the passes is how a guarantee becomes a claim about the
-                      pairs that happened to be easy.
-                    </helix-text>
-                    {unmeasured.map((pair) => (
-                      <helix-text key={`${pair.foreground}-${pair.background}`}>
-                        {pair.foreground} on {pair.background}
-                      </helix-text>
-                    ))}
-                  </helix-flex>
-                </div>
-              </helix-tab-panel>
-            </helix-tabs>
-          ) : null}
+          {auditInStage ? auditPanel() : null}
         </div>
       </helix-splitter>
     </>
