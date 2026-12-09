@@ -1032,6 +1032,19 @@ helix-toggle::part(item) {
   white-space: nowrap;
 }
 
+/* **A toggle that holds only an icon is square**, as an Icon Button is: as wide
+   as the row is tall, with no inline padding and no share of the segment's
+   spare width. Sized to a label it did not have, Desktop and Phone as two icons
+   read as wide pills (the owner, December 9, 2026). The group's thumb takes the
+   item's box, so the chosen fill is square too, and the group's own padding is
+   unchanged. */
+helix-toggle:state(icon-only)::part(item) {
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  inline-size: var(--_toggle-height, auto);
+  padding-inline: 0;
+}
+
 /* A clipped item would clip the transparent box that takes the press, so on a
    touch screen it does not clip. */
 @media (pointer: coarse) {
