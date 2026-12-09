@@ -23,7 +23,7 @@
    picture keeps its `alt` in the accessibility tree the way a broken native
    image does. `visibility: hidden` took the `alt` out too, and a broken picture
    said nothing at all. */
-:host([data-status="error"]) [part="image"] {
+:host(:state(error)) [part="image"] {
   opacity: 0;
 }
 
@@ -33,7 +33,7 @@
    filling it. On the picture and not the host, so a box that is given a height
    or a ratio keeps exactly that: the host clips, and its height is not the
    picture's to grow. */
-:host([data-status="error"]) [part="image"] {
+:host(:state(error)) [part="image"] {
   min-block-size: calc(var(--helix-size-icon) + var(--helix-space-lg) * 2);
 }
 
@@ -97,7 +97,7 @@
     var(--helix-easing-standard);
 }
 
-:host([data-status="loaded"]) [part="image"] {
+:host(:state(loaded)) [part="image"] {
   opacity: 1;
 }
 

@@ -31,7 +31,7 @@ helix-headless-image::part(image) {
   object-fit: cover;
 }
 
-helix-headless-image:not([data-status="loaded"])::part(image) {
+helix-headless-image:not(:state(loaded))::part(image) {
   visibility: hidden;
 }
 

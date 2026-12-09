@@ -33,9 +33,11 @@ describe('image hooks', () => {
     )
   })
 
-  /* An engine without `CustomStateSet` records no state, and a picture shown
-     by `:state(loaded)` alone would stay transparent there. */
-  test('the picture is shown from the status mirror, which every engine has', () => {
-    expect(sheet()).toContain(':host([data-status="loaded"]) [part="image"]')
+  /* From the custom state, which every browser Helix supports records, and no
+     attribute: one written as a cached picture loads lands before a page
+     hydrates, where the server never sent it. */
+  test('the picture is shown from its state, and the sheet reads no attribute of its own', () => {
+    expect(sheet()).toContain(':host(:state(loaded)) [part="image"]')
+    expect(sheet()).not.toContain('data-status')
   })
 })

@@ -45,7 +45,7 @@
    most pictures are, 768 wide at the default density (48rem, from the size
    scale so a density seed moves it), and never past the viewport the rule
    above holds it to. */
-[part="item"] ::slotted(helix-image[data-status="error"]) {
+[part="item"] ::slotted(helix-image:state(error)) {
   --image-aspect: 3 / 2;
   inline-size: min(100%, calc(var(--helix-size-button) * 3.84));
 }
