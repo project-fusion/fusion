@@ -75,7 +75,7 @@ export default styles(
     },
     props: {
       emphasis: oneOf(['muted', 'outlined', 'solid', 'subtle']),
-      material: oneOf(['frosted', 'glass']),
+      material: oneOf(['clear', 'frosted', 'glass']),
       separation: oneOf(['filled', 'plain']),
     },
     stylesheet: 'spatial-bar-chart/root/spatial-bar-chart-root.generated.css',
@@ -249,7 +249,7 @@ export default styles(
                   [token('color-foreground'), difference('30%', product(shade, '66%'))],
                   token('color-surface'),
                 ),
-                spatialBarChartLine: mix(token('color-foreground'), 10, 'transparent'),
+                spatialBarChartLine: token('color-wash-lg'),
               },
             },
           ),
@@ -277,11 +277,11 @@ export default styles(
       ),
       /* The glow under a toned bar, in its tone, shown only where it is the one bar in color. */
       on('glow', [web([rule({ emphasis: 'muted' }, { fill: mix(series, 40, 'transparent') })])]),
-      /* `frosted` admits less, which on a mark is more ink: 0.88 against
+      /* `frosted` admits less, which on a mark is more ink: 0.8 against
          glass's 0.72, the material tokens every glass surface reads. */
       on('host', [
         rule(
-          { material: 'glass' },
+          { material: ['glass', 'clear'] },
           { own: { spatialBarChartThrough: token('material-glass-opacity') } },
         ),
         rule(

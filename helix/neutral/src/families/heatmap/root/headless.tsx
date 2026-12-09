@@ -73,6 +73,7 @@ export default headless('heatmap', {
     locale: '',
     minCell: web(number()),
     nextReadingsLabel: web('Next readings'),
+    noLegend: web(false),
     overviewLabel: '{busiestLabel}: {busiest}; {totalLabel} {total}.',
     positionLabel: '{position} of {count}',
     previousReadingsLabel: web('Previous readings'),
@@ -298,6 +299,15 @@ export default headless('heatmap', {
           </View>
         </View>
       )}
+      {/* The legend under the footer, which the web element draws. */}
+      <View
+        part="legend"
+        platform="web"
+      >
+        <View part="legend-low" />
+        <View part="legend-swatch" />
+        <View part="legend-high" />
+      </View>
       {/* What the strip holds, in a sentence, which describes it. */}
       <View
         part="overview"

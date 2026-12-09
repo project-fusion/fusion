@@ -55,7 +55,7 @@ export default styles(
     own: { donutChartEdge: null, donutChartRing: null },
     props: {
       emphasis: oneOf(['outlined', 'solid', 'subtle']),
-      material: oneOf(['frosted', 'glass']),
+      material: oneOf(['clear', 'frosted', 'glass']),
     },
     stylesheet: 'donut-chart/root/donut-chart-root.generated.css',
   },
@@ -343,7 +343,7 @@ export default styles(
         native([rule({ emphasis: 'outlined' }, { strokeWidth: quotient(hook.edgeStroke, 2) })]),
       ]),
       on('segment', [
-        rule({ material: 'glass' }, { strokeOpacity: token('material-glass-opacity') }),
+        rule({ material: ['glass', 'clear'] }, { strokeOpacity: token('material-glass-opacity') }),
         rule({ material: 'frosted' }, { strokeOpacity: token('material-frosted-opacity') }),
       ]),
       /* The summary is said and not shown. */
@@ -369,7 +369,7 @@ export default styles(
           color: hook.sliceLabelColor,
           fontFamily: token('font-sans'),
           fontSize: hook.sliceLabelFontSize,
-          lineHeight: 1.4,
+          lineHeight: token('leading-snug'),
           padding: [0, token('space-2xs')],
           pointerEvents: 'none',
           position: 'absolute',

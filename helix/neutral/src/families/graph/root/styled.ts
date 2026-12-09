@@ -217,6 +217,19 @@ export default styles(
             zIndex: token('layer-raised'),
           },
         ),
+        /* Clear of a Stage's panels, as the controls are. */
+        web([
+          rule(
+            { noPanel: true },
+            {
+              marginBlock: [
+                first(inherited('viewport-inset-top'), '0px'),
+                first(inherited('viewport-inset-bottom'), '0px'),
+              ],
+              marginInlineEnd: first(inherited('viewport-inset-end'), '0px'),
+            },
+          ),
+        ]),
         rule({ noPanel: true, hidden: true }, { display: 'none' }),
         /* The floating notes settle in and fade out, as a popover's panel does,
            instead of appearing in one frame over the graph. */
@@ -306,6 +319,16 @@ export default styles(
           ),
           position: 'absolute',
         }),
+        /* Clear of a Stage's panels, as the controls are. */
+        web([
+          rule({
+            marginBlockEnd: first(inherited('viewport-inset-bottom'), '0px'),
+            marginInline: [
+              first(inherited('viewport-inset-start'), '0px'),
+              first(inherited('viewport-inset-end'), '0px'),
+            ],
+          }),
+        ]),
         /* One row that scrolls where the frame is narrow, padded by the space
            it is moved in by, so the shadows and the focus ring are whole. */
         rule(
@@ -364,7 +387,10 @@ export default styles(
       ]),
       /* Written out: each group's mark in the series color at its place
          among the groups' names, as `connectGraph` hands the colors out. A
-         phone's machine writes each group's color on its button. */
+         phone's machine writes each group's color on its button. **The mixes
+         past the eighth are in sRGB** because the notes are: `mixRgb` in
+         `connect-graph/looks.ts` mixes in RGB, and a swatch mixed in oklab
+         would not match the note beside it. */
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 1)' }, [
         web([
           rule({
@@ -805,8 +831,13 @@ export default styles(
           }),
         ],
       ),
+      /* **In its own cell by name**, the one the empty message shares. Placed
+         by the grid's flow it went after the message, which is placed by name
+         and so first: the list stood in a third row 8 pixels tall while the
+         graph had no notes, and jumped to the top when they came. */
       on('list', [
         rule({
+          gridArea: web('2 / 1'),
           minBlockSize: 0,
           overflowY: web('auto'),
           overscrollBehavior: web('contain'),

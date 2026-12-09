@@ -17,11 +17,9 @@ import root from './headless.js'
  * faded in once it has. A failed picture stays unseen, and keeps its `alt`
  * for a screen reader as a broken picture does.
  *
- * **The web reads `data-status`**, which the element writes beside its
- * states, since an engine without custom states records none, and its
- * stand-ins carry `hidden`. A phone reads the load machine's states.
- * `--image-position` is the web's, since a phone's picture has no
- * `object-position`.
+ * **Both platforms read the load machine's states**, and the web's
+ * stand-ins carry `hidden` as well. `--image-position` is the web's, since a
+ * phone's picture has no `object-position`.
  */
 export default styles(
   root,
@@ -73,6 +71,10 @@ export default styles(
         opacity: 0,
         transition: ['opacity', hook.fadeDuration, token('easing-standard')],
       }),
+      rule({ loaded: true }, { opacity: 1 }),
+      /* A failed picture is unseen and keeps its `alt` for a screen reader,
+         as a broken picture does. */
+      rule({ error: true }, { opacity: 0 }),
       /* A failed picture with no box of its own keeps a surface around its
          mark, on the picture and not the host, so a box given a height keeps it. */
       web([
@@ -82,15 +84,10 @@ export default styles(
         ),
       ]),
       native([
-        rule({ loaded: true }, { opacity: 1 }),
         /* A failed picture lies over the box rather than sizing it, since a
          phone resolves its full height against the room the page has. */
         rule({ error: true }, { inset: 0, position: 'absolute' }),
       ]),
-    ]),
-    /* Written out: a condition reads no attribute the web element writes on its own host. */
-    on({ part: 'image', selector: ':host([data-status="loaded"]) [part="image"]' }, [
-      web([rule({ opacity: 1 })]),
     ]),
     on(
       ['placeholder', 'fallback'],

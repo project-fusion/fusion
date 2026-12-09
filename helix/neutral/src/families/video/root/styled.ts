@@ -236,6 +236,18 @@ export default styles(
         /* The bar's own width, which the controls ask how much room they have. */
         web: { containerType: 'inline-size' },
       }),
+      web([
+        rule({
+          /* **Wrapping, so no control is cut off.** The scrubber grows from
+             nothing, so a line breaks only when the buttons alone outgrow the
+             bar. Unwrapped, a phone's bar with six extra controls cut the full
+             screen control off its end. */
+          flexWrap: 'wrap',
+          /* A stacking context of its own, so the shade the narrow bar draws
+             below stays under its controls and over the picture. */
+          isolation: 'isolate',
+        }),
+      ]),
       native([rule({ flexDirection: 'row' })]),
       rule(
         { separation: 'filled' },
@@ -398,6 +410,60 @@ export default styles(
           '[part="controls"]:has(> :is([part~="previous"], [part~="next"], [part~="rewind"], [part~="forward"], [part~="speed"], [part~="pip"], [part~="remote"], [part~="download"])) [part="time"]',
       },
       [web([rule({ inlineSize: { below: '23.5rem' } }, { display: 'none' })])],
+    ),
+    /* **And it gives the scrubber a row of its own**, the whole width of the
+       bar, with the buttons on the row under it. With six extra controls on a
+       phone the scrubber measured 0 pixels at 390 (round 19). The buttons
+       after the scrubber keep their place at the end of their row. */
+    on(
+      {
+        part: 'scrubber',
+        selector:
+          '[part="controls"]:has(> :is([part~="previous"], [part~="next"], [part~="rewind"], [part~="forward"], [part~="speed"], [part~="pip"], [part~="remote"], [part~="download"])) [part="scrubber"]',
+      },
+      [web([rule({ inlineSize: { below: '23.5rem' } }, { flexBasis: '100%', order: '-1' })])],
+    ),
+    on(
+      {
+        part: 'scrubber',
+        selector:
+          '[part="controls"]:has(> :is([part~="previous"], [part~="next"], [part~="rewind"], [part~="forward"], [part~="speed"], [part~="pip"], [part~="remote"], [part~="download"])) [part="scrubber"] + *',
+      },
+      [web([rule({ inlineSize: { below: '23.5rem' } }, { marginInlineStart: 'auto' })])],
+    ),
+    /* The shade under the bar reaches only a row of controls, so the bar
+       draws the rest of it up to the scrubber's row, fading in over the span
+       where that shade fades out, so the two meet with no seam. */
+    on(
+      {
+        part: 'controls',
+        selector:
+          ':host(:not([separation], [controls])) [part="controls"]:has(> :is([part~="previous"], [part~="next"], [part~="rewind"], [part~="forward"], [part~="speed"], [part~="pip"], [part~="remote"], [part~="download"]))::before',
+      },
+      [
+        web([
+          rule(
+            { inlineSize: { below: '23.5rem' } },
+            {
+              backgroundImage: fn(
+                'linear-gradient',
+                'to top',
+                ['transparent', sum(token('size-icon-loose'), product(own.videoBarPad, 2))],
+                [token('color-overlay'), sum(token('size-icon-loose'), token('space-2xl'))],
+                [token('color-overlay'), difference('100%', token('space-2xl'))],
+                'transparent',
+              ),
+              blockSize: sum('100%', token('space-2xl')),
+              content: '""',
+              insetBlockEnd: 0,
+              insetInline: 0,
+              pointerEvents: 'none',
+              position: 'absolute',
+              zIndex: token('layer-beneath'),
+            },
+          ),
+        ]),
+      ],
     ),
     include(videoSound),
     /* The menu takes no width of its own: what a reader sees is its trigger. */
@@ -599,6 +665,21 @@ export default styles(
         ]),
       ],
     ),
+    /* **The hover wash fades in and out**, over `feedback` on its curve, as
+       Menu Item and Button do; it snapped (round 17). Written out: every
+       link or button on the bar. */
+    on({ part: 'controls', selector: '[part="controls"] :where(a, button)' }, [
+      web([
+        rule({
+          transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
+        }),
+      ]),
+    ]),
     on(BAR, [web([rule({ hover: true }, { backgroundColor: token('color-hover') })])]),
+    /* **A step past the hover under a press**, which drew the hover's 12%
+       (round 17). Written out: the press of any link or button on the bar. */
+    on({ part: 'controls', selector: '[part="controls"] :where(a, button):active' }, [
+      web([rule({ backgroundColor: token('color-press') })]),
+    ]),
   ],
 )

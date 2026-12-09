@@ -60,7 +60,7 @@ export default styles(
     },
     props: {
       emphasis: oneOf(['outlined', 'solid', 'subtle']),
-      material: oneOf(['frosted', 'glass']),
+      material: oneOf(['clear', 'frosted', 'glass']),
     },
     stylesheet: 'line-chart/root/line-chart-root.generated.css',
   },
@@ -315,7 +315,7 @@ export default styles(
         ),
       ]),
       on('line', [
-        rule({ material: 'glass' }, { strokeOpacity: token('material-glass-opacity') }),
+        rule({ material: ['glass', 'clear'] }, { strokeOpacity: token('material-glass-opacity') }),
         rule({ material: 'frosted' }, { strokeOpacity: token('material-frosted-opacity') }),
       ]),
       /* The summary is said and not shown. */

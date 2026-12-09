@@ -5,7 +5,7 @@ import { fragment } from '../table.js'
  * How Bar Chart's columns are drawn under `emphasis`, `material`, and `wash`,
  * for the chart and for each series a cell's `data-emphasis` or
  * `data-material` names: `outlined` the edge over a shade of the series,
- * `subtle` a wash under the same edge, `glass` and `frosted` the two material
+ * `subtle` a wash under the same edge, `glass`, `clear` and `frosted` the material
  * opacities, and `gradient` into the wash the headless tier draws. A phone
  * draws the edge as a path of its own, open at the base. Bar Chart's table
  * takes it in where it stands in its cascade.
@@ -69,15 +69,14 @@ export default fragment(
           vectorEffect: 'non-scaling-stroke',
         },
       ),
-      /* Glass lets the gridlines read through; frosted admits less. */
+      /* Glass and clear let the gridlines read through; frosted admits less. */
       rule(
-        { part: { 'data-material': 'glass' } },
-        {
-          own: { barChartThrough: token('material-glass-opacity') },
-        },
-      ),
-      rule(
-        { material: 'glass', part: { 'data-material': false } },
+        [
+          { part: { 'data-material': 'glass' } },
+          { part: { 'data-material': 'clear' } },
+          { material: 'glass', part: { 'data-material': false } },
+          { material: 'clear', part: { 'data-material': false } },
+        ],
         {
           own: { barChartThrough: token('material-glass-opacity') },
         },
@@ -101,13 +100,12 @@ export default fragment(
           vectorEffect: 'non-scaling-stroke',
         }),
         rule(
-          { part: { 'data-material': 'glass' } },
-          {
-            own: { barChartThrough: token('material-glass-opacity') },
-          },
-        ),
-        rule(
-          { material: 'glass', part: { 'data-material': false } },
+          [
+            { part: { 'data-material': 'glass' } },
+            { part: { 'data-material': 'clear' } },
+            { material: 'glass', part: { 'data-material': false } },
+            { material: 'clear', part: { 'data-material': false } },
+          ],
           {
             own: { barChartThrough: token('material-glass-opacity') },
           },

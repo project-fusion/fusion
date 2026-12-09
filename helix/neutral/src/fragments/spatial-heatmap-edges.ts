@@ -1,4 +1,4 @@
-import { measured, native, token, web } from '../style.js'
+import { fn, measured, mix, native, product, token, web } from '../style.js'
 import { fragment } from '../table.js'
 import visuallyHidden from './visually-hidden.js'
 
@@ -7,9 +7,10 @@ import visuallyHidden from './visually-hidden.js'
  * the selection's count, and the table, said and not shown; the footer, its
  * first and last labels at the ends of the front edge, where they are
  * measured, and the summary between them; the words in the strip's place
- * while there is nothing to draw, the error in the danger ink; and a hairline
- * on every face in print. Its table takes it in where it stands in its
- * cascade.
+ * while there is nothing to draw, the error in the danger ink; the legend
+ * under the footer; a hairline on every face in print; and the legend's
+ * swatches kept in forced colors. Its table takes it in where it stands in
+ * its cascade.
  */
 export default fragment(
   'spatial-heatmap-edges',
@@ -21,6 +22,10 @@ export default fragment(
       'end',
       'error',
       'footer',
+      'legend',
+      'legend-high',
+      'legend-low',
+      'legend-swatch',
       'live',
       'loading',
       'overview',
@@ -29,8 +34,10 @@ export default fragment(
       'summary',
       'table',
     ],
+    own: { legendArea: null, legendFill: null, legendPaint: null, spatialHeatmapThrough: null },
+    props: ['emphasis'],
   },
-  ({ on, rule }) => [
+  ({ on, own, rule }) => [
     on(
       ['live', 'overview', 'selection', 'table'],
       [web([rule([visuallyHidden, { margin: token('space-none') }])])],
@@ -107,6 +114,74 @@ export default fragment(
     ),
     /* The readings did not load: news to act on, in the danger ink. */
     on('error', [rule({ color: token('color-danger') })]),
+    /* **The legend, at the trailing edge under the footer**, Heatmap's,
+       copied: a swatch of each tone between the first and last thresholds,
+       drawn as the cells are, with the flat cell's corner. */
+    on('legend', [
+      web([
+        rule({
+          alignItems: 'center',
+          color: token('color-foreground-muted'),
+          display: 'flex',
+          fontFamily: token('font-sans'),
+          fontSize: token('text-xs'),
+          fontVariantNumeric: 'tabular-nums',
+          gap: token('space-2xs'),
+          justifyContent: 'flex-end',
+          paddingBlockStart: token('space-2xs'),
+        }),
+      ]),
+    ]),
+    on('legend-low', [web([rule({ marginInlineEnd: token('space-2xs') })])]),
+    on('legend-high', [web([rule({ marginInlineStart: token('space-2xs') })])]),
+    on('legend-swatch', [
+      web([
+        rule({
+          own: { legendPaint: measured('heatmap-tone') },
+          backgroundColor: fn(
+            'color-mix',
+            'in oklab',
+            [
+              own.legendFill(own.legendPaint),
+              product(product(own.legendArea(1), own.spatialHeatmapThrough(1)), '100%'),
+            ],
+            'transparent',
+          ),
+          blockSize: '1em',
+          borderRadius: product(token('radii-sm'), 0.5),
+          inlineSize: '1em',
+        }),
+        rule([{ emphasis: 'outlined' }, { emphasis: 'subtle' }], {
+          boxShadow: [
+            'inset',
+            0,
+            0,
+            0,
+            token('border-thin'),
+            fn(
+              'color-mix',
+              'in oklab',
+              [own.legendPaint, product(own.spatialHeatmapThrough(1), '100%')],
+              'transparent',
+            ),
+          ],
+        }),
+        rule(
+          { emphasis: 'outlined' },
+          { own: { legendFill: mix(own.legendPaint, 60, token('color-background')) } },
+        ),
+        rule({ emphasis: 'subtle' }, { own: { legendArea: 0.2 } }),
+        /* The swatches stand for the cells' tones, so they keep them in forced colors. */
+        rule(
+          { forcedColors: true },
+          {
+            forcedColorAdjust: 'none',
+            outline: [token('border-thin'), 'solid', 'CanvasText'],
+            outlineOffset: product(token('border-thin'), '-1'),
+          },
+        ),
+      ]),
+    ]),
     /* Print: an edge on every face, so the prisms stay countable whatever the fills come out as. */
     on({ part: 'cell', inner: '> *' }, [
       web([

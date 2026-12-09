@@ -78,7 +78,7 @@ export default styles(
     },
     props: {
       emphasis: oneOf(['outlined', 'solid', 'subtle']),
-      material: oneOf(['frosted', 'glass']),
+      material: oneOf(['clear', 'frosted', 'glass']),
       wash: oneOf(['gradient']),
     },
     stylesheet: 'bar-chart/root/bar-chart-root.generated.css',

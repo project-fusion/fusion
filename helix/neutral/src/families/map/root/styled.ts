@@ -48,11 +48,11 @@ export default styles(
       needleTurn: '0deg',
       radius: token('radii-md'),
     },
-    own: { mapZoomOutEdge: null },
+    own: { mapCreditStack: null, mapZoomOutEdge: null },
     props: {
       creditPlacement: oneOf(['bottom-end', 'bottom-start']),
       fill: false,
-      material: oneOf(['frosted', 'glass', 'transparent']),
+      material: oneOf(['clear', 'frosted', 'glass', 'transparent']),
     },
     stylesheet: 'map/root/map-root.generated.css',
   },
@@ -60,6 +60,14 @@ export default styles(
     const ground = first(
       inherited('viewport-control-background-color'),
       token('color-surface-overlay'),
+    )
+    /* How far in from the frame's edge the credit sits: a Stage's padding,
+       so it lines up with the Stage's panels. */
+    const edge = first(inherited('viewport-edge'), token('space-2xs'))
+    /* One line of the credit's type and a small space, which the buttons rise by. */
+    const creditStack = sum(
+      product(hook.attributionFontSize, token('leading-normal')),
+      token('space-2xs'),
     )
     /* A phone's compass: an arrow's side, three quarters of a tight
        control; where an arrow stands centered on the compass's side; and
@@ -234,6 +242,8 @@ export default styles(
             { creditPlacement: true },
             {
               backdropFilter: token('material-backdrop'),
+              /* One line of a known height, which the buttons stack over. */
+              lineHeight: token('leading-normal'),
               /* The one glass coverage. At the translucent 30% the credit's
                  muted text read over whatever the map drew under it. */
               backgroundColor: token('material-panel'),
@@ -266,13 +276,51 @@ export default styles(
         rule(
           { creditPlacement: true },
           {
-            insetBlockEnd: token('space-2xs'),
-            maxInlineSize: web(difference('100%', product(token('space-2xs'), 2))),
+            insetBlockEnd: edge,
+            maxInlineSize: web(difference('100%', product(edge, 2))),
             position: 'absolute',
           },
         ),
-        rule({ creditPlacement: 'bottom-end' }, { insetInlineEnd: token('space-2xs') }),
-        rule({ creditPlacement: 'bottom-start' }, { insetInlineStart: token('space-2xs') }),
+        rule({ creditPlacement: 'bottom-end' }, { insetInlineEnd: edge }),
+        rule({ creditPlacement: 'bottom-start' }, { insetInlineStart: edge }),
+        /* Clear of a Stage's panels in its corner and along its side, as the
+           controls are. */
+        web([
+          rule(
+            { creditPlacement: true },
+            { transition: ['margin', token('duration-normal'), token('easing-standard')] },
+          ),
+          rule(
+            { creditPlacement: 'bottom-end' },
+            {
+              marginBlockEnd: first(
+                inherited('viewport-inset-bottom-end-block'),
+                inherited('viewport-inset-bottom'),
+                '0px',
+              ),
+              marginInlineEnd: first(
+                inherited('viewport-inset-bottom-end-inline'),
+                inherited('viewport-inset-end'),
+                '0px',
+              ),
+            },
+          ),
+          rule(
+            { creditPlacement: 'bottom-start' },
+            {
+              marginBlockEnd: first(
+                inherited('viewport-inset-bottom-start-block'),
+                inherited('viewport-inset-bottom'),
+                '0px',
+              ),
+              marginInlineStart: first(
+                inherited('viewport-inset-bottom-start-inline'),
+                inherited('viewport-inset-start'),
+                '0px',
+              ),
+            },
+          ),
+        ]),
         native([
           rule(
             { creditPlacement: true },
@@ -311,6 +359,55 @@ export default styles(
           }),
         ]),
       ]),
+      /* **The buttons over the credit, where the two share a corner.** The
+         credit is one line, so the buttons rise by one line of its type and
+         a small space, and a Stage moves the two together. Written out: the
+         shared viewport sheet places the controls by corner with a selector
+         that outranks one in `:where()`. */
+      on(
+        {
+          part: 'controls',
+          selector:
+            ':host([credit-placement="bottom-end"][controls-placement="bottom-end"]) [part="controls"]',
+        },
+        [
+          web([
+            rule({
+              own: { mapCreditStack: creditStack },
+              marginBlockEnd: sum(
+                first(
+                  inherited('viewport-inset-bottom-end-block'),
+                  inherited('viewport-inset-bottom'),
+                  '0px',
+                ),
+                own.mapCreditStack,
+              ),
+            }),
+          ]),
+        ],
+      ),
+      on(
+        {
+          part: 'controls',
+          selector:
+            ':host([credit-placement="bottom-start"][controls-placement="bottom-start"]) [part="controls"]',
+        },
+        [
+          web([
+            rule({
+              own: { mapCreditStack: creditStack },
+              marginBlockEnd: sum(
+                first(
+                  inherited('viewport-inset-bottom-start-block'),
+                  inherited('viewport-inset-bottom'),
+                  '0px',
+                ),
+                own.mapCreditStack,
+              ),
+            }),
+          ]),
+        ],
+      ),
       /* Written out: the whole credit while it is pointed at or holds the
          focus. */
       on(
