@@ -62,11 +62,12 @@
   opacity: 1;
   scale: 1;
   transform: none;
-  /* The way in, with the small overshoot an arrival has. */
+  /* The way in, settling without overshoot (the owner, December 9, 2026):
+     a panel arrives and stops, where a marker passes its place and comes back. */
   transition:
     opacity var(--helix-duration-fast) var(--helix-easing-standard),
-    scale var(--helix-duration-fast) var(--helix-easing-emphasized),
-    transform var(--helix-duration-fast) var(--helix-easing-emphasized),
+    scale var(--helix-duration-fast) var(--helix-easing-decelerate),
+    transform var(--helix-duration-fast) var(--helix-easing-decelerate),
     display var(--helix-duration-fast) allow-discrete,
     overlay var(--helix-duration-fast) allow-discrete;
 }

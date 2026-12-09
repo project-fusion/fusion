@@ -120,8 +120,8 @@
 [part="surface"]:popover-open {
   transition:
     opacity var(--helix-duration-fast) var(--helix-easing-standard),
-    scale var(--helix-duration-fast) var(--helix-easing-emphasized),
-    transform var(--helix-duration-fast) var(--helix-easing-emphasized),
+    scale var(--helix-duration-fast) var(--helix-easing-decelerate),
+    transform var(--helix-duration-fast) var(--helix-easing-decelerate),
     display var(--helix-duration-fast) allow-discrete,
     overlay var(--helix-duration-fast) allow-discrete;
 }
