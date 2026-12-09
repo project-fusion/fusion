@@ -29,6 +29,4 @@
   font-family: var(--helix-font-sans);
   font-size: var(--helix-text-xs);
   font-weight: var(--helix-weight-semibold);
-  letter-spacing: var(--helix-tracking-wide);
-  text-transform: uppercase;
 }
