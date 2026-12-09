@@ -347,6 +347,21 @@ slot[name="scroll-end-icon"]::slotted(*) {
   --_tab-hover-surface: var(--helix-color-hover-subtle);
 }
 
+/* **`width="full"`: the strip fills its row, and the tabs share it evenly**,
+   as a segmented control does across a phone. After the markers, because
+   `segmented` keeps its track as wide as its tabs. A column of tabs already
+   fills its column, so this is for a row. */
+:host([width="full"]:not([orientation="vertical"])) [part="tabs"] {
+  inline-size: auto;
+  justify-self: stretch;
+}
+
+:host([width="full"]:not([orientation="vertical"])) ::slotted(helix-tab) {
+  --_tab-inline-size: 100%;
+
+  flex: 1 1 0;
+}
+
 /* Vertical: the tabs in a column at the inline start, the panels beside them. */
 :host([orientation="vertical"]) {
   /* Which way the inline axis runs, for the bar at the column's inline end. */

@@ -100,6 +100,20 @@ export class HelixTabs extends HelixHeadlessTabs {
    */
   @property({ reflect: true })
   emphasis?: 'subtle'
+
+  /**
+   * How much of the row the tabs take.
+   *
+   * - `auto` is the default: the strip is as wide as its tabs.
+   * - `full` fills the row, and the tabs share it evenly. Use it for a
+   *   segmented control across a phone, where each tab is a target before it
+   *   is a label.
+   *
+   * It applies to a row of tabs. A column of tabs fills its column whatever
+   * `width` says. The same word and values as `width` on Button.
+   */
+  @property({ reflect: true })
+  width?: 'auto' | 'full'
 }
 
 declare global {

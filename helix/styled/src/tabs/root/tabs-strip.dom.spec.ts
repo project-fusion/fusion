@@ -52,6 +52,39 @@ describe('a strip of tabs', () => {
     expect(css).toContain(':host([dismiss-marks="hover"]) {--_tabs-dismiss-rest: 0}')
   })
 
+  /* A segmented control across a phone: the strip fills its row and the tabs
+     share it, under `width="full"` and not otherwise. */
+  test('width="full" fills the row and shares it among the tabs', async () => {
+    const host = (await mount('<helix-tabs label="Pages"></helix-tabs>')) as Updatable & {
+      width?: string
+    }
+    expect(host.hasAttribute('width')).toBe(false)
+    host.width = 'full'
+    await host.updateComplete
+    expect(host.getAttribute('width')).toBe('full')
+    const css = sheet('helix-tabs').replace(/\s+/g, ' ')
+    expect(css).toContain(':host([width="full"]:not([orientation="vertical"])) [part="tabs"]')
+    expect(css).toContain(
+      ':host([width="full"]:not([orientation="vertical"])) ::slotted(helix-tab)',
+    )
+    expect(css).toMatch(/::slotted\(helix-tab\) ?\{ ?--_tab-inline-size: ?100%; ?flex: ?1 1 0/)
+  })
+
+  if (hasLayout()) {
+    test('in a browser, width="full" gives each tab an even share of a segmented row', async () => {
+      const host = await mount(`<helix-tabs label="Pages" marker="segmented" width="full"
+        style="inline-size: 30rem">
+        <helix-tab value="one">One</helix-tab>
+        <helix-tab value="two">A longer label</helix-tab>
+      </helix-tabs>`)
+      await (host as Updatable).updateComplete
+      const strip = (part(host, 'tabs') as HTMLElement).getBoundingClientRect()
+      const tabs = [...host.querySelectorAll('helix-tab')].map((tab) => tab.getBoundingClientRect())
+      expect(Math.round(strip.width)).toBe(Math.round(host.getBoundingClientRect().width))
+      expect(Math.abs((tabs[0]?.width ?? 0) - (tabs[1]?.width ?? 0))).toBeLessThan(1)
+    })
+  }
+
   test("a tab's text and its close mark follow what the set asks", () => {
     const css = sheet('helix-tab')
     expect(css).toContain('font-size: var(--tabs-tab-font-size, var(--helix-text-control))')
