@@ -1,4 +1,4 @@
-import { difference, product, quotient, sum, token, web } from '../style.js'
+import { difference, fn, native, product, quotient, sum, token, web } from '../style.js'
 import { fragment } from '../table.js'
 
 /**
@@ -17,6 +17,8 @@ export default fragment(
   ({ hook, on, own, rule }) => {
     /* The title's first line, where the close control is centered. */
     const titleLine = product(token('text-xl'), token('leading-tight'))
+    /* On the web the title's line box is rounded to a whole pixel, and so is this. */
+    const roundLine = fn('round', titleLine, '1px')
     const dismissSize = own.dialogDismiss
     /* The panel's inset, which the family's `padding` hook defaults to. */
     const padding = hook.padding(own.dialogInset)
@@ -34,7 +36,6 @@ export default fragment(
           web: { all: 'unset', cursor: 'pointer' },
           boxSizing: 'border-box',
           position: 'absolute',
-          insetBlockStart: sum(padding, quotient(difference(titleLine, dismissSize), 2)),
           insetInlineEnd: difference(
             padding,
             quotient(difference(dismissSize, own.dialogDismissGlyph), 2),
@@ -48,6 +49,20 @@ export default fragment(
           placeItems: 'center',
           transition: ['color', token('duration-feedback'), token('easing-feedback')],
         }),
+        /* Rounded, as the title's line box is, so the glyph lands on whole pixels. A
+           phone lays the title out in points and takes the line as it is. */
+        web([
+          rule({
+            insetBlockStart: fn(
+              'round',
+              sum(padding, quotient(difference(roundLine, dismissSize), 2)),
+              '1px',
+            ),
+          }),
+        ]),
+        native([
+          rule({ insetBlockStart: sum(padding, quotient(difference(titleLine, dismissSize), 2)) }),
+        ]),
       ]),
       /* The press reaches `--helix-size-target`, in a transparent box, so nothing drawn
          moves. Where the control is already that size the box sits inside it. */

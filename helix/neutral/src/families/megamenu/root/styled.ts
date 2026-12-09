@@ -44,7 +44,7 @@ export default styles(
       backgroundColor: token('color-background'),
       borderWidth: token('border-floating'),
       columnSize: '15rem',
-      duration: token('duration-slow'),
+      duration: token('duration-normal'),
       edge: token('space-xl'),
       fullSize: '80rem',
       gap: token('space-xl'),
@@ -64,7 +64,22 @@ export default styles(
     stylesheet: 'megamenu/root/megamenu-root.generated.css',
   },
   ({ hook, on, own, rule }) => {
-    const slow = hook.duration
+    /* **On Dialog's beat**, `normal`, arriving on `decelerate` and leaving on
+       `accelerate`: it took `slow` and closed on the arrival curve. */
+    const beat = hook.duration
+    const opening = list(
+      ['clip-path', beat, token('easing-decelerate')],
+      ['display', beat, 'allow-discrete'],
+      ['overlay', beat, 'allow-discrete'],
+    )
+    /* Under reduced motion the clip goes and the panel fades over `fade`; it
+       appeared in one frame. The discrete pair stay: without them the panel
+       sits in the top layer with nothing drawn. */
+    const fading = list(
+      ['opacity', token('duration-fade'), token('easing-standard')],
+      ['display', token('duration-fade'), 'allow-discrete'],
+      ['overlay', token('duration-fade'), 'allow-discrete'],
+    )
     /* **The App Header's ground, so the panel continues the bar it hangs
        from**: the page's ground under an opaque bar, and glass under a glass
        one, which the bar publishes as `--_app-header-panel-*`. The owner
@@ -217,12 +232,12 @@ export default styles(
           maxInlineSize: web(fn('min', hook.size, difference('100%', product(hook.edge, 2)))),
           padding: hook.padding,
           transition: list(
-            ['clip-path', slow, token('easing-decelerate')],
-            ['display', slow, 'allow-discrete'],
-            ['overlay', slow, 'allow-discrete'],
+            ['clip-path', beat, token('easing-accelerate')],
+            ['display', beat, 'allow-discrete'],
+            ['overlay', beat, 'allow-discrete'],
           ),
         }),
-        rule({ open: true }, { clipPath: fn('inset', [0, out, out, out]) }),
+        rule({ open: true }, { clipPath: fn('inset', [0, out, out, out]), transition: opening }),
         rule({ startingStyle: true, open: true }, { clipPath: fn('inset', [0, out, '100%', out]) }),
         /* A card grows out of the corner it hangs from, rightwards and
            downwards, where a band sweeps down across its whole width. */
@@ -235,7 +250,7 @@ export default styles(
           ),
           rule(
             { open: true, layout: { not: 'band' } },
-            { clipPath: fn('inset', [0, out, out, out]) },
+            { clipPath: fn('inset', [0, out, out, out]), transition: opening },
           ),
           rule(
             { startingStyle: true, open: true, layout: { not: 'band' } },
@@ -313,18 +328,27 @@ export default styles(
             },
           ),
         ]),
-        /* The clip goes, the discrete pair stay: without them the panel sits
-           in the top layer with nothing drawn. */
-        rule(
-          { reducedMotion: true },
-          {
-            clipPath: 'none',
-            transition: list(
-              ['display', token('duration-instant'), 'allow-discrete'],
-              ['overlay', token('duration-instant'), 'allow-discrete'],
-            ),
-          },
-        ),
+        rule({ reducedMotion: true }, { clipPath: 'none', transition: fading }),
+        rule({ open: false, reducedMotion: true }, { opacity: 0 }),
+        rule({ open: true, reducedMotion: true }, { transition: fading }),
+        rule({ open: true, reducedMotion: true, startingStyle: true }, { opacity: 0 }),
+        /* **At the weight of the corner rules too**, which outranked the rules
+           above, so a card still opened on its clip under reduced motion. */
+        web([
+          rule(
+            [
+              { layout: { not: 'band' }, reducedMotion: true },
+              { layout: { not: 'band' }, open: true, reducedMotion: true },
+            ],
+            {
+              clipPath: fn('inset', [0, out, out, out]),
+            },
+          ),
+          rule(
+            { layout: { not: 'band' }, open: true, reducedMotion: true },
+            { transition: fading },
+          ),
+        ]),
         web([rule({ supports: 'not (overlay: auto)' }, { transitionBehavior: 'normal' })]),
       ]),
       /* **One panel handing over to the next, as the reader moves along the
@@ -357,10 +381,10 @@ export default styles(
               { reducedMotion: false },
               {
                 transition: list(
-                  ['opacity', slow, token('easing-standard')],
-                  ['transform', slow, token('easing-decelerate')],
-                  ['display', slow, 'allow-discrete'],
-                  ['overlay', slow, 'allow-discrete'],
+                  ['opacity', beat, token('easing-standard')],
+                  ['transform', beat, token('easing-decelerate')],
+                  ['display', beat, 'allow-discrete'],
+                  ['overlay', beat, 'allow-discrete'],
                 ),
               },
             ),

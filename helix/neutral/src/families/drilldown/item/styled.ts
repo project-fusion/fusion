@@ -68,6 +68,8 @@ export default styles(
           gap: token('space-xs'),
           paddingInline: hook.paddingInline,
           userSelect: 'none',
+          /* **The hover wash fades in and out**, over `feedback`, as Menu Item's does. */
+          transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
         }),
       ]),
       on('label', [
@@ -173,7 +175,8 @@ export default styles(
           },
         ),
         rule({ has: 'disabled' }, { web: { cursor: 'default' }, opacity: hook.disabledOpacity }),
-        rule({ active: true }, { backgroundColor: token('color-press') }),
+        /* At the hover's weight, after it, which outranked it and drew its 8% under a press. */
+        rule({ active: true, lacks: 'disabled' }, { backgroundColor: token('color-press') }),
         /* Rows sit against each other, so a box reaching past a row would take the
            press from the row beside it. On a touch screen the row itself reaches the
            target. */

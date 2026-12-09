@@ -1,4 +1,4 @@
-import { native, product, token, web } from '../../../style.js'
+import { list, native, product, token, web } from '../../../style.js'
 import { styles } from '../../../table.js'
 import root from './headless.js'
 
@@ -72,6 +72,11 @@ export default styles(
           display: 'flex',
           inlineSize: token('size-control-tight'),
           justifyContent: 'center',
+          /* **The hover wash fades in and out**, over `feedback`, as Menu Item's does. */
+          transition: list(
+            ['background-color', token('duration-feedback'), token('easing-feedback')],
+            ['color', token('duration-feedback'), token('easing-feedback')],
+          ),
         }),
       ]),
       on('back-mark', [

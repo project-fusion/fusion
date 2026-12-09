@@ -78,7 +78,7 @@ export default styles(
       headingInk: null,
     },
     props: {
-      material: oneOf(['frosted', 'glass', 'transparent']),
+      material: oneOf(['clear', 'frosted', 'glass', 'transparent']),
       orientation: oneOf(['horizontal', 'vertical']),
       separation: oneOf(['elevated', 'filled', 'outlined', 'plain']),
     },
@@ -121,16 +121,12 @@ export default styles(
           /* A hairline of the ink under the lift in light, so a white card on a white
              page has an edge; dark draws its own border. */
           '--card-shadow': list(
-            [
-              0,
-              0,
-              0,
-              token('border-thin'),
-              scheme(mix(token('color-foreground'), 8, 'transparent'), 'transparent'),
-            ],
+            [0, 0, 0, token('border-thin'), scheme(token('color-wash-md'), 'transparent')],
             token('shadow-md'),
           ),
-          borderColor: scheme('transparent', token('color-border')),
+          /* **In dark, the floating edge**, lighter than the fill whatever rung it is
+             on: the page's line drew a dark ring round an elevated card in a Dialog. */
+          borderColor: scheme('transparent', token('color-border-floating')),
         },
         /* `surface-filled`, a wash that steps off whatever the card is on, and again
            inside another filled card. */
@@ -158,33 +154,35 @@ export default styles(
         { paddingInlineStart: sum(own.cardMedia, own.cardInset), position: 'relative' },
       ),
       rule({ reducedMotion: true }, { transition: 'none' }),
-      variants('material', {
-        glass: {
-          /* Full ink: muted ink over a busy page falls under 4.5:1 through glass. */
+      /* Full ink: muted ink over a busy page falls under 4.5:1 through glass. `clear`,
+         the most see-through, is for controls over a photo or a video. */
+      rule(
+        { material: ['glass', 'clear'] },
+        {
           backdropFilter: hook.backdrop(token('material-backdrop')),
           backgroundColor: hook.backgroundColor(token('material-panel')),
         },
+      ),
+      variants('material', {
         frosted: {
           backdropFilter: hook.backdrop(fn('blur', token('material-blur-lg'))),
           backgroundColor: hook.backgroundColor(token('material-translucent-strong')),
         },
         transparent: { backdropFilter: 'none', backgroundColor: 'transparent' },
       }),
-      /* Elevated, the fill is the nesting card's overlay rung in light, and
-         in dark **a step above the overlay rung**, 0.025 of lightness over
-         it: #1e1e1e on the page. At the overlay rung, #181818, the card stood
-         beside a filled card's #161616 at 1.02:1, the same card twice;
-         #1e1e1e is 1.08 above it. From the overlay rung, which each panel and
-         well below restates, so the step holds inside them. Decided by the
-         owner on November 4, 2026, and kept when the panels went back to
-         #181818. */
+      /* Elevated, in dark **a step above the overlay rung**, 0.025 of lightness
+         over it: #1e1e1e on the page, 1.08 above a filled card's #161616. From the
+         overlay rung, which each panel and well below restates, so the step holds
+         inside them (the owner, November 4, 2026). **In light, the overlay rung as
+         well**, white, set apart by its ring and its shadow: at `surface` it was
+         #fafafa on a white page, darker than its ground. */
       web([
         rule(
           { separation: 'elevated' },
           {
             own: {
               cardElevated: scheme(
-                own.cardNest(token('color-surface')),
+                own.cardNest(token('color-surface-overlay')),
                 fn('oklch', ['from', token('color-surface-overlay'), sum('l', 0.025), 'c', 'h']),
               ),
               cardGround: hook.backgroundColor(own.cardElevated),
@@ -245,6 +243,21 @@ export default styles(
       rule({ color: own.headingInk }),
       rule({ within: 'header-row' }, { flex: '1 1 auto', minInlineSize: 0 }),
     ]),
+    /* **One row of actions however many are passed in**, as Dialog groups them:
+       each was a grid item of its own. Only while the card has a footer, or the
+       empty slot would take a row and a gap of its own. */
+    on({ region: 'footer' }, [
+      rule(
+        { filled: 'footer' },
+        {
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: token('space-xs'),
+          justifyContent: 'flex-end',
+          minInlineSize: 0,
+        },
+      ),
+    ]),
     on({ region: 'footer', slotted: '*' }, [
       rule({ justifySelf: 'end' }),
       /* In its row, the footer sits on the row's center line, where a phone
@@ -265,8 +278,13 @@ export default styles(
         }),
       ],
     ),
-    on({ region: 'footer-actions', slotted: '*' }, [
-      rule({ within: 'footer-row' }, { marginInlineStart: 'auto' }),
+    /* **The slot takes the margin, and its controls sit together in it**: each
+       took `auto` for itself, so with two the first stranded mid-row. */
+    on({ region: 'footer-actions' }, [
+      rule(
+        { within: 'footer-row' },
+        { display: 'flex', flexWrap: 'wrap', gap: token('space-xs'), marginInlineStart: 'auto' },
+      ),
     ]),
     on({ region: '*', slotted: '*' }, [rule({ defined: false }, { gridColumn: '1 / -1' })]),
     on({ region: ['header', 'footer'], slotted: '*' }, [
@@ -301,7 +319,7 @@ export default styles(
               mix(token('color-foreground'), 3, own.cardGround),
             ),
             '--helix-color-surface-filled': scheme(
-              mix(token('color-foreground'), 5, 'transparent'),
+              token('color-wash-sm'),
               mix(token('color-foreground'), 6, 'transparent'),
             ),
             '--helix-color-border': scheme(
@@ -323,7 +341,7 @@ export default styles(
               mix(token('color-foreground'), 12, own.cardFill),
             ),
             '--helix-color-surface-filled': scheme(
-              mix(token('color-foreground'), 5, 'transparent'),
+              token('color-wash-sm'),
               mix(token('color-foreground'), 6, 'transparent'),
             ),
           },
@@ -352,7 +370,7 @@ export default styles(
               mix(token('color-foreground'), 3, own.cardGround),
             ),
             '--helix-color-surface-filled': scheme(
-              mix(token('color-foreground'), 5, 'transparent'),
+              token('color-wash-sm'),
               mix(token('color-foreground'), 6, 'transparent'),
             ),
             '--helix-color-border': scheme(
@@ -389,11 +407,15 @@ export default styles(
       web([
         rule(
           { within: 'footer-row' },
+          /* **Moved where it is drawn, not where it is laid out**: a negative margin
+             came off the footer's own width and cut a lone ghost button's label. */
           {
-            marginInline: [
-              product(first(hookOf('button', 'padding-inline'), token('space-control')), '-1'),
-              0,
-            ],
+            insetInlineStart: product(
+              first(hookOf('button', 'padding-inline'), token('space-control')),
+              '-1',
+            ),
+            marginInline: 0,
+            position: 'relative',
           },
         ),
       ]),

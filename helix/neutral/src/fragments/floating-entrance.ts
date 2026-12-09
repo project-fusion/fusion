@@ -15,7 +15,7 @@ export default fragment(
   { parts: ['surface'], own: { floatingTravel: null } },
   ({ on, own, rule }) => {
     const fast = token('duration-fast')
-    const emphasized = token('easing-emphasized')
+    const decelerate = token('easing-decelerate')
     const accelerate = token('easing-accelerate')
     const fade = token('duration-fade')
     /* The panel still has to arrive, so what goes under reduced motion is the
@@ -41,7 +41,10 @@ export default fragment(
             /* **The way out.** A change runs the transition of the state it arrives
                at, so the closed rule carries the exit: a panel accelerates away, as
                Popover's and Dialog's do, where Menu and Select left on the
-               entrance's overshoot, swelling as they went. */
+               entrance's overshoot, swelling as they went. **WebKit closes it at
+               once**: it has no `overlay` transition, so the exit never draws.
+               Left as WebKit's limit (December 9, 2026): no script holds the
+               close open. */
             transition: list(
               ['opacity', fast, accelerate],
               ['scale', fast, accelerate],
@@ -72,11 +75,13 @@ export default fragment(
             opacity: 1,
             scale: 1,
             transform: 'none',
-            /* The way in, with the small overshoot an arrival has. */
+            /* The way in, settling without overshoot (December 9, 2026): a
+               panel arrives and stops, where a marker passes its place and
+               comes back. */
             transition: list(
               ['opacity', fast, token('easing-standard')],
-              ['scale', fast, emphasized],
-              ['transform', fast, emphasized],
+              ['scale', fast, decelerate],
+              ['transform', fast, decelerate],
               ['display', fast, 'allow-discrete'],
               ['overlay', fast, 'allow-discrete'],
             ),

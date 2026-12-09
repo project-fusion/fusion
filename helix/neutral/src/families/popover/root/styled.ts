@@ -56,7 +56,7 @@ export default styles(
       popoverSurface: null,
       popoverTravel: null,
     },
-    props: { material: oneOf(['frosted', 'glass']), separation: oneOf(['plain']) },
+    props: { material: oneOf(['clear', 'frosted', 'glass']), separation: oneOf(['plain']) },
     stylesheet: 'popover/root/popover-root.generated.css',
   },
   ({ hook, on, own, rule, variants }) => {
@@ -140,7 +140,9 @@ export default styles(
           opacity: 0,
           transform: fn('translateY', own.popoverTravel),
           scale: own.popoverFrom,
-          /* Leaving, a panel accelerates away. */
+          /* Leaving, a panel accelerates away. **WebKit closes it at once**: it has
+             no `overlay` transition, so the exit never draws. Left as WebKit's limit
+             (December 9, 2026): no script holds the close open. */
           transition: list(
             ['opacity', fast, token('easing-accelerate')],
             ['scale', fast, token('easing-accelerate')],
@@ -177,14 +179,15 @@ export default styles(
           },
         ),
       ]),
-      /* Written out: the small overshoot is an arrival's, on the open panel. */
+      /* Written out: the way in, on the open panel, settling without overshoot
+         (December 9, 2026): a panel arrives and stops. */
       on({ part: 'surface', selector: '[part="surface"]:popover-open' }, [
         web([
           rule({
             transition: list(
               ['opacity', fast, token('easing-standard')],
-              ['scale', fast, token('easing-emphasized')],
-              ['transform', fast, token('easing-emphasized')],
+              ['scale', fast, token('easing-decelerate')],
+              ['transform', fast, token('easing-decelerate')],
               ['display', fast, 'allow-discrete'],
               ['overlay', fast, 'allow-discrete'],
             ),
@@ -254,11 +257,15 @@ export default styles(
       on(
         ['surface', 'arrow'],
         [
-          variants('material', {
-            glass: {
+          /* `clear`, the most see-through, for controls over a photo or a video. */
+          rule(
+            { material: ['glass', 'clear'] },
+            {
               backdropFilter: hook.backdrop(token('material-backdrop')),
               backgroundColor: hook.backgroundColor(token('material-panel')),
             },
+          ),
+          variants('material', {
             frosted: {
               backdropFilter: hook.backdrop(fn('blur', token('material-blur-lg'))),
               backgroundColor: hook.backgroundColor(token('material-translucent-strong')),

@@ -90,16 +90,17 @@ export default styles(
       ]),
       /* A panel that is not shown draws nothing, which the rules above outrank. */
       on('surface', [web([rule({ part: { hidden: true } }, { display: 'none' })])]),
-      /* **A stop settles in and fades out**, as `Popover`'s panel does, on
-         opacity and scale alone: the floating controller places a bubble
-         through `translate`, which a transition here would drag from the
-         corner. Leaving, it accelerates away and is drawn until it has gone. */
+      /* **A stop settles in and fades out**, as `Popover`'s panel does and on its
+         timing, `fast` (it took `normal`), on opacity and scale alone: the floating
+         controller places a bubble through `translate`, which a transition here would
+         drag from the corner. Leaving, it accelerates away and is drawn until it has
+         gone. */
       on('surface', [
         web([
           rule({
             transition: list(
-              ['opacity', token('duration-normal'), token('easing-decelerate')],
-              ['scale', token('duration-normal'), token('easing-decelerate')],
+              ['opacity', token('duration-fast'), token('easing-standard')],
+              ['scale', token('duration-fast'), token('easing-decelerate')],
               ['display', token('duration-fast'), 'allow-discrete'],
               ['overlay', token('duration-fast'), 'allow-discrete'],
             ),
@@ -118,6 +119,17 @@ export default styles(
             },
           ),
           rule({ startingStyle: true }, { opacity: 0, scale: 0.96 }),
+          /* **Under reduced motion a stop fades and does not scale**, over `fade`: it
+             appeared in one frame. */
+          rule([{ reducedMotion: true }, { part: { hidden: true }, reducedMotion: true }], {
+            scale: 'none',
+            transition: list(
+              ['opacity', token('duration-fade'), token('easing-standard')],
+              ['display', token('duration-fade'), 'allow-discrete'],
+              ['overlay', token('duration-fade'), 'allow-discrete'],
+            ),
+          }),
+          rule({ reducedMotion: true, startingStyle: true }, { scale: 'none' }),
         ]),
       ]),
       /* The title, and the line under it, when they are passed in on their own. */

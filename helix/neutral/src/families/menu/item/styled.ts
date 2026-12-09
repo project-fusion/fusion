@@ -55,6 +55,8 @@ export default styles(
       floatingShadow: null,
       menuBleed: null,
       menuItemGlide: null,
+      menuItemGlidePress: null,
+      menuItemGlidePressDanger: null,
       menuItemInk: null,
       menuItemPress: null,
       menuItemRadius: null,
@@ -143,7 +145,19 @@ export default styles(
           { has: 'disabled' },
           { web: { cursor: 'not-allowed' }, opacity: token('opacity-disabled') },
         ),
-        rule({ active: true }, { backgroundColor: own.menuItemPress(token('color-press')) }),
+        /* Over the menu's highlight, only the rest of the press: see the menu's table. */
+        rule(
+          { active: true },
+          {
+            backgroundColor: first(own.menuItemGlidePress, own.menuItemPress, token('color-press')),
+          },
+        ),
+        /* **And a destructive row's press a step past its hover, 16 and 20%**, the
+           rest of it over the menu's highlight, as a normal row's is. */
+        rule(
+          { active: true, lacks: 'disabled', tone: 'danger' },
+          { backgroundColor: first(own.menuItemGlidePressDanger, own.menuItemPress) },
+        ),
         /* Forced colors: a disabled row is GrayText, whole. */
         web([rule({ forcedColors: true, has: 'disabled' }, { color: 'GrayText', opacity: 1 })]),
       ]),
@@ -279,7 +293,15 @@ export default styles(
          that its highlight draws the wash, and the highlight is on the
          panel, which they are not on. */
       on({ part: 'surface', selector: '[part="surface"] ::slotted(*)' }, [
-        web([rule({ own: { menuItemGlide: 'initial' } })]),
+        web([
+          rule({
+            own: {
+              menuItemGlide: 'initial',
+              menuItemGlidePress: 'initial',
+              menuItemGlidePressDanger: 'initial',
+            },
+          }),
+        ]),
       ]),
       /* The flyout, the menu's own floating panel and entrance beside the row,
          handed the menu's hooks. */
