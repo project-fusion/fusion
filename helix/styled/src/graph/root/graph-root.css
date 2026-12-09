@@ -524,7 +524,13 @@ slot[name="filter-icon"]::slotted(*) {
   padding: var(--helix-space-sm);
 }
 
+/* **In its own cell by name**, the one the empty message shares. Placed by
+   the grid's flow it went after the message, which is placed by name and so
+   first: the list stood in a third row 8 pixels tall at the panel's foot
+   while the graph had no notes, and jumped to the top when they came, a
+   layout shift of 0.139 on the preview. */
 [part="list"] {
+  grid-area: 2 / 1;
   min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
