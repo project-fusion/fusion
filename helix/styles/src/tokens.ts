@@ -1238,6 +1238,29 @@ export const TOKENS: Token[] = [
     'inset 0 0 0 100vmax light-dark( color-mix(in oklab, var(--_helix-neutral-0) 40%, transparent), color-mix(in oklab, var(--_helix-neutral-0) 10%, transparent) )',
     'The wash that brightens a glass control while it is pressed.',
   ],
+  /* **The press of a control that sits on glass or clear without carrying
+     it**, such as a Button on a glass Card or an Icon Button in a Stage Panel
+     toolbar. Such a control pressed with its own ink wash and darkened, light
+     224 to 188, while the panel under it brightens under a press: two
+     materials in one gesture, in round 19. The owner decided on December 9,
+     2026 that it takes the glass press. These are no press of their own by
+     default; a glass or clear surface sets them to the glass press for what
+     it holds, and an opaque or frosted surface sets them back, in `_modes.css`. */
+  [
+    'material-inner-press-ink',
+    '100%',
+    'How much of its own press wash a control keeps: all of it, and none on glass or clear.',
+  ],
+  [
+    'material-inner-press-wash',
+    'inset 0 0 0 0 transparent',
+    'The wash a control on glass or clear brightens by while it is pressed. None elsewhere.',
+  ],
+  [
+    'material-inner-press-scale',
+    '1',
+    'How far a control on glass or clear grows while it is pressed. 1 elsewhere.',
+  ],
   /* **A thumb that travels, as glass.** Toggle Group's selection is a marker
      that slides to the item chosen, and Toggle Group has no material of its
      own: so these say nothing at the root, and the glass and clear surfaces

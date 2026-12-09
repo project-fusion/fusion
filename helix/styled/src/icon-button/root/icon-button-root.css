@@ -615,9 +615,14 @@
     --_icon-button-pressed-fill,
     var(
       --icon-button-background-color,
-      light-dark(
-        color-mix(in oklab, var(--_icon-button-tone) 16%, transparent),
-        color-mix(in oklab, var(--_icon-button-tone) 20%, transparent)
+      color-mix(
+        in oklab,
+        light-dark(
+            color-mix(in oklab, var(--_icon-button-tone) 16%, transparent),
+            color-mix(in oklab, var(--_icon-button-tone) 20%, transparent)
+          )
+          var(--helix-material-inner-press-ink),
+        transparent
       )
     )
   );
@@ -635,9 +640,14 @@
     --_icon-button-pressed-fill,
     var(
       --icon-button-background-color,
-      light-dark(
-        color-mix(in oklab, var(--_icon-button-tone) 16%, transparent),
-        color-mix(in oklab, var(--_icon-button-tone) 20%, transparent)
+      color-mix(
+        in oklab,
+        light-dark(
+            color-mix(in oklab, var(--_icon-button-tone) 16%, transparent),
+            color-mix(in oklab, var(--_icon-button-tone) 20%, transparent)
+          )
+          var(--helix-material-inner-press-ink),
+        transparent
       )
     )
   );
@@ -648,9 +658,33 @@
     --_icon-button-pressed-fill,
     var(
       --icon-button-background-color,
-      color-mix(in oklab, var(--_icon-button-tone) 30%, transparent)
+      color-mix(
+        in oklab,
+        color-mix(in oklab, var(--_icon-button-tone) 30%, transparent)
+          var(--helix-material-inner-press-ink),
+        transparent
+      )
     )
   );
+}
+
+/* **On glass or clear, the press of glass**, for an Icon Button that sits
+   there without carrying the material: a white wash over its ground and a
+   swell, carried by `material-inner-press-*`, which are nothing elsewhere.
+   One that carries the material is drawn by its own rules above. A solid
+   one keeps its fill's press. Decided by the owner on December 9, 2026. */
+:host(:not(:disabled):not([emphasis="solid"]):not([material]):not([raised]))
+  [part="button"]:active {
+  box-shadow: var(--helix-material-inner-press-wash);
+  scale: var(--helix-material-inner-press-scale);
+}
+
+:host(:not([material])) [part="button"] {
+  transition:
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    box-shadow var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    scale var(--helix-duration-slow) var(--helix-easing-spring);
 }
 
 /* The press reaches `--helix-size-target`, in a transparent box, so nothing drawn

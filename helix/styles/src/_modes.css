@@ -215,6 +215,20 @@
   --helix-color-info: var(--_helix-glass-info);
   --helix-color-success: var(--_helix-glass-success);
   --helix-color-warning: var(--_helix-glass-warning);
+  /* **What it holds presses as glass does**, a white wash and a swell over a
+     clear ground, rather than with its own ink: a Button on a glass Card
+     darkened under a press while the Card brightened, in round 19. Decided by
+     the owner on December 9, 2026. */
+  --helix-material-inner-press-ink: 0%;
+  --helix-material-inner-press-scale: var(--helix-material-press-scale);
+  /* In dark, 10% of white over the 12% hover it lies on, as a glass Icon
+     Button's press lies over its hovered ground, since the control's own ink
+     goes: 10% alone left the press under the hover, 59 against 64. */
+  --helix-material-inner-press-wash: inset 0 0 0 100vmax
+    light-dark(
+      color-mix(in oklab, var(--_helix-neutral-0) 40%, transparent),
+      color-mix(in oklab, var(--_helix-neutral-0) 21%, transparent)
+    );
   /* The sliding selection of a Toggle Group on glass is glass too: the
      marker lets the track through as a lens, and brightens and swells as a
      pressed glass control does while it travels. Worked out here, so the
@@ -298,6 +312,17 @@
     transparent
   );
   --helix-material-translucent: var(--helix-material-panel);
+  /* What it holds presses as glass does, as on glass. */
+  --helix-material-inner-press-ink: 0%;
+  --helix-material-inner-press-scale: var(--helix-material-press-scale);
+  /* In dark, 10% of white over the 12% hover it lies on, as a glass Icon
+     Button's press lies over its hovered ground, since the control's own ink
+     goes: 10% alone left the press under the hover, 59 against 64. */
+  --helix-material-inner-press-wash: inset 0 0 0 100vmax
+    light-dark(
+      color-mix(in oklab, var(--_helix-neutral-0) 40%, transparent),
+      color-mix(in oklab, var(--_helix-neutral-0) 21%, transparent)
+    );
   color-scheme: dark;
   /* Clear takes the glass thumb as it takes the rim: the
      marker lets the track through as a lens, and brightens and swells as a
@@ -313,6 +338,30 @@
 
 [material="clear"] {
   --helix-material-glass-opacity: var(--helix-material-clear-opacity);
+}
+
+/* **An opaque or a frosted surface inside glass gives its controls their own
+   press back**, so a solid Card or a frosted panel on a glass Stage Panel
+   presses as it would on the page. Frosted stays matte. The surfaces glass
+   names, Icon Button aside, which is a control and keeps what it is on. */
+:where(
+  helix-app-header,
+  helix-canvas-node,
+  helix-card,
+  helix-command,
+  helix-dialog,
+  helix-drawer,
+  helix-map-marker,
+  helix-menu,
+  helix-popover,
+  helix-stage-panel,
+  helix-tooltip
+):not([material="glass"], [material="clear"]),
+[data-material="frosted"],
+[data-material="solid"] {
+  --helix-material-inner-press-ink: 100%;
+  --helix-material-inner-press-scale: 1;
+  --helix-material-inner-press-wash: inset 0 0 0 0 transparent;
 }
 
 /* **The operating system's answer, where nothing has overridden it**, and so
