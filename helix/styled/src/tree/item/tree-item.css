@@ -339,8 +339,11 @@ slot[name="start"]::slotted(*) {
   grid-template-rows: 0fr;
 }
 
+/* **Only once the item has settled**, so a branch open from the start is drawn
+   open: an item upgraded after the page's first frame grew its rows in on load
+   (round 25). */
 @starting-style {
-  [part="group"]:not([hidden]) {
+  :host(:state(settled)) [part="group"]:not([hidden]) {
     grid-template-rows: 0fr;
   }
 }
