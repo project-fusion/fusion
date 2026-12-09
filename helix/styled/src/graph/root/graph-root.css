@@ -268,6 +268,14 @@
     scrollbar-width: none;
   }
 
+  /* **Kept where the reader asked for less motion**: the fade follows the
+     scroll's position and nothing moves on its own. */
+  @media (prefers-reduced-motion: reduce) {
+    [part="legend"] {
+      animation-duration: auto;
+    }
+  }
+
   [part="legend"]:dir(rtl) {
     mask-image: linear-gradient(to left, #000 calc(100% - var(--_legend-fade)), transparent);
   }

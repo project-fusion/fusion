@@ -32,7 +32,7 @@ const staged = async (panel: string, width = 900): Promise<HTMLElement> => {
     <helix-graph label="A mind" legend no-panel style="block-size: 100%"><div></div></helix-graph>
     <helix-stage-panel label="Thoughts" slot="${panel}"><div style="inline-size: 200px; block-size: 40px"></div></helix-stage-panel>
   </helix-stage>`)) as Updatable
-  const graph = stage.querySelector('helix-graph') as Updatable & { nodes: unknown[] }
+  const graph = stage.querySelector('helix-graph') as unknown as Updatable & { nodes: unknown[] }
   graph.nodes = GROUPS.map((group, at) => ({ group, id: String(at), label: group }))
   for (let pass = 0; pass < 6; pass++) {
     await new Promise((resolve) => requestAnimationFrame(resolve))
@@ -98,7 +98,7 @@ describe('a narrow graph legend that fits', () => {
       (await mount(`<helix-stage style="display: block; inline-size: 390px; block-size: 600px">
       <helix-graph label="Two" legend no-panel style="block-size: 100%"><div></div></helix-graph>
     </helix-stage>`)) as Updatable
-    const graph = stage.querySelector('helix-graph') as Updatable & { nodes: unknown[] }
+    const graph = stage.querySelector('helix-graph') as unknown as Updatable & { nodes: unknown[] }
     graph.nodes = ['A', 'B'].map((group, at) => ({ group, id: String(at), label: group }))
     for (let pass = 0; pass < 6; pass++) {
       await new Promise((resolve) => requestAnimationFrame(resolve))
