@@ -7,6 +7,17 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* **On a tablet, the rows beside the reading.** The trace runs down in rows
+   below 64rem, about 22rem wide, so from 48rem it stands at the start and the
+   answers, the derivation and the deletion stack beside it, where the drawing
+   alone left the width empty. */
+@media (48rem <= width < 64rem) {
+  .trace {
+    align-items: start;
+    grid-template-columns: 22rem minmax(0, 1fr);
+  }
+}
+
 /* The three parts of the reading under the drawing: side by side from the
    band's own split width up, with a rule between, and stacked below it. */
 .traceRow {
@@ -92,6 +103,21 @@
   --graph-border-color: transparent;
 }
 
+/* **As tall as the drawing, in columns.** The columns are about two and a half
+   times as wide as they are tall, and a frame 34rem tall at every width left
+   about half of it empty from 1024 up: at 1024 the drawing stood 280px tall in
+   544 (round 19). The frame takes the drawing's shape from the column's width,
+   with room for the controls, and keeps 34rem as its ceiling. */
+@media (width >= 64rem) {
+  .traceDrawing {
+    container-type: inline-size;
+  }
+
+  .traceFrame {
+    --graph-block-size: clamp(18rem, 42cqi, 34rem);
+  }
+}
+
 /* **Tall on a phone**, where the trace runs down the screen one note to a
    line: tall enough for a line each at a size a name reads at. 62rem held 46
    lines; the example takes 35 since the groups' names moved to the legend and
@@ -108,7 +134,7 @@
    edge. This drawing is tall and the box leaves room under the last note, so
    the six groups take two rows across the full width, clear of the controls,
    which sit at the top. */
-@media (max-width: 40rem) {
+@media (width < 64rem) {
   .traceFrame {
     --graph-block-size: 64rem;
   }
@@ -142,7 +168,7 @@
   display: none;
 }
 
-@media (max-width: 40rem) {
+@media (width < 64rem) {
   .columns {
     display: none;
   }

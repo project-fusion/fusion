@@ -65,8 +65,16 @@ const SNAPSHOTS = (['columns', 'rows'] as const).map((layout) => ({
   }),
 }))
 
-/** Where the trace turns from columns to rows: a phone's width, as the page's own narrow layout. */
-const NARROW = '(max-width: 40rem)'
+/**
+ * Where the trace turns from columns to rows: below the band's own split width.
+ *
+ * **A tablet reads the rows too.** At 768 the six columns had about 620px, and
+ * the lit names ran over the links and nodes beside them ("October price
+ * retrieval" over its own note), measured December 9, 2026. In rows each name
+ * has a line to itself, and from 48rem the drawing stands beside the answers
+ * and their derivation, which fill the width the rows leave (`trace-graph.module.css`).
+ */
+const NARROW = '(width < 64rem)'
 
 /**
  * An example trace, drawn with Helix Graph by Sigma.js: four answers and
