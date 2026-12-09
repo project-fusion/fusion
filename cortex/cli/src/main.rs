@@ -21,6 +21,7 @@ mod memory;
 mod models;
 mod render;
 mod script;
+mod search;
 mod settings;
 mod source;
 

@@ -301,6 +301,7 @@ async fn handover_output(path: &Path, case: &Case, handover: &Handover) -> Outco
         decisions: Vec::new(),
         all: false,
         most: 5,
+        search: None,
     };
     let report = context::assemble(ask, &[Scope::Personal]).await?;
     Ok(context::render(&report, Paint::never()))
