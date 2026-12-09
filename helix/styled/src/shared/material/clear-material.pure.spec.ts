@@ -15,13 +15,16 @@ const read = (name: string): string =>
 
 /** The body of the one `@media` block that sets the backdrop to `none`. */
 const solid = (): string => {
-  const base = readFileSync(join(styles, 'base.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-  for (const match of base.matchAll(/@media([^{]+)\{((?:[^{}]*\{[^{}]*\})+)\s*\}/g)) {
+  const preferences = readFileSync(join(styles, '_preferences.css'), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  )
+  for (const match of preferences.matchAll(/@media([^{]+)\{((?:[^{}]*\{[^{}]*\})+)\s*\}/g)) {
     if (/--helix-material-backdrop:\s*none/.test(match[2] ?? '')) {
       return (match[2] ?? '').replace(/\s+/g, ' ')
     }
   }
-  throw new Error('no block in base.css sets the backdrop to none')
+  throw new Error('no block in _preferences.css sets the backdrop to none')
 }
 
 describe('the clear material', () => {

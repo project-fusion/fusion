@@ -2,24 +2,27 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/* Glass going solid for a reader who asks the system for it, read off the base
-   layer every page loads. A browser spec cannot emulate the media features, so
-   the rule is held here as written. */
+/* Glass going solid for a reader who asks the system for it, read off the
+   preferences the token layer writes after the tokens. A browser spec cannot
+   emulate the media features, so the rule is held here as written. */
 
-const base = readFileSync(join(import.meta.dir, '../../../../styles/src/base.css'), 'utf8').replace(
-  /\/\*[\s\S]*?\*\//g,
-  '',
-)
+const uncommented = (name: string): string =>
+  readFileSync(join(import.meta.dir, '../../../../styles/src', name), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  )
+const base = uncommented('base.css')
+const preferences = uncommented('_preferences.css')
 
 /** The body of the one `@media` block that sets the backdrop to `none`. */
 const solid = (): { body: string; query: string } => {
-  for (const match of base.matchAll(/@media([^{]+)\{((?:[^{}]*\{[^{}]*\})+)\s*\}/g)) {
+  for (const match of preferences.matchAll(/@media([^{]+)\{((?:[^{}]*\{[^{}]*\})+)\s*\}/g)) {
     const [, query = '', body = ''] = match
     if (/--helix-material-backdrop:\s*none/.test(body)) {
       return { body, query: query.trim() }
     }
   }
-  throw new Error('no block in base.css sets the backdrop to none')
+  throw new Error('no block in _preferences.css sets the backdrop to none')
 }
 
 describe('glass that goes solid', () => {
@@ -80,7 +83,7 @@ describe('one glass', () => {
   })
 
   test('the thumb a surface turns on goes solid with the surface', () => {
-    const blocks = [...base.matchAll(/@media([^{]+)\{((?:[^{}]*\{[^{}]*\})+)\s*\}/g)]
+    const blocks = [...preferences.matchAll(/@media([^{]+)\{((?:[^{}]*\{[^{}]*\})+)\s*\}/g)]
     const thumb = blocks.find(
       ([, , body = '']) =>
         body.includes('[data-material="glass"]') &&
@@ -92,7 +95,7 @@ describe('one glass', () => {
 
   test('swells nothing where motion is reduced', () => {
     const reduced = [
-      ...base.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?\})\s*\}/g),
+      ...preferences.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?\})\s*\}/g),
     ]
       .map((match) => match[1] ?? '')
       .join(' ')
