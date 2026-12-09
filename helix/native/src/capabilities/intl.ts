@@ -1,16 +1,24 @@
-import { shouldPolyfill as needsDisplayNames } from '@formatjs/intl-displaynames/should-polyfill.js'
 import { shouldPolyfill as needsCanonical } from '@formatjs/intl-getcanonicallocales/should-polyfill.js'
 import { shouldPolyfill as needsList } from '@formatjs/intl-listformat/should-polyfill.js'
 import { shouldPolyfill as needsLocale } from '@formatjs/intl-locale/should-polyfill.js'
 import { shouldPolyfill as needsPlurals } from '@formatjs/intl-pluralrules/should-polyfill.js'
 import { shouldPolyfill as needsRelative } from '@formatjs/intl-relativetimeformat/should-polyfill.js'
 import { installNumberFormat } from './number-format'
+import { missingPolyfill } from './polyfill'
 
 /**
  * Installs the pieces of `Intl` the engine lacks, from FormatJS: Hermes has
  * `Collator`, `NumberFormat`, and `DateTimeFormat`, and the words registry
  * and the formatters also read `Locale`, `PluralRules`,
  * `RelativeTimeFormat`, `ListFormat`, and `DisplayNames`. The native locale capability's install calls it.
+ *
+ * **`DisplayNames` and `NumberFormat` are optional peers**, the two largest
+ * polyfills, about 190 MB installed between them, mostly locale data. Each is
+ * required inside a `try`, which Metro bundles as an optional dependency, and
+ * without it a date field's segments are named by their kind, as `month`, and
+ * numbers are written by the engine. The rest are dependencies: core
+ * constructs `Locale`, `PluralRules`, `RelativeTimeFormat`, and `ListFormat`
+ * itself. `helix/native/README.md` says which an app needs.
  *
  * **Only what is missing runs**, in the order each piece needs the one
  * before: canonical tags, then `Locale`, then `PluralRules`, which
@@ -22,8 +30,8 @@ import { installNumberFormat } from './number-format'
  * **`DateTimeFormat` is not filled.** Its polyfill carries time-zone data
  * and is large, so the options Hermes writes are measured on devices first,
  * as `dateTimeSupport` reports them. An engine with its own keeps its
- * own. Metro bundles each `require` all the same, so the polyfills add to
- * the download on every engine.
+ * own. Metro bundles each `require` that resolves all the same, so an
+ * installed polyfill adds to the download on every engine.
  *
  * **English data comes with them.** An app with words in another locale
  * loads that locale's data once the polyfills are in, as
@@ -51,9 +59,13 @@ export const installIntl = (): void => {
     require('@formatjs/intl-listformat/polyfill.js')
     require('@formatjs/intl-listformat/locale-data/en.js')
   }
-  if (needsDisplayNames('en') !== undefined) {
-    require('@formatjs/intl-displaynames/polyfill.js')
-    require('@formatjs/intl-displaynames/locale-data/en.js')
+  if (typeof Intl.DisplayNames?.supportedLocalesOf !== 'function') {
+    try {
+      require('@formatjs/intl-displaynames/polyfill.js')
+      require('@formatjs/intl-displaynames/locale-data/en.js')
+    } catch (error) {
+      missingPolyfill('@formatjs/intl-displaynames', 'Intl.DisplayNames', error)
+    }
   }
   installNumberFormat()
 }

@@ -18,6 +18,7 @@
  */
 
 import type { NumberFormat as Filled } from '@formatjs/intl-numberformat'
+import { missingPolyfill } from './polyfill'
 
 /** Whether the engine's `Intl.NumberFormat` writes each option a number family needs, by the option. */
 export interface NumberSupport {
@@ -70,8 +71,18 @@ export const installNumberFormat = (): void => {
     return
   }
   const own = Intl.NumberFormat
-  const formatjs = (require('@formatjs/intl-numberformat') as { NumberFormat: typeof Filled })
-    .NumberFormat
+  let formatjs: typeof Filled
+  try {
+    formatjs = (require('@formatjs/intl-numberformat') as { NumberFormat: typeof Filled })
+      .NumberFormat
+  } catch (error) {
+    missingPolyfill(
+      '@formatjs/intl-numberformat',
+      'Intl.NumberFormat that writes compact notation, signs, and time units',
+      error,
+    )
+    return
+  }
   const NumberFormat = function NumberFormat(
     locales?: string | readonly string[],
     options?: Intl.NumberFormatOptions,
@@ -99,5 +110,11 @@ export const installNumberFormat = (): void => {
     value: NumberFormat,
     writable: true,
   })
-  require('@formatjs/intl-numberformat/locale-data/en.js')
+  /* After the constructor stands, which the data adds itself to. Inside a
+     `try` as well, so Metro bundles it as optional too. */
+  try {
+    require('@formatjs/intl-numberformat/locale-data/en.js')
+  } catch (error) {
+    missingPolyfill('@formatjs/intl-numberformat', 'English number data', error)
+  }
 }

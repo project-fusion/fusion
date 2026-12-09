@@ -31,7 +31,7 @@ fullscreen, the find bar's options, links and the keyboard chords are the
 web's.
 
 ```sh
-npx expo install @fusion.dev/helix react-native-gesture-handler react-native-reanimated react-native-worklets
+npx expo install @fusion.dev/helix @fusion.dev/helix-native react-native-gesture-handler react-native-reanimated react-native-worklets
 ```
 
 Wrap your app in `HelixRoot` once, and import each family from its entry in
@@ -868,10 +868,54 @@ fake clock drives the web's and a phone's alike.
   declares a `clock` runs it as the clock machine, which gives every
   derivation of the element the time of the last tick as `now`.
 
+## Intl on Hermes
+
+Hermes has `Intl.getCanonicalLocales`, `Collator`, `NumberFormat`, and
+`DateTimeFormat`, and none of `Locale`, `PluralRules`, `RelativeTimeFormat`,
+`ListFormat`, or `DisplayNames`. `HelixRoot` fills each one the engine lacks
+from FormatJS, with English data, and leaves an engine's own in place.
+
+| Package | Installed | Fills |
+|---|---|---|
+| `@formatjs/intl-getcanonicallocales` | With this package | Canonical locale tags |
+| `@formatjs/intl-locale` | With this package | `Intl.Locale`, which the words registry reads |
+| `@formatjs/intl-pluralrules` | With this package | Plural words, as "1 file" and "2 files" |
+| `@formatjs/intl-relativetimeformat` | With this package | "Yesterday" and "in 3 days" |
+| `@formatjs/intl-listformat` | With this package | Lists, as "tea, milk, and sugar" |
+| `@formatjs/intl-displaynames` | By the app, if it wants them | A date field's segment names |
+| `@formatjs/intl-numberformat` | By the app, if it wants them | Compact numbers, signs, and time units on iOS |
+
+**The last two are optional peers**, about 190 MB installed between them,
+mostly the data of every locale. Install them where the app shows date fields
+or compact numbers on iOS:
+
+```sh
+npx expo install @formatjs/intl-displaynames @formatjs/intl-numberformat
+```
+
+A development build warns once for each one that a missing piece needs.
+
+**Only English data is loaded.** An app with words in another locale loads
+that locale's data, and only that locale's, after `HelixRoot` has installed
+the polyfills, from each package it uses:
+
+```ts
+import '@formatjs/intl-pluralrules/locale-data/fr'
+import '@formatjs/intl-relativetimeformat/locale-data/fr'
+import '@formatjs/intl-listformat/locale-data/fr'
+import '@formatjs/intl-displaynames/locale-data/fr'
+import '@formatjs/intl-numberformat/locale-data/fr'
+```
+
+Metro bundles only the files an app imports, so the locales an app leaves out
+add nothing to its download.
+
 ## Peers
 
 | Package | Needed for |
 |---|---|
+| `@formatjs/intl-displaynames` | The names of a date field's segments, as "month", where the engine has no `Intl.DisplayNames`, as Hermes has none. Optional: without it, a segment is named by its kind |
+| `@formatjs/intl-numberformat` | Compact numbers, signs, and time units where the engine writes them wrongly, as Hermes on iOS does. Optional: without it, the engine writes them, as "1,500,000" for "1.5M" |
 | `@floating-ui/react-native` | Placing a layer against its anchor, as a popover against its trigger. Optional: an app that draws no such layer does without it, and one that draws one is told to install it |
 | `expo-blur` | The blur `backdrop-filter` draws behind a box on iOS, and behind a layer on Android. Optional: without it, a box draws its own background alone |
 | `expo-clipboard` | Putting text on the clipboard, as a copy button does. Optional: without it, every copy fails and says so |
@@ -890,9 +934,14 @@ fake clock drives the web's and a phone's alike.
 | `react-native-svg` 15 | Vectors, such as a meter's ring and an icon. Optional: an app that draws none does without it |
 | `react-native-worklets` | Reanimated's worklets |
 
-**Each peer is optional to npm**, since `@fusion.dev/helix` depends on this
-package and a web app installs it too, and npm installs a dependency's
-required peers. A React Native app needs every peer but
+**This package is an optional peer of `@fusion.dev/helix`**, so a web app
+installs neither it nor React Native, and a React Native app installs it beside
+`@fusion.dev/helix`. Without it, the first Helix module a phone runs throws an
+error that names it.
+
+**Each peer is optional to npm** as well, so npm installs none of them on its
+own. A React Native app needs every peer but `@formatjs/intl-displaynames`,
+`@formatjs/intl-numberformat`,
 `@floating-ui/react-native`, `@shopify/react-native-skia`, `@xterm/headless`, `expo-blur`, `expo-clipboard`,
 `expo-document-picker`, `expo-file-system`, `expo-haptics`,
 `expo-image-picker`, `expo-sharing`, `react-native-safe-area-context`, and
