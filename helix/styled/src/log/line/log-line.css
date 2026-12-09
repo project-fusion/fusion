@@ -231,3 +231,18 @@ button[part="number"]:focus-visible {
     print-color-adjust: exact;
   }
 }
+
+/* **A number that links or presses is `--helix-size-target` wide**, 24 under
+   a mouse and 44 on a touch screen, in a transparent box, so nothing drawn
+   moves. Only wider: taller, each box took the taps of the lines beside it.
+   A line's number pressed 16 by 20 on a phone (round 25). */
+:where(a, button)[part="number"] {
+  position: relative;
+}
+
+:where(a, button)[part="number"]::after {
+  content: "";
+  inset-block: 0;
+  inset-inline: calc((var(--helix-size-target) - 100%) / -2);
+  position: absolute;
+}
