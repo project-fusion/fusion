@@ -186,6 +186,15 @@ pub(crate) fn judge(
     })
 }
 
+/// What a difference measured, for a verdict that found one.
+fn measured(verdict: Verdict) -> Measure {
+    match verdict {
+        Verdict::Differs(measure) | Verdict::Within(measure) => measure,
+        Verdict::Resized { from, to } => Measure::Size { a: from, b: to },
+        Verdict::Matched | Verdict::Missing => Measure::Pixels(0),
+    }
+}
+
 /// The config file asked for, or the first of [`NAMES`] in the working
 /// directory.
 fn find(asked: Option<&Path>) -> Outcome<PathBuf> {
@@ -431,6 +440,65 @@ fn paths(entry: &Entry, shot: &Shot) -> (PathBuf, PathBuf) {
         entry.dir.join(format!("{}{suffix}.png", entry.stem)),
         entry.dir.join(format!("{}{suffix}.diff.png", entry.stem)),
     )
+}
+
+/// A shot's second kept picture, beside its baseline, which an exception with
+/// `alternate` names.
+fn alternate_path(entry: &Entry, shot: &Shot) -> PathBuf {
+    entry
+        .dir
+        .join(format!("{}{}.alternate.png", entry.stem, shot.suffix()))
+}
+
+/// **A capture that differs from its baseline, held against the second picture
+/// its exception keeps.** `None` when the shot keeps none, or when the capture
+/// differs from that one too, and the difference from the baseline stands.
+/// Matching it passes, said as a tolerance with the exception's reason, so
+/// every run names the shot that took its second picture, and an update holds
+/// both pictures as they are (see [`held`]). An exception whose second picture is not there
+/// breaks the shot, since it vouches for a file nobody can review.
+fn second_picture(
+    exception: Option<&Exception>,
+    entry: &Entry,
+    shot: &Shot,
+    bytes: &[u8],
+    diff: &Diff,
+    allowed: usize,
+    measure: Measure,
+) -> Option<Fate> {
+    let one = exception.filter(|one| one.alternate)?;
+    let path = alternate_path(entry, shot);
+    let name = path
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    let Ok(kept) = fs::read(&path) else {
+        return Some(Fate::Broken(format!(
+            "its exception keeps a second picture, {name}, and there is none beside the baseline. Add it, or take the exception out."
+        )));
+    };
+    match judge(Some(&kept), bytes, diff, allowed) {
+        Err(why) => Some(Fate::Broken(format!("{name}: {why}"))),
+        Ok(Verdict::Matched | Verdict::Within(_)) => Some(Fate::Tolerated {
+            measure,
+            reason: format!(
+                "It matches its second kept picture, {name}. {}{}",
+                one.reason,
+                one.measured
+                    .as_ref()
+                    .map_or_else(String::new, |measured| format!(" Measured: {measured}"))
+            ),
+        }),
+        Ok(_) => None,
+    }
+}
+
+/// What an update makes of a shot's fate: a capture its second picture
+/// accepts writes neither picture.
+fn held(fate: Fate, update: bool) -> Fate {
+    match fate {
+        Fate::Tolerated { .. } if update => Fate::Held,
+        fate => fate,
+    }
 }
 
 /// One shot in the shape the driver takes. The harness rules are for an HTML
@@ -1213,7 +1281,19 @@ pub fn run(options: &Options) -> Outcome<Code> {
                 Err(why) => {
                     results.insert((at, shot), Fate::Broken(why));
                 }
-                Ok(Verdict::Differs(_) | Verdict::Resized { .. }) => {
+                Ok(verdict @ (Verdict::Differs(_) | Verdict::Resized { .. })) => {
+                    if let Some(fate) = second_picture(
+                        exception,
+                        entry,
+                        picture,
+                        bytes,
+                        diff_of(entry),
+                        allowed_for(entry, picture),
+                        measured(verdict),
+                    ) {
+                        results.insert((at, shot), held(fate, options.update));
+                        continue;
+                    }
                     firsts.insert((at, shot), bytes.clone());
                     again.push((at, shot));
                 }
@@ -1320,92 +1400,114 @@ pub fn run(options: &Options) -> Outcome<Code> {
                     Fate::Broken("the driver returned no picture on the second take".to_string())
                 }
                 (None, Some(bytes)) => {
-                    match judge(
+                    let verdict = judge(
                         existing.as_deref(),
                         bytes,
                         diff,
                         allowed_for(entry, picture),
-                    ) {
-                        Err(why) => Fate::Broken(why),
-                        Ok(Verdict::Matched | Verdict::Within(_)) if options.update => {
-                            if options.boxes {
-                                carry(existing.as_deref(), bytes, &baseline)?.unwrap_or(Fate::Held)
-                            } else {
-                                Fate::Held
-                            }
+                    );
+                    let second = match &verdict {
+                        Ok(one @ (Verdict::Differs(_) | Verdict::Resized { .. })) => {
+                            second_picture(
+                                exception_for(&config.exceptions, entry, picture),
+                                entry,
+                                picture,
+                                bytes,
+                                diff,
+                                allowed_for(entry, picture),
+                                measured(*one),
+                            )
+                            .map(|fate| held(fate, options.update))
                         }
-                        Ok(Verdict::Matched | Verdict::Within(_)) => {
-                            /* The first take in the report, beside the baseline
-                            and marked where it differed, when the two are one
-                            size. */
-                            if let (Some(kept), Some(taken)) =
-                                (existing.as_deref(), firsts.get(&(at, shot)))
-                            {
-                                if let (Ok(before), Ok(after)) =
-                                    (image::decode(kept), image::decode(taken))
+                        _ => None,
+                    };
+                    if let Some(fate) = second {
+                        fate
+                    } else {
+                        match verdict {
+                            Err(why) => Fate::Broken(why),
+                            Ok(Verdict::Matched | Verdict::Within(_)) if options.update => {
+                                if options.boxes {
+                                    carry(existing.as_deref(), bytes, &baseline)?
+                                        .unwrap_or(Fate::Held)
+                                } else {
+                                    Fate::Held
+                                }
+                            }
+                            Ok(Verdict::Matched | Verdict::Within(_)) => {
+                                /* The first take in the report, beside the baseline
+                                and marked where it differed, when the two are one
+                                size. */
+                                if let (Some(kept), Some(taken)) =
+                                    (existing.as_deref(), firsts.get(&(at, shot)))
                                 {
-                                    if (before.width, before.height) == (after.width, after.height)
+                                    if let (Ok(before), Ok(after)) =
+                                        (image::decode(kept), image::decode(taken))
                                     {
-                                        let (_, drawn) =
-                                            diff::marked(&before, &after, diff.threshold);
-                                        /* What moved on the first take, traced
-                                        through the second take's boxes, so a
-                                        shot that keeps needing two says what
-                                        will not hold still. */
-                                        if let Some(now) = boxes::read(bytes) {
-                                            attributions.insert(
-                                                (at, shot),
-                                                boxes::attribute(
-                                                    &boxes::regions(&drawn),
-                                                    &now,
-                                                    boxes::read(kept).as_deref(),
-                                                    &files,
-                                                ),
-                                            );
-                                        }
-                                        if let Ok(encoded) = image::encode(&drawn) {
-                                            first_diffs.insert((at, shot), encoded);
+                                        if (before.width, before.height)
+                                            == (after.width, after.height)
+                                        {
+                                            let (_, drawn) =
+                                                diff::marked(&before, &after, diff.threshold);
+                                            /* What moved on the first take, traced
+                                            through the second take's boxes, so a
+                                            shot that keeps needing two says what
+                                            will not hold still. */
+                                            if let Some(now) = boxes::read(bytes) {
+                                                attributions.insert(
+                                                    (at, shot),
+                                                    boxes::attribute(
+                                                        &boxes::regions(&drawn),
+                                                        &now,
+                                                        boxes::read(kept).as_deref(),
+                                                        &files,
+                                                    ),
+                                                );
+                                            }
+                                            if let Ok(encoded) = image::encode(&drawn) {
+                                                first_diffs.insert((at, shot), encoded);
+                                            }
                                         }
                                     }
+                                    currents.insert((at, shot), taken.clone());
                                 }
-                                currents.insert((at, shot), taken.clone());
+                                Fate::Steadied
                             }
-                            Fate::Steadied
-                        }
-                        Ok(_) if options.update => {
-                            write(&baseline, bytes)?;
-                            Fate::Written("it differs")
-                        }
-                        Ok(Verdict::Resized { from, to }) => {
-                            currents.insert((at, shot), bytes.clone());
-                            Fate::Resized { from, to }
-                        }
-                        Ok(Verdict::Differs(measure)) => {
-                            let kept = existing.as_deref().unwrap_or_default();
-                            let before =
-                                image::decode(kept).map_err(|why| internal(why.clone()))?;
-                            let after = image::decode(bytes).map_err(internal)?;
-                            let (_, drawn) = diff::marked(&before, &after, diff.threshold);
-                            if let Some(now) = boxes::read(bytes) {
-                                attributions.insert(
-                                    (at, shot),
-                                    boxes::attribute(
-                                        &boxes::regions(&drawn),
-                                        &now,
-                                        boxes::read(kept).as_deref(),
-                                        &files,
-                                    ),
-                                );
+                            Ok(_) if options.update => {
+                                write(&baseline, bytes)?;
+                                Fate::Written("it differs")
                             }
-                            let encoded = image::encode(&drawn).map_err(internal)?;
-                            write(&marked, &encoded)?;
-                            currents.insert((at, shot), bytes.clone());
-                            Fate::Differs {
-                                marked: Some(marked),
-                                measure,
+                            Ok(Verdict::Resized { from, to }) => {
+                                currents.insert((at, shot), bytes.clone());
+                                Fate::Resized { from, to }
                             }
+                            Ok(Verdict::Differs(measure)) => {
+                                let kept = existing.as_deref().unwrap_or_default();
+                                let before =
+                                    image::decode(kept).map_err(|why| internal(why.clone()))?;
+                                let after = image::decode(bytes).map_err(internal)?;
+                                let (_, drawn) = diff::marked(&before, &after, diff.threshold);
+                                if let Some(now) = boxes::read(bytes) {
+                                    attributions.insert(
+                                        (at, shot),
+                                        boxes::attribute(
+                                            &boxes::regions(&drawn),
+                                            &now,
+                                            boxes::read(kept).as_deref(),
+                                            &files,
+                                        ),
+                                    );
+                                }
+                                let encoded = image::encode(&drawn).map_err(internal)?;
+                                write(&marked, &encoded)?;
+                                currents.insert((at, shot), bytes.clone());
+                                Fate::Differs {
+                                    marked: Some(marked),
+                                    measure,
+                                }
+                            }
+                            Ok(Verdict::Missing) => Fate::Missing,
                         }
-                        Ok(Verdict::Missing) => Fate::Missing,
                     }
                 }
             };
@@ -1964,6 +2066,7 @@ mod tests {
 
     fn exception(pixels: Option<usize>) -> Exception {
         Exception {
+            alternate: false,
             checks: Vec::new(),
             differs: false,
             entry: "a".to_string(),
@@ -1973,6 +2076,71 @@ mod tests {
             shot: None,
             unstable: false,
         }
+    }
+
+    #[test]
+    fn a_shot_that_matches_its_second_picture_passes_and_says_so() {
+        let dir =
+            std::env::temp_dir().join(format!("helix-visual-alternate-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let config = Config::parse(json!({
+            "sources": [{ "kind": "html", "name": "material", "root": ".", "glob": "{name}.html" }]
+        }))
+        .unwrap();
+        let shot = config.shots.iter().find(|one| one.name == "dark").unwrap();
+        let entry = Entry {
+            dir: dir.clone(),
+            file: None,
+            group: "chart".into(),
+            id: "material/chart".into(),
+            name: "chart".into(),
+            selector: None,
+            source: 0,
+            status: None,
+            stem: "chart".into(),
+            sides: None,
+            url: None,
+        };
+        let path = alternate_path(&entry, shot);
+        assert_eq!(
+            path.file_name().unwrap().to_string_lossy(),
+            format!("chart{}.alternate.png", shot.suffix())
+        );
+        let mut kept = exception(None);
+        kept.alternate = true;
+        kept.measured = None;
+        let other = png(3, 3, true);
+        let measure = Measure::Pixels(2);
+        let ask = |exception: Option<&Exception>, bytes: &[u8], update: bool| -> Option<Fate> {
+            second_picture(exception, &entry, shot, bytes, &pixel(), 0, measure)
+                .map(|fate| held(fate, update))
+        };
+
+        // No exception keeps one: the difference stands.
+        assert!(ask(None, &other, false).is_none());
+        // Kept but not there: the shot breaks, naming the file.
+        let Some(Fate::Broken(why)) = ask(Some(&kept), &other, false) else {
+            panic!("a second picture that is not there breaks the shot");
+        };
+        assert!(why.contains(".alternate.png"));
+
+        fs::write(&path, &other).unwrap();
+        let Some(Fate::Tolerated {
+            reason,
+            measure: said,
+        }) = ask(Some(&kept), &other, false)
+        else {
+            panic!("a capture matching the second picture passes");
+        };
+        assert_eq!(said, measure);
+        assert!(reason.starts_with("It matches its second kept picture, chart"));
+        assert!(reason.ends_with("why"));
+        assert!(!Fate::Tolerated { measure, reason }.fails());
+        // An update writes neither picture.
+        assert!(matches!(ask(Some(&kept), &other, true), Some(Fate::Held)));
+        // A capture unlike both: the difference from the baseline stands.
+        assert!(ask(Some(&kept), &png(3, 3, false), false).is_none());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

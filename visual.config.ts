@@ -107,6 +107,15 @@ export default defineConfig({
         "The field's rounded border is antialiased at its corner differently once the page switches to dark in place.",
       shot: 'dark',
     },
+    {
+      alternate: true,
+      entry: 'material/line-chart',
+      measured:
+        "one of two pictures, 83 raw pixels apart and 2 once anti-aliasing is set aside, along the opaque chart's two curves; 7 of 40 verify runs to December 8, 2026 drew the other, and one commit drew both on runs on the same runner image",
+      reason:
+        'The dark line chart draws one of two ways depending on the machine the shard runs on, and nothing in the page decides which.',
+      shot: 'dark',
+    },
   ],
   inspect: {
     /* The CI sink over every example this shard pictured: the file the

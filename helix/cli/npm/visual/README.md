@@ -293,6 +293,10 @@ export default defineConfig({
   shot differ by that many, and the run fails once the shot stops differing, so
   an exception that is no longer needed is removed. `differs: true` tolerates a
   known difference between a pair's two sides, and fails once they match.
+  `alternate: true`, with a `shot`, keeps a second picture beside the baseline,
+  `<stem><suffix>.alternate.png`: a capture that matches it passes and is named
+  in every run, for a shot that draws one of two ways on the machines a check
+  runs on.
   `checks` excuses the entry from the page checks it names, and fails once a
   named check finds nothing there.
 - **`inspect`**: `run` is called with the Playwright page after each entry's

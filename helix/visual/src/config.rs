@@ -347,6 +347,13 @@ fn code_selector() -> String {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Exception {
+    /// A second kept picture for one shot, `<stem><suffix>.alternate.png`
+    /// beside its baseline: a capture that differs from the baseline and
+    /// matches it passes, and is named in every run. For a shot that draws
+    /// one of two ways on the machines a check runs on, and nothing in the
+    /// page decides which.
+    #[serde(default)]
+    pub alternate: bool,
     /// Page checks whose findings on this entry are excused, by name. Each is
     /// spent, and fails the run, once its check finds nothing here.
     #[serde(default)]
@@ -891,6 +898,71 @@ impl Config {
         Ok(())
     }
 
+    /// Each exception says why, is one kind, and names what it applies to.
+    fn validate_exceptions(&self, names: &std::collections::BTreeSet<&str>) -> Result<(), String> {
+        for exception in &self.exceptions {
+            if exception.reason.trim().is_empty() {
+                return Err(format!(
+                    "the exception for `{}` gives no reason",
+                    exception.entry
+                ));
+            }
+            let kinds = usize::from(exception.unstable)
+                + usize::from(exception.alternate)
+                + usize::from(exception.pixels.is_some())
+                + usize::from(exception.differs)
+                + usize::from(!exception.checks.is_empty());
+            if kinds > 1 {
+                return Err(format!(
+                    "the exception for `{}` is more than one of unstable, a second picture, a pixel budget, a known difference and excused checks, and it can be one",
+                    exception.entry
+                ));
+            }
+            if kinds == 0 {
+                return Err(format!(
+                    "the exception for `{}` neither marks it unstable, keeps a second picture, gives it pixels, marks a known difference, nor excuses a check, so it changes nothing",
+                    exception.entry
+                ));
+            }
+            for check in &exception.checks {
+                if !CHECKS.contains(&check.as_str()) {
+                    return Err(format!(
+                        "the exception for `{}` excuses the check `{check}`, and the checks are {}",
+                        exception.entry,
+                        CHECKS.join(", ")
+                    ));
+                }
+                if !self.checks.on(check) {
+                    return Err(format!(
+                        "the exception for `{}` excuses the check `{check}`, which is off",
+                        exception.entry
+                    ));
+                }
+            }
+            if exception.alternate && exception.shot.is_none() {
+                return Err(format!(
+                    "the exception for `{}` keeps a second picture, which is one shot's, so it names the shot",
+                    exception.entry
+                ));
+            }
+            if !exception.checks.is_empty() && exception.shot.is_some() {
+                return Err(format!(
+                    "the exception for `{}` names a shot and excuses a check, and a check reads the page, so it names no shot",
+                    exception.entry
+                ));
+            }
+            if let Some(shot) = &exception.shot {
+                if !names.contains(shot.as_str()) {
+                    return Err(format!(
+                        "the exception for `{}` names the shot `{shot}`, and no shot has that name",
+                        exception.entry
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn validate(&self) -> Result<(), String> {
         if self.sources.is_empty() {
             return Err("`sources` names nothing to picture".to_string());
@@ -927,59 +999,7 @@ impl Config {
                 return Err(format!("two sources are named `{name}`"));
             }
         }
-        for exception in &self.exceptions {
-            if exception.reason.trim().is_empty() {
-                return Err(format!(
-                    "the exception for `{}` gives no reason",
-                    exception.entry
-                ));
-            }
-            let kinds = usize::from(exception.unstable)
-                + usize::from(exception.pixels.is_some())
-                + usize::from(exception.differs)
-                + usize::from(!exception.checks.is_empty());
-            if kinds > 1 {
-                return Err(format!(
-                    "the exception for `{}` is more than one of unstable, a pixel budget, a known difference and excused checks, and it can be one",
-                    exception.entry
-                ));
-            }
-            if kinds == 0 {
-                return Err(format!(
-                    "the exception for `{}` neither marks it unstable, gives it pixels, marks a known difference, nor excuses a check, so it changes nothing",
-                    exception.entry
-                ));
-            }
-            for check in &exception.checks {
-                if !CHECKS.contains(&check.as_str()) {
-                    return Err(format!(
-                        "the exception for `{}` excuses the check `{check}`, and the checks are {}",
-                        exception.entry,
-                        CHECKS.join(", ")
-                    ));
-                }
-                if !self.checks.on(check) {
-                    return Err(format!(
-                        "the exception for `{}` excuses the check `{check}`, which is off",
-                        exception.entry
-                    ));
-                }
-            }
-            if !exception.checks.is_empty() && exception.shot.is_some() {
-                return Err(format!(
-                    "the exception for `{}` names a shot and excuses a check, and a check reads the page, so it names no shot",
-                    exception.entry
-                ));
-            }
-            if let Some(shot) = &exception.shot {
-                if !names.contains(shot.as_str()) {
-                    return Err(format!(
-                        "the exception for `{}` names the shot `{shot}`, and no shot has that name",
-                        exception.entry
-                    ));
-                }
-            }
-        }
+        self.validate_exceptions(&names)?;
         self.validate_triage()
             .and_then(|()| self.validate_reach())?;
         if !self.shard.per_shot.is_finite() || self.shard.per_shot <= 0.0 {
@@ -1220,8 +1240,17 @@ mod tests {
             .contains("more than one of"));
         value["exceptions"] =
             json!([{ "entry": "pages/a", "reason": "moves", "pixels": 3, "shot": "tall" }]);
-        assert!(Config::parse(value)
+        assert!(Config::parse(value.clone())
             .unwrap_err()
             .contains("no shot has that name"));
+        value["exceptions"] =
+            json!([{ "entry": "pages/a", "reason": "two machines", "alternate": true }]);
+        assert!(Config::parse(value.clone())
+            .unwrap_err()
+            .contains("so it names the shot"));
+        value["exceptions"] = json!([{ "entry": "pages/a", "reason": "two machines", "alternate": true, "pixels": 2, "shot": "wide" }]);
+        assert!(Config::parse(value)
+            .unwrap_err()
+            .contains("more than one of"));
     }
 }
