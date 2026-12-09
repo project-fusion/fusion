@@ -1,7 +1,7 @@
 - paragraph: Version 4.2 moves invoices to the new ledger.
 - paragraph: Every invoice issued since March now carries its ledger entry, so a refund finds the line it reverses.
 - paragraph: Exports gain a currency column, and totals in a mixed export sum per currency.
-- paragraph: The reminder schedule is per customer: weekly, fortnightly or monthly.
+- paragraph: Each customer gets a weekly, fortnightly or monthly reminder.
 - paragraph: Overdue invoices sort to the top of the list, oldest first.
 - paragraph: Search finds an invoice by its number, its customer or its amount.
 - paragraph: Bulk actions now cover archive, resend and download.
