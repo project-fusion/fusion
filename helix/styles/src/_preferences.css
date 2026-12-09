@@ -1,0 +1,87 @@
+/*
+ * The reader's preferences that set tokens: reduced motion, reduced
+ * transparency, more contrast, and forced colors.
+ *
+ * **In the token layer, after the tokens, so the order a page loads the files
+ * in cannot undo them.** These lived in `base.css`, and set the tokens a page
+ * loads from `tokens.css`. On fusion.dev the build loaded `tokens.css` after
+ * `base.css`, and every one of them was set back: measured December 9, 2026,
+ * with reduced motion on, the home page ran 200ms transitions and swelled the
+ * glass thumb by 1.06. `build-token-layer.mjs` writes this file at the end of
+ * `tokens.css`, so in one file the order holds whatever order the files come
+ * in. The selectors match the tokens' own, so these win on order alone.
+ */
+
+/* **Reduced motion, through the durations, which reach inside a shadow tree.**
+   `base.css` stops every transition in the page's own tree with a rule on `*`,
+   and a selector stops at the shadow boundary. A custom property is the one
+   thing that crosses. This replaced 57 `prefers-reduced-motion` blocks
+   across 45 component sheets.
+
+   **`0.01ms` rather than `0` or `none`**, because a transition that still runs
+   still fires `transitionend`. **Animations are deliberately left out**: they
+   are not all written with these tokens, and seven sheets animate `infinite`:
+   a spinner handed a 0.01ms cycle does not stop, it runs flat out. `turn` and
+   `crawl` are left out for the same reason. */
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-helix-theme] {
+    --helix-duration-fast: 0.01ms;
+    --helix-duration-normal: 0.01ms;
+    --helix-duration-slow: 0.01ms;
+    /* It follows `fast` already. Said here as well, so a theme that writes its
+       own feedback duration still stops under the preference. */
+    --helix-duration-feedback: 0.01ms;
+  }
+}
+
+/* **Glass goes solid where a reader asks for less transparency or more
+   contrast, or where the system forces its colors.**
+   `prefers-reduced-transparency` is Chromium's alone as of December 2026, and
+   `prefers-contrast` is in every engine. Forced colors is named as well: a
+   custom high contrast palette on Windows reports `prefers-contrast: custom`,
+   and glass stayed see-through there, with only the browser's backplates
+   keeping its text legible. Each glass and frosted ground becomes the overlay
+   surface, the blur goes, and so does the lit edge; the edge each surface
+   draws stays, being a line rather than a see-through. The coverage tokens
+   are left alone, because a chart's washes read them and a wash is not a
+   surface. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :root,
+  [data-helix-theme] {
+    --helix-material-backdrop: none;
+    --helix-material-blur-sm: 0px;
+    --helix-material-blur-md: 0px;
+    --helix-material-blur-lg: 0px;
+    --helix-material-clear-backdrop: none;
+    --helix-material-clear-dim: 100%;
+    --helix-material-highlight: inset 0 0 0 0 transparent;
+    --helix-material-panel: var(--helix-color-surface-overlay);
+    --helix-material-press-highlight: inset 0 0 0 0 transparent;
+    --helix-material-rim: none;
+    --helix-material-rim-width: 0px;
+    --helix-material-translucent: var(--helix-color-surface-overlay);
+    --helix-material-translucent-strong: var(--helix-color-surface-overlay);
+  }
+}
+
+/* The thumb a glass or clear surface turns on goes with it, so the surfaces
+   are named as well as the root. Later than `_modes.css` in `tokens.css`, so this wins
+   in any order a page loads the files in. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  [material="glass"],
+  [material="clear"],
+  [data-material="glass"],
+  [data-material="clear"] {
+    --helix-material-thumb-backdrop: none;
+    --helix-material-thumb-through: 0%;
+  }
+}
+
+/* A press does not swell a control where motion is reduced. */
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-helix-theme] {
+    --helix-material-press-scale: 1;
+  }
+}
