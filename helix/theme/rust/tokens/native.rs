@@ -35,11 +35,13 @@ pub fn native(value: &Value) -> Native {
         Value::Families(families) => Native::Text(print::expr(&Expr::Families(Families::List(
             families.clone(),
         )))),
+        Value::Filters(effects) if effects.is_empty() => Native::Text("none".to_owned()),
         Value::Filters(effects) => Native::Text(
             effects
                 .iter()
                 .map(|effect| match effect {
                     Effect::Blur(radius) => format!("blur({}px)", number_text(hundredths(*radius))),
+                    Effect::Brightness(amount) => format!("brightness({})", number_text(*amount)),
                     Effect::Saturate(amount) => format!("saturate({})", number_text(*amount)),
                 })
                 .collect::<Vec<_>>()
@@ -65,14 +67,19 @@ fn ten_thousandths(rems: f64) -> f64 {
 fn length_native(length: Length) -> Native {
     let points = hundredths(length.px);
     let rems = ten_thousandths(length.rem);
-    if length.em == 0.0 && rems == 0.0 {
+    if length.em == 0.0 && rems == 0.0 && length.vmax == 0.0 {
         return Native::Number(points);
     }
-    let terms: Vec<String> = [(length.em, "em"), (rems, "rem"), (points, "px")]
-        .into_iter()
-        .filter(|(amount, _)| *amount != 0.0)
-        .map(|(amount, unit)| format!("{}{unit}", number_text(amount)))
-        .collect();
+    let terms: Vec<String> = [
+        (length.em, "em"),
+        (rems, "rem"),
+        (length.vmax, "vmax"),
+        (points, "px"),
+    ]
+    .into_iter()
+    .filter(|(amount, _)| *amount != 0.0)
+    .map(|(amount, unit)| format!("{}{unit}", number_text(amount)))
+    .collect();
     match terms.as_slice() {
         [one] => Native::Text(one.clone()),
         _ => Native::Text(format!("calc({})", terms.join(" + "))),
@@ -98,8 +105,14 @@ fn shadow_text(drops: &[Drop]) -> String {
             let mut words: Vec<String> = drop
                 .lengths
                 .iter()
-                .map(|one| format!("{}px", number_text(hundredths(*one))))
+                .map(|one| match length_native(*one) {
+                    Native::Number(points) => format!("{}px", number_text(points)),
+                    Native::Text(text) => text,
+                })
                 .collect();
+            if drop.inset {
+                words.insert(0, "inset".to_owned());
+            }
             if let Some(color) = &drop.color {
                 words.push(paint::to_hex(color));
             }

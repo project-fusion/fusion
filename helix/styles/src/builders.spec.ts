@@ -11,6 +11,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   alpha,
   blur,
+  brightness,
   chroma,
   clamp,
   cubicBezier,
@@ -20,6 +21,7 @@ import {
   filters,
   hex,
   hue,
+  inset,
   lightDark,
   lightness,
   linear,
@@ -29,6 +31,7 @@ import {
   mix,
   ms,
   none,
+  percent,
   plus,
   primitive,
   px,
@@ -42,6 +45,7 @@ import {
   shadows,
   spring,
   times,
+  vmax,
 } from './builders.js'
 import { TOKENS } from './tokens.js'
 
@@ -104,6 +108,22 @@ describe('the builders', () => {
       'color-mix(in oklab, #000000 min(100%, 40% * var(--helix-opacity-scale)), transparent)',
       'color-mix(in srgb, #000000 40%, #ffffff)',
       'var(--helix-shadow-sm), var(--helix-shadow-lg)',
+    ])
+  })
+
+  test('write a percentage, a share by reference, a brightness, and an inset shadow', () => {
+    expect(
+      [
+        percent(45),
+        alpha(primitive('neutral-950'), ref('material-clear-dim')),
+        filters(blur(px(16)), brightness(1.06)),
+        inset(shadow([0, 0, 0, vmax(100)], hex('ffffff'))),
+      ].map(String),
+    ).toEqual([
+      '45%',
+      'color-mix(in oklab, var(--_helix-neutral-950) var(--helix-material-clear-dim), transparent)',
+      'blur(16px) brightness(1.06)',
+      'inset 0 0 0 100vmax #ffffff',
     ])
   })
 

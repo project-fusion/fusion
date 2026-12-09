@@ -29,7 +29,9 @@ export type Kind =
   | 'family'
   | 'filters'
   | 'length'
+  | 'none'
   | 'number'
+  | 'percentage'
   | 'quantity'
   | 'reference'
   | 'shadow'
@@ -117,10 +119,12 @@ export type Operand = Count | Loose | Measure
 export type Color = Reference | Value<'color'>
 export type Easing = Reference | Value<'easing'>
 export type Families = Reference | Value<'families'>
-export type Filters = Reference | Value<'filters'>
+export type Filters = Reference | Value<'filters'> | Value<'none'>
 export type Length = Loose | Measure
 export type Amount = Count | Loose
-export type Shadow = Reference | Value<'shadow'>
+/** A share, such as a mix's weight: a percentage, or a reference to one. */
+export type Percentage = Reference | Value<'percentage'>
+export type Shadow = Reference | Value<'none'> | Value<'shadow'>
 export type Time = Reference | Value<'quantity'> | Value<'time'>
 
 /** A component of a relative color: a number, or the origin's own. */
@@ -175,6 +179,12 @@ export const rem = (value: number): Value<'length'> => built('length', `${value}
 
 /** A length in CSS pixels, which are points on a device. */
 export const px = (value: number): Value<'length'> => built('length', `${value}px`)
+
+/** A length in hundredths of the viewport's larger side. */
+export const vmax = (value: number): Value<'length'> => built('length', `${value}vmax`)
+
+/** A percentage, as a share such as a mix's weight. */
+export const percent = (value: number): Value<'percentage'> => built('percentage', `${value}%`)
 
 /** A length in ems of the text it lands on. */
 export const em = (value: number): Value<'length'> => built('length', `${value}em`)
@@ -313,15 +323,22 @@ export function mix(
 /**
  * A color at `percent` of its strength, mixed toward transparent in OKLab.
  * With `by`, at `percent` times `by`, held at 100, as a material's strength
- * times `material-opacity`.
+ * times `material-opacity`. A reference in place of `percent` names a
+ * percentage token, such as `ref('material-clear-dim')`.
  */
-export const alpha = (color: Color, percent: number, by?: Amount): Value<'color'> =>
-  built(
+export function alpha(color: Color, percent: number, by?: Amount): Value<'color'>
+export function alpha(color: Color, share: Reference): Value<'color'>
+export function alpha(color: Color, percent: number | Reference, by?: Amount): Value<'color'> {
+  if (typeof percent !== 'number') {
+    return built('color', `color-mix(in oklab, ${color.css} ${percent.css}, transparent)`)
+  }
+  return built(
     'color',
     by === undefined
       ? `color-mix(in oklab, ${color.css} ${percent}%, transparent)`
       : `color-mix(in oklab, ${color.css} min(100%, ${percent}% * ${text(by)}), transparent)`,
   )
+}
 
 /** The origin's lightness, in a relative color. */
 export const lightness: Value<'component'> = built('component', 'l')
@@ -374,15 +391,23 @@ export const shadow = (
   return built('shadow', [...words, ...(color ? [color.css] : [])].join(' '))
 }
 
+/** One shadow drawn inside the box, as `inset`. */
+export const inset = (layer: Value<'shadow'>): Value<'shadow'> =>
+  built('shadow', `inset ${layer.css}`)
+
 /** Several shadows, the first on top. */
 export const shadows = (...layers: Shadow[]): Value<'shadow'> =>
   built('shadow', layers.map((one) => one.css).join(', '))
 
-/** No shadow. */
-export const none: Value<'shadow'> = built('shadow', 'none')
+/** No shadow, or no filter. */
+export const none: Value<'none'> = built('none', 'none')
 
 /** A blur filter. */
 export const blur = (radius: Length): Value<'filters'> => built('filters', `blur(${text(radius)})`)
+
+/** A brightness filter. */
+export const brightness = (amount: Amount): Value<'filters'> =>
+  built('filters', `brightness(${text(amount)})`)
 
 /** A saturation filter. */
 export const saturate = (amount: Amount): Value<'filters'> =>

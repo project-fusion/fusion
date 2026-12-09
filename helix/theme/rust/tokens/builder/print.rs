@@ -78,6 +78,14 @@ fn color(value: &Color) -> Built {
                     vec![color(&mix.first), color(second), Built::Number(*percent)],
                 ),
                 (Weight::Even, second) => call("mix", vec![color(&mix.first), color(second)]),
+                /* Only toward `transparent` has a builder, `alpha(color, ref(...))`;
+                another second color is refused for not printing back. */
+                (Weight::By(by), Color::Transparent) => {
+                    call("alpha", vec![color(&mix.first), quantity(by)])
+                }
+                (Weight::By(by), second) => {
+                    call("mix", vec![color(&mix.first), quantity(by), color(second)])
+                }
             };
             if mix.space == Space::Srgb {
                 if let Built::Call(_, arguments) = &mut built {
@@ -108,6 +116,7 @@ fn func(name: Func) -> &'static str {
         Func::Clamp => "clamp",
         Func::Max => "max",
         Func::Min => "min",
+        Func::Round | Func::RoundUp => "round",
     }
 }
 
@@ -158,6 +167,7 @@ fn length(value: f64, unit: Unit) -> Built {
         Unit::Em => "em",
         Unit::Px => "px",
         Unit::Rem => "rem",
+        Unit::Vmax => "vmax",
     };
     call(name, vec![Built::Number(value)])
 }
@@ -173,6 +183,14 @@ fn arithmetic(math: &Math) -> Built {
             };
             call(name, vec![arithmetic(left), arithmetic(right)])
         }
+        Math::Call(Func::RoundUp, parts) => call(
+            "round",
+            parts
+                .iter()
+                .map(arithmetic)
+                .chain(std::iter::once(Built::Text("up".to_owned())))
+                .collect(),
+        ),
         Math::Call(name, parts) => call(func(*name), parts.iter().map(arithmetic).collect()),
         Math::Nested(inner) => arithmetic(inner),
         Math::Component(name) => component(*name),
@@ -187,6 +205,7 @@ fn quantity(value: &Quantity) -> Built {
         Quantity::Calc(math) | Quantity::Clamp(math) => arithmetic(math),
         Quantity::Length(number, unit) => length(*number, *unit),
         Quantity::Number(number) => Built::Number(*number),
+        Quantity::Percent(number) => call("percent", vec![Built::Number(*number)]),
         Quantity::Max(values) => call("max", values.iter().map(quantity).collect()),
         Quantity::Min(values) => call("min", values.iter().map(quantity).collect()),
         Quantity::Round(value, step) => call("round", vec![quantity(value), quantity(step)]),
@@ -256,7 +275,12 @@ fn shadow(value: &Shadow) -> Built {
 fn layer(value: &Layer) -> Built {
     let mut arguments = vec![Built::List(value.lengths.iter().map(quantity).collect())];
     arguments.extend(value.color.as_ref().map(color));
-    call("shadow", arguments)
+    let drawn = call("shadow", arguments);
+    if value.inset {
+        call("inset", vec![drawn])
+    } else {
+        drawn
+    }
 }
 
 fn filters(value: &Filters) -> Built {
@@ -265,6 +289,7 @@ fn filters(value: &Filters) -> Built {
             [one] => filter(one),
             many => call("filters", many.iter().map(filter).collect()),
         },
+        Filters::None => Built::Name("none".to_owned()),
         Filters::Var(reference) => var(reference, filters),
     }
 }
@@ -272,6 +297,7 @@ fn filters(value: &Filters) -> Built {
 fn filter(value: &Filter) -> Built {
     match value {
         Filter::Blur(radius) => call("blur", vec![quantity(radius)]),
+        Filter::Brightness(amount) => call("brightness", vec![quantity(amount)]),
         Filter::Saturate(amount) => call("saturate", vec![quantity(amount)]),
     }
 }
