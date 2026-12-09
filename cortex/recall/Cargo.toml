@@ -12,6 +12,8 @@ fusion-cortex-core.workspace = true
 # The types and the scoring, and neither database.
 fusion-cortex-engram.workspace = true
 fusion-cortex-trace.workspace = true
+# The pattern that finds an `untrusted` tag however it is spelled.
+regex.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]

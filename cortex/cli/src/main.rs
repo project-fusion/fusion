@@ -40,7 +40,7 @@ use serde::Serialize;
 use fusion_cortex_engram::Trust;
 
 use crate::{
-    memory::{Memory, Note},
+    memory::{Asking, Memory, Note},
     settings::{Given, Settings},
 };
 
@@ -71,6 +71,10 @@ struct Cli {
 }
 
 #[derive(Debug, Args)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a flag on the command line, which clap reads as a bool"
+)]
 struct Options {
     /// Where memory is kept: a SQLite file, `sqlite:<path>`, or a
     /// `postgres://` URL.
@@ -115,6 +119,13 @@ struct Options {
     /// Count a chat or responses server as running on this machine.
     #[arg(long, global = true)]
     local: bool,
+
+    /// Hold every untrusted fact until you confirm it, in every scope.
+    ///
+    /// Team and organization facts are held either way. `ask` lists a held
+    /// fact with its source, and `cortex confirm` places it.
+    #[arg(long, global = true)]
+    quarantine: bool,
 
     /// The embedding client: ollama, embeddings, gemini, scripted, or none.
     ///
@@ -253,6 +264,15 @@ enum Verb {
         /// the question or not.
         #[arg(long, value_name = "SCORE")]
         floor: Option<f32>,
+    },
+    /// Confirm a fact as yours, so quarantine places it.
+    ///
+    /// Asks you on the terminal, and records your yes as an episode of
+    /// yours, trusted as `person`, that the fact rests on. Refused where
+    /// there is no terminal, as in an agent's shell: only you confirm.
+    Confirm {
+        /// The fact's id, or the start of it, as `ask` lists a held fact.
+        fact: String,
     },
     /// Print how an answer was derived, back to the episodes.
     ///
@@ -467,10 +487,10 @@ fn trusted(
         let question = format!(
             "Record {raised} {} as {wanted}{}?",
             if raised == 1 { "note" } else { "notes" },
-            if wanted == Trust::Person {
-                ", as if you typed them"
-            } else {
-                ""
+            match (wanted, raised) {
+                (Trust::Person, 1) => ", as if you typed it",
+                (Trust::Person, _) => ", as if you typed them",
+                _ => "",
             }
         );
         match confirm(&question) {
@@ -490,9 +510,7 @@ fn trusted(
             }
         }
     }
-    let person = std::env::var("USER")
-        .or_else(|_| std::env::var("USERNAME"))
-        .map_or_else(|_| "person".to_owned(), |name| format!("person:{name}"));
+    let person = person();
     for note in &mut notes {
         if note.trust < wanted && wanted == Trust::Person {
             note.author.clone_from(&person);
@@ -500,6 +518,35 @@ fn trusted(
         note.trust = wanted;
     }
     Ok(notes)
+}
+
+/// Runs `cortex confirm`: asks the person at the terminal to confirm the
+/// fact `target` names, and records their yes.
+async fn confirm(memory: &Memory, target: &str, json: bool, paint: Paint) -> Outcome<Code> {
+    let fact = memory.fact(target).await?;
+    let question = format!("Confirm this fact as yours: \"{}\"?", fact.content);
+    match terminal::confirm(&question) {
+        Some(true) => {}
+        Some(false) => return Err(Failure::input("nothing confirmed", "you answered no")),
+        None => {
+            return Err(Failure::input(
+                "cortex confirm needs a terminal",
+                "only the person at the terminal confirms a fact, and this process has none: \
+                 run the command yourself, in a terminal",
+            ))
+        }
+    }
+    let report = memory.confirm(fact.id, &person()).await?;
+    emit(&report, json, |report| render::confirmed(report, paint));
+    Ok(Code::Ok)
+}
+
+/// The person at the terminal, as an author: `person:` and their login, or
+/// `person` where the login is unknown.
+fn person() -> String {
+    std::env::var("USER")
+        .or_else(|_| std::env::var("USERNAME"))
+        .map_or_else(|_| "person".to_owned(), |name| format!("person:{name}"))
 }
 
 /// The settings `options` give, with the config file and the defaults
@@ -514,6 +561,7 @@ fn settings(options: Options) -> Outcome<Settings> {
         embedder: options.embedder,
         key_env: options.key_env,
         local: options.local,
+        quarantine: options.quarantine,
         model: options.model,
         provider: options.provider,
         read: options.read,
@@ -528,7 +576,13 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
     let settings = settings(cli.options)?;
     let verb = match cli.verb {
         Verb::Context(ask) => return context::run(ask, &settings.read, json, paint).await,
-        Verb::Defense(ask) => return defense::run(&ask, json, paint).await,
+        Verb::Defense(ask) => {
+            let ask = defense::Ask {
+                quarantine: settings.quarantine,
+                ..ask
+            };
+            return defense::run(&ask, json, paint).await;
+        }
         other => other,
     };
     let memory = Memory::open(&settings.store).await?;
@@ -580,20 +634,20 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
             let question = question.join(" ");
             let provider = models::provider(&settings.provider, &settings)?;
             let embedder = models::embedder(&settings)?;
+            let asking = Asking {
+                read: &settings.read,
+                most,
+                floor,
+                quarantine: settings.quarantine,
+            };
             let report = memory
-                .ask(
-                    &question,
-                    provider.as_ref(),
-                    embedder.as_deref(),
-                    &settings.read,
-                    most,
-                    floor,
-                )
+                .ask(&question, provider.as_ref(), embedder.as_deref(), &asking)
                 .await?;
             warn(&report.warnings, json);
             emit(&report, json, |report| render::asked(report, paint));
             Ok(Code::Ok)
         }
+        Verb::Confirm { fact } => confirm(&memory, &fact, json, paint).await,
         Verb::Why { target } => {
             let report = memory.why(target.as_deref()).await?;
             emit(&report, json, |report| render::why(report, paint));

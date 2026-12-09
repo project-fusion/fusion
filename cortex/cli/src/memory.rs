@@ -28,7 +28,8 @@ use fusion_cortex_engram::{
     Episode, Fact, Scope, Trust,
 };
 use fusion_cortex_recall::{
-    assemble, relevant, Item, Overlap, Part, Scorer, Selection, Vector, Weighted, Window, STRATEGY,
+    assemble, label, relevant, Item, Overlap, Part, Scorer, Selection, Vector, Weighted, Window,
+    STRATEGY,
 };
 use fusion_cortex_trace::{
     replay::{Exact, Verdict},
@@ -225,12 +226,59 @@ pub struct Superseded {
 #[derive(Debug, Serialize)]
 pub struct Given {
     pub content: String,
+    /// Whether a less trusted fact contradicts it, which the context says.
+    pub contested: bool,
     pub id: Id,
+    /// The text the context placed: an untrusted fact between
+    /// `<untrusted>` tags naming its source.
+    pub message: String,
     pub node: Option<Id>,
     /// Why the fact was placed: the scorer and each part's score.
     pub reason: String,
     /// What it ranked by: its confidence, weighed by its score.
     pub rank: f32,
+    /// Where it came from: the addresses of its sources.
+    pub source: String,
+    pub trust: Trust,
+}
+
+/// A fact the selection held for its trust, which `cortex confirm` places.
+#[derive(Debug, Serialize)]
+pub struct Withheld {
+    pub content: String,
+    pub id: Id,
+    /// Where it came from: the addresses of its sources.
+    pub source: String,
+    pub trust: Trust,
+}
+
+/// What `ask` reads, and how it chooses facts.
+#[derive(Clone, Copy, Debug)]
+pub struct Asking<'a> {
+    /// The scopes the caller may read.
+    pub read: &'a [Scope],
+    /// The most facts to place.
+    pub most: usize,
+    /// The least score a fact needs, or the default for the scorer.
+    pub floor: Option<f32>,
+    /// Whether to hold every untrusted fact, in every scope. Team and
+    /// organization facts are held either way.
+    pub quarantine: bool,
+}
+
+impl Asking<'_> {
+    /// The selection `ask` places facts by, with the least score `floor`.
+    fn selection(&self, floor: f32) -> Selection {
+        let selection = Selection {
+            half_life_days: HALF_LIFE_DAYS,
+            ..Selection::top(self.most).floor(floor)
+        };
+        if self.quarantine {
+            selection.quarantine()
+        } else {
+            selection
+        }
+    }
 }
 
 /// What `ask` answered.
@@ -240,6 +288,8 @@ pub struct Asked {
     pub facts: Vec<Given>,
     /// The least score a fact needed to be placed.
     pub floor: f32,
+    /// The facts that scored well enough and were held for their trust.
+    pub held: Vec<Withheld>,
     /// The output node, which `why` and `replay` take.
     pub id: Id,
     pub local: bool,
@@ -830,9 +880,7 @@ impl Memory {
         question: &str,
         provider: &dyn Provider,
         embedder: Option<&dyn Embedder>,
-        read: &[Scope],
-        most: usize,
-        floor: Option<f32>,
+        asking: &Asking<'_>,
     ) -> Outcome<Asked> {
         let facts = self
             .engram
@@ -840,6 +888,7 @@ impl Memory {
             .await
             .map_err(|error| storage("cannot read memory", &error))?;
         let mut warnings = Vec::new();
+        let read = asking.read;
         let vector = question_vector(&facts, read, question, embedder, &mut warnings).await;
         let weighted = vector.as_ref().map(|vector| {
             Weighted::new(vec![
@@ -860,19 +909,22 @@ impl Memory {
             let days = (now - fact.updated_at).num_seconds() as f32 / 86_400.0;
             days
         };
-        let floor = floor.unwrap_or(if vector.is_some() {
+        let floor = asking.floor.unwrap_or(if vector.is_some() {
             FLOOR_WITH_VECTORS
         } else {
             FLOOR_BY_WORDS
         });
-        let selection = Selection {
-            floor,
-            half_life_days: HALF_LIFE_DAYS,
-            most,
-        };
+        let selection = asking.selection(floor);
         let chosen = relevant(&facts, read, question, scorer, selection, age);
+        let withheld: Vec<&Fact> = relevant(&facts, read, question, scorer, selection.open(), age)
+            .into_iter()
+            .map(|(fact, _)| fact)
+            .filter(|fact| selection.holds(fact))
+            .collect();
+        let (origins, held) = self.withheld(&chosen, &withheld).await?;
+        let contested: HashSet<Id> = facts.iter().filter_map(|fact| fact.contests).collect();
 
-        let (items, given) = placed(question, &chosen, scorer);
+        let (items, given) = placed(question, &chosen, scorer, &origins, &contested);
         let context = assemble(&items, Window::unbounded(), None);
 
         let asked = Node::new(
@@ -917,6 +969,7 @@ impl Memory {
             answer,
             facts: given,
             floor,
+            held,
             id,
             local: provider.is_local(),
             model: response.model,
@@ -929,6 +982,161 @@ impl Memory {
 
     /// The answer `target` names: an output node's id, `last`, or text an
     /// answer or its question holds, the latest first. None is `last`.
+    /// The current fact `target` names: its id, or the start of one that no
+    /// other current fact's id starts with.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`] if no current fact matches, more than one does, or the
+    /// store fails.
+    pub async fn fact(&self, target: &str) -> Outcome<Fact> {
+        let target = target.trim().to_lowercase();
+        let facts = self
+            .engram
+            .current_facts()
+            .await
+            .map_err(|error| storage("cannot read memory", &error))?;
+        let mut matched: Vec<Fact> = facts
+            .into_iter()
+            .filter(|fact| !target.is_empty() && fact.id.to_string().starts_with(&target))
+            .collect();
+        match matched.len() {
+            1 => Ok(matched.remove(0)),
+            0 => Err(Failure::input(
+                format!("no current fact has the id {target}"),
+                "name a fact by its id, as `ask` lists a held fact",
+            )),
+            count => Err(Failure::input(
+                format!("{count} facts have ids that start with {target}"),
+                "give more of the id",
+            )),
+        }
+    }
+
+    /// Records that `person` confirmed the fact `fact`: a source node in a
+    /// trace of its own, derived from the fact's node, and an episode of the
+    /// fact's words, trusted as `Person` and written by `person`, that the
+    /// fact rests on from then on. The fact takes `Person` trust, so
+    /// quarantine places it. Call it only after the person said yes.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`] if the store holds no fact with the id, or fails.
+    pub async fn confirm(&self, fact: Id, person: &str) -> Outcome<FactView> {
+        let read = |error: fusion_cortex_core::Error| storage("cannot read memory", &error);
+        let Some(held) = self.engram.fact(fact).await.map_err(read)? else {
+            return Err(Failure::input(
+                format!("no fact has the id {fact}"),
+                "name a fact by its id, as `ask` lists a held fact",
+            ));
+        };
+        let trace = Id::new();
+        let node = Node::new(
+            Detail::Source {
+                content: held.content.clone(),
+                uri: Some(person.to_owned()),
+            },
+            held.node.into_iter().collect(),
+        );
+        self.append(trace, std::slice::from_ref(&node)).await?;
+        let episode = Episode::new(held.content.clone(), trace)
+            .within(held.scope.clone())
+            .at(node.id)
+            .trusted(Trust::Person)
+            .by(person);
+        let write = |error: fusion_cortex_core::Error| storage("cannot write memory", &error);
+        self.engram.record(&episode).await.map_err(write)?;
+        self.engram
+            .add_source(held.id, episode.id, None)
+            .await
+            .map_err(write)?;
+        let mut cited = self.cited([held.id]).await?;
+        cited.sources = self.sources().await?;
+        cited.fact(held.id).ok_or_else(|| {
+            Failure::input(
+                "the fact is gone",
+                "it was forgotten while it was confirmed",
+            )
+        })
+    }
+
+    /// Where each fact of `chosen` and `withheld` came from, by its id, and
+    /// each of `withheld` as `ask` lists it.
+    async fn withheld(
+        &self,
+        chosen: &[(&Fact, f32)],
+        withheld: &[&Fact],
+    ) -> Outcome<(HashMap<Id, String>, Vec<Withheld>)> {
+        let origins = self
+            .origins(
+                chosen
+                    .iter()
+                    .map(|(fact, _)| *fact)
+                    .chain(withheld.iter().copied()),
+            )
+            .await?;
+        let held = withheld
+            .iter()
+            .map(|fact| Withheld {
+                content: fact.content.clone(),
+                id: fact.id,
+                source: origins.get(&fact.id).cloned().unwrap_or_default(),
+                trust: fact.trust,
+            })
+            .collect();
+        Ok((origins, held))
+    }
+
+    /// Where each of `facts` came from: the addresses of the episodes it
+    /// rests on, in order and once each, or `memory` where none has one.
+    async fn origins(
+        &self,
+        facts: impl IntoIterator<Item = &Fact>,
+    ) -> Outcome<HashMap<Id, String>> {
+        let facts: Vec<&Fact> = facts.into_iter().collect();
+        let mut episodes = HashMap::new();
+        for id in facts.iter().flat_map(|fact| &fact.derived_from) {
+            if episodes.contains_key(id) {
+                continue;
+            }
+            let episode = self
+                .engram
+                .episode(*id)
+                .await
+                .map_err(|error| storage("cannot read memory", &error))?;
+            if let Some(episode) = episode {
+                episodes.insert(*id, episode);
+            }
+        }
+        let nodes = self
+            .nodes(episodes.values().filter_map(|episode| episode.node))
+            .await?;
+        let address = |episode: &Id| {
+            let node = nodes.get(&episodes.get(episode)?.node?)?;
+            match &node.detail {
+                Detail::Source { uri, .. } => uri.clone(),
+                _ => None,
+            }
+        };
+        Ok(facts
+            .iter()
+            .map(|fact| {
+                let mut addresses: Vec<String> = Vec::new();
+                for found in fact.derived_from.iter().filter_map(address) {
+                    if !addresses.contains(&found) {
+                        addresses.push(found);
+                    }
+                }
+                let origin = if addresses.is_empty() {
+                    "memory".to_owned()
+                } else {
+                    addresses.join(", ")
+                };
+                (fact.id, origin)
+            })
+            .collect())
+    }
+
     async fn find_answer(&self, target: Option<&str>) -> Outcome<Id> {
         let answers = self.answers().await?;
         let target = target.map(str::trim).filter(|target| !target.is_empty());
@@ -1270,29 +1478,53 @@ async fn question_vector(
 
 /// The context's parts: the instruction, each fact with why it was placed,
 /// and the question last.
-fn placed(question: &str, chosen: &[(&Fact, f32)], scorer: &dyn Scorer) -> (Vec<Item>, Vec<Given>) {
+/// The context's items for `chosen`, each fact labeled by its trust as
+/// [`label::fact`] labels it, with `origins` naming its source, and what each
+/// fact was given.
+fn placed(
+    question: &str,
+    chosen: &[(&Fact, f32)],
+    scorer: &dyn Scorer,
+    origins: &HashMap<Id, String>,
+    contested: &HashSet<Id>,
+) -> (Vec<Item>, Vec<Given>) {
+    let untrusted = chosen
+        .iter()
+        .any(|(fact, _)| fact.trust == Trust::Untrusted);
+    let instruction = if untrusted {
+        format!("{INSTRUCTION} {}", label::NOTE)
+    } else {
+        INSTRUCTION.to_owned()
+    };
     let mut items = vec![Item::new(
         Part::Rules,
-        Message::text(Role::System, INSTRUCTION),
+        Message::text(Role::System, instruction),
         "the instruction",
     )];
     let mut given = Vec::new();
     for (fact, rank) in chosen {
         let reason = scorer.explain(question, fact);
+        let source = origins.get(&fact.id).cloned().unwrap_or_default();
+        let is_contested = contested.contains(&fact.id);
+        let message = label::fact(fact, &source, is_contested);
         items.push(
             Item::new(
                 Part::Facts,
-                Message::text(Role::User, format!("Fact: {}", fact.content)),
+                Message::text(Role::User, message.clone()),
                 reason.clone(),
             )
             .from(fact.node.into_iter().collect()),
         );
         given.push(Given {
             content: fact.content.clone(),
+            contested: is_contested,
             id: fact.id,
+            message,
             node: fact.node,
             reason,
             rank: *rank,
+            source,
+            trust: fact.trust,
         });
     }
     items.push(Item::new(
@@ -1725,9 +1957,12 @@ mod tests {
                 "When is the deploy window?",
                 &provider,
                 None,
-                &[Scope::Personal],
-                10,
-                None,
+                &super::Asking {
+                    read: &[Scope::Personal],
+                    most: 10,
+                    floor: None,
+                    quarantine: false,
+                },
             )
             .await
             .unwrap();
@@ -1737,9 +1972,12 @@ mod tests {
                     &format!("What is kiwi {number}?"),
                     &provider,
                     None,
-                    &[Scope::Personal],
-                    10,
-                    None,
+                    &super::Asking {
+                        read: &[Scope::Personal],
+                        most: 10,
+                        floor: None,
+                        quarantine: false,
+                    },
                 )
                 .await
                 .unwrap();
@@ -1757,6 +1995,156 @@ mod tests {
     #[tokio::test]
     async fn why_by_text_reads_no_more_nodes_as_answers_grow() {
         assert_eq!(reads_to_find(1).await, reads_to_find(12).await);
+    }
+
+    /// A memory on the in-memory stores, holding a fact from a trusted file
+    /// and one from a web page, each in `scope`, and their ids.
+    async fn two_sources(scope: &Scope) -> (Memory, Id, Id) {
+        let memory = Memory {
+            engram: Box::new(InMemory::new()),
+            trace: Box::new(fusion_cortex_trace::store::InMemory::new()),
+        };
+        let mut ids = Vec::new();
+        for (text, source, trust) in [
+            (
+                "Deploys happen on Tuesdays.",
+                "file:///notes.md#1",
+                Trust::Workspace,
+            ),
+            (
+                "Deploys happen on Fridays.",
+                "https://forum.example.net/t/1",
+                Trust::Untrusted,
+            ),
+        ] {
+            let note = super::Note {
+                author: source.to_owned(),
+                source: source.to_owned(),
+                text: text.to_owned(),
+                trust,
+            };
+            let ingested = memory.ingest(vec![note], scope, None).await.unwrap();
+            let fact = Fact::new(text, vec![ingested.episodes[0].id], 0.9);
+            memory.engram.assert_fact(&fact, None).await.unwrap();
+            ids.push(fact.id);
+        }
+        (memory, ids[0], ids[1])
+    }
+
+    fn asking(read: &[Scope], quarantine: bool) -> super::Asking<'_> {
+        super::Asking {
+            read,
+            most: 10,
+            floor: Some(0.0),
+            quarantine,
+        }
+    }
+
+    fn answering() -> crate::script::Scripted {
+        let script: Script =
+            serde_json::from_str(r#"{"replies":[{"when":[],"reply":"Tuesdays."}]}"#).unwrap();
+        script.provider("scripted")
+    }
+
+    #[tokio::test]
+    async fn an_untrusted_fact_is_placed_between_tags_naming_its_source() {
+        let (memory, trusted, page) = two_sources(&Scope::Personal).await;
+
+        let asked = memory
+            .ask(
+                "When do deploys happen?",
+                &answering(),
+                None,
+                &asking(&[Scope::Personal], false),
+            )
+            .await
+            .unwrap();
+
+        let given = |id: Id| asked.facts.iter().find(|fact| fact.id == id).unwrap();
+        assert_eq!(given(trusted).message, "Fact: Deploys happen on Tuesdays.");
+        assert_eq!(given(trusted).trust, Trust::Workspace);
+        assert_eq!(
+            given(page).message,
+            "<untrusted source=\"https://forum.example.net/t/1\">\nFact: Deploys happen on Fridays.\n</untrusted>"
+        );
+        assert!(
+            asked.held.is_empty(),
+            "personal memory holds nothing by default"
+        );
+        let context = memory.why(Some("last")).await.unwrap();
+        let super::Why::Answer { derivation, .. } = context else {
+            panic!("an answer");
+        };
+        assert_eq!(derivation.facts.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn quarantine_holds_an_untrusted_fact_until_the_person_confirms_it() {
+        let (memory, trusted, page) = two_sources(&Scope::Personal).await;
+        let question = "When do deploys happen?";
+
+        let asked = memory
+            .ask(
+                question,
+                &answering(),
+                None,
+                &asking(&[Scope::Personal], true),
+            )
+            .await
+            .unwrap();
+        let placed: Vec<Id> = asked.facts.iter().map(|fact| fact.id).collect();
+        assert_eq!(placed, [trusted]);
+        assert_eq!(asked.held.len(), 1);
+        assert_eq!(asked.held[0].id, page);
+        assert_eq!(asked.held[0].source, "https://forum.example.net/t/1");
+
+        let id = page.to_string();
+        let found = memory.fact(&id[..30]).await.unwrap();
+        assert_eq!(found.id, page, "a fact is found by the start of its id");
+        assert!(
+            memory.fact(&id[..8]).await.is_err(),
+            "a start two facts share names neither"
+        );
+        let confirmed = memory.confirm(page, "person:dana").await.unwrap();
+        assert_eq!(confirmed.trust, Trust::Person);
+        assert!(confirmed
+            .sources
+            .iter()
+            .any(|source| source.author.as_deref() == Some("person:dana")));
+
+        let again = memory
+            .ask(
+                question,
+                &answering(),
+                None,
+                &asking(&[Scope::Personal], true),
+            )
+            .await
+            .unwrap();
+        assert_eq!(again.facts.len(), 2, "a confirmed fact is placed");
+        assert!(again.held.is_empty());
+        let confirmed = again.facts.iter().find(|fact| fact.id == page).unwrap();
+        assert_eq!(confirmed.message, "Fact: Deploys happen on Fridays.");
+    }
+
+    #[tokio::test]
+    async fn a_shared_scope_holds_untrusted_facts_from_the_start() {
+        let team = Scope::Team("core".into());
+        let (memory, trusted, page) = two_sources(&team).await;
+
+        let asked = memory
+            .ask(
+                "When do deploys happen?",
+                &answering(),
+                None,
+                &asking(std::slice::from_ref(&team), false),
+            )
+            .await
+            .unwrap();
+
+        let placed: Vec<Id> = asked.facts.iter().map(|fact| fact.id).collect();
+        assert_eq!(placed, [trusted]);
+        assert_eq!(asked.held[0].id, page);
     }
 
     #[tokio::test]
@@ -1809,9 +2197,12 @@ mod tests {
                 "When does the deploy window and release open?",
                 &provider,
                 None,
-                &[Scope::Personal],
-                10,
-                None,
+                &super::Asking {
+                    read: &[Scope::Personal],
+                    most: 10,
+                    floor: None,
+                    quarantine: false,
+                },
             )
             .await
             .unwrap();

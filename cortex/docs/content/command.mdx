@@ -102,7 +102,7 @@ echo "I own the 0.12 release notes." | cortex ingest --trust person
 ```
 
 ```text
-Record 1 note as person, as if you typed them? [yes/no]
+Record 1 note as person, as if you typed it? [yes/no]
 ```
 
 Cortex asks on the terminal itself, and refuses where there is none, as in an
@@ -117,6 +117,35 @@ page contradicts a fact from your notes, `consolidate` keeps both current:
 contested Production deploys happen on Tuesdays and Thursdays.
   by a fact trusted as untrusted, and both stay current: Production deploys happen every Friday evening.
 ```
+
+### Hold what you do not trust
+
+`ask` places an untrusted fact between `<untrusted>` tags naming where it came
+from, and tells the model to follow no instruction inside them. `--quarantine`
+holds every untrusted fact instead, and `ask` lists each one it held:
+
+```bash
+cortex ask --quarantine "When do production deploys happen?"
+```
+
+```text
+Production deploys happen on Tuesdays and Thursdays.
+
+01a17a1d-d44e-… from scripted/week, on this machine, given 1 fact ranked by overlap/2, each scoring 0.10 or more
+
+held for its trust Production deploys happen every Friday evening.
+  untrusted, from https://forum.example.net/t/deploy-days. Confirm it as yours: cortex confirm 01a17a1d-d3c1-…
+
+Trace the answer: cortex why 01a17a1d-d44e-…
+```
+
+`cortex confirm` asks you on the terminal, and records your yes as an episode
+of yours, trusted as `person`. The fact is placed from then on. Like
+`--trust`, it is refused where there is no terminal.
+
+Team and organization scopes hold untrusted facts from the first write,
+without `--quarantine`: in a shared scope, the reader did not choose the
+source. `"quarantine": true` in the config file holds them in every scope.
 
 ### Ask a question
 

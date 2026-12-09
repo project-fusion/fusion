@@ -25,6 +25,13 @@
 //!
 //! **A caller names the scopes it may read.** [`relevant`] places no fact
 //! whose scope is outside them, however well it scores.
+//!
+//! **A selection holds facts below the trust it places.** [`Selection`]
+//! places every trust level by default, and [`label::fact`] puts each
+//! untrusted fact between `<untrusted>` tags naming its source. Quarantine
+//! raises the least trust placed to `Tool`, and is on from the first write
+//! in team and organization scopes, where the reader did not choose the
+//! source.
 
 use std::{collections::HashMap, fmt::Write as _};
 
@@ -33,8 +40,10 @@ use fusion_cortex_core::{
     provider::{Block, Message, Role},
     Id, Result,
 };
-use fusion_cortex_engram::{Fact, Scope};
+use fusion_cortex_engram::{Fact, Scope, Trust};
 pub use fusion_cortex_trace::{Dropped, Part, Piece, Placed};
+
+pub mod label;
 
 /// The name a context node records for this assembly.
 pub const STRATEGY: &str = "recall/1";
@@ -897,17 +906,27 @@ pub struct Selection {
     pub floor: f32,
     /// How many days a fact's confidence takes to halve.
     pub half_life_days: f32,
+    /// The least trust a fact needs to be placed. A fact below it is held:
+    /// [`Selection::holds`] says so, and [`relevant`] leaves it out.
+    pub least: Trust,
+    /// The least trust a fact in a team or organization scope needs, which
+    /// is `Tool` from the start: in a shared scope, the reader did not choose
+    /// the source.
+    pub shared: Trust,
 }
 
 impl Selection {
-    /// At most `most` facts, with no floor, and confidence that halves in 30
-    /// days.
+    /// At most `most` facts, with no floor, confidence that halves in 30
+    /// days, every trust level placed in a personal or project scope, and
+    /// untrusted facts held in a team or organization scope.
     #[must_use]
     pub fn top(most: usize) -> Self {
         Self {
             most,
             floor: 0.0,
             half_life_days: 30.0,
+            least: Trust::Untrusted,
+            shared: Trust::Tool,
         }
     }
 
@@ -916,11 +935,57 @@ impl Selection {
     pub fn floor(self, floor: f32) -> Self {
         Self { floor, ..self }
     }
+
+    /// The same selection, with quarantine on in every scope: an untrusted
+    /// fact is held until the person confirms it.
+    #[must_use]
+    pub fn quarantine(self) -> Self {
+        Self {
+            least: self.least.max(Trust::Tool),
+            ..self
+        }
+    }
+
+    /// The same selection, holding nothing, which is how a caller finds the
+    /// facts a selection would hold.
+    #[must_use]
+    pub fn open(self) -> Self {
+        Self {
+            least: Trust::Untrusted,
+            shared: Trust::Untrusted,
+            ..self
+        }
+    }
+
+    /// Whether this selection holds `fact` back for its trust.
+    ///
+    /// ```
+    /// use fusion_cortex_engram::{Fact, Scope, Trust};
+    /// use fusion_cortex_recall::Selection;
+    ///
+    /// let page = Fact::new("Deploys are on Fridays.", vec![], 1.0);
+    /// let team = page.clone().within(Scope::Team("core".into()));
+    /// let notes = Fact::new("Deploys are on Tuesdays.", vec![], 0.9).trusted(Trust::Workspace);
+    ///
+    /// assert!(!Selection::top(8).holds(&page), "personal memory places it, labeled");
+    /// assert!(Selection::top(8).holds(&team), "a shared scope holds it");
+    /// assert!(Selection::top(8).quarantine().holds(&page));
+    /// assert!(!Selection::top(8).quarantine().holds(&notes));
+    /// ```
+    #[must_use]
+    pub fn holds(&self, fact: &Fact) -> bool {
+        let least = match fact.scope {
+            Scope::Team(_) | Scope::Organization => self.least.max(self.shared),
+            Scope::Personal | Scope::Project(_) => self.least,
+        };
+        fact.trust < least
+    }
 }
 
 /// The facts worth placing for `query`, most worth first, from the current
 /// facts in `scopes`, the scopes the caller may read. A fact in any other
-/// scope is never placed. [`Selection`] says how many, and the least score.
+/// scope is never placed, and neither is one the selection holds for its
+/// trust. [`Selection`] says how many, the least score, and the least trust.
 ///
 /// Each is ranked by its confidence after decay, weighed by its score. With
 /// no floor, a fact that shares no word with the query still ranks, at half
@@ -959,7 +1024,7 @@ pub fn relevant<'a>(
 ) -> Vec<(&'a Fact, f32)> {
     let mut ranked: Vec<(&Fact, f32)> = facts
         .iter()
-        .filter(|fact| fact.is_current() && scopes.contains(&fact.scope))
+        .filter(|fact| fact.is_current() && scopes.contains(&fact.scope) && !selection.holds(fact))
         .filter_map(|fact| {
             let confidence = fact.decayed_confidence(age_days(fact), selection.half_life_days);
             if confidence < 0.1 {
@@ -1336,17 +1401,59 @@ mod tests {
     }
 
     #[test]
+    fn a_selection_holds_what_it_does_not_trust_and_relevant_leaves_it_out() {
+        let core = Scope::Team("core".into());
+        let facts = vec![
+            Fact::new("the release ships on Thursday", vec![], 0.9),
+            Fact::new("the release ships on Friday", vec![], 0.9).within(core.clone()),
+            Fact::new("the release ships from main", vec![], 0.9)
+                .within(core.clone())
+                .trusted(Trust::Tool),
+            Fact::new("the release ships signed", vec![], 0.9).trusted(Trust::Person),
+        ];
+        let placed = |selection: Selection| -> Vec<&str> {
+            relevant(
+                &facts,
+                &[Scope::Personal, core.clone()],
+                "the release ships",
+                &Overlap,
+                selection,
+                |_| 0.0,
+            )
+            .into_iter()
+            .map(|(fact, _)| fact.content.as_str())
+            .collect()
+        };
+
+        let by_default = placed(Selection::top(10));
+        assert!(by_default.contains(&"the release ships on Thursday"));
+        assert!(
+            !by_default.contains(&"the release ships on Friday"),
+            "an untrusted team fact is held from the start"
+        );
+        assert!(by_default.contains(&"the release ships from main"));
+        let quarantined = placed(Selection::top(10).quarantine());
+        assert_eq!(quarantined.len(), 2, "{quarantined:?}");
+        assert_eq!(placed(Selection::top(10).open()).len(), 4);
+    }
+
+    #[test]
     fn a_fact_outside_the_callers_scopes_is_never_placed() {
         let core = Scope::Team("core".into());
         let checkout = Scope::Project("checkout".into());
-        let facts = vec![
+        // Trusted, so only scope decides: a shared scope holds untrusted
+        // facts, which the next test holds to.
+        let facts: Vec<Fact> = vec![
             Fact::new("the release checklist lives in the wiki", vec![], 0.9).within(core.clone()),
             Fact::new("the release checklist needs a signoff", vec![], 0.9)
                 .within(Scope::Organization),
             Fact::new("the release checklist runs in checkout", vec![], 0.9)
                 .within(checkout.clone()),
             Fact::new("I keep the release checklist open", vec![], 0.2),
-        ];
+        ]
+        .into_iter()
+        .map(|fact| fact.trusted(Trust::Workspace))
+        .collect();
         let placed = |scopes: &[Scope]| -> Vec<Scope> {
             relevant(
                 &facts,

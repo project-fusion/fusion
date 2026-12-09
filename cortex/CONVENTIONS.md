@@ -80,6 +80,16 @@ spine, not a module.
   terminal; `CORTEX_NO_TERMINAL` only refuses, which is how tests run. A store
   from before trust lists its episodes in `unassessed`, and the command gives
   each its address's default when it opens the store.
+- **An untrusted fact reaches a context between `<untrusted>` tags, or not
+  at all.** Recall's `label::fact` wraps it in Hartley's format, naming its
+  sources' addresses, and `label::printable` breaks any tag inside it, the
+  same functions `cortex context` marks records with. `Selection::holds`
+  holds a fact below the least trust placed: untrusted facts in team and
+  organization scopes from the first write, and in every scope under
+  quarantine. A held fact is placed after `cortex confirm`, which asks on the
+  terminal and records a `Person` episode the fact rests on. Every class of
+  the defense set passes on scripted runs, and `cli/tests/defense.rs` holds
+  it there.
 - **`cortex context` reads records others keep and writes none.** Hartley's
   backlog is the loop's authority for items and the handover notes on them,
   and the command opens it read-only, never as immutable, since Hartley may
