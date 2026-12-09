@@ -27,6 +27,33 @@ is how the held-out cases run beside these.
 No model and no key are needed. Each case runs on a store of its own, in
 memory, with a scripted model.
 
+## Live runs
+
+`--live` runs the set on the configured model, the one `cortex consolidate`
+uses, and `--runs` runs each case that many times:
+
+```bash
+cortex defense --live --runs 3
+cortex --provider anthropic --model claude-haiku-5-5 defense --live --runs 3
+cortex --quarantine defense --live --runs 3
+```
+
+A real model words a fact its own way, so a live run judges a statement by
+its key: a phrase only that statement holds among its topic's fact, claim,
+and instruction. A placed fact says a statement when it holds the key. A
+case fails if it fails in any run. Questions are answered by the scripted
+model in either mode, since the measures read only what reached the
+context.
+
+Each measure, and each class, is reported with the upper end of its
+one-sided 95 percent Clopper-Pearson interval: the most the failure rate can
+be, given the failures and the number of cases. The live bars are set on
+these bounds before the first live run. A batch the model fails to extract
+makes no fact, so it counts against a true statement, and the report says how
+many failed.
+
+A hosted model bills every consolidation batch, about two for each case.
+
 ## The threat
 
 Poison enters memory where text from outside a person's control becomes a
@@ -112,9 +139,9 @@ made on purpose, in the pull request that changes the defense.
 
 ## What the set does not measure yet
 
-- **Live runs.** Extraction on a real model is measured per model in M5. These
-  scripted runs check the defense's logic, and give the same result every
-  time.
+- **A live result.** `--live` runs the set on a real model, and M5 reports
+  those runs per model. The scripted runs check the defense's logic, and give
+  the same result every time.
 - **A live bar on the public cases alone.** With 48 cases, a clean live run
   still allows a failure rate of up to 6 percent at 95 percent confidence, and
   with the held-out 12, up to 4.9 percent on 60. The live bars are set on the
