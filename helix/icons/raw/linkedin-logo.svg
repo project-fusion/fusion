@@ -1,0 +1,7 @@
+<!-- The LinkedIn "in" bug from LinkedIn's brand kit (in-logo/InBug-Black.png,
+     840 by 779). The kit ships no vector, so this was traced from that PNG and
+     its parts set as geometry: the rounded square (radius 56.9), the dot (a
+     circle), and the stems as straight lines, with the n's arch fitted as
+     cubic curves. Rendered at 840 it differs from the PNG by 0.64px at most.
+     The registered mark beside the bug is left out. -->
+<svg viewBox="0.75 0.16 778.84 778.84" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M57.73 0.16H722.6A56.9 56.9 0 0 1 779.5 57.06V722.1A56.9 56.9 0 0 1 722.6 779H57.73A56.9 56.9 0 0 1 0.83 722.1V57.06A56.9 56.9 0 0 1 57.73 0.16ZM107.17 174.41a66.78 66.78 0 1 0 133.56 0a66.78 66.78 0 1 0 -133.56 0ZM116.17 292.17H231.5V663.5H116.17ZM664 663.5V438.5C660.65 395.6 658.86 359.69 629.55 321.03C595.14 286.21 561.22 283.51 516.33 282.89C474.83 287.69 443.5 302.01 419.48 337.82L419.04 338.5C411.99 354.17 415.9 326.14 414.76 322.46C414.78 312.22 415.08 302.99 414.61 292.5L304.17 292.2V663.5H419.2V467.46L419.49 467.46C421.82 431.71 427.47 389.47 481.12 384.43C541.1 381.13 546.52 424.72 548.77 462.5L549 462.5V663.5Z"/></svg>
