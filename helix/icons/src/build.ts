@@ -35,6 +35,13 @@ export interface IconSource {
    * most other sets, are bare.
    */
   suffix?: string
+  /**
+   * Names this source does not answer, though it holds a file for them: a
+   * glyph another source replaces. Stated per source, so the replacement is
+   * written down rather than decided by the order of the sources, which a name
+   * in two of them still is not.
+   */
+  except?: readonly string[]
 }
 
 /** What to build, and where to put it. */
@@ -84,14 +91,15 @@ const camel = (slug: string): string =>
 /** Every name a source holds, for a build that was given no list. */
 const namesIn = (sources: IconSource[]): string[] => {
   const found = new Set<string>()
-  for (const { directory, suffix = '' } of sources) {
+  for (const { directory, except = [], suffix = '' } of sources) {
     for (const file of readdirSync(directory)) {
       if (!file.endsWith('.svg')) {
         continue
       }
       const bare = file.slice(0, -'.svg'.length)
-      if (suffix === '' || bare.endsWith(suffix)) {
-        found.add(suffix === '' ? bare : bare.slice(0, -suffix.length))
+      const name = suffix === '' ? bare : bare.slice(0, -suffix.length)
+      if ((suffix === '' || bare.endsWith(suffix)) && !except.includes(name)) {
+        found.add(name)
       }
     }
   }
@@ -101,6 +109,7 @@ const namesIn = (sources: IconSource[]): string[] => {
 /** The one file a name resolves to, or a refusal naming what went wrong. */
 const sourceFor = (slug: string, sources: IconSource[]): string => {
   const candidates = sources
+    .filter(({ except = [] }) => !except.includes(slug))
     .map(({ directory, suffix = '' }) => join(directory, `${slug}${suffix}.svg`))
     .filter((file) => existsSync(file))
 
