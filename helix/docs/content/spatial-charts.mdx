@@ -204,6 +204,16 @@ A spatial chart draws nothing behind its plot, as a flat chart does. Set
 `separation="filled"` on any of the six to draw a ground of
 `--helix-color-surface-filled`, the fill every `filled` surface takes.
 
+## Read a chart's colors
+
+`Spatial Heatmap` draws a legend under its strip, as `Heatmap` does: the first
+threshold, a swatch for each tone, and the last threshold with a plus. Set
+`no-legend` to leave it out. The other five draw no legend. Where a chart's
+colors stand for its series, put a `Legend` beside it with `for` naming the
+same table, as you would for a flat chart. Where they stand for a `group-by`
+column, as in `Spatial Treemap` and `Spatial Scatter Chart`, a `Legend` cannot
+list the groups, so name them in text beside the chart.
+
 ## When a 3D bar or ribbon chart fits
 
 A flat `Bar Chart` is read more exactly. Studies of 3D bars measure readers
