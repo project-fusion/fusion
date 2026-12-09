@@ -458,15 +458,18 @@ export class HelixHeadlessStage extends HelixElement {
        in the center or the other corner start, less the gap. The whole width
        where none are there. */
     const ahead = (from: 'left' | 'right'): number => {
-      const others = ([rtl === (from === 'left') ? 'bottom-start' : 'bottom-end', 'bottom'] as StageRegion[])
+      const others = (
+        [rtl === (from === 'left') ? 'bottom-start' : 'bottom-end', 'bottom'] as StageRegion[]
+      )
         .map((region) => boxes[region])
         .filter((box): box is StageBox => box !== undefined)
       if (others.length === 0) {
         return stage.width
       }
-      const reach = from === 'left'
-        ? Math.min(...others.map((box) => box.x))
-        : stage.width - Math.max(...others.map((box) => box.x + box.width))
+      const reach =
+        from === 'left'
+          ? Math.min(...others.map((box) => box.x))
+          : stage.width - Math.max(...others.map((box) => box.x + box.width))
       return Math.max(0, Math.round(reach - gap))
     }
     const room = rtl
