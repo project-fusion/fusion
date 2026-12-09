@@ -106,12 +106,12 @@ helix-headless-edit-overlay-outline:state(field)::part(tag) {
   top: -1.5rem;
 }
 
-helix-headless-edit-overlay-outline:state(tag-left)::part(tag) {
+helix-headless-edit-overlay-outline:state(field):state(tag-left)::part(tag) {
   left: 0.5rem;
   right: auto;
 }
 
-helix-headless-edit-overlay-outline:state(tag-bottom)::part(tag) {
+helix-headless-edit-overlay-outline:state(field):state(tag-bottom)::part(tag) {
   bottom: -1.5rem;
   top: auto;
 }

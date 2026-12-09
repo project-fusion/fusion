@@ -230,9 +230,14 @@ export const tagCorner = (
     const band = bandOf(corner)
     return inside(band) && !others.some((other) => overlaps(band, other))
   })
-  /* Where every corner is crowded, the first one below the fixed header. */
+  /* Where every corner is crowded, the first one below the fixed header, and
+     the bottom edge where the header covers the top, however tall the tag. */
   const clear = corners.find((corner) => bandOf(corner).y >= bounds.y)
-  return free ?? clear ?? (corners[0] as TagCorner)
+  const first = corners[0] as TagCorner
+  const under = bandOf(first).y < bounds.y
+  return (
+    free ?? clear ?? (under ? (corners.find((corner) => corner.edge === 'bottom') ?? first) : first)
+  )
 }
 
 /**
