@@ -268,7 +268,7 @@ pub fn handover_with(item: &Item) -> Option<String> {
         None => return None,
     };
     Some(format!(
-        "hartley backlog note {named} --by <session> --handover --file handover.md"
+        "hartley backlog note {named} --handover --by '<your name>' --file handover.md"
     ))
 }
 
@@ -633,17 +633,19 @@ mod tests {
         };
         assert_eq!(
             handover_with(&item("01aa", "tracker:queue", Some("557"))).as_deref(),
-            Some("hartley backlog note '#557' --by <session> --handover --file handover.md")
+            Some("hartley backlog note '#557' --handover --by '<your name>' --file handover.md")
         );
         assert_eq!(
             handover_with(&item("0193a1b2-7c", "person", None)).as_deref(),
-            Some("hartley backlog note 0193a1b2-7c --by <session> --handover --file handover.md")
+            Some(
+                "hartley backlog note 0193a1b2-7c --handover --by '<your name>' --file handover.md"
+            )
         );
         // A row that is not a number falls back to the id, and an id a shell
         // would read as more than a word gives no command at all.
         assert_eq!(
             handover_with(&item("01cc", "tracker:queue", Some("12; rm -rf ~"))).as_deref(),
-            Some("hartley backlog note 01cc --by <session> --handover --file handover.md")
+            Some("hartley backlog note 01cc --handover --by '<your name>' --file handover.md")
         );
         assert_eq!(handover_with(&item("01 && x", "person", None)), None);
         assert_eq!(handover_with(&item("", "person", None)), None);

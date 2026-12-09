@@ -245,7 +245,7 @@ fn a_session_reads_the_latest_handover_its_notes_and_the_decisions_that_name_it(
 #[test]
 fn a_session_ends_with_the_command_that_hands_the_item_on() {
     let scratch = Scratch::new();
-    let command = "hartley backlog note '#557' --by <session> --handover --file handover.md";
+    let command = "hartley backlog note '#557' --handover --by '<your name>' --file handover.md";
     assert_eq!(
         scratch.json(&with_read(&["#557"]))["handover_with"],
         command
@@ -259,7 +259,7 @@ fn a_session_ends_with_the_command_that_hands_the_item_on() {
     );
     assert_eq!(
         scratch.json(&["01bb", "--read", "personal"])["handover_with"],
-        "hartley backlog note 01bb --by <session> --handover --file handover.md",
+        "hartley backlog note 01bb --handover --by '<your name>' --file handover.md",
         "an item no tracker brought in is named by its id"
     );
     assert_eq!(
