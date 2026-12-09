@@ -2,6 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "",
   "framework": null,
+  "headers": [
+    {
+      "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }],
+      "source": "/(.*)"
+    }
+  ],
   "outputDirectory": "public",
   "regions": ["pdx1"],
   "rewrites": [
@@ -12,6 +18,18 @@
     {
       "destination": "/api/tile?version=:version&z=:z&x=:x&y=:y",
       "source": "/basemap/:version/:z/:x/:y.mvt"
+    },
+    {
+      "destination": "/api/service?route=root",
+      "source": "/"
+    },
+    {
+      "destination": "/api/service?route=health",
+      "source": "/health"
+    },
+    {
+      "destination": "/api/service?route=missing",
+      "source": "/(.*)"
     }
   ]
 }

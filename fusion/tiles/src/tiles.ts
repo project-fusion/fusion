@@ -20,6 +20,33 @@ export const ATTRIBUTION =
 
 const CORS = { 'access-control-allow-origin': '*' }
 
+/**
+ * What every Fusion API host names itself with, at its root, on `/health` and
+ * in every error (console `docs/plan/39-architecture-review.md`, F22).
+ */
+export const SERVICE = 'fusion-tiles'
+export const DOCS = 'https://fusion.dev/design/maps'
+
+/** The commit this build is from, as Vercel exposes it, or `dev` off Vercel. */
+export function release(env: Record<string, string | undefined> = processEnv): string {
+  return env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || 'dev'
+}
+
+/** The root: which service this is, that it is up, its build and its docs. */
+export function about(version: string = release()): Response {
+  return json(200, { docs: DOCS, service: SERVICE, status: 'ok', version })
+}
+
+/** Any address the server does not serve. */
+export function notFound(): Response {
+  return problem(404, 'not_found', 'Nothing is served at this address.')
+}
+
+/** `/health` when the server cannot even be configured: nothing is read and nothing is said of why. */
+export function unconfigured(version: string = release()): Response {
+  return json(503, { docs: DOCS, service: SERVICE, status: 'unconfigured', version })
+}
+
 export interface TilesConfig {
   /** The public origin tiles are served from, without a trailing slash. */
   base: string
@@ -113,10 +140,36 @@ export function createServer(config: TilesConfig) {
   }
 
   return {
+    /**
+     * The root's answer plus each planet's state: its header read from
+     * storage, which the archive keeps, so a warm instance answers without a
+     * read. 503 when any planet cannot be read.
+     */
+    async health(version: string = release()): Promise<Response> {
+      const storage: Record<string, 'ok' | 'unavailable'> = {}
+      for (const planet of config.versions) {
+        try {
+          await archive(planet)?.getHeader()
+          storage[planet] = 'ok'
+        } catch (error) {
+          forget(planet)
+          console.error(`${SERVICE}: planet ${planet} could not be read:`, error)
+          storage[planet] = 'unavailable'
+        }
+      }
+      const ok = Object.values(storage).every((state) => state === 'ok')
+      return json(ok ? 200 : 503, {
+        docs: DOCS,
+        service: SERVICE,
+        status: ok ? 'ok' : 'degraded',
+        storage,
+        version,
+      })
+    },
     async tile(version: string, z: number, x: number, y: number): Promise<Response> {
       const pm = archive(version)
       if (!pm) {
-        return text(404, 'Unknown planet version')
+        return problem(404, 'unknown_version', 'This server holds no planet of that version.')
       }
       if (
         ![z, x, y].every(Number.isInteger) ||
@@ -127,7 +180,7 @@ export function createServer(config: TilesConfig) {
         x >= 2 ** z ||
         y >= 2 ** z
       ) {
-        return text(400, 'Bad tile coordinates')
+        return problem(400, 'bad_coordinates', 'No tile has those coordinates.')
       }
       try {
         const found = await pm.getZxy(z, x, y)
@@ -148,33 +201,46 @@ export function createServer(config: TilesConfig) {
         })
       } catch (error) {
         forget(version)
-        return text(502, `Storage error: ${(error as Error).message}`)
+        return storageFailed(error)
       }
     },
 
     async tileJson(version: string): Promise<Response> {
       const pm = archive(version)
       if (!pm) {
-        return text(404, 'Unknown planet version')
+        return problem(404, 'unknown_version', 'This server holds no planet of that version.')
       }
       try {
-        const json = (await pm.getTileJson(`${config.base}/basemap/${version}`)) as Record<
+        const tileJson = (await pm.getTileJson(`${config.base}/basemap/${version}`)) as Record<
           string,
           unknown
         >
-        json.attribution = ATTRIBUTION
-        return new Response(JSON.stringify(json), {
+        tileJson.attribution = ATTRIBUTION
+        return new Response(JSON.stringify(tileJson), {
           headers: { ...CORS, 'cache-control': IMMUTABLE, 'content-type': 'application/json' },
         })
       } catch (error) {
         forget(version)
-        return text(502, `Storage error: ${(error as Error).message}`)
+        return storageFailed(error)
       }
     },
   }
 }
 
-function text(status: number, body: string): Response {
-  // Errors are never cached, so a storage hiccup does not stick at the edge.
-  return new Response(body, { headers: { ...CORS, 'cache-control': 'no-store' }, status })
+/** Storage's own words stay in the log: the public learns only that it failed. */
+function storageFailed(error: unknown): Response {
+  console.error(`${SERVICE}: storage read failed:`, error)
+  return problem(502, 'storage_unavailable', 'The tile storage did not answer. Try again shortly.')
+}
+
+function problem(status: number, error: string, message: string): Response {
+  return json(status, { docs: DOCS, error, message, service: SERVICE })
+}
+
+function json(status: number, body: Record<string, unknown>): Response {
+  // Nothing here is cached, so a storage hiccup does not stick at the edge.
+  return new Response(JSON.stringify(body), {
+    headers: { ...CORS, 'cache-control': 'no-store', 'content-type': 'application/json' },
+    status,
+  })
 }

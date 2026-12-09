@@ -2,7 +2,16 @@
 import { describe, expect, test } from 'bun:test'
 import { gunzipSync } from 'node:zlib'
 import type { RangeResponse, Source } from 'pmtiles'
-import { ATTRIBUTION, createServer, IMMUTABLE } from './tiles.js'
+import {
+  ATTRIBUTION,
+  about,
+  createServer,
+  DOCS,
+  IMMUTABLE,
+  notFound,
+  release,
+  SERVICE,
+} from './tiles.js'
 
 // One z12 tile of San Francisco, cut from OpenFreeMap's 2026-11-22 planet.
 const bytes = new Uint8Array(
@@ -125,5 +134,79 @@ describe('tileJson', () => {
     expect(json.attribution).toBe(ATTRIBUTION)
     expect(json.vector_layers.map((layer) => layer.id)).toContain('transportation')
     expect(response.headers.get('cache-control')).toBe(IMMUTABLE)
+  })
+})
+
+describe('the convention every Fusion API host follows', () => {
+  test('the root names the service, its build and its docs', async () => {
+    const response = about('abc123')
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      docs: DOCS,
+      service: SERVICE,
+      status: 'ok',
+      version: 'abc123',
+    })
+  })
+
+  test('an unknown address is a 404 in JSON that names the service', async () => {
+    const response = notFound()
+    expect(response.status).toBe(404)
+    expect(response.headers.get('content-type')).toBe('application/json')
+    const body = (await response.json()) as Record<string, string>
+    expect(body.error).toBe('not_found')
+    expect(body.service).toBe(SERVICE)
+    expect(body.docs).toBe(DOCS)
+  })
+
+  test('the build is the commit Vercel names, or dev', () => {
+    expect(release({ VERCEL_GIT_COMMIT_SHA: '0123456789abcdef0123' })).toBe('0123456789ab')
+    expect(release({})).toBe('dev')
+  })
+
+  test('health reads each planet and says ok', async () => {
+    const response = await server().serve.health('abc123')
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      docs: DOCS,
+      service: SERVICE,
+      status: 'ok',
+      storage: { '2026-11-22': 'ok' },
+      version: 'abc123',
+    })
+  })
+
+  test('health is 503 when a planet cannot be read, and says no more than that', async () => {
+    const failing: Source = {
+      getBytes: () => Promise.reject(new Error('Storage answered 403 with a secret path')),
+      getKey: () => 'failing',
+    }
+    const serve = createServer({
+      base: 'https://tiles.test',
+      source: () => failing,
+      versions: ['v'],
+    })
+    const response = await serve.health('abc123')
+    expect(response.status).toBe(503)
+    const text = await response.text()
+    expect(JSON.parse(text)).toMatchObject({ status: 'degraded', storage: { v: 'unavailable' } })
+    expect(text).not.toContain('secret')
+  })
+
+  test('a storage failure never reaches the public in its own words', async () => {
+    const failing: Source = {
+      getBytes: () => Promise.reject(new Error('Storage answered 403 with a secret path')),
+      getKey: () => 'failing',
+    }
+    const serve = createServer({
+      base: 'https://tiles.test',
+      source: () => failing,
+      versions: ['v'],
+    })
+    const response = await serve.tileJson('v')
+    expect(response.status).toBe(502)
+    const text = await response.text()
+    expect(JSON.parse(text)).toMatchObject({ error: 'storage_unavailable', service: SERVICE })
+    expect(text).not.toContain('secret')
   })
 })

@@ -8,6 +8,14 @@ Map's tiles come from Fusion's own domain.
 | --- | --- |
 | `/basemap/<version>.json` | TileJSON, with the OpenFreeMap, OpenMapTiles and OpenStreetMap attribution |
 | `/basemap/<version>/{z}/{x}/{y}.mvt` | One gzipped vector tile; 204 where the planet holds none |
+| `/` | `200 {"service": "fusion-tiles", "status": "ok", "version", "docs"}`, the version being the commit |
+| `/health` | The same, plus `storage` with each planet's state; 503 when a planet cannot be read |
+| Any other address | `404 {"error": "not_found", "message", "service", "docs"}` |
+
+Every Fusion API host answers its root, `/health` and unknown addresses this
+way (console `docs/plan/39-architecture-review.md`, F22). Errors are JSON in
+the same shape, and a storage failure is logged, never shown: the public sees
+`storage_unavailable` and no word of storage's own answer.
 
 Every answer that names a version is cached for a year, because a version's
 file is never overwritten. Errors are never cached.
