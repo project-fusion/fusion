@@ -76,6 +76,11 @@ impl<'a> Reader<'a, '_> {
                         ObjectPropertyKind::SpreadProperty(spread) => {
                             (self.spreads(&spread.argument, spread.span)?, spread.span)
                         }
+                        /* A method, getter or setter is code, which a source
+                        that is read and never run cannot hold. */
+                        ObjectPropertyKind::MethodProperty(method) => {
+                            return Err(self.refused(method.span, "a method"));
+                        }
                     };
                     for (key, value) in read {
                         if fields.iter().any(|(held, _)| *held == key) {
