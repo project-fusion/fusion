@@ -45,6 +45,13 @@ const WEIGHTS = [
   { name: 'regular', suffix: '' },
 ]
 
+/**
+ * Brand marks Phosphor also draws, taken instead from the brand's own mark in
+ * `raw/`, so the logo on a page is the one the brand publishes (the owner,
+ * December 9, 2026). Phosphor's are redrawn to its grid and stroke.
+ */
+const OFFICIAL = ['x-logo']
+
 const names = readList(LIST)
 const [first] = WEIGHTS
 for (const { name: weight, suffix } of WEIGHTS) {
@@ -56,8 +63,8 @@ for (const { name: weight, suffix } of WEIGHTS) {
         ? join(ROOT, 'helix/icons/src/generated.ts')
         : join(ROOT, `helix/icons/src/${weight}.generated.ts`),
     sources: [
-      { directory: join(PHOSPHOR, weight), suffix },
-      { directory: join(PHOSPHOR, 'fill') },
+      { directory: join(PHOSPHOR, weight), except: OFFICIAL, suffix },
+      { directory: join(PHOSPHOR, 'fill'), except: OFFICIAL },
       { directory: RAW },
     ],
     typeImport: './types.js',

@@ -115,6 +115,19 @@ describe('a set of somebody else\u2019s drawings', () => {
     )
   })
 
+  test('a source can give up a name another source draws, and the other draws it', () => {
+    /* How the Helix set replaces a Phosphor glyph with a brand's own mark: the
+       replacement is written on the source that yields, not read from order. */
+    const { directory, out } = planted()
+    const other = planted({ 'peak.svg': RING })
+    build({
+      names: ['peak'],
+      out,
+      sources: [{ directory, except: ['peak'] }, { directory: other.directory }],
+    })
+    expect(readFileSync(out, 'utf8')).toContain('circle')
+  })
+
   test('a source that is not there is refused, and named', () => {
     /* Skipped, it wrote a module holding nothing and reported success. */
     const { directory, out } = planted()
