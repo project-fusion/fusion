@@ -119,7 +119,6 @@ export type TreeItemMove = 'dragging' | 'drop-after' | 'drop-before'
  * @cssstate mixed - While some of a branch's items are checked, in a tree with `selection-mode="multiple"`.
  * @cssstate open - While its children are shown.
  * @cssstate selected - While it is selected.
- * @cssstate settled - From the frame after it first renders, so a branch open from the start is drawn open, and only an opening grows its rows.
  */
 @customElement('helix-headless-tree-item')
 export class HelixHeadlessTreeItem extends MixinControllerOpen(HelixElement) {
@@ -363,7 +362,6 @@ export class HelixHeadlessTreeItem extends MixinControllerOpen(HelixElement) {
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed)
     this.finishHydration()
-    requestAnimationFrame(() => this.toggleState('settled', true))
     const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="children"]')
     slot?.addEventListener('slotchange', () => {
       this.branch = slot.assignedElements().length > 0
