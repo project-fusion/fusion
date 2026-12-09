@@ -20,7 +20,7 @@ use fusion_cortex_core::{embed::Embedding, postgres::Database, storage, Error, I
 use sqlx::{postgres::PgRow, PgConnection, Row};
 
 use super::Store;
-use crate::{Episode, Fact, Scope};
+use crate::{Episode, Fact, Scope, Trust};
 
 /// The episodes, the facts, and the rows between them, with everything scopes
 /// and consolidation added.
@@ -75,19 +75,30 @@ const MEMORY: &str = "
 /// vector with no model is read as no embedding.
 const MODEL: &str = "ALTER TABLE facts ADD COLUMN IF NOT EXISTS embedding_model TEXT;";
 
+/// The columns trust added on December 9, 2026, as `SQLite` adds them: an
+/// episode's trust and author, and a fact's trust and the fact it contests.
+/// An episode from before has no trust, which reads as untrusted until
+/// [`Store::set_trust`] assesses it.
+const TRUST: &str = "
+    ALTER TABLE episodes ADD COLUMN IF NOT EXISTS trust TEXT;
+    ALTER TABLE episodes ADD COLUMN IF NOT EXISTS author TEXT;
+    ALTER TABLE facts ADD COLUMN IF NOT EXISTS trust TEXT;
+    ALTER TABLE facts ADD COLUMN IF NOT EXISTS contests UUID;
+";
+
 /// The schema, a step at a time. A released step is never edited, and a
 /// change is a new step at the end.
 ///
 /// The `pgvector` column is no step, because it exists only where the server
 /// has the extension: [`Postgres::over`] adds it when it opens a database.
-const STEPS: &[&str] = &[MEMORY, MODEL];
+const STEPS: &[&str] = &[MEMORY, MODEL, TRUST];
 
 /// The columns a fact is read from. `SELECT *` would also read the generated
 /// `vector` column, whose type a schema without `pgvector` does not have.
 macro_rules! fact_columns {
     () => {
         "seq, id, content, confidence, embedding, embedding_model, superseded_by, updated_at,
-         scope, scope_name, node"
+         scope, scope_name, node, trust, contests"
     };
 }
 
@@ -143,6 +154,15 @@ fn scope(row: &PgRow) -> Result<Scope> {
         .ok_or_else(|| Error::Storage(format!("{kind} {name:?} is not a scope")))
 }
 
+/// The trust a row's `trust` column holds, where it holds one.
+fn trust(row: &PgRow) -> Result<Option<Trust>> {
+    let text: Option<String> = row.try_get("trust").map_err(storage_error)?;
+    text.map(|text| {
+        Trust::parse(&text).ok_or_else(|| Error::Storage(format!("{text} is not a trust")))
+    })
+    .transpose()
+}
+
 fn episode(row: &PgRow) -> Result<Episode> {
     let node: Option<uuid::Uuid> = row.try_get("node").map_err(storage_error)?;
     Ok(Episode {
@@ -152,6 +172,8 @@ fn episode(row: &PgRow) -> Result<Episode> {
         occurred_at: row.try_get("occurred_at").map_err(storage_error)?,
         scope: scope(row)?,
         trace_id: Id(row.try_get("trace").map_err(storage_error)?),
+        trust: trust(row)?.unwrap_or_default(),
+        author: row.try_get("author").map_err(storage_error)?,
     })
 }
 
@@ -504,6 +526,65 @@ impl Postgres {
         Ok(Scope::narrowest(&scopes))
     }
 
+    /// The highest trust of the episodes in `sources` the store holds.
+    async fn trust_of(
+        &self,
+        connection: &mut PgConnection,
+        sources: &[Id],
+    ) -> Result<Option<Trust>> {
+        let rows = self
+            .database
+            .query("SELECT trust FROM episodes WHERE id = ANY($1::uuid[])")
+            .bind(uuids(sources))
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        let trusts = rows
+            .iter()
+            .map(|row| Ok(trust(row)?.unwrap_or_default()))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Trust::highest(trusts))
+    }
+
+    /// The trust of the fact `fact`, or `None` where the store holds none
+    /// with the id.
+    async fn fact_trust(&self, connection: &mut PgConnection, fact: Id) -> Result<Option<Trust>> {
+        let row = self
+            .database
+            .query("SELECT trust FROM facts WHERE id = $1")
+            .bind(fact.0)
+            .fetch_optional(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        row.map(|row| Ok(trust(&row)?.unwrap_or_default()))
+            .transpose()
+    }
+
+    /// Recomputes the trust of each fact in `facts` from the sources the store
+    /// holds, leaving a fact with none as it was.
+    async fn retrust(&self, connection: &mut PgConnection, facts: &[uuid::Uuid]) -> Result<()> {
+        for fact in facts {
+            let sources: Vec<uuid::Uuid> = self
+                .database
+                .scalar("SELECT episode FROM sources WHERE fact = $1")
+                .bind(fact)
+                .fetch_all(&mut *connection)
+                .await
+                .map_err(storage_error)?;
+            let sources: Vec<Id> = sources.into_iter().map(Id).collect();
+            if let Some(trust) = self.trust_of(&mut *connection, &sources).await? {
+                self.database
+                    .query("UPDATE facts SET trust = $1 WHERE id = $2")
+                    .bind(trust.as_str())
+                    .bind(fact)
+                    .execute(&mut *connection)
+                    .await
+                    .map_err(storage_error)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Marks the episodes `ids` as consolidated, where they are not already.
     async fn consolidate(&self, connection: &mut PgConnection, ids: &[uuid::Uuid]) -> Result<()> {
         self.database
@@ -577,6 +658,13 @@ impl Postgres {
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
+        let lost: Vec<uuid::Uuid> = self
+            .database
+            .scalar("SELECT DISTINCT fact FROM sources WHERE episode = ANY($1::uuid[])")
+            .bind(&episodes)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
         let links = self.links(&mut transaction).await?;
         let doomed_links: HashMap<Id, Option<Id>> = doomed
             .iter()
@@ -587,11 +675,12 @@ impl Postgres {
         // index over them with the rows.
         for sql in [
             "DELETE FROM facts WHERE id = ANY($1::uuid[])",
+            "UPDATE facts SET contests = NULL WHERE contests = ANY($1::uuid[])",
             "DELETE FROM sources WHERE episode = ANY($1::uuid[])",
             "DELETE FROM reinforcements WHERE episode = ANY($1::uuid[])",
             "DELETE FROM episodes WHERE id = ANY($1::uuid[])",
         ] {
-            let ids = if sql.starts_with("DELETE FROM facts") {
+            let ids = if sql.contains("FROM facts") || sql.starts_with("UPDATE facts") {
                 &doomed
             } else {
                 &episodes
@@ -603,6 +692,8 @@ impl Postgres {
                 .await
                 .map_err(storage_error)?;
         }
+        let lost: Vec<uuid::Uuid> = lost.into_iter().filter(|id| !doomed.contains(id)).collect();
+        self.retrust(&mut transaction, &lost).await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(episodes
             .iter()
@@ -659,9 +750,12 @@ impl Postgres {
                 let values: Option<Vec<f32>> = row.try_get("embedding").map_err(storage_error)?;
                 let model: Option<String> =
                     row.try_get("embedding_model").map_err(storage_error)?;
+                let contests: Option<uuid::Uuid> =
+                    row.try_get("contests").map_err(storage_error)?;
                 Ok(Fact {
                     confidence: row.try_get("confidence").map_err(storage_error)?,
                     content: row.try_get("content").map_err(storage_error)?,
+                    contests: contests.map(Id),
                     derived_from: sources.remove(&id).unwrap_or_default(),
                     embedding: values
                         .zip(model)
@@ -671,6 +765,7 @@ impl Postgres {
                     reinforced_by: reinforced.remove(&id).unwrap_or_default(),
                     scope: scope(row)?,
                     superseded_by: superseded_by.map(Id),
+                    trust: trust(row)?.unwrap_or_default(),
                     updated_at: row.try_get("updated_at").map_err(storage_error)?,
                 })
             })
@@ -725,8 +820,9 @@ impl Store for Postgres {
         let mut transaction = self.database.begin().await?;
         self.database
             .query(
-                "INSERT INTO episodes (id, trace, node, occurred_at, content, scope, scope_name)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7)",
+                "INSERT INTO episodes
+                     (id, trace, node, occurred_at, content, scope, scope_name, trust, author)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
             )
             .bind(episode.id.0)
             .bind(episode.trace_id.0)
@@ -735,6 +831,8 @@ impl Store for Postgres {
             .bind(&episode.content)
             .bind(episode.scope.kind())
             .bind(episode.scope.name())
+            .bind(episode.trust.as_str())
+            .bind(&episode.author)
             .execute(&mut *transaction)
             .await
             .map_err(|error| match error {
@@ -749,16 +847,29 @@ impl Store for Postgres {
     async fn assert_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<()> {
         super::checked(fact)?;
         let mut transaction = self.write().await?;
+        let trust = self
+            .trust_of(&mut transaction, &fact.derived_from)
+            .await?
+            .unwrap_or(fact.trust);
+        let mut contests = fact.contests;
         if let Some(old) = supersedes {
             let links = self.links(&mut transaction).await?;
             if let Some(head) = super::head(&links, old) {
-                self.database
-                    .query("UPDATE facts SET superseded_by = $1 WHERE id = $2")
-                    .bind(fact.id.0)
-                    .bind(head.0)
-                    .execute(&mut *transaction)
-                    .await
-                    .map_err(storage_error)?;
+                let held = self
+                    .fact_trust(&mut transaction, head)
+                    .await?
+                    .unwrap_or_default();
+                if held > trust {
+                    contests = Some(head);
+                } else {
+                    self.database
+                        .query("UPDATE facts SET superseded_by = $1 WHERE id = $2")
+                        .bind(fact.id.0)
+                        .bind(head.0)
+                        .execute(&mut *transaction)
+                        .await
+                        .map_err(storage_error)?;
+                }
             }
         }
         let scope = self
@@ -769,8 +880,8 @@ impl Store for Postgres {
             .query(
                 "INSERT INTO facts
                      (id, content, confidence, embedding, embedding_model, superseded_by,
-                      updated_at, scope, scope_name, node)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+                      updated_at, scope, scope_name, node, trust, contests)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
             )
             .bind(fact.id.0)
             .bind(&fact.content)
@@ -782,6 +893,8 @@ impl Store for Postgres {
             .bind(scope.kind())
             .bind(scope.name())
             .bind(fact.node.map(|node| node.0))
+            .bind(trust.as_str())
+            .bind(contests.map(|id| id.0))
             .execute(&mut *transaction)
             .await
             .map_err(|error| match error {
@@ -882,6 +995,19 @@ impl Store for Postgres {
         if head == target {
             return Ok(false);
         }
+        let old = self.fact_trust(&mut transaction, head).await?;
+        let new = self.fact_trust(&mut transaction, target).await?;
+        if old > new {
+            self.database
+                .query("UPDATE facts SET contests = $1 WHERE id = $2")
+                .bind(head.0)
+                .bind(target.0)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+            transaction.commit().await.map_err(storage_error)?;
+            return Ok(false);
+        }
         self.database
             .query("UPDATE facts SET superseded_by = $1 WHERE id = $2")
             .bind(target.0)
@@ -946,13 +1072,19 @@ impl Store for Postgres {
                 .await
                 .map_err(storage_error)?;
         }
-        self.database
-            .query("UPDATE facts SET updated_at = $1 WHERE id = $2")
-            .bind(crate::now())
-            .bind(head.0)
-            .execute(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
+        let trust = self
+            .trust_of(&mut transaction, &[episode])
+            .await?
+            .unwrap_or_default();
+        if trust > Trust::Untrusted {
+            self.database
+                .query("UPDATE facts SET updated_at = $1 WHERE id = $2")
+                .bind(crate::now())
+                .bind(head.0)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+        }
         transaction.commit().await.map_err(storage_error)?;
         Ok(true)
     }
@@ -992,7 +1124,7 @@ impl Store for Postgres {
             .map_err(storage_error)?;
         let row = self
             .database
-            .query("SELECT scope, scope_name FROM facts WHERE id = $1")
+            .query("SELECT scope, scope_name, trust FROM facts WHERE id = $1")
             .bind(head.0)
             .fetch_one(&mut *transaction)
             .await
@@ -1002,15 +1134,22 @@ impl Store for Postgres {
         let narrowed = added
             .and_then(|added| Scope::narrowest([&before, &added]))
             .unwrap_or(before);
+        let source = self
+            .trust_of(&mut transaction, &[episode])
+            .await?
+            .unwrap_or_default();
+        let raised = trust(&row)?.unwrap_or_default().max(source);
         self.database
             .query(
                 "UPDATE facts SET scope = $1, scope_name = $2, node = COALESCE($3, node),
-                     updated_at = $4
-                 WHERE id = $5",
+                     trust = $4, updated_at = CASE WHEN $5 THEN $6 ELSE updated_at END
+                 WHERE id = $7",
             )
             .bind(narrowed.kind())
             .bind(narrowed.name())
             .bind(node.map(|node| node.0))
+            .bind(raised.as_str())
+            .bind(source > Trust::Untrusted)
             .bind(crate::now())
             .bind(head.0)
             .execute(&mut *transaction)
@@ -1104,8 +1243,44 @@ impl Store for Postgres {
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?;
+        self.database
+            .query("UPDATE facts SET contests = NULL WHERE contests = $1")
+            .bind(fact.0)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
         self.consolidate(&mut transaction, &sources).await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(true)
+    }
+
+    async fn set_trust(&self, episode: Id, trust: Trust) -> Result<bool> {
+        let mut transaction = self.write().await?;
+        let set = self
+            .database
+            .query("UPDATE episodes SET trust = $1 WHERE id = $2")
+            .bind(trust.as_str())
+            .bind(episode.0)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        if set.rows_affected() == 0 {
+            return Ok(false);
+        }
+        let facts: Vec<uuid::Uuid> = self
+            .database
+            .scalar("SELECT DISTINCT fact FROM sources WHERE episode = $1")
+            .bind(episode.0)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        self.retrust(&mut transaction, &facts).await?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(true)
+    }
+
+    async fn unassessed(&self) -> Result<Vec<Episode>> {
+        self.episodes_where("SELECT * FROM episodes WHERE trust IS NULL ORDER BY seq")
+            .await
     }
 }

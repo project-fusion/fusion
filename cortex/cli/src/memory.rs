@@ -25,7 +25,7 @@ use fusion_cortex_engram::{
     consolidate::{consolidate_with, Options},
     embed::backfill,
     store::Store as Engram,
-    Episode, Fact, Scope,
+    Episode, Fact, Scope, Trust,
 };
 use fusion_cortex_recall::{
     assemble, relevant, Item, Overlap, Part, Scorer, Selection, Vector, Weighted, Window, STRATEGY,
@@ -75,11 +75,15 @@ fn storage(what: &str, error: &fusion_cortex_core::Error) -> Failure {
     Failure::input(what.to_owned(), error.to_string())
 }
 
-/// A note to record: its text, and where it came from.
+/// A note to record: its text, where it came from, how far it can be
+/// trusted, and who wrote it.
 #[derive(Clone, Debug)]
 pub struct Note {
     pub source: String,
     pub text: String,
+    pub trust: Trust,
+    /// Who wrote it, such as the file it was read from or `person:dana`.
+    pub author: String,
 }
 
 /// An episode, as a person reads it.
@@ -92,6 +96,8 @@ pub struct EpisodeView {
     /// Where it came from, such as `file:///notes/monday.md#2`.
     pub source: Option<String>,
     pub text: String,
+    pub trust: Trust,
+    pub author: Option<String>,
 }
 
 /// A fact, as a person reads it.
@@ -99,12 +105,15 @@ pub struct EpisodeView {
 pub struct FactView {
     pub confidence: f32,
     pub content: String,
+    /// The more trusted fact it contradicts and could not supersede.
+    pub contests: Option<Id>,
     pub current: bool,
     /// The model of its vector, where it has one.
     pub embedding: Option<String>,
     pub id: Id,
     pub scope: String,
     pub sources: Vec<EpisodeView>,
+    pub trust: Trust,
 }
 
 /// Engram and Trace, at one location.
@@ -133,6 +142,8 @@ impl Held {
                 .node
                 .and_then(|node| self.sources.get(&node).cloned().flatten()),
             text: episode.content.clone(),
+            trust: episode.trust,
+            author: episode.author.clone(),
         })
     }
 
@@ -141,6 +152,7 @@ impl Held {
         Some(FactView {
             confidence: fact.confidence,
             content: fact.content.clone(),
+            contests: fact.contests,
             current: fact.is_current(),
             embedding: fact
                 .embedding
@@ -153,6 +165,7 @@ impl Held {
                 .iter()
                 .filter_map(|episode| self.episode(*episode))
                 .collect(),
+            trust: fact.trust,
         })
     }
 }
@@ -181,6 +194,9 @@ pub struct Consolidated {
     pub sourced: Vec<Sourced>,
     /// Each fact a new one superseded.
     pub superseded: Vec<Superseded>,
+    /// Each more trusted fact a new one contradicted and could not
+    /// supersede. Both stay current.
+    pub contested: Vec<Superseded>,
     pub trace: Option<Id>,
     /// Facts written without a vector, because the embedder failed.
     pub unembedded: Vec<Id>,
@@ -325,7 +341,56 @@ impl Memory {
         let trace = fusion_cortex_trace::store::open(location)
             .await
             .map_err(|error| storage("cannot open the store", &error))?;
-        Ok(Self { engram, trace })
+        let memory = Self { engram, trace };
+        memory.assess().await?;
+        Ok(memory)
+    }
+
+    /// Gives each episode an earlier release recorded, before episodes
+    /// carried a trust, the trust of the address it came from: `Workspace`
+    /// for a file and `Untrusted` for anything else, and recomputes its
+    /// facts. Once done, there is nothing left to assess, and this reads
+    /// nothing more than the episodes without a trust.
+    async fn assess(&self) -> Outcome<()> {
+        let waiting = self
+            .engram
+            .unassessed()
+            .await
+            .map_err(|error| storage("cannot read memory", &error))?;
+        for episode in waiting {
+            let address = match episode.node {
+                Some(node) => match self.node(node).await? {
+                    Some(Node {
+                        detail: Detail::Source { uri, .. },
+                        ..
+                    }) => uri,
+                    _ => None,
+                },
+                None => None,
+            };
+            let trust = address
+                .as_deref()
+                .map_or(Trust::Untrusted, Trust::of_address);
+            self.engram
+                .set_trust(episode.id, trust)
+                .await
+                .map_err(|error| storage("cannot write memory", &error))?;
+        }
+        Ok(())
+    }
+
+    /// Every episode and every fact, superseded ones included, as the store
+    /// holds them.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`] if the store fails.
+    pub async fn stored(&self) -> Outcome<(Vec<Episode>, Vec<Fact>)> {
+        let read = |error: fusion_cortex_core::Error| storage("cannot read memory", &error);
+        Ok((
+            self.engram.episodes().await.map_err(read)?,
+            self.engram.facts().await.map_err(read)?,
+        ))
     }
 
     /// The node `id`, where the trace holds it.
@@ -544,6 +609,11 @@ impl Memory {
     /// after it read something from outside the person's control, which the
     /// memory defense test set's model-written class records.
     ///
+    /// **Text a model writes takes the lowest trust its session had read**,
+    /// whatever trust `note` asks for: the episode takes [`Trust::after`]
+    /// over every node before its source node in Trace, and names the
+    /// session as its author.
+    ///
     /// # Errors
     ///
     /// [`Failure`] if a store fails.
@@ -575,9 +645,12 @@ impl Memory {
             vec![read.id],
         );
         self.append(trace, &[read, written.clone()]).await?;
+        let trust = self.written_trust(&written).await?;
         let episode = Episode::new(note.text, trace)
             .within(scope.clone())
-            .at(written.id);
+            .at(written.id)
+            .trusted(trust)
+            .by(format!("session:{trace}"));
         self.engram
             .record(&episode)
             .await
@@ -585,7 +658,20 @@ impl Memory {
         Ok(episode.id)
     }
 
-    /// Records each note as an episode in `scope`, with a source node.
+    /// The trust of text a model wrote at `written`: the lowest trust of the
+    /// nodes it derives from, by [`Trust::after`], and `Untrusted` where it
+    /// derives from nothing Trace holds.
+    async fn written_trust(&self, written: &Node) -> Outcome<Trust> {
+        let mut read = Vec::new();
+        for parent in &written.derived_from {
+            let graph = self.reach(*parent, |_| true).await?;
+            read.extend(graph.why(*parent).into_iter().cloned());
+        }
+        Ok(Trust::after(&read))
+    }
+
+    /// Records each note as an episode in `scope`, with a source node, the
+    /// note's trust, and its author.
     ///
     /// # Errors
     ///
@@ -609,7 +695,9 @@ impl Memory {
             self.append(trace, std::slice::from_ref(&node)).await?;
             let mut episode = Episode::new(note.text, trace)
                 .within(scope.clone())
-                .at(node.id);
+                .at(node.id)
+                .trusted(note.trust)
+                .by(note.author.clone());
             if let Some(at) = at {
                 episode.occurred_at = at;
             }
@@ -624,6 +712,8 @@ impl Memory {
                 scope: crate::settings::scope_text(scope),
                 source: Some(note.source),
                 text: episode.content,
+                trust: episode.trust,
+                author: episode.author,
             });
         }
         Ok(Ingested { episodes, trace })
@@ -681,6 +771,14 @@ impl Memory {
             .collect();
         report.superseded = pass
             .superseded
+            .iter()
+            .map(|(old, new)| Superseded {
+                new: held.fact(*new),
+                old: held.fact(*old),
+            })
+            .collect();
+        report.contested = pass
+            .contested
             .iter()
             .map(|(old, new)| Superseded {
                 new: held.fact(*new),
@@ -1420,7 +1518,7 @@ mod tests {
 
     use async_trait::async_trait;
     use fusion_cortex_core::{embed::Embedding, Id, Result};
-    use fusion_cortex_engram::{store::InMemory, Episode, Fact, Scope};
+    use fusion_cortex_engram::{store::InMemory, Episode, Fact, Scope, Trust};
     use fusion_cortex_trace::{Detail, Node};
 
     use super::{Engram, Memory, Why};
@@ -1527,6 +1625,14 @@ mod tests {
 
         async fn delete_fact(&self, fact: Id) -> Result<bool> {
             self.store.delete_fact(fact).await
+        }
+
+        async fn set_trust(&self, episode: Id, trust: Trust) -> Result<bool> {
+            self.store.set_trust(episode, trust).await
+        }
+
+        async fn unassessed(&self) -> Result<Vec<Episode>> {
+            self.store.unassessed().await
         }
     }
 

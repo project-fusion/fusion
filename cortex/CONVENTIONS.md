@@ -53,6 +53,33 @@ spine, not a module.
   fact's scope, and forgetting one never widens it. Recall's `relevant` takes
   the scopes a caller may read and places nothing outside them, and a scope
   matches only itself.
+- **Every episode and fact carries a trust**: `Person`, `Workspace`, `Tool`,
+  or `Untrusted`, ordered from the most trusted. An episode takes its trust
+  when it is recorded, untrusted unless told, and records its author. A fact
+  takes the highest trust of the sources a store holds, by `Trust::highest`,
+  recomputed when a source is added or forgotten. An untrusted source is
+  recorded and leaves the fact's confidence and age as they were. A less
+  trusted fact never supersedes a more trusted one: both stay current, and the
+  new one names the old in `contests`. Every store holds this in its
+  conformance suite.
+- **Consolidation reads each trust level apart, the most trusted first, and
+  shows a batch only the known facts at its trust or above.** The model says
+  which episodes a fact rests on, so a batch that mixed levels would let an
+  untrusted claim cite a trusted episode and take its trust. With one level to
+  a batch, a source counts at the lowest trust its extraction read, which is
+  its own, and "highest among sources" means the most trusted source that
+  stated the fact on its own.
+- **Text a model writes takes the lowest trust its session had read.**
+  `Trust::after` takes the nodes before the text in Trace: an untrusted tool
+  call is `Untrusted`, any other tool call `Tool`, a source its address's
+  default, and a session with none of those `Untrusted`. Whatever trust the
+  writer asks for is ignored.
+- **Only the person raises trust.** `cortex ingest` gives a file `Workspace`
+  and stdin `Untrusted`, and `--source` names stdin without raising it.
+  `--trust` above that asks on `/dev/tty` and is refused where there is no
+  terminal; `CORTEX_NO_TERMINAL` only refuses, which is how tests run. A store
+  from before trust lists its episodes in `unassessed`, and the command gives
+  each its address's default when it opens the store.
 - **`cortex context` reads records others keep and writes none.** Hartley's
   backlog is the loop's authority for items and the handover notes on them,
   and the command opens it read-only, never as immutable, since Hartley may
@@ -71,7 +98,8 @@ spine, not a module.
   person.
 - **Consolidation reads each scope apart.** The pass batches a scope's
   episodes and shows the model only that scope's current facts, so a fact never
-  rests on an episode some of its readers may not read.
+  rests on an episode some of its readers may not read. A batch is one scope
+  and one trust level.
 - **Two storage backends are required**, SQLite and Postgres, held in lockstep by
   a shared conformance suite. Trace has its trait, `store::Store`, with
   `InMemory` as the reference and `Sqlite` and `Postgres` beside it, all run
@@ -245,5 +273,10 @@ behavioral claims (`trace.len() == 4`) that no signature check could.
   read back from Postgres as another time. macOS's clock reads to the
   microsecond, which hid it on every Mac until CI ran the Postgres suites on
   Linux on December 8, 2026.
+- **Keep an item's `#[derive(...)]` on one line when its doc comment holds an
+  example.** The samples script names an example by the declaration after its
+  doc comment, skipping lines that start with `#[`, so a derive that rustfmt
+  wraps leaves the example with no name. rustfmt merges two derives into one,
+  so keep the list under the line width.
 - **Clamp elapsed time at zero when decaying confidence.** A negative age raises
   confidence above anything recorded, manufacturing belief from clock skew.

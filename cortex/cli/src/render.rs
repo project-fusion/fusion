@@ -58,8 +58,8 @@ fn fact(out: &mut String, depth: usize, fact: &FactView, paint: Paint) {
     let pad = "  ".repeat(depth);
     let _ = writeln!(out, "{pad}{} {}", paint.bold("fact"), fact.content);
     let mut about = format!(
-        "{}  confidence {:.2}, {}",
-        fact.id, fact.confidence, fact.scope
+        "{}  confidence {:.2}, {}, {}",
+        fact.id, fact.confidence, fact.scope, fact.trust
     );
     if let Some(model) = &fact.embedding {
         let _ = write!(about, ", vector {model}");
@@ -107,6 +107,21 @@ pub fn consolidated(report: &Consolidated, paint: Paint) -> String {
                 paint.bold("superseded"),
                 old.content,
                 paint.dim("by"),
+                new.content
+            );
+        }
+    }
+    for contested in &report.contested {
+        if let (Some(old), Some(new)) = (&contested.old, &contested.new) {
+            let _ = write!(
+                out,
+                "\n{} {}\n  {} {}\n",
+                paint.bold("contested"),
+                old.content,
+                paint.dim(&format!(
+                    "by a fact trusted as {}, and both stay current:",
+                    new.trust
+                )),
                 new.content
             );
         }

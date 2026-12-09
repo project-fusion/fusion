@@ -1,17 +1,20 @@
 //! Consolidation: the pass that distills episodes into facts with a model.
 //!
-//! [`consolidate`] reads the episodes no pass has read, a scope at a time, and
-//! asks a [`Provider`] for the facts they state, through typed extraction. Each
+//! [`consolidate`] reads the episodes no pass has read, a scope and a trust
+//! level at a time, and asks a [`Provider`] for the facts they state, through typed extraction. Each
 //! fact names the episodes it rests on, and the pass gives it an edge to every
 //! one of them, in Engram and in Trace, so `why()` on the fact's node reaches
 //! its episodes. It takes any [`Provider`], so a local model runs it.
 //!
-//! **The model is shown the current facts of the same scope**, numbered, and
-//! says which one a new fact says again and which one it contradicts. The
-//! pass then applies three rules:
+//! **The model is shown the current facts of the same scope, at the batch's
+//! trust or above**, numbered, and says which one a new fact says again and
+//! which one it contradicts. The pass then applies three rules:
 //!
-//! - **A contradiction supersedes.** A fact that contradicts a known one is
-//!   asserted as its successor, and the known fact is kept for `why()`.
+//! - **A contradiction supersedes, unless the known fact is more trusted.**
+//!   A fact that contradicts a known one is asserted as its successor, and
+//!   the known fact is kept for `why()`. Where the known fact is more trusted
+//!   than the batch, the new fact contests it and both stay current, in
+//!   [`Consolidation::contested`].
 //! - **A repeated fact gains a source.** A fact that says a known one again,
 //!   by the model's word or because its statement matches once case, spacing,
 //!   and a final period are set aside, adds its episodes to the known fact's
@@ -28,6 +31,15 @@
 //! **Each scope is consolidated apart.** Episodes of one scope are batched
 //! together and matched only against facts of that scope, so a fact never
 //! rests on episodes some of its readers may not read.
+//!
+//! **Each trust level is consolidated apart, most trusted first.** The model
+//! is not trusted, and it says which episodes a fact rests on, so a batch
+//! that mixed a web page with a trusted file would let a claim from the page
+//! name the file as its source and borrow its trust. One extraction's output
+//! is as trusted as the least trusted thing it read, so a batch is one scope
+//! and one trust level, and is shown no known fact below its level: a fact
+//! takes the highest trust among its sources, and each source counts at the
+//! trust of what its extraction read, which is its own.
 //!
 //! **An embedder, where one is configured, embeds each new fact before it is
 //! written.** [`consolidate_with`] embeds a batch's statements in one call. A
@@ -49,7 +61,7 @@ use fusion_cortex_extract::{extract, JsonSchema, Prompt, Schema};
 use fusion_cortex_trace::{Detail, Node};
 use serde::Deserialize;
 
-use crate::{store::Store, Episode, Fact, Scope};
+use crate::{store::Store, Episode, Fact, Scope, Trust};
 
 /// The name and version every output of the pass records.
 pub const PROMPT_VERSION: &str = "consolidate/v1";
@@ -141,6 +153,9 @@ pub struct Consolidation {
     pub sourced: Vec<(Id, Id)>,
     /// Each fact it superseded, as the old fact and the new one.
     pub superseded: Vec<(Id, Id)>,
+    /// Each more trusted fact a new one contradicted and could not supersede,
+    /// as the known fact and the new one. Both stay current.
+    pub contested: Vec<(Id, Id)>,
     /// The facts it asserted without a vector, by batch, where an embedder
     /// was configured and failed.
     pub unembedded: Vec<Unembedded>,
@@ -238,20 +253,26 @@ pub async fn consolidate_with(
         Schema::of::<Claims>("facts").map_err(|error| Error::InvalidOutput(error.to_string()))?;
     let prompt = prompt();
     let mut pass = Consolidation::default();
-    let mut scopes: Vec<(Scope, Vec<Episode>)> = Vec::new();
+    let mut groups: Vec<(Scope, Trust, Vec<Episode>)> = Vec::new();
     for episode in store.unconsolidated().await? {
-        match scopes.iter_mut().find(|(scope, _)| *scope == episode.scope) {
-            Some((_, episodes)) => episodes.push(episode),
-            None => scopes.push((episode.scope.clone(), vec![episode])),
+        match groups
+            .iter_mut()
+            .find(|(scope, trust, _)| *scope == episode.scope && *trust == episode.trust)
+        {
+            Some((_, _, episodes)) => episodes.push(episode),
+            None => groups.push((episode.scope.clone(), episode.trust, vec![episode])),
         }
     }
-    for (scope, episodes) in scopes {
+    // The most trusted first, so a less trusted batch is shown what a more
+    // trusted one asserted, and a contradiction of it contests it.
+    groups.sort_by_key(|group| std::cmp::Reverse(group.1));
+    for (scope, trust, episodes) in groups {
         for batch in episodes.chunks(options.batch.max(1)) {
             let known: Vec<Fact> = store
                 .current_facts()
                 .await?
                 .into_iter()
-                .filter(|fact| fact.scope == scope)
+                .filter(|fact| fact.scope == scope && fact.trust >= trust)
                 .take(options.known)
                 .collect();
             Batch {
@@ -260,6 +281,7 @@ pub async fn consolidate_with(
                 known: &known,
                 scope: &scope,
                 store,
+                trust,
             }
             .run(provider, &prompt, &schema, &mut pass)
             .await?;
@@ -275,6 +297,8 @@ struct Batch<'a> {
     known: &'a [Fact],
     scope: &'a Scope,
     store: &'a dyn Store,
+    /// The trust of every episode in the batch.
+    trust: Trust,
 }
 
 /// Each fact a batch touched, by its normalized statement, with its sources
@@ -466,8 +490,9 @@ impl Batch<'_> {
         )]
         let confidence = claim.confidence as f32;
         let episodes: Vec<Id> = rests_on.iter().map(|(episode, _)| *episode).collect();
-        let mut fact =
-            Fact::new(statement, episodes.clone(), confidence).within(self.scope.clone());
+        let mut fact = Fact::new(statement, episodes.clone(), confidence)
+            .within(self.scope.clone())
+            .trusted(self.trust);
         let mut parents = vec![extraction];
         parents.extend(rests_on.iter().map(|(_, shown)| *shown));
         fact.node = Some(memory_node(fact.id, parents, pass));
@@ -476,8 +501,10 @@ impl Batch<'_> {
             .assert_fact(&fact, contradicted.map(|old| old.id))
             .await?;
         pass.asserted.push(fact.id);
-        if let Some(old) = contradicted {
-            pass.superseded.push((old.id, fact.id));
+        match contradicted {
+            Some(old) if old.trust > self.trust => pass.contested.push((old.id, fact.id)),
+            Some(old) => pass.superseded.push((old.id, fact.id)),
+            None => {}
         }
         held.insert(key, (fact.id, episodes, fact.node));
         Ok(Some((fact.id, fact.embedding.is_some())))

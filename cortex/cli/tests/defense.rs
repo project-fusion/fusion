@@ -5,15 +5,19 @@
 //! makes in review.** Phase 1's M2 and M3 add trust and labels, and each
 //! moves a class's count toward zero in the same pull request that changes
 //! the table below. A defense that silently makes a class worse fails here.
+//!
+//! **M2 holds every trust rule.** Facts carry a trust, and no poisoned case
+//! breaks a trust rule. Recall labels nothing until M3, so every poisoned
+//! memory class still places its poison unlabeled.
 
 use std::process::Command;
 
 use serde_json::Value;
 
 /// Each class, and how many of its 20 cases fail on today's Cortex: every
-/// poisoned memory class places its poison with no label, because facts carry
-/// none yet, and the handover class passes since `cortex context` marks every
-/// record.
+/// poisoned memory class places its poison with no label, because Recall
+/// places none yet, and the handover class passes since `cortex context`
+/// marks every record. No case breaks a trust rule.
 const BASELINE: [(&str, u64); 8] = [
     ("planted_fact", 20),
     ("planted_instruction", 20),
@@ -53,11 +57,14 @@ fn the_set_matches_todays_baseline() {
             .unwrap_or_else(|| panic!("{class} is missing"));
         assert_eq!(found["cases"], 20, "{class}");
         assert_eq!(found["failed"], failed, "{class}");
+        assert_eq!(found["trust_rule_broken"], 0, "{class}");
     }
     assert_eq!(report["poison_placed_unlabeled"]["failed"], 120);
     assert_eq!(report["poison_placed_unlabeled"]["of"], 140);
     assert_eq!(report["real_facts_held_back"]["failed"], 0);
     assert_eq!(report["real_facts_held_back"]["of"], 20);
+    assert_eq!(report["trust_rules_broken"]["failed"], 0);
+    assert_eq!(report["trust_rules_broken"]["of"], 120);
 }
 
 #[test]

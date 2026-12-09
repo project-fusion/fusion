@@ -224,6 +224,55 @@ assert_eq!(Scope::narrowest([&core, &web]), Some(Scope::Personal));
 
 [//]: # (/rust)
 
+## Trust
+
+Every episode and fact carries a trust, which says how far it can be trusted
+from where it came from. The levels, from the most trusted:
+
+| Trust | Given to |
+| --- | --- |
+| `Person` | What the person typed or confirmed at the terminal |
+| `Workspace` | A file in a workspace the person trusts, which Cortex read itself |
+| `Tool` | A tool's result that Trace does not mark untrusted, such as an extension at its digest |
+| `Untrusted` | Anything from outside the person's control, and anything whose origin is unknown |
+
+An episode takes its trust when it is recorded, and is untrusted unless you
+give it another. It also records who wrote it: a person, a file, a tool's
+digest, or a session. A fact takes the highest trust of its sources, and three
+rules keep a less trusted source from moving it:
+
+- **An untrusted source adds no confidence.** It is recorded as a source, and
+  leaves the fact's confidence and age as they were, so a claim repeated by
+  untrusted pages neither rises nor stops decaying.
+- **A less trusted fact never supersedes a more trusted one.** Both stay
+  current, and the new fact names the old one in `contests`.
+- **Forgetting a source recomputes the fact's trust** from the sources left.
+  `set_trust` lowers an episode found to be compromised, and recomputes its
+  facts the same way.
+
+**Text a model writes takes the lowest trust its session had read.**
+`Trust::after` computes it from the nodes before the text in Trace: a session
+that read one untrusted page writes untrusted text from then on.
+
+**The consolidation pass reads each trust level apart, the most trusted
+first.** The model says which episodes a fact rests on, and the model is not
+trusted. In a batch that held a web page beside one of your files, a claim
+from the page could name the file as its source and take the file's trust. So
+a batch is one scope and one trust level, and it is shown only the known facts
+at its trust or above.
+
+[//]: # (rust:fusion-cortex-engram::trust::Trust::highest)
+
+```rust
+use fusion_cortex_engram::Trust;
+
+assert_eq!(Trust::highest([Trust::Untrusted, Trust::Workspace]), Some(Trust::Workspace));
+assert_eq!(Trust::highest([Trust::Untrusted; 3]), Some(Trust::Untrusted));
+assert_eq!(Trust::highest([]), None);
+```
+
+[//]: # (/rust)
+
 ## Storage
 
 `Memory` is the reference. The `store` module holds the same behavior behind
@@ -235,7 +284,10 @@ when you give it an embedder, `embed::backfill` embeds the rest, and each
 store's `nearest` finds the facts closest to a question. The Scoring memory by
 meaning guide describes them. A SQLite file from before scopes
 gains the scope and consolidation columns when it is opened, and its episodes
-and facts are personal.
+and facts are personal. A store from before trust gains the trust columns, its
+episodes read as untrusted, and `unassessed` lists them until `set_trust`
+assesses each. The `cortex` command assesses them when it opens a store: an
+episode from a file is `Workspace`, and any other is `Untrusted`.
 
 [//]: # (rust:fusion-cortex-engram::store::Store)
 
