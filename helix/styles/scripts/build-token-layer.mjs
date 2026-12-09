@@ -12,7 +12,7 @@
  * pages need.
  *
  * **The whole of `tokens.css` is written here**, from three sources: the
- * hand-written `src/_modes.css`, which is structure rather than tokens, the
+ * hand-written `src/_modes.css`, which holds the color modes' structure, the
  * registry, and the hand-written `src/_preferences.css`, the reader's
  * preferences that set tokens, which have to come after them. It used to be a generated region fenced inside a hand-written file,
  * which left a source nobody could regenerate and an output nobody could own.
