@@ -58,8 +58,13 @@
   --_toggle-radius: var(--toggle-group-item-radius, var(--helix-radii-sm));
   /* And no groove either, which decides the thumb's color. In dark every surface
      above the page is the same 0.21, so a fill would vanish on a card or in a
-     dialog. A wash holds a step from any ground. */
-  --_indicator-surface: light-dark(var(--helix-color-surface-raised), var(--helix-color-press));
+     dialog. A wash holds a step from any ground.
+
+     **In light it is the selected wash**, the one a Toggle on its own takes.
+     The raised surface it was, #f5f5f5, stood 1.09:1 on a white page, so the
+     chosen segment was told by its shadow alone (round 18); the wash is about
+     1.35:1 on white and holds a step on any ground, as the dark one does. */
+  --_indicator-surface: light-dark(var(--helix-color-selected), var(--helix-color-press));
   display: inline-flex;
   /* It grows inside the row, which is always what holds it. */
   flex: 1 1 auto;
