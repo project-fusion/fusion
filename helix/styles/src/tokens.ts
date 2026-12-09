@@ -337,9 +337,12 @@ export const TOKENS: Token[] = [
      and the one thing this cannot do: it lands on `surface-sunken` in light,
      where the line reads 1.094:1, and on `surface-raised` in dark.
 
-     Dark mixes up from 800 toward 700, and the percentage is solved rather than
-     chosen: 30 percent lands on `surface-raised`, its own worst ground, at
-     1.103:1, against 1.130 at 40 and 1.077 at 25.
+     Dark mixes up from 800 toward 700. It was 30 percent, #272727, solved to sit
+     just above `surface-raised` at 1.103:1, and it measured 1.30:1 on the black
+     page: two reviews scoring against Linear, Stripe, Vercel and Supabase found
+     dark screens with no visible edges (December 9, 2026). 90 percent is #333,
+     the line those products draw on black: 1.64:1 on the page, 1.53 on
+     `surface`, 1.29 on `surface-raised`.
 
      **Mixing down from 800 toward 900 is what this replaced**, and it stopped
      working when the dark ladder came down: that put the line between `surface`
@@ -352,7 +355,7 @@ export const TOKENS: Token[] = [
      **And it is what 700 is for**: that rung was read by nothing until this. */
   [
     'color-border',
-    'light-dark(color-mix(in oklab, var(--_helix-neutral-300) 60%, var(--_helix-neutral-200)), color-mix(in oklab, var(--_helix-neutral-700) 30%, var(--_helix-neutral-800)))',
+    'light-dark(color-mix(in oklab, var(--_helix-neutral-300) 60%, var(--_helix-neutral-200)), color-mix(in oklab, var(--_helix-neutral-700) 90%, var(--_helix-neutral-800)))',
   ],
   /* **The edge of a surface over the page.** In light it is the line above. In
      dark a floating panel is filled with `surface-overlay`, then `neutral-800`,
