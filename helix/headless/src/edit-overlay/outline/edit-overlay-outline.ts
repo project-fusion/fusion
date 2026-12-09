@@ -32,13 +32,13 @@ import {
  *   name on the tag.
  * - `proposed` is a change the assistant proposes, not yet kept.
  *
- * A block's tag sits inside its top left corner, and moves to the bottom
- * where the overlay's `inset-top` covers the top. A field's tag stands just
- * outside its edge, at the first corner where it covers nothing the overlay
- * knows: top right, top left, bottom right, then bottom left. It keeps off
- * every other field outline, with a status or without one, a block's tools,
- * and the format bar, so write a field outline without a status for text you
- * want kept clear.
+ * A tag takes the first corner where it covers nothing the overlay knows. A
+ * block's tag sits inside the block, trying top left, top right, bottom left,
+ * then bottom right. A field's stands just outside its edge, trying top
+ * right, top left, bottom right, then bottom left. Both keep off every field
+ * outline, with a status or without one, a block's tools, the format bar,
+ * and the overlay's `inset-top`, so write a field outline without a status
+ * for text you want kept clear.
  *
  * **A `movable` block's tag is its grip.** Drag the tag to move the block, or
  * press it to pick the block up and move it with the arrow keys, as `Edit
@@ -73,7 +73,7 @@ import {
  * @cssstate presence - The status is `presence`.
  * @cssstate proposed - The status is `proposed`.
  * @cssstate tag-bottom - The tag sits on the bottom edge, its top edge being crowded.
- * @cssstate tag-left - A field's tag sits at the left corner, the right one being crowded.
+ * @cssstate tag-left - The tag sits at the left corner: a block's unless its left corners are crowded, a field's where its right ones are.
  */
 @customElement('helix-headless-edit-overlay-outline')
 export class HelixHeadlessEditOverlayOutline extends HelixElement {
@@ -180,7 +180,15 @@ export class HelixHeadlessEditOverlayOutline extends HelixElement {
    * overlay, which knows the other outlines.
    */
   @property({ attribute: false })
-  tagAlign: 'left' | 'right' = 'right'
+  tagAlign: 'left' | 'right' | undefined
+
+  /**
+   * The side of its edge the tag sits at: the one the overlay chose, or the
+   * left for a block and the right for a field before it has chosen.
+   */
+  get tagAt(): 'left' | 'right' {
+    return this.tagAlign ?? (this.block ? 'left' : 'right')
+  }
 
   /**
    * @internal Which edge the tag sits on. Set by the overlay, which knows the
@@ -241,7 +249,7 @@ export class HelixHeadlessEditOverlayOutline extends HelixElement {
     this.toggleState('proposed', this.status === 'proposed')
     this.toggleState('field', !this.block)
     this.toggleState('tag-bottom', this.tagEdge === 'bottom')
-    this.toggleState('tag-left', this.tagAlign === 'left')
+    this.toggleState('tag-left', this.tagAt === 'left')
     this.toggleState('dragging', this.move === 'dragging')
     this.toggleState('drop-after', this.move === 'drop-after')
     this.toggleState('drop-before', this.move === 'drop-before')

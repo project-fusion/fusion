@@ -174,12 +174,16 @@ export interface TagCorner {
 }
 
 /**
- * Which corner a field's tag goes at: the first of top right, top left,
- * bottom right, and bottom left where a tag of `size`, `inset` pixels in from
- * the corner and standing just outside the outline `drawn`, covers none of
- * `others` and stays inside `bounds`. Top right where every corner is
- * crowded. `others` are the content a tag must not cover: the other fields,
- * a block's tools, and the format bar.
+ * Which corner a tag goes at: the first corner where a tag of `size`,
+ * `inset` pixels in from the corner, covers none of `others` and stays inside
+ * `bounds`. Where every one is crowded, the first that stays below the top of
+ * `bounds`, the foot of a fixed header, or else the first. `others` are the
+ * content a tag must not cover: the fields, a block's tools, and the format
+ * bar.
+ *
+ * A field's tag stands just `outside` its outline, and tries top right, top
+ * left, bottom right, then bottom left. A block's tag sits `inside` its
+ * outline, and tries top left, top right, bottom left, then bottom right.
  */
 export const tagCorner = (
   drawn: EditBox,
@@ -187,18 +191,35 @@ export const tagCorner = (
   inset: number,
   others: readonly EditBox[],
   bounds: EditBox,
+  place: 'inside' | 'outside' = 'outside',
 ): TagCorner => {
-  const corners: TagCorner[] = [
-    { edge: 'top', side: 'right' },
-    { edge: 'top', side: 'left' },
-    { edge: 'bottom', side: 'right' },
-    { edge: 'bottom', side: 'left' },
-  ]
+  const corners: TagCorner[] =
+    place === 'outside'
+      ? [
+          { edge: 'top', side: 'right' },
+          { edge: 'top', side: 'left' },
+          { edge: 'bottom', side: 'right' },
+          { edge: 'bottom', side: 'left' },
+        ]
+      : [
+          { edge: 'top', side: 'left' },
+          { edge: 'top', side: 'right' },
+          { edge: 'bottom', side: 'left' },
+          { edge: 'bottom', side: 'right' },
+        ]
+  const outside = place === 'outside'
   const bandOf = ({ edge, side }: TagCorner): EditBox => ({
     height: size.height,
     width: size.width,
     x: side === 'right' ? drawn.x + drawn.width - inset - size.width : drawn.x + inset,
-    y: edge === 'top' ? drawn.y - size.height : drawn.y + drawn.height,
+    y:
+      edge === 'top'
+        ? outside
+          ? drawn.y - size.height
+          : drawn.y
+        : outside
+          ? drawn.y + drawn.height
+          : drawn.y + drawn.height - size.height,
   })
   const inside = (band: EditBox): boolean =>
     band.y >= bounds.y &&
@@ -209,7 +230,9 @@ export const tagCorner = (
     const band = bandOf(corner)
     return inside(band) && !others.some((other) => overlaps(band, other))
   })
-  return free ?? { edge: 'top', side: 'right' }
+  /* Where every corner is crowded, the first one below the fixed header. */
+  const clear = corners.find((corner) => bandOf(corner).y >= bounds.y)
+  return free ?? clear ?? (corners[0] as TagCorner)
 }
 
 /**

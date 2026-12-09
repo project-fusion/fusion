@@ -152,3 +152,33 @@ describe('placing the format bar clear of text', () => {
     })
   })
 })
+
+describe('the corner a block tag takes', () => {
+  const bounds = { height: 900, width: 390, x: 0, y: 0 }
+  const hero = { height: 600, width: 390, x: 0, y: 40 }
+  const tag = { height: 24, width: 60 }
+
+  test('is inside the top left corner where nothing is there', () => {
+    expect(tagCorner(hero, tag, 0, [], bounds, 'inside')).toEqual({ edge: 'top', side: 'left' })
+  })
+
+  test('moves to the top right where a field starts at the top left', () => {
+    const eyebrow = { height: 40, width: 280, x: 40, y: 44 }
+    const tools = { height: 34, width: 130, x: 252, y: 48 }
+    expect(tagCorner(hero, tag, 0, [eyebrow], bounds, 'inside')).toEqual({
+      edge: 'top',
+      side: 'right',
+    })
+    expect(tagCorner(hero, tag, 0, [eyebrow, tools], bounds, 'inside')).toEqual({
+      edge: 'bottom',
+      side: 'left',
+    })
+  })
+
+  test('drops to the bottom where the fixed header covers the top', () => {
+    expect(tagCorner(hero, tag, 0, [], { ...bounds, height: 800, y: 100 }, 'inside')).toEqual({
+      edge: 'bottom',
+      side: 'left',
+    })
+  })
+})
