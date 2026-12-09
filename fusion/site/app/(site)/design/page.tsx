@@ -67,12 +67,13 @@ export default function Page() {
 
             <h1 className={hero.tDisplay}>
               Web components,{' '}
-              <span className={hero.tDisplayAccent}>themed from your brand color.</span>
+              <span className={hero.tDisplayAccent}>
+                built to the standard of the best software.
+              </span>
             </h1>
 
             <Lede>
-              Every component shares tokens computed from one color, so your interface stays
-              consistent.
+              {`${families} component families, from a form field to a 3D chart and a live map, in one system.`}
             </Lede>
 
             <helix-flex class={hero.heroActions} direction="column" gap="md">
