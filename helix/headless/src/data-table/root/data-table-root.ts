@@ -3663,13 +3663,25 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
           ? this.renderBoolean(column, row, shown)
           : fielded || open
             ? this.renderEditor(column, row, message)
-            : column.read(shown)
+            : this.isolated(column.read(shown))
       }${saving ? html`<span part="cell-saving-mark" role="status">${this.savingLabel}</span>` : nothing}${
         message
           ? html`<span part="cell-message" id="edit-message" role="alert">${message}</span>`
           : nothing
       }</span
     >`
+  }
+
+  /**
+   * A value written as text, isolated in its own direction. **`<bdi>`, so the
+   * cell keeps the table's direction and its alignment.** A formatted size,
+   * "4.8 MB", is a left to right run in a right to left table, and the
+   * bidirectional algorithm drew it "MB 4.8" (round 25); `unicode-bidi:
+   * plaintext` on the cell put the words right and moved every value to the
+   * wrong edge. A cell a column draws itself is the column's to mark.
+   */
+  private isolated(value: unknown): unknown {
+    return typeof value === 'string' ? html`<bdi>${value}</bdi>` : value
   }
 
   /**
