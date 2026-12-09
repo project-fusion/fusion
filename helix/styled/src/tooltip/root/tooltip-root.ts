@@ -2,7 +2,6 @@ import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessTooltip } from '@fusion.dev/helix-headless/tooltip'
 import type { CSSResultGroup } from 'lit'
 import { property } from 'lit/decorators.js'
-import { styles as clearStyles } from '../../shared/material/clear.css.js'
 import { styles } from './tooltip-root.css.js'
 
 /**
@@ -80,7 +79,7 @@ export class HelixTooltip extends HelixHeadlessTooltip {
   @property({ reflect: true })
   material?: 'clear' | 'frosted' | 'glass'
 
-  static override styles: CSSResultGroup = [clearStyles, styles]
+  static override styles: CSSResultGroup = styles
 }
 
 declare global {

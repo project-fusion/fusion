@@ -6,7 +6,6 @@ import { styles as collectionStateStyles } from '../../shared/collection/state.c
 import { styles as floatingEntranceStyles } from '../../shared/floating/entrance.css.js'
 import { styles as floatingPanelStyles } from '../../shared/floating/panel.css.js'
 import { styles as liveStyles } from '../../shared/live/live.css.js'
-import { styles as clearStyles } from '../../shared/material/clear.css.js'
 import { styles } from './menu-root.css.js'
 
 /**
@@ -83,7 +82,6 @@ export class HelixMenu extends HelixHeadlessMenu {
   material?: 'clear' | 'frosted' | 'glass'
 
   static override styles: CSSResultGroup = [
-    clearStyles,
     liveStyles,
     collectionStateStyles,
     floatingPanelStyles,
