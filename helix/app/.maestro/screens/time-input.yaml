@@ -14,7 +14,7 @@ name: "Screens: Time Input"
     commands:
       - openLink: helix://time-input/preview/preview
       - extendedWaitUntil:
-          visible: '.*Choose a time or type one.*'
+          visible: 'Starts'
           timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
