@@ -1,0 +1,28 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+
+helix-headless-video-embed::part(frame) {
+  background-color: #000;
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+helix-headless-video-embed::part(poster) {
+  object-fit: cover;
+}
+
+helix-headless-video-embed::part(play) {
+  background: none;
+  border: 0;
+  color: #fff;
+  cursor: pointer;
+  inset: 0;
+  position: absolute;
+}
+
+helix-headless-video-embed::part(play):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+}
