@@ -108,6 +108,14 @@ helix-app-header {
   gap: var(--helix-space-3xl);
 }
 
+/* **A route's title sits on its block**, a page heading and nothing under it
+   before the table or the form it names: at the page's `3xl` the Roster title
+   stood 64 pixels off its table and read as a heading for nothing (round 24).
+   Two steps less, as a phone takes one step less for every block. */
+.stack:has(> header.hero:first-child) {
+  gap: var(--helix-space-xl);
+}
+
 /*
  * **The first screen: one lit panel, with what the starter is on the left and
  * the library at work on the right.** Below 60rem two readable columns do not
@@ -404,6 +412,10 @@ helix-app-header {
      blocks need, so the page reads 48. */
   .stack {
     gap: var(--helix-space-2xl);
+  }
+
+  .stack:has(> header.hero:first-child) {
+    gap: var(--helix-space-lg);
   }
 
   .page {

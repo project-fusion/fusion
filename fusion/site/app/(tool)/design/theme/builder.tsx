@@ -1565,7 +1565,22 @@ export function ThemeBuilder({
                 >
                   <helix-toggle value="preview">Preview</helix-toggle>
                   <helix-toggle value="css">CSS</helix-toggle>
-                  <helix-toggle value="audit">Audit</helix-toggle>
+                  {/* **The count the toolbar's tags carry, on the pane that lists it.**
+                    The tags have no room beside three panes at 390, and without
+                    them a phone showed no sign of a failing pair until Audit was
+                    opened (round 24). Failures and collisions only: a pass is
+                    not something to open the pane for. */}
+                  <helix-toggle value="audit">
+                    Audit{' '}
+                    {failures.length + theme.collisions.length > 0 ? (
+                      <helix-badge
+                        label={`${failures.length + theme.collisions.length} to review`}
+                        placement="inline"
+                        tone={failures.length > 0 ? 'danger' : 'warning'}
+                        value={failures.length + theme.collisions.length}
+                      ></helix-badge>
+                    ) : null}
+                  </helix-toggle>
                 </helix-toggle-group>
               ) : null}
 
