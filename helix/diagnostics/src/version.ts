@@ -5,4 +5,4 @@
  * `package.json`, so the two always agree. Nothing else in the running code
  * knows which release it is.
  */
-export const VERSION = '0.269.4'
+export const VERSION = '0.270.0'
