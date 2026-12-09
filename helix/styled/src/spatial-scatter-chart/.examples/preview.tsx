@@ -338,6 +338,11 @@ export function Example() {
         group-by="Segment"
         label="Customers"
       ></helix-spatial-scatter-chart>
+      <helix-legend
+        entries="groups"
+        for="customers"
+        group-by="Segment"
+      ></helix-legend>
     </>
   )
 }

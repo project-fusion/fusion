@@ -72,6 +72,30 @@ describe('chart legend', () => {
     expect(indices(host)).toEqual(['1', '2'])
   })
 
+  /* Spatial Treemap and Spatial Scatter Chart color each mark by its row's
+     value in their `group-by` column, numbering the groups in the order each
+     first comes. A legend reading the same column in the same order gives each
+     group the palette slot its marks are drawn in (round 23). */
+  test('groups reads one entry per group of a column, in the order each first comes', async () => {
+    const services = `<table id="services">
+  <thead><tr><th>Service</th><th>Team</th><th>Requests</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Gateway</th><td>Platform</td><td>4200</td></tr>
+    <tr><th scope="row">Checkout</th><td>Payments</td><td>1500</td></tr>
+    <tr><th scope="row">Auth</th><td>Platform</td><td>2600</td></tr>
+    <tr><th scope="row">Signup</th><td>Growth</td><td>900</td></tr>
+  </tbody>
+</table>`
+    const host = await legend(services, 'for="services" entries="groups" group-by="Team"')
+    expect(names(host)).toEqual(['Platform', 'Payments', 'Growth'])
+    expect(indices(host)).toEqual(['1', '2', '3'])
+  })
+
+  test('groups with no group-by lists nothing', async () => {
+    const host = await legend(TRAFFIC, 'for="traffic" entries="groups"')
+    expect(names(host)).toEqual([])
+  })
+
   test('the entries carry a palette index, which starts over after twenty-four', async () => {
     /* The palette is eight hues in three tones, so a legend past eight repeats
        a hue in a different tone rather than repeating a color. The wrap has to

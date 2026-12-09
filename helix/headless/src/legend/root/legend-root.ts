@@ -24,6 +24,7 @@ import { isHidden, namesIn, toggledNames } from '../hidden-series.js'
  * - `series`: one entry per data column, named by the header row.
  * - `categories`: one entry per body row.
  * - `measures`: drops the first data column.
+ * - `groups`: one entry per value of the `group-by` column.
  *
  * The table is resolved on the client. There is no server pass.
  *
@@ -49,6 +50,7 @@ import { isHidden, namesIn, toggledNames } from '../hidden-series.js'
  * @anatomy name
  * @practice Set `for` to the table the chart reads. - The legend takes its entries from that table, so the two always match.
  * @practice Set `entries="categories"` for a donut chart, and `entries="measures"` for a scatter chart. - A donut's slices are the table's rows, and a scatter's first data column is measured across.
+ * @practice Set `entries="groups"` and the chart's `group-by` for a chart that colors by a column of text. - Spatial Treemap and Spatial Scatter Chart color each group, and the legend lists the groups in the same order.
  * @documentation https://fusion.dev/design/components/legend
  *
  * @event {Event} change - Fired once a toggle has hidden or shown a series.
@@ -80,12 +82,24 @@ export class HelixHeadlessLegend extends HelixElement {
    * axis and a scatter already writes its name at the end of the scale under
    * the plot.
    *
+   * **`groups` reads one entry per group of `group-by`**, for a chart that
+   * colors its marks by a column of text, as Spatial Treemap and Spatial
+   * Scatter Chart do. The groups come in the order each one's first row comes,
+   * which is the order those charts take their colors in.
+   *
    * A legend cannot ask the chart which of these it is, `for` naming the table
    * they share and not each other, so the consumer says it. That is the same
    * shape `categories` already has.
    */
   @property({ reflect: true })
-  entries?: 'categories' | 'measures' | 'series'
+  entries?: 'categories' | 'groups' | 'measures' | 'series'
+
+  /**
+   * The column of text whose values are the entries under `entries="groups"`,
+   * by its heading: the same column the chart's own `group-by` names.
+   */
+  @property({ attribute: 'group-by' })
+  groupBy = ''
 
   /**
    * The id of the table to take the names from.
@@ -261,10 +275,32 @@ export class HelixHeadlessLegend extends HelixElement {
     if (this.entries === 'categories') {
       return series[0]?.points.map((point) => point.label) ?? []
     }
+    if (this.entries === 'groups') {
+      return this.groups()
+    }
     /* `slice(1)` and not an offset on the index below, so the swatch colors
        stay one to one with the palette slots the scatter draws its points in:
        its first plotted series is this list's first entry either way. */
     return (this.entries === 'measures' ? series.slice(1) : series).map((one) => one.name)
+  }
+
+  /**
+   * Each value of the `group-by` column, once, in the order its first row
+   * comes: the order Spatial Treemap and Spatial Scatter Chart number their
+   * groups in, and so the palette slot each is drawn in.
+   */
+  private groups(): string[] {
+    if (!this.groupBy) {
+      return []
+    }
+    const groups: string[] = []
+    for (const row of this.source.rows) {
+      const group = row.cells.find((cell) => cell.name === this.groupBy)?.text ?? ''
+      if (!groups.includes(group)) {
+        groups.push(group)
+      }
+    }
+    return groups
   }
 
   protected override render(): TemplateResult {

@@ -112,6 +112,11 @@ export function Example() {
         group-by="Team"
         label="Requests and response time by service"
       ></helix-spatial-treemap>
+      <helix-legend
+        entries="groups"
+        for="services"
+        group-by="Team"
+      ></helix-legend>
     </>
   )
 }
