@@ -9,9 +9,9 @@
 //!
 //! **A token the format has no type for is kept beside the others**, in its
 //! group's `$extensions`: a length in ems, a length in rems and pixels at once,
-//! a filter, a `linear()` curve, and a spring, whose physics go there too. The
-//! format's dimension takes only pixels and rems, it has no filter, and its one
-//! timing function is a cubic Bézier.
+//! a filter, a `linear()` curve, a spring, whose physics go there too, and a
+//! shadow spread in viewport units. The format's dimension takes only pixels
+//! and rems, it has no filter, and its one timing function is a cubic Bézier.
 //!
 //! **Every token carries its CSS** in `$extensions`, which is the typed
 //! expression its value was evaluated from.
@@ -106,28 +106,35 @@ fn color(lab: &Lab) -> Json {
 /// A length as a dimension, where it is all pixels or all rems.
 fn length(value: &Length) -> Option<Json> {
     match (value.em, round(value.rem, 4), round(value.px, 2)) {
-        (em, _, _) if em != 0.0 => None,
+        (em, _, _) if em != 0.0 || value.vmax != 0.0 => None,
         (_, rem, 0.0) if rem != 0.0 => Some(dimension(rem, "rem")),
         (_, 0.0, px) => Some(dimension(px, "px")),
         _ => None,
     }
 }
 
-/// One shadow layer: its offsets, blur and spread in pixels, and its color.
+/// One shadow layer: its offsets, blur and spread in pixels, its color, and
+/// whether it is inset. A spread in viewport units has no dimension, so a
+/// layer with one has no type.
 fn drop(drop: &Drop) -> Option<Json> {
-    let at = |index: usize| {
-        dimension(
-            round(drop.lengths.get(index).copied().unwrap_or(0.0), 2),
-            "px",
-        )
-    };
-    Some(json!({
+    let mut points = [0.0; 4];
+    for (slot, one) in points.iter_mut().zip(&drop.lengths) {
+        if one.em != 0.0 || one.rem != 0.0 || one.vmax != 0.0 {
+            return None;
+        }
+        *slot = round(one.px, 2);
+    }
+    let mut out = json!({
         "color": color(drop.color.as_ref()?),
-        "offsetX": at(0),
-        "offsetY": at(1),
-        "blur": at(2),
-        "spread": at(3),
-    }))
+        "offsetX": dimension(points[0], "px"),
+        "offsetY": dimension(points[1], "px"),
+        "blur": dimension(points[2], "px"),
+        "spread": dimension(points[3], "px"),
+    });
+    if drop.inset {
+        out["inset"] = json!(true);
+    }
+    Some(out)
 }
 
 /// The format's type for `value` and its value, where it has one.
