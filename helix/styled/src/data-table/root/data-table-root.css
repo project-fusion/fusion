@@ -527,11 +527,15 @@
   position: absolute;
 }
 
-/* **On a touch screen a reorderable table's rows reach the target**, as a
-   List's do, so each grip's press is a whole 44 and none is cut by the rows
-   beside it. Under a mouse the rows keep the control height. */
+/* **On a touch screen a row a person can act on reaches the target**, as a
+   List's does (row 706): one with a grip, a checkbox, a row link, or a link or
+   button in a cell, so no press is cut by the rows beside it. A read-only row
+   keeps the control height, and every row does under a mouse. */
 @media (pointer: coarse) {
-  [part~="row"]:has(> [part="row-grip"]) > * {
+  [part~="row"]:has(> [part="row-grip"]) > *,
+  :host([selectable]) [part~="row"] > *,
+  :host([row-link]) [part~="row"] > *,
+  [part~="row"]:has(a[href], button) > * {
     min-block-size: var(--helix-size-target);
   }
 
