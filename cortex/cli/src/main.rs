@@ -293,8 +293,37 @@ enum Verb {
     /// answer that drew on it. A fact another episode supports stays, and a
     /// fact that the forgotten one superseded is current again.
     Forget {
-        /// An episode's id, a file you ingested, or a source name.
+        /// An episode's id, a file you ingested, or a source name. With
+        /// `--prefix`, the start of a source's address.
         target: String,
+
+        /// Forget every episode whose source address starts with the target,
+        /// such as `https://forum.example.net/` for a whole host.
+        #[arg(long)]
+        prefix: bool,
+
+        /// Print what would be forgotten, and forget nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Lower an episode, or every episode from a source, to `untrusted`, and
+    /// the facts that rest on it.
+    ///
+    /// For a source found compromised: a fact keeps the highest trust of its
+    /// sources, so a fact that another trusted episode supports keeps that
+    /// trust, and the rest fall. Recall then labels or holds them.
+    Distrust {
+        /// An episode's id, a file you ingested, or a source name. With
+        /// `--prefix`, the start of a source's address.
+        target: String,
+
+        /// Lower every episode whose source address starts with the target.
+        #[arg(long)]
+        prefix: bool,
+
+        /// Print what would be lowered, and change nothing.
+        #[arg(long)]
+        dry_run: bool,
     },
     /// Answer a recorded question again on another model, and print what
     /// changed.
@@ -520,6 +549,53 @@ fn trusted(
     Ok(notes)
 }
 
+/// Runs `cortex consolidate` and prints what the pass wrote.
+async fn consolidate(
+    memory: &Memory,
+    settings: &Settings,
+    json: bool,
+    paint: Paint,
+) -> Outcome<Code> {
+    let provider = models::provider(&settings.provider, settings)?;
+    let embedder = models::embedder(settings)?;
+    let report = memory
+        .consolidate(provider.as_ref(), embedder.as_deref())
+        .await?;
+    warn(&report.warnings, json);
+    emit(&report, json, |report| render::consolidated(report, paint));
+    Ok(if report.failed.is_empty() {
+        Code::Ok
+    } else {
+        Code::Failed
+    })
+}
+
+/// Runs `cortex ask` and prints its answer.
+async fn ask(
+    memory: &Memory,
+    question: &str,
+    most: usize,
+    floor: Option<f32>,
+    settings: &Settings,
+    json: bool,
+    paint: Paint,
+) -> Outcome<Code> {
+    let provider = models::provider(&settings.provider, settings)?;
+    let embedder = models::embedder(settings)?;
+    let asking = Asking {
+        read: &settings.read,
+        most,
+        floor,
+        quarantine: settings.quarantine,
+    };
+    let report = memory
+        .ask(question, provider.as_ref(), embedder.as_deref(), &asking)
+        .await?;
+    warn(&report.warnings, json);
+    emit(&report, json, |report| render::asked(report, paint));
+    Ok(Code::Ok)
+}
+
 /// Runs `cortex confirm`: asks the person at the terminal to confirm the
 /// fact `target` names, and records their yes.
 async fn confirm(memory: &Memory, target: &str, json: bool, paint: Paint) -> Outcome<Code> {
@@ -612,40 +688,22 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
             });
             Ok(Code::Ok)
         }
-        Verb::Consolidate => {
-            let provider = models::provider(&settings.provider, &settings)?;
-            let embedder = models::embedder(&settings)?;
-            let report = memory
-                .consolidate(provider.as_ref(), embedder.as_deref())
-                .await?;
-            warn(&report.warnings, json);
-            emit(&report, json, |report| render::consolidated(report, paint));
-            Ok(if report.failed.is_empty() {
-                Code::Ok
-            } else {
-                Code::Failed
-            })
-        }
+        Verb::Consolidate => consolidate(&memory, &settings, json, paint).await,
         Verb::Ask {
             question,
             most,
             floor,
         } => {
-            let question = question.join(" ");
-            let provider = models::provider(&settings.provider, &settings)?;
-            let embedder = models::embedder(&settings)?;
-            let asking = Asking {
-                read: &settings.read,
+            ask(
+                &memory,
+                &question.join(" "),
                 most,
                 floor,
-                quarantine: settings.quarantine,
-            };
-            let report = memory
-                .ask(&question, provider.as_ref(), embedder.as_deref(), &asking)
-                .await?;
-            warn(&report.warnings, json);
-            emit(&report, json, |report| render::asked(report, paint));
-            Ok(Code::Ok)
+                &settings,
+                json,
+                paint,
+            )
+            .await
         }
         Verb::Confirm { fact } => confirm(&memory, &fact, json, paint).await,
         Verb::Why { target } => {
@@ -653,9 +711,22 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
             emit(&report, json, |report| render::why(report, paint));
             Ok(Code::Ok)
         }
-        Verb::Forget { target } => {
-            let report = memory.forget(&target).await?;
+        Verb::Forget {
+            target,
+            prefix,
+            dry_run,
+        } => {
+            let report = memory.forget(&target, prefix, dry_run).await?;
             emit(&report, json, |report| render::forgot(report, paint));
+            Ok(Code::Ok)
+        }
+        Verb::Distrust {
+            target,
+            prefix,
+            dry_run,
+        } => {
+            let report = memory.distrust(&target, prefix, dry_run).await?;
+            emit(&report, json, |report| render::distrusted(report, paint));
             Ok(Code::Ok)
         }
         Verb::Replay { target } => {

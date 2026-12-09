@@ -7,7 +7,10 @@ use fusion_rules::style::Paint;
 
 use crate::{
     diff,
-    memory::{Answer, Asked, Consolidated, EpisodeView, FactView, Forgot, Ingested, Replayed, Why},
+    memory::{
+        Answer, Asked, Consolidated, Distrusted, EpisodeView, FactView, Forgot, Ingested, Replayed,
+        Why,
+    },
     settings::{scope_text, Settings},
     source,
 };
@@ -290,32 +293,55 @@ pub fn why(report: &Why, paint: Paint) -> String {
 }
 
 pub fn forgot(report: &Forgot, paint: Paint) -> String {
-    let mut out = format!(
-        "Forgot {}.\n",
-        plural(report.episodes.len(), "episode", "episodes")
-    );
+    let mut out = if report.dry_run {
+        format!(
+            "Would forget {}. Nothing is forgotten yet.\n",
+            plural(report.episodes.len(), "episode", "episodes")
+        )
+    } else {
+        format!(
+            "Forgot {}.\n",
+            plural(report.episodes.len(), "episode", "episodes")
+        )
+    };
     for forgotten in &report.episodes {
         episode(&mut out, 1, forgotten, paint);
     }
     if !report.facts.is_empty() {
         let _ = writeln!(
             out,
-            "\nRemoved {} that rested on nothing else.",
-            plural(report.facts.len(), "fact", "facts")
+            "\n{} {} that {} on nothing else.",
+            if report.dry_run {
+                "Would remove"
+            } else {
+                "Removed"
+            },
+            plural(report.facts.len(), "fact", "facts"),
+            if report.dry_run { "rests" } else { "rested" }
         );
         for removed in &report.facts {
             let _ = writeln!(out, "  {} {}", paint.bold("fact"), removed.content);
         }
     }
     if !report.restored.is_empty() {
+        let (one, many) = if report.dry_run {
+            ("fact would be", "facts would be")
+        } else {
+            ("fact is", "facts are")
+        };
         let _ = writeln!(
             out,
-            "\n{} current again, since what superseded {} is forgotten.",
-            plural(report.restored.len(), "fact is", "facts are"),
+            "\n{} current again, since what superseded {} {}.",
+            plural(report.restored.len(), one, many),
             if report.restored.len() == 1 {
                 "it"
             } else {
                 "them"
+            },
+            if report.dry_run {
+                "would be forgotten"
+            } else {
+                "is forgotten"
             }
         );
         for restored in &report.restored {
@@ -324,7 +350,12 @@ pub fn forgot(report: &Forgot, paint: Paint) -> String {
     }
     let _ = write!(
         out,
-        "\nRemoved {} and {} in all.",
+        "\n{} {} and {} in all.",
+        if report.dry_run {
+            "Would remove"
+        } else {
+            "Removed"
+        },
         plural(
             report.answers.len(),
             "answer that drew on them",
@@ -335,11 +366,56 @@ pub fn forgot(report: &Forgot, paint: Paint) -> String {
     if !report.reanchored.is_empty() {
         let _ = write!(
             out,
-            "\nRecorded {} again from the episodes they still rest on.",
+            "\n{} {} again from the episodes they still rest on.",
+            if report.dry_run {
+                "Would record"
+            } else {
+                "Recorded"
+            },
             plural(report.reanchored.len(), "fact", "facts")
         );
     }
     out
+}
+
+pub fn distrusted(report: &Distrusted, paint: Paint) -> String {
+    let mut out = format!(
+        "{} {} to untrusted.{}\n",
+        if report.dry_run {
+            "Would lower"
+        } else {
+            "Lowered"
+        },
+        plural(report.episodes.len(), "episode", "episodes"),
+        if report.dry_run {
+            " Nothing is changed yet."
+        } else {
+            ""
+        }
+    );
+    for lowered in &report.episodes {
+        episode(&mut out, 1, lowered, paint);
+    }
+    if report.facts.is_empty() {
+        out.push_str("\nNo fact's trust falls.");
+    } else {
+        let _ = writeln!(
+            out,
+            "\n{} {}:",
+            plural(report.facts.len(), "fact", "facts"),
+            if report.dry_run { "would fall" } else { "fell" }
+        );
+        for lowered in &report.facts {
+            let _ = writeln!(
+                out,
+                "  {} {}  {}",
+                paint.bold("fact"),
+                lowered.fact.content,
+                paint.dim(&format!("{} to {}", lowered.fact.trust, lowered.to))
+            );
+        }
+    }
+    out.trim_end().to_owned()
 }
 
 pub fn replayed(report: &Replayed, paint: Paint) -> String {

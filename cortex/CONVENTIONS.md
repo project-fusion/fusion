@@ -90,6 +90,12 @@ spine, not a module.
   terminal and records a `Person` episode the fact rests on. Every class of
   the defense set passes on scripted runs, and `cli/tests/defense.rs` holds
   it there.
+- **`forget` and `distrust` name episodes one way.** `Memory::matching` takes
+  an episode's id, a source's address or a file, and with `--prefix` every
+  address that starts with the target, as text. `--dry-run` computes what
+  would change from the same stores and changes nothing: a forget's preview
+  walks Trace forward from the episodes' nodes, so it counts the nodes a
+  cascade deletes, and the tests hold the two counts equal.
 - **`cortex context` reads records others keep and writes none.** Hartley's
   backlog is the loop's authority for items and the handover notes on them,
   and the command opens it read-only, never as immutable, since Hartley may
