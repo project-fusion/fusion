@@ -51,13 +51,9 @@ export interface IndicatorOptions {
  * transform comes to at the surface. `offsetWidth` is rounded to a whole pixel,
  * so a difference of a pixel or less is that rounding and counts as no scale;
  * otherwise an unscaled 300.4-pixel strip would shift its mark by a fraction of
- * a pixel. Under a rotation the on-screen box is the rotated box's bounds, so
- * the scale is an approximation there: a card tilted on two axes is sheared,
- * and its bounds grow taller than the scale, so the mark comes out a little
- * short. Layout offsets would be exact, and they are not available: a slotted
- * item's `offsetParent` is retargeted past the shadow root, so its offsets are
- * measured from somewhere outside the component. An element with no layout box, such as one in an
- * unrendered subtree, measures nothing and counts as unscaled too.
+ * a pixel. A turned surface is measured from its layout instead: see `turned`.
+ * An element with no layout box, such as one in an unrendered subtree,
+ * measures nothing and counts as unscaled too.
  */
 const scaleOf = (
   surface: HTMLElement,
@@ -66,6 +62,76 @@ const scaleOf = (
   const along = (drawn: number, laid: number): number =>
     laid > 0 && Math.abs(drawn - laid) > 1 ? drawn / laid : 1
   return { sx: along(own.width, surface.offsetWidth), sy: along(own.height, surface.offsetHeight) }
+}
+
+/** The box an element is laid out in, before any transform. */
+type Box = Pick<DOMRect, 'bottom' | 'height' | 'left' | 'right' | 'top' | 'width'>
+
+/**
+ * Whether the surface is drawn turned: rotated, skewed or in 3D, by its own
+ * transform or by one of the boxes it sits in, across shadow roots.
+ *
+ * **On-screen boxes cannot be read back through a turn.** A turned box's
+ * `getBoundingClientRect` is the bounds of its corners, so a mark placed from
+ * it came out the wrong size and in the wrong place. Measured on the site's
+ * home page under `rotate(25deg)`: the chosen item laid out 60.3 by 30 at
+ * 207.8, and the mark was drawn 70.5 by 11.4 at 199.3. A scale or a move
+ * keeps the box square to the page, and `scaleOf` takes it off exactly.
+ */
+const turned = (surface: HTMLElement): boolean => {
+  for (let at: Element | null = surface; at; ) {
+    const style = getComputedStyle(at)
+    const matrix = style.transform
+    if (matrix.startsWith('matrix3d(')) {
+      return true
+    }
+    if (matrix.startsWith('matrix(')) {
+      const [, b = '0', c = '0'] = matrix.slice(7, -1).split(',')
+      if (Number.parseFloat(b) !== 0 || Number.parseFloat(c) !== 0) {
+        return true
+      }
+    }
+    if (
+      style.rotate !== 'none' &&
+      style.rotate !== '' &&
+      !/^0(deg|rad|turn|grad)?$/.test(style.rotate)
+    ) {
+      return true
+    }
+    const root = at.getRootNode()
+    at = at.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
+  }
+  return false
+}
+
+/**
+ * Where an element is laid out on the page, before any transform: its
+ * `offsetLeft` and `offsetTop` added up its offset parents, each with the
+ * parent's border, and its offset size.
+ *
+ * **Right under a turn, to within the rounding.** Offsets ignore transforms,
+ * so the surface and its item are measured in one untransformed frame. A
+ * slotted item's offset parent is outside the component, and that does not
+ * matter here, because both sums run to the page. Offsets are whole pixels,
+ * so a place built from several can be a pixel or two out, and they leave out
+ * how far a box has scrolled. So this is the measurement for a turned surface
+ * only, and it needs no scroll added back.
+ */
+const laidOut = (element: HTMLElement): Box => {
+  let left = 0
+  let top = 0
+  for (let at: HTMLElement | null = element; at; at = at.offsetParent as HTMLElement | null) {
+    left += at.offsetLeft
+    top += at.offsetTop
+    const parent = at.offsetParent as HTMLElement | null
+    if (parent) {
+      left += parent.clientLeft
+      top += parent.clientTop
+    }
+  }
+  const width = element.offsetWidth
+  const height = element.offsetHeight
+  return { bottom: top + height, height, left, right: left + width, top, width }
 }
 
 /** What the observer reports: the box the measurement reads, padding and border included. */
@@ -289,8 +355,14 @@ export class IndicatorController implements ReactiveController {
       return
     }
 
-    const box = this.span(active)
-    const own = surface.getBoundingClientRect()
+    /* From the layout under a turn, and from the screen otherwise, where it
+       keeps the fractions of a pixel the offsets round away. */
+    const square = !turned(surface)
+    const measure = square
+      ? (element: HTMLElement): Box => element.getBoundingClientRect()
+      : laidOut
+    const box = this.span(active, measure)
+    const own = measure(surface)
     if (box.width === 0 && box.height === 0) {
       return
     }
@@ -299,7 +371,7 @@ export class IndicatorController implements ReactiveController {
        difference between the border box the measurement gives and the padding
        box the mark is placed against. They are layout pixels, so they come off
        after the scale does. */
-    const { sx, sy } = scaleOf(surface, own)
+    const { sx, sy } = square ? scaleOf(surface, own) : { sx: 1, sy: 1 }
     const rtl = isRtl(surface)
     const inline = rtl
       ? (own.right - box.right) / sx - surface.clientLeft
@@ -310,8 +382,10 @@ export class IndicatorController implements ReactiveController {
        scrolling surface is placed against its content, which has moved up by
        that much from the box the measurement reads. Block only: no surface
        with a mark scrolls along the line, and the sign of a sideways scroll
-       turns over in a right-to-left document. */
-    const y = `${(box.top - own.top) / sy - surface.clientTop + surface.scrollTop}px`
+       turns over in a right-to-left document. A layout measurement already
+       leaves the scroll out. */
+    const scrolled = square ? surface.scrollTop : 0
+    const y = `${(box.top - own.top) / sy - surface.clientTop + scrolled}px`
 
     /* `data-moving` while it is on its way, so a stylesheet can say something
      * about the travel itself.
@@ -364,15 +438,13 @@ export class IndicatorController implements ReactiveController {
   }
 
   /** The box from `active` through the element `through` names, or `active`'s own. */
-  private span(
-    active: HTMLElement,
-  ): Pick<DOMRect, 'bottom' | 'height' | 'left' | 'right' | 'top' | 'width'> {
-    const first = active.getBoundingClientRect()
+  private span(active: HTMLElement, measure: (element: HTMLElement) => Box): Box {
+    const first = measure(active)
     const end = this.options.through?.()
     if (!end || end === active) {
       return first
     }
-    const last = end.getBoundingClientRect()
+    const last = measure(end)
     const top = Math.min(first.top, last.top)
     const bottom = Math.max(first.bottom, last.bottom)
     const left = Math.min(first.left, last.left)
