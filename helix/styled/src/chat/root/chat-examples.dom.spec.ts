@@ -106,13 +106,22 @@ describe('the events example', () => {
 })
 
 describe('the streaming example', () => {
-  run('the answer arrives word by word and settles as sent', async () => {
-    await example(streaming)
-    const answer = document.getElementById('answer') as HTMLElement
-    await until(() => answer.getAttribute('state') === 'sent')
-    expect(answer.getAttribute('state')).toBe('sent')
-    expect(answer.textContent?.trim().endsWith('tracked any more.')).toBe(true)
-  })
+  run(
+    'the answer arrives word by word and settles as sent',
+    async () => {
+      await example(streaming)
+      const answer = document.getElementById('answer') as HTMLElement
+      await until(() => answer.getAttribute('state') === 'sent')
+      expect(answer.getAttribute('state')).toBe('sent')
+      expect(answer.textContent?.trim().endsWith('tracked any more.')).toBe(true)
+      /* Past `until`'s own bound of 6 seconds. The example takes 620
+       milliseconds to its first word and 55 to each of the 19 after it, about
+       1.6 seconds, and the default limit of 2 cut the wait short first: on a
+       busy runner its timers fired late and the spec timed out once in 200
+       verify runs (December 7, 2026). */
+    },
+    7000,
+  )
 })
 
 describe('the agent example', () => {
