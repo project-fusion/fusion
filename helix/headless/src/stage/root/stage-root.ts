@@ -180,6 +180,8 @@ const firstFocusable = (element: HTMLElement): HTMLElement | undefined => {
  * @cssproperty --stage-inset-bottom - The space the panels take at the bottom edge, in pixels, written on `canvas`.
  * @cssproperty --stage-inset-bottom-end-block - How far the canvas's controls in its bottom end corner move up from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving in is shorter.
  * @cssproperty --stage-inset-bottom-end-inline - How far the canvas's controls in its bottom end corner move in from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving along the edge is shorter.
+ * @cssproperty --stage-room-bottom-start - How far the canvas's controls in its bottom start corner can reach along the bottom edge before the panels in the bottom center or the bottom end corner, less the gap, in pixels, written on `canvas`. The whole width where there are none.
+ * @cssproperty --stage-room-bottom-end - The same room for the bottom end corner, before the bottom center or the bottom start corner.
  * @cssproperty --stage-inset-bottom-start-block - How far the canvas's controls in its bottom start corner move up from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving in is shorter.
  * @cssproperty --stage-inset-bottom-start-inline - How far the canvas's controls in its bottom start corner move in from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving along the edge is shorter.
  * @cssproperty --stage-inset-end - The space the panels take at the inline end, in pixels, written on `canvas`.
@@ -220,6 +222,8 @@ export class HelixHeadlessStage extends HelixElement {
   /** The space each corner's control moves by, as last written. */
   @state()
   private corners: StageCornerInsets = NO_CORNERS
+  /** How far each bottom corner reaches before the next bottom panel, less the gap. */
+  private room = { end: 0, start: 0 }
 
   /** The figures last written and sent. */
   @state()
@@ -450,6 +454,28 @@ export class HelixHeadlessStage extends HelixElement {
     const container = this.partNamed('container')
     const gap = container ? Number.parseFloat(getComputedStyle(container).rowGap) || 0 : 0
     const corners = cornersOf(stage, panels, this.cornerControls(), rtl, gap)
+    /* The room a bottom corner has, along the bottom edge, before the panels
+       in the center or the other corner start, less the gap. The whole width
+       where none are there. */
+    const ahead = (from: 'left' | 'right'): number => {
+      const others = ([rtl === (from === 'left') ? 'bottom-start' : 'bottom-end', 'bottom'] as StageRegion[])
+        .map((region) => boxes[region])
+        .filter((box): box is StageBox => box !== undefined)
+      if (others.length === 0) {
+        return stage.width
+      }
+      const reach = from === 'left'
+        ? Math.min(...others.map((box) => box.x))
+        : stage.width - Math.max(...others.map((box) => box.x + box.width))
+      return Math.max(0, Math.round(reach - gap))
+    }
+    const room = rtl
+      ? { end: ahead('left'), start: ahead('right') }
+      : { end: ahead('right'), start: ahead('left') }
+    const roomMoved = room.start !== this.room.start || room.end !== this.room.end
+    if (roomMoved) {
+      this.room = room
+    }
     const cornersMoved = !sameCorners(corners, this.corners)
     const edgesMoved = !sameInsets(next, this.written)
     if (cornersMoved) {
@@ -459,6 +485,9 @@ export class HelixHeadlessStage extends HelixElement {
       this.written = next
     }
     this.handOut(next, stage)
+    if (roomMoved && !cornersMoved && !edgesMoved) {
+      this.requestUpdate()
+    }
     if (cornersMoved || edgesMoved) {
       void this.updateComplete.then(() =>
         this.dispatchEvent(new HelixStageInsetsEvent({ ...next, corners })),
@@ -590,6 +619,8 @@ export class HelixHeadlessStage extends HelixElement {
       `--stage-inset-bottom-start-inline: ${at['bottom-start'].inline}px`,
       `--stage-inset-bottom-end-block: ${at['bottom-end'].block}px`,
       `--stage-inset-bottom-end-inline: ${at['bottom-end'].inline}px`,
+      `--stage-room-bottom-start: ${this.room.start}px`,
+      `--stage-room-bottom-end: ${this.room.end}px`,
     ].join('; ')
   }
 
