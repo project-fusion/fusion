@@ -148,7 +148,9 @@
   transition:
     background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
     border-color var(--helix-duration-feedback) var(--helix-easing-feedback),
-    color var(--helix-duration-feedback) var(--helix-easing-feedback);
+    box-shadow var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    scale var(--helix-duration-slow) var(--helix-easing-spring);
   white-space: nowrap;
 }
 
@@ -308,9 +310,14 @@
 :host(:not(:disabled)) [part="button"]:active {
   background-color: var(
     --button-background-color,
-    light-dark(
-      color-mix(in oklab, var(--_button-tone) 16%, transparent),
-      color-mix(in oklab, var(--_button-tone) 20%, transparent)
+    color-mix(
+      in oklab,
+      light-dark(
+          color-mix(in oklab, var(--_button-tone) 16%, transparent),
+          color-mix(in oklab, var(--_button-tone) 20%, transparent)
+        )
+        var(--helix-material-inner-press-ink),
+      transparent
     )
   );
 }
@@ -322,13 +329,18 @@
 :host(:not(:disabled)[emphasis="subtle"]) [part="button"]:active {
   background-color: var(
     --button-background-color,
-    light-dark(
-      color-mix(in oklab, var(--_button-tone) 30%, transparent),
-      color-mix(
-        in oklab,
-        var(--_button-tone) calc(var(--_button-subtle-dark, 14%) + 16%),
-        transparent
-      )
+    color-mix(
+      in oklab,
+      light-dark(
+          color-mix(in oklab, var(--_button-tone) 30%, transparent),
+          color-mix(
+            in oklab,
+            var(--_button-tone) calc(var(--_button-subtle-dark, 14%) + 16%),
+            transparent
+          )
+        )
+        var(--helix-material-inner-press-ink),
+      transparent
     )
   );
 }
@@ -336,11 +348,26 @@
 :host(:not(:disabled)[emphasis="ghost"]) [part="button"]:active {
   background-color: var(
     --button-background-color,
-    light-dark(
-      color-mix(in oklab, var(--_button-tone) 16%, transparent),
-      color-mix(in oklab, var(--_button-tone) 20%, transparent)
+    color-mix(
+      in oklab,
+      light-dark(
+          color-mix(in oklab, var(--_button-tone) 16%, transparent),
+          color-mix(in oklab, var(--_button-tone) 20%, transparent)
+        )
+        var(--helix-material-inner-press-ink),
+      transparent
     )
   );
+}
+
+/* **On glass or clear, the press of glass**: a white wash over the ground
+   and a swell, where its own ink wash would darken a control on a surface
+   that brightens, which is what `material-inner-press-*` carry there and
+   nothing elsewhere. A solid Button keeps its fill's press. Decided by the
+   owner on December 9, 2026. */
+:host(:not(:disabled):not([emphasis="solid"])) [part="button"]:active {
+  box-shadow: var(--helix-material-inner-press-wash);
+  scale: var(--helix-material-inner-press-scale);
 }
 
 /* Block-level, not the resting `inline-flex`. */

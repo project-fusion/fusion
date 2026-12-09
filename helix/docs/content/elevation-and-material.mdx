@@ -91,6 +91,9 @@ These tokens describe translucency:
 | `--helix-material-rim-width` | `0px` | How far in from the edge of a glass panel its ground fades in over its rim. 0 by default. |
 | `--helix-material-press-scale` | `1.06` | How far a glass control grows while it is pressed. 1 is no change. |
 | `--helix-material-press-highlight` | `inset 0 0 0 100vmax light-dark(color-mix(in oklab, oklch(1 0 0) 40%, transparent), color-mix(in oklab, oklch(1 0 0) 10%, transparent))` | The wash that brightens a glass control while it is pressed. |
+| `--helix-material-inner-press-ink` | `100%` | How much of its own press wash a control keeps: all of it, and none on glass or clear. |
+| `--helix-material-inner-press-wash` | `inset 0 0 0 0 transparent` | The wash a control on glass or clear brightens by while it is pressed. None elsewhere. |
+| `--helix-material-inner-press-scale` | `1` | How far a control on glass or clear grows while it is pressed. 1 elsewhere. |
 | `--helix-material-thumb-through` | `0%` | How much of the track a sliding selection marker lets through: 28% on a glass or clear surface, 0% elsewhere. |
 | `--helix-material-thumb-backdrop` | `none` | The backdrop filter of a sliding selection marker, on a glass or clear surface. |
 | `--helix-material-thumb-highlight` | `inset 0 0 0 0 transparent` | The light along the edge of a sliding selection marker, on a glass or clear surface. |
@@ -188,6 +191,7 @@ Each is a token, so a theme can set any of them alone:
 | `--helix-material-backdrop` | The ground's brightness raised to 1.06 in light and lowered to 0.8 in dark, under a 16px blur with 1.25 times the saturation |
 | `--helix-material-press-scale` | 1.06: a glass control grows a little while it is pressed and settles on the spring curve |
 | `--helix-material-press-highlight` | A pressed glass control brightens: a wash of white over its ground, under its icon |
+| `--helix-material-inner-press-ink`, `-wash`, and `-scale` | A Button or an Icon Button that sits on glass or clear without carrying it presses as a glass control does, with the wash and the swell instead of its own ink. A solid or frosted surface inside glass gives its controls their own press back |
 | `--helix-material-thumb-through`, `--helix-material-thumb-backdrop`, and the three other thumb tokens | On a glass or clear surface, Toggle Group's sliding selection lets 28% of the track through, filtered as the backdrop is, and brightens and swells while it travels |
 
 Icon Button draws the press, which reaches Map's and Graph's controls, and
