@@ -110,3 +110,18 @@
     display: none;
   }
 }
+
+/* **The press reaches `--helix-size-target`**, 24 under a mouse and 44 on a
+   touch screen, in a transparent box, so nothing drawn moves. Reset pressed
+   38 wide on a phone (round 25). */
+[part="reset"],
+[part="back"] {
+  position: relative;
+}
+
+[part="reset"]::after,
+[part="back"]::after {
+  content: "";
+  inset: calc((var(--helix-size-target) - 100%) / -2);
+  position: absolute;
+}
