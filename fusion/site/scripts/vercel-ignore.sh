@@ -14,9 +14,9 @@
 # Measured over November, 27 of 312 previews changed nothing the site reads,
 # most of them CI and Dependabot's action bumps.
 #
-# **Anything uncertain builds.** Production always builds, so the site always
-# matches `main`. A branch with no earlier build builds. So does one whose last
-# built commit is not in Vercel's shallow clone.
+# **Anything uncertain builds**, once a pull request is open. Production always
+# builds, so the site always matches `main`. A branch with no earlier build
+# builds. So does one whose last built commit is not in Vercel's shallow clone.
 #
 # The bots' branches never get this far: `git.deploymentEnabled` in
 # `vercel.json` turns off the retakes, the visual previews and Dependabot's.
@@ -24,6 +24,16 @@ set -uo pipefail
 
 if [ "${VERCEL_ENV:-}" != "preview" ]; then
   exit 1
+fi
+
+# **A preview builds only for a branch with an open pull request.** Sessions
+# push their branches many times before opening one, and every push built the
+# site: 301 builds on 8 December 2026, about 25 CPU-minutes each (console plan
+# 45, V1). Vercel leaves the pull request's number empty for a branch that has
+# none. A branch that wants a preview opens a draft pull request and pushes.
+if [ -z "${VERCEL_GIT_PULL_REQUEST_ID:-}" ]; then
+  echo "Skipping: ${VERCEL_GIT_COMMIT_REF:-this branch} has no open pull request."
+  exit 0
 fi
 
 previous="${VERCEL_GIT_PREVIOUS_SHA:-}"
