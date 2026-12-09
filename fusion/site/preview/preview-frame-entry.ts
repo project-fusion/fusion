@@ -26,6 +26,24 @@ import { drawAnatomy } from './preview-anatomy'
 import { RESTYLED } from './preview-events'
 import { drawPicture } from './preview-picture'
 
+/**
+ * **A `focus()` with no user activation does nothing here, quietly.** The frame
+ * is a cross-origin document, and Chrome's `focus-without-user-activation`
+ * policy blocks focus that no press or key began, logging a policy violation
+ * each time: every load of `/design/components/select` logged one, from the
+ * example that focuses a select to show its focused state (round 19, queue row
+ * 619). The browser was already refusing the focus. This only stops the call
+ * from reaching it, so the console holds what the example itself says. A focus
+ * a reader starts, by a press or a key, still goes through.
+ */
+const focus = HTMLElement.prototype.focus
+HTMLElement.prototype.focus = function (this: HTMLElement, options?: FocusOptions): void {
+  if (navigator.userActivation && !navigator.userActivation.isActive) {
+    return
+  }
+  focus.call(this, options)
+}
+
 /** Where the map chunk, MapLibre, the graph chunks, and the terminal chunk are, stamped at build time. */
 declare const __PREVIEW_GRAPH_COSMOS_URL__: string
 declare const __PREVIEW_GRAPH_THREE_URL__: string
