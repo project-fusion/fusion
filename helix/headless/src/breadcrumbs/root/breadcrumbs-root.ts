@@ -92,8 +92,33 @@ export interface BreadcrumbItem {
  * @csspart crumb - Each crumb drawn from `items`.
  * @csspart crumb-current - The crumb drawn from `items` for the current page.
  * @csspart crumb-expand - The button that opens the fold's menu, drawn by the first crumb drawn from `items` when the trail is longer than `max-items`.
+ * @csspart crumb-expand-button - The `expand-button` part of the first crumb drawn from `items`.
+ * @csspart crumb-expand-live - The `expand-live` part of the first crumb drawn from `items`.
+ * @csspart crumb-expand-spinner - The `expand-spinner` part of the first crumb drawn from `items`.
+ * @csspart crumb-expand-text - The `expand-text` part of the first crumb drawn from `items`.
  * @csspart crumb-fold - The fold's Menu, drawn by that first crumb.
+ * @csspart crumb-fold-back - The `fold-back` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-back-mark - The `fold-back-mark` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-backdrop - The `fold-backdrop` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-empty - The `fold-empty` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-grip - The `fold-grip` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-header - The `fold-header` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-highlight - The `fold-highlight` part of the first crumb drawn from `items`.
  * @csspart crumb-fold-item - Each row of the fold's menu, a link to a folded crumb.
+ * @csspart crumb-fold-item-end - The `fold-item-end` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-item-item - The `fold-item-item` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-item-mark - The `fold-item-mark` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-item-shortcut - The `fold-item-shortcut` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-item-shortcut-kbd - The `fold-item-shortcut-kbd` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-item-shortcut-key - The `fold-item-shortcut-key` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-item-shortcut-separator - The `fold-item-shortcut-separator` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-item-start - The `fold-item-start` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-item-surface - The `fold-item-surface` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-live - The `fold-live` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-loading - The `fold-loading` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-search-field - The `fold-search-field` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-surface - The `fold-surface` part of the first crumb drawn from `items`.
+ * @csspart crumb-fold-title - The `fold-title` part of the first crumb drawn from `items`.
  * @csspart crumb-link - The link, or the current page's words, of a crumb drawn from `items`.
  * @csspart crumb-separator - The separator before a crumb drawn from `items`, and before the fold's button.
  * @csspart crumb-separator-mark - The chevron, or the slash under `separator="slash"`, before a crumb drawn from `items` and before the fold's button.
@@ -251,7 +276,7 @@ export class HelixHeadlessBreadcrumbs extends HelixElement {
       .filter(({ index }) => folded === 0 || index === 0 || index > folded)
     const draw = ({ index, item }: { index: number; item: BreadcrumbItem }) => html`<${crumb}
         part="crumb${index === last ? ' crumb-current' : ''}"
-        exportparts="expand: crumb-expand, fold: crumb-fold, fold-item: crumb-fold-item, link: crumb-link, separator: crumb-separator, separator-mark: crumb-separator-mark"
+        exportparts="expand: crumb-expand, expand-button: crumb-expand-button, expand-live: crumb-expand-live, expand-spinner: crumb-expand-spinner, expand-text: crumb-expand-text, fold: crumb-fold, fold-back: crumb-fold-back, fold-back-mark: crumb-fold-back-mark, fold-backdrop: crumb-fold-backdrop, fold-empty: crumb-fold-empty, fold-grip: crumb-fold-grip, fold-header: crumb-fold-header, fold-highlight: crumb-fold-highlight, fold-item: crumb-fold-item, fold-item-end: crumb-fold-item-end, fold-item-item: crumb-fold-item-item, fold-item-mark: crumb-fold-item-mark, fold-item-shortcut: crumb-fold-item-shortcut, fold-item-shortcut-kbd: crumb-fold-item-shortcut-kbd, fold-item-shortcut-key: crumb-fold-item-shortcut-key, fold-item-shortcut-separator: crumb-fold-item-shortcut-separator, fold-item-start: crumb-fold-item-start, fold-item-surface: crumb-fold-item-surface, fold-live: crumb-fold-live, fold-loading: crumb-fold-loading, fold-search-field: crumb-fold-search-field, fold-surface: crumb-fold-surface, fold-title: crumb-fold-title, link: crumb-link, separator: crumb-separator, separator-mark: crumb-separator-mark"
         href=${index === last ? nothing : (item.href ?? nothing)}
         rel=${item.rel ?? nothing}
         target=${item.target ?? nothing}

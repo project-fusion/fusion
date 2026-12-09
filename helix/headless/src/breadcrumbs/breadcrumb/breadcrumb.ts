@@ -71,8 +71,33 @@ import '../../menu/index.js'
  * @event {HelixSelectEvent} helix-select - Fired after a plain press on the crumb's link stood, with its `href` as the value, before the browser follows it.
  *
  * @csspart expand - The Icon Button after the first crumb of a folded trail, which opens the menu of the folded crumbs.
+ * @csspart expand-button - The fold button's inner button.
+ * @csspart expand-live - The fold button's live region.
+ * @csspart expand-spinner - The fold button's pending ring.
+ * @csspart expand-text - The fold button's words.
  * @csspart fold - The Menu of the crumbs a folded trail hides after this one. The chevron before it is a second `separator` part.
+ * @csspart fold-back - In the fold's menu, the way back over a page of it.
+ * @csspart fold-back-mark - In the fold's menu, the caret on that way back.
+ * @csspart fold-backdrop - In the fold's menu, the box that covers the page behind it when it opens as a sheet.
+ * @csspart fold-empty - In the fold's menu, the words it shows with no rows.
+ * @csspart fold-grip - In the fold's menu, the bar at the top of it when it opens as a sheet.
+ * @csspart fold-header - In the fold's menu, the bar over a page of it.
+ * @csspart fold-highlight - In the fold's menu, the wash that glides to the row with focus.
  * @csspart fold-item - Each row of that menu, a Menu Item that links to a folded crumb.
+ * @csspart fold-item-end - The trailing column of a row of the fold's menu.
+ * @csspart fold-item-item - A row of the fold's menu, the link to its crumb.
+ * @csspart fold-item-mark - The trailing mark of a row of the fold's menu.
+ * @csspart fold-item-shortcut - The key a row of the fold's menu draws for a shortcut.
+ * @csspart fold-item-shortcut-kbd - The key inside it.
+ * @csspart fold-item-shortcut-key - One key of that shortcut's chord.
+ * @csspart fold-item-shortcut-separator - The `+` between two keys of that shortcut.
+ * @csspart fold-item-start - The leading column of a row of the fold's menu.
+ * @csspart fold-item-surface - The panel a row of the fold's menu opens beside it.
+ * @csspart fold-live - In the fold's menu, its live region.
+ * @csspart fold-loading - In the fold's menu, the words it shows while its rows load.
+ * @csspart fold-search-field - In the fold's menu, its filter field.
+ * @csspart fold-surface - In the fold's menu, its floating panel.
+ * @csspart fold-title - In the fold's menu, the name of the page of it showing.
  * @csspart link - The crumb itself, which is an `<a>` where `href` is set.
  * @csspart separator - The separator preceding the item, and the one before its fold.
  * @csspart separator-mark - The chevron between crumbs and before a fold, or the slash under the trail's `separator="slash"`, shown when no separator is slotted.
@@ -222,14 +247,26 @@ export class HelixHeadlessBreadcrumb extends HelixElement {
     const row = this.tag('menu-item')
     const button = this.tag('icon-button')
     return html`<span part="separator" data-fold aria-hidden="true">${this.renderMark()}</span
-      >${staticHtml`<${menu} part="fold" label=${this.foldLabel}
-        ><${button} part="expand" slot="trigger" emphasis="ghost" label=${this.foldLabel}
+      >${staticHtml`<${menu}
+        part="fold"
+        exportparts="back: fold-back, back-mark: fold-back-mark, backdrop: fold-backdrop, empty: fold-empty, grip: fold-grip, header: fold-header, highlight: fold-highlight, live: fold-live, loading: fold-loading, search-field: fold-search-field, surface: fold-surface, title: fold-title"
+        label=${this.foldLabel}
+        ><${button}
+          part="expand"
+          exportparts="button: expand-button, live: expand-live, spinner: expand-spinner, text: expand-text"
+          slot="trigger"
+          emphasis="ghost"
+          label=${this.foldLabel}
           ><svg aria-hidden="true" data-glyph fill="currentColor" viewBox=${dotsThree.viewBox}>
             ${unsafeSVG(dotsThree.content)}
           </svg></${button}
         >${this.foldCrumbs.map(
           (crumb) =>
-            staticHtml`<${row} part="fold-item" href=${crumb.href} value=${crumb.href}
+            staticHtml`<${row}
+              part="fold-item"
+              exportparts="end: fold-item-end, item: fold-item-item, mark: fold-item-mark, shortcut: fold-item-shortcut, shortcut-kbd: fold-item-shortcut-kbd, shortcut-key: fold-item-shortcut-key, shortcut-separator: fold-item-shortcut-separator, start: fold-item-start, surface: fold-item-surface"
+              href=${crumb.href}
+              value=${crumb.href}
               >${crumb.label}</${row}
             >`,
         )}</${menu}
