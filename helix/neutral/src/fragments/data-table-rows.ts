@@ -1,4 +1,4 @@
-import { first, fn, product, sum, token, web } from '../style.js'
+import { first, fn, list, mix, product, sum, token, web } from '../style.js'
 import { fragment } from '../table.js'
 
 /**
@@ -14,6 +14,7 @@ export default fragment(
       'after',
       'before',
       'cell',
+      'grip-head',
       'more',
       'more-cell',
       'row',
@@ -83,6 +84,16 @@ export default fragment(
           ),
         ]),
       ]),
+      /* **A block inside a cell is trimmed to its text, never to its
+         capitals.** Chromium carries a cell's trim into the first and last
+         lines of a block a column's `cell` draws in it, by that block's own
+         edge, so a block on the cap edge it inherits, the usual truncating
+         block with `nowrap` and `overflow: hidden`, clipped every descender:
+         "gives" read "aives". On the `text` edge a child's line keeps its
+         ascent and descent, and the trim takes only its leading. */
+      on({ part: 'cell', selector: '[part~="cell"] > *' }, [
+        web([rule({ supports: '(text-box: trim-both cap alphabetic)' }, { textBoxEdge: 'text' })]),
+      ]),
       /* Written out: the last column ends on the rule, and the page's last row has none. */
       on({ part: 'cell', selector: '[part~="cell"]:last-child' }, [
         web([
@@ -125,6 +136,64 @@ export default fragment(
             blockSize: '100%',
             inlineSize: '100%',
             transition: ['rotate', token('duration-fast'), token('easing-standard')],
+          }),
+        ]),
+      ]),
+      /* The hover wash fades in and out, over `feedback` on its curve, as Menu
+         Item and Button do; it snapped. */
+      on({ part: 'row', selector: '[part~="row"] > *' }, [
+        web([
+          rule({
+            transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
+          }),
+        ]),
+      ]),
+      /* **On a touch screen a row a person can act on reaches the target**,
+         as a List's does: one with a grip, a checkbox, a row link, or a link
+         or a button in a cell, so no press is cut by the rows beside it. A
+         read-only row keeps the control height, and every row does under a
+         mouse. Written out: the vocabulary names no part a row holds. */
+      on(
+        {
+          part: 'row',
+          selector:
+            '[part~="row"]:has(> [part="row-grip"]) > *, :host([selectable]) [part~="row"] > *, :host([row-link]) [part~="row"] > *, [part~="row"]:has(a[href], button) > *',
+        },
+        [web([rule({ coarsePointer: true }, { minBlockSize: token('size-target') })])],
+      ),
+      /* And the grip's column is as wide, so the table's scrolling edge does
+         not cut the press at the start: it was 41 wide. */
+      on(
+        ['row-grip', 'grip-head'],
+        [web([rule({ coarsePointer: true }, { minInlineSize: token('size-target') })])],
+      ),
+      /* **A link a column's `cell` returns reads as one**, in the ink and
+         underline prose gives a link, as a link written in a Table cell does.
+         The cell is drawn in this shadow root, where the page's rules stop, so
+         a bare anchor drew the browser's own blue under every brand. Not a
+         link that names its own look with `data-link`. */
+      on({ part: 'cell', selector: '[part~="cell"] a:any-link:not([data-link])' }, [
+        web([
+          rule({
+            color: token('color-primary'),
+            textDecoration: 'underline',
+            textDecorationColor: mix('currentColor', 35, 'transparent'),
+            textDecorationThickness: token('border-thin'),
+            textUnderlineOffset: '0.25em',
+            transition: list(
+              ['color', token('duration-feedback'), token('easing-feedback')],
+              ['text-decoration-color', token('duration-feedback'), token('easing-feedback')],
+              ['text-decoration-thickness', token('duration-feedback'), token('easing-feedback')],
+            ),
+          }),
+        ]),
+      ]),
+      on({ part: 'cell', selector: '[part~="cell"] a:any-link:not([data-link]):hover' }, [
+        web([
+          rule({
+            color: token('color-primary-hover'),
+            textDecorationColor: 'currentColor',
+            textDecorationThickness: '2px',
           }),
         ]),
       ]),

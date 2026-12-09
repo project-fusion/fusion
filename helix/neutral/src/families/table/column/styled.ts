@@ -121,6 +121,8 @@ export default styles(
             list([token('space-none'), token('space-md')]),
           ),
           web: {
+            /* A long unbroken word breaks inside its column, and stays off the next one. */
+            overflowWrap: 'anywhere',
             insetBlockStart: 0,
             position: own.tableHeadingPosition('relative'),
             zIndex: own.tableHeadingLayer('auto'),
@@ -183,6 +185,10 @@ export default styles(
            on it. */
         web([
           rule({ within: { sort: { hover: true } } }, { backgroundColor: token('color-hover') }),
+          /* And a step past it under a press, as every control's press steps
+             past its hover: a tap on a phone, with no hover first, showed
+             nothing. */
+          rule({ within: { sort: { active: true } } }, { backgroundColor: token('color-press') }),
         ]),
       ]),
       /* Sorted, both chevrons stay and the one it sorts by is lit, so every
@@ -224,6 +230,7 @@ export default styles(
             { hover: true },
             { backgroundColor: token('color-hover'), color: token('color-foreground') },
           ),
+          rule({ active: true }, { backgroundColor: token('color-press') }),
         ]),
         web(ring),
       ]),
@@ -280,6 +287,7 @@ export default styles(
           /* After the words, so they line up with the values under them. */
           marginInline: [token('space-2xs'), token('space-none')],
           order: 1,
+          position: 'relative',
         }),
         web([
           rule(
@@ -293,6 +301,17 @@ export default styles(
         ]),
         web([rule({ active: true }, { cursor: 'grabbing' })]),
         web(ring),
+      ]),
+      /* The press reaches `--helix-size-target`, in a transparent box, so
+         nothing drawn moves: a column grip pressed 24 by 24 on touch. */
+      on({ after: 'grip' }, [
+        web([
+          rule({
+            content: '""',
+            inset: quotient(difference(token('size-target'), '100%'), '-2'),
+            position: 'absolute',
+          }),
+        ]),
       ]),
       /* Written out: beside a grip, the sort button shrinks to its words. */
       on({ part: 'sort', selector: '[part="grip"] ~ [part="sort"]' }, [

@@ -1,4 +1,4 @@
-import { inherited, measured, mix, native, product, token, web } from '../../../style.js'
+import { fn, inherited, list, measured, mix, native, product, token, web } from '../../../style.js'
 import { styles } from '../../../table.js'
 import cell from './headless.js'
 
@@ -63,6 +63,17 @@ export default styles(
           textAlign: measured('table-cell-align'),
         },
       }),
+      /* A whole-pixel line on a touch screen, rounded down: there the text
+         steps from 12 to 13 at `sm` on a 19.5 line, and the row came out 32.5
+         where its density says 32. Only there: under a mouse the rows already
+         land on whole pixels, and a rounded line moved the multi-line cells of
+         every reference table. */
+      web([
+        rule(
+          { coarsePointer: true },
+          { lineHeight: fn('round', 'down', product('1em', token('leading-normal')), '1px') },
+        ),
+      ]),
       /* The last column ends on the rule, level with the controls above the table.
          The inset is what separates a column from the next, and this one has no
          next. */
@@ -119,7 +130,22 @@ export default styles(
           textDecorationColor: mix('currentColor', 35, 'transparent'),
           textDecorationThickness: token('border-thin'),
           textUnderlineOffset: '0.25em',
+          transition: list(
+            ['color', token('duration-feedback'), token('easing-feedback')],
+            ['text-decoration-color', token('duration-feedback'), token('easing-feedback')],
+            ['text-decoration-thickness', token('duration-feedback'), token('easing-feedback')],
+          ),
         }),
+        /* And it answers the pointer as any link does, the ink deeper and the
+           line full: it kept its resting look under the pointer. */
+        rule(
+          { hover: true },
+          {
+            color: token('color-primary-hover'),
+            textDecorationColor: 'currentColor',
+            textDecorationThickness: '2px',
+          },
+        ),
       ]),
     ]),
   ],

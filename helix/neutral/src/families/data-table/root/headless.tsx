@@ -21,11 +21,11 @@ import { events, props } from './api.js'
  * lines up and draws. The web draws its rows in its own root.
  *
  * **The web's**: the rows a page serves, `estimate`, `cellStyles`, the drag's
- * preview, a column moved by its grip, `row-parts`, the view a page saves and
- * restores, the export, the `selection` region, the cells a reader edits in
- * place, with their rules, saves, and `batch-edits`, the wash `flash-changes`
- * lights a changed row with, and the highlight that glides along a column's
- * menu.
+ * preview, a column moved by its grip, `row-parts`, the saved view, the export,
+ * the `selection` region, the cells a reader edits in place, with their rules,
+ * saves, and `batch-edits`, the wash `flash-changes` lights a changed row with,
+ * the skeleton rows a loading table keeps room for, and the highlight that
+ * glides along a column's menu.
  *
  * **Held to `helix-data-table`.** `helix system check` compares the props, the
  * events, the states, the regions, and the parts with what the manifest says.
@@ -265,6 +265,12 @@ export default headless('data-table', {
               </Slot>
             </View>
           )}
+          <View
+            part="skeleton-row"
+            platform="web"
+          >
+            <View part="skeleton-cell" />
+          </View>
           {dataTableRoot.empty && (
             <View part="empty">
               <Slot name="empty">
