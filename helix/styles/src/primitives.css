@@ -32,9 +32,9 @@
      hue to `none` and every rung rebuilt from it falls to hue 0, so #71717a
      drew a mauve primary (December 9, 2026). WebKit keeps the hue; the tint
      it keeps is under 0.02, so both now draw the gray the seed reads as. */
+  --_helix-seed-brand-raw: var(--helix-seed-brand, var(--_helix-unset));
   --_helix-seed-brand: oklch(
-    from var(--helix-seed-brand, var(--_helix-unset)) l
-      calc(c * round(up, clamp(0, (c - 0.02) * 1000, 1), 1)) h
+    from var(--_helix-seed-brand-raw) l calc(c * round(up, clamp(0, (c - 0.02) * 1000, 1), 1)) h
   );
   /* The color the chart series rotate from: the brand where there is one, and
      hue 258 where there is not, which is where they have always started. Only
