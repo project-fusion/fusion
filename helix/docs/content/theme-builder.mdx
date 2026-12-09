@@ -1,17 +1,17 @@
 ---
 description: Enter your theme inputs and see every token Helix computes from them.
 section: Tooling
-title: Theme builder
+title: Theme Builder
 ---
 
-# Theme builder
+# Theme Builder
 
 [Open the theme builder](/design/theme).
 
 When you move a slider, every component in the preview updates. Helix computes
 a theme from a few inputs, and the theme builder shows you the result.
 
-## What the theme builder shows
+## What the Theme Builder Shows
 
 You enter the same inputs that `derive()` takes:
 
@@ -35,7 +35,7 @@ near-black in light mode and near-white in dark. Turn on **Brand color** to
 derive the palette from a color of your own. The accent angle is measured from
 the brand, so it applies only with one.
 
-## A page of your own color
+## A Page of Your Own Color
 
 The Light page and Dark page fields give the page a color, such as a warm cream
 or a deep teal. They start at pure white and pure black, the page Helix draws
@@ -50,7 +50,7 @@ business layout. The band is dark or light by whichever text reads better on
 it, and its block follows the page's in the generated stylesheet. See
 [Color one section](./theming#color-one-section).
 
-## Faces of your own
+## Faces of Your Own
 
 Type a family's name into the Body face, Display face, or Mono face field and
 choose **Use**, then give the stylesheet that declares it in **Font
@@ -64,7 +64,7 @@ The Layout field picks the page the theme is drawn on. **Local business** is a
 services site: an announcement over the page, a hero on a picture with a rating,
 three prices, the steps, the questions people ask, and where to visit.
 
-## The audit
+## The Audit
 
 The audit lists every color pair Helix computed. Each pair shows its ratio,
 measured against the background it is painted on, and either passes or fails
@@ -78,7 +78,7 @@ its target. Its three tabs are:
   material, so there is no known color to measure against. This is the cost of
   a translucent material, and the theme builder reports it.
 
-## What the theme builder gives you
+## What the Theme Builder Gives You
 
 The generated stylesheet is the token block as CSS, to paste into your own
 stylesheet:
@@ -113,7 +113,7 @@ solver, and the solver improves. A theme stored as its inputs gets each
 improvement. A theme stored as token values stays at the version that produced
 it. Use the tokens only in a system that cannot run the engine.
 
-## Limits of the theme builder
+## Limits of the Theme Builder
 
 The theme builder shows numbers and swatches. It does not show components in
 your product. The contrast results are a grid with three states, and a terminal

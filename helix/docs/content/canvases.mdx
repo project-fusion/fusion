@@ -11,7 +11,7 @@ pan and zoom the board, move and resize cards, draw connections, and walk the
 board in reading order from the keyboard. The board reads and writes
 [JSON Canvas](https://jsoncanvas.org), an open format.
 
-## Add a board
+## Add a Board
 
 Write each card as a `helix-canvas-node` and each connection as a
 `helix-canvas-edge`. A card's `x`, `y`, `width`, and `height` are in the
@@ -48,7 +48,7 @@ import '@fusion.dev/helix/canvas'
 Give the board a `label` that says what it holds. A screen reader announces it
 as "Launch plan, canvas".
 
-## Load and save a document
+## Load and Save a Document
 
 `fromJsonCanvas` turns a JSON Canvas document into the props of the elements.
 What a card shows is yours to render, so this example writes each text card's
@@ -76,7 +76,7 @@ for (const edge of edges) {
 
 `board.toJsonCanvas()` writes the board back out as a JSON Canvas document.
 
-## Keep the board in your state
+## Keep the Board in Your State
 
 The board moves a card itself and sends `helix-move` when the move is finished.
 To keep positions in your own state, cancel `helix-before-move` and write the
@@ -106,7 +106,7 @@ connection is a new element:
 Set `readonly` on the board to keep every card in place, or on one card or
 connection to keep only that one.
 
-## Keyboard and screen readers
+## Keyboard and Screen Readers
 
 The board is one tab stop. A card holds it, and Tab leaves the board.
 

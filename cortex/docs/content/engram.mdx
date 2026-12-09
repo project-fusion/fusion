@@ -9,7 +9,7 @@ Engram is the memory in Cortex. It records what happened, distills it into
 facts, and lowers its confidence in facts as they age. A table of every event is
 the raw material for that work.
 
-## Two kinds of memory
+## Two Kinds of Memory
 
 | Kind | Holds | Example |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ writes no trace itself: it returns its nodes, parents first, for you to append.
 Consolidation runs as a background job. On the request path, it would slow
 every request down.
 
-## Newer facts supersede older ones
+## Newer Facts Supersede Older Ones
 
 When a newer fact contradicts an older one, the old fact is marked as
 superseded and **kept**. Provenance needs it to explain the outputs produced
@@ -104,7 +104,7 @@ assert_eq!(memory.current_facts().len(), 1); // only the newer one is current
 
 [//]: # (/rust)
 
-## Confidence decays over time
+## Confidence Decays Over Time
 
 Engram lowers its confidence in a fact as the fact ages, so an old claim does
 not keep the confidence it had when it was new.
@@ -138,7 +138,7 @@ assert_eq!(memory.current_facts()[0].derived_from, [monday, tuesday]);
 
 [//]: # (/rust)
 
-## Deletion cascades
+## Deletion Cascades
 
 Each episode names the trace it came from, such as an agent session.
 Forgetting the trace removes its episodes and every fact that rests on them

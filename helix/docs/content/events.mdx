@@ -40,7 +40,7 @@ ways:
 - The name is defined on the class, so a dispatch and a listener always use the
   same string.
 
-## Why the request has a prefix and the notification does not
+## Why the Request Has a Prefix and the Notification Does Not
 
 ### Retargeting
 
@@ -49,20 +49,20 @@ come from the host. A bare `input` from a `<helix-input>` would look the same
 as the `input` from the control inside it. A prefixed event cannot be mistaken
 for either one.
 
-### React's event names
+### React's Event Names
 
 React's synthetic event system handles `change`, `input`, `submit`, `copy`,
 `focus`, and its other event names. A prop that matches one of those names is
 connected to the native event of that name. `onhelix-before-change` matches none
 of them, so it reaches our event. A request needs exactly that.
 
-### The notification uses the native name
+### The Notification Uses the Native Name
 
 The notification has no prefix for the same reason. `onChange` on a Helix
 element goes through React's synthetic system to the native `change` event the
 element sends. You use it the way you already use it on any input.
 
-### The type map is global
+### The Type Map Is Global
 
 `HTMLElementEventMap` is shared by every element in your application. Our event
 classes extend `Event`, so an entry named `select` would still compile. It would
@@ -70,7 +70,7 @@ silently retype `textarea.addEventListener('select', …)` as carrying our detai
 which is `undefined` at runtime. We measured this. We would not see a collision
 from an unprefixed name, and you would.
 
-## Which events bubble
+## Which Events Bubble
 
 - **Lifecycle events** do not bubble and are not composed. These are
   `helix-before-open` and `helix-before-close`. Overlays nest, and an inner
@@ -84,7 +84,7 @@ from an unprefixed name, and you would.
 If you listen on a container and receive nothing, the event is probably a
 lifecycle event. Add the listener to the element itself.
 
-## Cancel a change
+## Cancel a Change
 
 You can cancel the events sent before a state change. Canceling is the only way
 to stop the change:
@@ -159,11 +159,11 @@ notification:
 - `helix-reorder` on a list, a tree, or a table is no longer cancelable. Refuse
   `helix-before-reorder` to keep an item where it is.
 
-## Helix events
+## Helix Events
 
 Each component's page lists the events it sends, with the class and the detail.
 
-### Requests and notifications
+### Requests and Notifications
 
 | Event | Meaning |
 |---|---|
@@ -199,7 +199,7 @@ Each component's page lists the events it sends, with the class and the detail.
 | `helix-before-view-change`, `helix-view-change` | A data table's view is about to change, and then did: its search, filters, sort, columns, or page size |
 | `helix-before-view-save`, `helix-view-save` | Quick Filters is about to save a data table's view, and then did |
 
-### Command events
+### Command Events
 
 | Event | Meaning |
 |---|---|
@@ -209,7 +209,7 @@ Each component's page lists the events it sends, with the class and the detail.
 | `helix-shortcut` | A shortcut's chord was pressed |
 | `helix-terminal-link` | A link in a terminal's output was activated |
 
-### Other notifications
+### Other Notifications
 
 | Event | Meaning |
 |---|---|
@@ -268,7 +268,7 @@ Every stateful component also sends native events once the change is applied:
 - `close` on a dialog
 - `load` and `error` on an image
 
-## Events in a framework
+## Events in a Framework
 
 Native events use their usual props, such as `onChange`, `onInput`, and
 `onToggle`, which every framework already understands. A prefixed event uses

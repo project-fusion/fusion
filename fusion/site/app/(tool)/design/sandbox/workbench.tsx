@@ -1579,7 +1579,7 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
               slot="icon"
             ></helix-icon>
             <helix-text as="h2" slot="header">
-              Change environment?
+              Change Environment?
             </helix-text>
             <helix-text>
               Both syntaxes are authored files, so switching loads the other one and whatever was

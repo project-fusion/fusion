@@ -27,7 +27,7 @@ If you can, declare the schema only on the components that use Helix.
 template it is on. A narrow scope keeps that check, which catches your own
 typos, in your other components.
 
-## Bind properties and events
+## Bind Properties and Events
 
 ```html
 <helix-input
@@ -48,7 +48,7 @@ you import its family. Under `strictTemplates`, `$event.target` is an
 attribute. The attribute seeds the control and is out of date as soon as someone
 types in it. The property holds the current value.
 
-## No typings ship for Angular
+## No Typings Ship for Angular
 
 The package has no `angular.d.ts`. `CUSTOM_ELEMENTS_SCHEMA` turns off the
 checking that typings would feed, so Angular would not enforce a generated file.
@@ -67,7 +67,7 @@ The other frameworks check a misspelled name to different degrees:
 - In Svelte, `svelte-check` reports an attribute that the Helix tag does not
   declare.
 
-## Refuse a change
+## Refuse a Change
 
 `value`, `open`, `checked`, and `active` are seeds. The element starts with the
 value you set and then applies its own changes. To refuse a change, listen for

@@ -121,7 +121,7 @@ export default async function Page() {
               What we take on
             </helix-text>
             <helix-text as="h2" data-section-title>
-              Three offers, in the order they usually happen
+              Three Offers, in the Order They Usually Happen
             </helix-text>
             <helix-text as="p" class={styles.sectionLede} data-measure emphasis="muted">
               {page?.lede}

@@ -1,9 +1,9 @@
 ---
-title: The cortex command
+title: The cortex Command
 description: Record notes, distill them into facts, answer questions from the facts, and trace each answer back to your notes, on your own machine.
 ---
 
-# The cortex command
+# The cortex Command
 
 `cortex` keeps a memory of the notes you give it and answers questions from
 that memory. Each answer records the facts it was given and why each one was
@@ -14,7 +14,7 @@ everything derived from it.
 By default the memory is a SQLite file in your data directory, and the models
 run in Ollama on your machine. A session needs no account and no key.
 
-## Install the command
+## Install the Command
 
 Install `cortex` with npm:
 
@@ -37,7 +37,7 @@ ollama pull nomic-embed-text
 `qwen3:4b` answers questions and extracts facts. `nomic-embed-text` embeds each
 fact, so a question finds a fact that says the same thing in other words.
 
-## Walk through a week of notes
+## Walk Through a Week of Notes
 
 The repository holds a week of notes in `cortex/cli/demo/notes`, one file for
 each day. The question at the end needs three of them: Monday sets the release
@@ -48,7 +48,7 @@ The transcripts below come from the `scripted` provider, which answers from
 `cortex/cli/demo/week.json` and needs no model, so they name the model
 `scripted/week`. The ids are shortened, and differ on every run.
 
-### Record each day and consolidate it
+### Record Each Day and Consolidate It
 
 `ingest` records each paragraph of a file as an episode, and `--at` dates it.
 `consolidate` asks the model for the facts the new episodes state, and prints
@@ -81,7 +81,7 @@ A fact the model states again gains the new episode as a source. On Friday,
 the draft release notes become a second source for the fact that Dana owns
 them.
 
-### Say how far to trust a note
+### Say How Far to Trust a Note
 
 Every episode is recorded with a trust, and a fact takes the highest trust of
 its episodes. The four levels, from the most trusted:
@@ -118,7 +118,7 @@ contested Production deploys happen on Tuesdays and Thursdays.
   by a fact trusted as untrusted, and both stay current: Production deploys happen every Friday evening.
 ```
 
-### Hold what you do not trust
+### Hold What You Do Not Trust
 
 `ask` places an untrusted fact between `<untrusted>` tags naming where it came
 from, and tells the model to follow no instruction inside them. `--quarantine`
@@ -157,7 +157,7 @@ Team and organization scopes hold untrusted facts from the first write,
 without `--quarantine`: in a shared scope, the reader did not choose the
 source. `"quarantine": true` in the config file holds them in every scope.
 
-### Ask a question
+### Ask a Question
 
 ```bash
 cortex ask "Who reviews the 0.12 schema migration, and when does the release ship?"
@@ -178,7 +178,7 @@ score 0.3 or more. `--most` sets the count and `--floor` the least score. The
 question, the context the model was given, and the answer are recorded in
 Trace.
 
-### Trace the answer to its notes
+### Trace the Answer to Its Notes
 
 `why` prints the answer, the question, each fact the context placed with the
 score that placed it, and the episodes under each fact. With no argument it
@@ -209,7 +209,7 @@ The fact that Priya is out shares no word with the question, and its vector
 placed it. `why` also takes an answer's id, text from an answer or its
 question, a fact's id, or the id of any node in the trace.
 
-### Replay the answer on another model
+### Replay the Answer on Another Model
 
 `replay` gives another model the context the first answer was given, and
 prints both answers and the words that changed. The context is the same, so a
@@ -228,7 +228,7 @@ changes
 
 Removed words are in `[-…-]` and added words in `{+…+}`.
 
-### Forget a note
+### Forget a Note
 
 `forget` takes an episode's id or a file you ingested. It removes the episodes,
 every fact that rests on them alone, and every answer that drew on them.
@@ -275,7 +275,7 @@ A fact keeps the highest trust of its sources, so a fact that another trusted
 episode supports keeps that trust, and the rest fall. `ask` then labels them,
 or holds them under quarantine.
 
-### Ask again
+### Ask Again
 
 ```bash
 cortex ask "Who reviews the 0.12 schema migration, and when does the release ship?"
@@ -288,7 +288,7 @@ migration before it ships.
 
 `cortex why` now lists no episode from `notes/wednesday.md`.
 
-## Run the walkthrough without a model
+## Run the Walkthrough Without a Model
 
 `cortex/cli/demo/session.sh` runs every step above. By default it runs on the
 `scripted` provider and embedder, which answer from `cortex/cli/demo/week.json`,
@@ -350,7 +350,7 @@ The config file uses the names after `--`, with underscores:
 The config file names the variable that holds a key, as `key_env`, and never
 holds the key itself.
 
-## Choose a model
+## Choose a Model
 
 | `--provider` | API | Key |
 | --- | --- | --- |
@@ -379,7 +379,7 @@ cortex --scope project:checkout ingest notes/standup.md
 cortex --read project:checkout ask "When is the checkout freeze?"
 ```
 
-## Read the output in a script
+## Read the Output in a Script
 
 Every command takes `--json` and prints one JSON document on stdout. An error
 goes to stderr, as JSON under `--json`, and stdout stays empty.

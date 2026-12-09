@@ -2,14 +2,14 @@
 description: The terms for using this website, including the sandbox and the theme builder.
 kicker: Terms
 path: /legal/terms
-title: Terms of use
+title: Terms of Use
 ---
 
 Last updated September 26, 2026. These terms cover this website. They do not
 cover the software. Every package Fusion publishes is MIT licensed, and the
 `LICENSE` file in the repository is the complete agreement for the software.
 
-## The site is provided as is
+## The Site Is Provided as Is
 
 The site contains reference material and articles. We do not promise that it is
 complete, current, or correct. Nothing on the site is advice, so check it before
@@ -19,7 +19,7 @@ We may change or remove any part of the site at any time. Nothing on the site is
 an offer, and reading it does not create a relationship between you and us. We
 agree terms for paid work separately, in writing.
 
-## The sandbox runs your code in your browser
+## The Sandbox Runs Your Code in Your Browser
 
 `/design/sandbox` and `/design/theme` run the code you type into them.
 
@@ -37,7 +37,7 @@ This has two consequences:
 Do not paste a secret into the sandbox, for the same reason you would not paste
 one into a browser console: you have no way to confirm that we do not read it.
 
-## What you may not do
+## What You May Not Do
 
 Do not use the site to:
 
@@ -56,12 +56,12 @@ allows, Fusion Development Group is not liable for any loss that arises from
 your use of the site. We are a small company, and this is the limit of liability
 we can stand behind.
 
-## Governing law and changes to these terms
+## Governing Law and Changes to These Terms
 
 The law of the State of Delaware, United States, governs these terms. When we
 change them, we update the date at the top, and the previous wording stays in
 the repository's history, where anyone can read it.
 
-## Contact us
+## Contact Us
 
 Send questions about these terms to the address on the [contact](/contact) page.

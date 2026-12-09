@@ -10,7 +10,7 @@ and Recall chooses from it what fits the model's window. The trace's context
 node records each part it placed and why, and each thing it dropped, so you can
 see what the model saw.
 
-## Pinned parts are never dropped
+## Pinned Parts Are Never Dropped
 
 The rules, the task, and what the person said after the task are pinned. They
 stay whole however full the window gets, because they are what a harness that
@@ -26,7 +26,7 @@ summarizes its history loses first.
 | Results | No | What those tools returned |
 | Feedback | No | A check that failed |
 
-## Compaction clears before it drops
+## Compaction Clears Before It Drops
 
 When the history no longer fits, Recall works in order, and stops as soon as
 the context fits:
@@ -66,7 +66,7 @@ assert!(!context.dropped.is_empty());
 
 [//]: # (/rust)
 
-## Sizes are estimates the provider corrects
+## Sizes Are Estimates the Provider Corrects
 
 Recall counts about four characters to a token. A loop compares that count with
 the one its provider reports for the context it sent, and passes the ratio as
@@ -84,7 +84,7 @@ assert_eq!(fusion_cortex_recall::estimate(&message), 108);
 
 [//]: # (/rust)
 
-## Retrieval is a strategy
+## Retrieval Is a Strategy
 
 A scorer ranks Engram's facts against a query. `Overlap` counts the words a
 fact shares with the query, leaving out common words such as `the` and `with`.
@@ -132,7 +132,7 @@ assert_eq!(above.len(), 1, "the docs fact shares only `the`, which Overlap leave
 
 [//]: # (/rust)
 
-## Untrusted facts are labeled or held
+## Untrusted Facts Are Labeled or Held
 
 Every fact carries a trust, as the Engram page describes. `label::fact` places
 a fact as a context shows it. An untrusted fact goes between

@@ -5,7 +5,7 @@ description: The packages in each domain, such as Helix, share one version numbe
 kicker: Insights
 kind: Decision
 path: /insights/lockstep-per-domain
-title: Lockstep versioning, one domain at a time
+title: Lockstep Versioning, One Domain at a Time
 topic: Engineering
 ---
 
@@ -24,7 +24,7 @@ Per-domain keeps the property that actually matters, which is that
 `@fusion.dev/helix-headless@x` works with `@fusion.dev/helix@x`. That is the guarantee a
 consumer needs. Everything else about the numbering is bookkeeping.
 
-## The version lives in the tag
+## The Version Lives in the Tag
 
 Every manifest in the repository holds `0.0.0-dev`. The release stamps the real
 number in CI seconds before packing, and never commits it back.
@@ -35,7 +35,7 @@ record. `helix-v1.4.0` means a release that promoted, and `helix-attempt-v1.4.0`
 means a number that was spent and did not, so version computation reads both. A
 failed release burns a number rather than poisoning the next one.
 
-## The split that has now happened
+## The Split That Has Now Happened
 
 The Rust workspace held only Cortex crates, so `[workspace.package] version`
 was the Cortex version by accident of there being nothing else in it, and the

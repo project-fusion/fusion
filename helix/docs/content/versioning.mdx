@@ -19,7 +19,7 @@ Pin every Helix package to the same version, or pin none of them. The one setup
 this versioning does not protect you from is a range that lets one package move
 ahead of another.
 
-## Why Helix packages share one version
+## Why Helix Packages Share One Version
 
 Cortex has its own version. We did not give every package in the repository one
 version, because the documentation packages carry the version of what they
@@ -29,7 +29,7 @@ version of `@fusion.dev/helix-docs` in which nothing about Helix changed.
 One version for Helix keeps the property that matters. Two Helix packages with
 the same version were tested together.
 
-## The version number comes from the Git tag
+## The Version Number Comes From the Git Tag
 
 CI computes each version from the Git tags and writes it into every package
 manifest seconds before packing. Once the release is promoted, CI commits the
@@ -50,7 +50,7 @@ The next version is computed from both kinds of tag. A failed release uses up
 its number, and the next release gets a new one. If you see that 1.4.0 was
 skipped, a release with that number failed.
 
-## Documentation is versioned with the code
+## Documentation Is Versioned With the Code
 
 `@fusion.dev/helix-docs@1.4.0` documents Helix 1.4.0. The package documents one
 version and has no version switcher. Its version number is the Helix version it
@@ -79,7 +79,7 @@ says so:
 
 We will not change a status to make the library look more finished than it is.
 
-## Release notes
+## Release Notes
 
 Release notes are on GitHub, generated from the tags. Helix has no changelog
 file. A second copy of the release notes would have to be kept in step

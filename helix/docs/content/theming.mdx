@@ -1,14 +1,14 @@
 ---
 description: Compute a complete token set from your brand color and a few other inputs.
 section: Theming
-title: Deriving a theme
+title: Deriving a Theme
 ---
 
-# Deriving a theme
+# Deriving a Theme
 
 Helix computes your color tokens from a few inputs, such as your brand color.
 
-## Without a brand color
+## Without a Brand Color
 
 With no brand color set, Helix draws in ink. The primary color is near-black in
 light mode and near-white in dark mode, and a filled button is the opposite of
@@ -41,7 +41,7 @@ target. `foreground-subtle` is not in the model. It is a fixed step of the
 stylesheet's gray ramp, and the engine does not solve it, so its contrast is not
 guaranteed.
 
-## Two ways to theme
+## Two Ways to Theme
 
 Helix has two ways to theme, and they give different guarantees.
 
@@ -161,7 +161,7 @@ This keeps both ways of theming in agreement on the same page.
 Use tuned to try a color. Use verified for the theme you ship, since it moves
 each color the least distance that meets its target on every ground.
 
-## Derive both modes
+## Derive Both Modes
 
 A site with light and dark mode needs both themes. `deriveModes` derives your
 intent in each mode and renders one block, with each color as a
@@ -197,7 +197,7 @@ helix theme init --brand '#0b3d91'
 helix theme build --out theme.css
 ```
 
-## Color one section
+## Color One Section
 
 A section in a color of its own, such as a deep teal band on a cream page, is a
 theme of its own. Derive it from the same intent, with the section's color as
@@ -234,7 +234,7 @@ section's seeds, in the section's mode, and paint it with its page color:
 
 Write the section's block after the page's, so it wins inside the section.
 
-## Why Helix uses OKLCH
+## Why Helix Uses OKLCH
 
 Equal numeric steps in sRGB do not look like equal steps. That makes scales and
 contrast math in sRGB unreliable. Helix computes themes in OKLCH for this
@@ -250,12 +250,12 @@ A brand color within 0.02 of gray in OKLCH chroma is read as gray. Chrome
 reports such a color's hue as none, and every step rebuilt from it would turn
 toward red. #71717a draws a gray primary.
 
-## Errors the engine prevents
+## Errors the Engine Prevents
 
 The engine prevents two errors. Each one produces a palette that passes review
 and fails in production. Regression tests cover both.
 
-### Colors outside the sRGB gamut
+### Colors Outside the sRGB Gamut
 
 A near-white surface with a brand tint can fall outside the sRGB gamut.
 Converting it to hex then clips it, which changes its hue and breaks the
@@ -263,14 +263,14 @@ contrast the engine solved for. The engine fits every color into the gamut
 before it solves against that color. When fitting changes a token, the token
 reports `chromaReduced`.
 
-### Text on more than one surface
+### Text on More Than One Surface
 
 Text appears on `surface` as often as on `background`, for example in cards,
 dialogs, and menus. In a dark theme, `surface` is *lighter* than `background`.
 Light text that passes on the page can lose contrast inside every card. The
 engine solves each foreground color against the hardest surface it appears on.
 
-## Inspect a theme
+## Inspect a Theme
 
 Each derived token includes the result of its contrast check:
 

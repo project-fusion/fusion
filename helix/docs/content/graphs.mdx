@@ -12,7 +12,7 @@ and fullscreen buttons, and keyboard controls. You give the frame notes and
 links, and `@fusion.dev/helix-graph` draws them with the renderer, colored by
 your theme.
 
-## Add a graph
+## Add a Graph
 
 Install Helix, the graph connector, and Sigma.js with its layout:
 
@@ -58,7 +58,7 @@ const connection = connectGraph(
 `nodes` and `links` are properties. Set them in JavaScript, since a graph of
 thousands of notes written as markup would be thousands of elements.
 
-## What the connector does
+## What the Connector Does
 
 `connectGraph` links the frame to the renderer:
 
@@ -74,7 +74,7 @@ thousands of notes written as markup would be thousands of elements.
 - `connection.relayout()` lays the whole graph out again.
 - `connection.disconnect()` puts back everything `connectGraph` changed.
 
-## Choose a renderer
+## Choose a Renderer
 
 | Renderer | Use it for | Install | Driver |
 |---|---|---|---|
@@ -114,7 +114,7 @@ A 3D graph draws only while something moves. Every 3D graph on a page shares
 six WebGL contexts: past six, a graph far off screen gives its context back
 and takes it again as it comes near.
 
-## Draw an isometric diagram
+## Draw an Isometric Diagram
 
 `isometricDriver` draws the graph as an isometric diagram in SVG, with nothing
 more to install. Pass it the box:
@@ -151,7 +151,7 @@ Drag to pan, and use the wheel to zoom. Set `flat: true` to draw every note at
 no height. The drawing moves only when the reader moves it, so there is no
 motion to pause.
 
-### Turn and tilt the view
+### Turn and Tilt the View
 
 `turn` is the compass bearing the diagram is seen from, in degrees, and `tilt`
 is the camera's height above the floor. The defaults are the isometric view:
@@ -178,7 +178,7 @@ driver.turnTo({ tilt: 90 }) // looks from straight above
 Give your turn buttons labels that name the diagram, such as "Turn the diagram
 left".
 
-## Free the renderer
+## Free the Renderer
 
 Call `connection.disconnect()` when the graph leaves the page, then free the
 renderer you made:
@@ -192,7 +192,7 @@ graph.destroy() // cosmos.gl
 `threeDriver` makes its own renderer, and `disconnect()` frees it. A graph you
 remove from the page without disconnecting keeps its renderer running.
 
-## Keep the layout
+## Keep the Layout
 
 A layout places every note that has no `x` and `y`, and moves only those. When
 it settles, the frame sends `helix-graph-layout` with where each note ended.
@@ -205,7 +205,7 @@ frame.addEventListener('helix-graph-layout', (event) => {
 })
 ```
 
-## Update the graph as your data changes
+## Update the Graph as Your Data Changes
 
 Give the frame new arrays whenever your data changes. The connector compares
 them with what is drawn, by each note's `id` and each link's two ends, and
@@ -232,7 +232,7 @@ When someone asked for reduced motion, the link lights up for a moment
 instead. Screen readers do not announce signals, so say anything a reader needs
 to know in your page's own words as well.
 
-## Style the notes
+## Style the Notes
 
 Each note takes these fields, as Helix's other components do:
 
@@ -249,7 +249,7 @@ Set a default for every note with the driver's options, such as
 `sigmaDriver(sigma, { material: 'glass', shape: 'circle' })`. cosmos.gl draws a
 note's `shape` and not its `emphasis` or `material`.
 
-## Show a legend
+## Show a Legend
 
 Set `legend` to name the groups over the drawing, each in its color. Each name
 is a button that shows or hides the group's notes, in the drawing and in the
@@ -280,7 +280,7 @@ frame.addEventListener('helix-before-graph-filter', (event) => {
 The legend is drawn where the notes have two groups or more. On a frame
 narrower than 40rem it is one row, which scrolls.
 
-## Find groups in the links
+## Find Groups in the Links
 
 Notes without a `group` are drawn in one color. Where your data has no groups,
 `groupByCommunity` finds them in the links: notes that link mostly to each other
@@ -299,7 +299,7 @@ one group, named `Other`. Set `fewest` and `rest` to change either. The same
 notes and links give the same groups every time. On 20,000 notes it takes about
 65 milliseconds.
 
-## Select a note
+## Select a Note
 
 Pressing a note selects it, and pressing where no note is clears the selection.
 The frame sends `helix-activate` with the note's `id`, and its `active`
@@ -342,7 +342,7 @@ from it. Where each link runs from what a note was derived from to the note,
 connectGraph(frame, sigmaDriver(sigma), { reach: 'upstream' })
 ```
 
-## Draw the notes in a shape
+## Draw the Notes in a Shape
 
 Pass a `stencil` and the connector places the notes in its shape from the first
 frame, with no layout. Each group takes a region of the shape. Give it an SVG
@@ -393,7 +393,7 @@ connectGraph(frame, threeDriver(box), {
 - In TypeScript, write `place: 'surface' as const`, so the object keeps the
   type the stencil takes.
 
-## Share the scroll with the page
+## Share the Scroll With the Page
 
 By default a graph takes every gesture over it: the wheel zooms it, and one
 finger moves it. A graph embedded in a page takes the wheel from a reader who
@@ -417,7 +417,7 @@ is scrolling past it. Set `gestures` on the frame to share them:
 
 The keyboard and the frame's buttons work the same in every mode.
 
-## Show the graph large
+## Show the Graph Large
 
 Set `no-panel` to leave the search and the list out of the frame, so the
 drawing takes all of it, as at the top of a page. A Notes button among the
@@ -436,7 +436,7 @@ controls opens them over the drawing:
 Set the frame's height with `--graph-block-size`, and the list's width with
 `--graph-panel-size`.
 
-## Show the graph once it is drawn
+## Show the Graph Once It Is Drawn
 
 When the layout settles, the frame sends `helix-graph-ready` and matches
 `:state(ready)`. Its `ready` property is `true` from then on. To show a graph
@@ -459,7 +459,7 @@ seconds by design, and the view follows the notes as they spread, so the reader
 watches the graph settle. Faded in on the state, its drawing is hidden for that
 whole time.
 
-## Draw the graph before it loads
+## Draw the Graph Before It Loads
 
 `graphSnapshot(nodes, links, options)` draws the graph on your server as an
 SVG, fitted to its box as Sigma.js fits it and in your theme's colors. Put it
@@ -497,7 +497,7 @@ in an element that is a direct child of the frame and has the
 `data-helix-graph-snapshot` attribute. `connectGraph` hides that element, and
 leaves removing it to your framework.
 
-## Keyboard and screen readers
+## Keyboard and Screen Readers
 
 - The frame is one tab stop. Arrow keys move the drawing, and the plus and
   minus keys zoom it. Set `controls="pan zoom fullscreen"` to add buttons that
@@ -572,7 +572,7 @@ The frame sends these events. Their names follow Map's: `helix-graph-pan`,
 | `helix-graph-part-change` | The notes, links, selection, depth, or gestures changed | No | `connectGraph` only. It stays on the frame. |
 | `helix-graph-signal` | `signal()` was called | No | `connectGraph` only. It stays on the frame. |
 
-## Write a driver
+## Write a Driver
 
 To use another renderer, write a driver: an object with four methods.
 

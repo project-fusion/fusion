@@ -2,16 +2,16 @@
 description: The browser features Helix uses, and the browsers we test in.
 order: 5
 section: Getting started
-title: Browser support
+title: Browser Support
 ---
 
-# Browser support
+# Browser Support
 
 Helix uses browser features directly, with no compatibility layer. It has no
 polyfills, no transpiled fallback, and no setting that trades features for
 support in older browsers. Your browser needs every feature Helix uses.
 
-## What we test
+## What We Test
 
 We test in Chromium and WebKit, through Playwright, on Linux, with the network
 blocked.
@@ -27,14 +27,14 @@ We do not run the tests in Firefox. The rest of this page lists the browser
 features Helix uses. If you ship Helix to Firefox or Safari and find something
 broken, please report it.
 
-### What differs in WebKit
+### What Differs in WebKit
 
 Checkbox Group, Radio Group, Option, Toast, and Tooltip name or describe their
 host through `ElementInternals`, pointing into their own shadow root. WebKit
 reads those references back as empty, so their specs for it fail there. We have
 not yet checked whether VoiceOver still reads the name.
 
-## Browser features Helix uses
+## Browser Features Helix Uses
 
 | Feature | Where |
 |---|---|
@@ -55,7 +55,7 @@ place Helix takes a dependency for something the browser could do. CSS anchor
 positioning is not yet available in every browser that has the rest of these
 features.
 
-## Which features set the minimum browser
+## Which Features Set the Minimum Browser
 
 **Check for `light-dark()`, relative colors, and the Popover API.** They are
 the newest features Helix requires. Every token uses `light-dark()` to set both
@@ -89,7 +89,7 @@ because components still work without it. A component that cannot record a
 state keeps the look of its resting rule, so a checkbox is drawn unchecked.
 Helix tests for `:state()` support in the one place that records states.
 
-## Bundlers that rewrite `light-dark()`
+## Bundlers That Rewrite `light-dark()`
 
 **Set your bundler's CSS targets to browsers that have `light-dark()`.** Some
 bundlers minify CSS for older browsers by default, and rewrite each
@@ -128,7 +128,7 @@ In Next.js, add `browserslist` to `package.json`:
 }
 ```
 
-## Browsers without `CSS.highlights`
+## Browsers Without `CSS.highlights`
 
 `Command` and `Combobox` use the CSS Custom Highlight API to highlight the
 matched text in their filtered results. Without it, the results still filter,
@@ -136,14 +136,14 @@ sort, and select correctly, and the match is not highlighted.
 
 Nothing else in Helix uses it.
 
-## Browsers without scroll-driven animations
+## Browsers Without Scroll-Driven Animations
 
 Tabs, Navigation, Table, Data Table, and Log fade the edge that has more to
 scroll past it. A scroll timeline drives the fade, and Safari added scroll
 timelines in version 26. Firefox does not have them yet. In those browsers the
 strip or table still scrolls, and its edges are cut flat with no fade.
 
-## Older browsers
+## Older Browsers
 
 Helix does not support Internet Explorer and uses no polyfills. It has no
 `browserslist`, no transpilation target, and no build flag for older browsers.

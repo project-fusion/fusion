@@ -39,7 +39,7 @@ The leading underscore marks a token as private. We may rename or re-space any
 `--_helix-` token without notice. Code that uses a primitive token can break
 when you update Helix, so use the semantic tokens.
 
-## Surface tokens
+## Surface Tokens
 
 A surface's depth is its distance from the page, in whichever direction has
 room. The page is white in light mode and black in dark mode. In light mode
@@ -80,7 +80,7 @@ white on a white page, set apart by its edge and its shadow. If a surface looks
 almost right in dark mode and wrong in light mode, it usually uses the wrong one
 of these two tokens.
 
-## Per-component hooks
+## Per-Component Hooks
 
 ```css
 helix-card {
@@ -93,7 +93,7 @@ from the Helix tokens. Each component documents its own hooks, and each hook
 defaults to a semantic token. Use a hook to adjust one component. Use the
 semantic tokens to change every component.
 
-## What fails the build
+## What Fails the Build
 
 The build fails on four kinds of error:
 
@@ -109,7 +109,7 @@ reference to the old name resolves to nothing. The property falls back to a
 browser default without a warning. The code looks correct, and the component
 loses its styles.
 
-## Color modes
+## Color Modes
 
 Each token declares its light and dark values in one declaration:
 

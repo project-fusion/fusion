@@ -2,10 +2,10 @@
 description: Bind events, register the elements, and import the styles in a React app.
 pinned: true
 section: Essentials
-title: Using the elements
+title: Using the Elements
 ---
 
-# Using the elements
+# Using the Elements
 
 Write `<helix-card>` in your JSX. The elements are plain custom elements. There
 is no wrapper component, no patched React, and no React package.
@@ -23,7 +23,7 @@ export default function Page() {
 
 Each section below covers a problem that has cost us time in practice.
 
-## Bind Helix events with `onhelix-*`
+## Bind Helix Events With `onhelix-*`
 
 ```tsx
 <helix-tabs onhelix-before-activate={(event) => setPane(event.detail.value)} />
@@ -79,7 +79,7 @@ that do not bubble never reach React's listeners:
 The elements bind these for you, so `onError` on a `<helix-avatar>` works like
 any other handler.
 
-## Write the prop as `on` plus the event name
+## Write the Prop as `on` Plus the Event Name
 
 React removes `on` from the prop name and listens for exactly the rest, as
 written.
@@ -91,7 +91,7 @@ written.
 The number of hyphens does not matter. We measured this in Chromium against
 React 19.3.1.
 
-## Register the elements in one client component
+## Register the Elements in One Client Component
 
 A custom element registers when you import its module. That import runs only if
 it is in the client graph, and a server component's imports do not ship to the
@@ -112,7 +112,7 @@ unregistered tag is an unknown element in the HTML, and it upgrades when the
 definition loads. You do not need to mark any page `'use client'` to use a
 button.
 
-## Import `elements.css` beside the base layer
+## Import `elements.css` Beside the Base Layer
 
 ```ts
 import '@fusion.dev/helix-styles/helix.css'
@@ -135,7 +135,7 @@ We generate the file from the element sources, and it lists every tag by name.
 CSS has no selector for any custom element, and a bare `:not(:defined)` would
 also hide your framework's development overlay.
 
-## Import from subpaths
+## Import From Subpaths
 
 ```ts
 import '@fusion.dev/helix/card' // ✅ one family
@@ -145,7 +145,7 @@ import '@fusion.dev/helix' // ❌ the barrel
 Import one component family per module, so you do not ship the whole library to
 use a button.
 
-## Turn off an attribute that is on by default
+## Turn Off an Attribute That Is on by Default
 
 A boolean attribute is off until you write it, unless its default is `true`. The
 property table on each component's page shows the default. An attribute whose
@@ -161,7 +161,7 @@ string, leaves it on. In JSX, `modal={false}` sets the property and does the
 same. Other features that are on by default turn off with an attribute named
 `no-`, such as `no-copy`.
 
-## Declarative shadow DOM is opt-in
+## Declarative Shadow DOM Is Opt-In
 
 The elements need no declarative shadow DOM (DSD). Each element attaches its
 shadow root and loads its styles with its definition, so you do not need to

@@ -832,7 +832,7 @@ export default async function FamilyDocs({ params }: { params: Promise<{ family:
               {(family.use.length > 0 || family.instead.length > 0) && (
                 <helix-flex direction="column" gap="sm">
                   <helix-text as="h3" scale="body-strong">
-                    When to use
+                    When to Use
                   </helix-text>
                   <ul className={api.choices}>
                     {family.use.length > 0 && (
@@ -978,7 +978,7 @@ export default async function FamilyDocs({ params }: { params: Promise<{ family:
               about how far apart two things in one flow should ever be. */}
           <helix-flex direction="column" gap="2xl" id="api">
             <SectionHeading as="h2" label="API reference" target="api">
-              API reference
+              API Reference
             </SectionHeading>
             {family.elements.map((element) => (
               <ElementApi element={element} familyStatus={family.status} key={element.tagName} />

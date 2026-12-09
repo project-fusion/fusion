@@ -354,7 +354,7 @@ export function ComponentBrowser({
         {shown === 0 ? (
           <helix-empty>
             <helix-text as="h2" slot="heading">
-              Nothing matches
+              Nothing Matches
             </helix-text>
             {emptyHint}
           </helix-empty>

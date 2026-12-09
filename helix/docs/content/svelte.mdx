@@ -20,7 +20,7 @@ describe, so the Svelte typings read each tag's props from
 The typings need only Svelte's own types, and they compile with
 `skipLibCheck: false`.
 
-## Pass props and bind events
+## Pass Props and Bind Events
 
 ```svelte
 <helix-input
@@ -46,7 +46,7 @@ Svelte passes objects and arrays as properties on its own:
 Svelte's own attributes are typed on every Helix tag as well, so `onclick`,
 `class`, and a `style` string check as they do on a `div`.
 
-## Hold the element
+## Hold the Element
 
 `bind:this` holds the element, typed as its class:
 
@@ -60,7 +60,7 @@ Svelte's own attributes are typed on every Helix tag as well, so `onclick`,
 <helix-input bind:this={input} label="Name"></helix-input>
 ```
 
-## Type a handler in the script
+## Type a Handler in the Script
 
 A handler written on the tag takes its event type from the tag. A handler
 written in the script names its event type, which `@fusion.dev/helix/jsx`
@@ -80,7 +80,7 @@ exports for each element and event:
 <helix-input label="Handle" onhelix-before-change={refuseLong}></helix-input>
 ```
 
-## Ignore the click warnings on a control
+## Ignore the Click Warnings on a Control
 
 `svelte-check` warns about an `onclick` on any Helix element. Its accessibility
 check reads the tag, and the button a Helix control renders is in its shadow
@@ -95,7 +95,7 @@ root, with its role and its keys. On a control that renders a button, such as
 On an element that renders no control, such as `helix-tag`, the warning is
 right. Use a control there.
 
-## Read values and refuse changes
+## Read Values and Refuse Changes
 
 These two rules apply in every framework.
 

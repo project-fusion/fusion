@@ -34,9 +34,12 @@ comments are rewritten only when the code around them changes.
     the lead of a reference entry. Not every paragraph.
 11. **Plain words over clever ones.** A sentence that needs rereading is wrong,
     however well it sounds.
-12. **American spelling, sentence-case headings, exact names and numbers.**
-    `fusion x prose` checks the spelling. Write dates as "September 15, 2026",
-    with the month spelled out.
+12. **American spelling, Title Case headings, exact names and numbers.**
+    Title Case capitalizes every word except a, an, the, and, but, or, nor,
+    for, of, in, on, at, to, by, and as, unless it is first or last, and never
+    changes a product or code name. Buttons, labels, tags, captions, and body
+    text stay sentence case. `fusion x prose` checks the spelling. Write dates
+    as "September 15, 2026", with the month spelled out.
 13. **Use the serial comma.** Write "places, routes, and live positions", with a
     comma before the "and" or "or" that ends a list of three or more.
 

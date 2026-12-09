@@ -1,16 +1,16 @@
 ---
 description: Do an action at once and offer to undo it from a toast, in place of asking first.
 section: Essentials
-title: Undo an action from a toast
+title: Undo an Action From a Toast
 ---
 
-# Undo an action from a toast
+# Undo an Action From a Toast
 
 An action a reader can take back does not need a confirmation dialog. Do the
 action at once, then show a toast that offers to undo it. The reader who meant
 it loses no time, and the reader who did not has a few seconds to take it back.
 
-## Show the toast after the action
+## Show the Toast After the Action
 
 Call `undoable()` on a `Toast` region after the action, with what to do if the
 reader undoes it:
@@ -37,7 +37,7 @@ An app with an undo of its own on those keys, such as a canvas or an editor,
 sets `undo-keys=""` on the region. The Undo button stays, and the keys stay
 the app's.
 
-## Hold back what cannot be taken back
+## Hold Back What Cannot Be Taken Back
 
 Where the action cannot be reversed once it has happened, such as deleting a
 record on a server, do it when the message closes. Remove the item from the
@@ -58,7 +58,7 @@ leaves the page, such as on a route change, and when the page is hidden to be
 closed or reloaded. A browser can end a page without telling it, so a server
 that holds a deletion back should also finish it on a timeout of its own.
 
-## Keep a confirmation where an undo cannot help
+## Keep a Confirmation Where an Undo Cannot Help
 
 | Action | Use |
 |---|---|

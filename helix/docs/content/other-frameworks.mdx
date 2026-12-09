@@ -2,17 +2,17 @@
 description: The three rules for using Helix in any framework, and how each framework applies them.
 parent: installation
 section: Getting started
-title: Other frameworks
+title: Other Frameworks
 trailing: true
 ---
 
-# Other frameworks
+# Other Frameworks
 
 This page covers Preact, Solid, Qwik, Lit, Ember, Alpine, htmx, and any other
 framework that puts elements in a document. They all follow the same three
 rules and need nothing else.
 
-## The three rules
+## The Three Rules
 
 **Strings go through attributes. Everything else goes through properties.** An
 attribute is a string, so assign an array, an object, or a function to the
@@ -40,7 +40,7 @@ your own value. A reset returns to `default-value`, `default-open`, and the
 similar attributes. [State and control](./state-and-control) explains the model
 in full.
 
-## Notes for each framework
+## Notes for Each Framework
 
 | Framework | Notes |
 |---|---|
@@ -102,7 +102,7 @@ If your framework needs a different format, use the manifest at
 `@fusion.dev/helix/custom-elements.json`. It describes every tag, prop, event,
 and part, and we generate all our typings from it.
 
-## Register the elements
+## Register the Elements
 
 ```ts
 import '@fusion.dev/helix/button'

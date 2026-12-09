@@ -11,13 +11,13 @@ export const GRAPH_STACK: readonly MapLayer[] = [
     body: 'The box around the drawing: a searchable list of notes, zoom and pan buttons, and keyboard controls.',
     role: 'Interface',
     stage: 'Active',
-    title: 'The frame',
+    title: 'The Frame',
   },
   {
     body: 'Draws your notes and links with the renderer, colored by your theme. Redraws only what changed.',
     role: 'Integration',
     stage: 'Active',
-    title: 'The connector',
+    title: 'The Connector',
   },
   {
     body: 'Places notes in a 3D model, an SVG, an image, or a solid.',
@@ -29,7 +29,7 @@ export const GRAPH_STACK: readonly MapLayer[] = [
     body: 'Draws the graph. Use Sigma.js, cosmos.gl, three.js, or your own driver.',
     owner: 'Sigma.js, cosmos.gl, or three.js',
     role: 'Rendering',
-    title: 'The renderer',
+    title: 'The Renderer',
   },
 ]
 
@@ -72,7 +72,7 @@ export const GRAPH_FEATURES: readonly MapFeature[] = [
   {
     body: 'Circles, squares, diamonds, or rings. Filled, outlined, or glass. A tone colors a note by meaning.',
     elements: ['shape', 'emphasis', 'material', 'tone'],
-    title: 'Note styles',
+    title: 'Note Styles',
   },
   {
     body: 'A comet along a link for each message, request, or payment.',
@@ -82,12 +82,12 @@ export const GRAPH_FEATURES: readonly MapFeature[] = [
   {
     body: 'New notes grow in beside their neighbors. The rest hold still.',
     elements: ['frame.nodes', 'frame.links'],
-    title: 'Live updates',
+    title: 'Live Updates',
   },
   {
     body: 'Show only the notes near the selected one, or turn groups on and off in a legend.',
     elements: ['<helix-graph depth="2">', '<helix-graph legend>'],
-    title: 'Fewer notes at once',
+    title: 'Fewer Notes at Once',
   },
 ]
 
@@ -96,17 +96,17 @@ export const GRAPH_SHAPES: readonly MapFeature[] = [
   {
     body: 'Notes on any glTF model. Send each group to a named part.',
     elements: ['shapeFromModel(url)'],
-    title: '3D models',
+    title: '3D Models',
   },
   {
     body: 'Notes inside a logo, an outline, or a map. Send each group to a named shape.',
     elements: ['shapeFromSvg(svg)', 'shapeFromImage(image)'],
-    title: 'SVGs and images',
+    title: 'SVGs and Images',
   },
   {
     body: 'Puff an outline into a solid, or wrap a map around a globe.',
     elements: ['inflate(field, { depth })', 'onSphere(field)'],
-    title: 'Flat shapes in 3D',
+    title: 'Flat Shapes in 3D',
   },
   {
     body: 'Spheres, rings, and rounded boxes.',
@@ -129,7 +129,7 @@ export const GRAPH: PageCopy = {
         'Knowledge graphs, service maps, and live networks in 2D or 3D, styled with your theme.',
       ],
       kicker: 'Helix Graph',
-      title: 'Interactive graphs in your brand’s colors',
+      title: 'Interactive Graphs in Your Brand’s Colors',
     },
     {
       items: GRAPH_PILLARS.map((pillar) => ({
@@ -137,7 +137,7 @@ export const GRAPH: PageCopy = {
         name: pillar.name,
       })),
       kicker: 'Why Helix',
-      title: 'Themed graphs with a searchable list',
+      title: 'Themed Graphs With a Searchable List',
     },
     {
       body: [
@@ -145,12 +145,12 @@ export const GRAPH: PageCopy = {
         'Press a note to see its links, or a group in the legend to hide its notes. New calls appear in the list as they arrive.',
       ],
       kicker: 'Live data',
-      title: 'Watch new notes arrive',
+      title: 'Watch New Notes Arrive',
     },
     {
       items: GRAPH_FEATURES.map((feature) => ({ body: feature.body, name: feature.title })),
       kicker: 'Features',
-      title: 'Set on a note or the frame',
+      title: 'Set on a Note or the Frame',
     },
     {
       body: [
@@ -158,13 +158,13 @@ export const GRAPH: PageCopy = {
         'Press a note to see its links. The Notes button opens the list.',
       ],
       kicker: '3D',
-      title: 'Three thousand services on a knot',
+      title: 'Three Thousand Services on a Knot',
     },
     {
       body: ['Models, outlines, and solids, with no layout to wait for.'],
       items: GRAPH_SHAPES.map((shape) => ({ body: shape.body, name: shape.title })),
       kicker: 'Shapes',
-      title: 'Shaped from the first frame',
+      title: 'Shaped From the First Frame',
     },
     {
       body: [
@@ -172,7 +172,7 @@ export const GRAPH: PageCopy = {
         'Pinch, or hold Ctrl or ⌘ and scroll, to zoom. The Notes button opens the list.',
       ],
       kicker: 'Scale',
-      title: 'Twenty thousand notes',
+      title: 'Twenty Thousand Notes',
     },
     {
       body: [
@@ -180,7 +180,7 @@ export const GRAPH: PageCopy = {
         `\`${GRAPH_INSTALL}\``,
       ],
       kicker: 'Get started',
-      title: 'Install with one command',
+      title: 'Install With One Command',
     },
     {
       body: ['Sigma.js, cosmos.gl, or three.js draws the graph itself.'],
@@ -189,7 +189,7 @@ export const GRAPH: PageCopy = {
         name: layer.title,
       })),
       kicker: 'Under the hood',
-      title: 'Four parts, from element to renderer',
+      title: 'Four Parts, From Element to Renderer',
     },
   ],
   lede: 'Interactive graphs styled with your theme, in 2D, in 3D, and on 3D models. Drawn by Sigma.js, cosmos.gl, or three.js.',

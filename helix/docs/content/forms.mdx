@@ -1,10 +1,10 @@
 ---
 description: How Helix controls take part in forms, render their own labels, and handle disabled fieldsets.
 section: Essentials
-title: Forms and validation
+title: Forms and Validation
 ---
 
-# Forms and validation
+# Forms and Validation
 
 Twenty-two component families are form-associated custom elements. A `<form>`
 treats them as it treats native controls:
@@ -37,7 +37,7 @@ None of this is simulated.
 `new FormData(form)` contains `name` and `plan`, and so does the POST body a
 server receives.
 
-## Every control renders its own label
+## Every Control Renders Its Own Label
 
 ```html
 <helix-input
@@ -163,7 +163,7 @@ answer, and the group is the control it answers. `Checkbox.Group` works the
 other way. Each checkbox in it already submits itself, so the group reports no
 value of its own.
 
-## Disabled controls and fieldsets
+## Disabled Controls and Fieldsets
 
 ```html
 <fieldset disabled>
@@ -201,7 +201,7 @@ follow this rule, and the same reasoning applies to your styles.
 accessibility tree. A screen reader can still announce that the control exists
 and is turned off.
 
-## Set starting values in a form
+## Set Starting Values in a Form
 
 A `value` or `checked` you set is a starting value, and the control then manages
 itself, so a form works without any wiring. `default-value` is the value a reset
@@ -217,7 +217,7 @@ returns to. In a form, that is usually what you mean by a starting value:
 
 See [State and control](./state-and-control).
 
-## Choose what the browser offers in a field
+## Choose What the Browser Offers in a Field
 
 Every control you type into takes `autocomplete` and passes it to the text box
 it draws. Set a token from the HTML standard, and the browser offers the

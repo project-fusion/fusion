@@ -60,7 +60,7 @@ export const HERO = {
    * What Fusion is for, in words a stranger can read. Reads as one sentence with
    * `accent`.
    */
-  title: 'The foundation for building',
+  title: 'The Foundation for Building',
   /**
    * What the package actually is, for a reader deciding whether it can be used
    * at all.
@@ -86,7 +86,7 @@ export const PROBLEM = {
    * that subject.
    */
   lede: 'Helix gives every agent the same components and checks what each one writes.',
-  title: 'AI writes a screen in seconds, and every agent writes a different one',
+  title: 'AI Writes a Screen in Seconds, and Every Agent Writes a Different One',
 } as const
 
 /**
@@ -129,7 +129,7 @@ export const DELIVERY = {
    * limit we do not have: an engagement runs as long as the work does. The lede
    * keeps the one fixed term, two days a week.
    */
-  title: 'Hire our engineers',
+  title: 'Hire Our Engineers',
 } as const
 
 /**

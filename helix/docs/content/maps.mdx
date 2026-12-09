@@ -12,7 +12,7 @@ add places, routes, areas, live positions, and data as elements inside the
 frame, and `@fusion.dev/helix-map` connects the frame to the renderer and styles
 the map with your theme.
 
-## Add a map
+## Add a Map
 
 Install Helix, the map connector, and MapLibre:
 
@@ -58,7 +58,7 @@ connection.fit({ animate: false })
 followTheme(map, frame, style)
 ```
 
-## What the connector does
+## What the Connector Does
 
 `connectMap` links the frame to the renderer:
 
@@ -84,7 +84,7 @@ before you create a map, as MapLibre's installation guide shows for your
 bundler. In Next.js, copy both files into `public/` at build time. MapLibre 6
 fixes a sanitizing flaw in earlier versions, so use 6.4.1 or later.
 
-## Style the map with your theme
+## Style the Map With Your Theme
 
 `mapLibreStyle(colors)` builds a MapLibre style from five colors in your theme:
 
@@ -154,7 +154,7 @@ changes its theme another way, such as by replacing a stylesheet, call
 a frame or two after the page loads. If the colors never become available, it
 reports which one is missing.
 
-### Where the tiles come from
+### Where the Tiles Come From
 
 The tiles come from Fusion's tile server, `tiles.fusion.dev`, unless you pass
 `tiles`. It serves OpenFreeMap's planet in the OpenMapTiles schema, needs no
@@ -179,7 +179,7 @@ import { mapLibreStyle, OPENFREEMAP_TILES } from '@fusion.dev/helix-map/maplibre
 mapLibreStyle(colors, { tiles: OPENFREEMAP_TILES })
 ```
 
-## Put a map behind your content
+## Put a Map Behind Your Content
 
 Set `fill` to lay a map behind your page's own content, such as a hero whose
 words decide its height. The frame covers its container instead of taking a
@@ -219,7 +219,7 @@ its links are focused, and then it shows in full. That compact form is the one
 OpenStreetMap's attribution guidance accepts for a small credit. Most tile
 licenses require the credit to stay visible, so Helix never hides it.
 
-## Draw the map before it loads
+## Draw the Map Before It Loads
 
 `mapSnapshot(view)` draws the map on your server as an SVG, from the same tiles
 and in the same colors as `mapLibreStyle`. Put it in the frame after the element
@@ -301,7 +301,7 @@ when `connectMap` connects.
 A snapshot is a flat map. A map zoomed out past about 6 is a globe in MapLibre,
 so draw snapshots of city and street views.
 
-## Share the scroll with the page
+## Share the Scroll With the Page
 
 By default a map takes every gesture over it: the wheel zooms the map, and one
 finger pans it. That suits a map that is the page, such as a full-screen view.
@@ -333,7 +333,7 @@ message is replaced by the frame's. For Leaflet, pass `L`, as
 `two-finger-hint-label`, `activate-hint-label`, and `using-label`. Style the
 hint and the line with `::part(gesture-hint)` and `::part(gesture-status)`.
 
-## Show the map once it is drawn
+## Show the Map Once It Is Drawn
 
 MapLibre draws a map in stages: the streets, then the imagery tile by tile,
 then the ground rising where there is terrain. `connectMap` tells the frame when
@@ -359,7 +359,7 @@ that moves along its progress does not hold the map back. A page that draws its
 own map without `connectMap` calls `drawn()` on the frame when its map is
 finished.
 
-## What you can add to a map
+## What You Can Add to a Map
 
 | Element | What it adds |
 |---|---|
@@ -417,7 +417,7 @@ To handle a pressed cluster yourself, for example by listing its places in a
 panel, pass `clusterZoom: false` to `connectMap` and listen for
 `helix-map-cluster`.
 
-### Routes and areas
+### Routes and Areas
 
 ```html
 <helix-map-route
@@ -460,7 +460,7 @@ focusable, so it adds nothing to the tab order. A screen reader hears the area's
 On Leaflet, pass `L`, as `leafletDriver(map, L)`, and the caption is drawn as a
 marker that nobody can press or reach with the keyboard.
 
-### Live positions
+### Live Positions
 
 ```html
 <helix-map-position
@@ -478,7 +478,7 @@ into an arrow, and `accuracy` draws a ring with a radius of that many meters. Sc
 readers announce its `description` when it changes, at most once every
 `announce-every` milliseconds. Its movement is not announced.
 
-### Thousands of points
+### Thousands of Points
 
 ```html
 <helix-map-points
@@ -528,7 +528,7 @@ pressing the compass turns the map back to north.
 Leaflet draws maps flat and does not rotate, so a Leaflet map shows no
 buildings, and the compass and the 3D button do nothing.
 
-### Weather and other tile overlays
+### Weather and Other Tile Overlays
 
 ```html
 <helix-map-raster
@@ -549,7 +549,7 @@ each. Every frame's tiles load once, so the loop plays without a blank frame.
 - Content that moves for more than five seconds needs a way to pause it, so
   give `playing` a control on your page.
 
-### Satellite imagery and map types
+### Satellite Imagery and Map Types
 
 ```html
 <helix-map-raster
@@ -604,7 +604,7 @@ the sources your map shows: in the United States, the U.S. Geological Survey.
 
 Leaflet draws maps flat, so a Leaflet map shows no terrain.
 
-### Contour lines
+### Contour Lines
 
 ```html
 <helix-map-contours
@@ -620,7 +620,7 @@ apart over a region to 5 meters at street level. Every fifth line is heavier and
 labeled with its height, in meters, or in feet with `unit="feet"`. They show
 from zoom 9, and lie on the ground when it is raised.
 
-### Land cover
+### Land Cover
 
 ```html
 <helix-map-landcover></helix-map-landcover>
@@ -631,7 +631,7 @@ greens, farmland in wheat, wetland in teal, sand in tan, rock in gray, and ice
 in pale blue. Each color is mixed into your theme's land color. It draws over
 parks and under water and roads, so a park shows its meadows and forests.
 
-### Turn layers on and off
+### Turn Layers on and Off
 
 ```html
 <helix-map
@@ -656,7 +656,7 @@ group, and shows or hides every layer in it. Keep labels short, such as
 "Walking route", and put the rest in `description`, which screen readers read
 after the label.
 
-## Use your own icons in the controls
+## Use Your Own Icons in the Controls
 
 Each control's glyph is a slot, so the controls can use the same icon set as
 the rest of your page. An icon you slot in is sized like the glyph it replaces:
@@ -685,7 +685,7 @@ compass sets `--map-needle-turn` to the angle that points north, so an icon in
 `face-north-icon` turns with the map when its style is
 `rotate: var(--map-needle-turn)`.
 
-## Keyboard and screen readers
+## Keyboard and Screen Readers
 
 - The frame is one tab stop. Arrow keys pan the map, and the plus and minus keys
   zoom it. Shift with Left or Right rotates the map while the compass, `pan`, or
@@ -718,7 +718,7 @@ compass sets `--map-needle-turn` to the angle that points north, so an icon in
   now is, then call its `moved()`. The frame says nothing until it is told, so
   it never describes a move that did not happen.
 
-## Write a driver
+## Write a Driver
 
 To use another renderer, write a driver: an object that moves the renderer's
 view when the frame asks, and tells the frame when the view moved. `connectMap`
@@ -739,7 +739,7 @@ type in `@fusion.dev/helix-map` describes every method.
 `motion` comes from your theme's motion tokens. It is `null` when the user has
 asked for reduced motion, and the driver then moves at once.
 
-### Required methods
+### Required Methods
 
 - `panBy(x, y, motion)` moves the view by `x` and `y` CSS pixels. The frame
   asks for a fraction of its own box, so an arrow key moves the map by the same
@@ -749,7 +749,7 @@ asked for reduced motion, and the driver then moves at once.
 - `zoomBy(direction, motion)` zooms one step in, for `1`, or out, for `-1`. A
   step is whatever the renderer calls one, usually one level.
 
-### Optional methods
+### Optional Methods
 
 Each optional method turns on a feature. Without it, the feature is off and
 nothing fails.
@@ -780,7 +780,7 @@ renderer its gestures back with `gestures('free')`, takes the markers off their
 places, puts the focus target's `tabindex` back as it was, and stops listening
 to the frame. Call it before you remove the renderer.
 
-### How the frame says a move
+### How the Frame Says a Move
 
 The frame's keys and buttons only ask. The frame says "Moved left" or "Zoom
 level 14" after the driver calls the `moved` it gave to `onView`, and once the
@@ -886,7 +886,7 @@ All three use the standard curve, which settles on the target without passing
 it. Use `journey` for a large camera move of your own, such as a fly to a
 search result.
 
-### Test a driver
+### Test a Driver
 
 Our specs test each driver twice. A stand-in renderer records what the driver
 asks it, which runs anywhere. Then the browser specs connect a frame to the real

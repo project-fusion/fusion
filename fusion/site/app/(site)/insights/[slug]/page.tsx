@@ -82,7 +82,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
           <helix-divider></helix-divider>
           <helix-flex align-items="center" gap="md" justify-content="between" wrap>
             <helix-text as="h2" scale="title">
-              Keep reading
+              Keep Reading
             </helix-text>
             {/* Quiet rather than the default link treatment: a bright underlined
                   link beside a section heading competes with the heading, and this

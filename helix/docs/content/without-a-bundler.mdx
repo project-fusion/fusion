@@ -2,16 +2,16 @@
 description: Use the Helix styles on a page with no build step, and why the elements need a bundler for now.
 parent: installation
 section: Getting started
-title: Without a bundler
+title: Without a Bundler
 trailing: true
 ---
 
-# Without a bundler
+# Without a Bundler
 
 Helix ships standard ES modules and plain CSS files. On a page with no build
 step, you can use the Helix styles. The elements need a bundler for now.
 
-## Use the styles alone
+## Use the Styles Alone
 
 ```html
 <link
@@ -44,7 +44,7 @@ the element definitions arrive. `elements.css` is the fourth layer that
 package made its import relative. Only a bundler resolves a bare specifier in an
 `@import`, so a bare specifier would not work on a page with no bundler.
 
-## The elements need a bundler
+## The Elements Need a Bundler
 
 `@fusion.dev/helix` imports its dependencies by bare specifiers, such as
 `@fusion.dev/helix-core` and `lit`. A browser resolves a bare specifier only

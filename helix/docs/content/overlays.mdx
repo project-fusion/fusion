@@ -1,10 +1,10 @@
 ---
 description: How overlays use the top layer, how they close, and where focus goes.
 section: Essentials
-title: Overlays and layering
+title: Overlays and Layering
 ---
 
-# Overlays and layering
+# Overlays and Layering
 
 These components are overlays, and they all work the same way:
 
@@ -22,7 +22,7 @@ These components are overlays, and they all work the same way:
 
 Knowing how they work helps you avoid most overlay problems.
 
-## Overlays render in the top layer
+## Overlays Render in the Top Layer
 
 Every overlay uses the popover API, so the browser draws it in the top layer.
 The top layer is above everything on the page, and these do not affect it:
@@ -39,7 +39,7 @@ configure a portal or pass `appendTo`, because the browser handles the layering.
 **Do not raise an overlay with `z-index`.** It has no effect on a top-layer
 element. If you want to use it, something else is wrong.
 
-## How overlays are positioned
+## How Overlays Are Positioned
 
 Overlays are placed with `@floating-ui/dom`, which does the following:
 
@@ -56,7 +56,7 @@ See [Browser support](./browser-support).
 While an overlay is open, its position is recomputed on scroll and resize. The
 recomputing stops when the overlay closes.
 
-## How overlays close
+## How Overlays Close
 
 Light dismiss comes from the platform: click outside the overlay, or press
 `Escape`. Helix makes light dismiss work correctly across shadow boundaries.
@@ -74,7 +74,7 @@ the innermost overlay and leaves the others open. The overlay that closes
 cancels the key press, so a `Dialog` or `Drawer` around it stays open until you
 press `Escape` again.
 
-## Where focus goes
+## Where Focus Goes
 
 A modal overlay keeps `Tab` inside itself while it is open, and it returns focus
 to the element that opened it. `Dialog` does this, and so does `Drawer` unless
@@ -134,7 +134,7 @@ The pointer can move onto a tooltip's bubble and the bubble stays, so a reader
 can read it under a magnifier. Set `hoverable="false"` to hide it once the
 pointer reaches it.
 
-## Order a dialog's actions
+## Order a Dialog's Actions
 
 Put a dialog's actions in its `footer` slot. The action that dismisses the
 dialog, such as Cancel, Close, Keep, or Not now, comes first. The primary action
@@ -172,7 +172,7 @@ starts on the action that destroys nothing. Put `autofocus` on that action, as
 the Cancel button above carries it. Without it, opening the dialog moves
 focus to the dialog itself, and the first `Tab` reaches the first control.
 
-## Keep an overlay open
+## Keep an Overlay Open
 
 An overlay sends `helix-before-close` before it closes. Cancel the event to keep
 the overlay open:
@@ -188,7 +188,7 @@ dialog.addEventListener('helix-before-close', (event) => {
 Canceling covers `Escape`, a backdrop click, and the close button, because all
 three send the same request. See [State and control](./state-and-control).
 
-## Entry and exit animation
+## Entry and Exit Animation
 
 Overlays animate in with `@starting-style`. They animate out with a transition
 on the `overlay` and `display` properties, which allows an exit animation on an
@@ -200,7 +200,7 @@ responds to `prefers-reduced-motion`.
 finished, and `:state(exiting)` from the moment they close until their exit has
 finished. Select on them to draw an entrance or an exit of your own.
 
-## Swiping an overlay away
+## Swiping an Overlay Away
 
 A touch or a pen swipes a `Drawer` toward the edge it came from, and a `Toast`
 message toward the edge its stack sits at. The surface follows the finger, and
@@ -219,7 +219,7 @@ and drag it about once zoomed. It swipes only while the item is at its own
 size. With `controls` it also draws zoom-out and zoom-in controls, and once a
 reader stops zooming it says the new scale, such as "Zoomed to 150%".
 
-## Choose an overlay
+## Choose an Overlay
 
 | Component | Use it for |
 |---|---|

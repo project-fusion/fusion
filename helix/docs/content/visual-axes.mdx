@@ -1,10 +1,10 @@
 ---
 description: The attributes that set how a component looks, the values each one accepts, and what each value draws.
 section: Theming
-title: Visual axes
+title: Visual Axes
 ---
 
-# Visual axes
+# Visual Axes
 
 A component's visual options come from a registry of axes. Each axis has a
 fixed set of values. You cannot add a value of your own, and a component can
@@ -31,7 +31,7 @@ accept a subset of an axis's values.
 <helix-drawer material="glass">…</helix-drawer>
 ```
 
-## Why there is no `appearance` attribute
+## Why There Is No `appearance` Attribute
 
 Helix once used one attribute, `appearance`, for at least four different
 settings across both tiers:
@@ -49,7 +49,7 @@ other.
 **Helix does not accept `appearance`.** A component that adds it back fails the
 build.
 
-## When a property needs two axes
+## When a Property Needs Two Axes
 
 **If two values can apply at the same time, they belong on two axes.**
 `Card` is the example. `separation` sets where its surface ends, and `material`
@@ -66,7 +66,7 @@ sit on two axes:
 If you are adding a property and cannot decide which axis it belongs on, it is
 usually two properties.
 
-## Name a choice between widgets for what it chooses
+## Name a Choice Between Widgets for What It Chooses
 
 ```html
 <helix-tabs marker="segmented">…</helix-tabs>
@@ -87,7 +87,7 @@ A choice between two widgets changes structure wherever it is made, so these can
 
 **Do not use one of these for anything an axis already covers, and do not name a property `variant`.** A word that names no choice is the problem `appearance` had.
 
-## Axes on both tiers
+## Axes on Both Tiers
 
 Styled axes do not appear on the headless tier, because the headless tier has
 nothing to paint and no box to size. The exceptions are the axes that are not
@@ -107,7 +107,7 @@ about paint:
 not, because they take their height from their region through `data-density`.
 So `size` appears only where something is painted.
 
-## When a family takes `neutral`
+## When a Family Takes `neutral`
 
 `tone` is the one axis whose values the table above does not list in full.
 Families have decided one at a time whether to accept `neutral`. Three of them
@@ -130,7 +130,7 @@ action. `Announcement` accepts `neutral` as a value you write, so you can set
 the untoned look by name. Leaving the attribute off would give the same look
 without a name. That is the only reason to accept this value.
 
-## What each shape draws
+## What Each Shape Draws
 
 Several `shape` values sound alike and draw different geometries:
 
@@ -153,7 +153,7 @@ and a QR code drawing sharp modules also called its shape `square`, on the same
 registered axis. A check can confirm only that a value is in the registry, so no
 check could catch this. The table above keeps it from happening again.
 
-## What each separation draws
+## What Each Separation Draws
 
 `separation` sets where a box ends. Nearly every family leaves out `elevated`,
 and this section explains why.
@@ -178,7 +178,7 @@ A family that accepts only the other three values needs no reason for it. A
 family that accepts `elevated` has made a choice, and `Card` and `Canvas Node`
 both accept it.
 
-## What each nesting value does
+## What Each Nesting Value Does
 
 The three `nesting` values are three ways to show the same depth in a tree.
 Each suits a different kind of tree.
@@ -197,7 +197,7 @@ turns the parent into a heading. As a result:
 - Under `subordinate`, the step down stops after one level.
 - Both leave a top-level leaf beside a branch alone, for opposite reasons.
 
-## What each emphasis draws
+## What Each Emphasis Draws
 
 `emphasis` sets how prominent a control is. Its values form one ladder, and one
 value changes meaning partway along.
@@ -221,7 +221,7 @@ because everything else has a surface to make quieter first. Spatial Bar Chart
 also takes it, to draw neutral bars with one lit in its tone. Leaving it off
 other families is intentional.
 
-## What each material draws
+## What Each Material Draws
 
 Each `material` value sets two declarations together: a translucent ground and a
 backdrop filter. The four values set that pair at different strengths. They
@@ -240,7 +240,7 @@ Use `frosted` for a surface that has to stay readable over a busy page, and
 `clear` for controls over media. A theme sets how strong each pair is. The
 values choose which pair a surface uses.
 
-## What each orientation does
+## What Each Orientation Does
 
 A component reads `orientation` as a value, because it changes more than paint.
 It turns:
@@ -263,7 +263,7 @@ the arrow keys would move the wrong way.
 query would give it the desktop layout. A `ResizeObserver` on the host measures
 the width the splitter actually has.
 
-## What each size draws
+## What Each Size Draws
 
 `size` applies to pictures and regions, and never to one control. Toolbar and
 Button Group take it because they are regions: it sets every control inside
@@ -282,7 +282,7 @@ setting taken further, so it belongs on this axis. A separate `fullscreen`
 boolean would be one component's own way to set a value the registry already
 covers.
 
-## What each tone means
+## What Each Tone Means
 
 The table at the top describes `tone` in words and names four of its values.
 `tone` has seven fixed values:
@@ -301,7 +301,7 @@ The first three are intents, and the last four are statuses. A family that
 accepts a subset usually chooses between these two groups. The section on `neutral`
 above says when to accept it.
 
-## What each width value does
+## What Each Width Value Does
 
 `width` sets a policy. Two buttons placed together can have different widths.
 By the same test that keeps height off each control, width belongs on each

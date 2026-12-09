@@ -9,7 +9,7 @@ Run Cortex entirely on your machine, with no API key. You install the `cortex`
 command and two models in Ollama, record three notes, ask a question, trace the
 answer back to the notes, and forget a note to watch the answer change.
 
-## Install the command
+## Install the Command
 
 ```bash
 npm install --global @fusion.dev/cortex-cli
@@ -20,7 +20,7 @@ and Windows on x86-64. `cortex` keeps its memory in `cortex.db`, in a `cortex`
 folder of your data directory, such as `~/Library/Application Support` on macOS
 or `~/.local/share` on Linux.
 
-## Install the models
+## Install the Models
 
 Install Ollama from [ollama.com](https://ollama.com) and start it. Then pull the
 two models `cortex` uses by default:
@@ -34,7 +34,7 @@ ollama pull nomic-embed-text
 embeds each fact, so a question finds a fact that says the same thing in other
 words.
 
-## Write three notes
+## Write Three Notes
 
 ```bash
 mkdir notes
@@ -51,7 +51,7 @@ The plumber moved the visit to Friday at 14:00.
 EOF
 ```
 
-## Record the notes and distill them into facts
+## Record the Notes and Distill Them Into Facts
 
 `ingest` records each paragraph as an episode, and `--at` dates it.
 `consolidate` asks `qwen3:4b` for the facts the new episodes state, and gives
@@ -108,7 +108,7 @@ superseded The plumber comes on Thursday at 9:00 to fix the kitchen sink.
 The new fact supersedes Monday's. Cortex keeps the old fact, so an answer given
 while it was current can still be traced.
 
-## Ask a question
+## Ask a Question
 
 ```bash
 cortex ask "When does the plumber come?"
@@ -127,7 +127,7 @@ Trace the answer: cortex why 01a17acc-e05f-…
 Cortex ranks the current facts by the words they share with the question and by
 how close their vectors are. The model answered on this machine.
 
-## Trace the answer to your notes
+## Trace the Answer to Your Notes
 
 ```bash
 cortex why
@@ -158,7 +158,7 @@ answer 01a17acc-e05f-…  local/qwen3:4b, October 26, 2026
 `why` prints the question, each fact the model was given with the score that
 placed it, and the note under each fact. The answer rests on Wednesday's note.
 
-## Forget a note
+## Forget a Note
 
 ```bash
 cortex forget notes/wednesday.md

@@ -24,7 +24,7 @@ There is no React package. We generate the framework typings into
 `@fusion.dev/helix` and `@fusion.dev/helix-headless`, and the bridge that
 repairs React's hydration of custom events is in `@fusion.dev/helix-core`. See [React](./react).
 
-## Why the tiers are separate packages
+## Why the Tiers Are Separate Packages
 
 **`headless` must never depend on `styles`.**
 
@@ -33,7 +33,7 @@ all of the styling yourself. Nothing about how Helix looks comes with it. If
 styling moved down into the headless tier, the four packages would be one
 package split across four files.
 
-## What each tier contains
+## What Each Tier Contains
 
 The headless tier owns what a component is and does:
 
@@ -85,7 +85,7 @@ export class HelixAccordion extends HelixHeadlessAccordion {
 }
 ```
 
-## Style a component from your stylesheet
+## Style a Component From Your Stylesheet
 
 Elements inside the shadow DOM carry no class names for you to select. Each
 structural element carries a `part`, and parts are the public API for overriding
@@ -107,7 +107,7 @@ helix-accordion {
 }
 ```
 
-## Hide elements until they upgrade
+## Hide Elements Until They Upgrade
 
 A custom element is an inline, unstyled box until its definition loads. Its
 light-DOM children render immediately, in document order. A card first appears
@@ -158,7 +158,7 @@ You may want to hide nothing. If your first paint matters more than the final
 layout, or your page has to be readable with JavaScript turned off, let the
 unstyled markup show. Because of that choice, we do not write the file for you.
 
-## Mixins and tooling
+## Mixins and Tooling
 
 `open` and `defaultOpen` come from `MixinControllerOpen` in
 `@fusion.dev/helix-core`. The manifest analyzer cannot follow a mixin into
