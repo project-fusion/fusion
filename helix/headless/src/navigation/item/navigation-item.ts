@@ -39,7 +39,7 @@ const currentFromAttribute = (value: string | null): NavigationItemCurrent | und
  *
  * @since 0.273.0
  * @status experimental
- * @aliases NavItem, NavLink
+ * @aliases NavLink
  * @documentation https://fusion.dev/design/components/navigation
  *
  * @slot - The destination's name.

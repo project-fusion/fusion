@@ -14,7 +14,7 @@ import { styles } from './navigation-item.css.js'
  *
  * @since 0.273.0
  * @status experimental
- * @aliases NavItem, NavLink
+ * @aliases NavLink
  * @documentation https://fusion.dev/design/components/navigation
  *
  * @cssproperty --navigation-item-color - Text color of a destination that is not the current one.

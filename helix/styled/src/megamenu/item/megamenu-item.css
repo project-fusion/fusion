@@ -119,7 +119,7 @@ a[part="link"]:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :host([current="page"]) [part="link"]::before {
+  :host([current="page"]:state(has-description):not(:state(has-icon))) [part="link"]::before {
     animation: none;
   }
 }
