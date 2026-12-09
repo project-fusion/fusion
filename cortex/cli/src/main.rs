@@ -600,7 +600,13 @@ async fn ask(
 /// fact `target` names, and records their yes.
 async fn confirm(memory: &Memory, target: &str, json: bool, paint: Paint) -> Outcome<Code> {
     let fact = memory.fact(target).await?;
-    let question = format!("Confirm this fact as yours: \"{}\"?", fact.content);
+    let question = match memory.contested(&fact).await? {
+        Some(old) => format!(
+            "Confirm this fact as yours: \"{}\"? It replaces \"{}\".",
+            fact.content, old.content
+        ),
+        None => format!("Confirm this fact as yours: \"{}\"?", fact.content),
+    };
     match terminal::confirm(&question) {
         Some(true) => {}
         Some(false) => return Err(Failure::input("nothing confirmed", "you answered no")),

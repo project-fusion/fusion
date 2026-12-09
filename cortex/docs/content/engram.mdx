@@ -248,7 +248,8 @@ rules keep a less trusted source from moving it:
   current, and the new fact names the old one in `contests`.
 - **Forgetting a source recomputes the fact's trust** from the sources left.
   `set_trust` lowers an episode found to be compromised, and recomputes its
-  facts the same way.
+  facts the same way. A fact that falls below a fact it superseded gives it
+  back: the older fact is current again, and the newer one contests it.
 
 **Text a model writes takes the lowest trust its session had read.**
 `Trust::after` computes it from the nodes before the text in Trace: a session

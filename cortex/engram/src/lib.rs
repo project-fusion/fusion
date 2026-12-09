@@ -26,7 +26,9 @@
 //! - **A less trusted fact never supersedes a more trusted one.** Both stay
 //!   current, and the new one names the old in [`Fact::contests`].
 //! - **Forgetting a source recomputes the fact's trust** from the sources
-//!   left, so forgetting the one trusted file under a fact lowers it.
+//!   left, so forgetting the one trusted file under a fact lowers it. A fact
+//!   that falls below one it superseded gives it back: the older fact is
+//!   current again, and the newer one contests it.
 //!
 //! [`Memory`] is the reference, and [`store`] holds the same behavior behind a
 //! trait, in memory and in `SQLite`, held to one conformance suite.
@@ -548,6 +550,42 @@ impl Memory {
                     .filter_map(|id| trusts.get(id).copied()),
             ) {
                 fact.trust = trust;
+            }
+        }
+        self.unsupersede(facts);
+    }
+
+    /// Makes current again each fact that one of `facts` superseded and that
+    /// is now more trusted than it, and marks the newer fact as contesting
+    /// it, so a less trusted fact never stays the successor of a more trusted
+    /// one after a source is forgotten or distrusted. Only a current fact
+    /// gives back what it superseded, so a lineage never forks.
+    fn unsupersede(&mut self, facts: &HashSet<Id>) {
+        let heads: HashMap<Id, Trust> = self
+            .facts
+            .iter()
+            .filter(|fact| facts.contains(&fact.id) && fact.is_current())
+            .map(|fact| (fact.id, fact.trust))
+            .collect();
+        let mut contested: HashMap<Id, (Trust, Id)> = HashMap::new();
+        for older in &mut self.facts {
+            let Some(newer) = older.superseded_by else {
+                continue;
+            };
+            let Some(trust) = heads.get(&newer) else {
+                continue;
+            };
+            if older.trust > *trust {
+                older.superseded_by = None;
+                let best = contested.entry(newer).or_insert((older.trust, older.id));
+                if older.trust > best.0 {
+                    *best = (older.trust, older.id);
+                }
+            }
+        }
+        for fact in &mut self.facts {
+            if let Some((_, older)) = contested.get(&fact.id) {
+                fact.contests = Some(*older);
             }
         }
     }

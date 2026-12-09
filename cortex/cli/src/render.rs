@@ -8,8 +8,8 @@ use fusion_rules::style::Paint;
 use crate::{
     diff,
     memory::{
-        Answer, Asked, Consolidated, Distrusted, EpisodeView, FactView, Forgot, Ingested, Replayed,
-        Why,
+        Answer, Asked, Confirmed, Consolidated, Distrusted, EpisodeView, FactView, Forgot,
+        Ingested, Replayed, Why,
     },
     settings::{scope_text, Settings},
     source,
@@ -201,12 +201,21 @@ pub fn asked(report: &Asked, paint: Paint) -> String {
     out
 }
 
-pub fn confirmed(report: &FactView, paint: Paint) -> String {
+pub fn confirmed(report: &Confirmed, paint: Paint) -> String {
     let mut out = format!(
         "Confirmed as yours, so it is trusted as {}.\n\n",
-        report.trust
+        report.fact.trust
     );
-    fact(&mut out, 1, report, paint);
+    fact(&mut out, 1, &report.fact, paint);
+    if let Some(replaced) = &report.replaced {
+        let _ = write!(
+            out,
+            "\n{} {}\n  {}\n",
+            paint.bold("replaced"),
+            replaced.content,
+            paint.dim("It is kept for why. Forget the confirmation to make it current again.")
+        );
+    }
     out.trim_end().to_owned()
 }
 

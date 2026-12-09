@@ -143,6 +143,16 @@ Trace the answer: cortex why 01a17a1d-d44e-…
 of yours, trusted as `person`. The fact is placed from then on. Like
 `--trust`, it is refused where there is no terminal.
 
+When the fact contests a more trusted one, the prompt names that fact, and
+your yes replaces it:
+
+```text
+Confirm this fact as yours: "Production deploys happen every Friday evening."? It replaces "Production deploys happen on Tuesdays and Thursdays." [yes/no]
+```
+
+The replaced fact is kept for `why`. Forgetting your confirmation lowers the
+fact you confirmed again, and makes the replaced fact current again.
+
 Team and organization scopes hold untrusted facts from the first write,
 without `--quarantine`: in a shared scope, the reader did not choose the
 source. `"quarantine": true` in the config file holds them in every scope.

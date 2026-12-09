@@ -582,6 +582,60 @@ impl Postgres {
                     .map_err(storage_error)?;
             }
         }
+        for fact in facts {
+            self.unsupersede(&mut *connection, *fact).await?;
+        }
+        Ok(())
+    }
+
+    /// Makes current again each fact that the current fact `fact` superseded
+    /// and that is more trusted than it, and marks `fact` as contesting the
+    /// most trusted of them, as `Memory` does.
+    async fn unsupersede(&self, connection: &mut PgConnection, fact: uuid::Uuid) -> Result<()> {
+        let Some(row) = self
+            .database
+            .query("SELECT trust FROM facts WHERE id = $1 AND superseded_by IS NULL")
+            .bind(fact)
+            .fetch_optional(&mut *connection)
+            .await
+            .map_err(storage_error)?
+        else {
+            return Ok(());
+        };
+        let newer = trust(&row)?.unwrap_or_default();
+        let older = self
+            .database
+            .query("SELECT id, trust FROM facts WHERE superseded_by = $1 ORDER BY seq")
+            .bind(fact)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        let mut best: Option<(Trust, uuid::Uuid)> = None;
+        for row in older {
+            let held = trust(&row)?.unwrap_or_default();
+            if held <= newer {
+                continue;
+            }
+            let id: uuid::Uuid = row.try_get("id").map_err(storage_error)?;
+            self.database
+                .query("UPDATE facts SET superseded_by = NULL WHERE id = $1")
+                .bind(id)
+                .execute(&mut *connection)
+                .await
+                .map_err(storage_error)?;
+            if best.as_ref().is_none_or(|(trust, _)| held > *trust) {
+                best = Some((held, id));
+            }
+        }
+        if let Some((_, older)) = best {
+            self.database
+                .query("UPDATE facts SET contests = $1 WHERE id = $2")
+                .bind(older)
+                .bind(fact)
+                .execute(&mut *connection)
+                .await
+                .map_err(storage_error)?;
+        }
         Ok(())
     }
 
