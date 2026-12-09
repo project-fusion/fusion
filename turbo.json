@@ -803,15 +803,18 @@
     // script does not read them: `build-elements-css.mjs` says why, and the two
     // lists have to agree.
     "elements-css": {
+      // The pilot generates Flex, Grid and Text's sheets from their neutral
+      // sources, so the sheet waits for `helix system stylesheets` to write them.
+      "dependsOn": ["@fusion.dev/helix#styles"],
       "inputs": [
         "$TURBO_ROOT$/helix/styled/src/**/*.ts",
         "!$TURBO_ROOT$/helix/styled/src/**/*.css.ts",
         "!$TURBO_ROOT$/helix/styled/src/**/*.generated.ts",
         // Flex, Grid and Text's own stylesheets, which the sheet restates for
         // them before they upgrade (`MIRRORED` in the generator).
-        "$TURBO_ROOT$/helix/styled/src/flex/root/flex-root.css",
-        "$TURBO_ROOT$/helix/styled/src/grid/root/grid-root.css",
-        "$TURBO_ROOT$/helix/styled/src/text/root/text-root.css",
+        "$TURBO_ROOT$/helix/styled/src/flex/root/flex-root.generated.css",
+        "$TURBO_ROOT$/helix/styled/src/grid/root/grid-root.generated.css",
+        "$TURBO_ROOT$/helix/styled/src/text/root/text-root.generated.css",
         "$TURBO_ROOT$/fusion/scripts/build-elements-css.mjs"
       ],
       "outputs": ["$TURBO_ROOT$/helix/styles/src/elements.css"]
