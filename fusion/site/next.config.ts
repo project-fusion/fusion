@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next'
+import { SITE } from './utils/site/site'
 
 /**
  * No Lit SSR integration.
@@ -130,7 +131,7 @@ const config: NextConfig = {
   async redirects() {
     return [
       {
-        destination: 'https://fusion.dev/:path*',
+        destination: `${SITE}/:path*`,
         has: [{ type: 'host', value: 'www.fusion.dev' }],
         permanent: true,
         source: '/:path*',
