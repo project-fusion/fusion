@@ -51,6 +51,9 @@ pub struct Length {
     pub em: f64,
     pub px: f64,
     pub rem: f64,
+    /// Hundredths of the viewport's larger side, which only the surface the
+    /// value is drawn on can resolve.
+    pub vmax: f64,
 }
 
 /// A timing function.
@@ -65,13 +68,19 @@ pub enum Curve {
 pub enum Effect {
     /// A blur radius in points.
     Blur(f64),
+    Brightness(f64),
     Saturate(f64),
 }
 
-/// One shadow layer: its lengths in points, and its color.
+/// One shadow layer: whether it is inset, its lengths, and its color.
+///
+/// **A length holds no ems**, and a rem in it is 16 points, so a length is
+/// points and, for a spread that covers its surface, hundredths of the
+/// viewport's larger side.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Drop {
-    pub lengths: Vec<f64>,
+    pub inset: bool,
+    pub lengths: Vec<Length>,
     pub color: Option<Lab>,
 }
 
@@ -118,11 +127,7 @@ impl Evaluation<'_> {
             Expr::Filters(filters) => Value::Filters(self.filters(filters, &trail)?),
             Expr::Quantity(quantity) => match (self.quantity(quantity, &trail)?, kind) {
                 (Amount::Length(length), _) => Value::Length(length),
-                (Amount::Number(px), Kind::Length) => Value::Length(Length {
-                    em: 0.0,
-                    px,
-                    rem: 0.0,
-                }),
+                (Amount::Number(px), Kind::Length) => Value::Length(length(px, Unit::Px)),
                 (Amount::Number(number), _) => Value::Number(number),
             },
             Expr::Shadow(shadow) => Value::Shadow(self.shadow(shadow, &trail)?),
@@ -182,6 +187,13 @@ impl Evaluation<'_> {
                         }
                     },
                     Weight::Second(percent) => 1.0 - percent / 100.0,
+                    /* A percentage evaluates to its fraction. */
+                    Weight::By(by) => match self.quantity(by, trail)? {
+                        Amount::Number(share) => share.clamp(0.0, 1.0),
+                        Amount::Length(_) => {
+                            return Err(refused("a mix's share is a length"));
+                        }
+                    },
                 };
                 Ok(match mix.space {
                     Space::Oklab => paint::mix(&first, weight, &second),
@@ -337,6 +349,11 @@ impl Evaluation<'_> {
                 }
                 Ok(Amount::Number(match (name, read.as_slice()) {
                     (Func::Clamp, [low, value, high]) => value.min(*high).max(*low),
+                    (Func::Round | Func::RoundUp, [_, step]) if *step <= 0.0 => {
+                        return Err(refused("`round()` takes a step above zero"));
+                    }
+                    (Func::Round, [value, step]) => (value / step).round() * step,
+                    (Func::RoundUp, [value, step]) => (value / step).ceil() * step,
                     (Func::Min, [first, rest @ ..]) => {
                         rest.iter().fold(*first, |one, &other| one.min(other))
                     }
@@ -378,6 +395,7 @@ impl Evaluation<'_> {
             Quantity::Calc(math) | Quantity::Clamp(math) => self.math(math, None, trail),
             Quantity::Length(value, unit) => Ok(Amount::Length(length(*value, *unit))),
             Quantity::Number(value) => Ok(Amount::Number(*value)),
+            Quantity::Percent(value) => Ok(Amount::Number(value / 100.0)),
             Quantity::Max(values) => self.extreme(values, trail, f64::max),
             Quantity::Min(values) => self.extreme(values, trail, f64::min),
             Quantity::Round(value, step) => rounded(
@@ -415,7 +433,12 @@ impl Evaluation<'_> {
                 Amount::Number(number) => {
                     numbers = Some(numbers.map_or(number, |held| pick(held, number)));
                 }
-                Amount::Length(Length { em: 0.0, px, rem }) => {
+                Amount::Length(Length {
+                    em: 0.0,
+                    px,
+                    rem,
+                    vmax: 0.0,
+                }) => {
                     let value = px + rem * REM;
                     points = Some(points.map_or(value, |held| pick(held, value)));
                 }
@@ -440,9 +463,34 @@ impl Evaluation<'_> {
     /// size, and none in the token layer is written in rems.
     fn points(&self, quantity: &Quantity, trail: &[String]) -> Result<f64, Fault> {
         match self.quantity(quantity, trail)? {
-            Amount::Length(Length { em: 0.0, px, rem }) => Ok(px + rem * REM),
+            Amount::Length(Length {
+                em: 0.0,
+                px,
+                rem,
+                vmax: 0.0,
+            }) => Ok(px + rem * REM),
             Amount::Number(0.0) => Ok(0.0),
             _ => Err(refused("a shadow or a blur is a length in pixels")),
+        }
+    }
+
+    /// A shadow's length: points, a rem being 16 of them, and hundredths of
+    /// the viewport's larger side. A bare zero is one.
+    fn drawn(&self, quantity: &Quantity, trail: &[String]) -> Result<Length, Fault> {
+        match self.quantity(quantity, trail)? {
+            Amount::Length(Length {
+                em: 0.0,
+                px,
+                rem,
+                vmax,
+            }) => Ok(Length {
+                px: px + rem * REM,
+                rem: 0.0,
+                vmax,
+                em: 0.0,
+            }),
+            Amount::Number(0.0) => Ok(length(0.0, Unit::Px)),
+            _ => Err(refused("a shadow is a length in pixels")),
         }
     }
 
@@ -477,10 +525,11 @@ impl Evaluation<'_> {
                 .iter()
                 .map(|layer| {
                     Ok(Drop {
+                        inset: layer.inset,
                         lengths: layer
                             .lengths
                             .iter()
-                            .map(|one| self.points(one, trail))
+                            .map(|one| self.drawn(one, trail))
                             .collect::<Result<_, _>>()?,
                         color: match &layer.color {
                             Some(color) => Some(self.color(color, trail)?),
@@ -507,12 +556,17 @@ impl Evaluation<'_> {
                 .iter()
                 .map(|filter| match filter {
                     Filter::Blur(radius) => self.points(radius, trail).map(Effect::Blur),
+                    Filter::Brightness(amount) => match self.quantity(amount, trail)? {
+                        Amount::Number(number) => Ok(Effect::Brightness(number)),
+                        Amount::Length(_) => Err(refused("`brightness()` takes a number")),
+                    },
                     Filter::Saturate(amount) => match self.quantity(amount, trail)? {
                         Amount::Number(number) => Ok(Effect::Saturate(number)),
                         Amount::Length(_) => Err(refused("`saturate()` takes a number")),
                     },
                 })
                 .collect(),
+            Filters::None => Ok(Vec::new()),
             Filters::Var(var) => self.through(var, trail, &|one, trail| self.filters(one, trail)),
         }
     }
@@ -534,11 +588,16 @@ fn length(value: f64, unit: Unit) -> Length {
         em: 0.0,
         px: 0.0,
         rem: 0.0,
+        vmax: 0.0,
     };
     match unit {
         Unit::Em => Length { em: value, ..none },
         Unit::Px => Length { px: value, ..none },
         Unit::Rem => Length { rem: value, ..none },
+        Unit::Vmax => Length {
+            vmax: value,
+            ..none
+        },
     }
 }
 
@@ -549,7 +608,13 @@ fn length(value: f64, unit: Unit) -> Length {
 /// lands on a whole multiple at the default size and scales with the text from
 /// there.
 fn rounded(value: Amount, step: f64, way: fn(f64) -> f64) -> Result<Amount, Fault> {
-    let Amount::Length(Length { em: 0.0, px, rem }) = value else {
+    let Amount::Length(Length {
+        em: 0.0,
+        px,
+        rem,
+        vmax: 0.0,
+    }) = value
+    else {
         return Err(refused("`round()` takes a length with no ems in it"));
     };
     if step <= 0.0 {
@@ -583,11 +648,13 @@ fn combine(left: Amount, op: Op, right: Amount) -> Result<Amount, Fault> {
                 em: length.em / by,
                 px: length.px / by,
                 rem: length.rem / by,
+                vmax: length.vmax / by,
             },
             _ => Length {
                 em: length.em * by,
                 px: length.px * by,
                 rem: length.rem * by,
+                vmax: length.vmax * by,
             },
         })
     };
@@ -604,6 +671,7 @@ fn combine(left: Amount, op: Op, right: Amount) -> Result<Amount, Fault> {
                 em: one.em + sign * other.em,
                 px: one.px + sign * other.px,
                 rem: one.rem + sign * other.rem,
+                vmax: one.vmax + sign * other.vmax,
             })
         }
         (Amount::Length(length), Op::Multiply | Op::Divide, Amount::Number(by)) => {

@@ -81,6 +81,10 @@ fn color(value: &Color) -> String {
                     color(&mix.first),
                     format!("{} {}%", color(&mix.second), number_text(*percent)),
                 ),
+                Weight::By(by) => (
+                    format!("{} {}", color(&mix.first), quantity(by)),
+                    color(&mix.second),
+                ),
             };
             let space = match mix.space {
                 Space::Oklab => "oklab",
@@ -110,6 +114,7 @@ fn func(name: Func) -> &'static str {
         Func::Clamp => "clamp",
         Func::Max => "max",
         Func::Min => "min",
+        Func::Round | Func::RoundUp => "round",
     }
 }
 
@@ -167,6 +172,7 @@ fn unit(unit: Unit) -> &'static str {
         Unit::Em => "em",
         Unit::Px => "px",
         Unit::Rem => "rem",
+        Unit::Vmax => "vmax",
     }
 }
 
@@ -217,6 +223,7 @@ fn arithmetic(math: &Math) -> String {
                 operand(right, *op, true)
             )
         }
+        Math::Call(Func::RoundUp, parts) => format!("round(up, {})", list(parts, arithmetic, ", ")),
         Math::Call(name, parts) => format!("{}({})", func(*name), list(parts, arithmetic, ", ")),
         Math::Nested(inner) => format!("calc({})", arithmetic(inner)),
         Math::Component(name) => component(*name).to_owned(),
@@ -232,6 +239,7 @@ fn quantity(value: &Quantity) -> String {
         Quantity::Clamp(math) => arithmetic(math),
         Quantity::Length(number, length) => format!("{}{}", number_text(*number), unit(*length)),
         Quantity::Number(number) => number_text(*number),
+        Quantity::Percent(number) => format!("{}%", number_text(*number)),
         Quantity::Max(values) => format!("max({})", list(values, quantity, ", ")),
         Quantity::Min(values) => format!("min({})", list(values, quantity, ", ")),
         Quantity::Round(value, step) => {
@@ -286,7 +294,10 @@ fn shadow(value: &Shadow) -> String {
 }
 
 fn layer(value: &Layer) -> String {
-    let lengths = list(&value.lengths, quantity, " ");
+    let mut lengths = list(&value.lengths, quantity, " ");
+    if value.inset {
+        lengths = format!("inset {lengths}");
+    }
     match &value.color {
         Some(paint) => format!("{lengths} {}", color(paint)),
         None => lengths,
@@ -296,6 +307,7 @@ fn layer(value: &Layer) -> String {
 fn filters(value: &Filters) -> String {
     match value {
         Filters::List(items) => list(items, filter, " "),
+        Filters::None => "none".to_owned(),
         Filters::Var(reference) => var(reference, filters),
     }
 }
@@ -303,6 +315,7 @@ fn filters(value: &Filters) -> String {
 fn filter(value: &Filter) -> String {
     match value {
         Filter::Blur(radius) => format!("blur({})", quantity(radius)),
+        Filter::Brightness(amount) => format!("brightness({})", quantity(amount)),
         Filter::Saturate(amount) => format!("saturate({})", quantity(amount)),
     }
 }

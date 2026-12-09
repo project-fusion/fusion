@@ -19,18 +19,13 @@
  * written so the generated stylesheet reads the way a hand-written one would.
  * An object per token would put a `description` key beside prose that is often
  * about the six tokens after it rather than about one.
- *
- * **Each value is written with the builders in `builders.ts`**, such as
- * `times(rem(2.5), density)`, so a misspelled builder or a wrong unit is a type
- * error here. `helix system` reads the calls as syntax into typed expressions,
- * which is what the native modules and the Design Tokens Format Module file
- * are written from.
  */
 
 import {
   type Amount,
   alpha,
   blur,
+  brightness,
   type Category,
   type Color,
   chroma,
@@ -43,6 +38,7 @@ import {
   type Filters,
   filters,
   hue,
+  inset,
   type Length,
   lightDark,
   lightness,
@@ -54,6 +50,8 @@ import {
   ms,
   none,
   oklch,
+  type Percentage,
+  percent,
   plus,
   primitive,
   px,
@@ -70,6 +68,7 @@ import {
   type Time,
   times,
   transparent,
+  vmax,
 } from './builders.js'
 
 /** What a token of each category may hold. */
@@ -103,9 +102,10 @@ interface Slots {
    */
   leading: Amount | Length
   /**
-   * A translucent material: a color, a filter, a blur radius, or an opacity.
+   * A translucent material: a color, a filter, a blur radius, an opacity, a
+   * share, or a highlight drawn inside it.
    */
-  material: Amount | Color | Filters | Length
+  material: Amount | Color | Filters | Length | Percentage | Shadow
   /**
    * How far a thing fades, from 0 to 1.
    */
@@ -212,7 +212,7 @@ export const TOKENS: Token[] = [
   [
     'color-surface-raised',
     lightDark(primitive('neutral-100'), primitive('neutral-800')),
-    'A panel raised inside a surface, such as a card inside a card. Its fill is one step down the ramp.',
+    'A panel raised inside a surface, such as the header of a code block. Its fill is a step from the surface, darker in light and lighter in dark.',
   ],
   /* **The raised rung in dark, #181818**, so a menu, a popover, a dialog and a
      command palette are as dark as a raised panel and set apart by their edge
@@ -300,6 +300,33 @@ export const TOKENS: Token[] = [
      over every surface, as `HOVER` in `helix/theme/rust/model.rs`, so a change
      to either strength here is a change there as well. */
   ['color-hover', lightDark(alpha(ref('color-foreground'), 8), alpha(ref('color-foreground'), 12))],
+  /* **The quieter wash a link or a tab takes under the pointer**: Navigation,
+     Tabs, Toggle Group and Outline, decided at 5% in both modes on November 17,
+     2026. A row is something chosen from a list and takes `color-hover`; a link
+     in a bar stays quieter than the item it would select. Written inline in
+     each family before December 8, 2026, so a theme could not reach it. */
+  [
+    'color-hover-subtle',
+    alpha(ref('color-foreground'), 5),
+    'The quieter wash a link, a tab, or a toggle takes under the pointer.',
+  ],
+  /* **Three washes of the ink, by how much of it**, for a fill or a line that
+     lays the foreground over whatever is behind it at 5, 8 or 10 percent.
+     Named on December 9, 2026 by the owner: these three amounts were written
+     out nineteen times across eleven families, so a theme could not move
+     them and a reviewer could not tell a chosen 8% from a slip. A wash with
+     a role of its own takes that role's token: hover, selected, press, well. */
+  [
+    'color-wash-sm',
+    alpha(ref('color-foreground'), 5),
+    'The ink at 5% over whatever is behind it, for the faintest fill or line.',
+  ],
+  ['color-wash-md', alpha(ref('color-foreground'), 8), 'The ink at 8% over whatever is behind it.'],
+  [
+    'color-wash-lg',
+    alpha(ref('color-foreground'), 10),
+    'The ink at 10% over whatever is behind it, for the strongest of the three.',
+  ],
   /* The bubble of your own message: a brand's wash, or at no brand twice the
      other speaker's. The other bubble is 8% of the foreground, and the ink at
      14% came out a gray beside it, so only the side a turn kept to said who
@@ -320,6 +347,21 @@ export const TOKENS: Token[] = [
     'color-press',
     lightDark(alpha(ref('color-foreground'), 16), alpha(ref('color-foreground'), 19)),
     'A wash under a control being pressed, a step past the hover wash.',
+  ],
+  /* **Content that changed without the reader**, such as a cell live data
+     updated or a line an agent wrote, lit for a moment and faded. Not the
+     hover or the press, which answer the reader's own pointer: a wash of ink
+     at a strength that reads is the hover or a selected row, so a changed row
+     looked chosen. The info color, the one tone that says "news" and keeps its
+     hue in every theme, at 14% in light and 22% in dark: rgb(219 233 241) on
+     white and rgb(10 36 55) on black, one quiet step in both modes. Core's
+     `flashChange`, Data Table's `flash-changes` and Code Editor's
+     `flash-changes` all draw it, so a theme sets every live-update highlight
+     in one place. */
+  [
+    'color-changed',
+    lightDark(alpha(ref('color-info'), 14), alpha(ref('color-info'), 22)),
+    'A wash that marks content that just changed without the reader, such as a live update, lit for a moment and faded.',
   ],
   /* A chosen thing that stays chosen and is not a fill of its own: a range of
      days, a pressed toggle in a find bar. 16% in dark, so it stays a step past
@@ -416,9 +458,12 @@ export const TOKENS: Token[] = [
      and the one thing this cannot do: it lands on `surface-sunken` in light,
      where the line reads 1.094:1, and on `surface-raised` in dark.
 
-     Dark mixes up from 800 toward 700, and the percentage is solved rather than
-     chosen: 30 percent lands on `surface-raised`, its own worst ground, at
-     1.103:1, against 1.130 at 40 and 1.077 at 25.
+     Dark mixes up from 800 toward 700. It was 30 percent, #272727, solved to sit
+     just above `surface-raised` at 1.103:1, and it measured 1.30:1 on the black
+     page: two reviews scoring against Linear, Stripe, Vercel and Supabase found
+     dark screens with no visible edges (December 9, 2026). 90 percent is #333,
+     the line those products draw on black: 1.64:1 on the page, 1.53 on
+     `surface`, 1.29 on `surface-raised`.
 
      **Mixing down from 800 toward 900 is what this replaced**, and it stopped
      working when the dark ladder came down: that put the line between `surface`
@@ -433,7 +478,7 @@ export const TOKENS: Token[] = [
     'color-border',
     lightDark(
       mix(primitive('neutral-300'), 60, primitive('neutral-200')),
-      mix(primitive('neutral-700'), 30, primitive('neutral-800')),
+      mix(primitive('neutral-700'), 90, primitive('neutral-800')),
     ),
   ],
   /* **The edge of a surface over the page.** In light it is the line above. In
@@ -446,8 +491,8 @@ export const TOKENS: Token[] = [
   ['color-border-floating', lightDark(ref('color-border'), alpha(primitive('neutral-0'), 10))],
   /* **The edge of a read-only mark that carries a value**: a read-only
      Checkbox's box, a Radio's circle, a Switch's track, a Slider's thumb, and a
-     Rating's empty stars. A wash of the foreground, 3.1 to 3.4:1 on every
-     ground, where the field edge elsewhere stays at 1.23, by the owner's
+     Rating's empty stars. A wash of the foreground, 3.0 to 3.4:1 on every
+     ground it sits on, nested rungs included (3.02 on #353535 in dark), where the field edge elsewhere stays at 1.23, by the owner's
      decision of November 4, 2026. Checkbox, Radio, Slider, and Switch each
      wrote the same two strengths for themselves. */
   [
@@ -1393,6 +1438,13 @@ export const TOKENS: Token[] = [
      the dark thumb is `neutral-500`: 5.32 on the page, 4.21 on an elevated card,
      and 3.15 on that panel's own.
 
+     **A step off `neutral-500` in each mode, for the rungs nested two deep.**
+     A filled card inside a sunken region in light (#dfdfdf) measured 2.96, and
+     an elevated card inside an elevated one in dark (#3b3b3b) 2.84, in round
+     19. Two hundredths darker in light and three lighter in dark, the least
+     that holds 3:1 with room: at least 3.22 and 3.20 on every rung, 4.29 and
+     6.00 on the page, and still 1.66 and 1.74:1 from the hover thumb.
+
      The hover step is the thumb while the pointer is over its scroller, the
      muted foreground at 6.01 and 8.13 on the page. It was the subtle
      foreground, which the ramp has since moved to the resting thumb's own gray,
@@ -1401,7 +1453,10 @@ export const TOKENS: Token[] = [
      hook first, so one scroller can differ without moving these. */
   [
     'scrollbar-thumb-color',
-    primitive('neutral-500'),
+    lightDark(
+      relative(primitive('neutral-500'), minus(lightness, 0.02), chroma, hue),
+      relative(primitive('neutral-500'), plus(lightness, 0.03), chroma, hue),
+    ),
     'The thumb of a scrollbar Helix colors, at rest.',
   ],
   [
@@ -1584,10 +1639,20 @@ export const TOKENS: Token[] = [
      it. */
   /* The material half of the same policy: how much a surface above content
      admits what is behind it. */
+  /* **Glass moves the brightness of what it shows, up in light and down in
+     dark**, as Apple's regular variant adjusts luminosity, by
+     `--_helix-material-luminosity`, which `_modes.css` sets with the mode since
+     a filter takes no `light-dark()`. A little saturation, 1.25: at 1.8 a busy
+     ground came through as pastel blotches in the December 6, 2026 study. The
+     blur stays the theme's, so text keeps the coverage it had. */
   [
     'material-backdrop',
-    filters(blur(ref('material-blur-md')), saturate(1.5)),
-    'The blur and saturation behind a translucent surface.',
+    filters(
+      blur(ref('material-blur-md')),
+      saturate(1.25),
+      brightness(primitive('material-luminosity')),
+    ),
+    'The blur, saturation and brightness behind a glass surface.',
   ],
   /* *The scalar the policy moves, where the others are values it sets.** A
      line chart's area wash, a bar chart's faded group and a header's backdrop
@@ -1608,7 +1673,10 @@ export const TOKENS: Token[] = [
   ],
   /* **What `glass` and `frosted` cover, as a scalar, for a family that fades a
      mark.** A chart's glass group was drawn at 0.62 and every glass surface at
-     0.72, so glass meant two coverages. A chart reads these to draw the one. */
+     0.72, so glass meant two coverages. A chart reads these to draw the one.
+     Frosted came down from 0.88 to 0.8 on December 7, 2026, with the frosted
+     surface, so it reads as frosted over a busy ground and a chart still
+     means what a card means. */
   [
     'material-glass-opacity',
     times(0.72, ref('material-opacity')),
@@ -1616,8 +1684,38 @@ export const TOKENS: Token[] = [
   ],
   [
     'material-frosted-opacity',
-    times(0.88, ref('material-opacity')),
+    times(0.8, ref('material-opacity')),
     'How much of a mark a frosted material covers.',
+  ],
+  /* **`clear`, for controls over a photo or a video**, Apple's clear variant:
+     the most see-through ground, a dark dim under a light blur, with light
+     ink. CSS cannot tell how bright the media under it is, so the dim is one
+     figure, chosen to keep a white icon at 3:1, the floor for a control, over
+     a white picture. Measured in Chrome on December 7, 2026, over white: 35%,
+     Apple's figure, 2.32:1; 42%, the figure first decided, 2.85; 44%, 3.03;
+     45%, 3.15, which holds the floor with a margin. A page whose media is
+     known to be dark can lower it, as far as Apple's 35%. A surface that
+     holds text takes `glass`, since no dim this light keeps text at 4.5:1
+     over a bright picture. */
+  [
+    'material-clear-dim',
+    percent(45),
+    'How much a clear surface dims what is behind it. Lower it only for media known to be dark, and no lower than 35%.',
+  ],
+  [
+    'material-clear',
+    alpha(primitive('neutral-950'), ref('material-clear-dim')),
+    'The ground of a clear surface: a dark dim, for controls over a photo or a video.',
+  ],
+  [
+    'material-clear-backdrop',
+    filters(blur(divide(ref('material-blur-sm'), 2)), saturate(1.2)),
+    'The light blur behind a clear surface.',
+  ],
+  [
+    'material-clear-opacity',
+    times(0.5, ref('material-opacity')),
+    'How much of a mark a clear material covers.',
   ],
   /* How far a control that does not take a press fades. Every family keeps its own
      hook and reads this behind it. */
@@ -1662,7 +1760,7 @@ export const TOKENS: Token[] = [
   ],
   [
     'material-translucent-strong',
-    alpha(lightDark(primitive('neutral-0'), primitive('neutral-900')), 88, ref('material-opacity')),
+    alpha(lightDark(primitive('neutral-0'), primitive('neutral-900')), 80, ref('material-opacity')),
 
     'The stronger translucent background, for a surface that shows less of what is behind it.',
   ],
@@ -1682,6 +1780,108 @@ export const TOKENS: Token[] = [
     lightDark(alpha(primitive('neutral-950'), 14), alpha(primitive('neutral-0'), 12)),
 
     'The border a translucent surface needs to keep a visible edge.',
+  ],
+  /* **The light along a glass edge**: a lit top edge and a light rim, drawn
+     as inset shadows. Off by default, the owner's call on December 7, 2026:
+     glass reads by its blur, its brightness, its edge and its lift. A theme
+     that wants the lit edge sets this, and Icon Button and Stage Panel draw
+     it on glass and clear. */
+  [
+    'material-highlight',
+    inset(shadow([0, 0, 0, 0], transparent)),
+    'The light along the edge of a glass or clear surface. None by default; a theme sets it for a lit edge.',
+  ],
+  /* **The rim of a glass panel, where the canvas shows clearer and brighter
+     than under its ground**: a ring with a backdrop filter of its own, which
+     Stage Panel draws under its ground at the cost of one more filter pass.
+     Off by default with the lit edge. A theme turns it on by setting all
+     three, for instance `blur(2px) saturate(1.25) brightness(1.06)`, a light
+     wash, and `var(--helix-space-sm)`. */
+  [
+    'material-rim',
+    none,
+    'The backdrop filter of the rim of a glass panel, where its ground fades out. None by default.',
+  ],
+  ['material-rim-color', transparent, 'The wash over the rim of a glass panel.'],
+  [
+    'material-rim-width',
+    px(0),
+    'How far in from the edge of a glass panel its ground fades in over its rim. 0 by default.',
+  ],
+  /* **How far a glass control swells under a press.** The reference grows a
+     control by about 12 pixels; a scale is the CSS for that, and a 32 pixel
+     button at 1.06 grows by 2. 1 where motion is reduced. */
+  [
+    'material-press-scale',
+    1.06,
+    'How far a glass control grows while it is pressed. 1 is no change.',
+  ],
+  /* **A pressed glass control brightens**: a wash of white over its ground,
+     drawn as an inset shadow wide enough to fill it, under its icon. Light
+     where a touch lands on glass, with no lit edge to carry it. */
+  [
+    'material-press-highlight',
+    inset(
+      shadow(
+        [0, 0, 0, vmax(100)],
+        lightDark(alpha(primitive('neutral-0'), 40), alpha(primitive('neutral-0'), 10)),
+      ),
+    ),
+    'The wash that brightens a glass control while it is pressed.',
+  ],
+  /* **The press of a control that sits on glass or clear without carrying
+     it**, such as a Button on a glass Card or an Icon Button in a Stage Panel
+     toolbar. Such a control pressed with its own ink wash and darkened, light
+     224 to 188, while the panel under it brightens under a press: two
+     materials in one gesture, in round 19. The owner decided on December 9,
+     2026 that it takes the glass press. These are no press of their own by
+     default; a glass or clear surface sets them to the glass press for what
+     it holds, and an opaque or frosted surface sets them back, in `_modes.css`. */
+  [
+    'material-inner-press-ink',
+    percent(100),
+    'How much of its own press wash a control keeps: all of it, and none on glass or clear.',
+  ],
+  [
+    'material-inner-press-wash',
+    inset(shadow([0, 0, 0, 0], transparent)),
+    'The wash a control on glass or clear brightens by while it is pressed. None elsewhere.',
+  ],
+  [
+    'material-inner-press-scale',
+    1,
+    'How far a control on glass or clear grows while it is pressed. 1 elsewhere.',
+  ],
+  /* **A thumb that travels, as glass.** Toggle Group's selection is a marker
+     that slides to the item chosen, and Toggle Group has no material of its
+     own: so these say nothing at the root, and the glass and clear surfaces
+     in `_modes.css` turn them on for what they hold. There the marker lets
+     28% of the track through, filtered as a lens, takes the lit edge, and
+     while it travels swells with the pressed edge. Frosted turns them off. */
+  [
+    'material-thumb-through',
+    percent(0),
+    'How much of the track a sliding selection marker lets through: 28% on a glass or clear surface, 0% elsewhere.',
+  ],
+  [
+    'material-thumb-backdrop',
+    none,
+    'The backdrop filter of a sliding selection marker, on a glass or clear surface.',
+  ],
+  [
+    'material-thumb-highlight',
+    inset(shadow([0, 0, 0, 0], transparent)),
+    'The light along the edge of a sliding selection marker, on a glass or clear surface.',
+  ],
+  [
+    'material-thumb-press-highlight',
+    inset(shadow([0, 0, 0, 0], transparent)),
+    'The brighter light along the edge of a sliding selection marker while it travels, on a glass or clear surface.',
+  ],
+  [
+    'material-thumb-scale',
+    1,
+    'How far a sliding selection marker grows while it travels, on a glass or clear surface. 1 is no change.',
   ],
   /* ======================================================== motion ====== */
   ['duration-instant', ms(0)],
@@ -1734,7 +1934,12 @@ export const TOKENS: Token[] = [
      physical. */
   ['easing-standard', primitive('curve-standard')],
   ['easing-emphasized', primitive('curve-emphasized')],
-  ['easing-decelerate', cubicBezier(0, 0, 0, 1)],
+  /* **`decelerate` leaves along a steep tangent, not a vertical one**: at
+     (0, 0, 0, 1) a Dialog, a Drawer or a Toast covered 41% of its travel in the
+     first frame of 200ms and read as a snap, then crept (round 18). At (0, 0,
+     0.2, 1) it covers about 25% there and still starts at full speed, which is
+     what `feedback` borrows it for. */
+  ['easing-decelerate', cubicBezier(0, 0, 0.2, 1)],
   ['easing-accelerate', cubicBezier(0.3, 0, 1, 1)],
   /* **A change that answers a hand starts at full speed.** `standard` and
      `emphasized` both leave at rest, which is right for a panel and wrong

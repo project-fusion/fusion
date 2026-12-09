@@ -67,8 +67,9 @@ pub struct Registry {
 
 /// What each category's tokens are read as, in the order tried, and the kind
 /// they must come out as where the category decides it. `leading` holds
-/// multiples and one length, and `material` a color, a filter, lengths, and an
-/// opacity, so for those two the value decides.
+/// multiples and one length, and `material` colors, filters, lengths, numbers,
+/// percentages, and the highlights drawn inside a surface, so for those two the
+/// value decides.
 fn category(name: &str) -> Option<(&'static [Shape], Option<Kind>)> {
     let prefix = name.split('-').next().unwrap_or_default();
     Some(match prefix {
@@ -81,7 +82,10 @@ fn category(name: &str) -> Option<(&'static [Shape], Option<Kind>)> {
         "font" => (&[Shape::Families], Some(Kind::Family)),
         "layer" | "opacity" | "weight" => (&[Shape::Quantity], Some(Kind::Number)),
         "leading" => (&[Shape::Quantity], None),
-        "material" => (&[Shape::Color, Shape::Filters, Shape::Quantity], None),
+        "material" => (
+            &[Shape::Color, Shape::Filters, Shape::Quantity, Shape::Shadow],
+            None,
+        ),
         "shadow" => (&[Shape::Shadow], Some(Kind::Shadow)),
         _ => return None,
     })
@@ -249,7 +253,7 @@ impl Registry {
         match quantity {
             Quantity::Calc(math) | Quantity::Clamp(math) => self.arithmetic(math, trail),
             Quantity::Length(..) => Ok(Kind::Length),
-            Quantity::Number(_) => Ok(Kind::Number),
+            Quantity::Number(_) | Quantity::Percent(_) => Ok(Kind::Number),
             Quantity::Round(value, _) | Quantity::RoundUp(value, _) => self.dimension(value, trail),
             Quantity::Max(values) | Quantity::Min(values) => match values.first() {
                 Some(first) => self.dimension(first, trail),

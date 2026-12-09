@@ -93,6 +93,9 @@ pub enum Weight {
     Scaled(f64, Box<Quantity>),
     /// The second color's percentage, from 0 to 100.
     Second(f64),
+    /// The first color's percentage as a reference to one, such as
+    /// `var(--helix-material-clear-dim)`, which a preference can move.
+    By(Box<Quantity>),
 }
 
 /// `color(from <origin> xyz-d65 <x> <y> <z>)`, or `srgb <r> <g> <b>`,
@@ -123,6 +126,10 @@ pub enum Func {
     Max,
     /// `min(...)`.
     Min,
+    /// `round(<value>, <step>)`, to the nearest multiple of the step.
+    Round,
+    /// `round(up, <value>, <step>)`, to the multiple at or above.
+    RoundUp,
 }
 
 /// `oklch(<l> <c> <h>)`, or `oklch(from <origin> <l> <c> <h>)`.
@@ -177,6 +184,9 @@ pub enum Quantity {
     Clamp(Math),
     Length(f64, Unit),
     Number(f64),
+    /// A percentage, as written: `45` for `45%`. It is a share, such as a
+    /// mix's weight, and evaluates to its fraction.
+    Percent(f64),
     /// The largest of two or more quantities, `max(...)`.
     Max(Vec<Quantity>),
     /// The smallest of two or more quantities, `min(...)`.
@@ -197,6 +207,9 @@ pub enum Unit {
     Px,
     /// The root font size, 16 pixels.
     Rem,
+    /// The larger side of the viewport, in hundredths: a spread that covers
+    /// whatever the shadow is drawn on.
+    Vmax,
 }
 
 /// The arithmetic inside `calc()`.
@@ -279,6 +292,8 @@ pub enum Shadow {
 /// One shadow: its offsets, blur and spread, then its color.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layer {
+    /// Whether it is drawn inside the box, `inset`.
+    pub inset: bool,
     /// Two to four lengths.
     pub lengths: Vec<Quantity>,
     pub color: Option<Color>,
@@ -288,6 +303,8 @@ pub struct Layer {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Filters {
     List(Vec<Filter>),
+    /// No filter at all, `none`.
+    None,
     Var(Var<Filters>),
 }
 
@@ -295,6 +312,7 @@ pub enum Filters {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Filter {
     Blur(Quantity),
+    Brightness(Quantity),
     Saturate(Quantity),
 }
 

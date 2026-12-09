@@ -298,6 +298,28 @@ impl Reader<'_> {
             Node::Function(name, arguments) if name == "calc" => self
                 .calc(arguments, components)
                 .map(|inner| Math::Nested(Box::new(inner))),
+            /* `round(up, <value>, <step>)` or `round(<value>, <step>)`, as a
+            step the arithmetic takes, such as 0 or 1 from a lightness. */
+            Node::Function(name, arguments) if name == "round" => {
+                let parts = commas(arguments);
+                let (func, parts) = match parts.as_slice() {
+                    [up, rest @ ..] if words(up) == [Node::Ident("up".into())] => {
+                        (Func::RoundUp, rest)
+                    }
+                    all => (Func::Round, all),
+                };
+                if parts.len() != 2 {
+                    return Err(format!(
+                        "`{}` does not hold a value and a step",
+                        syntax::source(from_ref(node))
+                    ));
+                }
+                let parts = parts
+                    .iter()
+                    .map(|one| self.calc(one, components))
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(Math::Call(func, parts))
+            }
             Node::Function(name, arguments)
                 if name == "clamp" || name == "min" || name == "max" =>
             {
