@@ -285,6 +285,21 @@ export class HelixHeadlessStage extends HelixElement {
     super.updated(changed)
     if (changed.has('sheeted')) {
       this.observe()
+      /* **And again once the sheet has drawn its panel.** The Drawer renders
+         its shadow root in an update of its own, after this one, so the panel
+         was not there to watch: a sheet dragged open and let go covered 512
+         pixels of a 390 by 800 stage, and the canvas still kept clear of the
+         174 it covers at rest, because nothing watched the snap. */
+      const sheet = this.partNamed('sheet') as
+        | (HTMLElement & { updateComplete?: Promise<unknown> })
+        | null
+      if (this.sheeted && sheet?.updateComplete) {
+        void sheet.updateComplete.then(() => {
+          if (this.isConnected && this.sheeted) {
+            this.observe()
+          }
+        })
+      }
     }
   }
 
