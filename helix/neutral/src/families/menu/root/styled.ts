@@ -1,3 +1,5 @@
+import floatingEntrance from '../../../fragments/floating-entrance.js'
+import floatingPanel from '../../../fragments/floating-panel.js'
 import { oneOf } from '../../../render.js'
 import {
   difference,
@@ -9,6 +11,7 @@ import {
   native,
   product,
   safeArea,
+  scheme,
   sum,
   token,
   web,
@@ -56,6 +59,10 @@ export default styles(
       shadow: null,
     },
     own: {
+      floatingBorderColor: null,
+      floatingBorderWidth: null,
+      floatingLine: null,
+      floatingShadow: null,
       menuBleed: null,
       menuFrom: null,
       menuItemGlide: null,
@@ -68,11 +75,12 @@ export default styles(
     props: { bleed: oneOf(['none']), material: oneOf(['frosted', 'glass']) },
     stylesheet: 'menu/root/menu-root.generated.css',
   },
-  ({ hook, on, own, rule, variants }) => {
+  ({ hook, include, on, own, rule, variants }) => {
     const fast = token('duration-fast')
     const ring = [token('size-focus-ring'), 'solid', token('color-focus-ring')] as const
     const column = sum(token('size-icon'), token('space-xs'))
     /* Two fifths of the control, even: 12, 16 and 20, List's and Option's step. */
+    const fill = hook.backgroundColor(token('color-surface-overlay'))
     const glyph = fn('round', product(token('size-control'), 0.4), '2px')
     const hover = token('color-hover')
     return [
@@ -90,20 +98,23 @@ export default styles(
       ]),
       /* The trigger's box on a phone, as wide as the trigger, which the panel is placed against. */
       on('trigger', [rule({ platform: 'native' }, { inlineSize: 'fit-content' })]),
+      /* The floating panel and its entrance, handed Menu's hooks. */
+      include(floatingPanel),
+      include(floatingEntrance),
       on('surface', [
         rule({
-          /* The fill, also for the web sheet's grip. */
-          '--_floating-background-color': web(hook.backgroundColor(token('color-surface-overlay'))),
-          backgroundColor: hook.backgroundColor(token('color-surface-overlay')),
-          border: [
-            hook.borderWidth(token('border-floating')),
-            'solid',
-            hook.borderColor(token('color-border-floating')),
-          ],
-          borderRadius: token('radii-sm'),
-          boxShadow: hook.shadow(token('shadow-floating')),
-          inset: web('auto'),
-          margin: token('space-none'),
+          own: {
+            floatingBorderColor: hook.borderColor(token('color-border-floating')),
+            floatingBorderWidth: hook.borderWidth(token('border-floating')),
+            floatingShadow: hook.shadow(token('shadow-floating')),
+          },
+          /* The fill, also for the web sheet's grip, and the line inside mixed over it. */
+          '--_floating-background-color': web(fill),
+          '--helix-color-border': scheme(
+            own.floatingLine,
+            mix(token('color-foreground'), 12, fill),
+          ),
+          backgroundColor: fill,
         }),
         /* A phone's sheet is square where it meets the bottom edge. */
         rule(
@@ -114,50 +125,39 @@ export default styles(
           },
         ),
       ]),
-      /* Closed, by the server's `hidden` and by the popover's own closed state. */
-      on('surface', [rule({ part: { hidden: true }, platform: 'web' }, { display: 'none' })]),
-      /* Written out: the vocabulary names no `:popover-open`. */
-      on({ part: 'surface', selector: '[part="surface"]:not(:popover-open)' }, [
-        rule({ platform: 'web' }, { display: 'none' }),
-      ]),
-      /* It travels a little out of the edge it opened against, once placed. */
+      /* A phone's panel travels a little out of the edge it opened against,
+         once placed; the web's is the entrance fragment's. */
       on('surface', [
-        rule({
-          own: { menuTravel: product(token('space-2xs'), '-1'), menuFrom: 0.96 },
-          opacity: 0,
-          scale: own.menuFrom,
-          transform: fn('translateY', own.menuTravel),
-          transition: list(
-            ['opacity', fast, token('easing-standard')],
-            ['scale', fast, token('easing-emphasized')],
-            ['transform', fast, token('easing-emphasized')],
-            ['display', fast, 'allow-discrete'],
-            ['overlay', fast, 'allow-discrete'],
+        native([
+          rule({
+            own: { menuTravel: product(token('space-2xs'), '-1'), menuFrom: 0.96 },
+            opacity: 0,
+            scale: own.menuFrom,
+            transform: fn('translateY', own.menuTravel),
+            transition: list(
+              ['opacity', fast, token('easing-standard')],
+              ['scale', fast, token('easing-emphasized')],
+              ['transform', fast, token('easing-emphasized')],
+              ['display', fast, 'allow-discrete'],
+              ['overlay', fast, 'allow-discrete'],
+            ),
+          }),
+          rule(
+            { placedTop: true },
+            {
+              own: { menuTravel: token('space-2xs') },
+              transformOrigin: [measured('floating-arrow-x', '50%'), '100%'],
+            },
           ),
-        }),
-        rule(
-          { placedTop: true },
-          {
-            own: { menuTravel: token('space-2xs') },
-            transformOrigin: [measured('floating-arrow-x', '50%'), '100%'],
-          },
-        ),
-        rule({ placedBottom: true }, { transformOrigin: [measured('floating-arrow-x', '50%'), 0] }),
-        /* A phone's sheet rises from under the edge. */
-        rule({ platform: 'native', sheet: true }, { own: { menuFrom: 1, menuTravel: '100%' } }),
-        rule({ part: { 'data-placed': true } }, { opacity: 1, scale: 1, transform: 'none' }),
-        rule(
-          { reducedMotion: true },
-          {
-            scale: 1,
-            transform: 'none',
-            transition: 'none',
-          },
-        ),
-        rule(
-          { platform: 'web', supports: 'not (overlay: auto)' },
-          { transitionBehavior: 'normal' },
-        ),
+          rule(
+            { placedBottom: true },
+            { transformOrigin: [measured('floating-arrow-x', '50%'), 0] },
+          ),
+          /* A phone's sheet rises from under the edge. */
+          rule({ sheet: true }, { own: { menuFrom: 1, menuTravel: '100%' } }),
+          rule({ part: { 'data-placed': true } }, { opacity: 1, scale: 1, transform: 'none' }),
+          rule({ reducedMotion: true }, { scale: 1, transform: 'none', transition: 'none' }),
+        ]),
       ]),
       on('surface', [
         rule({
