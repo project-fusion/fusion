@@ -214,6 +214,23 @@ describe('a loading table that keeps room for its rows', () => {
     remove()
   })
 
+  test('draws the rows it keeps room for, a cell under each column', async () => {
+    const { element, remove } = await mount(
+      `<helix-headless-data-table label="Invoices" loading page-size="3">
+        <helix-headless-table-column field="name">Name</helix-headless-table-column>
+        <helix-headless-table-column field="amount">Amount</helix-headless-table-column>
+      </helix-headless-data-table>`,
+      [],
+    )
+    await settled(element)
+    const rows = element.shadowRoot?.querySelectorAll('[part="skeleton-row"]') ?? []
+    expect(rows.length).toBe(3)
+    expect(rows[0]?.querySelectorAll('[part="skeleton-cell"]').length).toBe(2)
+    expect(rows[0]?.getAttribute('aria-hidden')).toBe('true')
+    expect(part(element, 'loading')).toBeNull()
+    remove()
+  })
+
   test('keeps no room for a table that is not paginated and asks for none', async () => {
     const { element, remove } = await mount(
       `<helix-headless-data-table label="Invoices" loading>

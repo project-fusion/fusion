@@ -240,6 +240,56 @@ slot[name="error"]::slotted(*) {
   );
 }
 
+/* **A loading table with no rows draws the rows it keeps room for**, a cell
+   under each column at the row pitch and the column widths the rows will take,
+   with a rule under each as a row has, so nothing changes shape when they
+   arrive. A bar in each cell, a step of the ink, at three lengths so the column
+   does not read as one block. They pulse slowly, and hold still for a reader who
+   asked for less motion (round 22). */
+[part="skeleton-row"] {
+  display: contents;
+}
+
+[part="skeleton-cell"] {
+  align-items: center;
+  border-block-end: var(--helix-border-thin) solid
+    var(--table-rule-color, var(--helix-color-border));
+  box-sizing: border-box;
+  display: flex;
+  min-block-size: var(--table-cell-min-block-size, var(--helix-size-control));
+  padding-inline: var(--helix-space-none) var(--helix-space-md);
+}
+
+[part="skeleton-cell"]::before {
+  animation: table-skeleton-pulse calc(var(--helix-duration-slow) * 4) var(--helix-easing-cycle)
+    infinite;
+  background-color: var(--helix-color-wash-md);
+  block-size: 0.75em;
+  border-radius: var(--helix-radii-sm);
+  content: "";
+  inline-size: 64%;
+}
+
+[part="skeleton-cell"]:nth-child(3n + 2)::before {
+  inline-size: 44%;
+}
+
+[part="skeleton-cell"]:nth-child(3n)::before {
+  inline-size: 80%;
+}
+
+@keyframes table-skeleton-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [part="skeleton-cell"]::before {
+    animation: none;
+  }
+}
+
 /* **The error line wraps inside the columns it spans.** Spanning every column,
    its words on one line set the columns' widths: at 280 a 58 character message
    and a button to try again widened the tracks to 500, and the host scrolled

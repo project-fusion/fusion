@@ -44,6 +44,10 @@
 [part="panel"]::backdrop {
   background-color: var(--drawer-scrim, var(--_drawer-scrim));
   opacity: 0;
+  /* **WebKit closes it at once.** It has no `overlay` transition, so the
+     element leaves the top layer the moment it closes and the exit never
+     draws. Left as WebKit's limit, decided December 9, 2026: no script holds
+     the close open. */
   transition:
     opacity var(--helix-duration-normal) var(--helix-easing-accelerate),
     display var(--helix-duration-normal) allow-discrete,

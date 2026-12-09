@@ -547,6 +547,8 @@ const isControl = (element: HTMLElement): boolean =>
  * @csspart select - The cell that holds a row's checkbox.
  * @csspart select-all - The heading that holds the checkbox that selects every row.
  * @csspart select-selected - Added to `select` in a selected row.
+ * @csspart skeleton-cell - A placeholder cell in a row a loading table keeps room for, one under each column. Hidden from screen readers.
+ * @csspart skeleton-row - A placeholder row a loading table with no rows draws for each row it keeps room for, in place of the loading line. Hidden from screen readers, which hear the live region.
  * @csspart table - The grid. While `windowed`, the box that scrolls, which needs only a block size on this tier.
  * @csspart toggle - The mark in a row header that a press opens and closes its row by, in a tree grid.
  * @csspart toggle-mark - The caret in `toggle`. It points along the line while the row is closed and down while it is open.
@@ -4536,6 +4538,23 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     return html`<p part="error" role="row"><span role="gridcell">${this.errorText}<slot name="error"></slot></span></p>`
   }
 
+  /**
+   * **The rows a loading table keeps room for, drawn as rows**: as many as it
+   * reserves, a cell under each column, at the row pitch and in the column
+   * widths the rows will take, so the page does not change shape when they
+   * arrive (round 22). Presentation only: the live region says it is loading.
+   */
+  private renderSkeleton(rows: number, cells: number): TemplateResult {
+    return html`${Array.from(
+      { length: rows },
+      () =>
+        html`<div part="skeleton-row" aria-hidden="true">${Array.from(
+          { length: Math.max(1, cells) },
+          () => html`<span part="skeleton-cell"></span>`,
+        )}</div>`,
+    )}`
+  }
+
   protected override render(): TemplateResult {
     const { available, matched, page } = this.result
     const serving = this.serves()
@@ -4659,7 +4678,9 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
                  them to push the page down: the live region still says it. */
               filled
               ? nothing
-              : this.renderStatus(filled, 'gridcell')
+              : reserved > 0
+                ? this.renderSkeleton(reserved, columns.length + this.lead)
+                : this.renderStatus(filled, 'gridcell')
         }
       </div>
       ${this.errorText === '' ? this.renderLive(filled) : html`<span part="live" role="status">${this.errorText}</span>`}
