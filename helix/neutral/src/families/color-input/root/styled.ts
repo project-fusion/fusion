@@ -1,6 +1,8 @@
 import field from '../../../fragments/field.js'
 import fieldFrame from '../../../fragments/field-frame.js'
 import fieldStacked from '../../../fragments/field-stacked.js'
+import floatingEntrance from '../../../fragments/floating-entrance.js'
+import floatingPanel from '../../../fragments/floating-panel.js'
 import {
   difference,
   fn,
@@ -40,7 +42,12 @@ export default styles(
       swatchRadius: token('radii-sm'),
       swatchSize: token('size-control'),
     },
-    own: { colorInputTravel: null },
+    own: {
+      colorInputTravel: null,
+      floatingBorderColor: null,
+      floatingBorderWidth: null,
+      floatingShadow: null,
+    },
     stylesheet: 'color-input/root/color-input-root.generated.css',
   },
   ({ hook, include, on, own, rule }) => {
@@ -203,55 +210,56 @@ export default styles(
       on('preview-fill', [
         native([rule({ backgroundColor: swatch, inset: 0, position: 'absolute' })]),
       ]),
+      /* The floating panel and its entrance, handed the family's hooks. */
+      include(floatingPanel),
+      include(floatingEntrance),
       /* The panel, its own width, since a picker is not a longer text field. */
       on('surface', [
         rule({
-          backgroundColor: token('color-surface-overlay'),
-          border: [hook.borderWidth, 'solid', hook.borderColor],
-          borderRadius: token('radii-sm'),
-          boxShadow: hook.shadow,
+          own: {
+            floatingBorderColor: hook.borderColor,
+            floatingBorderWidth: hook.borderWidth,
+            floatingShadow: hook.shadow,
+          },
           inlineSize: hook.panelSize,
-          margin: token('space-none'),
           /* No taller than the room it opened into, scrolling inside it, as
              Date Input's panel and a Select's list are. */
           maxBlockSize: measured('floating-available-block-size', 'none'),
           overflowX: 'hidden',
           overflowY: 'auto',
           padding: token('space-none'),
-          web: { inset: 'auto', position: 'absolute' },
+          web: { position: 'absolute' },
         }),
       ]),
-      /* Written out: closed, and held closed by two things, each enough on its own. */
-      on({ part: 'surface', selector: '[part="surface"][hidden]' }, [
-        web([rule({ display: 'none' })]),
-      ]),
-      on({ part: 'surface', selector: '[part="surface"]:not(:popover-open)' }, [
-        web([rule({ display: 'none' })]),
-      ]),
-      /* It travels a little out of the edge it opened against. */
+      /* A phone's panel travels a little out of the edge it opened against,
+         once placed; the web's is the entrance fragment's. */
       on('surface', [
-        rule({
-          own: { colorInputTravel: product(token('space-2xs'), '-1') },
-          opacity: 0,
-          scale: 0.96,
-          transform: fn('translateY', own.colorInputTravel),
-          transition: list(
-            ['opacity', fast, token('easing-standard')],
-            ['scale', fast, token('easing-emphasized')],
-            ['transform', fast, token('easing-emphasized')],
-            ['display', fast, 'allow-discrete'],
-            ['overlay', fast, 'allow-discrete'],
+        native([
+          rule({
+            own: { colorInputTravel: product(token('space-2xs'), '-1') },
+            opacity: 0,
+            scale: 0.96,
+            transform: fn('translateY', own.colorInputTravel),
+            transition: list(
+              ['opacity', fast, token('easing-standard')],
+              ['scale', fast, token('easing-emphasized')],
+              ['transform', fast, token('easing-emphasized')],
+              ['display', fast, 'allow-discrete'],
+              ['overlay', fast, 'allow-discrete'],
+            ),
+          }),
+          rule({ placedTop: true }, { own: { colorInputTravel: token('space-2xs') } }),
+          rule(
+            { placedTop: true },
+            { transformOrigin: [measured('floating-arrow-x', '50%'), '100%'] },
           ),
-        }),
-        rule({ placedTop: true }, { own: { colorInputTravel: token('space-2xs') } }),
-        rule(
-          { placedTop: true },
-          { transformOrigin: [measured('floating-arrow-x', '50%'), '100%'] },
-        ),
-        rule({ placedBottom: true }, { transformOrigin: [measured('floating-arrow-x', '50%'), 0] }),
-        rule({ part: { 'data-placed': true } }, { opacity: 1, scale: 1, transform: 'none' }),
-        rule({ reducedMotion: true }, { scale: 1, transform: 'none', transition: 'none' }),
-        web([rule({ supports: 'not (overlay: auto)' }, { transitionBehavior: 'normal' })]),
+          rule(
+            { placedBottom: true },
+            { transformOrigin: [measured('floating-arrow-x', '50%'), 0] },
+          ),
+          rule({ part: { 'data-placed': true } }, { opacity: 1, scale: 1, transform: 'none' }),
+          rule({ reducedMotion: true }, { scale: 1, transform: 'none', transition: 'none' }),
+        ]),
       ]),
       /* Inset on every side, so the square's mark stands whole inside the panel. */
       on('picker', [

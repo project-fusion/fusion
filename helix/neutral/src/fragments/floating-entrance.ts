@@ -16,6 +16,20 @@ export default fragment(
   ({ on, own, rule }) => {
     const fast = token('duration-fast')
     const emphasized = token('easing-emphasized')
+    const accelerate = token('easing-accelerate')
+    const fade = token('duration-fade')
+    /* The panel still has to arrive, so what goes under reduced motion is the
+       movement, not the appearance: **a short fade stays**, so the panel does not
+       blink into being, as it did with every transition off. */
+    const still = {
+      scale: 1,
+      transform: 'none',
+      transition: list(
+        ['opacity', fade, token('easing-standard')],
+        ['display', fade, 'allow-discrete'],
+        ['overlay', fade, 'allow-discrete'],
+      ),
+    }
     return [
       on({ part: 'surface', selector: '[part="surface"]' }, [
         web([
@@ -24,15 +38,19 @@ export default fragment(
             opacity: 0,
             scale: 0.96,
             transform: fn('translateY', own.floatingTravel),
+            /* **The way out.** A change runs the transition of the state it arrives
+               at, so the closed rule carries the exit: a panel accelerates away, as
+               Popover's and Dialog's do, where Menu and Select left on the
+               entrance's overshoot, swelling as they went. */
             transition: list(
-              ['opacity', fast, token('easing-standard')],
-              ['scale', fast, emphasized],
-              ['transform', fast, emphasized],
+              ['opacity', fast, accelerate],
+              ['scale', fast, accelerate],
+              ['transform', fast, accelerate],
               ['display', fast, 'allow-discrete'],
               ['overlay', fast, 'allow-discrete'],
             ),
           }),
-          rule({ reducedMotion: true }, { scale: 1, transform: 'none', transition: 'none' }),
+          rule({ reducedMotion: true }, still),
           rule({ supports: 'not (overlay: auto)' }, { transitionBehavior: 'normal' }),
         ]),
       ]),
@@ -49,7 +67,22 @@ export default fragment(
         web([rule({ transformOrigin: [measured('floating-arrow-x', '50%'), 0] })]),
       ]),
       on({ part: 'surface', selector: '[part="surface"][data-placed]' }, [
-        web([rule({ opacity: 1, scale: 1, transform: 'none' })]),
+        web([
+          rule({
+            opacity: 1,
+            scale: 1,
+            transform: 'none',
+            /* The way in, with the small overshoot an arrival has. */
+            transition: list(
+              ['opacity', fast, token('easing-standard')],
+              ['scale', fast, emphasized],
+              ['transform', fast, emphasized],
+              ['display', fast, 'allow-discrete'],
+              ['overlay', fast, 'allow-discrete'],
+            ),
+          }),
+          rule({ reducedMotion: true }, still),
+        ]),
       ]),
     ]
   },
