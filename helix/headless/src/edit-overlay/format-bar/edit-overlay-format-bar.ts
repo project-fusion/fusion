@@ -264,6 +264,22 @@ export class HelixHeadlessEditOverlayFormatBar extends HelixElement {
     }
   }
 
+  /** @internal The bar's own box, which crowds an outline's tag. Read by the overlay. */
+  get surface(): HTMLElement | null {
+    return this.partNamed('toolbar')
+  }
+
+  /** Where the bar went last time, so a move it made asks the overlay to place the tags again. */
+  private lastPlaced = ''
+
+  /**
+   * @internal Measures and places the bar again, after the overlay or the
+   * selection moved. Called by the overlay as it places its outlines.
+   */
+  replace(): void {
+    this.placed = undefined
+  }
+
   /** Measures the bar and places it against the selection, inside the overlay. */
   private place(): void {
     const overlayBox = this.parentElement?.getBoundingClientRect()
@@ -282,12 +298,18 @@ export class HelixHeadlessEditOverlayFormatBar extends HelixElement {
       return
     }
     const top = overlay.insetTop ?? 0
-    this.placed = placeBar(
+    const placed = placeBar(
       anchor,
       { height: bar.offsetHeight, width: bar.offsetWidth },
       { height: overlay.clientHeight - top, width: overlay.clientWidth, x: 0, y: top },
       this.offset,
     )
+    this.placed = placed
+    const where = `${placed.side} ${placed.x} ${placed.y}`
+    if (where !== this.lastPlaced) {
+      this.lastPlaced = where
+      ;(overlay as { arrangeSoon?: () => void }).arrangeSoon?.()
+    }
   }
 
   protected override render(): TemplateResult | typeof nothing {

@@ -1,0 +1,36 @@
+<!-- @summary Two headings that wrap, each with one outline around all of its lines: a centered title open for typing, and a section title whose tag moves to its bottom edge because the eyebrow above it is outlined too. -->
+<link
+  href="styles.css"
+  rel="stylesheet"
+>
+
+<div class="studio">
+  <div class="centered">
+    <h1 id="welcome">Where summer starts on the water</h1>
+  </div>
+  <div class="left">
+    <p id="eyebrow">Living and learning outdoors</p>
+    <h2 id="section-title">Grow in friendship, courage, and confidence</h2>
+  </div>
+
+  <helix-edit-overlay>
+    <helix-edit-overlay-outline
+      for="welcome"
+      kind="field"
+      name="Title"
+      status="chosen"
+    ></helix-edit-overlay-outline>
+    <helix-edit-overlay-outline
+      for="eyebrow"
+      kind="field"
+      name="Eyebrow"
+      status="hover"
+    ></helix-edit-overlay-outline>
+    <helix-edit-overlay-outline
+      for="section-title"
+      kind="field"
+      name="Title"
+      status="chosen"
+    ></helix-edit-overlay-outline>
+  </helix-edit-overlay>
+</div>

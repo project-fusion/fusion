@@ -1,0 +1,132 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  --_ink: light-dark(#1d4ed8, #93b4ff);
+  --_on-ink: light-dark(#fff, #0b1530);
+  --_edge: light-dark(#d4d4d8, #3f3f46);
+  --_muted: light-dark(#63636b, #a1a1aa);
+}
+
+/* The page's own site, which the overlay sits over. */
+.studio {
+  border: 1px solid var(--_edge);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  position: relative;
+}
+
+.studio section {
+  padding: 2rem 1.25rem;
+}
+
+.studio section + section {
+  border-block-start: 1px solid var(--_edge);
+}
+
+.studio h1 {
+  font-size: 2rem;
+  line-height: 1.15;
+  margin: 0;
+  max-inline-size: 14ch;
+}
+
+.studio p {
+  color: var(--_muted);
+  margin: 0.5rem 0 0;
+}
+
+/* The overlay covers the site and takes no pointer events. */
+helix-headless-edit-overlay {
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+helix-headless-edit-overlay-outline {
+  display: contents;
+}
+
+/* Each outline is placed from the boxes the overlay measured. */
+helix-headless-edit-overlay-outline::part(outline) {
+  block-size: var(--edit-overlay-outline-height);
+  box-shadow: inset 0 0 0 1px var(--_ink);
+  inline-size: var(--edit-overlay-outline-width);
+  left: var(--edit-overlay-outline-x);
+  position: absolute;
+  top: var(--edit-overlay-outline-y);
+}
+
+helix-headless-edit-overlay-outline:state(chosen)::part(outline) {
+  box-shadow: inset 0 0 0 2px var(--_ink);
+}
+
+helix-headless-edit-overlay-outline::part(tag) {
+  background: var(--_ink);
+  border: 0;
+  color: var(--_on-ink);
+  font:
+    600 0.75rem system-ui,
+    sans-serif;
+  left: 0;
+  padding: 0.25rem 0.5rem;
+  pointer-events: auto;
+  position: absolute;
+  top: 0;
+}
+
+helix-headless-edit-overlay-outline::part(tag) svg {
+  block-size: 0.75rem;
+  fill: currentColor;
+  inline-size: 0.75rem;
+}
+
+helix-headless-edit-overlay-outline::part(add) {
+  background: var(--_ink);
+  border: 0;
+  border-radius: 50%;
+  bottom: -0.75rem;
+  color: var(--_on-ink);
+  block-size: 1.5rem;
+  inline-size: 1.5rem;
+  left: calc(50% - 0.75rem);
+  padding: 0;
+  pointer-events: auto;
+  position: absolute;
+}
+
+helix-headless-edit-overlay-outline::part(add) svg {
+  block-size: 0.875rem;
+  fill: currentColor;
+  inline-size: 0.875rem;
+}
+
+helix-headless-edit-overlay-tools {
+  pointer-events: auto;
+  position: absolute;
+  right: 0.5rem;
+  top: 0.5rem;
+}
+
+helix-headless-edit-overlay-tools::part(toolbar) {
+  background: Canvas;
+  border: 1px solid var(--_edge);
+  border-radius: 0.5rem;
+  display: flex;
+  gap: 0.125rem;
+  padding: 0.25rem;
+}
+
+helix-headless-edit-overlay-tools svg {
+  block-size: 1rem;
+  fill: currentColor;
+  inline-size: 1rem;
+}
+
+helix-headless-edit-overlay::part(insertion) {
+  background: var(--_ink);
+  block-size: 4px;
+  inline-size: var(--edit-overlay-insertion-width);
+  left: var(--edit-overlay-insertion-x);
+  position: absolute;
+  top: calc(var(--edit-overlay-insertion-y) - 2px);
+}

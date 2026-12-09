@@ -11,7 +11,7 @@ import { styles } from './edit-overlay-outline.css.js'
  * light beside it, so it reads over a photo or the site's own brand color. A
  * field's outline stands a little off its text with rounded corners; a
  * block's is its own box. Another person's outline is their color, and a
- * proposal is the theme's accent with a faint wash.
+ * proposal is the theme's success green with a faint wash.
  *
  * @since 0.274.0
  * @status experimental
@@ -19,7 +19,7 @@ import { styles } from './edit-overlay-outline.css.js'
  * @cssproperty --edit-overlay-field-padding-block - The room between a field's text and its outline, above and below. Defaults to `--helix-space-2xs`.
  * @cssproperty --edit-overlay-field-padding-inline - The room between a field's text and its outline, at either side. Defaults to `--helix-space-xs`.
  * @cssproperty --edit-overlay-outline-radius - The corners of the outline. A block's are square and a field's `--helix-radii-sm` unless set.
- * @cssproperty --edit-overlay-proposed-color - The color of a proposal. Defaults to the theme's accent.
+ * @cssproperty --edit-overlay-proposed-color - The color of a proposal. Defaults to the theme's success green.
  */
 @customElement('helix-edit-overlay-outline')
 export class HelixEditOverlayOutline extends HelixHeadlessEditOverlayOutline {

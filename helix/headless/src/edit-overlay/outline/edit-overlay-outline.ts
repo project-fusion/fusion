@@ -26,8 +26,8 @@ import { boxesConverter, type EditBox, type TagSide, unionOf } from '../geometry
  * - `proposed` is a change the assistant proposes, not yet kept.
  *
  * The tag sits on the outline's top edge, and moves to the bottom edge where
- * another field of the same scope sits right above, or where the overlay's
- * `inset-top` covers the top edge.
+ * the top is crowded: on a field, by another field right above, a block's
+ * tools, or the format bar, and on any outline, by the overlay's `inset-top`.
  *
  * **A `movable` block's tag is its grip.** Drag the tag to move the block, or
  * press it to pick the block up and move it with the arrow keys, as `Edit
@@ -56,7 +56,7 @@ import { boxesConverter, type EditBox, type TagSide, unionOf } from '../geometry
  * @cssstate dragging - The block is being moved, by a pointer or the keys.
  * @cssstate drop-after - A moved block would land after this one.
  * @cssstate drop-before - A moved block would land before this one.
- * @cssstate field - The scope is `field`.
+ * @cssstate field - The kind is `field`.
  * @cssstate hover - The status is `hover`.
  * @cssstate presence - The status is `presence`.
  * @cssstate proposed - The status is `proposed`.
@@ -133,7 +133,7 @@ export class HelixHeadlessEditOverlayOutline extends HelixElement {
    * tools, or a `field` inside one. Unset is `block`.
    */
   @property()
-  scope?: 'block' | 'field'
+  kind?: 'block' | 'field'
 
   /**
    * What the outline shows: `hover`, `chosen`, `presence`, or `proposed`.
@@ -184,7 +184,7 @@ export class HelixHeadlessEditOverlayOutline extends HelixElement {
 
   /** Whether the outline goes around a block, which moves and carries tools. */
   get block(): boolean {
-    return this.scope !== 'field'
+    return this.kind !== 'field'
   }
 
   /** The tag's element, the grip of a movable block. */
@@ -227,7 +227,7 @@ export class HelixHeadlessEditOverlayOutline extends HelixElement {
    */
   protected override updated(changed: PropertyValues): void {
     super.updated(changed)
-    const placed = ['for', 'name', 'person', 'rects', 'scope', 'status']
+    const placed = ['for', 'name', 'person', 'kind', 'rects', 'status']
     if (placed.some((name) => changed.has(name))) {
       ;(this.parentElement as { arrangeSoon?: () => void } | null)?.arrangeSoon?.()
     }

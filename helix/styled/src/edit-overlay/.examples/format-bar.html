@@ -1,0 +1,28 @@
+<!-- @summary A paragraph open for typing with two words selected, and the format bar over them offering bold, italic, link, and a bulleted list, with italic pressed because the words are italic. -->
+<link
+  href="styles.css"
+  rel="stylesheet"
+>
+
+<div class="studio">
+  <h2>A place of recreation</h2>
+  <p id="body">
+    New activities and familiar traditions, with time away from
+    <mark id="picked"><em>everyday stress</em></mark>
+    and room to try something for the first time.
+  </p>
+
+  <helix-edit-overlay>
+    <helix-edit-overlay-outline
+      for="body"
+      kind="field"
+      name="Body"
+      status="chosen"
+    ></helix-edit-overlay-outline>
+    <helix-edit-overlay-format-bar
+      for="picked"
+      marks="bold italic link bullet-list"
+      value="italic"
+    ></helix-edit-overlay-format-bar>
+  </helix-edit-overlay>
+</div>

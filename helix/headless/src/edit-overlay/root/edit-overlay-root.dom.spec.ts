@@ -25,7 +25,7 @@ interface Outline extends Updatable {
   movable: boolean
   name: string
   rects: Box[]
-  scope?: 'block' | 'field'
+  kind?: 'block' | 'field'
   status?: string
   tagEdge: string
   value: string

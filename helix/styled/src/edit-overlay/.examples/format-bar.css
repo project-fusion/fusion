@@ -1,0 +1,27 @@
+/* A paragraph with two words selected, drawn as the site's own highlight. */
+.studio {
+  background-color: var(--helix-color-surface);
+  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-md);
+  color: var(--helix-color-foreground);
+  font-family: var(--helix-font-sans);
+  padding: var(--helix-space-3xl) var(--helix-space-lg) var(--helix-space-xl);
+  position: relative;
+}
+
+.studio h2 {
+  font-family: var(--helix-font-display);
+  font-size: var(--helix-text-xl);
+  margin: 0 0 var(--helix-space-xs);
+}
+
+.studio p {
+  line-height: 1.6;
+  margin: 0;
+  max-inline-size: 52ch;
+}
+
+.studio mark {
+  background-color: var(--helix-color-selected);
+  color: inherit;
+}

@@ -3,7 +3,7 @@
    its text selection, and its caret. Only the tags, the tools, the add
    buttons, and the format bar take the pointer. */
 :host {
-  --_edit-overlay-color: var(--edit-overlay-color, var(--helix-color-primary));
+  --_edit-overlay-color: var(--edit-overlay-color, var(--helix-color-accent));
 
   display: block;
   inset: 0;
