@@ -2,6 +2,7 @@ import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { example, hasLayout, idle, part, registerDom } from '@fusion.dev/helix-testing/dom'
 import divided from '../.examples/divided.html' with { type: 'text' }
+import inACard from '../.examples/in-a-card.html' with { type: 'text' }
 import preview from '../.examples/preview.html' with { type: 'text' }
 import several from '../.examples/several-values.html' with { type: 'text' }
 import stacked from '../.examples/stacked.html' with { type: 'text' }
@@ -14,6 +15,8 @@ beforeAll(async () => {
   await import('../../tag/index.js')
   await import('../../format-date/index.js')
   await import('../../copy-button/index.js')
+  await import('../../card/index.js')
+  await import('../../text/index.js')
 })
 
 /* Browser only: happy-dom lays nothing out. */
@@ -55,6 +58,29 @@ describe('the preview example', () => {
     const host = document.querySelector('helix-description-list') as HTMLElement
     const commit = boxes().at(-1)
     expect(commit?.value.right).toBeLessThanOrEqual(host.getBoundingClientRect().right + 0.5)
+  })
+})
+
+describe('the in a card example', () => {
+  run('keeps each label beside its value in a card narrower than 22rem', async () => {
+    await example(inACard)
+    await idle()
+    const host = document.querySelector('helix-description-list') as HTMLElement
+    expect(host.getBoundingClientRect().width).toBeLessThan(22 * 16)
+    for (const { label, value } of boxes()) {
+      expect(value.left).toBeGreaterThan(label.right)
+      expect(Math.abs(value.top - label.top)).toBeLessThan(2)
+    }
+  })
+
+  run('and stacks once `stack` is taken off', async () => {
+    await example(inACard)
+    const host = document.querySelector('helix-description-list') as HTMLElement
+    host.removeAttribute('stack')
+    await idle()
+    for (const { label, value } of boxes()) {
+      expect(value.top).toBeGreaterThanOrEqual(label.bottom)
+    }
   })
 })
 

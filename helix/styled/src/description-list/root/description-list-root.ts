@@ -16,7 +16,9 @@ import { styles } from './description-list-root.css.js'
  * **Below about 22rem of its own width, the row layout stacks** each label
  * above its value. The width is measured on the list, because a details panel
  * can be a sidebar on a wide screen or the whole of a narrow one. Below that
- * width the label column leaves too little room for the values.
+ * width the label column leaves too little room for the values. Set
+ * `stack="never"` to keep short pairs side by side at any width, such as a
+ * label and a date in a narrow card.
  *
  * **For a summary, set `width="auto"` and `justify="between"`.** The list is as
  * wide as its widest pair, labels sit on the start edge, and values sit on the
@@ -72,6 +74,23 @@ export class HelixDescriptionList extends HelixHeadlessDescriptionList {
    */
   @property({ reflect: true })
   justify?: 'between'
+
+  /**
+   * Whether the row layout stacks when the list is narrow.
+   *
+   * Absent, a list with `direction="row"` puts each label over its value below
+   * about 22rem of its own width. `never` keeps every label beside its value at
+   * any width, which suits short pairs in a narrow card, such as "Session"
+   * beside "June 13 to June 25". The label column still takes up to two fifths
+   * of the list, and a long value wraps inside its column. Only with
+   * `direction="row"`: a column layout is stacked already.
+   *
+   * A value that never stacks, and no width to stack at, because the fallback
+   * is a container query, and a container query cannot read a width from a
+   * custom property. The server draws it as the browser does.
+   */
+  @property({ reflect: true })
+  stack?: 'never'
 
   /**
    * How wide the list is.
