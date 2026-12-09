@@ -313,10 +313,6 @@ slot[name="end"]::slotted(*) {
    touch screen, in a transparent box, so nothing drawn moves. Where the
    control is already that size the box sits inside it. The grip was 14 by 22
    to a finger (round 18). */
-[part="grip"] {
-  position: relative;
-}
-
 [part="grip"]::after {
   content: "";
   inset: calc((var(--helix-size-target) - 100%) / -2);
