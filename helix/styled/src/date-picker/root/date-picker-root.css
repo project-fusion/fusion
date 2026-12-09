@@ -429,6 +429,22 @@
   color: var(--helix-color-foreground-on-primary);
 }
 
+/* **Read-only, the chosen day is a ring at the read-only edge**, as a read-only
+   Slider's handle is: the fill drops to the ground and a ring of
+   `color-border-readonly`, 3:1 on every ground, marks the day, with the label
+   in the foreground ink. A solid fill reads as a control waiting for a press,
+   and a read-only calendar takes none. Decided by the owner on December 9,
+   2026 (row 571), for a chosen day, the ends of a range, a chosen month or
+   year, and Time Picker's wheels. Before, a read-only calendar differed from an
+   editable one by the cursor alone. The ring replaces the halo around a single
+   date, which is the band's color and would ring the ring. */
+:host([readonly]) [part~="cell"][aria-selected]:not([data-range-middle]) [part~="day"],
+:host([readonly]) [part~="period-selected"] {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 var(--helix-border-thick) var(--helix-color-border-readonly);
+  color: var(--helix-color-foreground);
+}
+
 [part~="cell"][aria-disabled] {
   cursor: default;
 }
