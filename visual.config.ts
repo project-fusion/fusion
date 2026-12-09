@@ -162,6 +162,10 @@ export default defineConfig({
     '/frame.js': 'fusion/site/public/sandbox/frame.js',
     '/glass-ground.css': 'fusion/site/preview/preview-glass-ground.css',
     '/glass.js': 'fusion/site/public/sandbox/glass.js',
+    /* The examples' own pictures and clips, which the site serves from the same
+       path. Unserved, Video Playlist's thumbnails and Lightbox's photos were
+       pictured as broken images. */
+    '/media/': 'fusion/site/public/media/',
   },
   settle: { readyProperty: 'whenSettled' },
   /* By what each family took on a runner, which is what `plan-browser.mjs`
