@@ -139,6 +139,35 @@ const config: NextConfig = {
     ]
   },
 
+  /**
+   * **Any other name under fusion.dev answers the site's 404, status 404**
+   * (AR9, the owner's answer of December 9, 2026). `*.fusion.dev` is a domain
+   * of this project, and every name another project claims, such as tiles,
+   * console or demos, still reaches that project, because Vercel sends a
+   * named domain before the wildcard. `www` is redirected above, before this
+   * runs. The host is matched whole, so `fusion.dev` itself and a name that
+   * only contains it are untouched.
+   *
+   * Before the files, so no page, route or public file answers on such a
+   * name, but the 404's own scripts, styles and faces still load. The
+   * rewrite's target is a page that throws `notFound()`, whose 404 links to
+   * the site's address, since every path here is the 404 again.
+   * Measured with `next start` on Next 16.4.6: static pages stay static.
+   */
+  async rewrites() {
+    return {
+      afterFiles: [],
+      beforeFiles: [
+        {
+          destination: '/unknown-host',
+          has: [{ type: 'host', value: '.+\\.fusion\\.dev' }],
+          source: '/:path((?!_next/|fonts/).*)',
+        },
+      ],
+      fallback: [],
+    }
+  },
+
   // Helix ships ESM from workspace packages; Next has to compile it rather
   // than treat it as prebuilt CommonJS. Production resolves `dist` through
   // package `exports`, which is what a consumer installs.
