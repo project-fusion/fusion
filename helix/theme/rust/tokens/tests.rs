@@ -160,7 +160,7 @@ fn colors_are_the_hex_paint_resolves() {
     let registry = layer();
     for (name, light, dark) in [
         ("color-background", "#ffffff", "#000000"),
-        ("color-border", "#e8e8e8", "#212121"),
+        ("color-border", "#e8e8e8", "#323232"),
         ("color-overlay", "#0b0b0b66", "#000000a3"),
         ("color-primary", "#181818", "#e1e1e1"),
         ("color-syntax-constant", "#aa4b1e", "#ffa657"),
