@@ -157,7 +157,17 @@
    is centered. Padding given back instead came out a pixel short of a line in
    rounding, and a served table's first rows stood a pixel off the drawn ones.
    Behind `@supports`, as `Avatar` does its initials: a browser without it
-   centers the line box. */
+   centers the line box.
+
+   **A block inside a cell is trimmed to its text, never to its capitals.**
+   Chromium carries a cell's trim into the first and last lines of a block a
+   column's `cell` draws in it, and trims them by that block's own edge. A
+   block on the cap edge it inherits is cut to cap height, so the usual way to
+   truncate, a block with `nowrap` and `overflow: hidden`, clipped every
+   descender and accent: "gives" read "aives" in a served table on December 9,
+   2026. On the `text` edge, a child's line keeps its ascent and descent, so
+   the trim takes only its leading. An inline child, a link or a tag, takes
+   the cell's edge as before, and WebKit trims no nested block at all. */
 @supports (text-box: trim-both cap alphabetic) {
   [part~="cell"] {
     /* `border-box`, so the line, the padding either side and the rule, and
@@ -172,6 +182,10 @@
       )
     );
     text-box: trim-both cap alphabetic;
+  }
+
+  [part~="cell"] > * {
+    text-box-edge: text;
   }
 }
 

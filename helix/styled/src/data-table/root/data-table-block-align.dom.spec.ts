@@ -140,3 +140,64 @@ describe('a row taller than its text', () => {
     expect(row.bottom - letters.bottom).toBeLessThan(letters.top - row.top - 1)
   })
 })
+
+/* A column's `cell` that truncates the usual way: a block that does not wrap,
+   hides what overflows, and ends in an ellipsis. Chromium carried the cell's
+   cap-height trim into that block's own line, and its clip cut every
+   descender: "gives" read "aives" in a served table on December 9, 2026. */
+describe('a cell whose content truncates', () => {
+  const truncated = async (): Promise<HTMLElement> => {
+    document.body.innerHTML = `<helix-data-table label="Notes" row-key="id">
+      <helix-table-column field="note" id="clip-note">Note</helix-table-column>
+    </helix-data-table>`
+    const host = document.querySelector('helix-data-table') as Table & {
+      cellStyles: CSSStyleSheet[]
+      rows: unknown[]
+    }
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(
+      '.clip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-inline-size: 6rem; }',
+    )
+    host.cellStyles = [sheet]
+    const column = document.getElementById('clip-note') as HTMLElement & {
+      cell: (row: { note: string }) => Node
+    }
+    column.cell = (row) => {
+      const clip = document.createElement('span')
+      clip.className = 'clip'
+      clip.textContent = row.note
+      return clip
+    }
+    host.rows = [{ id: 1, note: 'Ágy gives quietly, and goes on past the column' }]
+    for (let at = 0; at < 4; at += 1) {
+      await frame()
+      await settle(host)
+    }
+    await document.fonts.ready
+    return host.shadowRoot?.querySelector('.clip') as HTMLElement
+  }
+
+  /** The ink of `glyph` in `element`'s first run: its top and its bottom. */
+  const ink = (element: HTMLElement, glyph: string): { bottom: number; top: number } => {
+    const style = getComputedStyle(element)
+    const context = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+    const metrics = context.measureText(glyph)
+    const range = document.createRange()
+    range.selectNodeContents(element.firstChild as Text)
+    const run = range.getClientRects()[0] as DOMRect
+    const baseline = run.top + metrics.fontBoundingBoxAscent
+    return {
+      bottom: baseline + metrics.actualBoundingBoxDescent,
+      top: baseline - metrics.actualBoundingBoxAscent,
+    }
+  }
+
+  geometry('keeps its descenders and accents inside the box that clips them', async () => {
+    const clip = await truncated()
+    const box = clip.getBoundingClientRect()
+    /* Half a pixel, since layout and a canvas round the face's metrics their own ways. */
+    expect(ink(clip, 'g').bottom).toBeLessThanOrEqual(box.bottom + 0.5)
+    expect(ink(clip, 'Á').top).toBeGreaterThanOrEqual(box.top - 0.5)
+  })
+})
