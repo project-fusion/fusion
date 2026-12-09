@@ -35,6 +35,7 @@ export default headless('legend', {
   props: {
     entries: oneOf(['categories', 'measures', 'series']),
     for: '',
+    groupBy: '',
     hiddenSeries: '',
     label: '',
     toggles: false,

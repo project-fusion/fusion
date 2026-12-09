@@ -22,6 +22,7 @@ export default headless('sandbox-preview', {
     dependencies: object(),
     direction: oneOf(['rtl']),
     fallbackLabel: 'Preview',
+    floatingMaterial: oneOf(['clear', 'frosted', 'glass']),
     imports: object(),
     label: '',
     layout: oneOf(['centered', 'fullscreen', 'hug', 'padded']),

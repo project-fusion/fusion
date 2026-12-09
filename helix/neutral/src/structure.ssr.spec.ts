@@ -187,7 +187,13 @@ import type { Headless, Node } from './tree.js'
  */
 const withTree = (family: Headless): Headless => {
   const native = new URL('../../styled/native/', import.meta.url)
-  for (const folder of readdirSync(native)) {
+  /* Folders only: `helix-native.ts` beside them is the one module the
+     families read the runtime through. */
+  for (const entry of readdirSync(native, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      continue
+    }
+    const folder = entry.name
     const module = readFileSync(new URL(`${folder}/index.native.ts`, native), 'utf8')
     for (const line of module.split('\n')) {
       const form = /^const \w+Form: Family = (.*)$/.exec(line)?.[1]
