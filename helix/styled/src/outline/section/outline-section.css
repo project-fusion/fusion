@@ -1,0 +1,8 @@
+/* A block, so the section stands where a `<section>` stood. */
+:host {
+  display: block;
+}
+
+:host([hidden]) {
+  display: none;
+}
