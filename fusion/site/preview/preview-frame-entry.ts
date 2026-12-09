@@ -35,10 +35,15 @@ import { drawPicture } from './preview-picture'
  * 619). The browser was already refusing the focus. This only stops the call
  * from reaching it, so the console holds what the example itself says. A focus
  * a reader starts, by a press or a key, still goes through.
+ *
+ * **Only where the frame is embedded**, which is the only place the policy
+ * applies. Opened on its own, as the visual tests open it, a focus with no
+ * gesture is allowed and draws what the example asked for: the skip link
+ * examples focus their link to show it, and their pictures depend on it.
  */
 const focus = HTMLElement.prototype.focus
 HTMLElement.prototype.focus = function (this: HTMLElement, options?: FocusOptions): void {
-  if (navigator.userActivation && !navigator.userActivation.isActive) {
+  if (window.top !== window && navigator.userActivation && !navigator.userActivation.isActive) {
     return
   }
   focus.call(this, options)
