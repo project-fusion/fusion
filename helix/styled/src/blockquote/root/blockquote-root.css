@@ -38,6 +38,31 @@
   content: no-close-quote;
 }
 
+/* **Every line hangs from the mark, not only the lines beside it.** Floated,
+   the mark indented as many lines as it was tall, two, and a quote of three
+   lines returned to the edge on its third (Camp Hollymont, November 3, 2026).
+   At the start the passage is a column of its own beside the mark's, so each
+   line starts at one indent, whatever the mark is in the passage's language,
+   and the mark's column spans every row the passage takes. Centered or at the
+   end the mark stands on its own line, below. */
+:host([marks]:not([text-align="center"]):not([text-align="end"])) [part="blockquote"] {
+  column-gap: var(--helix-space-xs);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+:host([marks]:not([text-align="center"]):not([text-align="end"])) [part="blockquote"]::before {
+  float: none;
+  grid-column: 1;
+  grid-row: 1 / span 64;
+  margin-inline-end: var(--helix-space-none);
+}
+
+:host([marks]:not([text-align="center"]):not([text-align="end"])) slot:not([name])::slotted(*),
+:host([marks]:not([text-align="center"]):not([text-align="end"])) [part="blockquote"]::after {
+  grid-column: 2;
+}
+
 /* Logical values, so `end` is the far edge in a right-to-left column too. */
 :host([text-align="start"]) {
   text-align: start;
