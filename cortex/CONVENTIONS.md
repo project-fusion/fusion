@@ -286,6 +286,13 @@ behavioral claims (`trace.len() == 4`) that no signature check could.
   every other schema's vector column. `in_scratch_schema` installs it in the
   database's default schema before it makes a scratch schema, so every suite
   that runs through it is covered, the command's and Trace's included.
+- **Read the catalog for your own schema before calling a catalog function.**
+  `pg_indexes` calls `pg_get_indexdef` on every index it reads, and the
+  planner may do so before a `schemaname` filter applies, so a test reading it
+  while another suite drops its scratch schema fails with "could not open
+  relation with OID". Select the schema's rows from `pg_index`, `pg_class`,
+  and `pg_namespace` in a `MATERIALIZED` CTE first (queue row 688, December
+  9, 2026).
 - **Take Engram's times from `fusion_cortex_engram::now`, which keeps
   microseconds.** Postgres keeps a `timestamptz` to the microsecond, and
   Linux's clock reads to the nanosecond, so `Utc::now()` made an episode that

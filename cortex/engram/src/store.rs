@@ -2601,10 +2601,21 @@ mod tests {
             );
 
             let pool = sqlx::PgPool::connect(&location.url).await.unwrap();
+            // Only this schema's indexes are read: `pg_indexes` calls
+            // `pg_get_indexdef` on rows the planner has not yet filtered by
+            // schema, and another suite's index, dropped with its scratch
+            // schema at that moment, fails with "could not open relation".
             let indexes: Vec<String> = sqlx::query_scalar(
-                "SELECT indexdef FROM pg_indexes
-                 WHERE schemaname = current_schema() AND tablename = 'facts'
-                   AND indexdef LIKE '%hnsw%'",
+                "WITH own AS MATERIALIZED (
+                     SELECT i.indexrelid FROM pg_index i
+                     JOIN pg_class t ON t.oid = i.indrelid
+                     JOIN pg_namespace n ON n.oid = t.relnamespace
+                     WHERE n.nspname = current_schema() AND t.relname = 'facts'
+                 )
+                 SELECT definition FROM (
+                     SELECT pg_get_indexdef(indexrelid) AS definition FROM own
+                 ) defined
+                 WHERE definition LIKE '%hnsw%'",
             )
             .fetch_all(&pool)
             .await
