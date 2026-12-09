@@ -112,6 +112,13 @@
   background-color: var(--helix-color-hover);
 }
 
+/* And a step past it under a press, as every control's press steps past its
+   hover. The press drew the hover's wash, so a tap on a phone, with no hover
+   first, showed nothing (round 19). */
+[part="sort"]:active [part="sort-mark"] {
+  background-color: var(--helix-color-press);
+}
+
 [part="sort-up"],
 [part="sort-down"] {
   stroke: var(--helix-color-foreground-subtle);
@@ -188,6 +195,10 @@
 [part="menu-button"][aria-expanded="true"] {
   background-color: var(--helix-color-hover);
   color: var(--helix-color-foreground);
+}
+
+[part="menu-button"]:active {
+  background-color: var(--helix-color-press);
 }
 
 /* The press reaches `--helix-size-target`, in a transparent box, so nothing
