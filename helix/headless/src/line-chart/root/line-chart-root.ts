@@ -40,6 +40,19 @@ import '../../tooltip/index.js'
 const round = (value: number): number => Math.round(value * 100) / 100
 
 /**
+ * The `labels` row a chart with readings draws under its plot, kept empty
+ * while there is nothing to draw: one hidden label, so it is a label's line
+ * tall.
+ *
+ * **Kept so the chart does not grow when its readings come.** A chart that
+ * loads or has none drew its plot alone, and the labels row and the gap
+ * above it arrived with the readings: Line, Bar and Area stood 174 pixels
+ * tall while loading or empty and 196 once drawn, so the page under them
+ * moved 22 pixels when the data came.
+ */
+const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label" style="visibility: hidden">&nbsp;</span></div>`
+
+/**
  * @summary A chart that draws series over time as lines, read from a table.
  *
  * @description
@@ -628,7 +641,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
        in it, which is also how the pointer and the tooltip count them. */
     const readings = series.length === 0 ? [] : this.sourceRows.map((row) => row.label)
     if (readings.length === 0) {
-      return html`${this.renderEmpty()}${this.renderLabelsKept()}`
+      return html`${this.renderEmpty()}${LABELS_KEPT}`
     }
 
     const domain = this.range(series)
