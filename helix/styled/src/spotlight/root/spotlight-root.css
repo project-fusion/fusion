@@ -24,13 +24,7 @@
 [part="glow"] {
   background: radial-gradient(
     circle var(--spotlight-size, 12rem) at var(--_spotlight-x, 50%) var(--_spotlight-y, 50%),
-    var(
-      --spotlight-color,
-      light-dark(
-        color-mix(in oklab, var(--helix-color-foreground) 5%, transparent),
-        color-mix(in oklab, var(--helix-color-foreground) 8%, transparent)
-      )
-    ),
+    var(--spotlight-color, light-dark(var(--helix-color-wash-sm), var(--helix-color-wash-md))),
     transparent 100%
   );
 }

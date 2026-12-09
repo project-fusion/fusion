@@ -188,6 +188,27 @@ export const TOKENS: Token[] = [
     'color-mix(in oklab, var(--helix-color-foreground) 5%, transparent)',
     'The quieter wash a link, a tab, or a toggle takes under the pointer.',
   ],
+  /* **Three washes of the ink, by how much of it**, for a fill or a line that
+     lays the foreground over whatever is behind it at 5, 8 or 10 percent.
+     Named on December 9, 2026 by the owner: these three amounts were written
+     out nineteen times across eleven families, so a theme could not move
+     them and a reviewer could not tell a chosen 8% from a slip. A wash with
+     a role of its own takes that role's token: hover, selected, press, well. */
+  [
+    'color-wash-sm',
+    'color-mix(in oklab, var(--helix-color-foreground) 5%, transparent)',
+    'The ink at 5% over whatever is behind it, for the faintest fill or line.',
+  ],
+  [
+    'color-wash-md',
+    'color-mix(in oklab, var(--helix-color-foreground) 8%, transparent)',
+    'The ink at 8% over whatever is behind it.',
+  ],
+  [
+    'color-wash-lg',
+    'color-mix(in oklab, var(--helix-color-foreground) 10%, transparent)',
+    'The ink at 10% over whatever is behind it, for the strongest of the three.',
+  ],
   /* The bubble of your own message: a brand's wash, or at no brand twice the
      other speaker's. The other bubble is 8% of the foreground, and the ink at
      14% came out a gray beside it, so only the side a turn kept to said who

@@ -34,7 +34,7 @@
   /* A filled card at a panel's step, #202020 on the board, under the elevated
      one, as `data-surface="sunken"` restates it. */
   --helix-color-surface-filled: light-dark(
-    color-mix(in oklab, var(--helix-color-foreground) 5%, transparent),
+    var(--helix-color-wash-sm),
     color-mix(in oklab, var(--helix-color-foreground) 6%, transparent)
   );
   box-sizing: border-box;

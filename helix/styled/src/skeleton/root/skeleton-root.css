@@ -56,10 +56,7 @@
   /* **8% of the ink, a light placeholder**, 1.20:1 on a white page and 1.15:1
      on black. 12% and 14% were tried in November 2026 and the owner kept the
      lighter shape: a placeholder stands in for content and is not read. */
-  background-color: var(
-    --skeleton-color,
-    color-mix(in oklab, var(--helix-color-foreground) 8%, transparent)
-  );
+  background-color: var(--skeleton-color, var(--helix-color-wash-md));
   block-size: 100%;
   /* Around content, the content's own corner, which the script reads. */
   border-radius: var(--skeleton-radius, var(--_skeleton-corner, var(--helix-radii-sm)));
@@ -100,8 +97,7 @@
   background-image: linear-gradient(
     90deg,
     transparent 0%,
-    var(--skeleton-sheen-color, color-mix(in oklab, var(--helix-color-foreground) 8%, transparent))
-      50%,
+    var(--skeleton-sheen-color, var(--helix-color-wash-md)) 50%,
     transparent 100%
   );
   display: block;

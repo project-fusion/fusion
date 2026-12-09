@@ -296,6 +296,12 @@
   --helix-color-border-floating: var(--_helix-clear-border);
   --helix-color-foreground: var(--_helix-clear-ink);
   --helix-color-foreground-muted: var(--_helix-clear-ink);
+  /* **The ink washes again, from the light ink.** A token is worked out where
+     it is declared, so the root's washes carry the page's ink: over a clear
+     surface they laid dark ink where the light ink belongs. */
+  --helix-color-wash-sm: color-mix(in oklab, var(--helix-color-foreground) 5%, transparent);
+  --helix-color-wash-md: color-mix(in oklab, var(--helix-color-foreground) 8%, transparent);
+  --helix-color-wash-lg: color-mix(in oklab, var(--helix-color-foreground) 10%, transparent);
   --helix-color-primary: var(--_helix-clear-primary);
   --helix-color-danger: var(--_helix-clear-danger);
   --helix-color-info: var(--_helix-clear-info);

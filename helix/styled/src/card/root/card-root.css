@@ -71,8 +71,7 @@
      soft shadow fades into white: alone, the shadow's darkest pixel was 245 and
      the edge measured 1.09:1. In dark the hairline below does this. */
   --card-shadow:
-    0 0 0 var(--helix-border-thin)
-    light-dark(color-mix(in oklab, var(--helix-color-foreground) 8%, transparent), transparent),
+    0 0 0 var(--helix-border-thin) light-dark(var(--helix-color-wash-md), transparent),
     var(--helix-shadow-md);
   /* **A shadow draws nothing on a black page, so in dark a step above the
      overlay rung says it**, 0.025 of lightness over it: #1e1e1e on the page. At
@@ -139,7 +138,7 @@
     )
   );
   --helix-color-surface-filled: light-dark(
-    color-mix(in oklab, var(--helix-color-foreground) 5%, transparent),
+    var(--helix-color-wash-sm),
     color-mix(in oklab, var(--helix-color-foreground) 6%, transparent)
   );
   --helix-color-border: light-dark(
@@ -183,7 +182,7 @@
     color-mix(in oklab, var(--helix-color-foreground) var(--_panel-step-overlay), var(--_card-fill))
   );
   --helix-color-surface-filled: light-dark(
-    color-mix(in oklab, var(--helix-color-foreground) 5%, transparent),
+    var(--helix-color-wash-sm),
     color-mix(in oklab, var(--helix-color-foreground) 6%, transparent)
   );
   --_card-nest: var(--_card-overlay);
@@ -233,7 +232,7 @@
     )
   );
   --helix-color-surface-filled: light-dark(
-    color-mix(in oklab, var(--helix-color-foreground) 5%, transparent),
+    var(--helix-color-wash-sm),
     color-mix(in oklab, var(--helix-color-foreground) 6%, transparent)
   );
   --helix-color-border: light-dark(

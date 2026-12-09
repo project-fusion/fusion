@@ -175,7 +175,7 @@
    fill, 1.19:1 on a black page, where a wash of white would be 1.14:1. */
 :host {
   --avatar-background-color: light-dark(
-    color-mix(in oklab, var(--helix-color-foreground) 8%, transparent),
+    var(--helix-color-wash-md),
     var(--helix-color-surface-raised)
   );
 }
@@ -186,7 +186,7 @@
    well is, it sits one step off whatever the row is filled with. */
 :host([separation="filled"]),
 :host(:state(feed-filled)) {
-  --avatar-background-color: color-mix(in oklab, var(--helix-color-foreground) 8%, transparent);
+  --avatar-background-color: var(--helix-color-wash-md);
 }
 
 /* The box fills its track and the mark sits at the start of it, so the space the
