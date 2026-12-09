@@ -13,7 +13,7 @@ import { styles } from './megamenu-item.css.js'
  * alone, it is a plain link of the panel. The shape is read in the browser,
  * so a served item is drawn as a plain link until the script runs.
  *
- * @since 0.273.0
+ * @since 0.275.0
  * @status experimental
  * @aliases Mega menu link
  * @documentation https://fusion.dev/design/components/megamenu

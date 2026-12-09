@@ -10,7 +10,7 @@ import { styles } from './outline-section.css.js'
  * The section has no look of its own. It lays out what it holds as a block,
  * so it can stand where a `<section>` stood.
  *
- * @since 0.273.0
+ * @since 0.275.0
  * @status experimental
  * @documentation https://fusion.dev/design/components/outline
  *

@@ -37,7 +37,7 @@ const currentFromAttribute = (value: string | null): NavigationItemCurrent | und
  *
  * Without `href`, the item draws its words in a `<span>`, with no link.
  *
- * @since 0.273.0
+ * @since 0.275.0
  * @status experimental
  * @aliases NavLink
  * @documentation https://fusion.dev/design/components/navigation

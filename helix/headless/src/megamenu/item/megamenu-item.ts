@@ -39,7 +39,7 @@ const currentFromAttribute = (value: string | null): MegamenuItemCurrent | undef
  *
  * Without `href`, the item draws its words with no link.
  *
- * @since 0.273.0
+ * @since 0.275.0
  * @status experimental
  * @aliases Mega menu link
  * @documentation https://fusion.dev/design/components/megamenu
