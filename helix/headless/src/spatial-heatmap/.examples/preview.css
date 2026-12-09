@@ -111,3 +111,22 @@ helix-headless-spatial-heatmap::part(strip):focus-visible {
   outline: 2px solid var(--_gray-mark);
   outline-offset: 2px;
 }
+
+/* The legend sits under the footer, a swatch per tone between the first
+   threshold and the last. */
+helix-headless-spatial-heatmap::part(legend) {
+  align-items: center;
+  color: var(--_gray-muted);
+  display: flex;
+  font-size: 0.75rem;
+  gap: 0.25rem;
+  justify-content: flex-end;
+  padding-block-start: 0.25rem;
+}
+
+helix-headless-spatial-heatmap::part(legend-swatch) {
+  background-color: var(--heatmap-tone);
+  block-size: 1em;
+  border-radius: 0.125rem;
+  inline-size: 1em;
+}

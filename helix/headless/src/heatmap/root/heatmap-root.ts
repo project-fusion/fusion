@@ -975,7 +975,8 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
    * threshold and everything above it. Round 19 of the style review found no
    * reading could be recovered from either heatmap without one. Nothing where
    * there are no thresholds or no tones, and nothing for a reader, who hears
-   * the strip's overview.
+   * the strip's overview. A space stands between the thresholds and the
+   * swatches, so an unstyled legend reads 1 9+ and never 19+.
    *
    * @internal
    */
@@ -990,14 +991,14 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
     const first = bounds[0] ?? 0
     const last = bounds[Math.min(bounds.length, palette.length) - 1] ?? first
     return html`<div part="legend" aria-hidden="true">
-      <span part="legend-low">${formatNumber(first, locale)}</span>${palette.map(
+      <span part="legend-low">${formatNumber(first, locale)}</span> ${palette.map(
         (tone) =>
           html`<span
             part="legend-swatch"
             data-tone=${tone}
             style="--heatmap-tone: var(--heatmap-tone-${tone})"
           ></span>`,
-      )}<span part="legend-high">${formatNumber(last, locale)}+</span>
+      )} <span part="legend-high">${formatNumber(last, locale)}+</span>
     </div>`
   }
 

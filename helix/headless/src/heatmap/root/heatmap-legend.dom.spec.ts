@@ -38,6 +38,8 @@ describe('a heatmap legend', () => {
       expect(legend?.getAttribute('aria-hidden')).toBe('true')
       expect(legend?.querySelector('[part="legend-low"]')?.textContent).toBe('1')
       expect(legend?.querySelector('[part="legend-high"]')?.textContent).toBe('9+')
+      // Unstyled, the empty swatches collapse, and a space keeps 1 and 9+ apart.
+      expect(legend?.textContent?.replace(/\s+/g, ' ').trim()).toBe('1 9+')
       const swatches = [...(legend?.querySelectorAll('[part="legend-swatch"]') ?? [])]
       expect(swatches.map((one) => one.getAttribute('data-tone'))).toEqual([
         '1',
