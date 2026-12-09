@@ -50,7 +50,6 @@
     - img "How a palette is derived from one color A brand color, a saturation, a density and a radius feed a derivation engine, which emits 47 color tokens in both schemes with 145 foreground and ground pairs measured.": What you choose brand saturation density radius AA Aa 4.9:1 measured contrast What comes out 47 color tokens both schemes 145 pairs measured
   - paragraph: Components
   - heading "The panel runs in your browser" [level=2]
-  - paragraph: Each control in it is a custom element from the Helix package.
   - link "Explore components":
     - /url: /design
   - link "Open the sandbox":
@@ -309,7 +308,7 @@
         - cell "None"
         - cell "wa-carousel (experimental)":
           - button "wa-carousel (experimental)"
-  - paragraph: The table leaves out what every system ships. Read from each system's manifest on December 8, 2026. Hover a mark to see the elements.
+  - paragraph: Read from each system's manifest on December 8, 2026.
   - paragraph: Services
   - heading "Hire our engineers" [level=2]
   - paragraph: Every service runs two days a week, alongside your team.

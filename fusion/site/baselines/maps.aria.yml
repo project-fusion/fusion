@@ -114,7 +114,6 @@
     - link "OpenStreetMap":
       - /url: https://www.openstreetmap.org/copyright
     - status
-  - text: Press a count to zoom in. Press a point to see its name.
   - paragraph: What you can add
   - heading "All HTML elements" [level=2]
   - paragraph: Place markers, routes, and live positions inside the map. Each takes a tone, such as primary or danger, for its color.
@@ -150,7 +149,6 @@
       - button "Zoom out"
       - button "Face north"
     - status
-  - text: Press 3D to lay the valley flat. Open the layers menu for satellite imagery.
   - paragraph: Layers
   - heading "One menu for every layer" [level=2]
   - paragraph: Terrain, buildings, imagery, and weather are each an HTML element you place inside the map.
