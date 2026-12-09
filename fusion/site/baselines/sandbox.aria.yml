@@ -640,6 +640,11 @@
       - text: Video
       - link "Video documentation":
         - /url: /design/components/video
+    - treeitem "Video Embed Video Embed documentation Experimental" [level=1]:
+      - text: Video Embed
+      - link "Video Embed documentation":
+        - /url: /design/components/video-embed
+      - img "Experimental"
     - treeitem "Video Playlist Video Playlist documentation" [level=1]:
       - text: Video Playlist
       - link "Video Playlist documentation":
