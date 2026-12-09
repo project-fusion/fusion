@@ -194,7 +194,7 @@ describe('a toggle with no name', () => {
 
 /* **A toggle that holds only an icon says so**, so the styled tier can draw it
    square, as an Icon Button is (the owner, December 9, 2026). Words, or a count
-   in `end`, make it a labelled toggle. */
+   in `end`, make it a labeled toggle. */
 describe('a toggle that holds only an icon', () => {
   const icon = '<svg viewBox="0 0 1 1"></svg>'
 

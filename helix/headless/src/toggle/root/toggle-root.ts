@@ -172,6 +172,10 @@ export class HelixHeadlessToggle extends MixinSelectableItem(HelixElement) {
     /* A toggle that shows only an icon is announced as "toggle button,
        pressed" and nothing else. Development builds only. */
     auditName(this, () => this.partNamed('item'), 'toggle')
+    /* Once on the root, which every slot's `slotchange` bubbles to, rather
+       than a binding on each slot, which would change the markup a server
+       ships. */
+    this.renderRoot.addEventListener('slotchange', this.markIconOnly)
     this.markIconOnly()
   }
 
@@ -244,7 +248,7 @@ export class HelixHeadlessToggle extends MixinSelectableItem(HelixElement) {
       ?disabled=${this.disabled}
       tabindex=${alone || (this.focusable ?? this.selected) || !this.childrenKnown ? '0' : '-1'}
       @click=${() => this.select()}
-    ><slot name="start" @slotchange=${this.markIconOnly}></slot><span part="label"><slot @slotchange=${this.markIconOnly}></slot></span><slot name="end" @slotchange=${this.markIconOnly}></slot></button>`
+    ><slot name="start"></slot><span part="label"><slot></slot></span><slot name="end"></slot></button>`
   }
 }
 
