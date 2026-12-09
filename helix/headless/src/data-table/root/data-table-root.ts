@@ -595,20 +595,6 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   protected override statusSlots = true
 
   /**
-   * How many rows' height a loading table with no rows keeps, so the page
-   * under it holds still when they arrive. Unset, 0, a paginated table keeps
-   * a page, `page-size` rows, and any other keeps the loading line's one.
-   *
-   * **A page because a page is what comes back.** A loading table stood 100
-   * pixels tall, its headings and the loading line, and 208 once four rows
-   * arrived, so everything under it moved down the moment the data came.
-   * Only while `loading` is set and there are no rows: a table that reloads
-   * keeps the rows it has, dimmed, and needs no room.
-   */
-  @property({ attribute: 'loading-rows', converter: numberConverter('loading-rows', 0, 'rows') })
-  loadingRows = 0
-
-  /**
    * The word for an ascending sort, in a `sorted-label` that writes `{order}`.
    *
    * @deprecated Write the whole sentence for each order in `sorted-label`, with
@@ -838,6 +824,20 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    */
   @property()
   label = ''
+
+  /**
+   * How many rows' height a loading table with no rows keeps, so the page
+   * under it holds still when they arrive. Unset, 0, a paginated table keeps
+   * a page, `page-size` rows, and any other keeps the loading line's one.
+   *
+   * **A page because a page is what comes back.** A loading table stood 100
+   * pixels tall, its headings and the loading line, and 208 once four rows
+   * arrived, so everything under it moved down the moment the data came.
+   * Only while `loading` is set and there are no rows: a table that reloads
+   * keeps the rows it has, dimmed, and needs no room.
+   */
+  @property({ attribute: 'loading-rows', converter: numberConverter('loading-rows', 0, 'rows') })
+  loadingRows = 0
 
   /**
    * Draws a row after the last one with a button that asks for more rows.
