@@ -127,6 +127,23 @@
   --site-lattice-pitch: var(--helix-space-md);
 }
 
+/**
+ * **Above 1440, the whole site grows a little with the screen.** Type, the
+ * column, the gaps and the header were all held at their 1440 sizes, so on a
+ * 2560 display the docs set 14px body in a column 36% as wide as the screen,
+ * and at 3840 the page sat in the middle third (rounds 18 and 19, queue row
+ * 575). Everything here is set in rem, so a root that grows scales all of it
+ * together: 16px up to 1440, about 17.7 at 1920, and 20 from 2560, where it
+ * stops, so body text reads at 17.5 and the hero at 84. Percentages, so a
+ * reader's own browser font size still scales the whole thing. Nothing at
+ * 1440 or below moves.
+ */
+@media (width > 90rem) {
+  html {
+    font-size: clamp(100%, calc(100% + (100vw - 90rem) * 0.0036), 125%);
+  }
+}
+
 /* Full width, held off the edges by the inset. **And its content no wider
    than a band's**, `--site-band-measure`, centered by the padding so the
    shell still runs edge to edge: past about 1700 a shell's rows, cards and
