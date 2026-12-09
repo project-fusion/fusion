@@ -1417,6 +1417,15 @@ helix-toggle[disabled]::part(item) {
   margin-block-start: calc(var(--helix-space-xs) * -1);
 }
 
+/* **A Megamenu Item drawn as a row with an icon or a line about it** takes the
+   same pull, so two of them stand 67 pixels row to row, as two recipe links
+   do. The item draws its own padding, so without this the group's `xs` gap
+   stood between them and stacked items sat 8 pixels further apart. */
+:is(helix-megamenu-item:state(has-icon), helix-megamenu-item:state(has-description))
+  + :is(helix-megamenu-item:state(has-icon), helix-megamenu-item:state(has-description)) {
+  margin-block-start: calc(var(--helix-space-xs) * -1);
+}
+
 /* No color of its own. */
 [data-megamenu-item] > :where(helix-icon, img, svg) {
   --icon-size: var(--helix-size-icon-lg);
