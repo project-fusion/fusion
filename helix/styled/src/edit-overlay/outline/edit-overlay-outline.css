@@ -128,6 +128,11 @@
   top: calc(var(--_tag-height) * -1);
 }
 
+:host(:state(field):state(tag-left)) [part="tag"] {
+  left: var(--helix-space-xs);
+  right: auto;
+}
+
 :host(:state(field):state(tag-bottom)) [part="tag"] {
   border-radius: 0 0 var(--helix-radii-sm) var(--helix-radii-sm);
   bottom: calc(var(--_tag-height) * -1);

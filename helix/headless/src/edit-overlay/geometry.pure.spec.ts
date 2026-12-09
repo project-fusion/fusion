@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'bun:test'
-import { placeBar, readBoxes, tagSide, unionOf, writeBoxes } from './geometry.js'
+import {
+  placeBar,
+  placeBarClear,
+  readBoxes,
+  tagCorner,
+  tagSide,
+  unionOf,
+  writeBoxes,
+} from './geometry.js'
 
 describe('reading boxes', () => {
   test('reads the short form, four numbers to a box, boxes separated by commas', () => {
@@ -92,5 +100,55 @@ describe('placing the format bar', () => {
   test('keeps it inside the overlay across', () => {
     expect(placeBar({ height: 20, width: 40, x: 0, y: 300 }, size, bounds, 8).x).toBe(0)
     expect(placeBar({ height: 20, width: 40, x: 980, y: 300 }, size, bounds, 8).x).toBe(800)
+  })
+})
+
+describe('the corner a field tag takes', () => {
+  const bounds = { height: 800, width: 390, x: 0, y: 0 }
+  const title = { height: 100, width: 300, x: 40, y: 100 }
+  const tag = { height: 16, width: 40 }
+
+  test('is the top right corner where nothing is there', () => {
+    expect(tagCorner(title, tag, 8, [], bounds)).toEqual({ edge: 'top', side: 'right' })
+  })
+
+  test('moves along the top edge before it drops to the bottom', () => {
+    const tools = { height: 30, width: 120, x: 230, y: 70 }
+    expect(tagCorner(title, tag, 8, [tools], bounds)).toEqual({ edge: 'top', side: 'left' })
+  })
+
+  test('drops to the bottom where the whole top band is covered', () => {
+    const above = { height: 20, width: 390, x: 0, y: 80 }
+    expect(tagCorner(title, tag, 8, [above], bounds)).toEqual({ edge: 'bottom', side: 'right' })
+  })
+
+  test('keeps off another field below and the fixed header above', () => {
+    const lede = { height: 20, width: 150, x: 200, y: 200 }
+    const header = { ...bounds, height: 700, y: 100 }
+    expect(tagCorner(title, tag, 8, [lede], header)).toEqual({ edge: 'bottom', side: 'left' })
+  })
+})
+
+describe('placing the format bar clear of text', () => {
+  const bounds = { height: 800, width: 390, x: 0, y: 0 }
+  const size = { height: 36, width: 160 }
+  const field = { height: 60, width: 330, x: 20, y: 100 }
+  const selection = { height: 20, width: 100, x: 120, y: 100 }
+
+  test('sits above the selection where that covers nothing', () => {
+    expect(placeBarClear(selection, field, size, bounds, 8, []).y).toBe(56)
+  })
+
+  test('goes below the field where a heading is above and the field has lines below', () => {
+    const heading = { height: 30, width: 330, x: 20, y: 60 }
+    const lines = [
+      { height: 20, width: 330, x: 20, y: 120 },
+      { height: 20, width: 200, x: 20, y: 140 },
+    ]
+    expect(placeBarClear(selection, field, size, bounds, 8, [heading, ...lines])).toEqual({
+      side: 'below',
+      x: 90,
+      y: 168,
+    })
   })
 })
