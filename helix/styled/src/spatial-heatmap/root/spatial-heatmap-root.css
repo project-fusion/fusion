@@ -346,10 +346,39 @@
 }
 
 [part="legend-swatch"] {
-  background-color: var(--heatmap-tone);
+  /* **The swatch is drawn as the cells are**, through the material and the
+     emphasis the strip takes, so the legend matches what it explains: at the
+     tone's full strength it stood darker than glass and frosted cells, in the
+     first pictures of the legend. */
+  --_legend-paint: var(--heatmap-tone);
+
+  background-color: color-mix(
+    in oklab,
+    var(--_legend-fill, var(--_legend-paint))
+      calc(var(--_legend-area, 1) * var(--_spatial-heatmap-through, 1) * 100%),
+    transparent
+  );
   block-size: 1em;
   border-radius: calc(var(--helix-radii-sm) * 0.5);
   inline-size: 1em;
+}
+
+:host([emphasis="outlined"]) [part="legend-swatch"],
+:host([emphasis="subtle"]) [part="legend-swatch"] {
+  box-shadow: inset 0 0 0 var(--helix-border-thin)
+    color-mix(
+      in oklab,
+      var(--_legend-paint) calc(var(--_spatial-heatmap-through, 1) * 100%),
+      transparent
+    );
+}
+
+:host([emphasis="outlined"]) [part="legend-swatch"] {
+  --_legend-fill: color-mix(in oklab, var(--_legend-paint) 60%, var(--helix-color-background));
+}
+
+:host([emphasis="subtle"]) [part="legend-swatch"] {
+  --_legend-area: 0.2;
 }
 
 /* Forced colors: the tones are the reading, so the faces keep them, and every
