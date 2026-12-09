@@ -208,11 +208,11 @@ A spatial chart draws nothing behind its plot, as a flat chart does. Set
 
 `Spatial Heatmap` draws a legend under its strip, as `Heatmap` does: the first
 threshold, a swatch for each tone, and the last threshold with a plus. Set
-`no-legend` to leave it out. The other five draw no legend. Where a chart's
-colors stand for its series, put a `Legend` beside it with `for` naming the
-same table, as you would for a flat chart. Where they stand for a `group-by`
-column, as in `Spatial Treemap` and `Spatial Scatter Chart`, a `Legend` cannot
-list the groups, so name them in text beside the chart.
+`no-legend` to leave it out. The other five draw no legend, so put a `Legend`
+beside one with `for` naming the same table, as you would for a flat chart.
+Where the colors stand for a `group-by` column, as in `Spatial Treemap` and
+`Spatial Scatter Chart`, set `entries="groups"` and the same `group-by` on the
+`Legend`, and it lists the groups in the colors the chart draws them in.
 
 ## When a 3D bar or ribbon chart fits
 
