@@ -84,7 +84,10 @@ helix-headless-edit-overlay-outline:state(presence)::part(outline) {
 }
 
 helix-headless-edit-overlay-outline::part(tag) {
+  align-items: center;
   background: var(--_ink);
+  display: flex;
+  gap: 0.25rem;
   border: 0;
   color: var(--_on-ink);
   font:
@@ -111,13 +114,6 @@ helix-headless-edit-overlay-outline:state(tag-left)::part(tag) {
 helix-headless-edit-overlay-outline:state(tag-bottom)::part(tag) {
   bottom: -1.5rem;
   top: auto;
-}
-
-helix-headless-edit-overlay-outline::part(tag) svg,
-helix-headless-edit-overlay-outline::part(add) svg {
-  block-size: 0.875rem;
-  fill: currentColor;
-  inline-size: 0.875rem;
 }
 
 helix-headless-edit-overlay-outline::part(add) {
@@ -157,13 +153,6 @@ helix-headless-edit-overlay-format-bar::part(controls) {
   pointer-events: auto;
   position: absolute;
   top: var(--edit-overlay-format-bar-y);
-}
-
-helix-headless-edit-overlay-tools svg,
-helix-headless-edit-overlay-format-bar svg {
-  block-size: 1rem;
-  fill: currentColor;
-  inline-size: 1rem;
 }
 
 helix-headless-edit-overlay::part(insertion) {
