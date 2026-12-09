@@ -575,6 +575,9 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
 
   private observer: ResizeObserver | undefined = undefined
 
+  /** The frame a measured width waits for, so the next notice can replace it. */
+  private widthFrame = 0
+
   private announced: number | undefined = undefined
 
   /**
@@ -906,11 +909,23 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
     /* Guarded because Lit SSR provides no `ResizeObserver`, and a component that
        measures itself to render has to render without the measurement first. */
     if (typeof ResizeObserver !== 'undefined') {
+      /* **Written on the next frame, not in the notice.** A page that answers
+         `helix-resize` by changing the grid's width, as one whose growth brings
+         in a scrollbar does, changed a size this observer watches while the
+         browser was still delivering, and raised "ResizeObserver loop completed
+         with undelivered notifications" (round 22). The width that arrives last
+         in a frame is the one drawn. */
       this.observer = new ResizeObserver((entries) => {
         const measured = entries[0]?.contentRect.width
-        if (measured !== undefined && measured !== this.width) {
-          this.width = measured
+        if (measured === undefined) {
+          return
         }
+        cancelAnimationFrame(this.widthFrame)
+        this.widthFrame = requestAnimationFrame(() => {
+          if (measured !== this.width) {
+            this.width = measured
+          }
+        })
       })
       this.observer.observe(this)
     }
@@ -921,6 +936,7 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
     this.removeEventListener('keydown', this.onKeydown)
     this.observer?.disconnect()
     this.observer = undefined
+    cancelAnimationFrame(this.widthFrame)
   }
 
   /**
