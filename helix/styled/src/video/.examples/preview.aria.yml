@@ -1,8 +1,7 @@
-- group "Product walkthrough":
+- group "Sintel, the opening titles":
   - status
-  - alert: This video could not be played
   - button "Play"
-  - text: 0:00 / 0:00
+  - text: 0:00 / 0:06
   - slider "Seek": "0"
   - button "Mute"
   - slider "Volume": "1"
