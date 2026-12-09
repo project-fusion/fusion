@@ -296,18 +296,6 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
   growAgain = false
 
   /**
-   * Leaves out the legend the strip draws under its footer: the first of
-   * `thresholds`, a swatch of each of `tones` in order, and the last threshold
-   * with a plus, so a reader can tell what a tone stands for. The legend is
-   * drawn only where `thresholds` and `tones` are both set, since a cell's own
-   * `data-tone` has no scale to show, and is hidden from assistive technology,
-   * which hears the busiest reading and the total from the strip's overview.
-   * Drawn by default since December 9, 2026, by the owner's decision.
-   */
-  @property({ attribute: 'no-legend', reflect: true, type: Boolean })
-  noLegend = false
-
-  /**
    * The smallest a cell may get before the strip draws fewer of them, in CSS pixels.
    *
    * **Set this only to overrule what the strip actually draws.** The arithmetic
@@ -328,6 +316,18 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
    */
   @property({ attribute: 'min-cell', converter: numberConverter('min-cell', 8, 'pixels') })
   minCell = 8
+
+  /**
+   * Leaves out the legend the strip draws under its footer: the first of
+   * `thresholds`, a swatch of each of `tones` in order, and the last threshold
+   * with a plus, so a reader can tell what a tone stands for. The legend is
+   * drawn only where `thresholds` and `tones` are both set, since a cell's own
+   * `data-tone` has no scale to show, and is hidden from assistive technology,
+   * which hears the busiest reading and the total from the strip's overview.
+   * Drawn by default since December 9, 2026, by the owner's decision.
+   */
+  @property({ attribute: 'no-legend', reflect: true, type: Boolean })
+  noLegend = false
 
   /**
    * The `overview`'s sentence. `{busiestLabel}` and `{totalLabel}` are
