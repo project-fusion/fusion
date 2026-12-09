@@ -31,9 +31,13 @@ const start = (frame: HTMLElement): (() => void) => {
      while the model downloads rather than empty ground. */
   const graph = frame as HTMLElement & { loading: boolean }
   graph.loading = true
-  frame.addEventListener('helix-graph-ready', () => {
-    graph.loading = false
-  }, { once: true })
+  frame.addEventListener(
+    'helix-graph-ready',
+    () => {
+      graph.loading = false
+    },
+    { once: true },
+  )
   void modelOf(frame).then((model) => {
     if (stopped) {
       return
