@@ -97,7 +97,6 @@ helix-listbox::part(search-field) {
   --option-block-padding: var(--_command-row);
 }
 
-
 /* The keys a reader can press, under the list. */
 [part="footer"] {
   align-items: center;
