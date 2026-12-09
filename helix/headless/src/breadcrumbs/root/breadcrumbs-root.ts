@@ -10,10 +10,21 @@ import {
   words,
 } from '@fusion.dev/helix-core'
 import { nothing, type PropertyValues, type TemplateResult } from 'lit'
-import { property, state } from 'lit/decorators.js'
+import { property } from 'lit/decorators.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { html } from 'lit/static-html.js'
 import { HelixHeadlessBreadcrumb } from '../breadcrumb/breadcrumb.js'
+
+/**
+ * A crumb's words, from what it holds in its default slot, so a control in its
+ * `end` slot does not name the row that stands for it in a fold's menu.
+ */
+const wordsOf = (crumb: Element): string =>
+  [...crumb.childNodes]
+    .filter((node) => !(node instanceof Element && node.slot !== ''))
+    .map((node) => node.textContent ?? '')
+    .join('')
+    .trim()
 
 /** One step of a trail written as data, for `items`. */
 export interface BreadcrumbItem {
@@ -50,18 +61,17 @@ export interface BreadcrumbItem {
  * `items` is an array of `{ label, href }`. Slotted crumbs follow them. Use one
  * way or the other in a trail.
  *
- * With `max-items`, a trail that is longer folds its middle into one place:
- * the first crumb, a button, then the last `max-items` less one. The button is
- * named by `expand-label` and shows the whole trail, moving focus to the first
- * crumb it brought back. A trail drawn from `items` draws the button as a
- * crumb of its own, and a new `items` folds again. A slotted trail hides the
- * crumbs it folds, which take no room, and its first crumb draws the button
- * after its link; a change to the crumbs folds again.
+ * With `max-items`, a trail that is longer folds its middle into a menu: the
+ * first crumb, a button, then the last `max-items` less one. The first crumb
+ * draws the button after its link. It is a ghost Icon Button named by
+ * `expand-label`, and it opens a Menu with a row for each folded crumb, each
+ * row a link to its crumb. A slotted trail hides the crumbs it folds, which
+ * take no room. A change to the crumbs, or a new `items`, folds again.
  *
  * **Keyboard.** Each crumb with an `href` is a link and one tab stop, and
  * Enter follows it. The current page and the separators are not in the tab
- * order. In a folded trail, Enter or Space on the fold's button shows the
- * whole trail and moves focus to the first crumb it brought back.
+ * order. In a folded trail, Enter or Space on the fold's button opens its
+ * menu, and the menu's own keys move among the rows.
  *
  * @since 0.1.0
  * @status stable
@@ -80,14 +90,13 @@ export interface BreadcrumbItem {
  * the crumb that holds the folded items where the gap should appear.
  *
  * @csspart crumb - Each crumb drawn from `items`.
- * @csspart crumb-collapsed - The crumb that holds the folded middle of a trail longer than `max-items`.
  * @csspart crumb-current - The crumb drawn from `items` for the current page.
- * @csspart crumb-expand - The fold button a crumb draws after the first crumb of a folded slotted trail. A trail drawn from `items` draws its fold as a crumb of its own, `crumb-collapsed`, so this one is never drawn there.
- * @csspart crumb-fold-separator - The chevron before that button.
+ * @csspart crumb-expand - The button that opens the fold's menu, drawn by the first crumb drawn from `items` when the trail is longer than `max-items`.
+ * @csspart crumb-fold - The fold's Menu, drawn by that first crumb.
+ * @csspart crumb-fold-item - Each row of the fold's menu, a link to a folded crumb.
  * @csspart crumb-link - The link, or the current page's words, of a crumb drawn from `items`.
- * @csspart crumb-separator - The separator before a crumb drawn from `items`.
- * @csspart crumb-separator-mark - The chevron, or the slash under `separator="slash"`, before a crumb drawn from `items`.
- * @csspart expand - The button in the folded crumb that shows the whole trail.
+ * @csspart crumb-separator - The separator before a crumb drawn from `items`, and before the fold's button.
+ * @csspart crumb-separator-mark - The chevron, or the slash under `separator="slash"`, before a crumb drawn from `items` and before the fold's button.
  * @csspart list - The ordered list.
  */
 @customElement('helix-headless-breadcrumbs')
@@ -99,7 +108,8 @@ export class HelixHeadlessBreadcrumbs extends HelixElement {
   static words = 'helix-breadcrumbs'
 
   /**
-   * The name of the button that shows a folded trail's hidden crumbs. `{count}`
+   * The name of the button that opens the menu of a folded trail's hidden
+   * crumbs, and of the menu. `{count}`
    * is how many it shows, written in the locale, and a language with plural
    * forms writes them: `{count, plural, one {# weiteren zeigen} other {#
    * weitere zeigen}}`.
@@ -157,36 +167,11 @@ export class HelixHeadlessBreadcrumbs extends HelixElement {
   @property({ reflect: true })
   separator?: 'slash'
 
-  /** Whether a reader has asked to see the whole of a folded trail. */
-  @state()
-  private expanded = false
-
   /** The crumbs slotted into the trail, in order. */
   private get slotted(): HelixHeadlessBreadcrumb[] {
     return (
       this.renderRoot?.querySelector<HTMLSlotElement>('slot:not([name])')?.assignedElements() ?? []
     ).filter((one): one is HelixHeadlessBreadcrumb => one instanceof HelixHeadlessBreadcrumb)
-  }
-
-  /** Shows the whole of a folded slotted trail and moves focus to the first crumb it brought back. */
-  private readonly unfold = (): void => {
-    this.expanded = true
-    this.updateComplete.then(() => {
-      const crumb = this.slotted[1]
-      const link =
-        crumb?.shadowRoot?.querySelector<HTMLElement>('a[part="link"]') ??
-        crumb?.querySelector<HTMLElement>('a[href]')
-      link?.focus()
-    })
-  }
-
-  /** Shows the whole trail and moves focus to the first crumb it brought back. */
-  private readonly expand = (): void => {
-    this.expanded = true
-    this.updateComplete.then(() => {
-      const crumb = this.renderRoot.querySelectorAll('[part~="crumb"]')[1]
-      crumb?.shadowRoot?.querySelector<HTMLElement>('a, [part="link"]')?.focus()
-    })
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -195,9 +180,6 @@ export class HelixHeadlessBreadcrumbs extends HelixElement {
     // an author's `aria-label` names it without anything being copied inward.
     // The default name goes the same way, and an attribute beats internals.
     hostAria(internalsOf(this), { label: this.label || this.fallbackLabel, role: 'navigation' })
-    if (changed.has('items') && changed.get('items') !== undefined) {
-      this.expanded = false
-    }
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -209,7 +191,7 @@ export class HelixHeadlessBreadcrumbs extends HelixElement {
   private get folded(): number {
     const most = this.maxItems ?? 0
     const count = this.items.length
-    return !this.expanded && most >= 2 && count > most ? count - most : 0
+    return most >= 2 && count > most ? count - most : 0
   }
 
   /**
@@ -224,17 +206,20 @@ export class HelixHeadlessBreadcrumbs extends HelixElement {
        up to the last `max-items` less one. */
     const most = this.maxItems ?? 0
     const fold =
-      !this.expanded && this.items.length === 0 && most >= 2 && crumbs.length > most
-        ? crumbs.length - most
-        : 0
+      this.items.length === 0 && most >= 2 && crumbs.length > most ? crumbs.length - most : 0
+    /* A crumb's link, or the link of your own it holds where it has no `href`. */
+    const folded = crumbs.slice(1, 1 + fold).map((crumb) => ({
+      href: crumb.href || (crumb.querySelector('a[href]')?.getAttribute('href') ?? ''),
+      label: wordsOf(crumb),
+    }))
     const label = fold > 0 ? formatWords(this, 'expandLabel', { count: fold }) : ''
     crumbs.forEach((crumb, index) => {
       whenHydrated(crumb, () => {
         crumb.implied = !marked && this.items.length === 0 && index === crumbs.length - 1
         crumb.folded = index > 0 && index <= fold
         crumb.fold = index === 0 ? fold : 0
+        crumb.foldCrumbs = index === 0 ? folded : []
         crumb.foldLabel = index === 0 ? label : ''
-        crumb.onFold = index === 0 && fold > 0 ? this.unfold : undefined
         crumb.mark = this.separator ?? 'chevron'
       })
     })
@@ -242,7 +227,6 @@ export class HelixHeadlessBreadcrumbs extends HelixElement {
 
   /** New crumbs fold again, as a new `items` does. */
   private readonly handleSlotChange = (): void => {
-    this.expanded = false
     this.markLast()
   }
 
@@ -257,43 +241,28 @@ export class HelixHeadlessBreadcrumbs extends HelixElement {
     const crumb = this.tag('breadcrumb')
     const last = this.items.length - 1
     const folded = this.folded
-    /* The first crumb, then the fold, then the rest from past what it holds. */
+    const label = folded > 0 ? formatWords(this, 'expandLabel', { count: folded }) : ''
+    const hidden = this.items
+      .slice(1, 1 + folded)
+      .map((item) => ({ href: item.href ?? '', label: item.label }))
+    /* The first crumb, which draws the fold, then the rest from past what it holds. */
     const shown = this.items
       .map((item, index) => ({ index, item }))
       .filter(({ index }) => folded === 0 || index === 0 || index > folded)
-    const fold =
-      folded === 0
-        ? nothing
-        : html`<${crumb}
-            part="crumb crumb-collapsed"
-            exportparts="expand: crumb-expand, fold-separator: crumb-fold-separator, link: crumb-link, separator: crumb-separator, separator-mark: crumb-separator-mark"
-            .mark=${this.separator ?? 'chevron'}
-            ><button
-              part="expand"
-              type="button"
-              aria-label=${formatWords(this, 'expandLabel', { count: folded })}
-              @click=${this.expand}
-            >
-              …
-            </button></${crumb}
-          >`
-    const first = shown.slice(0, 1)
-    const rest = shown.slice(1)
     const draw = ({ index, item }: { index: number; item: BreadcrumbItem }) => html`<${crumb}
         part="crumb${index === last ? ' crumb-current' : ''}"
-        exportparts="expand: crumb-expand, fold-separator: crumb-fold-separator, link: crumb-link, separator: crumb-separator, separator-mark: crumb-separator-mark"
+        exportparts="expand: crumb-expand, fold: crumb-fold, fold-item: crumb-fold-item, link: crumb-link, separator: crumb-separator, separator-mark: crumb-separator-mark"
         href=${index === last ? nothing : (item.href ?? nothing)}
         rel=${item.rel ?? nothing}
         target=${item.target ?? nothing}
         ?current=${index === last}
+        .fold=${index === 0 ? folded : 0}
+        .foldCrumbs=${index === 0 ? hidden : []}
+        .foldLabel=${index === 0 ? label : ''}
         .mark=${this.separator ?? 'chevron'}
         >${item.label}</${crumb}
       >`
-    return html`${repeat(first, ({ index }) => index, draw)}${fold}${repeat(
-      rest,
-      ({ index }) => index,
-      draw,
-    )}`
+    return html`${repeat(shown, ({ index }) => index, draw)}`
   }
 
   protected override render(): TemplateResult {

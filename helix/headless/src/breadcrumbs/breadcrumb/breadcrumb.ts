@@ -10,7 +10,7 @@ import {
   slotFilled,
   slotNamed,
 } from '@fusion.dev/helix-core'
-import { caretRight } from '@fusion.dev/helix-icons'
+import { caretRight, dotsThree } from '@fusion.dev/helix-icons'
 import {
   type CSSResultGroup,
   css,
@@ -21,6 +21,11 @@ import {
 } from 'lit'
 import { property } from 'lit/decorators.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
+import { html as staticHtml } from 'lit/static-html.js'
+/* Relative, so this registers the headless tags, and the styled crumb's own
+   imports register the styled ones. `tier` picks which the fold draws. */
+import '../../icon-button/index.js'
+import '../../menu/index.js'
 
 /**
  * @summary One step in a breadcrumb trail.
@@ -65,11 +70,12 @@ import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
  * @event {HelixBeforeSelectEvent} helix-before-select - A plain press on the crumb's link, with its `href` as the value, before the browser follows it. Cancelable: cancel it to keep the browser from following, as a client-side router does.
  * @event {HelixSelectEvent} helix-select - Fired after a plain press on the crumb's link stood, with its `href` as the value, before the browser follows it.
  *
- * @csspart expand - The button after the first crumb of a folded slotted trail, which shows the folded crumbs.
- * @csspart fold-separator - The chevron before that button.
+ * @csspart expand - The Icon Button after the first crumb of a folded trail, which opens the menu of the folded crumbs.
+ * @csspart fold - The Menu of the crumbs a folded trail hides after this one. The chevron before it is a second `separator` part.
+ * @csspart fold-item - Each row of that menu, a Menu Item that links to a folded crumb.
  * @csspart link - The crumb itself, which is an `<a>` where `href` is set.
- * @csspart separator - The separator preceding the item.
- * @csspart separator-mark - The chevron between crumbs, or the slash under the trail's `separator="slash"`, shown when no separator is slotted.
+ * @csspart separator - The separator preceding the item, and the one before its fold.
+ * @csspart separator-mark - The chevron between crumbs and before a fold, or the slash under the trail's `separator="slash"`, shown when no separator is slotted.
  *
  * @cssstate current - While the crumb is the current page, marked `current` or the last of a trail with none marked.
  * @cssstate end - While the `end` slot holds something, so a stylesheet can join
@@ -81,11 +87,12 @@ export class HelixHeadlessBreadcrumb extends HelixElement {
   protected static override markRules = [MIRROR_RULE]
 
   /* The first crumb has nothing before it to separate it from, so its
-     separator is not drawn, in this tier as in the styled one. Content, as
+     separator is not drawn, in this tier as in the styled one. The one
+     before its fold is, since the fold follows its label. Content, as
      `Blockquote`'s marks are, so it is decided here; the styled tier replaces
      the sheet and keeps the rule. */
   static override styles: CSSResultGroup = css`
-    :host(:first-child) [part='separator'] {
+    :host(:first-child) [part='separator']:not([data-fold]) {
       display: none;
     }
 
@@ -109,12 +116,19 @@ export class HelixHeadlessBreadcrumb extends HelixElement {
   fold = 0
 
   /**
+   * @internal Set by the trail: the crumbs it folded after this one, each with
+   * its link and its words, which the fold's menu lists.
+   */
+  @property({ attribute: false })
+  foldCrumbs: readonly { readonly href: string; readonly label: string }[] = []
+
+  /**
    * @internal Set by the trail: whether this crumb is folded away.
    */
   @property({ attribute: false })
   folded = false
 
-  /** @internal Set by the trail: the name of the button that shows the folded crumbs. */
+  /** @internal Set by the trail: the name of the button that opens the menu of the folded crumbs. */
   @property({ attribute: false })
   foldLabel = ''
 
@@ -152,9 +166,6 @@ export class HelixHeadlessBreadcrumb extends HelixElement {
    */
   @property({ attribute: false })
   mark: 'chevron' | 'slash' = 'chevron'
-
-  /** @internal Set by the trail: what a press on the fold's button does. */
-  onFold: (() => void) | undefined = undefined
 
   /**
    * The link's `rel` value, which describes how the linked page relates to this
@@ -199,17 +210,30 @@ export class HelixHeadlessBreadcrumb extends HelixElement {
   }
 
   /**
-   * The button that shows the crumbs a slotted trail folded after this one,
-   * with a chevron before it, drawn after the crumb's own label.
+   * The menu of the crumbs the trail folded after this one, drawn after the
+   * crumb's own label with the trail's mark before it. A ghost Icon Button
+   * named by `foldLabel` opens it, and each row is a link to its crumb.
    */
   protected renderFold(): TemplateResult | typeof nothing {
     if (this.fold === 0) {
       return nothing
     }
-    return html`<span part="fold-separator" aria-hidden="true">${this.renderMark()}</span
-      ><button part="expand" type="button" aria-label=${this.foldLabel} @click=${() => this.onFold?.()}>
-        …
-      </button>`
+    const menu = this.tag('menu')
+    const row = this.tag('menu-item')
+    const button = this.tag('icon-button')
+    return html`<span part="separator" data-fold aria-hidden="true">${this.renderMark()}</span
+      >${staticHtml`<${menu} part="fold" label=${this.foldLabel}
+        ><${button} part="expand" slot="trigger" emphasis="ghost" label=${this.foldLabel}
+          ><svg aria-hidden="true" data-glyph fill="currentColor" viewBox=${dotsThree.viewBox}>
+            ${unsafeSVG(dotsThree.content)}
+          </svg></${button}
+        >${this.foldCrumbs.map(
+          (crumb) =>
+            staticHtml`<${row} part="fold-item" href=${crumb.href} value=${crumb.href}
+              >${crumb.label}</${row}
+            >`,
+        )}</${menu}
+      >`}`
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -245,28 +269,24 @@ export class HelixHeadlessBreadcrumb extends HelixElement {
    * without reimplementing the crumb, its link and its current-page branch.
    */
   protected renderSeparator(): TemplateResult {
-    return html`<slot name="separator">${this.renderMark(true)}</slot>`
+    return html`<slot name="separator">${this.renderMark()}</slot>`
   }
 
   /**
    * The trail's mark: a chevron, mirrored on a right-to-left page because it
    * points the way the trail runs, or a slash, which is a character and is
-   * written the same way in either direction.
+   * written the same way in either direction. Drawn before the crumb and
+   * before its fold, so one `separator-mark` rule styles both.
    */
-  private renderMark(named = false): TemplateResult {
+  private renderMark(): TemplateResult {
     /* The part written out rather than bound, so the parts check sees it
        rendered. */
     if (this.mark === 'slash') {
-      return named
-        ? html`<span part="separator-mark" data-mark="slash">/</span>`
-        : html`<span data-mark="slash">/</span>`
+      return html`<span part="separator-mark" data-mark="slash">/</span>`
     }
-    const chevron = unsafeSVG(caretRight.content)
-    return named
-      ? html`<svg part="separator-mark" data-mirror fill="currentColor" viewBox=${caretRight.viewBox}>
-          ${chevron}
-        </svg>`
-      : html`<svg data-mirror fill="currentColor" viewBox=${caretRight.viewBox}>${chevron}</svg>`
+    return html`<svg part="separator-mark" data-mirror fill="currentColor" viewBox=${caretRight.viewBox}>
+      ${unsafeSVG(caretRight.content)}
+    </svg>`
   }
 
   protected override render(): TemplateResult {

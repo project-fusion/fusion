@@ -129,7 +129,7 @@ describe('the separator', () => {
       }
     ).styles
     expect(declared?.cssText?.replace(/\s+/g, ' ')).toContain(
-      ":host(:first-child) [part='separator'] { display: none; }",
+      ":host(:first-child) [part='separator']:not([data-fold]) { display: none; }",
     )
   })
 })

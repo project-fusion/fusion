@@ -33,29 +33,6 @@
   padding: var(--helix-space-none);
 }
 
-/* The button standing in for the folded middle of a long trail, drawn as a
-   crumb's link is: the same padding, corner, ink and hover fill. */
-[part="expand"] {
-  all: unset;
-  border-radius: var(--breadcrumbs-radius, var(--helix-radii-sm));
-  box-sizing: border-box;
-  color: var(--breadcrumbs-link-color, var(--helix-color-foreground-muted));
-  cursor: pointer;
-  /* A crumb's even line, so the button is as tall as the links beside it. */
-  line-height: round(up, calc(1em * var(--helix-leading-normal)), 2px);
-  padding: var(--helix-space-2xs) var(--helix-space-xs);
-}
-
-[part="expand"]:hover {
-  background-color: var(--breadcrumbs-hover-background-color, var(--helix-color-hover));
-  color: var(--breadcrumbs-current-color, var(--helix-color-foreground));
-}
-
-[part="expand"]:focus-visible {
-  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
-  outline-offset: var(--helix-size-focus-offset);
-}
-
 /* Print: where this page sits, which is worth having on a page with no back button.
  *
  * `@media print` does not cross a shadow boundary, so a page cannot answer this

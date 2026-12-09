@@ -1,7 +1,11 @@
 import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessBreadcrumb } from '@fusion.dev/helix-headless/breadcrumbs'
 import type { CSSResultGroup } from 'lit'
+import { styles as glyphStyles } from '../../shared/glyph/glyph.css.js'
 import { styles } from './breadcrumb.css.js'
+/* The fold's menu and its button, in this tier's styles. */
+import '../../icon-button/index.js'
+import '../../menu/index.js'
 
 /**
  * @summary One step in a breadcrumb trail.
@@ -38,7 +42,10 @@ import { styles } from './breadcrumb.css.js'
  */
 @customElement('helix-breadcrumb')
 export class HelixBreadcrumb extends HelixHeadlessBreadcrumb {
-  static override styles: CSSResultGroup = styles
+  /* The fold draws this tier's Menu, Menu Item, and Icon Button. */
+  static override tier = 'helix-'
+
+  static override styles: CSSResultGroup = [glyphStyles, styles]
 }
 
 declare global {
