@@ -674,8 +674,8 @@
 /* **A loading table with no rows draws the rows it keeps room for**, a cell
    under each column at the row pitch and the column widths the rows will take,
    with a rule under each as a row has, so nothing changes shape when they
-   arrive. A bar in each cell, a step of the ink, at three lengths so the column
-   does not read as one block. They pulse slowly, and hold still for a reader who
+   arrive. A bar in each cell at a length from a fixed sequence, so neither a
+   row nor a column reads as one block, and a render draws the same table. They pulse slowly, and hold still for a reader who
    asked for less motion (round 22). */
 [part="skeleton-row"] {
   display: contents;
@@ -694,19 +694,36 @@
 [part="skeleton-cell"]::before {
   animation: data-table-skeleton-pulse calc(var(--helix-duration-slow) * 4)
     var(--helix-easing-cycle) infinite;
-  background-color: var(--helix-color-wash-md);
+  /* A surface step in dark, #181818 on the black page, where the ink's wash
+     drew #141414 and the rows read as empty; the ink's 8% wash in light. */
+  background-color: light-dark(var(--helix-color-wash-md), var(--helix-color-surface-raised));
   block-size: 0.75em;
   border-radius: var(--helix-radii-sm);
   content: "";
-  inline-size: 64%;
+  inline-size: var(--_skeleton-width, 64%);
 }
 
-[part="skeleton-cell"]:nth-child(3n + 2)::before {
-  inline-size: 44%;
+/* A bar keeps to its column's edge, and a figure's is shorter, as an amount
+   is beside a name. The lead columns, the checkbox and the grip, draw none. */
+[part="skeleton-cell"][data-align="end"] {
+  justify-content: flex-end;
 }
 
-[part="skeleton-cell"]:nth-child(3n)::before {
-  inline-size: 80%;
+[part="skeleton-cell"][data-align="center"] {
+  justify-content: center;
+}
+
+[part="skeleton-cell"][data-align="end"]::before {
+  inline-size: calc(var(--_skeleton-width, 64%) * 0.6);
+}
+
+[part="skeleton-cell"][data-lead]::before {
+  content: none;
+}
+
+/* The last column ends on the rule, as a row's last cell does. */
+[part="skeleton-cell"]:last-child {
+  padding-inline-end: var(--helix-space-none);
 }
 
 @keyframes data-table-skeleton-pulse {
