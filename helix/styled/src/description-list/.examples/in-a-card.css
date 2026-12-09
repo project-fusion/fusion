@@ -1,0 +1,5 @@
+/* A card as narrow as one in a row of three, where the list is under the
+   22rem at which the row layout stacks. */
+.session {
+  max-inline-size: 18rem;
+}
