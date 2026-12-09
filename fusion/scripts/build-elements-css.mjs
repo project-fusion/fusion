@@ -188,6 +188,56 @@ const PENDING = [
     select: (tag) => `${tag}:not(:defined)[label]:not([no-copy])`,
     tags: ['helix-code-block'],
   },
+  /* **A map, a graph and a canvas take their region's height.** Each host is
+     `display: contents` and draws a region `--map-block-size` (24rem),
+     `--graph-block-size` (32rem) or `--canvas-block-size` (30rem) tall, so
+     before it upgrades the box is its markers' and nodes' light DOM, one line
+     tall. Measured on fusion.dev on December 8, 2026: the Maps hero stood 28
+     pixels tall until the map arrived and pushed the page 727 pixels down,
+     a layout shift of 0.48 at 1440 and 0.42 at 768. Positioned, so a snapshot
+     the server drew covers the box it will cover once the map has upgraded. */
+  {
+    rule: `block-size: var(--map-block-size, 24rem);
+  box-sizing: border-box;
+  display: block;
+  overflow: hidden;
+  position: relative;`,
+    select: (tag) => `${tag}:not(:defined):not([fill])`,
+    tags: ['helix-map'],
+  },
+  /* A map that fills its container covers it and takes no room of its own. */
+  {
+    rule: `display: block;
+  inset: 0;
+  overflow: hidden;
+  position: absolute;`,
+    select: (tag) => `${tag}:not(:defined)[fill]`,
+    tags: ['helix-map'],
+  },
+  /* **The snapshot is the map until the map has drawn**, which is the reason a
+     server draws one: hidden with the rest of the undefined element, the
+     page showed an empty box where it had a picture of the map. */
+  {
+    rule: 'visibility: visible;',
+    select: (tag) => `${tag}:not(:defined) > [data-helix-map-snapshot]`,
+    tags: ['helix-map'],
+  },
+  {
+    rule: `block-size: var(--graph-block-size, 32rem);
+  box-sizing: border-box;
+  display: block;
+  overflow: hidden;`,
+    select: (tag) => `${tag}:not(:defined)`,
+    tags: ['helix-graph'],
+  },
+  {
+    rule: `block-size: var(--canvas-block-size, 30rem);
+  box-sizing: border-box;
+  display: block;
+  overflow: hidden;`,
+    select: (tag) => `${tag}:not(:defined)`,
+    tags: ['helix-canvas'],
+  },
 ]
 const unknown = PENDING.flatMap((one) => one.tags).filter((tag) => !tags.has(tag))
 if (unknown.length > 0) {
