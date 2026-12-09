@@ -131,3 +131,15 @@ describe('stat hooks', () => {
     )
   })
 })
+
+describe('stat alignment and figures', () => {
+  /* A page centered a stat by replacing the host's grid from outside, and a
+     display face's old-style figures stood at uneven heights (Camp Hollymont). */
+  test('justify sets the edge, and the figure takes lining figures in any face', () => {
+    expect(rule('helix-stat', ':host([justify="center"])')).toContain('justify-content: center')
+    expect(rule('helix-stat', ':host([justify="end"])')).toContain('justify-content: flex-end')
+    expect(rule('helix-stat', '[part="value"]')).toContain(
+      'font-variant-numeric: lining-nums tabular-nums',
+    )
+  })
+})
