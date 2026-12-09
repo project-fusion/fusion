@@ -48,61 +48,25 @@ import styles from '../tool-shell.module.css'
  */
 const PREVIEW_SHARE = 68
 
-/** On a phone the preview takes more of a stack that has no room for three panes. */
-const PREVIEW_SHARE_NARROW = 76
-
-/**
- * On a phone with the audit open, so the stylesheet keeps its height.
- *
- * **The panes splitter holds the preview's pixels when its own height
- * changes**, so the 120px the audit opens by came out of the stylesheet alone:
- * measured at 390 by 844, it went from 137px to 17px in WebKit and from 168px to
- * 48px in Chromium. At 70 the preview gives back its share and the stylesheet
- * keeps about the height it had. With the audit at `AUDIT_OPEN_NARROW` the
- * share is 64: measured at 390 by 844 in Chromium, the stylesheet keeps 174px
- * and the preview 309.
- *
- * **The least the preview gets**: the share is worked out from the panes'
- * height so that the stylesheet keeps `SOURCE_KEPT_NARROW` and the preview
- * takes the rest. At 64 on a shorter phone the preview measured 224px of a
- * 711px window and 194 of 664, and the headline was cut through its first
- * line. 64 stays the floor, for a stage too short to keep the stylesheet's
- * height and still give the preview more.
- */
-const PREVIEW_SHARE_NARROW_AUDIT = 64
-
-/**
- * The stylesheet's height on a phone with the audit open: five of its lines.
- * It is the artifact, and with the audit open a reader is judging the preview
- * against the findings under it.
- */
-const SOURCE_KEPT_NARROW = 112
-
 /**
  * A wide screen's audit opens to this height. **Tall enough for the
  * Unverifiable tab whole**: at 160 its findings had 96px of the 137 they need
  * at 1440, so the second pair was cut off under the first. At 208 they have
  * 144.
  *
- * A phone's audit shuts to its row of tabs: the 48px strip and the 4px inset
- * above it that keeps its press clear of the divider (in `builder.css`). The
- * strip holds each tab's 44px press whole.
  */
 const AUDIT_OPEN = 208
-const AUDIT_SHUT = 52
 
 /**
- * **A phone's audit opens taller than a wide screen's.** At 160 the findings
- * under the tabs had 102px, and the Unverifiable tab's table needs 196 at that
- * width: under the preview and the stylesheet a reader scrolled a 102px window
- * to read two rows. At 256 the findings have 198px, which holds that tab whole.
- *
- * **At most 30% of the window.** A fixed 256 was 36% of a 711px Safari window,
- * which left the preview 224px. The findings scroll inside their tab on a
- * window too short for both.
+ * **On a phone, one pane at a time**: Preview, CSS and Audit are tabs over the
+ * stage, decided December 9, 2026. Stacked, the three shared an 844px screen,
+ * the stylesheet showed eight lines over the preview and the audit about 50px
+ * (round 21).
  */
-const AUDIT_OPEN_NARROW = 256
-const AUDIT_OPEN_NARROW_SHARE = 0.3
+type PhonePane = 'audit' | 'css' | 'preview'
+
+/** More than any phone's stage, so the audit takes it whole; the sandbox holds it to the room there is. */
+const PHONE_AUDIT_FULL = 4000
 
 /**
  * The faces on offer, fetched rather than vendored.
@@ -337,6 +301,7 @@ export function ThemeBuilder({
   const [controlsShown, setControlsShown] = useState(true)
   const [split, setSplit] = useState(PREVIEW_SHARE)
   const [auditSize, setAuditSize] = useState(AUDIT_OPEN)
+  const [phonePane, setPhonePane] = useState<PhonePane>('preview')
   const [narrow, setNarrow] = useState(false)
 
   useEffect(() => {
@@ -346,8 +311,9 @@ export function ThemeBuilder({
       /* Shut on arrival at a narrow width: the preview is what a reader came
          for, and a form over almost all of it is not a first impression. */
       setControlsShown(!query.matches)
-      setSplit(query.matches ? PREVIEW_SHARE_NARROW : PREVIEW_SHARE)
-      setAuditSize(query.matches ? AUDIT_SHUT : AUDIT_OPEN)
+      setSplit(PREVIEW_SHARE)
+      setAuditSize(AUDIT_OPEN)
+      setPhonePane('preview')
     }
     sync()
     query.addEventListener('change', sync)
@@ -370,39 +336,6 @@ export function ThemeBuilder({
   useEffect(() => {
     controlsToggle.current?.setAttribute('label', controlsShown ? 'Hide controls' : 'Show controls')
   }, [controlsShown])
-
-  /* **After the panes have settled, not with the panel.** The panes splitter
-     answers its own change of height by holding the preview's pixels, so a
-     share written in the same frame as the panel is overwritten by that hold.
-     Two frames later the panel has been laid out and the share applies to the
-     height the panes now have. */
-  useEffect(() => {
-    if (!narrow) {
-      return
-    }
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        if (auditSize <= AUDIT_SHUT) {
-          setSplit(PREVIEW_SHARE_NARROW)
-          return
-        }
-        /* The preview and the stylesheet are the two panes the share divides. */
-        const source = preview.current?.parentElement?.querySelector('helix-sandbox-editor')
-        const panes =
-          (preview.current?.getBoundingClientRect().height ?? 0) +
-          (source?.getBoundingClientRect().height ?? 0)
-        const kept = panes > 0 ? (100 * (panes - SOURCE_KEPT_NARROW)) / panes : 0
-        const share = Math.max(PREVIEW_SHARE_NARROW_AUDIT, kept)
-        /* **A share equal to the one in state still has to be written.** The
-           hold has moved the panes off it, and React skips a state that did
-           not change: at 390 by 844 the share came out at 76, the shut share,
-           and the stylesheet stayed at 0px. Not rounded, and nudged when it
-           matches. */
-        setSplit((current) => (current === share ? share + 0.01 : share))
-      })
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [auditSize, narrow])
 
   /* **Declared as a correction, and answered so it stays one.** The splitter
      moves itself; this hears where it went and agrees. A reader dragging the
@@ -521,13 +454,18 @@ export function ThemeBuilder({
    * from the words.
    */
   const [audit, setAudit] = useState('contrast')
-  /* A count opens its tab, and on a phone the audit may be shut. */
-  const auditOpen = narrow
-    ? Math.min(AUDIT_OPEN_NARROW, Math.round(window.innerHeight * AUDIT_OPEN_NARROW_SHARE))
-    : AUDIT_OPEN
+  /* A count opens its tab, and on a phone the Audit pane. */
+  /* **The Audit pane on a phone is the audit alone**, under the toolbar: the
+     sandbox holds its panel to 80% of the stage, which left the panes' room
+     empty over it. */
+  const auditInStage = narrow && phonePane === 'audit'
   const showAudit = (value: string) => {
     setAudit(value)
-    setAuditSize((size) => Math.max(size, auditOpen))
+    if (narrow) {
+      setPhonePane('audit')
+    } else {
+      setAuditSize((size) => Math.max(size, AUDIT_OPEN))
+    }
   }
 
   /* **What the preview pretends to be, and neither is part of the theme.**
@@ -1474,7 +1412,7 @@ export function ThemeBuilder({
           </helix-flex>
         </section>
 
-        <div className="themeStage" slot="end">
+        <div className="themeStage" data-pane={narrow ? phonePane : undefined} slot="end">
           {/* `lead="preview"` because this is a place to look. The workbench
               leads with its source, being a place to write; here the artifact is
               an output rather than an input and a reader is judging a palette,
@@ -1499,11 +1437,11 @@ export function ThemeBuilder({
               setAuditSize((event.target as HTMLElement & { panelSize: number }).panelSize)
             }}
             orientation={narrow ? 'vertical' : 'horizontal'}
-            panel-collapsed-size={narrow ? AUDIT_SHUT : 0}
+            panel-collapsed-size={0}
             panel-label="The audit"
-            panel-size={auditSize}
+            panel-size={narrow ? (phonePane === 'audit' ? PHONE_AUDIT_FULL : 0) : auditSize}
             separator-label="Preview and artifact"
-            split={split}
+            split={narrow ? (phonePane === 'preview' ? 100 : 0) : split}
           >
             {/* Status rather than settings: what the palette measured, always
                 on screen, with the detail one panel away. The form holds every
@@ -1527,59 +1465,77 @@ export function ThemeBuilder({
                 </helix-icon-button>
               </helix-tooltip>
 
-              <helix-flex align-items="center" gap="xs">
-                {/* **The tone belongs to what the tag counts, not to the run.**
+              {narrow ? (
+                <helix-toggle-group
+                  aria-label="Pane"
+                  onChange={(event) => setPhonePane(event.currentTarget.value as PhonePane)}
+                  value={phonePane}
+                >
+                  <helix-toggle value="preview">Preview</helix-toggle>
+                  <helix-toggle value="css">CSS</helix-toggle>
+                  <helix-toggle value="audit">Audit</helix-toggle>
+                </helix-toggle-group>
+              ) : null}
+
+              {narrow ? null : (
+                <helix-flex align-items="center" gap="xs">
+                  {/* **The tone belongs to what the tag counts, not to the run.**
                     Painted `danger` whenever anything failed, "65 pass" is the
                     same red as "2 fail": two identical tags side by side, one of
                     them good news, and the count a reader most wants to see
                     going up is the one that looks like an alarm. */}
-                {/*
-                 * *Each count opens the panel that lists it.**
-                 *
-                 *                     The tags say pass, fail, unverifiable and collisions; the
-                 *                     panel's tabs say Contrast, Collisions and Unverifiable. Three
-                 *                     map by their own word and the fourth cannot: "2 fail" and
-                 *                     "65 pass" are both the Contrast tab, and nothing on screen
-                 *                     says so. Renaming one to match the other is worse, "2
-                 *                     contrast" not being English and "Contrast failures" not being
-                 *                     a tab label that fits.
-                 */}
-                <button className="themeJump" onClick={() => showAudit('contrast')} type="button">
-                  <helix-tag emphasis="subtle" tone="success">
-                    {counts.pass ?? 0} pass
-                  </helix-tag>
-                </button>
-                {failures.length > 0 ? (
+                  {/*
+                   * *Each count opens the panel that lists it.**
+                   *
+                   *                     The tags say pass, fail, unverifiable and collisions; the
+                   *                     panel's tabs say Contrast, Collisions and Unverifiable. Three
+                   *                     map by their own word and the fourth cannot: "2 fail" and
+                   *                     "65 pass" are both the Contrast tab, and nothing on screen
+                   *                     says so. Renaming one to match the other is worse, "2
+                   *                     contrast" not being English and "Contrast failures" not being
+                   *                     a tab label that fits.
+                   */}
                   <button className="themeJump" onClick={() => showAudit('contrast')} type="button">
-                    <helix-tag emphasis="subtle" tone="danger">
-                      {failures.length} fail
+                    <helix-tag emphasis="subtle" tone="success">
+                      {counts.pass ?? 0} pass
                     </helix-tag>
                   </button>
-                ) : null}
-                {unmeasured.length > 0 ? (
-                  <button
-                    className="themeJump"
-                    onClick={() => showAudit('unmeasured')}
-                    type="button"
-                  >
-                    <helix-tag emphasis="subtle" tone="neutral">
-                      {unmeasured.length} unverifiable
-                    </helix-tag>
-                  </button>
-                ) : null}
-                {theme.collisions.length > 0 ? (
-                  <button
-                    className="themeJump"
-                    onClick={() => showAudit('collisions')}
-                    type="button"
-                  >
-                    <helix-tag emphasis="subtle" tone="warning">
-                      {theme.collisions.length} collision
-                      {theme.collisions.length === 1 ? '' : 's'}
-                    </helix-tag>
-                  </button>
-                ) : null}
-              </helix-flex>
+                  {failures.length > 0 ? (
+                    <button
+                      className="themeJump"
+                      onClick={() => showAudit('contrast')}
+                      type="button"
+                    >
+                      <helix-tag emphasis="subtle" tone="danger">
+                        {failures.length} fail
+                      </helix-tag>
+                    </button>
+                  ) : null}
+                  {unmeasured.length > 0 ? (
+                    <button
+                      className="themeJump"
+                      onClick={() => showAudit('unmeasured')}
+                      type="button"
+                    >
+                      <helix-tag emphasis="subtle" tone="neutral">
+                        {unmeasured.length} unverifiable
+                      </helix-tag>
+                    </button>
+                  ) : null}
+                  {theme.collisions.length > 0 ? (
+                    <button
+                      className="themeJump"
+                      onClick={() => showAudit('collisions')}
+                      type="button"
+                    >
+                      <helix-tag emphasis="subtle" tone="warning">
+                        {theme.collisions.length} collision
+                        {theme.collisions.length === 1 ? '' : 's'}
+                      </helix-tag>
+                    </button>
+                  ) : null}
+                </helix-flex>
+              )}
             </helix-sandbox-toolbar>
 
             {/*
@@ -1626,13 +1582,114 @@ export function ThemeBuilder({
                 is a ground nobody can know. Stacked in one column they read as
                 one list of complaints, and a reader looking for the second kind
                 has to know it exists. */}
+            {auditInStage ? null : (
+              <helix-tabs
+                active={audit}
+                data-density="sm"
+                label="The audit"
+                onClick={() => {
+                  if (!narrow) {
+                    setAuditSize((size) => Math.max(size, AUDIT_OPEN))
+                  }
+                }}
+                onhelix-before-activate={(event) => setAudit(event.detail.value)}
+                slot="panel"
+              >
+                <helix-tab value="contrast">
+                  Contrast
+                  {failures.length > 0 ? ` (${failures.length})` : ''}
+                </helix-tab>
+                <helix-tab value="collisions">
+                  Collisions
+                  {theme.collisions.length > 0 ? ` (${theme.collisions.length})` : ''}
+                </helix-tab>
+                <helix-tab value="unmeasured">
+                  Unverifiable
+                  {unmeasured.length > 0 ? ` (${unmeasured.length})` : ''}
+                </helix-tab>
+
+                <helix-tab-panel slot="panels" value="contrast">
+                  <div className="themeFindings">
+                    {failures.length === 0 ? (
+                      <helix-text scale="caption">
+                        All {counts.pass ?? 0} measured pairs clear their target. Each is a
+                        foreground against a ground the surface model says it lands on, rather than
+                        against the page alone.
+                      </helix-text>
+                    ) : (
+                      <helix-table label="Contrast failures">
+                        <helix-table-column slot="columns">Foreground</helix-table-column>
+                        <helix-table-column slot="columns">Ground</helix-table-column>
+                        <helix-table-column slot="columns">Measured</helix-table-column>
+                        <helix-table-column slot="columns">Target</helix-table-column>
+                        {failures.map((pair) => (
+                          <helix-table-row key={`${pair.foreground}-${pair.background}`}>
+                            <helix-table-cell>{pair.foreground}</helix-table-cell>
+                            <helix-table-cell>{pair.background}</helix-table-cell>
+                            <helix-table-cell>{pair.ratio?.toFixed(2)}:1</helix-table-cell>
+                            <helix-table-cell>{pair.target}:1</helix-table-cell>
+                          </helix-table-row>
+                        ))}
+                      </helix-table>
+                    )}
+                  </div>
+                </helix-tab-panel>
+
+                <helix-tab-panel slot="panels" value="collisions">
+                  <div className="themeFindings">
+                    {theme.collisions.length === 0 ? (
+                      <helix-text scale="caption">
+                        Every role is distinguishable from every other. A collision is two roles a
+                        reader cannot tell apart, which no contrast measurement can see: both may
+                        clear the page and still say the same thing.
+                      </helix-text>
+                    ) : (
+                      <helix-flex direction="column" gap="sm">
+                        {theme.collisions.map((collision) => (
+                          <helix-callout key={collision} tone="warning">
+                            <helix-text>{collision}</helix-text>
+                          </helix-callout>
+                        ))}
+                        <helix-text scale="caption">
+                          The accent yields on its own, and a status may rotate within its meaning
+                          up to the allowance. What is left here could not be repaired by either.
+                        </helix-text>
+                      </helix-flex>
+                    )}
+                  </div>
+                </helix-tab-panel>
+
+                <helix-tab-panel slot="panels" value="unmeasured">
+                  <div className="themeFindings">
+                    <helix-flex direction="column" gap="sm">
+                      <helix-text scale="caption">
+                        Not a softer failure: these pairs were never measured, because the ground is
+                        not knowable: what sits behind a caption over a photograph is the
+                        photograph. Folding them into the passes is how a guarantee becomes a claim
+                        about the pairs that happened to be easy.
+                      </helix-text>
+                      {unmeasured.map((pair) => (
+                        <helix-text key={`${pair.foreground}-${pair.background}`}>
+                          {pair.foreground} on {pair.background}
+                        </helix-text>
+                      ))}
+                    </helix-flex>
+                  </div>
+                </helix-tab-panel>
+              </helix-tabs>
+            )}
+          </helix-sandbox>
+          {auditInStage ? (
             <helix-tabs
               active={audit}
               data-density="sm"
               label="The audit"
-              onClick={() => setAuditSize((size) => Math.max(size, auditOpen))}
+              onClick={() => {
+                if (!narrow) {
+                  setAuditSize((size) => Math.max(size, AUDIT_OPEN))
+                }
+              }}
               onhelix-before-activate={(event) => setAudit(event.detail.value)}
-              slot="panel"
             >
               <helix-tab value="contrast">
                 Contrast
@@ -1712,7 +1769,7 @@ export function ThemeBuilder({
                 </div>
               </helix-tab-panel>
             </helix-tabs>
-          </helix-sandbox>
+          ) : null}
         </div>
       </helix-splitter>
     </>

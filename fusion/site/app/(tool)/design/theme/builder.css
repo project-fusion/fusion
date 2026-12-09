@@ -287,13 +287,17 @@ helix-sandbox-editor::part(editor) {
   }
 }
 
-/* **On a phone the audit's tabs sit below the reach of the divider above
-   them.** The divider's grab reaches `--helix-space-2xs` into the panel, so the
-   strip starts that far down. A tab sits 8px down a 48px strip and its press
-   reaches 6px above it, which clears the grab with the strip's own room.
-   `AUDIT_SHUT` in `builder.tsx` counts this inset. */
-@media (max-width: 60rem) {
-  .themeStage helix-tabs[slot="panel"] {
-    padding-block-start: var(--helix-space-2xs);
-  }
+/* **The Audit pane on a phone is the audit alone**, under the sandbox's
+   toolbar: the stage gives the sandbox its toolbar's height and the audit the
+   rest. */
+.themeStage[data-pane="audit"] {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.themeStage[data-pane="audit"] helix-sandbox {
+  --sandbox-min-block-size: 0;
+}
+
+.themeStage[data-pane="audit"] helix-sandbox::part(body) {
+  display: none;
 }
