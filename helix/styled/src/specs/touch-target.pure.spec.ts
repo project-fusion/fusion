@@ -56,6 +56,17 @@ const TARGETS: [sheet: string, selector: string][] = [
   ['filter-input/chip/filter-chip.css', '[part="dismiss"]::after'],
   ['lightbox/root/lightbox-root.css', '[part="zoom-out"]::after'],
   ['color-picker/root/color-picker-root.css', '[part="swatch"]::after'],
+  /* The secondary controls round 18 found short of it (queue row 581). */
+  ['carousel/root/carousel-root.css', '[part="next"]::after'],
+  ['data-table/root/data-table-root.css', '[part="row-grip-button"]::after'],
+  ['data-table/root/data-table-root.css', '[part="more-button"]::after'],
+  ['list/item/list-item.css', '[part="grip"]::after'],
+  ['filter-input/root/filter-input-root.css', '[part="clear"]::after'],
+  ['chat/composer/chat-composer.css', '[part~="voice"]::after'],
+  ['code-block/root/code-block-root.css', '[part="expand"]::after'],
+  ['time-picker/root/time-picker-root.css', '[part="now"]::after'],
+  ['column-manager/root/column-manager-root.css', '[part="reset"]::after'],
+  ['splitter/root/splitter-root.css', '[part="corner"]::after'],
 ]
 
 /* Rows sit against each other, so the row itself is the target on a touch screen,

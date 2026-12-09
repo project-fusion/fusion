@@ -233,6 +233,17 @@
   z-index: calc(var(--helix-layer-raised) + 2);
 }
 
+/* **The press reaches `--helix-size-target`**, 24 under a mouse and 44 on a
+   touch screen, in a transparent box, so nothing drawn moves. Where the
+   control is already that size the box sits inside it. The corner, which drags
+   both separators at once, was 16 by 16 (round 18). It is placed
+   absolutely already, so the box is placed against it. */
+[part="corner"]::after {
+  content: "";
+  inset: calc((var(--helix-size-target) - 100%) / -2);
+  position: absolute;
+}
+
 /* The axes swap with the divider: a horizontal splitter's own divider is an
    inline offset and the crossing is a distance down it, and the other way round
    for a vertical one. */

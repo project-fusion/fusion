@@ -321,6 +321,20 @@
   transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
+/* **The press reaches `--helix-size-target`**, 24 under a mouse and 44 on a
+   touch screen, in a transparent box, so nothing drawn moves. Where the
+   control is already that size the box sits inside it. Now was 32 tall to a
+   finger (round 18). */
+[part="now"] {
+  position: relative;
+}
+
+[part="now"]::after {
+  content: "";
+  inset: calc((var(--helix-size-target) - 100%) / -2);
+  position: absolute;
+}
+
 [part="now"]:not(:disabled):hover {
   background-color: var(--helix-color-surface-raised);
 }

@@ -496,6 +496,21 @@
   touch-action: none;
 }
 
+/* **The press reaches `--helix-size-target`**, 24 under a mouse and 44 on a
+   touch screen, in a transparent box, so nothing drawn moves. Where the
+   control is already that size the box sits inside it. A row's grip was 14 by
+   22 and Load more 28 tall to a finger (round 18). Against the row above
+   and below, a grip's box reaches 2 pixels into a 40 pixel row's neighbors. */
+[part="row-grip-button"] {
+  position: relative;
+}
+
+[part="row-grip-button"]::after {
+  content: "";
+  inset: calc((var(--helix-size-target) - 100%) / -2);
+  position: absolute;
+}
+
 [part="row-grip-button"]:active {
   cursor: grabbing;
 }
@@ -720,6 +735,17 @@ slot[name="error"]::slotted(*) {
   font-size: var(--data-table-text, var(--helix-text-control));
   padding-block: var(--data-table-more-padding-block, var(--helix-space-2xs));
   padding-inline: var(--data-table-more-padding-inline, var(--helix-space-sm));
+}
+
+/* The same box, for this part too. */
+[part="more-button"] {
+  position: relative;
+}
+
+[part="more-button"]::after {
+  content: "";
+  inset: calc((var(--helix-size-target) - 100%) / -2);
+  position: absolute;
 }
 
 /* **The hover wash fades in and out**, over `feedback` on its curve, as Menu
