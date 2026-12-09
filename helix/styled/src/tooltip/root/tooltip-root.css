@@ -53,7 +53,7 @@
   /* The way in, with the overshoot an arrival has. */
   transition:
     opacity var(--helix-duration-fast) var(--helix-easing-standard),
-    scale var(--helix-duration-fast) var(--helix-easing-emphasized),
+    scale var(--helix-duration-fast) var(--helix-easing-decelerate),
     display var(--helix-duration-fast) allow-discrete,
     overlay var(--helix-duration-fast) allow-discrete,
     /* **A bubble that stays open follows its anchor to a new place** over

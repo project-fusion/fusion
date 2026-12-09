@@ -52,17 +52,18 @@ slowly.
 Use each curve for one kind of movement:
 
 - `standard` for most movement
-- `decelerate` for something arriving, such as a Dialog, a Drawer, or a Toast
+- `decelerate` for something arriving, such as a Dialog, a Drawer, a Toast, or a
+  floating panel opening from its trigger, such as a Popover or a Menu
 - `feedback` for a change that answers a pointer, a key, or focus. It is
   `decelerate`, which starts at full speed, so a control under a moving pointer
   changes in the first frame. A hover wash that glides from item to item, and
   the focus ring that travels along a toolbar, use it over `fast`
 - `accelerate` for something leaving
 - `cycle` for a loop that repeats, such as a pulse or a loading sweep
-- `emphasized` for a floating panel opening from its trigger, such as a
-  Popover or a Menu, and for a marker that travels to a new place, such as the
-  indicator under the selected tab. It passes its end and comes back, so do
-  not use it to move a map's camera, which would bounce past its target.
+- `emphasized` for a marker that travels to a new place, such as the indicator
+  under the selected tab or a Toggle Group's thumb. It passes its end and comes
+  back, so do not use it for a panel opening, which arrives and stops, or to
+  move a map's camera, which would bounce past its target.
 - `spring` for the few places where overshoot looks responsive and does not
   look like a bug
 
