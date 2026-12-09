@@ -107,7 +107,12 @@ export function Example() {
           >
             <helix-icon name={paused ? 'play' : 'pause'}></helix-icon>
           </helix-icon-button>
-          <helix-text scale="caption">{paused ? 'Paused' : '15 thoughts a second'}</helix-text>
+          <helix-text
+            id="pace"
+            scale="caption"
+          >
+            {paused ? 'Paused' : '15 thoughts a second'}
+          </helix-text>
         </helix-flex>
       </helix-stage-panel>
     </helix-stage>
