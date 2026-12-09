@@ -644,9 +644,12 @@ export class HelixHeadlessPagination extends HelixElement {
         /* **Folded on the next frame, not in the notice.** Folding changes the
            control's own size, and WebKit raised "ResizeObserver loop completed
            with undelivered notifications" when it changed inside the delivery,
-           at 280 and 304 wide (round 23), as Heatmap did in round 22. */
+           at 280 and 304 wide (round 23), as Heatmap did in round 22. The
+           width is read again when the frame comes, not kept from the notice:
+           kept, a first notice from before the layout settled folded a row
+           that fit, and folding changes no width, so nothing unfolded it. */
         cancelAnimationFrame(this.fitFrame)
-        this.fitFrame = requestAnimationFrame(() => this.fit(width))
+        this.fitFrame = requestAnimationFrame(() => this.fit(this.getBoundingClientRect().width))
       }
     })
     this.widths.observe(this)
