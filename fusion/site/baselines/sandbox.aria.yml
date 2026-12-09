@@ -212,6 +212,11 @@
       - text: Drilldown
       - link "Drilldown documentation":
         - /url: /design/components/drilldown
+    - treeitem "Edit Overlay Edit Overlay documentation Experimental" [level=1]:
+      - text: Edit Overlay
+      - link "Edit Overlay documentation":
+        - /url: /design/components/edit-overlay
+      - img "Experimental"
     - treeitem "Editor Editor documentation Experimental" [level=1]:
       - text: Editor
       - link "Editor documentation":

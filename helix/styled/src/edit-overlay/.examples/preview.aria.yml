@@ -1,0 +1,18 @@
+- heading "Where summer starts on the water" [level=1]
+- paragraph: Two weeks of lake days, cabin nights, and friends who stay.
+- strong: Since 1971
+- text: Run by former campers
+- strong: 34 activities
+- text: Chosen each morning
+- strong: 6-acre lake
+- text: Canoes and paddleboards
+- strong: 50 counselors
+- text: From across the country
+- heading "What a day at camp holds" [level=2]
+- paragraph: Mornings on the water, afternoons in the woodshop, and a campfire to end every night.
+- button "Move Hero": Hero
+- toolbar "Block tools":
+  - button "Move up" [disabled]
+  - button "Move down"
+  - button "Duplicate"
+  - button "Hide"
