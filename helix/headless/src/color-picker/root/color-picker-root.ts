@@ -429,7 +429,9 @@ export class HelixHeadlessColorPicker extends MixinPickerFeedback(
    * both do something before they ask. The syntax toggle rewrites the value, so
    * letting it move would show `rgb` over a hex it is no longer allowed to
    * restate. The eyedropper clears the screen and runs a system sampler, so
-   * letting it open would take a color from the reader and drop it.
+   * letting it open would take a color from the reader and drop it. Both are
+   * drawn disabled while read-only, as Time Picker's Now button is, so neither
+   * offers a press it refuses.
    */
   @property({ attribute: 'readonly', reflect: true, type: Boolean })
   readOnly = false
@@ -1424,7 +1426,7 @@ export class HelixHeadlessColorPicker extends MixinPickerFeedback(
                         part="eyedropper"
       exportparts="button: eyedropper-button, live: eyedropper-live, spinner: eyedropper-spinner, text: eyedropper-text"
                         label=${this.eyedropperLabel}
-                        ?disabled=${this.isDisabled}
+                        ?disabled=${this.isDisabled || this.readOnly}
                         @click=${this.handleEyeDropper}
                       >
                         <slot name="eyedropper-icon">${drawIcon(eyedropper)}</slot>
@@ -1438,7 +1440,7 @@ export class HelixHeadlessColorPicker extends MixinPickerFeedback(
                         part="format"
       exportparts="button: format-button, live: format-live, spinner: format-spinner, text: format-text"
                         label=${formatWords(this, 'formatLabel', { format: this.format ?? 'hex' })}
-                        ?disabled=${this.isDisabled}
+                        ?disabled=${this.isDisabled || this.readOnly}
                         @click=${this.handleFormat}
                       >
                         ${this.format ?? 'hex'}

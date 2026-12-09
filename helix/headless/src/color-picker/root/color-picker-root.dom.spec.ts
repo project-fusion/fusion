@@ -695,6 +695,25 @@ describe('a read-only color picker', () => {
     }
   })
 
+  test('draws both tools disabled, as each refuses its press', async () => {
+    /* A read-only picker drew the toggle and the eyedropper as live buttons that
+       did nothing when pressed (round 18). Time Picker's Now button is the
+       precedent. */
+    ;(globalThis as { EyeDropper?: unknown }).EyeDropper = class {}
+    try {
+      const host = await picker('readonly value="#ff0000"')
+      await settle(host as Parameters<typeof settle>[0])
+      expect(part(host, 'format')?.hasAttribute('disabled')).toBe(true)
+      expect(part(host, 'eyedropper')?.hasAttribute('disabled')).toBe(true)
+      host.readOnly = false
+      await host.updateComplete
+      expect(part(host, 'format')?.hasAttribute('disabled')).toBe(false)
+      expect(part(host, 'eyedropper')?.hasAttribute('disabled')).toBe(false)
+    } finally {
+      ;(globalThis as { EyeDropper?: unknown }).EyeDropper = undefined
+    }
+  })
+
   test('refuses a value asked for in script, which is the one seam every path comes through', async () => {
     const host = await picker('readonly value="#ff0000"')
     const asked = (host as unknown as { requestValue: (next: string) => boolean }).requestValue(
