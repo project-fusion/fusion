@@ -302,6 +302,18 @@
   cursor: default;
 }
 
+/* **The chosen time on a wheel, and the ends of a range in the list, are a ring
+   at the read-only edge**, as Date Picker's chosen day is when read-only: the
+   fill drops to the ground and a ring of `color-border-readonly` marks it, with
+   the label in the foreground ink. Decided by the owner on December 9, 2026
+   (row 571). A single time in the list keeps its tick, which is ink already. */
+:host([readonly]) [part="column"] [part~="option"]:state(selected)::part(label),
+:host([readonly][mode="range"]) [part~="option"]:state(selected)::part(item) {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 var(--helix-border-thick) var(--helix-color-border-readonly);
+  color: var(--helix-color-foreground);
+}
+
 /* The message, under the times, in the danger ink and the size a field's
    feedback takes. Only with `feedback`, which also marks the picker invalid
    as `:state(invalid)`, beside the `invalid` attribute the rules above read. */
