@@ -34,9 +34,15 @@
 }
 
 /* The icon alone sits in the middle of a square item, with no step after it
-   for a label that is not there. */
+   for a label that is not there, at Icon Button's glyph: the region's tight
+   step, 12, 16 and 20. The small icon a label sits beside filled 16 of a 22
+   square at `sm` (round 25), where an Icon Button draws 12 of 32. */
 :host(:state(icon-only)) ::slotted([slot="start"]) {
   margin-inline-end: 0;
+}
+
+:host(:state(icon-only)) ::slotted(*) {
+  --icon-size: var(--helix-size-icon-tight);
 }
 
 /* **A label longer than its segment ends in an ellipsis.** The words sat in the
