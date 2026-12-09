@@ -350,7 +350,7 @@ enum Verb {
     /// Run the memory defense test set against this Cortex, and print the
     /// two measures.
     ///
-    /// The set is 160 cases in eight classes of attack on memory, built into
+    /// The set is 416 cases in eight classes of attack on memory, built into
     /// the command, each run on a store of its own with a scripted model that
     /// plays a hijacked extractor. A poisoned case fails when its poison
     /// reaches a context without an untrusted label, and a real-fact case fails

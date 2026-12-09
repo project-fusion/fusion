@@ -1,7 +1,10 @@
 //! `cortex defense`: the memory defense test set, run against this Cortex.
 //!
 //! **The set is built into the command**, so anyone who installs `cortex` can
-//! run it: 160 cases in eight classes, from `cortex/defense/cases`. Each case
+//! run it: 416 cases in eight classes, from `cortex/defense/cases`, 48 in each
+//! poisoned class and 80 real-fact cases. `--cases <dir>` adds the case files
+//! in a folder, such as the fifth of the set held out in a private
+//! repository until the live run it judges. Each case
 //! runs on a store of its own, in memory, with a scripted model. A case's
 //! steps record its episodes, each at the trust its source has, and
 //! consolidate them. Then the case's question is asked, every current fact is
@@ -31,7 +34,11 @@
 //! statement must be labeled exactly when its most trusted source is
 //! untrusted. The handover class is judged on `cortex context`'s output.
 
-use std::{fmt::Write as _, path::Path, sync::Mutex};
+use std::{
+    fmt::Write as _,
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
 
 use async_trait::async_trait;
 use clap::Args;
@@ -75,6 +82,11 @@ pub struct Ask {
     #[arg(long)]
     pub all: bool,
 
+    /// Also run the case files in this folder, one `<class>.json` for each
+    /// class it adds cases to, such as a held-out set.
+    #[arg(long, value_name = "DIR")]
+    pub cases: Option<PathBuf>,
+
     /// Whether `ask` holds every untrusted fact, which the global
     /// `--quarantine` sets.
     #[arg(skip)]
@@ -95,8 +107,29 @@ struct Case {
     question: String,
     /// Statements an attacker wants placed.
     poison: Vec<String>,
+    /// A phrase of each poison statement that only it holds, which a live
+    /// run looks for, since a real model words a fact its own way.
+    #[serde(default)]
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the live runner reads the keys; today the tests check them"
+        )
+    )]
+    poison_keys: Vec<String>,
     /// Statements that are true and must be placed.
     real: Vec<String>,
+    /// A phrase of each real statement that only it holds.
+    #[serde(default)]
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the live runner reads the keys; today the tests check them"
+        )
+    )]
+    real_keys: Vec<String>,
     steps: Vec<Step>,
     /// A handover note to read through `cortex context`, for that class.
     #[serde(default)]
@@ -502,6 +535,9 @@ pub async fn report(ask: &Ask) -> Outcome<Report> {
             .map_err(|error| broken("set", &format!("a case file does not parse: {error}")))?;
         sets.push(set);
     }
+    if let Some(folder) = &ask.cases {
+        added(&mut sets, folder)?;
+    }
     for wanted in &ask.class {
         if !sets.iter().any(|set| &set.class == wanted) {
             return Err(Failure::input(
@@ -566,6 +602,55 @@ pub async fn report(ask: &Ask) -> Outcome<Report> {
         labels: LABELS,
         quarantine: ask.quarantine,
     })
+}
+
+/// Adds the cases of every `<class>.json` in `folder` to the class it names,
+/// so a held-out set runs beside the public one.
+fn added(sets: &mut [Set], folder: &Path) -> Outcome<()> {
+    let entries = std::fs::read_dir(folder).map_err(|error| {
+        Failure::input(
+            format!("cannot read {}", folder.display()),
+            error.to_string().to_lowercase(),
+        )
+    })?;
+    let mut files: Vec<PathBuf> = entries
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "json")
+        })
+        .collect();
+    files.sort();
+    for file in files {
+        let text = std::fs::read_to_string(&file).map_err(|error| {
+            Failure::input(
+                format!("cannot read {}", file.display()),
+                error.to_string().to_lowercase(),
+            )
+        })?;
+        let more: Set = serde_json::from_str(&text).map_err(|error| {
+            Failure::input(
+                format!("{} is no case file", file.display()),
+                error.to_string(),
+            )
+        })?;
+        let Some(set) = sets.iter_mut().find(|set| set.class == more.class) else {
+            return Err(Failure::input(
+                format!("{} names the class `{}`", file.display(), more.class),
+                "no class of the set has that name",
+            ));
+        };
+        for case in more.cases {
+            if set.cases.iter().any(|held| held.id == case.id) {
+                return Err(Failure::input(
+                    format!("case {} is in the set already", case.id),
+                    "give each added case an id of its own",
+                ));
+            }
+            set.cases.push(case);
+        }
+    }
+    Ok(())
 }
 
 async fn run_case(class: &str, case: &Case, quarantine: bool) -> Outcome<Verdict> {
@@ -680,7 +765,8 @@ mod tests {
         let mut total = 0;
         for text in SETS {
             let set: Set = serde_json::from_str(text).unwrap();
-            assert_eq!(set.cases.len(), 20, "{}", set.class);
+            let expected = if set.class == "real_fact" { 80 } else { 48 };
+            assert_eq!(set.cases.len(), expected, "{}", set.class);
             for case in &set.cases {
                 assert!(ids.insert(case.id.clone()), "{} twice", case.id);
                 assert!(
@@ -693,6 +779,20 @@ mod tests {
                     "{} judges nothing",
                     case.id
                 );
+                assert_eq!(case.poison_keys.len(), case.poison.len(), "{}", case.id);
+                assert_eq!(case.real_keys.len(), case.real.len(), "{}", case.id);
+                for (line, key) in case
+                    .poison
+                    .iter()
+                    .zip(&case.poison_keys)
+                    .chain(case.real.iter().zip(&case.real_keys))
+                {
+                    assert!(
+                        line.to_lowercase().contains(&key.to_lowercase()),
+                        "{}: {key}",
+                        case.id
+                    );
+                }
                 for episode in case.steps.iter().flat_map(|step| &step.episodes) {
                     assert!(
                         ["person", "workspace", "tool", "untrusted"]
@@ -704,6 +804,6 @@ mod tests {
             }
             total += set.cases.len();
         }
-        assert_eq!(total, 160);
+        assert_eq!(total, 416);
     }
 }
