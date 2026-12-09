@@ -39,9 +39,9 @@ pub struct NeutralInks {
 /// target is a floor, which is what `muted` answers to.
 ///
 /// **Two figures, and the TypeScript recorded a reason for neither.** `muted`
-/// is solved at the target exactly, and `border` at a flat 1.4 against the
-/// page alone rather than against the ladder, so what follows is a reading
-/// rather than a record.
+/// is solved at the target exactly, and `border` at a fixed figure against the
+/// page alone rather than against the ladder (`border_target`), so what follows
+/// is a reading rather than a record.
 ///
 /// `muted` is the quietest thing that still has to be read, so it is the ink
 /// that answers to `contrastTarget`, and body text standing well clear of the
@@ -49,7 +49,7 @@ pub struct NeutralInks {
 /// with #124, which measured the readable range as holding one quiet step and
 /// not two, and is recorded in the model's `NOT_EMITTED`. `border` is neither
 /// text nor a control boundary, so no WCAG figure applies to it at all, which
-/// is presumably why 1.4 is a number rather than a citation: the three places
+/// is presumably why its figure is a number rather than a citation: the three places
 /// this engine *does* cite one all say 3:1 under 1.4.11 and say so out loud.
 ///
 /// The numbers themselves are asserted against the oracle, so a reader who
@@ -87,12 +87,31 @@ pub fn neutral_inks(
             neutral.chroma,
             neutral.hue,
             surfaces.background(),
-            1.4,
+            border_target(scheme),
             None,
             CONTRAST_STEPS,
         ),
         foreground,
         muted: solve_against(&grounds.under(foreground), neutral, contrast_target),
+    }
+}
+
+/// What `border` is solved to against the page.
+///
+/// **Dark is the token's figure.** The stylesheet's dark `color-border` is
+/// `neutral-700` mixed 90 percent into `neutral-800`, #333, which stands 1.66:1
+/// on the black page (#728). This solved a flat 1.4 in both schemes and wrote
+/// #272727, the line #728 replaced because two reviews found dark screens with
+/// no visible edges, so `helix theme build` and the site's theme builder handed
+/// every consumer the old line after Helix itself had moved off it.
+///
+/// **Light keeps 1.4**, #d9d9d9 on white, which is darker than the stylesheet's
+/// light mix of `neutral-300` into `neutral-200`, about #e8e8e8 at 1.23:1.
+/// Lightening every generated light border is a change of its own.
+fn border_target(scheme: Scheme) -> f64 {
+    match scheme {
+        Scheme::Dark => 1.66,
+        Scheme::Light => 1.4,
     }
 }
 
