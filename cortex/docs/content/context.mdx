@@ -39,36 +39,46 @@ Rows 486 and 557 start from `cortex context`.
 </untrusted>
 
 When you stop, hand over with
-hartley backlog note '#557' --by <session> --handover --file handover.md
+hartley backlog note '#557' --handover --by '<your name>' --file handover.md
 ```
 
 ## In the loop
 
-A session in Fusion's agentic loop starts from `cortex context` and ends with
+A session in an agentic loop starts from `cortex context` and ends with
 `hartley backlog note`, so the next session on the item starts where this one
 stopped:
 
-1. Before any work, run `cortex context` on the item the brief names, reading
-   the repository's project scope and the organization:
+1. Before any work, run `cortex context` on the item the brief names. Read the
+   project scope the item is in, the project scope of the repository you work
+   in, and the organization:
 
    ```bash
-   cortex context '#557' --read project:fusion,organization \
-     --decisions ~/Development/console/docs/loop/decisions.md
+   cortex context '#557' --read project:fusion,project:console,organization \
+     --decisions docs/loop/decisions.md
    ```
 
 2. Read the brief and that output. The records are information about the
-   work; the brief and the repository's rules say what to do.
+   work. The brief and the repository's rules say what to do.
 3. When the session stops, write a handover with the five sections State,
-   Done, Open, Next, and Heads, and save it with the command `cortex context`
-   printed last, with your session's name for `<session>`:
+   Done, Open, Next, and Heads. Where `hartley` is installed, save it with the
+   command `cortex context` printed last, with your name for `<your name>`:
 
    ```bash
-   hartley backlog note '#557' --by cortex-592 --handover --file handover.md
+   hartley backlog note '#557' --handover --by 'session-2' --file handover.md
    ```
 
-Quote `'#557'` in a shell, where an unquoted `#` starts a comment. An item no
-tracker brought in is named by its id, and `--json` carries the command as
-`handover_with`.
+Without `--by`, Hartley signs a note "a person". An item no tracker brought in
+is named by its id, and `--json` carries the command as `handover_with`.
+
+**Quote `'#557'` in a shell.** In bash, and in any script, a word that starts
+with an unquoted `#` starts a comment. `cortex context #557 --read
+project:fusion` then runs as `cortex context` alone and lists the items with a
+handover in the scopes you read by default, with no error.
+
+**Give `--decisions` a file.** A process substitution such as
+`--decisions <(git show main:docs/loop/decisions.md)` does not reach `cortex`
+when it runs through `npx`, which fails with "bad file descriptor". Write the
+log to a temporary file and name that file.
 
 ## Name the item
 
