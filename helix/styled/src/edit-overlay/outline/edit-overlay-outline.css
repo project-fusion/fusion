@@ -116,7 +116,9 @@
 
 :host(:state(tag-bottom)) [part="tag"] {
   border-radius: 0 var(--helix-radii-sm) 0 0;
-  bottom: 0;
+  /* Above the foot of the overlay where the block runs past it, so the tag
+     stays in view. */
+  bottom: var(--edit-overlay-outline-clipped, 0px);
   top: auto;
 }
 

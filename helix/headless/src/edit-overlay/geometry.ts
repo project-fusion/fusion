@@ -84,6 +84,11 @@ export const unionOf = (boxes: readonly EditBox[]): EditBox | undefined => {
   return { height: bottom - top, width: right - left, x: left, y: top }
 }
 
+/** The area two rectangles share, in square pixels. */
+export const overlapArea = (one: EditBox, other: EditBox): number =>
+  Math.max(0, Math.min(one.x + one.width, other.x + other.width) - Math.max(one.x, other.x)) *
+  Math.max(0, Math.min(one.y + one.height, other.y + other.height) - Math.max(one.y, other.y))
+
 /** Whether two rectangles share any area. Touching edges share none. */
 export const overlaps = (one: EditBox, other: EditBox): boolean =>
   one.x < other.x + other.width &&
@@ -176,14 +181,17 @@ export interface TagCorner {
 /**
  * Which corner a tag goes at: the first corner where a tag of `size`,
  * `inset` pixels in from the corner, covers none of `others` and stays inside
- * `bounds`. Where every one is crowded, the first that stays below the top of
- * `bounds`, the foot of a fixed header, or else the first. `others` are the
+ * `bounds`. Where every one is crowded, the one inside `bounds` that covers
+ * least of `others`, or else the first that stays below the top of `bounds`,
+ * the foot of a fixed header. `others` are the
  * content a tag must not cover: the fields, a block's tools, and the format
  * bar.
  *
  * A field's tag stands just `outside` its outline, and tries top right, top
  * left, bottom right, then bottom left. A block's tag sits `inside` its
- * outline, and tries top left, top right, bottom left, then bottom right.
+ * outline, and tries top left, top right, bottom left, then bottom right. A
+ * block taller than what `bounds` shows has its bottom corners at the foot of
+ * `bounds`, so its tag stays in view.
  */
 export const tagCorner = (
   drawn: EditBox,
@@ -219,7 +227,7 @@ export const tagCorner = (
           : drawn.y
         : outside
           ? drawn.y + drawn.height
-          : drawn.y + drawn.height - size.height,
+          : Math.min(drawn.y + drawn.height, bounds.y + bounds.height) - size.height,
   })
   const inside = (band: EditBox): boolean =>
     band.y >= bounds.y &&
@@ -230,9 +238,20 @@ export const tagCorner = (
     const band = bandOf(corner)
     return inside(band) && !others.some((other) => overlaps(band, other))
   })
-  /* Where every corner is crowded, the first one below the fixed header, and
-     the bottom edge where the header covers the top, however tall the tag. */
-  const clear = corners.find((corner) => bandOf(corner).y >= bounds.y)
+  /* Where every corner is crowded, the one in view that covers least, then
+     the first one below the fixed header, and the bottom edge where the
+     header covers the top, however tall the tag. */
+  const covered = (corner: TagCorner): number => {
+    const band = bandOf(corner)
+    return others.reduce((sum, other) => sum + overlapArea(band, other), 0)
+  }
+  const least = corners
+    .filter((corner) => inside(bandOf(corner)))
+    .reduce<TagCorner | undefined>(
+      (best, corner) => (best === undefined || covered(corner) < covered(best) ? corner : best),
+      undefined,
+    )
+  const clear = least ?? corners.find((corner) => bandOf(corner).y >= bounds.y)
   const first = corners[0] as TagCorner
   const under = bandOf(first).y < bounds.y
   return (

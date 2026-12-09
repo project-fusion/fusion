@@ -57,6 +57,7 @@ import {
  * @csspart outline - The rounded rectangle around the content. It carries the union of the boxes as `--edit-overlay-outline-x`, `-y`, `-width`, and `-height`.
  * @csspart tag - The name on the outline's edge: a button that moves the block on a `movable` block.
  *
+ * @cssproperty --edit-overlay-outline-clipped - How far a block runs past the foot of the overlay, in pixels, so its tag at a bottom corner sits in view. Written on the `outline` part.
  * @cssproperty --edit-overlay-outline-height - The height of the union of the boxes, in pixels. Written on the `outline` part.
  * @cssproperty --edit-overlay-outline-obscured - How much of the outline's top `inset-top` covers, in pixels, so the tools sit below it. Written on the `outline` part.
  * @cssproperty --edit-overlay-outline-person-color - Another person's color, from `color`. Written on the `outline` part while `color` is set.
@@ -91,6 +92,13 @@ export class HelixHeadlessEditOverlayOutline extends HelixElement {
   @words
   @property({ attribute: 'add-label' })
   addLabel = 'Add a block after {name}'
+
+  /**
+   * @internal How far the outline runs past the foot of the overlay, so a
+   * block's tag at a bottom corner sits in view. Set by the overlay.
+   */
+  @property({ attribute: false })
+  clipped = 0
 
   /**
    * Another person's color, for a `presence` outline: any CSS color. Drawn on
@@ -288,6 +296,7 @@ export class HelixHeadlessEditOverlayOutline extends HelixElement {
       return html`<slot name="toolbar" hidden></slot>`
     }
     const facts: Record<string, string> = {
+      '--edit-overlay-outline-clipped': `${this.clipped}px`,
       '--edit-overlay-outline-height': `${box.height}px`,
       '--edit-overlay-outline-obscured': `${this.obscured}px`,
       '--edit-overlay-outline-width': `${box.width}px`,

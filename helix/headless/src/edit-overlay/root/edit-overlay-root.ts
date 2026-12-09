@@ -381,10 +381,14 @@ export class HelixHeadlessEditOverlay extends HelixElement {
         bounds,
         outline.block ? 'inside' : 'outside',
       )
+      const clipped = outline.block
+        ? Math.max(0, drawn.y + drawn.height - (bounds.y + bounds.height))
+        : 0
       whenHydrated(outline, () => {
         outline.tagEdge = corner.edge
         outline.tagAlign = corner.side
         outline.obscured = obscured
+        outline.clipped = clipped
       })
     }
   }

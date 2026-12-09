@@ -111,6 +111,11 @@ helix-headless-edit-overlay-outline:state(field):state(tag-left)::part(tag) {
   right: auto;
 }
 
+helix-headless-edit-overlay-outline:not(:state(field)):state(tag-bottom)::part(tag) {
+  bottom: var(--edit-overlay-outline-clipped, 0px);
+  top: auto;
+}
+
 helix-headless-edit-overlay-outline:state(field):state(tag-bottom)::part(tag) {
   bottom: -1.5rem;
   top: auto;
