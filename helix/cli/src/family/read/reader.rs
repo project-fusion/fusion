@@ -60,7 +60,7 @@ impl<'a> Reader<'a, '_> {
                             let Some(key) = property.key.static_name() else {
                                 return Err(self.refused(property.span, "a computed key"));
                             };
-                            if property.computed {
+                            if property.key.is_computed() {
                                 return Err(self.refused(property.span, "a computed key"));
                             }
                             /* A `headless.tsx` source's part tree, read with
