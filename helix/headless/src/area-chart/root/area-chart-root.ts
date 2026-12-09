@@ -461,7 +461,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     const rows = this.sourceRows
     const stack = this.stack
     if (rows.length === 0 || stack.columns.length === 0) {
-      return this.renderEmpty()
+      return html`${this.renderEmpty()}${this.renderLabelsKept()}`
     }
     const top = this.overlap
       ? Math.max(0, ...stack.layers.map(highest))

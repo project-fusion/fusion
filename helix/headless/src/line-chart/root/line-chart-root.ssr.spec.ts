@@ -10,9 +10,11 @@ describe('line chart server output', () => {
 
      Asserted rather than left undefined, because the other failure it guards
      against is a component that reaches for the DOM during SSR and throws. */
-  test('serves its plot and no lines', () => {
+  test('serves its plot and no lines, and the labels row empty', () => {
     const markup = ssr(html`<helix-headless-line-chart for="sessions"></helix-headless-line-chart>`)
-    expect(servedParts(markup)).toEqual(['plot'])
+    /* The labels row a drawn chart has, so the frame is its final height:
+       without it the chart grew 22 pixels when its readings came. */
+    expect(servedParts(markup)).toEqual(['label', 'labels', 'plot'])
   })
 
   /* "No readings" would be a claim about a table the server never read, so
@@ -21,18 +23,18 @@ describe('line chart server output', () => {
     const markup = ssr(
       html`<helix-headless-line-chart for="sessions" loading></helix-headless-line-chart>`,
     )
-    expect(servedParts(markup)).toEqual(['loading', 'plot'])
+    expect(servedParts(markup)).toEqual(['label', 'labels', 'loading', 'plot'])
   })
 
   /* Data is drawn on the client only, as a table is read there, so a server
      given data serves the frame and says nothing about its readings. */
-  test('serves its plot alone when given data', () => {
+  test('serves its frame alone when given data', () => {
     const markup = ssr(
       html`<helix-headless-line-chart
         .data=${{ columns: ['Month', 'Sessions'], rows: [['Jan', 3]] }}
       ></helix-headless-line-chart>`,
     )
-    expect(servedParts(markup)).toEqual(['plot'])
+    expect(servedParts(markup)).toEqual(['label', 'labels', 'plot'])
   })
 
   /* The id `within` on the tooltip resolves against, so the bubble is clamped

@@ -9,7 +9,9 @@ describe('bar chart server output', () => {
      that resolves a document serves the frame" in helix/CONVENTIONS.md. */
   test('serves its plot and no columns', () => {
     const markup = ssr(html`<helix-headless-bar-chart for="revenue"></helix-headless-bar-chart>`)
-    expect(servedParts(markup)).toEqual(['plot'])
+    /* And the labels row a drawn chart has, empty, so the frame is its final
+       height before the readings come. */
+    expect(servedParts(markup)).toEqual(['label', 'labels', 'plot'])
   })
 
   test('the plot is named, so its box is the boundary a bubble is kept inside', () => {
