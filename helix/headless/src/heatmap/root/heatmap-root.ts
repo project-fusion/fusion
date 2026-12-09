@@ -190,7 +190,7 @@ const dayOf = (when: string | undefined, locale: string): string | undefined => 
  * @csspart end - The trailing slot's box.
  * @csspart error - The words in place of the cells while `error-text` is set and there are no readings, followed by the `error` slot. Announced as it appears.
  * @csspart footer - The three-slot row under the strip.
- * @csspart legend - The legend under the footer, under `legend`: the first threshold, a swatch for each tone, and the last threshold. Hidden from screen readers.
+ * @csspart legend - The legend under the footer, unless `no-legend`: the first threshold, a swatch for each tone, and the last threshold. Hidden from screen readers.
  * @csspart legend-high - The last threshold in the legend, with a plus.
  * @csspart legend-low - The first threshold in the legend.
  * @csspart legend-swatch - One tone's swatch in the legend, which carries its `data-tone`.
@@ -296,15 +296,16 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
   growAgain = false
 
   /**
-   * Draws a legend under the strip: the first of `thresholds`, a swatch of each
-   * of `tones` in order, and the last threshold with a plus, so a reader can
-   * tell what a tone stands for. Drawn only where `thresholds` and `tones`
-   * are both set, since a cell's own `data-tone` has no scale to show, and
-   * hidden from assistive technology, which hears the busiest reading and the
-   * total from the strip's own overview.
+   * Leaves out the legend the strip draws under its footer: the first of
+   * `thresholds`, a swatch of each of `tones` in order, and the last threshold
+   * with a plus, so a reader can tell what a tone stands for. The legend is
+   * drawn only where `thresholds` and `tones` are both set, since a cell's own
+   * `data-tone` has no scale to show, and is hidden from assistive technology,
+   * which hears the busiest reading and the total from the strip's overview.
+   * Drawn by default since December 9, 2026, by the owner's decision.
    */
-  @property({ reflect: true, type: Boolean })
-  legend = false
+  @property({ attribute: 'no-legend', reflect: true, type: Boolean })
+  noLegend = false
 
   /**
    * The smallest a cell may get before the strip draws fewer of them, in CSS pixels.
@@ -968,7 +969,7 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
   }
 
   /**
-   * The legend under the strip, under `legend`: the first threshold, a swatch for
+   * The legend under the strip, unless `no-legend`: the first threshold, a swatch for
    * each tone in order, and the last threshold with a plus, in the chart's
    * locale. A threshold is a lower bound, so the last tone holds the last
    * threshold and everything above it. Round 19 of the style review found no
@@ -982,7 +983,7 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
     bounds: readonly number[],
     palette: readonly string[],
   ): TemplateResult | typeof nothing {
-    if (!this.legend || bounds.length === 0 || palette.length === 0) {
+    if (this.noLegend || bounds.length === 0 || palette.length === 0) {
       return nothing
     }
     const locale = wordsLocale(this)
