@@ -397,6 +397,9 @@ export class HelixHeadlessPagination extends HelixElement {
   /** Watches the control's own width. */
   private widths: ResizeObserver | undefined
 
+  /** The frame a fold waits for, so the next notice can replace it. */
+  private fitFrame = 0
+
   /** Whether the compact form shows, asked for or forced by a narrow width. */
   private get folded(): boolean {
     return this.compact || this.narrow
@@ -638,7 +641,12 @@ export class HelixHeadlessPagination extends HelixElement {
         if (!this.folded && this.fullWidth <= 0) {
           this.fullWidth = this.measureRow()
         }
-        this.fit(width)
+        /* **Folded on the next frame, not in the notice.** Folding changes the
+           control's own size, and WebKit raised "ResizeObserver loop completed
+           with undelivered notifications" when it changed inside the delivery,
+           at 280 and 304 wide (round 23), as Heatmap did in round 22. */
+        cancelAnimationFrame(this.fitFrame)
+        this.fitFrame = requestAnimationFrame(() => this.fit(width))
       }
     })
     this.widths.observe(this)
@@ -648,6 +656,7 @@ export class HelixHeadlessPagination extends HelixElement {
     super.disconnectedCallback()
     this.widths?.disconnect()
     this.widths = undefined
+    cancelAnimationFrame(this.fitFrame)
   }
 
   /**
