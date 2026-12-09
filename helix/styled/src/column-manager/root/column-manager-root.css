@@ -52,6 +52,16 @@
   position: absolute;
 }
 
+/* **On a touch screen the header is a List row's pitch**, the target and the
+   hair a row adds, so Reset's 44 press fits inside it. At the control height
+   the first row's pin press, drawn over it, took the bottom 4 and Reset
+   pressed 40 (round 23). */
+@media (pointer: coarse) {
+  [part="header"] {
+    min-block-size: calc(var(--helix-size-target) + var(--helix-space-2xs));
+  }
+}
+
 [part="list"] {
   display: flex;
   flex-direction: column;
