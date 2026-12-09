@@ -3,9 +3,7 @@ import './preview.css'
 export function Example() {
   return (
     <div className="page">
-      <helix-text className="lead">
-        Release checklist
-      </helix-text>
+      <helix-text className="lead">Release checklist</helix-text>
       <helix-reveal>
         <helix-card>Plan the release</helix-card>
       </helix-reveal>
