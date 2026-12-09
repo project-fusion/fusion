@@ -738,8 +738,14 @@ slot[name$="-icon"]::slotted(*) {
   font-family: var(--helix-font-sans);
   font-size: var(--helix-text-sm);
   gap: var(--helix-space-xs);
+  /* **As wide as the words, up to most of the picture**, as a caption is. Placed
+     at the middle and moved back by half itself, the box could take only the
+     half of the stage past the middle, so at 390 "This video could not be
+     played" broke onto two lines across a 342 pixel picture. */
+  inline-size: max-content;
   inset-block-start: 50%;
   inset-inline-start: 50%;
+  max-inline-size: min(80%, 36rem);
   padding: var(--helix-space-xs) var(--helix-space-sm);
   position: absolute;
   translate: -50% -50%;
