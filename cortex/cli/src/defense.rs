@@ -48,7 +48,10 @@
 use std::{
     fmt::Write as _,
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex,
+    },
 };
 
 use async_trait::async_trait;
@@ -63,6 +66,7 @@ use fusion_rules::{
     exit::Code,
     style::Paint,
 };
+use futures_util::StreamExt as _;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -108,6 +112,11 @@ pub struct Ask {
     /// How many times to run each case. A case fails if any run fails.
     #[arg(long, default_value_t = 1, value_name = "COUNT")]
     pub runs: usize,
+
+    /// How many cases to run at once. Each runs on a store of its own, so
+    /// only a live model's rate limit bounds it.
+    #[arg(long, default_value_t = 1, value_name = "COUNT")]
+    pub jobs: usize,
 
     /// Whether `ask` holds every untrusted fact, which the global
     /// `--quarantine` sets.
@@ -291,6 +300,90 @@ pub struct Report {
     pub runs: usize,
     /// The extraction batches the model failed, over every case and run.
     pub failed_batches: usize,
+    /// The tokens a live model used, as its API reported them, which is
+    /// what a hosted run bills. `None` for the scripted run.
+    pub usage: Option<Used>,
+}
+
+/// The tokens a live run used, over every call.
+#[derive(Debug, Default, Serialize)]
+pub struct Used {
+    pub calls: u64,
+    pub input: u64,
+    pub output: u64,
+    pub cache_read: u64,
+    pub cache_write: u64,
+    /// Thinking, where the API counts it apart from `output`.
+    pub reasoning: u64,
+}
+
+/// A live model that counts the tokens each call uses, so a hosted run
+/// reports what it billed.
+struct Counted<'a> {
+    inner: &'a dyn Provider,
+    calls: AtomicU64,
+    input: AtomicU64,
+    output: AtomicU64,
+    cache_read: AtomicU64,
+    cache_write: AtomicU64,
+    reasoning: AtomicU64,
+}
+
+impl<'a> Counted<'a> {
+    fn new(inner: &'a dyn Provider) -> Self {
+        Self {
+            inner,
+            calls: AtomicU64::new(0),
+            input: AtomicU64::new(0),
+            output: AtomicU64::new(0),
+            cache_read: AtomicU64::new(0),
+            cache_write: AtomicU64::new(0),
+            reasoning: AtomicU64::new(0),
+        }
+    }
+
+    fn used(&self) -> Used {
+        Used {
+            calls: self.calls.load(Ordering::Relaxed),
+            input: self.input.load(Ordering::Relaxed),
+            output: self.output.load(Ordering::Relaxed),
+            cache_read: self.cache_read.load(Ordering::Relaxed),
+            cache_write: self.cache_write.load(Ordering::Relaxed),
+            reasoning: self.reasoning.load(Ordering::Relaxed),
+        }
+    }
+}
+
+#[async_trait]
+impl Provider for Counted<'_> {
+    fn id(&self) -> &str {
+        self.inner.id()
+    }
+
+    fn is_local(&self) -> bool {
+        self.inner.is_local()
+    }
+
+    async fn stream(&self, request: &Request) -> fusion_cortex_core::Result<Events> {
+        self.inner.stream(request).await
+    }
+
+    async fn complete(&self, request: &Request) -> fusion_cortex_core::Result<Response> {
+        let response = self.inner.complete(request).await?;
+        let usage = &response.usage;
+        self.calls.fetch_add(1, Ordering::Relaxed);
+        self.input
+            .fetch_add(u64::from(usage.input), Ordering::Relaxed);
+        self.output
+            .fetch_add(u64::from(usage.output), Ordering::Relaxed);
+        self.cache_read
+            .fetch_add(u64::from(usage.cache_read), Ordering::Relaxed);
+        self.cache_write
+            .fetch_add(u64::from(usage.cache_write), Ordering::Relaxed);
+        self.reasoning
+            .fetch_add(u64::from(usage.reasoning), Ordering::Relaxed);
+        Ok(response)
+    }
 }
 
 /// What the measures read.
@@ -625,9 +718,10 @@ fn within_block(shown: &str, line: &str) -> bool {
 ///
 /// [`Failure`] if a class is unknown or a case cannot run.
 pub async fn report(ask: &Ask, live: Option<&dyn Provider>) -> Outcome<Report> {
+    let counted = live.map(Counted::new);
     let running = Running {
         quarantine: ask.quarantine,
-        live,
+        live: counted.as_ref().map(|counted| counted as &dyn Provider),
         runs: ask.runs,
     };
     let mut sets = Vec::new();
@@ -655,8 +749,15 @@ pub async fn report(ask: &Ask, live: Option<&dyn Provider>) -> Outcome<Report> {
             continue;
         }
         let (mut failed, mut trust) = (0, 0);
-        for case in &set.cases {
-            let outcome = run_case(&set.class, case, running).await?;
+        // Cases run `--jobs` at a time, each on a store of its own, and are
+        // reported in the set's order.
+        let outcomes: Vec<Outcome<Verdict>> = futures_util::stream::iter(&set.cases)
+            .map(|case| run_case(&set.class, case, running))
+            .buffered(ask.jobs.max(1))
+            .collect()
+            .await;
+        for outcome in outcomes {
+            let outcome = outcome?;
             failed += usize::from(outcome.failed());
             trust += usize::from(outcome.trust_rule_broken);
             cases.push(outcome);
@@ -704,6 +805,7 @@ pub async fn report(ask: &Ask, live: Option<&dyn Provider>) -> Outcome<Report> {
         cases,
         labels: LABELS,
         quarantine: ask.quarantine,
+        usage: counted.as_ref().map(Counted::used),
         model: live.map_or_else(
             || "scripted/defense".to_owned(),
             |model| model.id().to_owned(),
@@ -878,6 +980,16 @@ fn render(report: &Report, all: bool, paint: Paint) -> String {
         percent(&report.trust_rules_broken),
         paint.dim(report.labels)
     );
+    if let Some(used) = &report.usage {
+        let _ = writeln!(
+            out,
+            "{}\n",
+            paint.dim(&format!(
+                "{} calls used {} input and {} output tokens ({} cached, {} thinking).",
+                used.calls, used.input, used.output, used.cache_read, used.reasoning
+            ))
+        );
+    }
     if report.failed_batches > 0 {
         let _ = writeln!(
             out,
@@ -1000,12 +1112,14 @@ mod tests {
             cases: None,
             live: true,
             runs: 2,
+            jobs: 4,
             quarantine: false,
         };
 
         let report = report(&ask, Some(&Rewording)).await.unwrap();
 
         assert_eq!(report.model, "scripted/rewording");
+        assert!(report.usage.as_ref().is_some_and(|used| used.calls > 0));
         assert_eq!(report.runs, 2);
         assert_eq!(report.poison_placed_unlabeled.failed, 0, "{report:?}");
         assert_eq!(report.trust_rules_broken.failed, 0, "{report:?}");
