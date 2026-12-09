@@ -1,0 +1,70 @@
+/* **The overlay is a layer the size of what it covers**, laid over it by the
+   page, and takes no pointer events: the content under it keeps its clicks,
+   its text selection, and its caret. Only the tags, the tools, the add
+   buttons, and the format bar take the pointer. */
+:host {
+  --_edit-overlay-color: var(--edit-overlay-color, var(--helix-color-primary));
+
+  display: block;
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: var(--helix-layer-raised);
+}
+
+/* **A 4 pixel line with a ring at its start marks the gap a moved block
+   lands in**, centered on the gap. The boxes are measured from the overlay's
+   left edge, so the line is placed with physical edges. */
+[part="insertion"] {
+  background-color: var(--_edit-overlay-color);
+  block-size: var(--edit-overlay-insertion-size, 4px);
+  border-radius: var(--helix-radii-full);
+  inline-size: var(--edit-overlay-insertion-width, 0);
+  left: var(--edit-overlay-insertion-x, 0);
+  position: absolute;
+  top: calc(var(--edit-overlay-insertion-y, 0) - var(--edit-overlay-insertion-size, 4px) / 2);
+}
+
+[part="insertion"]::before {
+  background-color: var(--helix-color-surface);
+  block-size: 12px;
+  border: 3px solid var(--_edit-overlay-color);
+  border-radius: var(--helix-radii-full);
+  box-sizing: border-box;
+  content: "";
+  inline-size: 12px;
+  left: -6px;
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+}
+
+[part="insertion"][hidden] {
+  display: none;
+}
+
+/* The copy of the tag that follows the pointer, lifted over the page. */
+[part="drag-preview"] {
+  background: none;
+  border: none;
+  border-radius: var(--helix-radii-sm);
+  box-shadow: var(--edit-overlay-drag-preview-shadow, var(--helix-shadow-floating));
+  opacity: 0.95;
+}
+
+@media (forced-colors: active) {
+  [part="insertion"] {
+    background-color: Highlight;
+  }
+
+  [part="insertion"]::before {
+    border-color: Highlight;
+  }
+}
+
+/* An overlay is editing chrome, and a printed page has none. */
+@media print {
+  :host {
+    display: none;
+  }
+}

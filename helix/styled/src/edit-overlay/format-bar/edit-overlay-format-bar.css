@@ -1,0 +1,55 @@
+/* The host draws no box: the bar is placed against the overlay, where the
+   headless tier writes it on the `toolbar` part. */
+:host {
+  display: contents;
+}
+
+/* **The one glass**, as the block tools are. Placed from the overlay's left
+   edge, as the selection's boxes are measured. Hidden until it has been
+   measured, so it never shows at the corner first. */
+[part="toolbar"] {
+  --toolbar-gap: 2px;
+  --toolbar-padding: var(--helix-space-2xs);
+  --toolbar-radius: var(--helix-radii-md);
+
+  backdrop-filter: var(--helix-material-backdrop);
+  background-color: var(--edit-overlay-format-bar-background-color, var(--helix-material-panel));
+  border: var(--helix-border-floating) solid var(--helix-material-border);
+  border-radius: var(--helix-radii-md);
+  box-shadow: var(--helix-shadow-floating);
+  color: var(--helix-color-foreground);
+  left: var(--edit-overlay-format-bar-x, 0);
+  pointer-events: auto;
+  position: absolute;
+  top: var(--edit-overlay-format-bar-y, 0);
+  transition: opacity var(--helix-duration-fast) var(--helix-easing-standard);
+  white-space: nowrap;
+}
+
+[part="toolbar"]:not([data-placed]) {
+  opacity: 0;
+}
+
+/* A pressed mark takes the selected fill, as Find's pressed options do, so
+   the marks in force read at a glance. */
+[part~="mark-pressed"] {
+  --icon-button-background-color: var(--helix-color-selected);
+  --icon-button-foreground-color: var(--helix-color-foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [part="toolbar"] {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  [part="toolbar"] {
+    border-color: CanvasText;
+  }
+
+  [part~="mark-pressed"] {
+    --icon-button-background-color: Highlight;
+    --icon-button-foreground-color: HighlightText;
+  }
+}

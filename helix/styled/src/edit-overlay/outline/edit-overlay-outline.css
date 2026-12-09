@@ -1,0 +1,211 @@
+/* The host draws no box: the outline is placed against the overlay, from the
+   union of its boxes, which the headless tier writes on the `outline` part. */
+:host {
+  display: contents;
+}
+
+/* **One rounded rectangle around the union of the boxes**, never one per line.
+   A block's outline is its own box, drawn inside it; a field's stands out
+   from its text by a little room each side, with rounder corners, so its
+   line sits off the letters. The boxes are measured from the overlay's left
+   edge, so the outline is placed with physical edges. */
+[part="outline"] {
+  --_color: var(--edit-overlay-color, var(--helix-color-primary));
+  --_ink: var(--helix-color-foreground-on-primary);
+  --_pad-block: 0px;
+  --_pad-inline: 0px;
+  --_tag-height: var(--helix-size-tag);
+
+  block-size: calc(var(--edit-overlay-outline-height) + 2 * var(--_pad-block));
+  border-radius: var(--edit-overlay-outline-radius, 0);
+  box-shadow: inset 0 0 0 var(--helix-border-thin) var(--_color);
+  box-sizing: border-box;
+  font-family: var(--helix-font-sans);
+  inline-size: calc(var(--edit-overlay-outline-width) + 2 * var(--_pad-inline));
+  left: calc(var(--edit-overlay-outline-x) - var(--_pad-inline));
+  pointer-events: none;
+  position: absolute;
+  top: calc(var(--edit-overlay-outline-y) - var(--_pad-block));
+}
+
+:host(:state(field)) [part="outline"] {
+  --_pad-block: var(--edit-overlay-field-padding-block, var(--helix-space-2xs));
+  --_pad-inline: var(--edit-overlay-field-padding-inline, var(--helix-space-xs));
+  --_tag-height: calc(var(--helix-size-tag) - var(--helix-space-2xs));
+
+  border-radius: var(--edit-overlay-outline-radius, var(--helix-radii-sm));
+  box-shadow: 0 0 0 var(--helix-border-thin) var(--_color);
+}
+
+/* **Chosen is a firm 2 pixel line with a ring of the ink beside it**, so the
+   line reads on a photo and on a site's own brand color alike. */
+:host(:state(chosen)) [part="outline"],
+:host(:state(presence)) [part="outline"],
+:host(:state(proposed)) [part="outline"] {
+  box-shadow:
+    inset 0 0 0 var(--helix-border-thick) var(--_color),
+    inset 0 0 0 calc(var(--helix-border-thick) + var(--helix-border-thin))
+    color-mix(in oklab, var(--_ink) 70%, transparent);
+}
+
+:host(:state(field):state(chosen)) [part="outline"],
+:host(:state(field):state(presence)) [part="outline"],
+:host(:state(field):state(proposed)) [part="outline"] {
+  box-shadow:
+    0 0 0 var(--helix-border-thick) var(--_color),
+    0 0 0 calc(var(--helix-border-thick) + var(--helix-border-thin))
+    color-mix(in oklab, var(--_ink) 80%, transparent);
+}
+
+/* Another person draws in their own color. */
+:host(:state(presence)) [part="outline"] {
+  --_color: var(--edit-overlay-outline-person-color, var(--helix-color-foreground-muted));
+}
+
+/* **A proposal is the accent**, with the faintest wash of it over the
+   content, so it reads as not yet kept. */
+:host(:state(proposed)) [part="outline"] {
+  --_color: var(--edit-overlay-proposed-color, var(--helix-color-accent));
+  --_ink: var(--helix-color-foreground-on-accent);
+
+  background-color: color-mix(in oklab, var(--_color) 5%, transparent);
+}
+
+/* A block that is being moved fades where it stands. */
+:host(:state(dragging)) [part="outline"] {
+  background-color: color-mix(in oklab, var(--helix-color-surface) 60%, transparent);
+}
+
+/* **The tag.** On a block it sits inside the top left corner; on a field it
+   straddles the top edge near the right corner, out of the way of the words.
+   Physical corners, as the boxes are measured from the overlay's left edge. */
+[part="tag"] {
+  align-items: center;
+  background-color: var(--_color);
+  block-size: var(--_tag-height);
+  border: none;
+  border-radius: 0 0 var(--helix-radii-sm) 0;
+  box-sizing: border-box;
+  color: var(--_ink);
+  display: flex;
+  font: inherit;
+  font-size: var(--helix-text-xs);
+  font-weight: var(--helix-weight-semibold);
+  gap: var(--helix-space-2xs);
+  left: 0;
+  line-height: 1;
+  margin: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  padding-inline: var(--helix-space-xs);
+  position: absolute;
+  text-overflow: ellipsis;
+  top: 0;
+  white-space: nowrap;
+}
+
+/* Hovered, the tag is the ink with the color's words, so the hover stays
+   lighter than the choice. */
+:host(:state(hover)) [part="tag"] {
+  background-color: var(--_ink);
+  box-shadow: inset 0 0 0 var(--helix-border-thin) var(--_color);
+  color: var(--_color);
+}
+
+:host(:state(tag-bottom)) [part="tag"] {
+  border-radius: 0 var(--helix-radii-sm) 0 0;
+  bottom: 0;
+  top: auto;
+}
+
+:host(:state(field)) [part="tag"] {
+  border-radius: var(--helix-radii-sm);
+  box-shadow: 0 0 0 var(--helix-border-thick) var(--_ink);
+  left: auto;
+  right: var(--helix-space-xs);
+  top: calc(var(--_tag-height) / -2);
+}
+
+:host(:state(field):state(tag-bottom)) [part="tag"] {
+  bottom: calc(var(--_tag-height) / -2);
+  top: auto;
+}
+
+[part="tag"] svg {
+  block-size: var(--helix-size-icon-sm);
+  flex: none;
+  inline-size: var(--helix-size-icon-sm);
+}
+
+/* A grip takes the pointer: drag it, or press it to pick the block up. */
+button[part="tag"] {
+  cursor: grab;
+  padding-inline-start: var(--helix-space-2xs);
+  pointer-events: auto;
+}
+
+:host(:state(dragging)) button[part="tag"] {
+  cursor: grabbing;
+}
+
+button[part="tag"]:focus-visible,
+[part="add"]:focus-visible {
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: var(--helix-size-focus-offset);
+}
+
+/* **The tools sit at the top right corner, inside the block**, and below the
+   site's fixed header where it covers the block's top. */
+::slotted([slot="toolbar"]) {
+  pointer-events: auto;
+  position: absolute;
+  right: var(--helix-space-xs);
+  top: calc(var(--edit-overlay-outline-obscured, 0px) + var(--helix-space-xs));
+}
+
+/* **The add button sits on the block's lower edge, in the middle**, with a
+   ring of the ink so it reads on whatever the next block starts with. */
+[part="add"] {
+  background-color: var(--_color);
+  block-size: var(--helix-size-control-sm);
+  border: none;
+  border-radius: var(--helix-radii-full);
+  bottom: 0;
+  box-shadow:
+    0 0 0 var(--helix-border-thick) var(--_ink),
+    var(--helix-shadow-md);
+  color: var(--_ink);
+  cursor: pointer;
+  display: grid;
+  inline-size: var(--helix-size-control-sm);
+  left: 50%;
+  margin: 0;
+  padding: 0;
+  place-items: center;
+  pointer-events: auto;
+  position: absolute;
+  translate: -50% 50%;
+  z-index: 1;
+}
+
+[part="add"] svg {
+  block-size: var(--helix-size-icon-sm);
+  inline-size: var(--helix-size-icon-sm);
+}
+
+@media (forced-colors: active) {
+  [part="outline"] {
+    outline: var(--helix-border-thin) solid Highlight;
+  }
+
+  :host(:state(chosen)) [part="outline"],
+  :host(:state(proposed)) [part="outline"],
+  :host(:state(presence)) [part="outline"] {
+    outline-width: var(--helix-border-thick);
+  }
+
+  [part="tag"],
+  [part="add"] {
+    border: var(--helix-border-thin) solid CanvasText;
+  }
+}
