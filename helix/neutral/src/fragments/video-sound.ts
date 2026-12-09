@@ -85,7 +85,9 @@ export default fragment(
           },
         ),
       ]),
-      rule({ flex: [1, 1, 'auto'], minInlineSize: 0 }),
+      /* From nothing, so the scrubber takes what the buttons leave and never
+         breaks a line of the bar by itself. */
+      rule({ flex: [1, 1, 0], minInlineSize: 0 }),
       /* A phone's scrubber keeps a share of the bar however large the reader's text. */
       native([rule({ flexBasis: 0, minInlineSize: '30%' })]),
     ]),

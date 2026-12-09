@@ -154,13 +154,28 @@ export default styles(
     on({ part: 'dialog', selector: '[part="dialog"], [part="dialog"]::backdrop' }, [
       web([rule({ supports: 'not (overlay: auto)' }, { transitionBehavior: 'normal' })]),
     ]),
+    /* **Under reduced motion the viewer and its room still fade**, over
+       `fade`, as Dialog does; they appeared in one frame (round 17). */
     on(
       {
         part: 'dialog',
         selector:
           '[part="dialog"], [part="dialog"]::backdrop, [part="dialog"][open], [part="dialog"][open]::backdrop',
       },
-      [web([rule({ reducedMotion: true }, { transition: 'none' })])],
+      [
+        web([
+          rule(
+            { reducedMotion: true },
+            {
+              transition: list(
+                ['opacity', token('duration-fade'), token('easing-standard')],
+                ['display', token('duration-fade'), 'allow-discrete'],
+                ['overlay', token('duration-fade'), 'allow-discrete'],
+              ),
+            },
+          ),
+        ]),
+      ],
     ),
     on({ backdrop: 'dialog' }, [rule({ backgroundColor: hook.scrim })]),
     on(['header', 'footer'], [rule({ display: 'grid', gap: hook.gap })]),

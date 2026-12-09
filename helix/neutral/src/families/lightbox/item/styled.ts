@@ -58,7 +58,7 @@ export default styles(
     ]),
     /* A picture that failed keeps a picture's room, at 3:2, from the size
        scale, and never past the viewport. */
-    on({ part: 'item', selector: '[part="item"] ::slotted(helix-image[data-status="error"])' }, [
+    on({ part: 'item', selector: '[part="item"] ::slotted(helix-image:state(error))' }, [
       web([
         rule({
           '--image-aspect': '3 / 2',

@@ -63,7 +63,7 @@ export default styles(
     },
     props: {
       emphasis: oneOf(['outlined', 'solid', 'subtle']),
-      material: oneOf(['frosted', 'glass']),
+      material: oneOf(['clear', 'frosted', 'glass']),
       separation: oneOf(['filled', 'plain']),
     },
     stylesheet: 'spatial-heatmap/root/spatial-heatmap-root.generated.css',
@@ -323,7 +323,7 @@ export default styles(
       on('host', [
         web([
           rule(
-            { material: 'glass' },
+            { material: ['glass', 'clear'] },
             { own: { spatialHeatmapThrough: token('material-glass-opacity') } },
           ),
           rule(
