@@ -54,8 +54,12 @@
     id="log"
     label="Events"
   >
+    <!-- Two lines at rest, as every event is: one line here grew the page when
+         the first event came, the scrollbar changed the width, and the grid
+         resized again, a ResizeObserver loop (round 22). -->
     <helix-list-item>
       No events yet
+      <span slot="description">helix-resize</span>
     </helix-list-item>
   </helix-list>
 </helix-flex>
