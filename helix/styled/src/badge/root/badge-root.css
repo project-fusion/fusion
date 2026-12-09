@@ -16,6 +16,9 @@
   /* The fill, the primary's by default and each tone's own below, held once so
      `emphasis` can draw it as an outline or a tint. */
   --_badge-fill: var(--helix-color-primary-surface);
+  /* What a dot is drawn in: the fill, which every tone but `neutral` solves
+     well past 3:1 against the page. */
+  --_badge-mark: var(--_badge-fill);
   display: inline-flex;
   /* **A long word in what the badge marks breaks inside the column.** The host
      is as wide as its content, so a 57 letter word ran 68 pixels past a 280
@@ -109,6 +112,13 @@ slot[name="icon"]::slotted(*) {
   padding-inline: var(--helix-space-none);
 }
 
+/* **Beside an icon, one character keeps its inset.** The icon and the digit
+   are two things, so the mark is not a circle, and with the inset taken away
+   the two met the edge of the fill (round 18). */
+:host(:state(has-icon)) [part="indicator"][data-single]:not([data-dot]) {
+  padding-inline: var(--_badge-inset);
+}
+
 /* Arriving. The mark stays mounted with nothing to show, so this is a state
    change and not an insertion, and both directions transition on their own. */
 [part="indicator"] {
@@ -194,6 +204,9 @@ slot[name="icon"]::slotted(*) {
    below gives: the tint of a fill this quiet measured 1.02:1, nothing at all. */
 :host([tone="neutral"]) {
   --_badge-fill: var(--helix-color-neutral-subtle);
+  /* A count on that gray is read by its numerals. A dot has none, so it takes
+     the subtle ink, the color a mark that is not text is drawn in. */
+  --_badge-mark: var(--helix-color-foreground-subtle);
   --_badge-on: var(--helix-color-foreground);
   --_badge-tint: color-mix(
     in srgb,
@@ -274,6 +287,25 @@ slot[name="icon"]::slotted(*) {
 
 :host([emphasis="outlined"][placement="inline"]) [part="indicator"] {
   box-shadow: inset 0 0 0 var(--helix-border-thick) var(--_badge-fill);
+}
+
+/* **A dot is a mark that carries its meaning by color alone**, so it holds
+   3:1 against the page, which a count, read by its numerals, does not need.
+   Measured in round 18, the neutral dot was #e3e3e3, 1.28:1 on white, and the
+   subtle dots 1.08 to 1.64. A dot takes the mark color whatever its emphasis:
+   a tint of a fill is the quiet a count can afford and a dot cannot, and an
+   outlined dot rings in the mark. A mark round an icon is read by the icon,
+   and keeps its emphasis. */
+:host(:state(dot)) [part="indicator"],
+:host(:state(dot)[emphasis="subtle"]) [part="indicator"] {
+  background-color: var(--badge-background-color, var(--_badge-mark));
+}
+
+:host(:state(dot)[emphasis="outlined"]) [part="indicator"] {
+  background-color: var(--badge-background-color, var(--helix-color-background));
+  box-shadow:
+    inset 0 0 0 var(--helix-border-thick) var(--_badge-mark),
+    0 0 0 var(--helix-border-thick) var(--badge-ring-color, var(--helix-color-background));
 }
 
 /*
