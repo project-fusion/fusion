@@ -401,7 +401,13 @@
    on any canvas. The cell the keys rest on and a selected cell take the
    system's Highlight, thicker than the hairline, so neither is lost in it. */
 @media (forced-colors: active) {
-  [part~="cell"],
+  [part~="cell"] {
+    forced-color-adjust: none;
+    outline: var(--helix-border-thin) solid CanvasText;
+    outline-offset: calc(var(--helix-border-thin) * -1);
+  }
+
+  /* The legend's swatches stand for the cells' tones, so they keep them too. */
   [part="legend-swatch"] {
     forced-color-adjust: none;
     outline: var(--helix-border-thin) solid CanvasText;

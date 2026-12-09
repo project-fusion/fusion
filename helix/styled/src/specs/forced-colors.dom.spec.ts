@@ -72,6 +72,10 @@ describe('under forced colors', () => {
     expect(cell).toContain('CanvasText')
     expect(rule('helix-heatmap', '[part~="cell-active"]')).toContain('Highlight')
     expect(rule('helix-heatmap', '[part~="cell-selected"]')).toContain('Highlight')
+    // The legend's swatches stand for the cells' tones, so they keep them too.
+    const swatch = rule('helix-heatmap', '[part="legend-swatch"]')
+    expect(swatch).toContain('forced-color-adjust: none')
+    expect(swatch).toContain('CanvasText')
   })
 
   test('a scatter point keeps its series color, ringed in the text color', () => {
