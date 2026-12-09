@@ -1241,3 +1241,27 @@ slot[name="error"]::slotted(*) {
   --data-table-move-duration: var(--helix-duration-normal);
   --data-table-move-easing: var(--helix-easing-standard);
 }
+
+/* **A link a column's `cell` returns reads as one**, in the ink and underline
+   prose gives a link, as a link written in a Table cell does. The cell is drawn
+   in this shadow root, where the page's rules stop, so a bare anchor drew the
+   browser's own blue, #0000ee, under every brand (round 24, found on Cortex's
+   test page). Not a link that names its own look with `data-link`, which the
+   recipes above already draw. */
+[part~="cell"] a:any-link:not([data-link]) {
+  color: var(--helix-color-primary);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+  text-decoration-thickness: var(--helix-border-thin);
+  text-underline-offset: 0.25em;
+  transition:
+    color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    text-decoration-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    text-decoration-thickness var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
+[part~="cell"] a:any-link:not([data-link]):hover {
+  color: var(--helix-color-primary-hover);
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
