@@ -1,0 +1,5 @@
+/* The plot is drawn centered in the chart's box, so the legend under it is
+   centered too: at the start it sat apart from the plot it names. */
+helix-legend::part(list) {
+  justify-content: center;
+}
