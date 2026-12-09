@@ -175,6 +175,14 @@ describe('the corner a block tag takes', () => {
     })
   })
 
+  test('keeps to the bottom edge under the header even where the tag is too tall to fit', () => {
+    const tall = { height: 300, width: 60 }
+    const facts = { height: 200, width: 390, x: 0, y: 400 }
+    expect(tagCorner(facts, tall, 0, [], { ...bounds, height: 0, y: 450 }, 'inside').edge).toBe(
+      'bottom',
+    )
+  })
+
   test('drops to the bottom where the fixed header covers the top', () => {
     expect(tagCorner(hero, tag, 0, [], { ...bounds, height: 800, y: 100 }, 'inside')).toEqual({
       edge: 'bottom',
