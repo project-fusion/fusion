@@ -161,7 +161,7 @@ bun run helix --help     # component conventions, theme derivation, an MCP serve
 
 ## Where things are
 
-Four domains at the root, packages flat inside each. A new product gets
+Three domains at the root, packages flat inside each. A new product gets
 a new top-level folder. The folder drops the domain prefix and the package name
 keeps it: `helix/styled` is `@fusion.dev/helix`, `cortex/core` is the crate
 `fusion-cortex-core`. Scope a search by path rather than by folder name, since
@@ -181,17 +181,32 @@ bare leaf names recur across domains.
 | | project templates | [helix/templates](helix/templates/README.md) |
 | | `npm create @fusion.dev/helix-app` | [helix/create-app](helix/create-app/README.md) |
 | | the sandbox's source editor, and a code highlighter | [helix/sandbox](helix/sandbox/README.md) |
+| | connects Code Editor to CodeMirror | [helix/code-editor](helix/code-editor/README.md) |
+| | connects the Editor frame to ProseMirror | [helix/editor](helix/editor/README.md) |
+| | connects the Graph frame to a graph renderer | [helix/graph](helix/graph/README.md) |
+| | connects the Map frame to a map renderer | [helix/map](helix/map/README.md) |
+| | connects the spatial charts to three.js | [helix/plot](helix/plot/README.md) |
+| | the plugin for coding agents | [helix/plugin](helix/plugin/README.md) |
+| | speech engines for dictation that recognize in the page, on the device | [helix/speech](helix/speech/README.md) |
+| | connects the Terminal frame to a terminal emulator | [helix/terminal](helix/terminal/README.md) |
 | | analyzer config, card art, spec helpers, the spec runner, the CLI | `cem` `gallery` `testing` `workbench` `cli` |
 | | the visual tests behind `helix visual` | [helix/visual](helix/visual/README.md) |
 | **[Cortex](cortex/README.md)** | memory, provenance, context | |
 | | the substrate | `cortex/core` |
 | | provenance capture | `cortex/trace` |
 | | the memory store | `cortex/engram` |
+| | the `cortex` command | [cortex/cli](cortex/cli/README.md) |
+| | the memory defense test set | [cortex/defense](cortex/defense/README.md) |
+| | typed extraction | `cortex/extract` |
+| | the model clients, one per API | `cortex/provider` |
+| | context assembly | `cortex/recall` |
 | | the documentation, as content | [cortex/docs](cortex/docs/README.md) |
 | **[Fusion](fusion/README.md)** | what belongs to the company | |
 | | the published writing | `fusion/docs` |
 | | the site that renders all of it | `fusion/site` |
 | | the workspace CLI, what both CLIs share, and cross-cutting scripts | `fusion/cli` `fusion/rules` `fusion/scripts` |
+| | the plugin host | `fusion/plugins` |
+| | the basemap tile server | `fusion/tiles` |
 
 Conventions, commands and the full layout are in [`AGENTS.md`](AGENTS.md).
 Contributing is [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md).
