@@ -123,3 +123,18 @@
     display: none;
   }
 }
+
+/* **Under forced colors the chosen segment is filled with Highlight**, as a
+   Toggle Group's thumb is: every background becomes Canvas there, so the
+   chosen segment drew exactly as the others did (round 23). */
+@media (forced-colors: active) {
+  :is([part="columns"], [part="values"], [part="format"]) [part~="choice-checked"]::part(item) {
+    background-color: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  :is([part="columns"], [part="values"], [part="format"]) [part~="choice-checked"]::part(label) {
+    color: HighlightText;
+  }
+}
