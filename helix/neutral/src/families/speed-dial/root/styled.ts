@@ -236,10 +236,28 @@ export default styles(
           display: 'inline-flex',
           inlineSize: hook.size,
           justifyContent: 'center',
-          transition: ['box-shadow', token('duration-feedback'), token('easing-feedback')],
+          transition: list(
+            ['background-color', token('duration-feedback'), token('easing-feedback')],
+            ['box-shadow', token('duration-feedback'), token('easing-feedback')],
+          ),
         }),
-        rule({ hover: true }, { boxShadow: token('shadow-lg') }),
-        rule({ active: true }, { boxShadow: token('shadow-sm') }),
+        /* Lifted under the pointer and set down on the press, **and the fill steps, as a
+           solid Button's does**: a shadow alone is nothing on a dark page. A fill a page
+           sets is kept. */
+        rule(
+          { hover: true },
+          {
+            backgroundColor: hook.backgroundColor(token('color-primary-surface-hover')),
+            boxShadow: token('shadow-lg'),
+          },
+        ),
+        rule(
+          { active: true },
+          {
+            backgroundColor: hook.backgroundColor(token('color-primary-surface-active')),
+            boxShadow: token('shadow-sm'),
+          },
+        ),
         rule({ focusVisible: true }, { outline: ring, outlineOffset: token('size-focus-offset') }),
         /* The lift arrives at once under reduced motion. */
         rule({ reducedMotion: true }, { transition: 'none' }),

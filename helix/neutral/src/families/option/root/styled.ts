@@ -90,6 +90,8 @@ export default styles(
            default. */
         marginInline: difference(hook.padding, inherited('_option-bleed', hook.padding)),
         web: { cursor: 'pointer' },
+        /* **The hover wash fades in and out**, over `feedback`, as Menu Item's does. */
+        transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
       }),
       native([
         rule({ part: { 'data-highlight': true } }, { backgroundColor: hook.activeBackgroundColor }),

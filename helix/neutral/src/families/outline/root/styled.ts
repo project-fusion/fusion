@@ -165,8 +165,10 @@ export default styles(
       on({ part: 'nav', selector: '::slotted(a)' }, [
         web([rule({ coarsePointer: true }, { minBlockSize: token('size-target') })]),
       ]),
-      /* Written out: a rule on a link passed in reads no attribute and no interaction of the link. */
-      on({ part: 'nav', selector: '::slotted(a):hover' }, [
+      /* Written out: a rule on a link passed in reads no attribute and no interaction of the
+         link. **The state inside the argument**: written `::slotted(a):hover` it never
+         matched, and a link drew nothing under the pointer. */
+      on({ part: 'nav', selector: '::slotted(a:hover)' }, [
         web([
           rule({
             backgroundColor: hook.linkHoverBackgroundColor,
@@ -174,6 +176,10 @@ export default styles(
             textDecoration: 'none',
           }),
         ]),
+      ]),
+      /* And held, the press wash, a step past the hover, as a List or Tree row's is. */
+      on({ part: 'nav', selector: '::slotted(a:active)' }, [
+        web([rule({ backgroundColor: token('color-press') })]),
       ]),
       /* Written out: a rule on a link passed in reads no attribute and no interaction of the link. */
       on({ part: 'nav', selector: '::slotted(a[aria-current])' }, [web([rule(current)])]),

@@ -33,7 +33,7 @@ export default styles(
       padding: [token('space-2xs'), token('space-xs')],
       radius: token('radii-sm'),
     },
-    props: { material: oneOf(['frosted', 'glass']) },
+    props: { material: oneOf(['clear', 'frosted', 'glass']) },
     stylesheet: 'tooltip/root/tooltip-root.generated.css',
   },
   ({ hook, on, rule, variants }) => {
@@ -45,7 +45,7 @@ export default styles(
       ['display', fade, 'allow-discrete'],
       ['overlay', fade, 'allow-discrete'],
     )
-    const glassy = [{ material: 'frosted' }, { material: 'glass' }] as const
+    const glassy = { material: ['clear', 'frosted', 'glass'] } as const
     return [
       /* No box of its own: the trigger is passed in and the bubble is in the top layer. */
       on('host', [rule({ display: 'contents' }), rule({ print: true }, { display: 'none' })]),
@@ -75,7 +75,7 @@ export default styles(
              accelerates away. */
           scale: 0.96,
         }),
-        /* The way in, with the overshoot an arrival has. */
+        /* The way in, settling without overshoot (December 9, 2026). */
         rule({ part: { 'data-placed': true } }, { opacity: 1, scale: 1 }),
         native([
           rule({
@@ -91,7 +91,7 @@ export default styles(
             {
               transition: list(
                 ['opacity', fast, token('easing-standard')],
-                ['scale', fast, token('easing-emphasized')],
+                ['scale', fast, token('easing-decelerate')],
                 ['display', fast, 'allow-discrete'],
                 ['overlay', fast, 'allow-discrete'],
               ),
@@ -117,7 +117,7 @@ export default styles(
             {
               transition: list(
                 ['opacity', fast, token('easing-standard')],
-                ['scale', fast, token('easing-emphasized')],
+                ['scale', fast, token('easing-decelerate')],
                 ['display', fast, 'allow-discrete'],
                 ['overlay', fast, 'allow-discrete'],
                 ['translate', measured('tooltip-move-duration', '0s'), token('easing-decelerate')],
@@ -141,31 +141,19 @@ export default styles(
       on('arrow', [
         web([
           rule(
-            [
-              { also: { 'arrow-top': true }, material: 'frosted' },
-              { also: { 'arrow-top': true }, material: 'glass' },
-            ],
+            { also: { 'arrow-top': true }, ...glassy },
             { clipPath: 'polygon(100% 0, 100% 100%, 0 100%)' },
           ),
           rule(
-            [
-              { also: { 'arrow-bottom': true }, material: 'frosted' },
-              { also: { 'arrow-bottom': true }, material: 'glass' },
-            ],
+            { also: { 'arrow-bottom': true }, ...glassy },
             { clipPath: 'polygon(0 0, 100% 0, 0 100%)' },
           ),
           rule(
-            [
-              { also: { 'arrow-left': true }, material: 'frosted' },
-              { also: { 'arrow-left': true }, material: 'glass' },
-            ],
+            { also: { 'arrow-left': true }, ...glassy },
             { clipPath: 'polygon(0 0, 100% 0, 100% 100%)' },
           ),
           rule(
-            [
-              { also: { 'arrow-right': true }, material: 'frosted' },
-              { also: { 'arrow-right': true }, material: 'glass' },
-            ],
+            { also: { 'arrow-right': true }, ...glassy },
             { clipPath: 'polygon(0 0, 100% 100%, 0 100%)' },
           ),
         ]),
@@ -174,11 +162,15 @@ export default styles(
       on(
         ['surface', 'arrow'],
         [
-          variants('material', {
-            glass: {
+          /* `clear`, the most see-through, for controls over a photo or a video. */
+          rule(
+            { material: ['glass', 'clear'] },
+            {
               backdropFilter: hook.backdrop(token('material-backdrop')),
               backgroundColor: hook.backgroundColor(token('material-panel')),
             },
+          ),
+          variants('material', {
             frosted: {
               backdropFilter: hook.backdrop(fn('blur', token('material-blur-lg'))),
               backgroundColor: hook.backgroundColor(token('material-translucent-strong')),

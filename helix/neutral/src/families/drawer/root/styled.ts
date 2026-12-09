@@ -9,6 +9,7 @@ import {
   list,
   measured,
   mix,
+  native,
   product,
   scheme,
   sum,
@@ -23,18 +24,14 @@ import root from './headless.js'
  *
  * **The panel is the floating surface along an edge**, as long as the
  * window and as wide as `--drawer-size` across it, square where it meets
- * the window and rounded where it meets the page. Its edge and its shadow
- * show while it is open. The scrim is the layer's backdrop, and `glass` and
+ * the window. The scrim is the layer's backdrop, and `glass`, `clear` and
  * `frosted` are the translucent grounds over the theme's blur.
  *
  * **It slides in from past its edge and back out**, and follows the finger
- * while a drag moves it, where the web moves it by an inline `translate` and
- * writes the snap point it rests at as `--drawer-swipe-x` and
- * `--drawer-swipe-y`, and fades the scrim by `--drawer-drag-progress`. The
- * header and the footer stay put while the content between them scrolls.
- *
- * **Its first and last rows keep clear of the window's safe area** along
- * the edges it meets, the status bar and the home indicator on a phone.
+ * while a drag moves it, where the web writes the snap point it rests at as
+ * `--drawer-swipe-x` and `--drawer-swipe-y`, and fades the scrim by
+ * `--drawer-drag-progress`. The content between header and footer scrolls.
+ * **Its first and last rows keep clear of the window's safe area**.
  *
  * **The close control sits in the corner by the title**, out of the flow,
  * and the title keeps room for it. Print leaves the drawer out, and is the
@@ -72,7 +69,7 @@ export default styles(
       drawerSurface: null,
       drawerTrail: null,
     },
-    props: { material: oneOf(['frosted', 'glass']) },
+    props: { material: oneOf(['clear', 'frosted', 'glass']) },
     stylesheet: 'drawer/root/drawer-root.generated.css',
   },
   ({ hook, include, on, own, rule }) => {
@@ -103,6 +100,9 @@ export default styles(
       ),
       '--helix-radii-md': fn('min', own.drawerMd, hook.radius),
     })
+    /* Written out: a modal panel, the one with a scrim, under glass or clear. */
+    const modal =
+      ':host([material="glass"]) [part="panel"]:modal, :host([material="clear"]) [part="panel"]:modal'
     /* Under reduced motion the panel and the scrim fade over `duration-fade`. */
     const fade = token('duration-fade')
     const fading = list(
@@ -114,10 +114,8 @@ export default styles(
       /* The host draws nothing, and holds the panel's size and the scrim's tint. */
       on('host', [
         rule({ own: { drawerSize: hook.size }, display: 'contents' }),
-        /* **A released panel goes back on the spring**, over at most the slow
-           step, and goes off the edge at the speed it was let go. The drawer
-           reads these from its script, so this rule sets them, and a page
-           setting either on the element wins over it. */
+        /* **A released panel goes back on the spring**, over at most the slow step, and
+           off the edge at the speed it was let go. Its script reads these. */
         web([
           rule({
             '--drawer-release-duration': token('duration-slow'),
@@ -141,11 +139,8 @@ export default styles(
         }),
         rule({ print: true }, { display: 'none' }),
       ]),
-      /* The scrim fades in as the panel slides, and out as it leaves. */
-      /* **The scrim leaves on the panel's curve.** On `standard` it was 88%
-           gone at 100 milliseconds of 200 while the panel was 37% gone, so
-           the panel floated on a bare page for the rest of the way out. It
-           arrives on the panel's opacity curve, as before. */
+      /* The scrim fades in as the panel slides, and **leaves on the panel's curve**, as
+         Dialog's does. WebKit has no `overlay` transition and closes it at once. */
       on({ backdrop: 'panel' }, [
         rule({
           backgroundColor: hook.scrim,
@@ -182,8 +177,8 @@ export default styles(
           }),
         ]),
       ]),
-      on('panel', [step]),
       on('panel', [
+        step,
         rule({
           borderRadius: hook.radius,
           margin: token('space-none'),
@@ -212,19 +207,17 @@ export default styles(
           zIndex: web(token('layer-overlay')),
         }),
       ]),
-      /* A closed drawer is not drawn, as the UA's sheet has it, which the
-         `display` above takes away. The `display` transition holds it on
-         screen until the slide out has finished. */
-      /* Written out: the vocabulary names no dialog's own `open` attribute. */
+      /* Written out: a closed drawer is not drawn, as the UA's sheet has it, and the
+         `display` transition holds it until the slide out has finished. */
       on({ part: 'panel', selector: '[part="panel"]:not([open])' }, [
         web([rule({ display: 'none' }), rule({ reducedMotion: true }, { opacity: 0 })]),
       ]),
       on('panel', [
         rule(
-          { material: 'glass' },
+          { material: ['glass', 'clear'] },
           {
             /* **The one glass coverage**, `material-panel`, as every glass panel draws
-               it, by the owner's decision of November 3, 2026. */
+               it, by the owner's decision of November 3, 2026, and `clear` with it. */
             backdropFilter: hook.backdrop(token('material-backdrop')),
             backgroundColor: hook.backgroundColor(token('material-panel')),
           },
@@ -254,11 +247,8 @@ export default styles(
             ),
           },
         ),
-        /* **An edge only where it meets the page**, as the corners are square
-           only where it meets the window. The edges that run along the window
-           drew a line at the window's own edge, which shows nothing a reader
-           needs: a start or end panel keeps the side facing the page, a sheet
-           keeps the top it rises to, and a top panel the bottom it drops to. */
+        /* **An edge only where it meets the page**, as the corners are square only
+           where it meets the window: a line along the window's own edge shows nothing. */
         rule(
           [
             { open: true, placement: false },
@@ -275,7 +265,7 @@ export default styles(
       ]),
       /* A modal drawer's glass lifts the page back from under its scrim in light, as a
          glass Dialog's does. `:modal`, since only a modal panel has the scrim. */
-      on({ part: 'panel', selector: ':host([material="glass"]) [part="panel"]:modal' }, [
+      on({ part: 'panel', selector: modal }, [
         web([
           rule({
             backdropFilter: hook.backdrop([
@@ -301,18 +291,14 @@ export default styles(
           }),
         ]),
       ]),
-      /* **The content region keeps its own vertical scrolling.** The panel
-         leaves the page only the pan across its drag, from `DRAGS_RULE` in
-         core. The drawer marks the content for the drag while it does not
-         scroll along it; while it does, it gives up only the horizontal pan. */
+      /* **The content region keeps its own vertical scrolling**, and gives up only the
+         pan across the drag, while the drawer marks it for the drag. */
       on({ part: 'content', selector: '[part="content"]:not([data-drags])' }, [
         web([rule({ touchAction: 'pan-y' })]),
       ]),
       on('panel', [
-        /* **At its snap point from the first move until the release lands**,
-           with no transition: the script moves it by `translate` and glides it
-           on its release. After the open rule, which it has to beat. A phone
-           moves the panel itself. */
+        /* **At its snap point from the first move until the release lands**, with no
+           transition, after the open rule it has to beat. A phone moves it itself. */
         web([
           rule([{ dragging: true }, { dragging: true, open: true }], {
             transform: fn('translate', hook.swipeX, hook.swipeY),
@@ -349,17 +335,29 @@ export default styles(
           fontSize: token('text-lg'),
           fontWeight: token('weight-semibold'),
           letterSpacing: token('tracking-tight'),
-          lineHeight: token('leading-tight'),
           margin: token('space-none'),
           /* The control inset, 12, 16 and 24 with the density. */
           marginBlockEnd: token('space-control'),
         }),
+        /* `tight`, **rounded to a whole pixel** on the web, so the rows below start on
+           one, as Dialog's title is. */
+        web([rule({ lineHeight: fn('round', product('1em', token('leading-tight')), '1px') })]),
+        native([rule({ lineHeight: token('leading-tight') })]),
       ]),
-      on('footer', [rule({ flex: '0 0 auto' })]),
+      /* **One row of actions at the trailing edge, however many are passed in**, as
+         Dialog groups them: each button was a full-width row of its own. */
+      on('footer', [
+        rule({
+          flex: '0 0 auto',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: token('space-xs'),
+          justifyContent: 'flex-end',
+        }),
+      ]),
       on({ region: 'footer', slotted: '*' }, [
-        /* Actions at the trailing edge, the dismissive first and the primary last, in
-           source order as on screen, as a Dialog's are, by the owner's decision of
-           November 3, 2026. */
+        /* The dismissive first and the primary last, in source order as on screen, as a
+           Dialog's are (the owner, November 3, 2026). */
         rule({
           display: 'flex',
           flexWrap: 'wrap',

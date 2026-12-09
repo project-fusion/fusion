@@ -1,4 +1,4 @@
-import { difference, first, product, quotient, sum, token, web } from '../style.js'
+import { difference, first, fn, native, product, quotient, sum, token, web } from '../style.js'
 import { fragment } from '../table.js'
 
 /**
@@ -27,6 +27,7 @@ export default fragment(
     const dismissSize = own.drawerDismiss
     /* The title's first line, where the close control is centered. */
     const titleLine = product(token('text-lg'), token('leading-tight'))
+    const lead = own.drawerLead(paddingTop)
     return [
       /* In the corner and out of the flow, centered on the title's first line. **The
          box, its glyph and its inset follow the density** as Dialog's do. */
@@ -39,10 +40,6 @@ export default fragment(
           web: { all: 'unset', cursor: 'pointer' },
           boxSizing: 'border-box',
           position: 'absolute',
-          insetBlockStart: sum(
-            own.drawerLead(paddingTop),
-            quotient(difference(titleLine, dismissSize), 2),
-          ),
           insetInlineEnd: difference(
             padding,
             quotient(difference(dismissSize, own.drawerDismissGlyph), 2),
@@ -56,6 +53,20 @@ export default fragment(
           placeItems: 'center',
           transition: ['color', token('duration-feedback'), token('easing-feedback')],
         }),
+        /* Rounded on the web, as the title's line box is, so the glyph lands on whole
+           pixels. A phone takes the line as it is. */
+        web([
+          rule({
+            insetBlockStart: fn(
+              'round',
+              sum(lead, quotient(difference(fn('round', titleLine, '1px'), dismissSize), 2)),
+              '1px',
+            ),
+          }),
+        ]),
+        native([
+          rule({ insetBlockStart: sum(lead, quotient(difference(titleLine, dismissSize), 2)) }),
+        ]),
         rule(
           { hover: true },
           {
