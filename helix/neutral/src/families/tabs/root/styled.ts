@@ -6,7 +6,6 @@ import {
   hookOf,
   list,
   measured,
-  mix,
   product,
   scheme,
   sum,
@@ -107,7 +106,7 @@ export default styles(
         { marker: false },
         {
           own: {
-            tabHoverSurface: mix(token('color-foreground'), 5, 'transparent'),
+            tabHoverSurface: token('color-hover-subtle'),
             tabSelectedSurface: 'transparent',
             tabSelectedShadow: 'none',
           },

@@ -43,6 +43,7 @@ export default styles(
       badgeDot: null,
       badgeFill: null,
       badgeInset: null,
+      badgeMark: null,
       badgeOn: null,
       badgeSize: null,
       badgeText: null,
@@ -72,6 +73,9 @@ export default styles(
           badgeDot: token('space-xs'),
           badgeOn: token('color-foreground-on-primary'),
           badgeFill: token('color-primary-surface'),
+          /* What a dot is drawn in: the fill, which every tone but `neutral`
+             solves well past 3:1 against the page. */
+          badgeMark: own.badgeFill,
         },
       }),
       /* The swell a changed count gives the mark, over the time the script
@@ -100,6 +104,10 @@ export default styles(
         neutral: {
           own: {
             badgeFill: token('color-neutral-subtle'),
+            /* A count on that gray is read by its numerals. A dot has none,
+               so it takes the subtle ink, the color a mark that is not text
+               is drawn in. */
+            badgeMark: token('color-foreground-subtle'),
             badgeOn: token('color-foreground'),
             badgeTint: mix(token('color-foreground'), 5, token('color-background'), 'srgb'),
           },
@@ -190,13 +198,34 @@ export default styles(
         },
         subtle: {
           /* Mixed in sRGB, as Tag's is, so each tone keeps its hue over the
-             black page. */
+             black page: a danger tint at 22% measures 1.28:1 there, and 1.06
+             mixed in oklab (December 9, 2026). */
           backgroundColor: hook.backgroundColor(
             first(own.badgeTint, mix(own.badgeFill, 22, token('color-background'), 'srgb')),
           ),
           color: hook.color(token('color-foreground')),
         },
       }),
+      /* **A dot carries its meaning by color alone**, so it holds 3:1 against
+         the page, which a count, read by its numerals, does not need. It
+         takes the mark color whatever its emphasis: a tint is the quiet a
+         count can afford and a dot cannot, and an outlined dot rings in the
+         mark. Keyed on `data-dot`, which a server writes, so a mark round an
+         icon is a dot served and hydrated alike. */
+      rule([{ 'data-dot': true }, { 'data-dot': true, emphasis: 'subtle' }], {
+        backgroundColor: hook.backgroundColor(own.badgeMark),
+        color: hook.color(own.badgeOn),
+      }),
+      rule(
+        { 'data-dot': true, emphasis: 'outlined' },
+        {
+          backgroundColor: hook.backgroundColor(token('color-background')),
+          boxShadow: list(
+            ['inset', 0, 0, 0, token('border-thick'), own.badgeMark],
+            [0, 0, 0, token('border-thick'), hook.ringColor],
+          ),
+        },
+      ),
       rule(
         { emphasis: 'outlined', placement: 'inline' },
         { boxShadow: ['inset', 0, 0, 0, token('border-thick'), own.badgeFill] },

@@ -49,6 +49,9 @@ export default styles(
         /* Room either side of the icon and any text beside it, which a square
            button with the icon alone keeps inside its least width. */
         padding: [0, token('space-xs')],
+        /* **The hover wash fades in and out**, over `feedback` on its curve,
+           as Menu Item and Button do; it snapped (round 17). */
+        transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
       }),
       rule(
         { hover: true },

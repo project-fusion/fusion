@@ -19,11 +19,11 @@ import root from './headless.js'
  * App Header's styled tier.
  *
  * **Opaque by default, flat, and in the flow.** `material` sets how much of
- * the page shows through: `glass` is translucent and blurred, `frosted` the
- * same pair turned up, and `transparent` no fill until the page has scrolled
- * under it, when it takes the glass. `overlay` stands the bar over the top
- * of the page, so the section under it starts behind it. A phone draws the blur through
- * expo-blur. `sticky` keeps the bar at the top of the window on the web
+ * the page shows through: `glass` is translucent and blurred, `clear` the
+ * same for controls over a photo or a video, `frosted` the pair turned up, and
+ * `transparent` no fill until the page has scrolled under it, when it takes
+ * the glass. `overlay` stands the bar over the top of the page, so the section
+ * under it starts behind it. A phone draws the blur through expo-blur. `sticky` keeps the bar at the top of the window on the web
  * while the page scrolls; a phone has no sticky position, and keeps the bar
  * in view where the app places it, above the scroll view it draws the page
  * in.
@@ -56,7 +56,7 @@ export default styles(
       padding: null,
     },
     props: {
-      material: oneOf(['frosted', 'glass', 'transparent']),
+      material: oneOf(['clear', 'frosted', 'glass', 'transparent']),
       overlay: boolean(),
       sticky: boolean(),
     },
@@ -108,6 +108,7 @@ export default styles(
           ),
         }),
         variants('material', {
+          clear: { ...glass },
           glass: { ...glass },
           frosted: {
             backdropFilter: hook.backdrop(fn('blur', token('material-blur-lg'))),
@@ -129,7 +130,7 @@ export default styles(
           },
         }),
         rule(
-          { material: 'glass' },
+          { material: ['glass', 'clear'] },
           {
             own: {
               appHeaderPanelFill: hook.backgroundColor(token('material-translucent')),
@@ -160,8 +161,7 @@ export default styles(
         /* Glass and frosted draw the material's edge under the bar. */
         rule(
           [
-            { material: 'glass' },
-            { material: 'frosted' },
+            { material: ['glass', 'clear', 'frosted'] },
             { material: 'transparent', scrolled: true },
           ],
           { borderBlockEndColor: hook.borderColor(token('material-border')) },

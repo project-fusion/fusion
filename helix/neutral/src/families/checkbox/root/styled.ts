@@ -289,8 +289,13 @@ export default styles(
             hook.borderColor(token('color-foreground-subtle')),
           ],
           /* Never past a quarter of the box, so a box stays a box whatever the
-           theme's corners. */
-          borderRadius: fn('min', token('radii-sm'), quotient(own.checkboxSize, 4)),
+           theme's corners. Rounded to a whole pixel: a quarter of the data
+           panels' 13px box was a 3.25px corner (round 18). */
+          borderRadius: fn(
+            'min',
+            token('radii-sm'),
+            fn('round', quotient(own.checkboxSize, 4), '1px'),
+          ),
           inlineSize: own.checkboxSize,
           margin: token('space-none'),
           transition: list(['background-color', ...feedback], ['border-color', ...feedback]),

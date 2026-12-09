@@ -317,7 +317,7 @@ export default styles(
           flex: '0 0 auto',
           inlineSize: own.treeChevron,
           marginInlineStart: hook.chevronGap,
-          transition: ['transform', token('duration-fast'), token('easing-standard')],
+          transition: ['transform', token('duration-normal'), token('easing-emphasized')],
           web: { order: hook.chevronOrder },
         }),
         ...turned,
@@ -383,15 +383,18 @@ export default styles(
       /* Opening a branch is a movement. A closed branch's children are hidden
          until found, through `content-visibility`, which holds while the rows
          close, so the children fold away with them. No `display: none`, which
-         the browser's find does not search. */
+         the browser's find does not search. **On Accordion's beat**, the rows
+         over `normal` on `standard` and the chevron over `normal` on
+         `emphasized`: a branch opened over `fast` beside an Accordion's
+         `normal` (round 17). */
       on('group', [
         web([
           rule({
             display: 'grid',
             gridTemplateRows: fit(1),
             transition: list(
-              ['grid-template-rows', token('duration-fast'), token('easing-standard')],
-              ['content-visibility', token('duration-fast'), 'allow-discrete'],
+              ['grid-template-rows', token('duration-normal'), token('easing-standard')],
+              ['content-visibility', token('duration-normal'), 'allow-discrete'],
             ),
           }),
           rule({ part: { hidden: true } }, { gridTemplateRows: fit(0) }),
@@ -401,7 +404,7 @@ export default styles(
           rule({
             display: 'grid',
             gridTemplateRows: fit(0),
-            transition: ['grid-template-rows', token('duration-fast'), token('easing-standard')],
+            transition: ['grid-template-rows', token('duration-normal'), token('easing-standard')],
           }),
           rule({ open: true }, { gridTemplateRows: fit(1) }),
         ]),
@@ -427,7 +430,7 @@ export default styles(
           flex: '0 0 auto',
           inlineSize: own.treeChevron,
           marginInlineStart: hook.chevronGap,
-          transition: ['transform', token('duration-fast'), token('easing-standard')],
+          transition: ['transform', token('duration-normal'), token('easing-emphasized')],
           web: { order: hook.chevronOrder },
         }),
         ...turned,

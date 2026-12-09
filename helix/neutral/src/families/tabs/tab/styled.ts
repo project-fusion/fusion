@@ -126,9 +126,15 @@ export default styles(
         },
       ),
       rule({ active: true, disabled: false }, { backgroundColor: token('color-press') }),
-      /* Forced colors: the selected tab's edge is the system's highlight. */
+      /* Forced colors: the selected tab's edge is the system's highlight.
+         **With a width of its own**: the sunken pill the current tab takes
+         draws no bottom edge, so the Highlight had nothing to color and
+         every tab drew the same (round 18). */
       web([
-        rule({ forcedColors: true }, { borderBlockEndColor: 'Canvas' }),
+        rule(
+          { forcedColors: true },
+          { borderBlockEnd: [token('border-thick'), 'solid', 'Canvas'] },
+        ),
         rule({ forcedColors: true, selected: true }, { borderBlockEndColor: 'Highlight' }),
       ]),
     ]),

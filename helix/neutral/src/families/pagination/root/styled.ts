@@ -135,15 +135,24 @@ export default styles(
             opacity: 0,
             pointerEvents: 'none',
             position: 'absolute',
-            transition: list(
-              ['translate', token('duration-normal'), token('easing-emphasized')],
-              ['inline-size', token('duration-normal'), token('easing-emphasized')],
-              ['opacity', token('duration-fast'), token('easing-standard')],
-            ),
+            /* **Placed where it is, and carried only to a new page.** A chip
+               that moved on every placement slid in along a Data Table's
+               footer on load, as the footer settled (round 19). */
+            transition: ['opacity', token('duration-fast'), token('easing-standard')],
             translate: [measured('indicator-x', '0px'), measured('indicator-y', '0px')],
             zIndex: token('layer-base'),
           }),
           rule({ part: { 'data-placed': true } }, { opacity: 1 }),
+          rule(
+            { part: { 'data-moving': true } },
+            {
+              transition: list(
+                ['translate', token('duration-normal'), token('easing-emphasized')],
+                ['inline-size', token('duration-normal'), token('easing-emphasized')],
+                ['opacity', token('duration-fast'), token('easing-standard')],
+              ),
+            },
+          ),
           /* The page draws its own in forced colors, at the weight that would
              have handed it to the chip, which a Canvas fill would hide. */
           rule({ forcedColors: true }, { display: 'none' }),

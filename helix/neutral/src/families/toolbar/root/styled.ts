@@ -138,6 +138,10 @@ export default styles(
       rule({ maxInlineSize: '100%', minInlineSize: 0 }),
       rule({ scrollable: true }, { flex: 'none' }),
     ]),
+    /* **Pagination takes the toolbar's control height**, as its buttons and
+       fields do, and not its own tighter step: on its own it is 26 tall, and
+       beside 32 pixel controls it sat off their line (round 22). */
+    on({ slotted: 'helix-pagination' }, [rule({ '--pagination-size': token('size-control') })]),
     /* A divider between controls, and the space either side of it along the
        toolbar's axis. None unless set: the toolbar's gap already parts them. */
     /* A divider standing at the wrapped line's edge draws nothing. */
