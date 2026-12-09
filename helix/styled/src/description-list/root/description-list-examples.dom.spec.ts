@@ -61,9 +61,16 @@ describe('the preview example', () => {
   })
 })
 
+/* The example's own stylesheet does not load here, so the card is given the
+   width it sets: 18rem, under the 22rem at which a row list stacks. */
+const narrowCard = (): void => {
+  ;(document.querySelector('helix-card') as HTMLElement).style.maxInlineSize = '18rem'
+}
+
 describe('the in a card example', () => {
   run('keeps each label beside its value in a card narrower than 22rem', async () => {
     await example(inACard)
+    narrowCard()
     await idle()
     const host = document.querySelector('helix-description-list') as HTMLElement
     expect(host.getBoundingClientRect().width).toBeLessThan(22 * 16)
@@ -75,6 +82,7 @@ describe('the in a card example', () => {
 
   run('and stacks once `stack` is taken off', async () => {
     await example(inACard)
+    narrowCard()
     const host = document.querySelector('helix-description-list') as HTMLElement
     host.removeAttribute('stack')
     await idle()
