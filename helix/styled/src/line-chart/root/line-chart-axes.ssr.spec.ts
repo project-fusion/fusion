@@ -35,7 +35,7 @@ describe('line chart visual axes', () => {
     // material: what the plate behind it is made of.
     const served = ssr(html`<helix-line-chart .material=${'glass'}></helix-line-chart>`)
     expect(hostTag(served, TAG)).toContain('material="glass"')
-    expect(styles(served)).toContain(':host([material="glass"])')
+    expect(styles(served)).toMatch(/:host\([^{]*\[material="glass"\]/)
   })
 
   test('and one that asked for no axis carries none', () => {

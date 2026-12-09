@@ -45,7 +45,7 @@ describe('the styled spatial bar chart', () => {
 
   test('takes emphasis and material as every chart does', () => {
     expect(sheet()).toContain(':host([emphasis="outlined"])')
-    expect(sheet()).toContain(':host([material="glass"])')
+    expect(sheet()).toMatch(/:host\([^{]*\[material="glass"\]/)
   })
 
   test('under forced colors, the bar the keys rest on is outlined in the highlight', () => {

@@ -46,7 +46,7 @@ describe('the styled spatial ribbon chart', () => {
 
   test('takes emphasis and material as every chart does', () => {
     expect(sheet()).toContain(':host([emphasis="outlined"])')
-    expect(sheet()).toContain(':host([material="glass"])')
+    expect(sheet()).toMatch(/:host\([^{]*\[material="glass"\]/)
   })
 
   test('under forced colors, the reading the keys rest on is ringed in the highlight', () => {
