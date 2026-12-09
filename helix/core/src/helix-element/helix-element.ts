@@ -1,11 +1,23 @@
 import { type CSSResultOrNative, LitElement, type PropertyValues, unsafeCSS } from 'lit'
 import type { StaticValue } from 'lit/static-html.js'
-import { auditGlass } from '#audit-glass'
+import { auditClear, auditGlass } from '#audit-glass'
 import { auditSeed } from '#audit-seed'
 import { measuring, reportRender } from '../utils/report-render/report-render.js'
 import { noteVersion, reportUsage } from '../utils/report-usage/report-usage.js'
 import { exposeStateIfAsked } from '../utils/state/state.js'
 import { applyReactProperties, bindReactHandler, lookForReact } from './react-bridge.js'
+
+/** The surfaces that hold text, which draw `material="clear"` as glass. */
+const TEXT_SURFACES = new Set([
+  'helix-canvas-node',
+  'helix-card',
+  'helix-command',
+  'helix-dialog',
+  'helix-drawer',
+  'helix-menu',
+  'helix-popover',
+  'helix-tooltip',
+])
 
 /**
  * Applied to every Helix component's shadow root so component CSS can rely on
@@ -592,6 +604,15 @@ export class HelixElement extends LitElement {
    */
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed)
+    /* **Clear is for controls; a text surface draws glass.** Clear's ground
+       is the thinnest there is, and words on it over a bright picture lost
+       their contrast, so a surface that holds text takes glass in its place
+       and a development build says so (the owner, December 9, 2026). */
+    const surface = this as HelixElement & { material?: string }
+    if (surface.material === 'clear' && TEXT_SURFACES.has(this.localName)) {
+      surface.material = 'glass'
+      auditClear(this.localName)
+    }
     if (!this.hasUpdated && !this.hydrating) {
       this.reactApplied = applyReactProperties(this)
     }

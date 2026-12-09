@@ -1,4 +1,4 @@
-import type { auditGlass as audit } from './audit-glass.js'
+import type { auditGlass as audit, auditClear as clear } from './audit-glass.js'
 
 /**
  * The liquid glass warning in a production build: nothing.
@@ -9,3 +9,6 @@ import type { auditGlass as audit } from './audit-glass.js'
  * same in both builds. See `audit-glass.ts`.
  */
 export const auditGlass: typeof audit = () => {}
+
+/** The clear-on-text warning in a production build: nothing. See `audit-glass.ts`. */
+export const auditClear: typeof clear = () => {}

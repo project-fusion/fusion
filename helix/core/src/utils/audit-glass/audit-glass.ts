@@ -29,3 +29,25 @@ export const auditGlass = (): void => {
   reported = true
   reportRuntime({ kind: 'deprecated', message: LIQUID_MESSAGE })
 }
+
+/** The text surfaces told already, so each is told once. */
+const clearReported = new Set<string>()
+
+/** The warning for a text surface given `material="clear"`. */
+export const clearMessage = (tag: string): string =>
+  `<${tag}> drew material="clear" as glass: clear is for controls over a photo or a video, ` +
+  'and a surface that holds text takes glass, so its words keep a ground. Set material="glass".'
+
+/**
+ * Reports a text surface given `material="clear"`, which it draws as glass
+ * (the owner's ruling, December 9, 2026). Once for each tag.
+ *
+ * **In a development build only**, as the liquid glass warning is.
+ */
+export const auditClear = (tag: string): void => {
+  if (clearReported.has(tag)) {
+    return
+  }
+  clearReported.add(tag)
+  reportRuntime({ kind: 'clear-on-text', message: clearMessage(tag) })
+}

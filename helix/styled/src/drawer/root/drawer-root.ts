@@ -80,7 +80,8 @@ export class HelixDrawer extends HelixHeadlessDrawer {
    *
    * `clear` is for controls over a photo or a video: the most see-through
    * ground, over a dim that keeps a light icon at 3:1 over a white picture,
-   * with light ink. A surface that holds text takes `glass`.
+   * with light ink. It holds text, so given `clear` it draws `glass`,
+   * and a development build says so.
    */
   @property({ reflect: true })
   material?: 'clear' | 'frosted' | 'glass'
