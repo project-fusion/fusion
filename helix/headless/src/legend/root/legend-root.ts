@@ -95,13 +95,6 @@ export class HelixHeadlessLegend extends HelixElement {
   entries?: 'categories' | 'groups' | 'measures' | 'series'
 
   /**
-   * The column of text whose values are the entries under `entries="groups"`,
-   * by its heading: the same column the chart's own `group-by` names.
-   */
-  @property({ attribute: 'group-by' })
-  groupBy = ''
-
-  /**
    * The id of the table to take the names from.
    *
    * Names a table in the same tree, so a legend inside another component's
@@ -112,6 +105,13 @@ export class HelixHeadlessLegend extends HelixElement {
    */
   @property()
   for = ''
+
+  /**
+   * The column of text whose values are the entries under `entries="groups"`,
+   * by its heading: the same column the chart's own `group-by` names.
+   */
+  @property({ attribute: 'group-by' })
+  groupBy = ''
 
   /**
    * The series hidden on the table, by name, separated by commas: what
