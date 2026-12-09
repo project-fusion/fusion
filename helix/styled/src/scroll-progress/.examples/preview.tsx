@@ -15,7 +15,7 @@ export function Example() {
             line it reverses.
           </p>
           <p>Exports gain a currency column, and totals in a mixed export sum per currency.</p>
-          <p>The reminder schedule is per customer: weekly, fortnightly or monthly.</p>
+          <p>Each customer gets a weekly, fortnightly or monthly reminder.</p>
           <p>Overdue invoices sort to the top of the list, oldest first.</p>
           <p>Search finds an invoice by its number, its customer or its amount.</p>
           <p>Bulk actions now cover archive, resend and download.</p>
