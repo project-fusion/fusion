@@ -139,6 +139,18 @@
   cursor: pointer;
 }
 
+/* **The press reaches `--helix-size-target`**, 24 under a mouse and 44 on a
+   touch screen, in a transparent box, so nothing drawn moves (round 22: a series toggle pressed 14 tall). */
+[part="toggle"] {
+  position: relative;
+}
+
+[part="toggle"]::after {
+  content: "";
+  inset: calc((var(--helix-size-target) - 100%) / -2);
+  position: absolute;
+}
+
 [part="toggle"]:focus-visible {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
   outline-offset: var(--helix-size-focus-offset);
