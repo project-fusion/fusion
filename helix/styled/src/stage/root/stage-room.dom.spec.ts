@@ -15,10 +15,20 @@ const geometry = hasLayout() ? test : (): void => {}
 
 type Updatable = HTMLElement & { updateComplete: Promise<unknown> }
 
-const GROUPS = ['Balance', 'Feeling', 'Hearing', 'Language', 'Memory', 'Movement', 'Planning', 'Vision']
+const GROUPS = [
+  'Balance',
+  'Feeling',
+  'Hearing',
+  'Language',
+  'Memory',
+  'Movement',
+  'Planning',
+  'Vision',
+]
 
 const staged = async (panel: string, width = 900): Promise<HTMLElement> => {
-  const stage = (await mount(`<helix-stage style="display: block; inline-size: ${width}px; block-size: 600px">
+  const stage =
+    (await mount(`<helix-stage style="display: block; inline-size: ${width}px; block-size: 600px">
     <helix-graph label="A mind" legend no-panel style="block-size: 100%"><div></div></helix-graph>
     <helix-stage-panel label="Thoughts" slot="${panel}"><div style="inline-size: 200px; block-size: 40px"></div></helix-stage-panel>
   </helix-stage>`)) as Updatable
@@ -34,7 +44,9 @@ const staged = async (panel: string, width = 900): Promise<HTMLElement> => {
 
 const room = (stage: HTMLElement, corner: 'start' | 'end'): number => {
   const graph = stage.querySelector('helix-graph') as HTMLElement
-  return Number.parseFloat(getComputedStyle(graph).getPropertyValue(`--stage-room-bottom-${corner}`))
+  return Number.parseFloat(
+    getComputedStyle(graph).getPropertyValue(`--stage-room-bottom-${corner}`),
+  )
 }
 
 describe('the room a bottom corner has', () => {
