@@ -226,7 +226,7 @@ const isSection = (element: Element): element is HelixHeadlessMenuSection =>
  * @event {HelixBeforeOpenEvent} helix-before-open - The menu is about to open. Cancelable: cancel it to keep it closed.
  * @event {HelixBeforeSelectEvent} helix-before-select - An item was chosen. Cancelable: cancel it to keep the menu open.
  * @event {HelixFilterEvent} helix-filter - Fired after the rows are narrowed to the text in the filter field, with the text in `detail.value`.
- * @event {HelixSelectEvent} helix-select - Fired after an item is chosen, once the choice stands. Act on the choice from it.
+ * @event {HelixSelectEvent} helix-select - Fired after an item is chosen, once the choice stands. Act on the choice from it. A row that opens a submenu sends none.
  * @event {ToggleEvent} toggle - The menu opened or closed. The event carries `newState` and `oldState`.
  *
  * @csspart back - The control that returns from a submenu.
