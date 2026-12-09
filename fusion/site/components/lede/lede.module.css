@@ -6,3 +6,9 @@
   max-inline-size: 54ch;
   text-wrap: pretty;
 }
+
+/* Lines of even length, where `pretty` left "one system." alone under the
+   /design hero's two long lines at 1440 (the owner, December 9, 2026). */
+.lede[data-balance] {
+  text-wrap: balance;
+}
