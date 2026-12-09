@@ -1,5 +1,5 @@
 import { number, oneOf } from '../../../render.js'
-import { difference, fn, mix, native, product, quotient, token, web } from '../../../style.js'
+import { difference, fn, native, product, quotient, token, web } from '../../../style.js'
 import { styles } from '../../../table.js'
 import root from './headless.js'
 
@@ -39,12 +39,12 @@ export default styles(
          1.15:1 on black. 12% and 14% were tried in November 2026 and the
          owner kept the lighter shape: a placeholder stands in for content and
          is not read. */
-      color: mix(token('color-foreground'), 8, 'transparent'),
+      color: token('color-wash-md'),
       duration: product(token('duration-slow'), 4),
       lastLineSize: '60%',
       /* A piece over a field takes the corner the web's element measured on it. */
       radius: own.skeletonCorner(token('radii-sm')),
-      sheenColor: mix(token('color-foreground'), 8, 'transparent'),
+      sheenColor: token('color-wash-md'),
       size: token('size-avatar'),
     }),
     own: { skeletonCorner: null, skeletonLeading: null },

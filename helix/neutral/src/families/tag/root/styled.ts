@@ -208,6 +208,9 @@ export default styles(
           marginInlineEnd: product(token('space-2xs'), '-1'),
           padding: token('space-2xs'),
           position: 'relative',
+          /* **The hover wash fades in and out**, over `feedback` on its
+             curve, as Menu Item and Button do; it snapped (round 17). */
+          transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
         }),
         rule({ shape: 'pill' }, { borderRadius: token('radii-full') }),
         /* The hover and press washes of the tag's own ink, not on a disabled

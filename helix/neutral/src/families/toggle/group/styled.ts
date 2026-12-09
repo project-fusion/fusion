@@ -8,7 +8,6 @@ import {
   hookOf,
   list,
   measured,
-  mix,
   native,
   product,
   scheme,
@@ -40,13 +39,14 @@ export default styles(
     hooks: ({ own }) => ({
       backgroundColor: token('color-surface-sunken'),
       borderColor: token('color-border'),
-      hoverBackgroundColor: mix(token('color-foreground'), 5, 'transparent'),
+      hoverBackgroundColor: token('color-hover-subtle'),
       indicatorColor: own.indicatorSurface,
       indicatorShadow: token('shadow-sm'),
       itemRadius: null,
       radius: token('radii-sm'),
     }),
     own: {
+      indicatorEdge: null,
       indicatorSurface: null,
       toggleHeight: null,
       toggleHoverSurface: null,
@@ -129,8 +129,16 @@ export default styles(
           toggleRadius: hook.itemRadius(token('radii-sm')),
           /* And no groove either, which decides the indicator's color. In dark every surface
              above the page is the same 0.21, so a fill would vanish on a card or in a
-             dialog. A wash holds a step from any ground. */
-          indicatorSurface: scheme(token('color-surface-raised'), token('color-press')),
+             dialog. A wash holds a step from any ground. **In light it is the
+             selected wash**, a lone Toggle's: the raised surface stood 1.09:1 on a
+             white page, and the chosen segment was told by its shadow alone (round 18). */
+          indicatorSurface: scheme(token('color-selected'), token('color-press')),
+          /* **And an edge at 3:1, because a fill cannot reach it.** With no track
+             the fill alone says which segment is chosen, and WCAG 1.4.11 asks 3:1
+             of that; a fill that dark would leave its words short of 4.5. The
+             subtle ink an unchecked Checkbox takes, inside the marker so nothing
+             moves. A framed group, whose groove sets the marker apart, draws none. */
+          indicatorEdge: ['inset', 0, 0, 0, token('border-thin'), token('color-foreground-subtle')],
         },
       }),
       /* A framed track, concentric: the outer radius less the border. */
@@ -164,6 +172,7 @@ export default styles(
                fainter than the 1.38:1 of the hover wash on an unselected segment. The press
                wash is 1.84:1, a step past hover, on any track color. */
             indicatorSurface: scheme(token('color-surface-overlay'), token('color-press')),
+            indicatorEdge: [0, 0, '#0000'],
           },
         },
       ),
@@ -190,7 +199,7 @@ export default styles(
           {
             own: {
               togglePressedSurface: hook.indicatorColor,
-              togglePressedShadow: hook.indicatorShadow,
+              togglePressedShadow: list(own.indicatorEdge([0, 0, '#0000']), hook.indicatorShadow),
             },
           },
         ),
@@ -222,23 +231,66 @@ export default styles(
         backgroundColor: hook.indicatorColor,
         /* The track always sets it, and the marker and the items inherit it there. */
         borderRadius: own.toggleRadius,
-        boxShadow: hook.indicatorShadow,
+        boxShadow: list(own.indicatorEdge([0, 0, '#0000']), hook.indicatorShadow),
       }),
-      /* One marker that travels. */
+      /* **One marker that travels**, and on a glass or clear surface a lens:
+         it lets `material-thumb-through` of the track through, filtered by
+         `material-thumb-backdrop`, and while it moves, from `data-moving`
+         until it arrives, it swells by `material-thumb-scale` and brightens
+         as a pressed glass control does. The group has no material of its
+         own: the surface it sits on turns these on. **Placed where it is,
+         and carried only to a new item**: a marker that moved on every
+         placement swept from 144.6 to 46.1 pixels wide on load (round 19). */
       rule({
         blockSize: measured('indicator-block-size', 0),
+        boxShadow: list(
+          own.indicatorEdge([0, 0, '#0000']),
+          token('material-thumb-highlight'),
+          hook.indicatorShadow,
+        ),
         inlineSize: measured('indicator-inline-size', 0),
         insetBlockStart: 0,
         insetInlineStart: 0,
         position: 'absolute',
         translate: [measured('indicator-x', 0), measured('indicator-y', 0)],
         transition: list(
-          ['translate', token('duration-normal'), token('easing-emphasized')],
-          ['inline-size', token('duration-normal'), token('easing-emphasized')],
           ['opacity', token('duration-fast'), token('easing-standard')],
+          ['scale', token('duration-slow'), token('easing-spring')],
+          ['box-shadow', token('duration-feedback'), token('easing-feedback')],
         ),
         zIndex: token('layer-base'),
       }),
+      web([
+        rule({
+          backdropFilter: token('material-thumb-backdrop'),
+          backgroundColor: hook.indicatorColor(
+            fn(
+              'color-mix',
+              ['in', 'oklab'],
+              [own.indicatorSurface, difference('100%', token('material-thumb-through'))],
+              'transparent',
+            ),
+          ),
+        }),
+      ]),
+      rule(
+        { part: { 'data-moving': true } },
+        {
+          boxShadow: list(
+            own.indicatorEdge([0, 0, '#0000']),
+            token('material-thumb-press-highlight'),
+            hook.indicatorShadow,
+          ),
+          scale: token('material-thumb-scale'),
+          transition: list(
+            ['translate', token('duration-normal'), token('easing-emphasized')],
+            ['inline-size', token('duration-normal'), token('easing-emphasized')],
+            ['opacity', token('duration-fast'), token('easing-standard')],
+            ['scale', token('duration-slow'), token('easing-spring')],
+            ['box-shadow', token('duration-feedback'), token('easing-feedback')],
+          ),
+        },
+      ),
       /* Hidden until it has somewhere to be. */
       rule({ part: { 'data-placed': false } }, { opacity: 0 }),
       /* Forced colors paint every background Canvas, so a mark drawn as one
@@ -299,7 +351,7 @@ export default styles(
           rule({
             backgroundColor: hook.indicatorColor,
             borderRadius: own.toggleRadius,
-            boxShadow: hook.indicatorShadow,
+            boxShadow: list(own.indicatorEdge([0, 0, '#0000']), hook.indicatorShadow),
           }),
           rule({ forcedColors: true }, { backgroundColor: 'Highlight', forcedColorAdjust: 'none' }),
         ]),

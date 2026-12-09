@@ -238,6 +238,18 @@ export default styles(
           ),
         ],
       ),
+      /* **The press reaches `size-target`** in a transparent box, so nothing
+         drawn moves. Clear was 24 by 24 to a finger (round 18). */
+      on('clear', [rule({ position: 'relative' })]),
+      on({ after: 'clear' }, [
+        web([
+          rule({
+            content: '""',
+            inset: quotient(difference(token('size-target'), '100%'), '-2'),
+            position: 'absolute',
+          }),
+        ]),
+      ]),
       /* A phone draws the cross the web draws in `clear-icon`, at the chips' size. */
       on('clear-mark', [
         native([

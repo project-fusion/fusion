@@ -95,7 +95,25 @@ export default styles(
         rule({ print: true }, { overflow: 'visible' }),
       ]),
       on('viewport', [
-        rule({ blockSize: '100%', overflow: 'auto', web: { overscrollBehavior: 'contain' } }),
+        /* **A scroll that reaches the end stays in the box, on an axis the
+           box scrolls.** Contained on both axes, a scroll area round a wide
+           table with no height of its own trapped the page's wheel (December
+           8, 2026). The inline axis is always contained, so a sideways swipe
+           past the end does not go back a page in the history; the block axis
+           while there is more to scroll to along it. */
+        rule({
+          blockSize: '100%',
+          overflow: 'auto',
+          web: { overscrollBehaviorInline: 'contain' },
+        }),
+        web([
+          rule([{ moreBlockStart: true }, { moreBlockEnd: true }], {
+            overscrollBehaviorBlock: 'contain',
+          }),
+          /* One ring, the one on the layer over it: the browser drew its own
+             as well, Chrome's 1px blue and WebKit's 3px (round 17). */
+          rule({ focusVisible: true }, { outline: 'none' }),
+        ]),
         /* The axis `orientation` takes away clips what is past it. The web
            element writes it in the viewport's own style. */
         native([

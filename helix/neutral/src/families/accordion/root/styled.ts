@@ -26,6 +26,7 @@ export default styles(
       gap: token('space-xs'),
       radius: token('radii-md'),
     },
+    own: { accordionRule: null },
     props: { separation: oneOf(['outlined', 'plain']) },
     stylesheet: 'accordion/root/accordion-root.generated.css',
   },
@@ -48,11 +49,16 @@ export default styles(
       ),
     ]),
     /* One rule between neighbors rather than one per section, so the seam is
-       a single pixel, and none while each section carries its own frame. */
+       a single pixel, and none while each section carries its own frame. The
+       trigger gives the seam's pixel back, as a divided List row does, so the
+       rows keep the pitch: 33, 41 and 49 after the first, in round 19. */
     on({ region: 'default', slotted: '*' }, [
       rule(
         { child: 'later', separation: { not: 'outlined' } },
-        { borderBlockStart: [token('border-thin'), 'solid', hook.borderColor] },
+        {
+          own: { accordionRule: token('border-thin') },
+          borderBlockStart: [token('border-thin'), 'solid', hook.borderColor],
+        },
       ),
     ]),
   ],

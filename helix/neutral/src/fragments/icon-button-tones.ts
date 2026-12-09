@@ -20,6 +20,7 @@ export default fragment(
       iconButtonInk: null,
       iconButtonInkHover: null,
       iconButtonOnTone: null,
+      iconButtonSubtleDark: null,
       iconButtonTone: null,
       iconButtonToneHover: null,
       iconButtonTurn: null,
@@ -27,6 +28,10 @@ export default fragment(
     props: ['tone'],
   },
   ({ on, own, rule }) => [
+    /* **In dark a status tone washes 22% under `subtle`**, 30% under the
+       pointer and 38% pressed, as Button's does: at the neutral 14% a dark
+       danger Icon Button measured 1.13:1 on the black page beside Button's
+       1.28 (round 20). */
     on('host', [
       rule({
         own: {
@@ -93,6 +98,7 @@ export default fragment(
             iconButtonFillHover: token('color-danger-surface-hover'),
             iconButtonFillPress: token('color-danger-surface-active'),
             iconButtonOnTone: token('color-foreground-on-status'),
+            iconButtonSubtleDark: '22%',
             iconButtonTone: token('color-danger'),
             iconButtonToneHover: mix(token('color-danger'), 86, token('color-foreground')),
           },
@@ -109,6 +115,7 @@ export default fragment(
             iconButtonFillHover: token('color-info-surface-hover'),
             iconButtonFillPress: token('color-info-surface-active'),
             iconButtonOnTone: token('color-foreground-on-status'),
+            iconButtonSubtleDark: '22%',
             iconButtonTone: token('color-info'),
             iconButtonToneHover: mix(token('color-info'), 86, token('color-foreground')),
           },
@@ -125,6 +132,7 @@ export default fragment(
             iconButtonFillHover: token('color-success-surface-hover'),
             iconButtonFillPress: token('color-success-surface-active'),
             iconButtonOnTone: token('color-foreground-on-status'),
+            iconButtonSubtleDark: '22%',
             iconButtonTone: token('color-success'),
             iconButtonToneHover: mix(token('color-success'), 86, token('color-foreground')),
           },
@@ -159,6 +167,7 @@ export default fragment(
               'h',
             ]),
             iconButtonOnTone: token('color-background'),
+            iconButtonSubtleDark: '22%',
             iconButtonTone: token('color-warning'),
             iconButtonToneHover: mix(token('color-warning'), 86, token('color-foreground')),
           },

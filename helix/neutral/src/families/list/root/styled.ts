@@ -35,7 +35,7 @@ export default styles(
       moveDuration: null,
       moveEasing: null,
     },
-    own: { listBleed: null },
+    own: { listBleed: null, listRule: null },
     props: { bleed: false, divided: false, marker: oneOf(['rail']) },
     stylesheet: 'list/root/list-root.generated.css',
   },
@@ -85,11 +85,17 @@ export default styles(
       ),
     ]),
     /* Between rows and not around them, so the first and last edges stay open
-       and the list reads as one object. */
+       and the list reads as one object. **The row gives the rule's pixel
+       back**, through `listRule`, so a divided row keeps the pitch an
+       undivided one and a Tree row keep: on top of the row it ran 33, 41 and
+       49, measured in round 19. */
     on({ slotted: '*' }, [
       rule(
         { child: 'later', divided: true },
-        { borderBlockStart: [token('border-thin'), 'solid', token('color-border')] },
+        {
+          own: { listRule: token('border-thin') },
+          borderBlockStart: [token('border-thin'), 'solid', token('color-border')],
+        },
       ),
       rule([{ kind: 'ordered' }, { kind: 'unordered' }], {
         display: 'list-item',

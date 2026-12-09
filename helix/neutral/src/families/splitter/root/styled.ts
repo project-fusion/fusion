@@ -222,6 +222,18 @@ export default styles(
           ),
         ]),
       ]),
+      /* **The press reaches `size-target`** in a transparent box, so nothing
+         drawn moves. The corner, which drags both separators at once, was 16
+         by 16 (round 18); it is placed absolutely already. */
+      on({ after: 'corner' }, [
+        web([
+          rule({
+            content: '""',
+            inset: quotient(difference(token('size-target'), '100%'), '-2'),
+            position: 'absolute',
+          }),
+        ]),
+      ]),
       /* A grip beside the line, nothing at rest, which approach brings in. */
       on({ after: 'separator' }, [
         rule(

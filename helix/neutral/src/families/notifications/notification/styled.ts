@@ -111,9 +111,14 @@ export default styles(
         /* An avatar's disc steps off the row in light and takes the raised rung in dark. */
         rule({
           '--avatar-background-color': scheme(
-            mix(token('color-foreground'), 8, 'transparent'),
+            token('color-wash-md'),
             token('color-surface-raised'),
           ),
+        }),
+        /* On a filled row it takes its disc from the row, a step off whatever
+           the row is filled with: the row's fill was its own, and the disc vanished. */
+        rule([{ separation: 'filled' }, { feedFilled: true }], {
+          '--avatar-background-color': token('color-wash-md'),
         }),
       ]),
       on('item', [
@@ -405,6 +410,8 @@ export default styles(
           marginInlineStart: token('space-2xs'),
           padding: token('space-none'),
           position: 'relative',
+          /* The hover wash fades, as Menu Item's and Button's do (round 17). */
+          transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
           web: { cursor: 'pointer', placeItems: 'center' },
         }),
         rule({ hover: true }, { backgroundColor: mix('currentcolor', 12, 'transparent') }),
