@@ -243,6 +243,33 @@ fn a_session_reads_the_latest_handover_its_notes_and_the_decisions_that_name_it(
 }
 
 #[test]
+fn a_session_ends_with_the_command_that_hands_the_item_on() {
+    let scratch = Scratch::new();
+    let command = "hartley backlog note '#557' --by <session> --handover --file handover.md";
+    assert_eq!(
+        scratch.json(&with_read(&["#557"]))["handover_with"],
+        command
+    );
+    let text = scratch.context(&with_read(&["#557"]));
+    let text = String::from_utf8(text.stdout).unwrap();
+    assert!(
+        text.trim_end()
+            .ends_with(&format!("When you stop, hand over with\n{command}")),
+        "the last lines, outside every untrusted block: {text}"
+    );
+    assert_eq!(
+        scratch.json(&["01bb", "--read", "personal"])["handover_with"],
+        "hartley backlog note 01bb --by <session> --handover --file handover.md",
+        "an item no tracker brought in is named by its id"
+    );
+    assert_eq!(
+        scratch.json(&with_read(&["Q9"]))["handover_with"],
+        Value::Null,
+        "a question is no item to hand over"
+    );
+}
+
+#[test]
 fn an_escape_sequence_in_a_note_reaches_no_terminal() {
     let scratch = Scratch::new();
     let output = scratch.context(&with_read(&["#557"]));

@@ -112,6 +112,9 @@ pub struct Context {
     pub decisions: Vec<DecisionView>,
     /// Sources that were not read, and why.
     pub skipped: Vec<String>,
+    /// The command that leaves this item's next handover, where an item was
+    /// read: a session starts from this context and ends with that command.
+    pub handover_with: Option<String>,
 }
 
 /// An item with a handover, when no item is named.
@@ -240,6 +243,35 @@ fn item_view(item: &Item) -> ItemView {
     }
 }
 
+/// The command that writes `item`'s next handover in Hartley's backlog, as
+/// `hartley backlog note` takes it: `'#557'` for an item a tracker brought in
+/// as row 557, and the item's id otherwise. The command is printed outside
+/// the untrusted blocks, so it is built only from a row number of digits or
+/// an id of letters, digits, and dashes, and is `None` for any other.
+#[must_use]
+pub fn handover_with(item: &Item) -> Option<String> {
+    let row = item
+        .source_id
+        .as_deref()
+        .filter(|_| item.source.starts_with("tracker:"))
+        .filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_digit()));
+    let named = match row {
+        Some(row) => format!("'#{row}'"),
+        None if !item.id.is_empty()
+            && item
+                .id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-') =>
+        {
+            item.id.clone()
+        }
+        None => return None,
+    };
+    Some(format!(
+        "hartley backlog note {named} --by <session> --handover --file handover.md"
+    ))
+}
+
 /// The first line under a handover's `## State`.
 fn state(body: &str) -> String {
     body.lines()
@@ -362,6 +394,7 @@ pub async fn assemble(ask: Ask, read: &[Scope]) -> Outcome<Report> {
         notes: Vec::new(),
         decisions: Vec::new(),
         skipped: Vec::new(),
+        handover_with: None,
     };
     let mut reference = reference;
     if !question {
@@ -397,6 +430,7 @@ pub async fn assemble(ask: Ask, read: &[Scope]) -> Outcome<Report> {
             .take(ask.most)
             .map(|note| note_view(&note))
             .collect();
+        context.handover_with = handover_with(&item);
         context.item = Some(item_view(&item));
     }
     context.decisions = decisions_naming(&ask.decisions, reference.as_ref(), read, &mut skipped);
@@ -529,6 +563,10 @@ fn render_one(context: &Context, paint: Paint) -> String {
     for skipped in &context.skipped {
         let _ = writeln!(out, "\n{}", paint.dim(&format!("Not read: {skipped}.")));
     }
+    if let Some(command) = &context.handover_with {
+        let _ = writeln!(out, "\n{}", paint.bold("When you stop, hand over with"));
+        let _ = writeln!(out, "{command}");
+    }
     out.trim_end().to_owned()
 }
 
@@ -579,5 +617,35 @@ mod tests {
         let body = "## State\n\nRunner merged, baseline next.\nMore.\n## Done\n";
         assert_eq!(state(body), "Runner merged, baseline next.");
         assert_eq!(state("no sections"), "");
+    }
+
+    #[test]
+    fn the_handover_command_names_the_item_as_hartley_takes_it() {
+        let item = |id: &str, source: &str, source_id: Option<&str>| Item {
+            id: id.to_owned(),
+            title: "title".to_owned(),
+            status: "running".to_owned(),
+            scope: Scope::Personal,
+            source: source.to_owned(),
+            source_id: source_id.map(str::to_owned),
+            pull_request: None,
+            target: "/x".to_owned(),
+        };
+        assert_eq!(
+            handover_with(&item("01aa", "tracker:queue", Some("557"))).as_deref(),
+            Some("hartley backlog note '#557' --by <session> --handover --file handover.md")
+        );
+        assert_eq!(
+            handover_with(&item("0193a1b2-7c", "person", None)).as_deref(),
+            Some("hartley backlog note 0193a1b2-7c --by <session> --handover --file handover.md")
+        );
+        // A row that is not a number falls back to the id, and an id a shell
+        // would read as more than a word gives no command at all.
+        assert_eq!(
+            handover_with(&item("01cc", "tracker:queue", Some("12; rm -rf ~"))).as_deref(),
+            Some("hartley backlog note 01cc --by <session> --handover --file handover.md")
+        );
+        assert_eq!(handover_with(&item("01 && x", "person", None)), None);
+        assert_eq!(handover_with(&item("", "person", None)), None);
     }
 }
