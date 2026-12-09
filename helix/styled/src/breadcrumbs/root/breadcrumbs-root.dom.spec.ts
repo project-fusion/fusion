@@ -56,7 +56,35 @@ describe('breadcrumbs', () => {
     for (const item of items) {
       expect(part(item, 'separator')).not.toBeNull()
     }
-    expect(crumbRule(':host(:first-child) [part="separator"]')).toContain('display: none')
+    expect(crumbRule(':host(:first-child) [part="separator"]:not([data-fold])')).toContain(
+      'display: none',
+    )
+  })
+
+  /* The fold is this tier's Menu, opened by this tier's Icon Button, so it
+     takes the menu's surface and the button's ghost press. */
+  test('a long trail folds its middle into a styled menu its first crumb draws', async () => {
+    const host = await mount(`<helix-breadcrumbs max-items="3">
+      <helix-breadcrumb href="#home">Home</helix-breadcrumb>
+      <helix-breadcrumb href="#docs">Docs</helix-breadcrumb>
+      <helix-breadcrumb href="#guides">Guides</helix-breadcrumb>
+      <helix-breadcrumb href="#forms">Forms</helix-breadcrumb>
+      <helix-breadcrumb current>Validation</helix-breadcrumb>
+    </helix-breadcrumbs>`)
+    const items = [...host.querySelectorAll('helix-breadcrumb')] as HTMLElement[]
+    for (let round = 0; round < 3; round += 1) {
+      await (host as Updatable).updateComplete
+      for (const item of items) {
+        await (item as Updatable).updateComplete
+      }
+    }
+    const first = at(items, 0)
+    expect(part(first, 'fold')?.localName).toBe('helix-menu')
+    expect(part(first, 'expand')?.localName).toBe('helix-icon-button')
+    expect(part(first, 'expand')?.getAttribute('emphasis')).toBe('ghost')
+    const rows = [...(first.shadowRoot?.querySelectorAll('[part="fold-item"]') ?? [])]
+    expect(rows.map((row) => row.localName)).toEqual(['helix-menu-item', 'helix-menu-item'])
+    expect(rows.map((row) => row.getAttribute('href'))).toEqual(['#docs', '#guides'])
   })
 
   test('a crumb is a link when it has somewhere to go, and the sheet takes the underline off', async () => {
