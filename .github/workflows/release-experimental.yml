@@ -1,8 +1,9 @@
 # An installable build of a pull request, published for the people who own it.
 #
 # Label it `release:experimental` and, if the author is on the team, it
-# publishes under `exp-<number>`. Why the author and not an approval, and why
-# the label stays, are in [RELEASING.md](../RELEASING.md).
+# publishes under `exp-<number>` once the owner approves the `experimental`
+# environment. Why both the author and the approval, and why the label stays,
+# are in [RELEASING.md](../RELEASING.md).
 
 name: release-experimental
 

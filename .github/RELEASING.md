@@ -80,11 +80,12 @@ squash being turned back on rather than a fix for it.
 Label a pull request `release:experimental` and, if the author is on the team, it
 publishes under `exp-<number>`.
 
-**The author, not an approval.** The `experimental` environment carries no
-protection rules and never has: required reviewers on a private repository need
-Enterprise, and the API refuses to set them with a 422. This claimed for months
-that the job "waits for a reviewer", which described a gate that did not exist.
-`author_association` says the same thing where it is actually enforced.
+**The author, and the owner's approval.** The label and the author check live in
+this workflow, and a branch can edit its own copy of it, so they stop a mistake,
+while a branch that means to publish can remove them. The `experimental`
+environment therefore requires the owner to approve each publish: a setting,
+which no branch reaches. This said for months that required reviewers needed
+Enterprise, which held while the repository was private and no longer does.
 
 **The label stays, because npm is permanent.** Every run publishes every package
 in the domains the branch touches, and a published version can be deprecated but never withdrawn. Authorship answers
@@ -283,6 +284,13 @@ the version back precisely to avoid standing write access that outranks branch
 protection. This is that access, narrowed as far as it goes: one App,
 `contents: write` and nothing else, used by one step that runs only after a
 version published, installed from the registry and promoted.
+
+**Its key is a secret of `production` alone.** Only the release job runs in that
+environment, and `production` admits `main` alone, so no branch can mint the
+token that bypasses `main`'s ruleset. The token is narrowed again where it is
+minted, to `contents: write`. Visual baselines push onto branches with their own
+App, `BASELINES_APP_ID` and `BASELINES_APP_PRIVATE_KEY`, which no ruleset lets
+past: that workflow runs on any branch, so its key is within any branch's reach.
 
 **`[skip ci]` because there is nothing here for CI to learn.** The push would
 otherwise start `verify` on a commit whose entire content is version

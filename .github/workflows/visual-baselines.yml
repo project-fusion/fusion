@@ -111,14 +111,28 @@ jobs:
       # that token creates, which [RELEASING.md](../RELEASING.md#the-app-that-writes-to-main)
       # states for the release. The `main` ruleset requires the `verify`
       # context, so a pull request opened with the default token sat blocked
-      # with no run to wait for. The same App the release stamps with, minted
-      # for the one step that writes.
+      # with no run to wait for.
+      #
+      # **Its own App, which no ruleset lets past.** This job runs on any
+      # branch, with no environment, so a key it can read is a key any pushed
+      # branch can read. It used the release's App, whose bypass of `main`'s
+      # ruleset that put in every branch's reach; the release's key is now a
+      # secret of `production` alone. This App pushes onto a branch and opens
+      # or comments on a pull request, and the token holds only that.
+      - name: Say what is missing when the baselines App is not set up
+        if: vars.BASELINES_APP_ID == ''
+        run: |
+          echo "::error::The baselines App is not set up: set the repository variable BASELINES_APP_ID and the secret BASELINES_APP_PRIVATE_KEY. RELEASING.md says why it is not the release's App."
+          exit 1
+
       - name: Mint a token whose pull request gets verified
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.STAMP_APP_ID }}
-          private-key: ${{ secrets.STAMP_APP_PRIVATE_KEY }}
+          app-id: ${{ vars.BASELINES_APP_ID }}
+          private-key: ${{ secrets.BASELINES_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
 
       # **`helix visual`'s own Action**, so the retake mode a consumer uses is the
       # one these baselines are taken with. It installs the browser and its
