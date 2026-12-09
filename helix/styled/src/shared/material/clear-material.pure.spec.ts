@@ -73,12 +73,18 @@ describe('the clear material', () => {
     for (const host of ['helix-menu', 'helix-popover', 'helix-tooltip']) {
       expect(list).not.toContain(host)
     }
-    const shared = readFileSync(join(import.meta.dir, 'clear.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const shared = readFileSync(join(import.meta.dir, 'clear.css'), 'utf8').replace(
+      /\/\*[\s\S]*?\*\//g,
+      '',
+    )
     expect(shared).toContain(':host([material="clear"]) [part~="surface"]')
     expect(shared).toContain('--helix-color-foreground: var(--_helix-clear-ink)')
     expect(shared).toContain('color-scheme: dark')
     for (const family of ['menu', 'popover', 'tooltip']) {
-      const source = readFileSync(join(import.meta.dir, `../../${family}/root/${family}-root.ts`), 'utf8')
+      const source = readFileSync(
+        join(import.meta.dir, `../../${family}/root/${family}-root.ts`),
+        'utf8',
+      )
       expect(source).toContain("from '../../shared/material/clear.css.js'")
     }
   })
