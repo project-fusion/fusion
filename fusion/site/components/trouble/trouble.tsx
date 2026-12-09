@@ -1,5 +1,5 @@
-import Link from 'next/link'
 import styles from './trouble.module.css'
+import { Way } from './way'
 
 /**
  * The 404's body, rendered by two files because Next needs two.
@@ -18,11 +18,10 @@ import styles from './trouble.module.css'
  * is 200, because the status is written before the stream opens. It is worth
  * knowing before somebody reports the second one as a bug.
  *
- * **`home` is the origin its links go to**, empty for this one. The 404 for a
- * name under fusion.dev that nothing serves (`app/unknown-host`) passes the
- * site's address, because every path on that name is the 404 again.
+ * **It is also the answer for any other name under fusion.dev**, which
+ * `next.config.ts` sends here, so its ways on go through `Way`.
  */
-export function NotFoundBody({ home = '' }: { home?: string } = {}) {
+export function NotFoundBody() {
   return (
     <div className={styles.trouble}>
       <p className={styles.troubleKicker}>404</p>
@@ -33,15 +32,9 @@ export function NotFoundBody({ home = '' }: { home?: string } = {}) {
       </p>
 
       <div className={styles.troubleWays}>
-        <Link data-link="quiet" href={`${home}/`}>
-          Front page
-        </Link>
-        <Link data-link="quiet" href={`${home}/design`}>
-          Helix
-        </Link>
-        <Link data-link="quiet" href={`${home}/insights`}>
-          Writing
-        </Link>
+        <Way path="/">Front page</Way>
+        <Way path="/design">Helix</Way>
+        <Way path="/insights">Writing</Way>
       </div>
     </div>
   )

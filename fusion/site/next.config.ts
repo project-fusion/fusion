@@ -149,10 +149,12 @@ const config: NextConfig = {
    * only contains it are untouched.
    *
    * Before the files, so no page, route or public file answers on such a
-   * name, but the 404's own scripts, styles and faces still load. The
-   * rewrite's target is a page that throws `notFound()`, whose 404 links to
-   * the site's address, since every path here is the 404 again.
-   * Measured with `next start` on Next 16.4.6: static pages stay static.
+   * name, but the 404's own scripts, styles and faces still load. The target
+   * is an address no route serves, so the answer is the root `not-found.tsx`,
+   * rendered on the server and static; its links go to the site's address
+   * (`components/trouble/way.tsx`). A page that threw `notFound()` was tried
+   * first and dropped: under the root `loading.tsx` its HTML held only the
+   * loading mark. Measured with `next start` on Next 16.4.6.
    */
   async rewrites() {
     return {
