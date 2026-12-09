@@ -17,6 +17,13 @@ apps draw Helix through a webview. "GPUI or a webview" in section 3 says why,
 and "The spikes" says what was measured. The plan below stands for the day an
 app needs native Rust components.
 
+**December 9, 2026: the owner's decision.** Rust components are deferred, and
+are expected sooner than this plan assumed: Helix is to be a design system
+that supports Rust components. Desktop apps use Tauri meanwhile. The spike
+branch stays open as an internal experiment and is not merged. When the work
+resumes, it starts with the three-day Blitz spike, Dioxus Native, in "GPUI or a
+webview" below, before more GPUI work.
+
 - **Write a GPUI emitter inside the compiler.** It reads the intermediate form
   in memory as `ir::Family`, the struct `helix system build` serializes, and
   writes one Rust module per family. Each element becomes a GPUI component with
@@ -695,9 +702,10 @@ elements.
 
 ### Next steps, ranked
 
-1. **Decide the bet before more GPUI work**: see "GPUI or a webview" in
-   section 3.
-2. **If GPUI goes on:** build the pilot's own web page for the comparison,
+1. **The three-day Blitz spike**, Dioxus Native, first when the work
+   resumes, as the owner decided on December 9, 2026: see "GPUI or a
+   webview" in section 3.
+2. **If GPUI goes on after it:** build the pilot's own web page for the comparison,
    so the captures differ by renderer alone, and add a pixel diff of the
    two.
 3. **Port the derivations behind core's shared vectors**: 82 elements wait
@@ -778,5 +786,6 @@ The later families are not estimated.
 9. **What "done" means for a family.** Drawn to match the web's screenshot,
    keyboard behavior held to the web's specs, and a macOS screen reader pass,
    or a subset of those for the first release.
-10. **Blitz.** Whether to try a Dioxus Native target, which reads the web
-   stylesheet as it is, before or beside GPUI.
+10. **Blitz.** Decided on December 9, 2026: a three-day Dioxus Native spike,
+   which reads the web stylesheet as it is, comes first when the Rust work
+   resumes, before more GPUI work.
