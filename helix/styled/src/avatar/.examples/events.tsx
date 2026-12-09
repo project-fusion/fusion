@@ -5,7 +5,7 @@ type Arrival = { carried: string; name: string }
 // The number of rows the log keeps.
 const KEEP = 6
 
-const RESTING: Arrival[] = [{ carried: 'One image loads and one fails', name: 'No events yet' }]
+const RESTING: Arrival[] = [{ carried: '', name: 'No events yet' }]
 
 export function Example() {
   const [heard, setHeard] = useState(RESTING)
@@ -52,7 +52,7 @@ export function Example() {
         {heard.map((one, at) => (
           <helix-list-item key={`${one.name}-${at}`}>
             {one.name}
-            <span slot="description">{one.carried}</span>
+            {one.carried ? <span slot="description">{one.carried}</span> : null}
           </helix-list-item>
         ))}
       </helix-list>

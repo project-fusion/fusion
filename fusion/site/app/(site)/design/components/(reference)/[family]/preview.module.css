@@ -46,6 +46,10 @@
   align-items: center;
   border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
   display: flex;
+  /* Wraps where it runs out of room: at 390 on a touch screen the tabs, the
+     toggles and Open in the sandbox ran 23 pixels past the frame and cut the
+     last button (round 22). */
+  flex-wrap: wrap;
   gap: var(--helix-space-2xs);
   padding: var(--helix-space-2xs) var(--helix-space-xs);
 }
@@ -63,7 +67,10 @@
 
 /* The two actions sit together at the far end, so the tabs stay a group and what
    can be done to the file is plainly not one of them. */
-.docsPreviewCopy {
+.docsPreviewActions {
+  align-items: center;
+  display: flex;
+  gap: inherit;
   margin-inline-start: auto;
 }
 
@@ -106,6 +113,9 @@
 @media (pointer: coarse) {
   .docsPreviewBar {
     column-gap: calc(var(--helix-size-target) - var(--helix-size-control));
+    /* The ends give back half their inset, so the tabs and the four buttons
+       hold one row at 390. */
+    padding-inline: var(--helix-space-2xs);
     padding-block: calc(
       var(--helix-space-2xs) +
       (var(--helix-size-target) - var(--helix-size-control)) /

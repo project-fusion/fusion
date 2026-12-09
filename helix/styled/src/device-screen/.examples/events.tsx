@@ -72,10 +72,7 @@ export function Example() {
         label="Events"
       >
         {rows.length === 0 ? (
-          <helix-list-item>
-            No events yet
-            <span slot="description">Tap, swipe, or type on the screen</span>
-          </helix-list-item>
+          <helix-list-item>No events yet</helix-list-item>
         ) : (
           rows.map((row) => (
             <helix-list-item key={row.id}>

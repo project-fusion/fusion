@@ -10,6 +10,7 @@
   </helix-sandbox-toolbar>
 
   <helix-sandbox-source
+    id="preview-source"
     name="html"
     slot="source"
     value="&lt;helix-button emphasis=&quot;solid&quot; tone=&quot;primary&quot;&gt;Save&lt;/helix-button&gt;"
@@ -28,3 +29,26 @@
     <helix-text scale="caption">HTML</helix-text>
   </helix-sandbox-status-bar>
 </helix-sandbox>
+
+<script type="module">
+  // A small highlighter for HTML: tags, attribute names and quoted values.
+  // One built on Lezer, Prism or Shiki returns runs of the same shape.
+  const PIECES = /(<\/?[\w-]+|[\w-]+(?==)|"[^"]*"|\/?>)/
+
+  const kindOf = (text) => {
+    if (text.startsWith('<')) {
+      return 'tag'
+    }
+    if (text.startsWith('"')) {
+      return 'string'
+    }
+    return text.endsWith('>') ? undefined : 'name'
+  }
+
+  // `split` puts each captured piece at an odd index, between the plain text.
+  document.getElementById('preview-source').tokenize = (source) =>
+    source
+      .split(PIECES)
+      .map((text, at) => ({ kind: at % 2 ? kindOf(text) : undefined, text }))
+      .filter((run) => run.text)
+</script>

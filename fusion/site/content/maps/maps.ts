@@ -258,7 +258,7 @@ export const MAPS: PageCopy = {
     },
     {
       body: [
-        'Terrain raises Yosemite Valley to its real height, contour lines trace its heights in feet, and land cover colors its forests and bare rock. Open the layers menu to switch to satellite imagery.',
+        'Terrain raises Yosemite Valley to its real height, contour lines trace its heights in feet, and land cover colors its forests and bare rock.',
       ],
       kicker: 'Terrain',
       title: 'Yosemite Valley in 3D',
@@ -273,7 +273,7 @@ export const MAPS: PageCopy = {
     },
     {
       body: [
-        'Rain and storms across the United States over the last 50 minutes, in 10-minute steps, laid over a map in your theme. Press Play radar to watch the rain move.',
+        'Rain and storms across the United States over the last 50 minutes, in 10-minute steps, laid over a map in your theme.',
         'The radar is the National Weather Service’s, from the Iowa Environmental Mesonet. We clean and recolor its tiles for this site. On your page, set the frames attribute to your own tile server or to the Mesonet’s tiles.',
       ],
       kicker: 'Weather radar',
@@ -288,10 +288,7 @@ export const MAPS: PageCopy = {
       title: 'Landmarks, highway signs, and your typeface',
     },
     {
-      body: [
-        'Helix, the map connector, and MapLibre. The Maps guide shows how to add a map, connect it, and style it with your theme.',
-        `\`${MAP_INSTALL}\``,
-      ],
+      body: ['Helix, the map connector, and MapLibre.', `\`${MAP_INSTALL}\``],
       kicker: 'Get started',
       title: 'Install with one command',
     },

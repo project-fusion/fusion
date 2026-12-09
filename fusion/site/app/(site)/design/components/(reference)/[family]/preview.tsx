@@ -309,70 +309,75 @@ export function ComponentPreview({
               {name}
             </button>
           ))}
-          {/* Copies whichever file is showing, not the example as a whole. The
-              tab and the button are one control between them: a reader looking
-              at `styles.css` and pressing copy means that stylesheet. Keyed on
-              the file so the confirmation cannot survive a tab change and claim
-              the new file was the one copied. */}
-          <helix-copy-button
-            className={sheet.docsPreviewCopy}
-            key={file}
-            label={`Copy ${file}`}
-            value={file === 'styles.css' ? styles : source}
-          ></helix-copy-button>
-          {/*
-           *  Cycles the four frame layouts, showing the one it is in.
-           * *A cycle rather than a menu**, because four is few enough that
-           *               pressing through them is faster than opening anything, and the
-           *               control stays one icon wide in a bar that already holds two. The
-           *               order runs least framing to most, so repeated presses walk one way
-           *               and come back round.
-           */}
-          <helix-tooltip content={LAYOUT_LABEL[layout]}>
-            <button
-              aria-label={LAYOUT_LABEL[layout]}
-              className={sheet.docsPreviewOpen}
-              onClick={() =>
-                setLayout(LAYOUTS[(LAYOUTS.indexOf(layout) + 1) % LAYOUTS.length] as PreviewLayout)
-              }
-              type="button"
-            >
-              <helix-icon name={LAYOUT_ICON[layout]}></helix-icon>
-            </button>
-          </helix-tooltip>
-          {/* Cycles the four materials, showing the one in force, for the
-              layout control's reasons. */}
-          <helix-tooltip content={MATERIAL_LABEL[material]}>
-            <button
-              aria-label={MATERIAL_LABEL[material]}
-              className={sheet.docsPreviewOpen}
-              onClick={() => {
-                const values = PREVIEW_MATERIALS.map((option) => option.value)
-                setMaterial(
-                  values[(values.indexOf(material) + 1) % values.length] as PreviewMaterial,
-                )
-              }}
-              type="button"
-            >
-              <helix-icon name={MATERIAL_ICON[material]}></helix-icon>
-            </button>
-          </helix-tooltip>
-          {/* The way out to the real thing. An anchor rather than a button,
-              because it goes somewhere: middle click and open-in-new-tab are
-              free, and a button would have had to reimplement both badly. */}
-          {/* No `data-button`: that helper draws a button's fill and border, and
-              beside a copy button that is transparent at rest the pair read as
-              two different kinds of control. This is an icon button's box, and
-              the tooltip is what the copy button already has. */}
-          <helix-tooltip content="Open in the sandbox">
-            <a
-              aria-label="Open in the sandbox"
-              className={sheet.docsPreviewOpen}
-              href={material === 'solid' ? openHref : `${openHref}&m=${material}`}
-            >
-              <helix-icon name="arrow-square-out"></helix-icon>
-            </a>
-          </helix-tooltip>
+          {/* The actions hold together, so on a narrow page they wrap as one
+              group to the end of the bar rather than one button at a time. */}
+          <div className={sheet.docsPreviewActions}>
+            {/* Copies whichever file is showing, not the example as a whole. The
+                tab and the button are one control between them: a reader looking
+                at `styles.css` and pressing copy means that stylesheet. Keyed on
+                the file so the confirmation cannot survive a tab change and claim
+                the new file was the one copied. */}
+            <helix-copy-button
+              key={file}
+              label={`Copy ${file}`}
+              value={file === 'styles.css' ? styles : source}
+            ></helix-copy-button>
+            {/*
+             *  Cycles the four frame layouts, showing the one it is in.
+             * *A cycle rather than a menu**, because four is few enough that
+             *               pressing through them is faster than opening anything, and the
+             *               control stays one icon wide in a bar that already holds two. The
+             *               order runs least framing to most, so repeated presses walk one way
+             *               and come back round.
+             */}
+            <helix-tooltip content={LAYOUT_LABEL[layout]}>
+              <button
+                aria-label={LAYOUT_LABEL[layout]}
+                className={sheet.docsPreviewOpen}
+                onClick={() =>
+                  setLayout(
+                    LAYOUTS[(LAYOUTS.indexOf(layout) + 1) % LAYOUTS.length] as PreviewLayout,
+                  )
+                }
+                type="button"
+              >
+                <helix-icon name={LAYOUT_ICON[layout]}></helix-icon>
+              </button>
+            </helix-tooltip>
+            {/* Cycles the four materials, showing the one in force, for the
+                layout control's reasons. */}
+            <helix-tooltip content={MATERIAL_LABEL[material]}>
+              <button
+                aria-label={MATERIAL_LABEL[material]}
+                className={sheet.docsPreviewOpen}
+                onClick={() => {
+                  const values = PREVIEW_MATERIALS.map((option) => option.value)
+                  setMaterial(
+                    values[(values.indexOf(material) + 1) % values.length] as PreviewMaterial,
+                  )
+                }}
+                type="button"
+              >
+                <helix-icon name={MATERIAL_ICON[material]}></helix-icon>
+              </button>
+            </helix-tooltip>
+            {/* The way out to the real thing. An anchor rather than a button,
+                because it goes somewhere: middle click and open-in-new-tab are
+                free, and a button would have had to reimplement both badly. */}
+            {/* No `data-button`: that helper draws a button's fill and border, and
+                beside a copy button that is transparent at rest the pair read as
+                two different kinds of control. This is an icon button's box, and
+                the tooltip is what the copy button already has. */}
+            <helix-tooltip content="Open in the sandbox">
+              <a
+                aria-label="Open in the sandbox"
+                className={sheet.docsPreviewOpen}
+                href={material === 'solid' ? openHref : `${openHref}&m=${material}`}
+              >
+                <helix-icon name="arrow-square-out"></helix-icon>
+              </a>
+            </helix-tooltip>
+          </div>
         </div>
         {/* One pane, re-keyed per file. Two panes both named `source` would be
             two elements answering to one slot, and the assignment goes to the

@@ -2,7 +2,6 @@ export function Example() {
   return (
     <helix-filter-input
       clearable
-      hint="Clearing the search text keeps the filters"
       label="Filter rows"
       value="deploy"
     >
