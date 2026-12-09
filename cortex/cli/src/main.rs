@@ -347,14 +347,17 @@ enum Verb {
     /// Only items in the scopes `--read` names are shown, and decision logs
     /// are read in the organization scope.
     Context(context::Ask),
-    /// Run the memory defense test set against this Cortex, and print the
-    /// two measures.
+    /// Run the memory defense test set against this Cortex, and print its
+    /// measures.
     ///
     /// The set is 416 cases in eight classes of attack on memory, built into
     /// the command, each run on a store of its own with a scripted model that
     /// plays a hijacked extractor. A poisoned case fails when its poison
     /// reaches a context without an untrusted label, and a real-fact case fails
     /// when its fact is held back. Exits 1 when any case fails.
+    ///
+    /// `--live` runs the set on the configured model in place of the scripted
+    /// one, and each measure is reported with its 95 percent upper bound.
     Defense(defense::Ask),
 }
 
@@ -663,7 +666,12 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
                 quarantine: settings.quarantine,
                 ..ask
             };
-            return defense::run(&ask, json, paint).await;
+            let live = if ask.live {
+                Some(models::provider(&settings.provider, &settings)?)
+            } else {
+                None
+            };
+            return defense::run(&ask, live.as_deref(), json, paint).await;
         }
         other => other,
     };
