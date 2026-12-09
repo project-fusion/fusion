@@ -9,7 +9,13 @@
 
    React Native only: the web's module follows links in the browser. */
 import { type OpenLink, openLink, setOpenLink } from '@fusion.dev/helix-core/capabilities/open-link'
-import { currentOf, type RouteCurrent, routeOf, trailOf } from '@fusion.dev/helix-core/route-paths'
+import {
+  currentOf,
+  type RouteCurrent,
+  resolveRoute,
+  routeOf,
+  trailOf,
+} from '@fusion.dev/helix-core/route-paths'
 import { HelixRoot, type HelixRootProps, useInsideHelixRoot } from '@fusion.dev/helix-native'
 import { router, usePathname } from 'expo-router'
 import {
@@ -65,16 +71,20 @@ const topLevel = (path: string): boolean => /^\/[^/]+$/.test(routeOf(path))
 
 /**
  * Where a press on a Helix link goes in an app on Expo Router: an address
- * with a scheme to the phone's own handler, a path to the router, and
- * anything else, such as `#section`, to the open-link that was set before.
+ * with a scheme to the phone's own handler, a fragment alone, such as
+ * `#section`, to the open-link that was set before, and anything else to the
+ * router. **A relative destination**, such as `details/1`, is read against the
+ * route showing, as a browser reads a relative link.
  *
  * **A route above the one showing goes back to it**, as a crumb does with
  * the phone's own back, where the router holds it, and replaces the route
  * showing where it does not. **A route at the top of the tree does the same**,
  * as a header's destination, such as `/activity`, does: it takes the place of
  * the route showing, so moving between an app's sections adds nothing to go
- * back through. Any other route is pushed. A press on the route showing goes
- * nowhere.
+ * back through. Any other route is pushed. **A press on the route showing goes
+ * nowhere**, unless the destination names a query or a fragment: the router
+ * reads the path alone, so `/search?q=b` from `/search?q=a`, or `/projects#x`
+ * from `/projects`, is opened rather than taken for the page showing.
  */
 const routerLinks = (before: OpenLink, here: () => string): OpenLink => ({
   open: (destination) => {
@@ -82,18 +92,20 @@ const routerLinks = (before: OpenLink, here: () => string): OpenLink => ({
       Linking.openURL(destination).catch(() => undefined)
       return
     }
-    if (!destination.startsWith('/')) {
+    if (destination.startsWith('#')) {
       before.open(destination)
       return
     }
-    const stands = currentOf(destination, here())
+    const route = resolveRoute(destination, here())
+    const plain = !/[?#]/.test(route)
+    const stands = plain ? currentOf(route, here()) : undefined
     if (stands === 'page') {
       return
     }
-    if (stands === 'true' || topLevel(destination)) {
-      router.dismissTo(destination)
+    if (stands === 'true' || (plain && topLevel(route))) {
+      router.dismissTo(route)
     } else {
-      router.navigate(destination)
+      router.navigate(route)
     }
   },
 })
