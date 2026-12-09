@@ -122,6 +122,17 @@ describe('the corner a field tag takes', () => {
     expect(tagCorner(title, tag, 8, [above], bounds)).toEqual({ edge: 'bottom', side: 'right' })
   })
 
+  test('where every corner is crowded, takes the one that covers least', () => {
+    const tools = { height: 40, width: 150, x: 200, y: 60 }
+    const above = { height: 20, width: 200, x: 0, y: 70 }
+    const below = { height: 40, width: 390, x: 0, y: 200 }
+    /* Top right covers the tools whole; top left covers only the corner of a field. */
+    expect(tagCorner(title, tag, 8, [tools, above, below], bounds)).toEqual({
+      edge: 'top',
+      side: 'left',
+    })
+  })
+
   test('keeps off another field below and the fixed header above', () => {
     const lede = { height: 20, width: 150, x: 200, y: 200 }
     const header = { ...bounds, height: 700, y: 100 }
@@ -181,6 +192,18 @@ describe('the corner a block tag takes', () => {
     expect(tagCorner(facts, tall, 0, [], { ...bounds, height: 0, y: 450 }, 'inside').edge).toBe(
       'bottom',
     )
+  })
+
+  test('sits at the foot of the overlay where the block runs past it', () => {
+    /* Folio's studio at 390: an eyebrow across the hero's top, and the
+       inspector sheet covering the frame below 392. */
+    const shown = { height: 317, width: 390, x: 0, y: 75 }
+    const block = { height: 314.1, width: 300.9, x: 47.9, y: 91 }
+    const eyebrow = { height: 30, width: 270.8, x: 59.6, y: 91 }
+    expect(tagCorner(block, { height: 24, width: 44.5 }, 0, [eyebrow], shown, 'inside')).toEqual({
+      edge: 'bottom',
+      side: 'left',
+    })
   })
 
   test('drops to the bottom where the fixed header covers the top', () => {
