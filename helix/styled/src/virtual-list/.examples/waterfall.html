@@ -1,5 +1,19 @@
 <!-- @summary Two thousand cards of different heights in three columns, each placed under the column that ends highest, with Down and Up moving along a column and Left and Right across. -->
 
+<style>
+  .waterfallCard {
+    box-sizing: border-box;
+    display: grid;
+    gap: var(--helix-space-2xs);
+    padding: var(--helix-space-2xs);
+  }
+
+  .waterfallChip {
+    background-color: color-mix(in oklab, var(--helix-color-primary) 18%, transparent);
+    border-radius: var(--helix-radii-sm);
+  }
+</style>
+
 <helix-virtual-list
   columns="3"
   estimate="96"
@@ -27,17 +41,3 @@
     name: `Card ${index + 1}`,
   }))
 </script>
-
-<style>
-  .waterfallCard {
-    box-sizing: border-box;
-    display: grid;
-    gap: var(--helix-space-2xs);
-    padding: var(--helix-space-2xs);
-  }
-
-  .waterfallChip {
-    background-color: color-mix(in oklab, var(--helix-color-primary) 18%, transparent);
-    border-radius: var(--helix-radii-sm);
-  }
-</style>

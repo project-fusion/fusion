@@ -1,5 +1,11 @@
 <!-- @summary A list while its items load, and a list with no items, each with its own words. -->
 
+<style>
+  .statusList {
+    --virtual-list-block-size: 6em;
+  }
+</style>
+
 <helix-flex
   direction="column"
   gap="lg"
@@ -17,9 +23,3 @@
     label="Trash"
   ></helix-virtual-list>
 </helix-flex>
-
-<style>
-  .statusList {
-    --virtual-list-block-size: 6em;
-  }
-</style>
