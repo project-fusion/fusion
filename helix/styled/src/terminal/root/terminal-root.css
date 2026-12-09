@@ -167,6 +167,25 @@
   padding-inline: var(--helix-space-sm) var(--helix-space-2xs);
 }
 
+/* **On a touch screen the header's controls stand a target apart**, as a
+   Toolbar's do: 32 buttons a `2xs` apart pressed 42 across, and the body under
+   the header took the bottom of each press, so they pressed 41 tall (round
+   21). The header keeps the room a press needs inside the terminal's clipped
+   edge, and sits over the body, so each press keeps its whole box. */
+@media (pointer: coarse) {
+  [part="header"],
+  [part="exit-actions"] {
+    gap: max(var(--helix-space-2xs), var(--helix-size-target) - var(--helix-size-control-sm));
+  }
+
+  [part="header"] {
+    padding-block: calc((var(--helix-size-target) - var(--helix-size-control-sm)) / 2);
+    padding-inline-end: calc((var(--helix-size-target) - var(--helix-size-control-sm)) / 2);
+    position: relative;
+    z-index: 1;
+  }
+}
+
 [part="header"] {
   grid-row: header;
   border-block-end: var(--helix-border-thin) solid

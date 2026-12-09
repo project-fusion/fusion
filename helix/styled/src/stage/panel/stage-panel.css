@@ -36,6 +36,19 @@
   max-inline-size: calc(100% - var(--_stage-panel-pull) * 2);
 }
 
+/* **On a touch screen the pull leaves room for the press.** The panel scrolls,
+   so it clips what passes its edge, and a 32 button's press reaches 6 past
+   it: at the `2xs` pull each tool pressed 42 by 42 (round 21). */
+@media (pointer: coarse) {
+  ::slotted(helix-toolbar) {
+    --_stage-panel-pull: calc(
+      (var(--helix-size-target) - var(--helix-size-control-sm)) /
+      2 -
+      var(--stage-panel-padding, var(--helix-space-sm))
+    );
+  }
+}
+
 /* **Glass is drawn under the panel, in two layers.** The first is the rim:
    the canvas a little blurred, more saturated, and brighter, which is how the
    edge of a lens reads in CSS. The second is the ground and its blur, over the
