@@ -17,8 +17,12 @@ import styles from './trouble.module.css'
  * defect: an unmatched URL is 404, and a `notFound()` inside a streamed response
  * is 200, because the status is written before the stream opens. It is worth
  * knowing before somebody reports the second one as a bug.
+ *
+ * **`home` is the origin its links go to**, empty for this one. The 404 for a
+ * name under fusion.dev that nothing serves (`app/unknown-host`) passes the
+ * site's address, because every path on that name is the 404 again.
  */
-export function NotFoundBody() {
+export function NotFoundBody({ home = '' }: { home?: string } = {}) {
   return (
     <div className={styles.trouble}>
       <p className={styles.troubleKicker}>404</p>
@@ -29,13 +33,13 @@ export function NotFoundBody() {
       </p>
 
       <div className={styles.troubleWays}>
-        <Link data-link="quiet" href="/">
+        <Link data-link="quiet" href={`${home}/`}>
           Front page
         </Link>
-        <Link data-link="quiet" href="/design">
+        <Link data-link="quiet" href={`${home}/design`}>
           Helix
         </Link>
-        <Link data-link="quiet" href="/insights">
+        <Link data-link="quiet" href={`${home}/insights`}>
           Writing
         </Link>
       </div>
