@@ -28,7 +28,14 @@
      same thing as a read of a name nothing declares, which the `tokens` audit
      refuses. */
   --_helix-unset: initial;
-  --_helix-seed-brand: var(--helix-seed-brand, var(--_helix-unset));
+  /* **A seed within 0.02 of gray is read as gray.** Chrome resolves such a seed's
+     hue to `none` and every rung rebuilt from it falls to hue 0, so #71717a
+     drew a mauve primary (December 9, 2026). WebKit keeps the hue; the tint
+     it keeps is under 0.02, so both now draw the gray the seed reads as. */
+  --_helix-seed-brand: oklch(
+    from var(--helix-seed-brand, var(--_helix-unset)) l
+      calc(c * round(up, clamp(0, (c - 0.02) * 1000, 1), 1)) h
+  );
   /* The color the chart series rotate from: the brand where there is one, and
      hue 258 where there is not, which is where they have always started. Only
      its hue is read, each series stating its own lightness and chroma. */
@@ -82,12 +89,16 @@
      So a consumer choosing a harmony in the cyan band sets this alongside the
      angle. `--helix-seed-accent-lightness: 0.51` is safe at every angle. */
   --_helix-accent-lightness: var(--helix-seed-accent-lightness, l);
-  --_helix-seed-accent: var(
-    --helix-seed-accent,
-    oklch(
-      from var(--_helix-seed-brand) var(--_helix-accent-lightness) c
-        calc(h + var(--helix-seed-accent-hue))
-    )
+  --_helix-seed-accent: oklch(
+    from
+      var(
+        --helix-seed-accent,
+        oklch(
+          from var(--_helix-seed-brand) var(--_helix-accent-lightness) c
+            calc(h + var(--helix-seed-accent-hue))
+        )
+      )
+      l calc(c * round(up, clamp(0, (c - 0.02) * 1000, 1), 1)) h
   );
 
   /* How saturated this palette is, as a fraction of what it would otherwise be. */
@@ -640,7 +651,8 @@
      behind. Each sits at the lightest step that still clears 4.5:1 on
      `surface-sunken`, the darkest ground code is drawn on: at 0.58 a comment
      measured 3.6:1 there and 3.84:1 in a Code Input. */
-  --_helix-syntax-comment-light: oklch(from #6e7781 0.52 c h);
+  /* #6e7781's chroma and hue written out: Chrome reads its hue as `none`. */
+  --_helix-syntax-comment-light: oklch(0.52 0.0189 251);
   --_helix-syntax-comment-dark: #8b949e;
   --_helix-syntax-keyword-light: oklch(from #cf222e 0.54 c h);
   --_helix-syntax-keyword-dark: #ff7b72;
