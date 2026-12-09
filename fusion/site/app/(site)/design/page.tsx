@@ -118,10 +118,6 @@ export default function Page() {
           <helix-flex class={band.bandSection} direction="column" gap="md">
             <Eyebrow>Where to go</Eyebrow>
             <SectionTitle>What Fusion Helix ships, and how you work with it</SectionTitle>
-            <Lede>
-              The components and the two things built with them, the tools you build with, and the
-              pages that explain them.
-            </Lede>
           </helix-flex>
 
           <div className={`${styles.places} ${styles.stagger}`}>

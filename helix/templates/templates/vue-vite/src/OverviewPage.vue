@@ -16,7 +16,6 @@ import { firstPage, members } from './data.ts'
 <template>
   <div class="stack">
     <header class="hero">
-      <helix-text emphasis="muted" scale="label">Data view</helix-text>
       <helix-text as="h1" scale="heading">Roster</helix-text>
     </header>
 

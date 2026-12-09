@@ -1,6 +1,5 @@
 import { ChangeDetectorRef, Component, CUSTOM_ELEMENTS_SCHEMA, inject, signal } from '@angular/core'
 import { teams } from './data'
-import { DOCS } from './docs'
 
 /** One message in the toast region, and what it says. */
 interface Message {
@@ -28,7 +27,6 @@ interface Message {
   templateUrl: './signup-form.html',
 })
 export class SignupForm {
-  protected readonly docs = DOCS
   protected readonly teams = teams
   protected readonly handle = signal('')
   protected readonly messages = signal<readonly Message[]>([])

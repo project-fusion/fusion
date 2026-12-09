@@ -13,7 +13,6 @@
 <script lang="ts">
   import type { HelixInputHelixBeforeChangeElementEvent } from '@fusion.dev/helix/jsx'
   import { teams } from './data.ts'
-  import { DOCS } from './docs.ts'
 
   /** One message in the toast region, and what it says. */
   interface Message {
@@ -55,7 +54,6 @@
 
 <div class="stack">
   <header class="hero">
-    <helix-text emphasis="muted" scale="label">Form</helix-text>
     <helix-text as="h1" scale="heading">Join the roster</helix-text>
   </header>
 
@@ -99,16 +97,6 @@
       <helix-button emphasis="solid" tone="primary" type="submit">Join</helix-button>
     </form>
 
-    <aside class="notes">
-      <!-- The one fact you need before typing your name into a page you have
-           had for five minutes, so it is a callout. `neutral` is a note that
-           reports no status, drawn as a tint of the muted ink with a hairline of
-           it around the box, so it stays in the palette, ink or brand. -->
-      <helix-callout tone="neutral">
-        The form posts nothing. Submit it, and a message shows exactly what a server would receive.
-      </helix-callout>
-      <a data-link href={DOCS.forms}>Forms</a>
-    </aside>
   </div>
 
   <!-- **The region is rendered whether or not there is anything in it.**
@@ -124,7 +112,7 @@
         tone="success"
       >
         <helix-flex direction="column" gap="2xs">
-          <helix-text scale="body-strong">Read by the form</helix-text>
+          <helix-text scale="body-strong">Sample form: nothing was sent</helix-text>
           <helix-flex column-gap="md" wrap>
             {#each message.pairs as pair (pair)}
               <helix-text scale="code">{pair}</helix-text>

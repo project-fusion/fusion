@@ -96,7 +96,6 @@ helix-app-header {
 .hero,
 .first-screen,
 .features,
-.notes,
 .split {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -302,12 +301,8 @@ helix-app-header {
   inline-size: 100%;
 }
 
-/*
- * **The form takes a column and the notes take the rest.** A 28rem form alone
- * on a 1280 window fills a third of the page and leaves two thirds empty: the
- * form has a right width, and the page keeps its own. Narrow, the two stack,
- * and the notes read as a postscript, the order they are written in.
- */
+/* **The form takes a column of its own width**, 28rem, at the start of the
+   page's measure, as a settings form does. */
 .split {
   display: grid;
   gap: var(--helix-space-2xl);
@@ -319,31 +314,7 @@ helix-app-header {
   }
 }
 
-/* `start`, because a grid column stretches to its tallest sibling and a
-   stretched grid shares the difference out between its own rows: beside a form
-   half a page long, three paragraphs came out 140 pixels apart. */
-.notes {
-  align-content: start;
-  display: grid;
-  gap: var(--helix-space-sm);
-  justify-items: start;
-  max-inline-size: 32rem;
-}
 
-/* The callout takes the column, which `start` above would otherwise size to its
-   own words: a notice narrower than the paragraph under it reads as a stray. The
-   link beside it is meant to be its own width.
-
-   **The notes' text size, and a step more room under it.** A callout draws at
-   the control size, 13px, which beside the notes' 14px read as a smaller voice
-   for the one fact that matters. And at the column's 12px gap the heading sat as
-   close to the callout as to its own paragraph, so it belonged to neither; 24px
-   above it and 12 below tie it to what it heads. */
-.notes > helix-callout {
-  --callout-font-size: var(--helix-text-md);
-  inline-size: 100%;
-  margin-block-end: var(--helix-space-sm);
-}
 
 /*
  * **The counterpart to the bar, which gives every route an end.** The rule runs

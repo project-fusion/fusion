@@ -176,10 +176,7 @@ export default function Page() {
           <helix-flex class={band.bandSection} direction="column" gap="md">
             <Eyebrow>Trace</Eyebrow>
             <SectionTitle>Every answer, traced to its inputs</SectionTitle>
-            <Lede>
-              Trace links every output to what it was derived from. Choose an answer, and the
-              drawing lights everything it came from.
-            </Lede>
+            <Lede>Trace links every output to what it was derived from.</Lede>
           </helix-flex>
           <div className={band.bandSection}>
             <TraceGraph />
