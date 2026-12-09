@@ -229,6 +229,17 @@ slot[name="error"]::slotted(*) {
   grid-column: 1 / -1;
 }
 
+/* **A loading table with no rows keeps the room its rows will take**, as many
+   as `loading-rows` asks, a row being a cell's height. The line stays at the
+   top of it, where the first row will be. Nothing while it asks for none. */
+[part="loading"] {
+  box-sizing: border-box;
+  min-block-size: calc(
+    var(--_table-loading-rows, 0) *
+    var(--table-cell-min-block-size, var(--helix-size-control))
+  );
+}
+
 /* **The error line wraps inside the columns it spans.** Spanning every column,
    its words on one line set the columns' widths: at 280 a 58 character message
    and a button to try again widened the tracks to 500, and the host scrolled

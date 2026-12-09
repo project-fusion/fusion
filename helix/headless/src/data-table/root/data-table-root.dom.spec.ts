@@ -172,6 +172,48 @@ describe('the regions around the grid', () => {
   })
 })
 
+describe('a loading table that keeps room for its rows', () => {
+  /* A loading table stood 100 pixels tall and 208 once its rows came. A
+     paginated one keeps a page, and its pagination's row, since a page is what
+     comes back; `loading-rows` asks for another count. */
+  test('keeps a page of a paginated table, and holds the pagination row', async () => {
+    const { element, remove } = await mount(
+      `<helix-headless-data-table label="Invoices" loading page-size="4">
+        <helix-headless-table-column field="name">Name</helix-headless-table-column>
+      </helix-headless-data-table>`,
+      [],
+    )
+    await settled(element)
+    const table = part(element, 'table') as HTMLElement
+    expect(table.style.getPropertyValue('--_data-table-loading-rows')).toBe('4')
+    expect(part(element, 'footer')?.hasAttribute('data-held')).toBe(true)
+
+    ;(element as Table & { loadingRows: number }).loadingRows = 2
+    await settled(element)
+    expect(table.style.getPropertyValue('--_data-table-loading-rows')).toBe('2')
+
+    ;(element as Table & { loading: boolean }).loading = false
+    element.rows = rows
+    await settled(element)
+    expect(table.style.getPropertyValue('--_data-table-loading-rows')).toBe('')
+    remove()
+  })
+
+  test('keeps no room for a table that is not paginated and asks for none', async () => {
+    const { element, remove } = await mount(
+      `<helix-headless-data-table label="Invoices" loading>
+        <helix-headless-table-column field="name">Name</helix-headless-table-column>
+      </helix-headless-data-table>`,
+      [],
+    )
+    await settled(element)
+    expect(
+      (part(element, 'table') as HTMLElement).style.getPropertyValue('--_data-table-loading-rows'),
+    ).toBe('')
+    remove()
+  })
+})
+
 describe('the empty and loading lines', () => {
   /* Text attributes only, so a picture, a link to add the first row, or a
      spinner meant forking the table. */

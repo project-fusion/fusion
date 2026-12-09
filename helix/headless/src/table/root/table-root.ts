@@ -22,6 +22,7 @@ import {
   inRowOrder,
   LayoutMotionController,
   MixinCollection,
+  numberConverter,
   onAndroid,
   parse,
   ReorderController,
@@ -320,6 +321,20 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
 
   /** The empty and loading lines are the `empty` and `loading` slots. */
   protected override statusSlots = true
+
+  /**
+   * How many rows' height a loading table with no rows keeps, so the page
+   * under it holds still when they arrive. Unset, 0, the loading line is one
+   * line tall.
+   *
+   * **Set it when you know about how many rows come back.** A loading table
+   * stood 100 pixels tall, its headings and the loading line, and 208 once
+   * four rows arrived, so everything under it moved 108 pixels down the
+   * moment the data came. Only while `loading` is set and there are no rows:
+   * a table that reloads keeps the rows it has, dimmed, and needs no room.
+   */
+  @property({ attribute: 'loading-rows', converter: numberConverter('loading-rows', 0, 'rows') })
+  loadingRows = 0
 
   /**
    * The word for an ascending sort, in a `sorted-label` that writes `{order}`.
@@ -1950,6 +1965,17 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
     ></span>`
   }
 
+  /**
+   * The rows a loading table with no rows keeps room for, which the styled
+   * tier reads as `--_table-loading-rows` on the `table` part: `loading-rows`
+   * while loading with nothing to show, and none otherwise.
+   */
+  private get reservedRows(): number {
+    return this.loading && !this.hasRows && this.errorText === ''
+      ? Math.max(0, Math.floor(this.loadingRows) || 0)
+      : 0
+  }
+
   protected override render(): TemplateResult {
     const template = this.template
     const grid = this.grid
@@ -1969,7 +1995,12 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
       aria-busy=${this.loading ? 'true' : nothing}
       aria-label=${this.label || this.fallbackLabel}
       aria-rowcount=${windowed ? count + 1 : nothing}
-      style=${template ? `--table-template: ${template}` : ''}
+      style=${[
+        template ? `--table-template: ${template}` : '',
+        this.reservedRows > 0 ? `--_table-loading-rows: ${this.reservedRows}` : '',
+      ]
+        .filter(Boolean)
+        .join('; ')}
       @scroll=${this.nearEnd}
     >
       <div part="head" role="row" aria-rowindex=${windowed ? 1 : nothing}>${this.renderGripHead()}${this.renderSelectAll()}${this.renderExpandHead()}<slot name="columns"></slot></div>
