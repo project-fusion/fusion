@@ -590,7 +590,7 @@ export class HelixHeadlessSpatialHeatmap extends HelixHeadlessHeatmap {
         <span part="start"><slot name="start"></slot></span>
         <span part="summary"><slot name="summary"></slot></span>
         <span part="end"><slot name="end"></slot></span>
-      </div>${readable ? this.renderOverview(cells) : nothing}${
+      </div>${this.renderLegend(bounds, palette)}${readable ? this.renderOverview(cells) : nothing}${
         this.status.spoken
           ? html`<span part="selection" role="status">${this.status.said}</span>`
           : nothing
