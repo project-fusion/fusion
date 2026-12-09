@@ -91,9 +91,17 @@
      dark ink on a dark gradient. */
   color: var(--video-controls-color, var(--helix-color-foreground));
   display: flex;
+  /* **Wrapping, so no control is cut off.** The scrubber grows from nothing,
+     so a line breaks only when the buttons alone outgrow the bar. Unwrapped, a
+     phone's bar with six extra controls cut the full screen control off its
+     end. */
+  flex-wrap: wrap;
   gap: var(--_video-bar-gap);
   inset-block-end: 0;
   inset-inline: 0;
+  /* A stacking context of its own, so the shade the narrow bar draws below
+     stays under its controls and over the picture. */
+  isolation: isolate;
   opacity: 1;
   padding: var(--_video-bar-pad) var(--helix-space-sm);
   position: absolute;
@@ -138,6 +146,79 @@
     )
     [part="time"] {
     display: none;
+  }
+}
+
+/* **And it gives the scrubber a row of its own**, the whole width of the bar,
+   with the buttons on the row under it. With six extra controls on a phone the
+   scrubber had no room left: it measured 0 pixels at 390 on a touch screen, and
+   with previous and next at 280 (round 19). The buttons after the scrubber keep
+   their place at the end of their row. The shade under the bar reaches only a
+   row of controls, so the bar draws the rest of it up to the scrubber's row,
+   fading in over the span where that shade fades out, so the two meet with no
+   seam, and fading out above the row as that shade does. */
+@container (inline-size < 23.5rem) {
+  [part="controls"]:has(
+      > :is(
+          [part~="previous"],
+          [part~="next"],
+          [part~="rewind"],
+          [part~="forward"],
+          [part~="speed"],
+          [part~="pip"],
+          [part~="remote"],
+          [part~="download"]
+        )
+    )
+    [part="scrubber"] {
+    flex-basis: 100%;
+    order: -1;
+  }
+
+  [part="controls"]:has(
+      > :is(
+          [part~="previous"],
+          [part~="next"],
+          [part~="rewind"],
+          [part~="forward"],
+          [part~="speed"],
+          [part~="pip"],
+          [part~="remote"],
+          [part~="download"]
+        )
+    )
+    [part="scrubber"]
+    + * {
+    margin-inline-start: auto;
+  }
+
+  :host(:not([separation], [controls]))
+    [part="controls"]:has(
+      > :is(
+          [part~="previous"],
+          [part~="next"],
+          [part~="rewind"],
+          [part~="forward"],
+          [part~="speed"],
+          [part~="pip"],
+          [part~="remote"],
+          [part~="download"]
+        )
+    )::before {
+    background-image: linear-gradient(
+      to top,
+      transparent calc(var(--helix-size-icon-loose) + var(--_video-bar-pad) * 2),
+      var(--helix-color-overlay) calc(var(--helix-size-icon-loose) + var(--helix-space-2xl)),
+      var(--helix-color-overlay) calc(100% - var(--helix-space-2xl)),
+      transparent
+    );
+    block-size: calc(100% + var(--helix-space-2xl));
+    content: "";
+    inset-block-end: 0;
+    inset-inline: 0;
+    pointer-events: none;
+    position: absolute;
+    z-index: -1;
   }
 }
 
@@ -310,7 +391,9 @@ slot[name$="-icon"]::slotted(*) {
   --_video-at: var(--video-progress, 0);
   --_video-fill: var(--video-accent-color, var(--helix-color-primary));
 
-  flex: 1 1 auto;
+  /* From nothing, so the scrubber takes what the buttons leave and never
+     breaks a line of the bar by itself. */
+  flex: 1 1 0;
   min-inline-size: 0;
 }
 
