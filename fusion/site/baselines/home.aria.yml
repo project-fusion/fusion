@@ -329,22 +329,22 @@
   - heading "How we decide, and why" [level=2]
   - link "Read all articles":
     - /url: /insights
+  - link "Agents Essay Who a machine should believe":
+    - /url: /insights/who-a-machine-should-believe
+    - text: Agents Essay
+    - heading "Who a machine should believe" [level=3]
+  - link "Design Essay What an interface is for, once machines make it":
+    - /url: /insights/what-an-interface-is-for
+    - text: Design Essay
+    - heading "What an interface is for, once machines make it" [level=3]
+  - link "Design Essay Taste is what remains when making is free":
+    - /url: /insights/taste-when-making-is-free
+    - text: Design Essay
+    - heading "Taste is what remains when making is free" [level=3]
   - link "Design Decision Helix ships as one open tier":
     - /url: /insights/helix-ships-as-one-open-tier
     - text: Design Decision
     - heading "Helix ships as one open tier" [level=3]
-  - link "Design Essay A palette from one brand color":
-    - /url: /insights/a-palette-from-one-brand-color
-    - text: Design Essay
-    - heading "A palette from one brand color" [level=3]
-  - link "Design Essay Why Helix has two tiers":
-    - /url: /insights/why-helix-has-two-tiers
-    - text: Design Essay
-    - heading "Why Helix has two tiers" [level=3]
-  - link "Engineering Decision Lockstep versioning, one domain at a time":
-    - /url: /insights/lockstep-per-domain
-    - text: Engineering Decision
-    - heading "Lockstep versioning, one domain at a time" [level=3]
   - heading "Work with us" [level=2]
   - paragraph: Tell us what you need built. If we are not the right team for it, we will tell you.
   - link "Start a conversation":
