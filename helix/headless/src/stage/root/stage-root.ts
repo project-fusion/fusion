@@ -180,8 +180,6 @@ const firstFocusable = (element: HTMLElement): HTMLElement | undefined => {
  * @cssproperty --stage-inset-bottom - The space the panels take at the bottom edge, in pixels, written on `canvas`.
  * @cssproperty --stage-inset-bottom-end-block - How far the canvas's controls in its bottom end corner move up from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving in is shorter.
  * @cssproperty --stage-inset-bottom-end-inline - How far the canvas's controls in its bottom end corner move in from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving along the edge is shorter.
- * @cssproperty --stage-room-bottom-start - How far the canvas's controls in its bottom start corner can reach along the bottom edge before the panels in the bottom center or the bottom end corner, less the gap, in pixels, written on `canvas`. The whole width where there are none.
- * @cssproperty --stage-room-bottom-end - The same room for the bottom end corner, before the bottom center or the bottom start corner.
  * @cssproperty --stage-inset-bottom-start-block - How far the canvas's controls in its bottom start corner move up from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving in is shorter.
  * @cssproperty --stage-inset-bottom-start-inline - How far the canvas's controls in its bottom start corner move in from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving along the edge is shorter.
  * @cssproperty --stage-inset-end - The space the panels take at the inline end, in pixels, written on `canvas`.
@@ -191,6 +189,8 @@ const firstFocusable = (element: HTMLElement): HTMLElement | undefined => {
  * @cssproperty --stage-inset-top-end-inline - How far the canvas's controls in its top end corner move in from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving along the edge is shorter.
  * @cssproperty --stage-inset-top-start-block - How far the canvas's controls in its top start corner move down from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving in is shorter.
  * @cssproperty --stage-inset-top-start-inline - How far the canvas's controls in its top start corner move in from where they rest to clear the panels, in pixels, written on `canvas`. 0 where moving along the edge is shorter.
+ * @cssproperty --stage-room-bottom-end - The same room for the bottom end corner, before the bottom center or the bottom start corner.
+ * @cssproperty --stage-room-bottom-start - How far the canvas's controls in its bottom start corner can reach along the bottom edge before the panels in the bottom center or the bottom end corner, less the gap, in pixels, written on `canvas`. The whole width where there are none.
  *
  * @cssstate sheet - While the side panels are in the sheet.
  */

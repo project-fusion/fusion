@@ -54,8 +54,6 @@ import '../../tooltip/index.js'
  * @cssproperty --viewport-inset-bottom - The space a Stage's panels take at the bottom edge, which the legend and the floating list sit clear of, and which the controls move by where no Stage writes the corner figures. The stage writes it, or a page sets it by hand.
  * @cssproperty --viewport-inset-bottom-end-block - How far the controls in the bottom end corner move up from where they rest to clear a Stage's panels. The stage writes it.
  * @cssproperty --viewport-inset-bottom-end-inline - How far the controls in the bottom end corner move in from where they rest to clear a Stage's panels. The stage writes it.
- * @cssproperty --viewport-room-bottom-start - How far the legend may reach along the bottom edge from its corner before a Stage's next bottom panel, less the gap. The stage writes it; the whole width where there is none.
- * @cssproperty --viewport-room-bottom-end - The same room for the bottom end corner, where the controls take the start one.
  * @cssproperty --viewport-inset-bottom-start-block - How far the controls in the bottom start corner move up from where they rest to clear a Stage's panels. The stage writes it.
  * @cssproperty --viewport-inset-bottom-start-inline - How far the controls in the bottom start corner move in from where they rest to clear a Stage's panels. The stage writes it.
  * @cssproperty --viewport-inset-end - The space a Stage's panels take at the inline end, which the legend and the floating list sit clear of, and which the controls move by where no Stage writes the corner figures. The stage writes it, or a page sets it by hand.
@@ -65,6 +63,8 @@ import '../../tooltip/index.js'
  * @cssproperty --viewport-inset-top-end-inline - How far the controls in the top end corner move in from where they rest to clear a Stage's panels. The stage writes it.
  * @cssproperty --viewport-inset-top-start-block - How far the controls in the top start corner move down from where they rest to clear a Stage's panels. The stage writes it.
  * @cssproperty --viewport-inset-top-start-inline - How far the controls in the top start corner move in from where they rest to clear a Stage's panels. The stage writes it.
+ * @cssproperty --viewport-room-bottom-end - The same room for the bottom end corner, where the controls take the start one.
+ * @cssproperty --viewport-room-bottom-start - How far the legend may reach along the bottom edge from its corner before a Stage's next bottom panel, less the gap. The stage writes it; the whole width where there is none.
  */
 @customElement('helix-graph')
 export class HelixGraph extends HelixHeadlessGraph {
