@@ -6,6 +6,7 @@ import {
   inherited,
   list,
   mix,
+  native,
   product,
   safeArea,
   scheme,
@@ -19,17 +20,16 @@ import root from './headless.js'
 /**
  * Dialog's styled tier.
  *
- * **The panel is the floating surface**, with its edge, its shadow and the
- * house radius, as wide as `size` says and never wider or taller than the
- * window less a margin. **Where its content is longer, the body scrolls**
- * between the title and the actions, which stay on the screen. The scrim is the layer's backdrop. `glass` and `frosted` are the
- * translucent grounds over the theme's blur.
+ * **The panel is the floating surface**, as wide as `size` says and never
+ * wider or taller than the window less a margin. **Where its content is
+ * longer, the body scrolls** between the title and the actions. The scrim is
+ * the layer's backdrop. `glass`, `clear` and `frosted` are the translucent
+ * grounds over the theme's blur.
  *
- * **It rises as it fades in, and falls as it fades out**, at once under
- * reduced motion. **Below a window of 30rem it is a sheet**, pinned to the
- * window's bottom edge, square there, its last row clear of the home
- * indicator, and it rises from under the edge. A press on the scrim that
- * the dialog keeps open swells it and settles it.
+ * **It rises as it fades in, and falls as it fades out**. **Below a window of
+ * 30rem it is a sheet**, pinned to the window's bottom edge, its last row
+ * clear of the home indicator. A press on the scrim that the dialog keeps
+ * open swells it and settles it.
  *
  * **The close control sits in the corner by the title**, out of the flow
  * and centered on the title's first line, and the title keeps room for it.
@@ -65,7 +65,7 @@ export default styles(
       dialogWidth: null,
     },
     props: {
-      material: oneOf(['frosted', 'glass']),
+      material: oneOf(['clear', 'frosted', 'glass']),
       size: oneOf(['sm', 'md', 'lg', 'full']),
       textAlign: oneOf(['center', 'start']),
     },
@@ -81,9 +81,8 @@ export default styles(
          inside another card, the white of the overlay rung in light, stops here: on this
          white panel it drew white on white. */
       '--_card-nest': 'initial',
-      /* A panel opened from inside takes `surface-overlay` too. In dark a shadow does not
-         show and the two were one fill, so inside the dialog the token sits a step above it.
-         In light the shadow separates them. */
+      /* A panel opened from inside takes `surface-overlay` too, a step above the dialog
+         in dark, where a shadow does not show. In light the shadow separates them. */
       '--helix-color-surface-overlay': scheme(
         own.dialogGround,
         mix(token('color-foreground'), 12, own.dialogGround),
@@ -96,8 +95,8 @@ export default styles(
         own.dialogRaised,
         mix(token('color-foreground'), 9, own.dialogGround),
       ),
-      /* A Card in the content reads `surface`, which in dark is darker than the dialog's
-         fill and read as a hole. Inside, the token sits a step above the dialog instead. */
+      /* A Card in the content reads `surface`, darker than the dialog's fill in dark, a
+         hole: inside, the token sits a step above the dialog. */
       '--helix-color-surface': scheme(
         own.dialogSurface,
         mix(token('color-foreground'), 3, own.dialogGround),
@@ -109,12 +108,12 @@ export default styles(
         own.dialogBorder,
         mix(token('color-foreground'), 12, own.dialogGround),
       ),
-      /* Nothing inside is rounder than the panel: a card follows its container, by the
-         owner's decision of November 3, 2026. */
+      /* Nothing inside is rounder than the panel (the owner, November 3, 2026). */
       '--helix-radii-md': fn('min', own.dialogMd, hook.radius),
     })
     /* The way in decelerates, coming to rest, and the way out accelerates, as Toast
-       leaves: the transition a change runs is the one on the state it arrives at. */
+       leaves: the transition a change runs is the one on the state it arrives at.
+       WebKit has no `overlay` transition and closes it at once, left as its limit. */
     const leaving = list(
       ['opacity', move, token('easing-accelerate')],
       ['translate', move, token('easing-accelerate')],
@@ -146,8 +145,8 @@ export default styles(
     return [
       /* The host draws nothing, and holds the scrim's tint for the backdrop to read. */
       on('host', [
-        rule({ display: 'contents' }),
         rule({
+          display: 'contents',
           own: {
             dialogGround: hook.backgroundColor(token('color-surface-overlay')),
             dialogScrim: token('color-overlay'),
@@ -156,14 +155,12 @@ export default styles(
             dialogSurface: token('color-surface'),
             dialogBorder: token('color-border'),
             dialogMd: token('radii-md'),
-            /* **The inset follows the region's density**, a step and a half of the
-               control inset: 24 at `md`, 18 at `sm`, and 36 at `lg`. */
+            /* **The inset follows the density**, 1.5 control insets: 18, 24 and 36. */
             dialogInset: product(token('space-control'), 1.5),
           },
         }),
         /* **Opened over another modal surface, the panel stands a step above it in
-           dark**, the step a panel opened from inside a dialog takes: two panels at one
-           fill read as one shape. Light keeps its own, where the scrim sets them apart. */
+           dark**: two panels at one fill read as one shape. The scrim parts them in light. */
         rule(
           { stacked: true },
           {
@@ -179,8 +176,8 @@ export default styles(
         ),
         rule({ print: true }, { display: 'none' }),
       ]),
-      on('surface', [step]),
       on('surface', [
+        step,
         rule({
           own: { dialogWidth: hook.inlineSize },
           backgroundColor: own.dialogGround,
@@ -214,9 +211,8 @@ export default styles(
         /* Room for a focus ring the scroller would clip, given back outside it. */
         web([rule({ margin: product(focusRoom, '-1'), padding: focusRoom })]),
       ]),
-      /* A closed dialog is not drawn, as the UA's sheet has it, which the
-         `display` above takes away. */
-      /* Written out: the vocabulary names no dialog's own `open` attribute. */
+      /* Written out: a closed dialog is not drawn, as the UA's sheet has it, which the
+         `display` above takes away. The vocabulary names no dialog's own `open`. */
       on({ part: 'surface', selector: '[part="surface"]:not([open])' }, [
         web([rule({ display: 'none' })]),
       ]),
@@ -238,10 +234,13 @@ export default styles(
           fontSize: token('text-xl'),
           fontWeight: token('weight-semibold'),
           letterSpacing: token('tracking-tight'),
-          lineHeight: token('leading-tight'),
           margin: token('space-none'),
           flexShrink: 0,
         }),
+        /* **`tight`, rounded to a whole pixel** on the web, so the rows below start on
+           one: 1.2 of the title's size is 28.8. A phone takes the leading as it is. */
+        web([rule({ lineHeight: fn('round', product('1em', token('leading-tight')), '1px') })]),
+        native([rule({ lineHeight: token('leading-tight') })]),
       ]),
       on({ region: 'footer', slotted: '*' }, [
         rule({
@@ -294,10 +293,8 @@ export default styles(
         rule({ part: { 'data-refused': true }, reducedMotion: true }, { animation: 'none' }),
         web([rule({ supports: 'not (overlay: auto)' }, { transitionBehavior: 'normal' })]),
       ]),
-      /* **The scrim leaves on the panel's curve.** On `standard` it was 88%
-           gone at 100 milliseconds of 200 while the panel was 37% gone, so
-           the panel floated on a bare page for the rest of the way out. It
-           arrives on the panel's opacity curve, as before. */
+      /* **The scrim leaves on the panel's curve**: on `standard` it was 88% gone
+         while the panel was 37% gone. It arrives on the panel's opacity curve. */
       on({ backdrop: 'surface' }, [
         rule({
           opacity: 0,
@@ -358,18 +355,21 @@ export default styles(
         ),
       ]),
       on('surface', [
-        variants('material', {
-          /* `glass` is the one glass coverage, `material-panel`, as every glass panel
-             draws it. **The filter lifts the page back from under the scrim in light**,
-             by `material-scrim-lift`, so the panel reads the page and keeps that
-             coverage over it: 240 on average over a white page, from 218. */
-          glass: {
+        /* `glass` is the one glass coverage, `material-panel`, as every glass panel
+           draws it, and `clear` the most see-through, over a photo or a video. **The
+           filter lifts the page back from under the scrim in light**, by
+           `material-scrim-lift`: 240 on average over a white page, from 218. */
+        rule(
+          { material: ['glass', 'clear'] },
+          {
             backdropFilter: hook.backdrop([
               token('material-backdrop'),
               fn('brightness', inherited('helix-material-scrim-lift')),
             ]),
             backgroundColor: hook.backgroundColor(token('material-panel')),
           },
+        ),
+        variants('material', {
           frosted: {
             backdropFilter: hook.backdrop(fn('blur', token('material-blur-lg'))),
             backgroundColor: hook.backgroundColor(token('material-translucent-strong')),

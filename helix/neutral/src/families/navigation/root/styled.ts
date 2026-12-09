@@ -4,7 +4,6 @@ import {
   hookOf,
   list,
   measured,
-  mix,
   native,
   product,
   quotient,
@@ -57,7 +56,7 @@ export default styles(
       backgroundColor: hookOf(
         'navigation-item',
         'hover-background-color',
-        mix(token('color-foreground'), 5, 'transparent'),
+        token('color-hover-subtle'),
       ),
       color: hookOf('navigation-item', 'hover-color', token('color-foreground')),
     }
@@ -438,7 +437,7 @@ export default styles(
             backgroundColor: hookOf(
               'navigation-item',
               'hover-background-color',
-              mix(token('color-foreground'), 5, 'transparent'),
+              token('color-hover-subtle'),
             ),
             blockSize: measured('indicator-block-size', 0),
             borderRadius: hookOf('navigation-item', 'radius', token('radii-sm')),

@@ -22,26 +22,20 @@ import root from './headless.js'
 /**
  * Menu's styled tier.
  *
- * **The panel is the floating surface**, with its edge, its shadow and the
- * house radius, at least `12rem` wide. Its rows take the step below the control
- * that opened them, from `row`, and icons stay small beside them. It scrolls
- * where it is taller than the room below the trigger. The inset is the rows',
- * so a row's light reaches the panel's edges. `glass` and `frosted` are the
- * translucent grounds over the theme's blur, which a row's flyout reads too.
+ * **The panel is the floating surface**, at least `12rem` wide, its rows a step
+ * below the control that opened them, from `row`. It scrolls where it is taller
+ * than the room below the trigger, and the inset is the rows', so a row's light
+ * reaches the panel's edges. `glass`, `clear` and `frosted` are the translucent
+ * grounds over the theme's blur, which a row's flyout reads too.
  *
  * **A page keeps a column before its labels and one after them** only while a
- * row on it fills one: something before its label, and a check or a caret after
- * it. The panel hands each row the two widths.
+ * row on it fills one. The panel hands each row the two widths.
  *
- * **It grows out of the side it opened on**, from a little smaller and a little
- * toward its trigger, once it is placed, and arrives at once under reduced
- * motion. **As a sheet it stands on the window's bottom edge**, square where it
- * meets the edge, its last row clear of the home indicator, over a scrim, and
- * it rises from under the edge: the `sheet` entry's on the web, with a grip a
- * finger drags it down by, and the layer's on a phone. A drilled page's header
- * holds the way back and the page's name. The words in place of rows are quiet
- * and centered, rows already there dim while new ones load, and print, the
- * web's, leaves the menu out.
+ * **It grows out of the side it opened on** once it is placed. **As a sheet it
+ * stands on the window's bottom edge**, its last row clear of the home
+ * indicator, over a scrim: the `sheet` entry's on the web, and the layer's on a
+ * phone. A drilled page's header holds the way back and the page's name, rows
+ * dim while new ones load, and print, the web's, leaves the menu out.
  */
 export default styles(
   root,
@@ -66,13 +60,15 @@ export default styles(
       menuBleed: null,
       menuFrom: null,
       menuItemGlide: null,
+      menuItemGlidePress: null,
+      menuItemGlidePressDanger: null,
       menuItemRadius: null,
       menuMaterialBackdrop: null,
       menuMaterialFill: null,
       menuSectionHeading: null,
       menuTravel: null,
     },
-    props: { bleed: oneOf(['none']), material: oneOf(['frosted', 'glass']) },
+    props: { bleed: oneOf(['none']), material: oneOf(['clear', 'frosted', 'glass']) },
     stylesheet: 'menu/root/menu-root.generated.css',
   },
   ({ hook, include, on, own, rule, variants }) => {
@@ -83,14 +79,20 @@ export default styles(
     const fill = hook.backgroundColor(token('color-surface-overlay'))
     const glyph = fn('round', product(token('size-control'), 0.4), '2px')
     const hover = token('color-hover')
+    const dangerWash = mix(token('color-danger'), 12, 'transparent')
+    const unlit = { menuItemGlidePress: 'initial', menuItemGlidePressDanger: 'initial' }
+    const material = {
+      '--_floating-background-color': web(hook.backgroundColor(own.menuMaterialFill)),
+      backgroundColor: hook.backgroundColor(own.menuMaterialFill),
+      backdropFilter: own.menuMaterialBackdrop,
+    }
     return [
       /* No box of its own: the trigger is passed in and the panel is in the top layer. */
       on('host', [
         rule({ display: 'contents' }),
         rule({ print: true }, { display: 'none' }),
         /* **In a panel, the words stay where the section headings are**, and the
-           fill reaches the bleed past them, a rounded fill inset from the panel.
-           Read by every item, a submenu's included. */
+           rounded fill reaches the bleed past them. Read by every item. */
         rule(
           { bleed: { not: 'none' } },
           { own: { menuBleed: hook.bleed, menuItemRadius: token('radii-sm') } },
@@ -124,10 +126,8 @@ export default styles(
             borderEndStartRadius: token('radii-none'),
           },
         ),
-      ]),
-      /* A phone's panel travels a little out of the edge it opened against,
-         once placed; the web's is the entrance fragment's. */
-      on('surface', [
+        /* A phone's panel travels a little out of the edge it opened against,
+           once placed; the web's is the entrance fragment's. */
         native([
           rule({
             own: { menuTravel: product(token('space-2xs'), '-1'), menuFrom: 0.96 },
@@ -136,8 +136,8 @@ export default styles(
             transform: fn('translateY', own.menuTravel),
             transition: list(
               ['opacity', fast, token('easing-standard')],
-              ['scale', fast, token('easing-emphasized')],
-              ['transform', fast, token('easing-emphasized')],
+              ['scale', fast, token('easing-decelerate')],
+              ['transform', fast, token('easing-decelerate')],
               ['display', fast, 'allow-discrete'],
               ['overlay', fast, 'allow-discrete'],
             ),
@@ -158,8 +158,6 @@ export default styles(
           rule({ part: { 'data-placed': true } }, { opacity: 1, scale: 1, transform: 'none' }),
           rule({ reducedMotion: true }, { scale: 1, transform: 'none', transition: 'none' }),
         ]),
-      ]),
-      on('surface', [
         rule({
           '--helix-size-icon': glyph,
           '--helix-size-icon-loose': fn('round', product(token('size-icon'), 1.2), '2px'),
@@ -188,24 +186,23 @@ export default styles(
             paddingBlockEnd: sum(token('space-xs'), safeArea('bottom')),
           },
         ),
-        variants('material', {
-          glass: {
+        rule(
+          { material: ['glass', 'clear'] },
+          {
             own: {
               menuMaterialFill: token('material-panel'),
               menuMaterialBackdrop: hook.backdrop(token('material-backdrop')),
             },
-            '--_floating-background-color': web(hook.backgroundColor(own.menuMaterialFill)),
-            backgroundColor: hook.backgroundColor(own.menuMaterialFill),
-            backdropFilter: own.menuMaterialBackdrop,
+            ...material,
           },
+        ),
+        variants('material', {
           frosted: {
             own: {
               menuMaterialFill: token('material-translucent-strong'),
               menuMaterialBackdrop: hook.backdrop(fn('blur', token('material-blur-lg'))),
             },
-            '--_floating-background-color': web(hook.backgroundColor(own.menuMaterialFill)),
-            backgroundColor: hook.backgroundColor(own.menuMaterialFill),
-            backdropFilter: own.menuMaterialBackdrop,
+            ...material,
           },
         }),
         /* A row on the page has a mark before its label, so every row on it
@@ -268,19 +265,16 @@ export default styles(
           inlineSize: column,
           padding: token('space-none'),
         }),
-      ]),
-      on('back-mark', [
-        rule({ blockSize: token('size-icon'), inlineSize: token('size-icon') }),
-        /* The caret points back along the line, so it turns in a
-           right-to-left page, as the web's mirror rule turns it. */
-        rule({ dir: 'rtl', platform: 'native' }, { scale: '-1 1' }),
-      ]),
-      on('back', [
         rule({ hover: true }, { backgroundColor: hover, color: token('color-foreground') }),
         rule(
           { focusVisible: true },
           { outline: ring, outlineOffset: product(token('size-focus-offset'), '-1') },
         ),
+      ]),
+      /* The caret points back along the line, so it turns in a right-to-left page. */
+      on('back-mark', [
+        rule({ blockSize: token('size-icon'), inlineSize: token('size-icon') }),
+        rule({ dir: 'rtl', platform: 'native' }, { scale: '-1 1' }),
       ]),
       on('title', [
         rule({
@@ -289,9 +283,10 @@ export default styles(
           fontWeight: token('weight-medium'),
         }),
       ]),
-      /* A rule between runs of rows. */
+      /* A rule between runs of rows, which a phone's page below the top holds none of. */
       on({ region: 'default', slotted: 'helix-divider' }, [
         rule({ marginBlock: token('space-2xs') }),
+        rule({ platform: 'native', drilled: true }, { display: 'none' }),
       ]),
       /* What is not a row leaves with the top page. */
       /* Written out: a rule on what a region holds reads no state of the part around it. */
@@ -302,19 +297,13 @@ export default styles(
         },
         [rule({ platform: 'web' }, { display: 'none' })],
       ),
-      /* A phone's sections and rules, which hold no row of a page below the top. */
-      on({ region: 'default', slotted: 'helix-divider' }, [
-        rule({ platform: 'native', drilled: true }, { display: 'none' }),
-      ]),
       on({ region: 'default', slotted: 'helix-menu-section' }, [
         rule({ platform: 'native', drilled: true }, { own: { menuSectionHeading: 'none' } }),
       ]),
-      /* **The highlight, one wash that glides from row to row** as focus
-         moves, in place of each row's own, which goes while the menu is
-         `gliding`. It lands where focus arrives and fades in, and slides only
-         once `data-gliding` says it has arrived. Behind the rows, so their
-         words and a pressed row's fill stay on top. Each row draws its own
-         system highlight under forced colors. A phone lights the row. */
+      /* **The highlight, one wash that glides from row to row** in place of each
+         row's own while the menu is `gliding`. It fades in where focus arrives, and
+         slides once `data-gliding` says it has arrived, behind the rows. Forced
+         colors draw each row's own system highlight. A phone lights the row. */
       on('highlight', [
         web([
           rule({
@@ -350,23 +339,32 @@ export default styles(
           /* On a destructive row, that row's wash, 12% of the danger hue. */
           rule(
             { part: { 'data-tone': 'danger' } },
-            {
-              backgroundColor: hookOf(
-                'menu',
-                'item-hover-background-color',
-                mix(token('color-danger'), 12, 'transparent'),
-              ),
-            },
+            { backgroundColor: hookOf('menu', 'item-hover-background-color', dangerWash) },
           ),
           rule({ forcedColors: true }, { display: 'none' }),
         ]),
       ]),
       /* Each row's own wash goes while the highlight draws it. A flyout's rows
-         take it back, since they inherit this through their parent. */
+         take it back. **A press lies on the highlight, so the row draws only the
+         rest of it**, 1 - 0.84 / 0.92 in light and 1 - 0.81 / 0.88 in dark, and for
+         a destructive row the same against 16 and 20: stacked, the two drew 22.7%
+         and 29% against a List row's 16 and 19. A page's own hover hook moves it. */
       on({ part: 'host', selector: ':host(:state(gliding)) ::slotted(*)' }, [
         web([
-          rule({ own: { menuItemGlide: 'transparent' } }),
-          rule({ forcedColors: true }, { own: { menuItemGlide: 'initial' } }),
+          rule({
+            own: {
+              menuItemGlide: 'transparent',
+              menuItemGlidePress: scheme(
+                mix(token('color-foreground'), 8.7, 'transparent'),
+                mix(token('color-foreground'), 7.95, 'transparent'),
+              ),
+              menuItemGlidePressDanger: scheme(
+                mix(token('color-danger'), 4.55, 'transparent'),
+                mix(token('color-danger'), 9.09, 'transparent'),
+              ),
+            },
+          }),
+          rule({ forcedColors: true }, { own: { menuItemGlide: 'initial', ...unlit } }),
         ]),
       ]),
       /* What a collection says in place of rows, quiet and centered. */
@@ -386,8 +384,7 @@ export default styles(
       ),
       /* Rows that are already there dim, and hold still, while new ones load. */
       on('surface', [native([rule({ loading: true }, { opacity: token('opacity-busy') })])]),
-      /* Written out: the rows dim while new ones load, and the loading and empty lines keep
-         full ink. */
+      /* Written out: the rows dim while new ones load, and the two lines keep full ink. */
       on(
         {
           part: 'surface',

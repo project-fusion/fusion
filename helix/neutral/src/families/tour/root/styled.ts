@@ -31,6 +31,12 @@ export default styles(
     const scrim = hook.scrimColor
     const normal = token('duration-normal')
     const standard = token('easing-standard')
+    /* **Under reduced motion the opening moves at once and the tint still fades**,
+       over `fade`: both appeared in one frame. */
+    const fading = rule(
+      { reducedMotion: true },
+      { transition: ['opacity', token('duration-fade'), standard] },
+    )
     return [
       on('host', [rule({ display: 'contents' }), rule({ print: true }, { display: 'none' })]),
       on('spotlight', [
@@ -63,6 +69,7 @@ export default styles(
         /* **The tint fades in as the tour starts**, over the page, rather
            than landing on it in one frame. */
         web([rule({ startingStyle: true }, { opacity: 0 })]),
+        fading,
         /* The lit box the tour measures, which the web writes on the part. */
         native([
           rule({
@@ -84,6 +91,7 @@ export default styles(
           zIndex: token('layer-overlay'),
         }),
         web([rule({ startingStyle: true }, { opacity: 0 })]),
+        fading,
         native([rule({ position: 'absolute' })]),
       ]),
     ]
