@@ -1,8 +1,12 @@
 'use client'
 
-import '@fusion.dev/helix-styles/tokens.css'
-import '@fusion.dev/helix-styles/primitives.css'
-import '@fusion.dev/helix-styles/base.css'
+/* **No stylesheet imports here.** The root layout's `helix.css` already loads
+   primitives, tokens and base, in that order, on every page. This frame
+   imported the three again in another order, tokens first, and the production
+   build then loaded the tokens after base on every page of the site. Base's
+   reduced-motion, reduced-transparency and contrast values set tokens, so none
+   of them took effect: measured December 9, 2026, with reduced motion on, the
+   home page still ran 200ms transitions and the glass thumb's 1.06 swell. */
 import { useEffect } from 'react'
 
 interface RunMessage {
