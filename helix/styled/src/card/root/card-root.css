@@ -372,8 +372,16 @@ slot[name="footer-actions"]::slotted(helix-button[emphasis="ghost"]) {
   margin-inline-end: calc(var(--button-padding-inline, var(--helix-space-control)) * -1);
 }
 
+/* **At the start of a footer row, moved where it is drawn rather than where
+   it is laid out.** A negative start margin came off the footer's own width,
+   which is its content's, so a lone ghost button got 66.5 pixels for an 82.5
+   pixel label ("Pre…") at every card width, and a second ghost overlapped the
+   first by 8 (round 20). An offset moves the drawing and leaves the box, so
+   the button keeps its width and two keep their gap. */
 [part="footer-row"] slot[name="footer"]::slotted(helix-button[emphasis="ghost"]) {
-  margin-inline: calc(var(--button-padding-inline, var(--helix-space-control)) * -1) 0;
+  inset-inline-start: calc(var(--button-padding-inline, var(--helix-space-control)) * -1);
+  margin-inline: 0;
+  position: relative;
 }
 
 /*
