@@ -122,6 +122,22 @@ const config: NextConfig = {
 
   reactStrictMode: true,
 
+  /**
+   * **`www.fusion.dev` redirects to the apex**, path and query kept, with a
+   * 308 (architecture review F22, the owner's yes on AR9). It answered 200
+   * with the same page, so the site had two addresses for every page.
+   */
+  async redirects() {
+    return [
+      {
+        destination: 'https://fusion.dev/:path*',
+        has: [{ type: 'host', value: 'www.fusion.dev' }],
+        permanent: true,
+        source: '/:path*',
+      },
+    ]
+  },
+
   // Helix ships ESM from workspace packages; Next has to compile it rather
   // than treat it as prebuilt CommonJS. Production resolves `dist` through
   // package `exports`, which is what a consumer installs.
