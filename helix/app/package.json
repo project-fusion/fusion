@@ -22,6 +22,8 @@
   },
   "dependencies": {
     "@floating-ui/react-native": "0.10.10",
+    "@formatjs/intl-displaynames": "^7.3.15",
+    "@formatjs/intl-numberformat": "^9.4.3",
     "@fusion.dev/helix": "workspace:*",
     "@fusion.dev/helix-core": "workspace:*",
     "@fusion.dev/helix-icons": "workspace:*",

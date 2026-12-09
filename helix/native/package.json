@@ -41,11 +41,9 @@
   },
   "bugs": "https://github.com/project-fusion/fusion/issues",
   "dependencies": {
-    "@formatjs/intl-displaynames": "^7.3.15",
     "@formatjs/intl-getcanonicallocales": "^3.2.12",
     "@formatjs/intl-listformat": "^8.3.15",
     "@formatjs/intl-locale": "^5.3.12",
-    "@formatjs/intl-numberformat": "^9.4.3",
     "@formatjs/intl-pluralrules": "^6.3.15",
     "@formatjs/intl-relativetimeformat": "^12.3.15",
     "@fusion.dev/helix-core": "workspace:*",
@@ -53,6 +51,8 @@
   },
   "devDependencies": {
     "@floating-ui/react-native": "0.10.10",
+    "@formatjs/intl-displaynames": "^7.3.15",
+    "@formatjs/intl-numberformat": "^9.4.3",
     "@fusion.dev/helix-testing": "workspace:*",
     "@testing-library/react-native": "^14.1.0",
     "@types/react": "^19.3.0",
@@ -106,6 +106,8 @@
   ],
   "peerDependencies": {
     "@floating-ui/react-native": ">=0.10",
+    "@formatjs/intl-displaynames": "^7.3.15",
+    "@formatjs/intl-numberformat": "^9.4.3",
     "@maplibre/maplibre-react-native": ">=11",
     "@shopify/react-native-skia": ">=2",
     "@xterm/headless": ">=6",
@@ -128,6 +130,12 @@
   },
   "peerDependenciesMeta": {
     "@floating-ui/react-native": {
+      "optional": true
+    },
+    "@formatjs/intl-displaynames": {
+      "optional": true
+    },
+    "@formatjs/intl-numberformat": {
       "optional": true
     },
     "@maplibre/maplibre-react-native": {
