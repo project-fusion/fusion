@@ -45,6 +45,7 @@
     "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.types.json",
     "parts": "helix system parts",
     "parts:watch": "helix system parts --watch",
+    "sheet-parity": "bun scripts/sheet-parity/main.ts",
     "survey:style": "bun scripts/style-survey/main.ts",
     "test": "bun test src scripts --conditions helix-development",
     "typecheck": "bun run parts && tsc -p tsconfig.json --noEmit && helix system parts ../cli/tests/fixtures/acme && tsc -p ../cli/tests/fixtures/acme/tsconfig.json"
