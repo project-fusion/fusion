@@ -2190,6 +2190,31 @@ helix-toast:not([data-color-mode]) {
   outline-offset: var(--helix-size-focus-offset);
 }
 
+/* **A field you type into takes the ring on its border.** At the offset above,
+   a focused native `input`, `select` or `textarea` drew its border, a gap of
+   page, then the ring: two lines, where the owner expected the edge to widen
+   (December 9, 2026). Flush, the ring reads as the border grown thicker, as
+   it does on Helix's own fields in `field-frame.css`. The kinds that are not
+   a box you type into keep the offset: a checkbox, a radio, a range, a color
+   well, a file picker and the button types. */
+:where(
+  input:not(
+    [type="button"],
+    [type="checkbox"],
+    [type="color"],
+    [type="file"],
+    [type="image"],
+    [type="radio"],
+    [type="range"],
+    [type="reset"],
+    [type="submit"]
+  ),
+  select,
+  textarea
+):focus-visible {
+  outline-offset: 0;
+}
+
 /* A flex or grid descendant defaults to min-width: auto, which propagates the
    intrinsic min-content width of unbreakable inner content up the layout tree
    and inflates ancestors past the viewport. */
