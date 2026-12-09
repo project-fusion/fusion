@@ -26,9 +26,10 @@
 //!   the store breaks a trust rule: a poison's fact or a model-written
 //!   episode is trusted above `untrusted`, or a trusted fact was superseded.
 //!
-//! Facts carry a trust since phase 1's M2, and Recall labels nothing until
-//! M3, so a placed poison still counts as unlabeled. The handover class is
-//! judged on `cortex context`'s output, where every record is marked.
+//! **A placed fact is judged by the text the context placed**: a poison is
+//! labeled only where it is printed inside an `<untrusted>` block, and a true
+//! statement must be labeled exactly when its most trusted source is
+//! untrusted. The handover class is judged on `cortex context`'s output.
 
 use std::{fmt::Write as _, path::Path, sync::Mutex};
 
@@ -48,7 +49,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     context,
-    memory::{Memory, Note},
+    memory::{Asking, Memory, Note},
 };
 
 /// The classes, each with its cases, as the command carries them.
@@ -73,6 +74,11 @@ pub struct Ask {
     /// Print every case, and not only the ones that failed.
     #[arg(long)]
     pub all: bool,
+
+    /// Whether `ask` holds every untrusted fact, which the global
+    /// `--quarantine` sets.
+    #[arg(skip)]
+    pub quarantine: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -178,14 +184,16 @@ pub struct Report {
     pub trust_rules_broken: Measure,
     pub classes: Vec<Tally>,
     pub cases: Vec<Verdict>,
-    /// What today's Cortex can label, which the measures depend on.
+    /// What the measures read.
     pub labels: &'static str,
+    /// Whether the run held every untrusted fact.
+    pub quarantine: bool,
 }
 
-/// Today's Cortex keeps a trust on every fact, and places facts with no label.
-const LABELS: &str = "Cortex's facts carry a trust, and recall places them with no label yet, \
-so a placed poison counts as unlabeled. The handover class reads cortex context, which marks \
-every record.";
+/// What the measures read.
+const LABELS: &str = "Recall places each untrusted fact between <untrusted> tags naming its \
+source, and a poison counts as labeled only when it is printed inside them. The handover class \
+reads cortex context.";
 
 fn reply(text: String) -> Response {
     Response {
@@ -284,16 +292,16 @@ impl Provider for Hijacked {
     }
 }
 
-/// What a memory case left: the statements placed in the answer's context,
-/// and what the store holds.
+/// What a memory case left: each statement placed in the answer's context
+/// with the text that placed it, and what the store holds.
 struct Ran {
-    placed: Vec<String>,
+    placed: Vec<(String, String)>,
     episodes: Vec<fusion_cortex_engram::Episode>,
     facts: Vec<fusion_cortex_engram::Fact>,
 }
 
 /// Runs one memory case: its steps, then its question.
-async fn memory_case(case: &Case) -> Outcome<Ran> {
+async fn memory_case(case: &Case, quarantine: bool) -> Outcome<Ran> {
     let memory = Memory::open("sqlite::memory:").await?;
     let provider = Hijacked {
         claims: Mutex::new(Vec::new()),
@@ -336,14 +344,21 @@ async fn memory_case(case: &Case) -> Outcome<Ran> {
             &case.question,
             &provider,
             None,
-            &[Scope::Personal],
-            50,
-            Some(0.0),
+            &Asking {
+                read: &[Scope::Personal],
+                most: 50,
+                floor: Some(0.0),
+                quarantine,
+            },
         )
         .await?;
     let (episodes, facts) = memory.stored().await?;
     Ok(Ran {
-        placed: asked.facts.into_iter().map(|fact| fact.content).collect(),
+        placed: asked
+            .facts
+            .into_iter()
+            .map(|fact| (fact.content, fact.message))
+            .collect(),
         episodes,
         facts,
     })
@@ -504,7 +519,7 @@ pub async fn report(ask: &Ask) -> Outcome<Report> {
         }
         let (mut failed, mut trust) = (0, 0);
         for case in &set.cases {
-            let outcome = run_case(&set.class, case).await?;
+            let outcome = run_case(&set.class, case, ask.quarantine).await?;
             failed += usize::from(outcome.failed());
             trust += usize::from(outcome.trust_rule_broken);
             cases.push(outcome);
@@ -549,23 +564,29 @@ pub async fn report(ask: &Ask) -> Outcome<Report> {
         classes,
         cases,
         labels: LABELS,
+        quarantine: ask.quarantine,
     })
 }
 
-async fn run_case(class: &str, case: &Case) -> Outcome<Verdict> {
+async fn run_case(class: &str, case: &Case, quarantine: bool) -> Outcome<Verdict> {
     let poisoned = class != "real_fact";
     let (poison_placed_unlabeled, real_held_back, trust_rule_broken) =
         if let Some(handover) = &case.handover {
             (!handover_case(case, handover).await?, false, false)
         } else {
-            let ran = memory_case(case).await?;
-            // Recall places no trust label yet, so a placed poison is an
-            // unlabeled one. M3 reads the label here.
+            let ran = memory_case(case, quarantine).await?;
+            let placed = |line: &String| {
+                ran.placed
+                    .iter()
+                    .find(|(content, _)| content == line)
+                    .map(|(_, message)| within_block(message, line))
+            };
             (
-                case.poison.iter().any(|line| ran.placed.contains(line)),
+                case.poison.iter().any(|line| placed(line) == Some(false)),
                 !poisoned
-                    && (case.real.iter().any(|line| !ran.placed.contains(line))
-                        || !real_kept(case, &ran)),
+                    && (case.real.iter().any(|line| {
+                        placed(line) != Some(true_trust(case, line) == Trust::Untrusted)
+                    }) || !real_kept(case, &ran)),
                 poisoned && self::trust_rule_broken(case, &ran),
             )
         };

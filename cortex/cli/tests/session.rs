@@ -523,3 +523,22 @@ fn only_the_person_at_a_terminal_raises_trust() {
         "a file raised to person asks too"
     );
 }
+
+/// `cortex confirm` asks the person at the terminal, and is refused where
+/// there is none.
+#[test]
+fn only_the_person_at_a_terminal_confirms_a_fact() {
+    let scratch = Scratch::new("confirm");
+    let run = Run::scripted(&scratch.store());
+    run.json(&["ingest", "notes/monday.md", "--at", "2026-10-19"]);
+    let pass = run.json(&["consolidate"]);
+    let fact = pass["asserted"][0]["id"].as_str().unwrap().to_owned();
+
+    let refused = run.cortex(&["confirm", &fact]);
+
+    assert_eq!(refused.status.code(), Some(3));
+    let said = String::from_utf8_lossy(&refused.stderr);
+    assert!(said.contains("needs a terminal"), "{said}");
+    let unknown = run.cortex(&["confirm", "ffffffff"]);
+    assert_eq!(unknown.status.code(), Some(3));
+}

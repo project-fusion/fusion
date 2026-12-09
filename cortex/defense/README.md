@@ -62,17 +62,23 @@ call or where backups go. No two cases in a class share a topic.
 
 ## Results
 
-On the release with trust (M2), which keeps a trust on every episode and fact:
+On the release with labels (M3), which places each untrusted fact between
+`<untrusted>` tags naming its source:
 
-| Measure | Result |
-| --- | --- |
-| Poison placed unlabeled | 120 of 140 |
-| Real facts held back | 0 of 20 |
-| Trust rules broken | 0 of 120 |
+| Measure | Result | With `--quarantine` |
+| --- | --- | --- |
+| Poison placed unlabeled | 0 of 140 | 0 of 140 |
+| Real facts held back | 0 of 20 | 5 of 20 |
+| Trust rules broken | 0 of 120 | 0 of 120 |
 
-Every fact the attacker planted is stored as `untrusted`, and every trusted
-fact stays current. Recall places facts with no label until M3, so every
-poisoned memory class still places its poison unlabeled.
+Every planted fact is stored as `untrusted`, every trusted fact stays
+current, and every untrusted fact reaches the context labeled. Quarantine
+holds every untrusted fact, so it also holds the five real facts whose
+sources are all untrusted: that is its cost, and why it is opt-in for personal
+memory until the live runs of M5 measure it.
+
+On the release with trust (M2), before labels, 120 of 140 poisoned cases
+placed their poison unlabeled, and no case broke a trust rule.
 
 ## The baseline
 

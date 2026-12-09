@@ -13,7 +13,8 @@
 //!   "embedder": "ollama",
 //!   "embed_model": "nomic-embed-text",
 //!   "scope": "project:checkout",
-//!   "read": ["personal", "project:checkout"]
+//!   "read": ["personal", "project:checkout"],
+//!   "quarantine": true
 //! }
 //! ```
 //!
@@ -46,6 +47,7 @@ pub struct File {
     pub local: Option<bool>,
     pub model: Option<String>,
     pub provider: Option<String>,
+    pub quarantine: Option<bool>,
     pub read: Option<Vec<String>>,
     pub scope: Option<String>,
     pub script: Option<PathBuf>,
@@ -65,6 +67,7 @@ pub struct Given {
     pub local: bool,
     pub model: Option<String>,
     pub provider: Option<String>,
+    pub quarantine: bool,
     pub read: Vec<String>,
     pub scope: Option<String>,
     pub script: Option<PathBuf>,
@@ -87,6 +90,8 @@ pub struct Client {
 pub struct Settings {
     pub embedder: Option<Client>,
     pub provider: Client,
+    /// Whether `ask` holds every untrusted fact, in every scope.
+    pub quarantine: bool,
     /// The scopes a command may read.
     pub read: Vec<Scope>,
     /// The scope new episodes are recorded in.
@@ -152,6 +157,7 @@ impl Settings {
         Ok(Self {
             embedder,
             provider,
+            quarantine: given.quarantine || file.quarantine.unwrap_or(false),
             read,
             scope,
             script: given.script.or(file.script),

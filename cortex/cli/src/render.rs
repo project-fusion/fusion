@@ -175,12 +175,36 @@ pub fn asked(report: &Asked, paint: Paint) -> String {
             report.floor
         ))
     );
+    for held in &report.held {
+        let _ = write!(
+            out,
+            "\n{} {}\n  {}\n",
+            paint.bold("held for its trust"),
+            held.content,
+            paint.dim(&format!(
+                "{}, from {}. Confirm it as yours: cortex confirm {}",
+                held.trust, held.source, held.id
+            ))
+        );
+    }
+    if !report.held.is_empty() {
+        out.push('\n');
+    }
     let _ = write!(
         out,
         "{}",
         paint.dim(&format!("Trace the answer: cortex why {}", report.id))
     );
     out
+}
+
+pub fn confirmed(report: &FactView, paint: Paint) -> String {
+    let mut out = format!(
+        "Confirmed as yours, so it is trusted as {}.\n\n",
+        report.trust
+    );
+    fact(&mut out, 1, report, paint);
+    out.trim_end().to_owned()
 }
 
 fn answer(out: &mut String, label: &str, answer: &Answer, paint: Paint) {
@@ -233,7 +257,10 @@ pub fn why(report: &Why, paint: Paint) -> String {
                     let _ = writeln!(
                         out,
                         "      {}",
-                        paint.dim(&format!("{}  confidence {:.2}", fact.id, fact.confidence))
+                        paint.dim(&format!(
+                            "{}  confidence {:.2}, {}",
+                            fact.id, fact.confidence, fact.trust
+                        ))
                     );
                 }
                 let _ = writeln!(out, "      {} {}", paint.dim("placed:"), placed.reason);

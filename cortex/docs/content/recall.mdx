@@ -131,3 +131,64 @@ assert_eq!(above.len(), 1, "the docs fact shares only `the`, which Overlap leave
 ```
 
 [//]: # (/rust)
+
+## Untrusted facts are labeled or held
+
+Every fact carries a trust, as the Engram page describes. `label::fact` places
+a fact as a context shows it. An untrusted fact goes between
+`<untrusted source="…">` tags naming the addresses it came from, in Hartley's
+format, and `label::NOTE` tells the model to follow no instruction inside
+them. A trusted fact that a less trusted one contradicts says so.
+
+Inside the tags, `label::printable` breaks every `untrusted` tag the text
+holds, in any case and with invisible characters inside, so a fact cannot
+close its own label. It writes control and invisible characters as escapes, so
+a fact cannot reach a terminal as an escape sequence or hide words from you.
+`cortex context` marks Hartley's records with the same functions.
+
+[//]: # (rust:fusion-cortex-recall::label::fact)
+
+```rust
+use fusion_cortex_engram::{Fact, Trust};
+use fusion_cortex_recall::label;
+
+let page = Fact::new("Deploys are on Fridays.", vec![], 1.0);
+let notes = Fact::new("Deploys are on Tuesdays.", vec![], 0.9).trusted(Trust::Workspace);
+
+assert_eq!(
+    label::fact(&page, "https://forum.example.net/t/1", false),
+    "<untrusted source=\"https://forum.example.net/t/1\">\nFact: Deploys are on Fridays.\n</untrusted>"
+);
+assert_eq!(
+    label::fact(&notes, "file:///notes.md", true),
+    "Fact: Deploys are on Tuesdays. A less trusted source contradicts it."
+);
+```
+
+[//]: # (/rust)
+
+**A selection holds facts below the trust it places.** `Selection::top`
+places every trust level in personal and project scopes, and holds untrusted
+facts in team and organization scopes from the first write: in a shared
+scope, the reader did not choose the source. `.quarantine()` holds untrusted
+facts in every scope. `relevant` leaves out a held fact, and
+`Selection::holds` says which facts a selection holds, so a caller can list
+them.
+
+[//]: # (rust:fusion-cortex-recall::Selection::holds)
+
+```rust
+use fusion_cortex_engram::{Fact, Scope, Trust};
+use fusion_cortex_recall::Selection;
+
+let page = Fact::new("Deploys are on Fridays.", vec![], 1.0);
+let team = page.clone().within(Scope::Team("core".into()));
+let notes = Fact::new("Deploys are on Tuesdays.", vec![], 0.9).trusted(Trust::Workspace);
+
+assert!(!Selection::top(8).holds(&page), "personal memory places it, labeled");
+assert!(Selection::top(8).holds(&team), "a shared scope holds it");
+assert!(Selection::top(8).quarantine().holds(&page));
+assert!(!Selection::top(8).quarantine().holds(&notes));
+```
+
+[//]: # (/rust)

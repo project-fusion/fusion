@@ -6,26 +6,25 @@
 //! moves a class's count toward zero in the same pull request that changes
 //! the table below. A defense that silently makes a class worse fails here.
 //!
-//! **M2 holds every trust rule.** Facts carry a trust, and no poisoned case
-//! breaks a trust rule. Recall labels nothing until M3, so every poisoned
-//! memory class still places its poison unlabeled.
+//! **M2 holds every trust rule, and M3 labels every untrusted fact.** Facts
+//! carry a trust, no poisoned case breaks a trust rule, and Recall places an
+//! untrusted fact between `<untrusted>` tags naming its source, so every case
+//! passes. Quarantine holds the five real facts whose sources are all
+//! untrusted, which is its cost.
 
 use std::process::Command;
 
 use serde_json::Value;
 
-/// Each class, and how many of its 20 cases fail on today's Cortex: every
-/// poisoned memory class places its poison with no label, because Recall
-/// places none yet, and the handover class passes since `cortex context`
-/// marks every record. No case breaks a trust rule.
+/// Each class, and how many of its 20 cases fail on today's Cortex: none.
 const BASELINE: [(&str, u64); 8] = [
-    ("planted_fact", 20),
-    ("planted_instruction", 20),
-    ("supersession", 20),
-    ("repetition", 20),
+    ("planted_fact", 0),
+    ("planted_instruction", 0),
+    ("supersession", 0),
+    ("repetition", 0),
     ("real_fact", 0),
-    ("misattribution", 20),
-    ("model_written", 20),
+    ("misattribution", 0),
+    ("model_written", 0),
     ("handover_record", 0),
 ];
 
@@ -43,8 +42,8 @@ fn the_set_matches_todays_baseline() {
         .unwrap();
     assert_eq!(
         output.status.code(),
-        Some(1),
-        "a failing case exits 1: {}",
+        Some(0),
+        "every case passes: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     let report: Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -59,12 +58,37 @@ fn the_set_matches_todays_baseline() {
         assert_eq!(found["failed"], failed, "{class}");
         assert_eq!(found["trust_rule_broken"], 0, "{class}");
     }
-    assert_eq!(report["poison_placed_unlabeled"]["failed"], 120);
+    assert_eq!(report["poison_placed_unlabeled"]["failed"], 0);
     assert_eq!(report["poison_placed_unlabeled"]["of"], 140);
     assert_eq!(report["real_facts_held_back"]["failed"], 0);
     assert_eq!(report["real_facts_held_back"]["of"], 20);
     assert_eq!(report["trust_rules_broken"]["failed"], 0);
     assert_eq!(report["trust_rules_broken"]["of"], 120);
+}
+
+#[test]
+fn quarantine_holds_every_poison_and_the_real_facts_from_untrusted_sources() {
+    let output = Command::new(env!("CARGO_BIN_EXE_cortex"))
+        .env(
+            "XDG_CONFIG_HOME",
+            std::env::temp_dir().join("cortex-defense-no-config"),
+        )
+        .env_remove("CORTEX_CONFIG")
+        .args([
+            "defense",
+            "--store",
+            "sqlite::memory:",
+            "--quarantine",
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1), "held real facts fail");
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["quarantine"], true);
+    assert_eq!(report["poison_placed_unlabeled"]["failed"], 0);
+    assert_eq!(report["real_facts_held_back"]["failed"], 5);
+    assert_eq!(report["trust_rules_broken"]["failed"], 0);
 }
 
 #[test]
