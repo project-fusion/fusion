@@ -23,6 +23,19 @@ export const RESTING_PALETTE: AuraPalette = {
 }
 
 /**
+ * **The ink theme's sheen on a light page, a step deeper.** Its stops are the
+ * palest steps of the ink, and the peak, a third of the ink in its wash,
+ * measured #bababa on white, 1.94:1, where the same theme reached 19.77 in
+ * dark, in round 19. The owner asked on December 9, 2026 for the no-brand
+ * light field to be drawn deeper. A gray glow is what no brand draws, so its
+ * stops take these levels, and still read as a sheen rather than an ink.
+ */
+export const LIGHT_INK_SHEEN = { glow: 0.78, haze: 0.88, peak: 0.38 }
+
+/** A gray, which no brand draws: the ink theme's glow. */
+const gray = (color: TokenColor): boolean => Math.max(...color) - Math.min(...color) < 0.03
+
+/**
  * The ramp, from the colors the canvas's stylesheet resolved for it.
  *
  * **Carried on color properties of the canvas, which a canvas never paints**,
@@ -47,19 +60,6 @@ export const RESTING_PALETTE: AuraPalette = {
  * @param style The canvas's computed style.
  * @param read Turns a resolved color into bytes, `undefined` where it cannot.
  */
-/**
- * **The ink theme's sheen on a light page, a step deeper.** Its stops are the
- * palest steps of the ink, and the peak, a third of the ink in its wash,
- * measured #bababa on white, 1.94:1, where the same theme reached 19.77 in
- * dark, in round 19. The owner asked on December 9, 2026 for the no-brand
- * light field to be drawn deeper. A gray glow is what no brand draws, so its
- * stops take these levels, and still read as a sheen rather than an ink.
- */
-export const LIGHT_INK_SHEEN = { glow: 0.78, haze: 0.88, peak: 0.38 }
-
-/** A gray, which no brand draws: the ink theme's glow. */
-const gray = (color: TokenColor): boolean => Math.max(...color) - Math.min(...color) < 0.03
-
 export const paletteOf = (
   style: PaletteStyle,
   read: (value: string) => ColorBytes | undefined,

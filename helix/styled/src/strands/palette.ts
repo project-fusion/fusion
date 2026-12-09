@@ -35,6 +35,20 @@ export const RESTING_PALETTE: StrandsPalette = {
 }
 
 /**
+ * **The light the ink theme's ribbon carries on a light page.** Its glow is
+ * the ink itself, near black, and a light page draws a strand by how much light
+ * it carries, so the ribbon carried almost none: the darkest strand measured
+ * #d1d1d1 on white, 1.53:1, where the same theme reached 8.33 in dark, in round
+ * 19. The owner asked on December 9, 2026 for the no-brand light ribbon to be
+ * drawn deeper. A gray glow is what no brand draws, so it carries this light,
+ * and its ink stays its own, near black.
+ */
+export const LIGHT_INK_ENERGY = { glow: 0.6, tint: 0.4 }
+
+/** A gray, which no brand draws: the ink theme's glow. */
+const gray = (color: TokenColor): boolean => Math.max(...color) - Math.min(...color) < 0.03
+
+/**
  * The palette, from the colors the canvas's stylesheet resolved for it.
  *
  * **Carried on color properties of the canvas, which a canvas never paints**,
@@ -57,20 +71,6 @@ export const RESTING_PALETTE: StrandsPalette = {
  * @param style The canvas's computed style.
  * @param read Turns a resolved color into bytes, `undefined` where it cannot.
  */
-/**
- * **The light the ink theme's ribbon carries on a light page.** Its glow is
- * the ink itself, near black, and a light page draws a strand by how much light
- * it carries, so the ribbon carried almost none: the darkest strand measured
- * #d1d1d1 on white, 1.53:1, where the same theme reached 8.33 in dark, in round
- * 19. The owner asked on December 9, 2026 for the no-brand light ribbon to be
- * drawn deeper. A gray glow is what no brand draws, so it carries this light,
- * and its ink stays its own, near black.
- */
-export const LIGHT_INK_ENERGY = { glow: 0.6, tint: 0.4 }
-
-/** A gray, which no brand draws: the ink theme's glow. */
-const gray = (color: TokenColor): boolean => Math.max(...color) - Math.min(...color) < 0.03
-
 export const paletteOf = (
   style: StrandsPaletteStyle,
   read: (value: string) => ColorBytes | undefined,
