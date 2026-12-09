@@ -81,8 +81,8 @@ tag in the plan is in its family's file.
 
 ## 3. Review
 
-Read every file you wrote against each line, fix what it finds, and then go
-to Verify. Each line names what to search for.
+Read every file you wrote against each line, for every change, a one-line
+change included. Fix what it finds, and then go to Verify. Each line names what to search for.
 
 | # | Search for | Right |
 |---|---|---|
@@ -120,10 +120,12 @@ to Verify. Each line names what to search for.
    picture.
 3. Fix every finding and run it again. Repeat until it exits 0. Never report
    the work done while it exits 1.
-4. Open each of the four pictures and hold it to the bar in
+4. Open each of the four pictures with the Read tool, and hold it to the bar
+   in
    `visual.md`. Fix what misses it, and run
    the check again.
-5. Report in this shape:
+5. Report in this shape. Every line is required; write `none` where one has
+   nothing:
 
    ```
    Plan: <the table, or one line per region>
