@@ -150,9 +150,9 @@ describe('a cell whose content truncates', () => {
     document.body.innerHTML = `<helix-data-table label="Notes" row-key="id">
       <helix-table-column field="note" id="clip-note">Note</helix-table-column>
     </helix-data-table>`
-    const host = document.querySelector('helix-data-table') as Table & {
-      cellStyles: CSSStyleSheet[]
-      rows: unknown[]
+    const host = document.querySelector('helix-data-table')
+    if (host === null) {
+      throw new Error('the table did not mount')
     }
     const sheet = new CSSStyleSheet()
     sheet.replaceSync(
