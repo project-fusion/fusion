@@ -15,7 +15,7 @@ import { placeSection, removeSection } from './placed.js'
  * An id you set on the element yourself stays, and the outline's link goes to
  * it. Give it the same value as `anchor`.
  *
- * @since 0.273.0
+ * @since 0.275.0
  * @status experimental
  * @documentation https://fusion.dev/design/components/outline
  *
