@@ -281,3 +281,7 @@
 - application "Customers":
   - status
 - paragraph: "45 points: Age across, Yearly spend up, and Visits a month in depth."
+- list "Customers":
+  - listitem: Students
+  - listitem: Families
+  - listitem: Retirees

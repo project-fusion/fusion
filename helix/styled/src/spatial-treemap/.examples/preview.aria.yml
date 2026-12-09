@@ -85,3 +85,8 @@
 - application "Requests and response time by service":
   - status
 - paragraph: 15 items in 4 groups, sized from 200 to 4,200.
+- list "Requests and response time by service":
+  - listitem: Platform
+  - listitem: Payments
+  - listitem: Growth
+  - listitem: Data
