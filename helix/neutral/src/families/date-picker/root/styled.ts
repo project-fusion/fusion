@@ -3,7 +3,6 @@ import {
   difference,
   fn,
   measured,
-  mix,
   native,
   product,
   quotient,
@@ -48,13 +47,13 @@ export default styles(
       trackSize: null,
     },
     own: {
-      columns: null,
-      day: null,
-      month: null,
-      names: null,
-      reach: null,
-      row: null,
-      track: null,
+      calendarColumns: null,
+      calendarDay: null,
+      calendarMonth: null,
+      calendarNames: null,
+      calendarReach: null,
+      calendarRow: null,
+      calendarTrack: null,
     },
     stylesheet: 'date-picker/root/date-picker-root.generated.css',
   },
@@ -84,9 +83,7 @@ export default styles(
       outline: [token('size-focus-ring'), 'solid', token('color-danger')],
       outlineOffset: token('size-focus-offset'),
     }
-    const band = hook.rangeColor(
-      scheme(mix(token('color-foreground'), 10, 'transparent'), token('color-selected')),
-    )
+    const band = hook.rangeColor(scheme(token('color-wash-lg'), token('color-selected')))
     const preview = hook.rangePreviewColor(scheme(token('color-well'), token('color-hover')))
     const solid = {
       backgroundColor: hook.selectedBackgroundColor,
@@ -110,13 +107,13 @@ export default styles(
       on('host', [
         rule({
           own: {
-            day: hook.daySize(product(token('size-control'), 0.75)),
-            row: hook.rowSize(pitch),
-            track: hook.trackSize(token('size-control')),
+            calendarDay: hook.daySize(product(token('size-control'), 0.75)),
+            calendarRow: hook.rowSize(pitch),
+            calendarTrack: hook.trackSize(token('size-control')),
             /* The names' row keeps the week's pitch as a mouse sees it, since
                nothing in it is pressed. */
-            names: hook.rowSize(pitch),
-            month: product(own.track, 7),
+            calendarNames: hook.rowSize(pitch),
+            calendarMonth: product(own.calendarTrack, 7),
           },
           display: 'inline-block',
           /* Figures of one width, so days and years line up digit over digit. */
@@ -128,9 +125,9 @@ export default styles(
           { coarsePointer: true },
           {
             own: {
-              row: hook.rowSize(token('size-target')),
-              reach: hook.trackSize(fn('max', token('size-target'), token('size-control'))),
-              month: product(own.reach, 7),
+              calendarRow: hook.rowSize(token('size-target')),
+              calendarReach: hook.trackSize(fn('max', token('size-target'), token('size-control'))),
+              calendarMonth: product(own.calendarReach, 7),
             },
           },
         ),
@@ -150,12 +147,12 @@ export default styles(
         rule({ alignItems: 'start', gap: token('space-md') }),
         web([
           rule({
-            own: { columns: hook.columns(measured('date-picker-column-count', 1)) },
+            own: { calendarColumns: hook.columns(measured('date-picker-column-count', 1)) },
             display: 'flex',
             flexWrap: 'wrap',
             maxInlineSize: sum(
-              product(own.columns, own.month),
-              product(difference(own.columns, 1), token('space-md')),
+              product(own.calendarColumns, own.calendarMonth),
+              product(difference(own.calendarColumns, 1), token('space-md')),
             ),
           }),
         ]),
@@ -174,8 +171,7 @@ export default styles(
       /* A phone's month takes the seven tracks the web's widest row is, and its header
          is a row whose heading takes the room between the controls, holding a control's
          place where the month draws none, as the web's three columns do. */
-      on('month', [native([rule({ inlineSize: product(own.track, 7) })])]),
-      include(datePickerHeader),
+      on('month', [native([rule({ inlineSize: product(own.calendarTrack, 7) })])]),
       on({ region: ['previous-icon', 'next-icon'], slotted: '*' }, [
         rule(glyph),
         web([rule({ dir: 'rtl' }, { scale: '-1 1' })]),
@@ -183,19 +179,27 @@ export default styles(
       on('week', [
         rule({ display: 'grid' }),
         web([
-          rule({ gridTemplateColumns: fn('repeat', 7, fn('minmax', own.day, own.track)) }),
+          rule({
+            gridTemplateColumns: fn('repeat', 7, fn('minmax', own.calendarDay, own.calendarTrack)),
+          }),
           rule(
             { coarsePointer: true },
-            { gridTemplateColumns: fn('repeat', 7, fn('minmax', own.day, own.reach)) },
+            {
+              gridTemplateColumns: fn(
+                'repeat',
+                7,
+                fn('minmax', own.calendarDay, own.calendarReach),
+              ),
+            },
           ),
         ]),
-        native([rule({ gridTemplateColumns: fn('repeat', 7, own.track) })]),
+        native([rule({ gridTemplateColumns: fn('repeat', 7, own.calendarTrack) })]),
       ]),
       /* One row of the grid, the pitch the weeks keep. */
       on('weekday', [
         rule({
           alignItems: 'center',
-          blockSize: own.names,
+          blockSize: own.calendarNames,
           color: token('color-foreground-muted'),
           display: 'inline-flex',
           fontSize: token('text-xs'),
@@ -203,18 +207,18 @@ export default styles(
           justifyContent: 'center',
         }),
         web([rule({ inlineSize: 'auto' })]),
-        native([rule({ inlineSize: own.track })]),
+        native([rule({ inlineSize: own.calendarTrack })]),
       ]),
       on('cell', [
         rule({
           alignItems: 'center',
-          blockSize: own.row,
+          blockSize: own.calendarRow,
           cursor: 'pointer',
           display: 'inline-flex',
           justifyContent: 'center',
         }),
         web([rule({ inlineSize: 'auto' })]),
-        native([rule({ inlineSize: own.track })]),
+        native([rule({ inlineSize: own.calendarTrack })]),
         rule({ part: { 'data-outside': true } }, { cursor: 'default' }),
         /* A calendar that is off or read-only takes no press. */
         rule([{ formDisabled: true }, { readonly: true }], { cursor: 'inherit' }),
@@ -254,11 +258,11 @@ export default styles(
       on('day', [
         rule({
           alignItems: 'center',
-          blockSize: own.day,
+          blockSize: own.calendarDay,
           borderRadius: token('radii-sm'),
           display: 'inline-flex',
           fontSize: token('text-sm'),
-          inlineSize: own.day,
+          inlineSize: own.calendarDay,
           justifyContent: 'center',
           transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
         }),
@@ -281,7 +285,9 @@ export default styles(
         native([
           rule(
             { part: { 'data-ring': true } },
-            { boxShadow: [0, 0, 0, quotient(difference(own.row, own.day), 2), band] },
+            {
+              boxShadow: [0, 0, 0, quotient(difference(own.calendarRow, own.calendarDay), 2), band],
+            },
           ),
         ]),
         rule({ also: { 'day-selected': true } }, solid),
@@ -352,7 +358,11 @@ export default styles(
         ]),
       ]),
       on({ part: 'day', selector: sel9 }, [
-        web([rule({ boxShadow: [0, 0, 0, quotient(difference(own.row, own.day), 2), band] })]),
+        web([
+          rule({
+            boxShadow: [0, 0, 0, quotient(difference(own.calendarRow, own.calendarDay), 2), band],
+          }),
+        ]),
       ]),
       /* Every chosen day takes the danger ring, a range's middle as well, where the web
          reads the cell's `aria-selected`. */
@@ -378,6 +388,9 @@ export default styles(
       on({ region: 'footer', slotted: '*' }, [
         rule({ display: 'block', marginBlockStart: token('space-sm') }),
       ]),
+      /* Last, so the read-only mark it draws on a chosen day outranks the
+         halo above by coming after. */
+      include(datePickerHeader),
     ]
   },
 )

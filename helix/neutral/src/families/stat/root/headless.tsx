@@ -30,6 +30,8 @@ export default headless('stat', {
     direction: oneOf(['column-reverse', 'row', 'row-reverse']),
     /* JSON on the web's attribute, such as `{"notation":"compact"}`. */
     formatOptions: object(),
+    /* The edge the label, the figure and its unit line up on; absent is the start. */
+    justify: oneOf(['center', 'end']),
     locale: '',
     value: number(),
   },
