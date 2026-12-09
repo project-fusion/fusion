@@ -53,6 +53,8 @@
   --viewport-inset-top-end-inline: var(--stage-inset-top-end-inline);
   --viewport-inset-top-start-block: var(--stage-inset-top-start-block);
   --viewport-inset-top-start-inline: var(--stage-inset-top-start-inline);
+  --viewport-room-bottom-end: var(--stage-room-bottom-end);
+  --viewport-room-bottom-start: var(--stage-room-bottom-start);
   /* The canvas's controls sit as far in from its edge as the panels do, so
      a map's buttons and its credit line up with the panels beside them. */
   --viewport-edge: var(--stage-padding, var(--helix-space-sm));

@@ -42,6 +42,32 @@
   position: absolute;
 }
 
+/* **While it loads and has not been drawn, the drawing pulses**, Skeleton's
+   pulse over the box the renderer draws in, with no words: a graph waiting on
+   its model showed 3 to 5 seconds of empty ground (December 9, 2026). Held
+   still where the reader asked for less motion. */
+:host(:state(loading):not(:state(ready))) [part="viewport"]::before {
+  animation: helix-graph-pulse var(--skeleton-duration, calc(var(--helix-duration-slow) * 4))
+    var(--helix-easing-cycle) infinite;
+  background-color: var(--skeleton-color, var(--helix-color-wash-md));
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+@keyframes helix-graph-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host(:state(loading):not(:state(ready))) [part="viewport"]::before {
+    animation: none;
+  }
+}
+
 /* What was slotted fills the box: a renderer measures its container. */
 [part="viewport"] ::slotted(*) {
   block-size: 100%;
@@ -176,6 +202,43 @@
 /* The other bottom corner, where the controls take this one. */
 :host([controls-placement="bottom-start"]) [part="legend"] {
   inset-inline: auto var(--helix-space-sm);
+}
+
+/* **On a wide frame the legend clears only its own corner**, and shares the
+   bottom row with a Stage panel in the center or at the other end: cleared by
+   the whole bottom edge, it sat a row above a pause panel it did not touch
+   (December 9, 2026). It stops a gap short of that panel, by the room Stage
+   writes for the corner, and wraps upward only where its groups do not fit in
+   that room. A frame with no Stage keeps the whole edge and the full width. A
+   narrow frame folds Stage's panels into its sheet, below. */
+@container (inline-size >= 40rem) {
+  [part="legend"] {
+    margin-block-end: var(--viewport-inset-bottom-start-block, var(--viewport-inset-bottom, 0px));
+    margin-inline: calc(
+      var(--viewport-inset-start, 0px) + var(--viewport-inset-bottom-start-inline, 0px)
+    )
+    var(--viewport-inset-end, 0px);
+    max-inline-size: min(
+      calc(100% - var(--helix-space-sm) * 3 - var(--helix-size-control-sm)),
+      calc(
+        var(--viewport-room-bottom-start, 100vw) - var(--helix-space-sm) -
+        var(--viewport-inset-start, 0px) - var(--viewport-inset-bottom-start-inline, 0px)
+      )
+    );
+  }
+
+  :host([controls-placement="bottom-start"]) [part="legend"] {
+    margin-block-end: var(--viewport-inset-bottom-end-block, var(--viewport-inset-bottom, 0px));
+    margin-inline: var(--viewport-inset-start, 0px)
+      calc(var(--viewport-inset-end, 0px) + var(--viewport-inset-bottom-end-inline, 0px));
+    max-inline-size: min(
+      calc(100% - var(--helix-space-sm) * 3 - var(--helix-size-control-sm)),
+      calc(
+        var(--viewport-room-bottom-end, 100vw) - var(--helix-space-sm) -
+        var(--viewport-inset-end, 0px) - var(--viewport-inset-bottom-end-inline, 0px)
+      )
+    );
+  }
 }
 
 /* **One row on a narrow frame, which scrolls**, since wrapped it stacked a
