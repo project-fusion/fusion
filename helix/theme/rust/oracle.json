@@ -24769,7 +24769,7 @@
     },
     {
       "collisions": [],
-      "css": ":root {\n  --helix-color-background: #000000;\n  --helix-color-surface: #0c0c0c;\n  --helix-color-border: #272727;\n  --helix-color-foreground: #ffffff;\n  --helix-color-foreground-muted: #b8b8b8;\n  --helix-color-surface-raised: #181818;\n  --helix-color-surface-overlay: #181818;\n  --helix-color-surface-sunken: #121212;\n  --helix-color-primary: #3b82f6;\n  --helix-color-foreground-on-primary: #fcfcfc;\n  --helix-color-foreground-on-accent: #fcfcfc;\n  --helix-color-foreground-on-status: #fcfcfc;\n  --helix-color-primary-hover: #5293ff;\n  --helix-color-primary-active: #6ea5ff;\n  --helix-color-primary-subtle: #071834;\n  --helix-color-primary-surface: #1e62ce;\n  --helix-color-accent: #3b82f6;\n  --helix-color-accent-hover: #5293ff;\n  --helix-color-accent-active: #6ea5ff;\n  --helix-color-accent-subtle: #071834;\n  --helix-color-accent-surface: #1e62ce;\n  --helix-color-danger: #f1463f;\n  --helix-color-info: #008dcb;\n  --helix-color-success: #009957;\n  --helix-color-warning: #b47900;\n  --helix-color-primary-muted: #6386bd;\n  --helix-color-accent-muted: #6386bd;\n  --helix-color-danger-muted: #bf6f66;\n  --helix-color-info-muted: #538bae;\n  --helix-color-success-muted: #5d906e;\n  --helix-color-warning-muted: #a67e42;\n  --helix-color-primary-surface-hover: #2169dc;\n  --helix-color-primary-surface-active: #236fe8;\n  --helix-color-accent-surface-hover: #2169dc;\n  --helix-color-accent-surface-active: #236fe8;\n  --helix-color-danger-surface: #da2d2c;\n  --helix-color-danger-surface-hover: #c8111a;\n  --helix-color-info-surface: #0079af;\n  --helix-color-info-surface-hover: #006a9a;\n  --helix-color-success-surface: #00834a;\n  --helix-color-success-surface-hover: #007340;\n  --helix-color-warning-surface: #9c6800;\n  --helix-color-warning-surface-hover: #895b00;\n  --helix-color-surface-inverse: #eeeeee;\n  --helix-color-foreground-inverse: #4d4d4d;\n  --helix-color-focus-ring: #1a63d4;\n  --helix-color-brand-mark: #3b82f6;\n  --helix-seed-accent: #3b82f6;\n  --helix-seed-accent-hue: 0;\n  --helix-seed-accent-lightness: 0.623;\n  --helix-seed-brand: #3b82f6;\n  --helix-seed-chroma-scale: 1;\n  --helix-seed-density: 1;\n  --helix-seed-neutral-chroma: 0;\n  --helix-seed-neutral-hue: 259.8;\n  --helix-seed-radii: 0.5rem;\n}\n",
+      "css": ":root {\n  --helix-color-background: #000000;\n  --helix-color-surface: #0c0c0c;\n  --helix-color-border: #333333;\n  --helix-color-foreground: #ffffff;\n  --helix-color-foreground-muted: #b8b8b8;\n  --helix-color-surface-raised: #181818;\n  --helix-color-surface-overlay: #181818;\n  --helix-color-surface-sunken: #121212;\n  --helix-color-primary: #3b82f6;\n  --helix-color-foreground-on-primary: #fcfcfc;\n  --helix-color-foreground-on-accent: #fcfcfc;\n  --helix-color-foreground-on-status: #fcfcfc;\n  --helix-color-primary-hover: #5293ff;\n  --helix-color-primary-active: #6ea5ff;\n  --helix-color-primary-subtle: #071834;\n  --helix-color-primary-surface: #1e62ce;\n  --helix-color-accent: #3b82f6;\n  --helix-color-accent-hover: #5293ff;\n  --helix-color-accent-active: #6ea5ff;\n  --helix-color-accent-subtle: #071834;\n  --helix-color-accent-surface: #1e62ce;\n  --helix-color-danger: #f1463f;\n  --helix-color-info: #008dcb;\n  --helix-color-success: #009957;\n  --helix-color-warning: #b47900;\n  --helix-color-primary-muted: #6386bd;\n  --helix-color-accent-muted: #6386bd;\n  --helix-color-danger-muted: #bf6f66;\n  --helix-color-info-muted: #538bae;\n  --helix-color-success-muted: #5d906e;\n  --helix-color-warning-muted: #a67e42;\n  --helix-color-primary-surface-hover: #2169dc;\n  --helix-color-primary-surface-active: #236fe8;\n  --helix-color-accent-surface-hover: #2169dc;\n  --helix-color-accent-surface-active: #236fe8;\n  --helix-color-danger-surface: #da2d2c;\n  --helix-color-danger-surface-hover: #c8111a;\n  --helix-color-info-surface: #0079af;\n  --helix-color-info-surface-hover: #006a9a;\n  --helix-color-success-surface: #00834a;\n  --helix-color-success-surface-hover: #007340;\n  --helix-color-warning-surface: #9c6800;\n  --helix-color-warning-surface-hover: #895b00;\n  --helix-color-surface-inverse: #eeeeee;\n  --helix-color-foreground-inverse: #4d4d4d;\n  --helix-color-focus-ring: #1a63d4;\n  --helix-color-brand-mark: #3b82f6;\n  --helix-seed-accent: #3b82f6;\n  --helix-seed-accent-hue: 0;\n  --helix-seed-accent-lightness: 0.623;\n  --helix-seed-brand: #3b82f6;\n  --helix-seed-chroma-scale: 1;\n  --helix-seed-density: 1;\n  --helix-seed-neutral-chroma: 0;\n  --helix-seed-neutral-hue: 259.8;\n  --helix-seed-radii: 0.5rem;\n}\n",
       "label": "dark",
       "pairings": [
         {
@@ -25836,14 +25836,14 @@
         },
         {
           "chromaReduced": false,
-          "contrast": 1.405771261133048,
-          "hex": "#272727",
+          "contrast": 1.6620953314177012,
+          "hex": "#333333",
           "name": "color-border",
           "origin": "derived",
           "value": {
             "chroma": 0.0,
             "hue": 259.8145266738871,
-            "lightness": 0.27068161964416504
+            "lightness": 0.3191158175468445
           }
         },
         {
@@ -29527,7 +29527,7 @@
     },
     {
       "collisions": [],
-      "css": ":root {\n  --helix-color-background: #000000;\n  --helix-color-surface: #242424;\n  --helix-color-border: #272727;\n  --helix-color-foreground: #ffffff;\n  --helix-color-foreground-muted: #ebebeb;\n  --helix-color-surface-raised: #3c3c3c;\n  --helix-color-surface-overlay: #3c3c3c;\n  --helix-color-surface-sunken: #303030;\n  --helix-color-primary: #88b6ff;\n  --helix-color-foreground-on-primary: #fcfcfc;\n  --helix-color-foreground-on-accent: #fcfcfc;\n  --helix-color-foreground-on-status: #fcfcfc;\n  --helix-color-primary-hover: #a3c6ff;\n  --helix-color-primary-active: #bdd6ff;\n  --helix-color-primary-subtle: #071834;\n  --helix-color-primary-surface: #1e62ce;\n  --helix-color-accent: #88b6ff;\n  --helix-color-accent-hover: #a3c6ff;\n  --helix-color-accent-active: #bdd6ff;\n  --helix-color-accent-subtle: #071834;\n  --helix-color-accent-surface: #1e62ce;\n  --helix-color-danger: #ff998d;\n  --helix-color-info: #00c3f9;\n  --helix-color-success: #51cb85;\n  --helix-color-warning: #f3a500;\n  --helix-color-primary-muted: #92b6f1;\n  --helix-color-accent-muted: #92b6f1;\n  --helix-color-danger-muted: #f49f94;\n  --helix-color-info-muted: #7abeda;\n  --helix-color-success-muted: #8cc19d;\n  --helix-color-warning-muted: #d8ae72;\n  --helix-color-primary-surface-hover: #2169dc;\n  --helix-color-primary-surface-active: #236fe8;\n  --helix-color-accent-surface-hover: #2169dc;\n  --helix-color-accent-surface-active: #236fe8;\n  --helix-color-danger-surface: #da2d2c;\n  --helix-color-danger-surface-hover: #c8111a;\n  --helix-color-info-surface: #007ca0;\n  --helix-color-info-surface-hover: #006d8d;\n  --helix-color-success-surface: #00834a;\n  --helix-color-success-surface-hover: #007340;\n  --helix-color-warning-surface: #9c6800;\n  --helix-color-warning-surface-hover: #895b00;\n  --helix-color-surface-inverse: #eeeeee;\n  --helix-color-foreground-inverse: #4d4d4d;\n  --helix-color-focus-ring: #4d91ff;\n  --helix-color-brand-mark: #5293ff;\n  --helix-seed-accent: #88b6ff;\n  --helix-seed-accent-hue: 0;\n  --helix-seed-accent-lightness: 0.771;\n  --helix-seed-brand: #88b6ff;\n  --helix-seed-chroma-scale: 1;\n  --helix-seed-density: 1;\n  --helix-seed-neutral-chroma: 0;\n  --helix-seed-neutral-hue: 259.8;\n  --helix-seed-radii: 0.5rem;\n  --helix-border-surface: 0;\n  --helix-shadow-surface: none;\n}\n",
+      "css": ":root {\n  --helix-color-background: #000000;\n  --helix-color-surface: #242424;\n  --helix-color-border: #333333;\n  --helix-color-foreground: #ffffff;\n  --helix-color-foreground-muted: #ebebeb;\n  --helix-color-surface-raised: #3c3c3c;\n  --helix-color-surface-overlay: #3c3c3c;\n  --helix-color-surface-sunken: #303030;\n  --helix-color-primary: #88b6ff;\n  --helix-color-foreground-on-primary: #fcfcfc;\n  --helix-color-foreground-on-accent: #fcfcfc;\n  --helix-color-foreground-on-status: #fcfcfc;\n  --helix-color-primary-hover: #a3c6ff;\n  --helix-color-primary-active: #bdd6ff;\n  --helix-color-primary-subtle: #071834;\n  --helix-color-primary-surface: #1e62ce;\n  --helix-color-accent: #88b6ff;\n  --helix-color-accent-hover: #a3c6ff;\n  --helix-color-accent-active: #bdd6ff;\n  --helix-color-accent-subtle: #071834;\n  --helix-color-accent-surface: #1e62ce;\n  --helix-color-danger: #ff998d;\n  --helix-color-info: #00c3f9;\n  --helix-color-success: #51cb85;\n  --helix-color-warning: #f3a500;\n  --helix-color-primary-muted: #92b6f1;\n  --helix-color-accent-muted: #92b6f1;\n  --helix-color-danger-muted: #f49f94;\n  --helix-color-info-muted: #7abeda;\n  --helix-color-success-muted: #8cc19d;\n  --helix-color-warning-muted: #d8ae72;\n  --helix-color-primary-surface-hover: #2169dc;\n  --helix-color-primary-surface-active: #236fe8;\n  --helix-color-accent-surface-hover: #2169dc;\n  --helix-color-accent-surface-active: #236fe8;\n  --helix-color-danger-surface: #da2d2c;\n  --helix-color-danger-surface-hover: #c8111a;\n  --helix-color-info-surface: #007ca0;\n  --helix-color-info-surface-hover: #006d8d;\n  --helix-color-success-surface: #00834a;\n  --helix-color-success-surface-hover: #007340;\n  --helix-color-warning-surface: #9c6800;\n  --helix-color-warning-surface-hover: #895b00;\n  --helix-color-surface-inverse: #eeeeee;\n  --helix-color-foreground-inverse: #4d4d4d;\n  --helix-color-focus-ring: #4d91ff;\n  --helix-color-brand-mark: #5293ff;\n  --helix-seed-accent: #88b6ff;\n  --helix-seed-accent-hue: 0;\n  --helix-seed-accent-lightness: 0.771;\n  --helix-seed-brand: #88b6ff;\n  --helix-seed-chroma-scale: 1;\n  --helix-seed-density: 1;\n  --helix-seed-neutral-chroma: 0;\n  --helix-seed-neutral-hue: 259.8;\n  --helix-seed-radii: 0.5rem;\n  --helix-border-surface: 0;\n  --helix-shadow-surface: none;\n}\n",
       "label": "dark-fill",
       "pairings": [
         {
@@ -30594,14 +30594,14 @@
         },
         {
           "chromaReduced": false,
-          "contrast": 1.405771261133048,
-          "hex": "#272727",
+          "contrast": 1.6620953314177012,
+          "hex": "#333333",
           "name": "color-border",
           "origin": "derived",
           "value": {
             "chroma": 0.0,
             "hue": 259.8145266738871,
-            "lightness": 0.27068161964416504
+            "lightness": 0.3191158175468445
           }
         },
         {
@@ -54935,7 +54935,7 @@
     },
     {
       "collisions": [],
-      "css": ":root {\n  --helix-color-background: #000000;\n  --helix-color-surface: #0c0c0c;\n  --helix-color-border: #272727;\n  --helix-color-foreground: #ffffff;\n  --helix-color-foreground-muted: #b8b8b8;\n  --helix-color-surface-raised: #181818;\n  --helix-color-surface-overlay: #181818;\n  --helix-color-surface-sunken: #121212;\n  --helix-color-primary: #e1e1e1;\n  --helix-color-foreground-on-primary: #000000;\n  --helix-color-foreground-on-accent: #000000;\n  --helix-color-foreground-on-status: #f8f8f8;\n  --helix-color-primary-hover: #f2f2f2;\n  --helix-color-primary-active: #ffffff;\n  --helix-color-primary-subtle: #191919;\n  --helix-color-primary-surface: #e1e1e1;\n  --helix-color-accent: #e1e1e1;\n  --helix-color-accent-hover: #f2f2f2;\n  --helix-color-accent-active: #ffffff;\n  --helix-color-accent-subtle: #191919;\n  --helix-color-accent-surface: #e1e1e1;\n  --helix-color-danger: #f2453f;\n  --helix-color-info: #008bda;\n  --helix-color-success: #009957;\n  --helix-color-warning: #b47900;\n  --helix-color-primary-muted: #858585;\n  --helix-color-accent-muted: #858585;\n  --helix-color-danger-muted: #c06f66;\n  --helix-color-info-muted: #5a8ab2;\n  --helix-color-success-muted: #5c906e;\n  --helix-color-warning-muted: #a67e42;\n  --helix-color-primary-surface-hover: #d1d1d1;\n  --helix-color-primary-surface-active: #c1c1c1;\n  --helix-color-accent-surface-hover: #d1d1d1;\n  --helix-color-accent-surface-active: #c1c1c1;\n  --helix-color-danger-surface: #db2b2b;\n  --helix-color-danger-surface-hover: #c80e19;\n  --helix-color-info-surface: #0077bd;\n  --helix-color-info-surface-hover: #0069a6;\n  --helix-color-success-surface: #00834a;\n  --helix-color-success-surface-hover: #007340;\n  --helix-color-warning-surface: #9c6800;\n  --helix-color-warning-surface-hover: #895b00;\n  --helix-color-surface-inverse: #eeeeee;\n  --helix-color-foreground-inverse: #4d4d4d;\n  --helix-color-focus-ring: #e1e1e1;\n  --helix-color-brand-mark: #e1e1e1;\n  --helix-seed-chroma-scale: 1;\n  --helix-seed-density: 1;\n  --helix-seed-neutral-chroma: 0;\n  --helix-seed-neutral-hue: 258;\n  --helix-seed-radii: 0.5rem;\n}\n",
+      "css": ":root {\n  --helix-color-background: #000000;\n  --helix-color-surface: #0c0c0c;\n  --helix-color-border: #333333;\n  --helix-color-foreground: #ffffff;\n  --helix-color-foreground-muted: #b8b8b8;\n  --helix-color-surface-raised: #181818;\n  --helix-color-surface-overlay: #181818;\n  --helix-color-surface-sunken: #121212;\n  --helix-color-primary: #e1e1e1;\n  --helix-color-foreground-on-primary: #000000;\n  --helix-color-foreground-on-accent: #000000;\n  --helix-color-foreground-on-status: #f8f8f8;\n  --helix-color-primary-hover: #f2f2f2;\n  --helix-color-primary-active: #ffffff;\n  --helix-color-primary-subtle: #191919;\n  --helix-color-primary-surface: #e1e1e1;\n  --helix-color-accent: #e1e1e1;\n  --helix-color-accent-hover: #f2f2f2;\n  --helix-color-accent-active: #ffffff;\n  --helix-color-accent-subtle: #191919;\n  --helix-color-accent-surface: #e1e1e1;\n  --helix-color-danger: #f2453f;\n  --helix-color-info: #008bda;\n  --helix-color-success: #009957;\n  --helix-color-warning: #b47900;\n  --helix-color-primary-muted: #858585;\n  --helix-color-accent-muted: #858585;\n  --helix-color-danger-muted: #c06f66;\n  --helix-color-info-muted: #5a8ab2;\n  --helix-color-success-muted: #5c906e;\n  --helix-color-warning-muted: #a67e42;\n  --helix-color-primary-surface-hover: #d1d1d1;\n  --helix-color-primary-surface-active: #c1c1c1;\n  --helix-color-accent-surface-hover: #d1d1d1;\n  --helix-color-accent-surface-active: #c1c1c1;\n  --helix-color-danger-surface: #db2b2b;\n  --helix-color-danger-surface-hover: #c80e19;\n  --helix-color-info-surface: #0077bd;\n  --helix-color-info-surface-hover: #0069a6;\n  --helix-color-success-surface: #00834a;\n  --helix-color-success-surface-hover: #007340;\n  --helix-color-warning-surface: #9c6800;\n  --helix-color-warning-surface-hover: #895b00;\n  --helix-color-surface-inverse: #eeeeee;\n  --helix-color-foreground-inverse: #4d4d4d;\n  --helix-color-focus-ring: #e1e1e1;\n  --helix-color-brand-mark: #e1e1e1;\n  --helix-seed-chroma-scale: 1;\n  --helix-seed-density: 1;\n  --helix-seed-neutral-chroma: 0;\n  --helix-seed-neutral-hue: 258;\n  --helix-seed-radii: 0.5rem;\n}\n",
       "label": "ink-dark",
       "pairings": [
         {
@@ -55998,14 +55998,14 @@
         },
         {
           "chromaReduced": false,
-          "contrast": 1.405771261133048,
-          "hex": "#272727",
+          "contrast": 1.6620953314177012,
+          "hex": "#333333",
           "name": "color-border",
           "origin": "derived",
           "value": {
             "chroma": 0.0,
             "hue": 258.0,
-            "lightness": 0.27068161964416504
+            "lightness": 0.3191158175468445
           }
         },
         {
@@ -61274,7 +61274,7 @@
     },
     {
       "collisions": [],
-      "css": ":root {\n  --helix-color-background: #000000;\n  --helix-color-surface: #0c0c0c;\n  --helix-color-border: #272727;\n  --helix-color-foreground: #ffffff;\n  --helix-color-foreground-muted: #b8b8b8;\n  --helix-color-surface-raised: #181818;\n  --helix-color-surface-overlay: #181818;\n  --helix-color-surface-sunken: #121212;\n  --helix-color-primary: #7dd3fc;\n  --helix-color-foreground-on-primary: #fcfcfc;\n  --helix-color-foreground-on-accent: #fcfcfc;\n  --helix-color-foreground-on-status: #fcfcfc;\n  --helix-color-primary-hover: #a4e1ff;\n  --helix-color-primary-active: #cbedff;\n  --helix-color-primary-subtle: #001c29;\n  --helix-color-primary-surface: #156f91;\n  --helix-color-accent: #7dd3fc;\n  --helix-color-accent-hover: #a4e1ff;\n  --helix-color-accent-active: #cbedff;\n  --helix-color-accent-subtle: #001c29;\n  --helix-color-accent-surface: #156f91;\n  --helix-color-danger: #db5d53;\n  --helix-color-info: #398bc9;\n  --helix-color-success: #3d9562;\n  --helix-color-warning: #b47900;\n  --helix-color-primary-muted: #658a9d;\n  --helix-color-accent-muted: #658a9d;\n  --helix-color-danger-muted: #b3756d;\n  --helix-color-info-muted: #6589a7;\n  --helix-color-success-muted: #678e74;\n  --helix-color-warning-muted: #9f8054;\n  --helix-color-primary-surface-hover: #17769b;\n  --helix-color-primary-surface-active: #197da4;\n  --helix-color-accent-surface-hover: #17769b;\n  --helix-color-accent-surface-active: #197da4;\n  --helix-color-danger-surface: #c54841;\n  --helix-color-danger-surface-hover: #b43832;\n  --helix-color-info-surface: #2377b4;\n  --helix-color-info-surface-hover: #0a69a4;\n  --helix-color-success-surface: #278150;\n  --helix-color-success-surface-hover: #117342;\n  --helix-color-warning-surface: #9c6800;\n  --helix-color-warning-surface-hover: #895b00;\n  --helix-color-surface-inverse: #eeeeee;\n  --helix-color-foreground-inverse: #4d4d4d;\n  --helix-color-focus-ring: #057196;\n  --helix-color-brand-mark: #7dd3fc;\n  --helix-seed-accent: #7dd3fc;\n  --helix-seed-accent-hue: 0;\n  --helix-seed-accent-lightness: 0.828;\n  --helix-seed-brand: #7dd3fc;\n  --helix-seed-chroma-scale: 1;\n  --helix-seed-density: 1;\n  --helix-seed-neutral-chroma: 0;\n  --helix-seed-neutral-hue: 230.3;\n  --helix-seed-radii: 0.5rem;\n}\n",
+      "css": ":root {\n  --helix-color-background: #000000;\n  --helix-color-surface: #0c0c0c;\n  --helix-color-border: #333333;\n  --helix-color-foreground: #ffffff;\n  --helix-color-foreground-muted: #b8b8b8;\n  --helix-color-surface-raised: #181818;\n  --helix-color-surface-overlay: #181818;\n  --helix-color-surface-sunken: #121212;\n  --helix-color-primary: #7dd3fc;\n  --helix-color-foreground-on-primary: #fcfcfc;\n  --helix-color-foreground-on-accent: #fcfcfc;\n  --helix-color-foreground-on-status: #fcfcfc;\n  --helix-color-primary-hover: #a4e1ff;\n  --helix-color-primary-active: #cbedff;\n  --helix-color-primary-subtle: #001c29;\n  --helix-color-primary-surface: #156f91;\n  --helix-color-accent: #7dd3fc;\n  --helix-color-accent-hover: #a4e1ff;\n  --helix-color-accent-active: #cbedff;\n  --helix-color-accent-subtle: #001c29;\n  --helix-color-accent-surface: #156f91;\n  --helix-color-danger: #db5d53;\n  --helix-color-info: #398bc9;\n  --helix-color-success: #3d9562;\n  --helix-color-warning: #b47900;\n  --helix-color-primary-muted: #658a9d;\n  --helix-color-accent-muted: #658a9d;\n  --helix-color-danger-muted: #b3756d;\n  --helix-color-info-muted: #6589a7;\n  --helix-color-success-muted: #678e74;\n  --helix-color-warning-muted: #9f8054;\n  --helix-color-primary-surface-hover: #17769b;\n  --helix-color-primary-surface-active: #197da4;\n  --helix-color-accent-surface-hover: #17769b;\n  --helix-color-accent-surface-active: #197da4;\n  --helix-color-danger-surface: #c54841;\n  --helix-color-danger-surface-hover: #b43832;\n  --helix-color-info-surface: #2377b4;\n  --helix-color-info-surface-hover: #0a69a4;\n  --helix-color-success-surface: #278150;\n  --helix-color-success-surface-hover: #117342;\n  --helix-color-warning-surface: #9c6800;\n  --helix-color-warning-surface-hover: #895b00;\n  --helix-color-surface-inverse: #eeeeee;\n  --helix-color-foreground-inverse: #4d4d4d;\n  --helix-color-focus-ring: #057196;\n  --helix-color-brand-mark: #7dd3fc;\n  --helix-seed-accent: #7dd3fc;\n  --helix-seed-accent-hue: 0;\n  --helix-seed-accent-lightness: 0.828;\n  --helix-seed-brand: #7dd3fc;\n  --helix-seed-chroma-scale: 1;\n  --helix-seed-density: 1;\n  --helix-seed-neutral-chroma: 0;\n  --helix-seed-neutral-hue: 230.3;\n  --helix-seed-radii: 0.5rem;\n}\n",
       "label": "two-brands-dark",
       "pairings": [
         {
@@ -62341,14 +62341,14 @@
         },
         {
           "chromaReduced": false,
-          "contrast": 1.405771261133048,
-          "hex": "#272727",
+          "contrast": 1.6620953314177012,
+          "hex": "#333333",
           "name": "color-border",
           "origin": "derived",
           "value": {
             "chroma": 0.0,
             "hue": 230.31789338093245,
-            "lightness": 0.27068161964416504
+            "lightness": 0.3191158175468445
           }
         },
         {
