@@ -118,7 +118,7 @@ export default function Page() {
         <Band cardId="helix-places">
           <helix-flex class={band.bandSection} direction="column" gap="md">
             <Eyebrow>Where to go</Eyebrow>
-            <SectionTitle>What Fusion Helix ships, and how you work with it</SectionTitle>
+            <SectionTitle>What Fusion Helix Ships, and How You Work With It</SectionTitle>
           </helix-flex>
 
           <div className={`${styles.places} ${styles.stagger}`}>
@@ -150,7 +150,7 @@ export default function Page() {
 
         <section className={styles.closingCard} data-band data-closing id="close">
           <helix-flex align-items="center" data-shell direction="column" gap="lg">
-            <SectionTitle>Work with us</SectionTitle>
+            <SectionTitle>Work With Us</SectionTitle>
             <Lede>
               We deliver interface work into your repository, built on Helix, so each engagement
               adds to the foundation.

@@ -136,7 +136,7 @@ export default function Page() {
         <Band cardId="cortex-modules">
           <helix-flex class={band.bandSection} direction="column" gap="md">
             <Eyebrow>What Cortex includes</Eyebrow>
-            <SectionTitle>Memory, provenance, and context</SectionTitle>
+            <SectionTitle>Memory, Provenance, and Context</SectionTitle>
             <Lede>Three modules, and each can say where a fact came from.</Lede>
           </helix-flex>
 
@@ -175,7 +175,7 @@ export default function Page() {
         <Band cardId="trace-card" id="trace-example">
           <helix-flex class={band.bandSection} direction="column" gap="md">
             <Eyebrow>Trace</Eyebrow>
-            <SectionTitle>Every answer, traced to its inputs</SectionTitle>
+            <SectionTitle>Every Answer, Traced to Its Inputs</SectionTitle>
             <Lede>Trace links every output to what it was derived from.</Lede>
           </helix-flex>
           <div className={band.bandSection}>
@@ -188,7 +188,7 @@ export default function Page() {
         <Band>
           <helix-flex class={band.bandSection} direction="column" gap="md">
             <Eyebrow>Why a memory layer</Eyebrow>
-            <SectionTitle>The record stays when you replace the model</SectionTitle>
+            <SectionTitle>The Record Stays When You Replace the Model</SectionTitle>
             <Lede>
               Cortex records what a system knows, where it learned it, and how far to trust it. That
               mattered less when a person wrote every line. It matters now that most lines are
@@ -212,7 +212,7 @@ export default function Page() {
             page, and the one place it asks for something. */}
         <section className={styles.closingCard} data-band data-closing id="close">
           <helix-flex align-items="center" data-shell direction="column" gap="lg">
-            <SectionTitle>Work with us</SectionTitle>
+            <SectionTitle>Work With Us</SectionTitle>
             <Lede>
               We take on work that also improves Cortex, so each engagement adds to the foundation.
             </Lede>
