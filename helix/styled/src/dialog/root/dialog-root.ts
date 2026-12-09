@@ -129,6 +129,9 @@ export class HelixDialog extends HelixHeadlessDialog {
   /** The move from one height to the next, while it runs. */
   private resizing: Animation | undefined
 
+  /** When the panel was first measured open, which is when it began to arrive. */
+  private arrived = 0
+
   override connectedCallback(): void {
     super.connectedCallback()
     if (this.hasUpdated) {
@@ -180,6 +183,9 @@ export class HelixDialog extends HelixHeadlessDialog {
     }
     const from = this.settled
     this.settled = size
+    if (from === undefined) {
+      this.arrived = performance.now()
+    }
     if (
       from === undefined ||
       Math.abs(size.inline - from.inline) >= 1 ||
@@ -193,7 +199,14 @@ export class HelixDialog extends HelixHeadlessDialog {
     const written = style.getPropertyValue('--helix-duration-normal').trim()
     const amount = Number.parseFloat(written)
     const duration = written.endsWith('ms') ? amount : amount * 1000
-    if (!(duration >= 1)) {
+    /* **A height heard while the panel arrives is its content coming in**, and
+       lays out at once. A dialog that starts open was measured before the page
+       had put its content in, 50 pixels for a heading, a line and two buttons,
+       and moved from there to the 193 they take: a layout shift of 0.07 on the
+       preview, and a panel growing under the reader for no reason they gave it.
+       Timed rather than read from the panel's transitions, since one that
+       starts open runs none. */
+    if (!(duration >= 1) || performance.now() - this.arrived < duration) {
       return
     }
     const move = surface.animate(
