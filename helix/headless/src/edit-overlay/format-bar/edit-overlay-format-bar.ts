@@ -108,15 +108,15 @@ const listOf = (value: string): string[] => value.split(/\s+/).filter(Boolean)
  * @event {Event} change - Fired after a mark is pressed or released.
  * @event {HelixBeforeChangeEvent} helix-before-change - Fired before a mark is pressed or released, with the marks `value` would hold. Cancelable: call `preventDefault()` to leave the marks as they are.
  *
+ * @csspart controls - The bar, a `Toolbar`. It carries where it goes as `--edit-overlay-format-bar-x` and `-y`, and `data-placed` once it has been measured.
+ * @csspart controls-focus - The bar's focus ring, which travels from mark to mark.
+ * @csspart controls-toolbar - The bar's row of marks.
  * @csspart mark - Each mark's button.
  * @csspart mark-button - Each mark button's inner button.
  * @csspart mark-live - Each mark button's live region.
  * @csspart mark-pressed - A mark's button while the selection carries the mark, beside `mark`.
  * @csspart mark-spinner - The ring a mark button turns while it is pending.
  * @csspart mark-text - The box a mark button's icon sits in.
- * @csspart controls - The bar, a `Toolbar`. It carries where it goes as `--edit-overlay-format-bar-x` and `-y`, and `data-placed` once it has been measured.
- * @csspart controls-focus - The bar's focus ring, which travels from mark to mark.
- * @csspart controls-toolbar - The bar's row of marks.
  *
  * @cssproperty --edit-overlay-format-bar-x - The bar's left edge, from the overlay's left edge, in pixels. Written on the `controls` part.
  * @cssproperty --edit-overlay-format-bar-y - The bar's top edge, from the overlay's top edge, in pixels. Written on the `controls` part.

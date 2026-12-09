@@ -37,6 +37,9 @@ export type EditOverlayTool = 'duplicate' | 'hide' | 'move-down' | 'move-up'
  * @event {HelixBlockDuplicateEvent} helix-block-duplicate - Fired when Duplicate is pressed, with the block's `value`.
  * @event {HelixBlockHideEvent} helix-block-hide - Fired when Hide is pressed, with the block's `value`.
  *
+ * @csspart controls - The strip that holds the tools, a `Toolbar`.
+ * @csspart controls-focus - The strip's focus ring, which travels from tool to tool.
+ * @csspart controls-toolbar - The strip's row of tools.
  * @csspart duplicate - The button that duplicates the block.
  * @csspart duplicate-button - The duplicate button's inner button.
  * @csspart duplicate-live - The duplicate button's live region.
@@ -57,9 +60,6 @@ export type EditOverlayTool = 'duplicate' | 'hide' | 'move-down' | 'move-up'
  * @csspart move-up-live - The move up button's live region.
  * @csspart move-up-spinner - The ring the move up button turns while it is pending.
  * @csspart move-up-text - The box the move up button's icon sits in.
- * @csspart controls - The strip that holds the tools, a `Toolbar`.
- * @csspart controls-focus - The strip's focus ring, which travels from tool to tool.
- * @csspart controls-toolbar - The strip's row of tools.
  */
 @customElement('helix-headless-edit-overlay-tools')
 export class HelixHeadlessEditOverlayTools extends HelixElement {
