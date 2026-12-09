@@ -27,6 +27,13 @@ const start = (frame: HTMLElement): (() => void) => {
   let stop = (): void => {
     stopped = true
   }
+  /* Loading until the graph is drawn, so the drawing shows Graph's pulse
+     while the model downloads rather than empty ground. */
+  const graph = frame as HTMLElement & { loading: boolean }
+  graph.loading = true
+  frame.addEventListener('helix-graph-ready', () => {
+    graph.loading = false
+  }, { once: true })
   void modelOf(frame).then((model) => {
     if (stopped) {
       return
