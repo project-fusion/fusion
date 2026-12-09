@@ -210,3 +210,17 @@ describe('the convention every Fusion API host follows', () => {
     expect(text).not.toContain('secret')
   })
 })
+
+describe('a deployment with no configuration', () => {
+  test('answers 503 in the service shape, naming no variable', async () => {
+    const { withServer } = await import('./server.js')
+    for (const name of Object.keys(process.env).filter((key) => key.startsWith('TILES_'))) {
+      delete process.env[name]
+    }
+    const response = await withServer((server) => server.tileJson('2026-11-22'))
+    expect(response.status).toBe(503)
+    const text = await response.text()
+    expect(JSON.parse(text)).toMatchObject({ service: SERVICE, status: 'unconfigured' })
+    expect(text).not.toContain('TILES_')
+  })
+})

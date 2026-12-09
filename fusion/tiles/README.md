@@ -15,7 +15,9 @@ Map's tiles come from Fusion's own domain.
 Every Fusion API host answers its root, `/health` and unknown addresses this
 way (console `docs/plan/39-architecture-review.md`, F22). Errors are JSON in
 the same shape, and a storage failure is logged, never shown: the public sees
-`storage_unavailable` and no word of storage's own answer.
+`storage_unavailable` and no word of storage's own answer. A deployment
+missing a variable, as every preview is, answers 503 with `status`
+`unconfigured` and logs which one.
 
 Every answer that names a version is cached for a year, because a version's
 file is never overwritten. Errors are never cached.
