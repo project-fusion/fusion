@@ -15,6 +15,19 @@
 //! when it is recorded, and a fact takes the narrowest scope of its sources,
 //! by the rule [`Scope::narrowest`] states.
 //!
+//! **Every episode and fact carries a [`Trust`].** An episode takes its trust
+//! when it is recorded, and records who wrote it. A fact takes the highest
+//! trust among its sources, by [`Trust::highest`], and three rules keep a
+//! less trusted source from moving a more trusted fact:
+//!
+//! - **An untrusted source adds no confidence.** It is recorded, and leaves
+//!   the fact's confidence and age as they were, so repeating a claim from
+//!   untrusted pages neither raises it nor keeps it from decaying.
+//! - **A less trusted fact never supersedes a more trusted one.** Both stay
+//!   current, and the new one names the old in [`Fact::contests`].
+//! - **Forgetting a source recomputes the fact's trust** from the sources
+//!   left, so forgetting the one trusted file under a fact lowers it.
+//!
 //! [`Memory`] is the reference, and [`store`] holds the same behavior behind a
 //! trait, in memory and in `SQLite`, held to one conformance suite.
 //!
@@ -74,6 +87,18 @@ pub struct Episode {
     /// The trace it came from, such as an agent session's. Forgetting the
     /// trace forgets the episode and what was derived from it.
     pub trace_id: Id,
+    /// How far it can be trusted, set when it is recorded. Untrusted unless
+    /// the caller says otherwise, and for an episode an earlier release
+    /// recorded until its store assesses it.
+    #[serde(default)]
+    pub trust: Trust,
+    /// Who wrote it: a person, a workspace, a tool's digest, a session, or
+    /// the address it came from, such as `person:dana`, `tool:helix@sha256:…`,
+    /// `session:<trace>`, or `https://example.net/page`. In a shared scope,
+    /// a reader's settings say whose `Person` trust they accept. `None` where
+    /// an earlier release recorded it.
+    #[serde(default)]
+    pub author: Option<String>,
 }
 
 impl Episode {
@@ -86,7 +111,23 @@ impl Episode {
             occurred_at: now(),
             scope: Scope::Personal,
             trace_id,
+            trust: Trust::Untrusted,
+            author: None,
         }
+    }
+
+    /// The episode, trusted as far as `trust`.
+    #[must_use]
+    pub fn trusted(mut self, trust: Trust) -> Self {
+        self.trust = trust;
+        self
+    }
+
+    /// The episode, written by `author`.
+    #[must_use]
+    pub fn by(mut self, author: impl Into<String>) -> Self {
+        self.author = Some(author.into());
+        self
     }
 
     /// The episode, readable within `scope`.
@@ -110,6 +151,11 @@ pub struct Fact {
     /// 0.0 to 1.0. Decays with age unless reinforced by new episodes.
     pub confidence: f32,
     pub content: String,
+    /// The more trusted fact this one contradicts and could not supersede,
+    /// because a less trusted fact never supersedes a more trusted one. Both
+    /// stay current.
+    #[serde(default)]
+    pub contests: Option<Id>,
     /// The episodes it rests on. Forgetting one removes it from the list, and
     /// forgetting the last one forgets the fact.
     pub derived_from: Vec<Id>,
@@ -139,6 +185,10 @@ pub struct Fact {
     /// are retained rather than deleted: provenance needs them to explain past
     /// outputs.
     pub superseded_by: Option<Id>,
+    /// How far it can be trusted: the highest trust among its sources, or the
+    /// one it was given where a store holds none of them.
+    #[serde(default)]
+    pub trust: Trust,
     pub updated_at: DateTime<Utc>,
 }
 
@@ -155,6 +205,7 @@ impl Fact {
         Self {
             confidence,
             content: content.into(),
+            contests: None,
             derived_from,
             embedding: None,
             id: Id::new(),
@@ -162,6 +213,7 @@ impl Fact {
             reinforced_by: Vec::new(),
             scope: Scope::Personal,
             superseded_by: None,
+            trust: Trust::Untrusted,
             updated_at: now(),
         }
     }
@@ -172,6 +224,14 @@ impl Fact {
     #[must_use]
     pub fn within(mut self, scope: Scope) -> Self {
         self.scope = scope;
+        self
+    }
+
+    /// The fact, trusted as far as `trust` where a store holds none of its
+    /// sources. A store gives a fact with held sources the highest of theirs.
+    #[must_use]
+    pub fn trusted(mut self, trust: Trust) -> Self {
+        self.trust = trust;
         self
     }
 
@@ -249,20 +309,50 @@ impl Memory {
     /// assert_eq!(memory.current_facts().len(), 1); // only the newer one is current
     /// # assert_eq!(memory.current_facts()[0].id, new);
     /// ```
+    ///
+    /// **A less trusted fact never supersedes a more trusted one.** Where the
+    /// lineage's head is more trusted than the new fact, both stay current and
+    /// the new fact names the head in [`Fact::contests`].
     pub fn assert_fact(&mut self, mut fact: Fact, supersedes: Option<Id>) -> Id {
         let id = fact.id;
         if let Some(scope) = self.scope_of(&fact.derived_from) {
             fact.scope = scope;
         }
+        if let Some(trust) = self.trust_of(&fact.derived_from) {
+            fact.trust = trust;
+        }
         if let Some(old) = supersedes {
             if let Some(head) = self.lineage_head(old) {
                 if let Some(previous) = self.facts.iter_mut().find(|f| f.id == head) {
-                    previous.superseded_by = Some(id);
+                    if previous.trust > fact.trust {
+                        fact.contests = Some(head);
+                    } else {
+                        previous.superseded_by = Some(id);
+                    }
                 }
             }
         }
         self.facts.push(fact);
         id
+    }
+
+    /// The highest trust of the episodes in `sources` this memory holds.
+    fn trust_of(&self, sources: &[Id]) -> Option<Trust> {
+        Trust::highest(
+            self.episodes
+                .iter()
+                .filter(|episode| sources.contains(&episode.id))
+                .map(|episode| episode.trust),
+        )
+    }
+
+    /// The trust of the episode `id`, or `Untrusted` where this memory does
+    /// not hold it.
+    fn trust_of_episode(&self, id: Id) -> Trust {
+        self.episodes
+            .iter()
+            .find(|episode| episode.id == id)
+            .map_or(Trust::Untrusted, |episode| episode.trust)
     }
 
     /// The narrowest scope of the episodes in `sources` this memory holds.
@@ -277,9 +367,14 @@ impl Memory {
 
     /// Adds `episode` to the sources of the lineage `fact` belongs to, so the
     /// fact rests on it too, and makes its age count from now. The fact's
-    /// scope narrows to take the episode's in, and never widens. `node`, where
+    /// scope narrows to take the episode's in, and never widens, and its
+    /// trust rises to the episode's where that is higher. `node`, where
     /// given, becomes the fact's node: the trace node that records the new
     /// source.
+    ///
+    /// **An untrusted episode leaves the fact's age as it was**, as one this
+    /// memory does not hold does, so untrusted pages that repeat a claim do
+    /// not keep it from decaying.
     ///
     /// Returns `false` where no fact has the id.
     ///
@@ -303,6 +398,7 @@ impl Memory {
             .iter()
             .find(|held| held.id == episode)
             .map(|held| held.scope.clone());
+        let trust = self.trust_of_episode(episode);
         let Some(current) = self.facts.iter_mut().find(|f| f.id == head) else {
             return false;
         };
@@ -313,17 +409,22 @@ impl Memory {
         if let Some(narrower) = scope.and_then(|scope| Scope::narrowest([&current.scope, &scope])) {
             current.scope = narrower;
         }
+        current.trust = current.trust.max(trust);
         if node.is_some() {
             current.node = node;
         }
-        current.updated_at = now();
+        if trust > Trust::Untrusted {
+            current.updated_at = now();
+        }
         true
     }
 
     /// Adds `episode` to what reinforced the lineage `fact` belongs to, which
     /// makes its age count from now: a fact seen again is not decaying. A
     /// reinforcement is no source, so forgetting it leaves the fact to its
-    /// sources; [`Memory::add_source`] makes the fact rest on the episode.
+    /// sources and its trust as it was; [`Memory::add_source`] makes the fact
+    /// rest on the episode. An untrusted episode, or one this memory does not
+    /// hold, is recorded and leaves the fact's age as it was.
     ///
     /// Returns `false` where no fact has the id.
     ///
@@ -342,20 +443,25 @@ impl Memory {
         let Some(head) = self.lineage_head(fact) else {
             return false;
         };
+        let trust = self.trust_of_episode(episode);
         let Some(current) = self.facts.iter_mut().find(|f| f.id == head) else {
             return false;
         };
         if !current.derived_from.contains(&episode) && !current.reinforced_by.contains(&episode) {
             current.reinforced_by.push(episode);
         }
-        current.updated_at = now();
+        if trust > Trust::Untrusted {
+            current.updated_at = now();
+        }
         true
     }
 
     /// Marks the lineage `old` belongs to as superseded by the fact `new`,
     /// which is already held, such as when a correction says what another
     /// current fact says. Returns `false` where either id is unknown, or
-    /// where both are in one lineage.
+    /// where both are in one lineage. Where `new`'s lineage is less trusted
+    /// than `old`'s, it names `old`'s head in [`Fact::contests`] instead,
+    /// both stay current, and this returns `false`.
     ///
     /// ```
     /// # use fusion_cortex_core::Id;
@@ -375,12 +481,74 @@ impl Memory {
         if head == target {
             return false;
         }
+        let trust = |id: Id| self.facts.iter().find(|f| f.id == id).map(|f| f.trust);
+        if let (Some(old), Some(new)) = (trust(head), trust(target)) {
+            if old > new {
+                if let Some(contesting) = self.facts.iter_mut().find(|f| f.id == target) {
+                    contesting.contests = Some(head);
+                }
+                return false;
+            }
+        }
         match self.facts.iter_mut().find(|f| f.id == head) {
             Some(previous) => {
                 previous.superseded_by = Some(target);
                 true
             }
             None => false,
+        }
+    }
+
+    /// Sets the trust of the episode `episode`, and recomputes the trust of
+    /// every fact that rests on it from its sources, and returns whether this
+    /// memory held the episode. This is how a store assesses an episode an
+    /// earlier release recorded, and how a source found compromised is
+    /// distrusted.
+    ///
+    /// ```
+    /// # use fusion_cortex_core::Id;
+    /// # use fusion_cortex_engram::{Episode, Fact, Memory, Trust};
+    /// # let mut memory = Memory::new();
+    /// let file = memory.record(Episode::new("backups run at 02:00", Id::new()).trusted(Trust::Workspace));
+    /// memory.assert_fact(Fact::new("backups run at 02:00", vec![file], 0.9), None);
+    ///
+    /// assert!(memory.set_trust(file, Trust::Untrusted));
+    /// assert_eq!(memory.current_facts()[0].trust, Trust::Untrusted);
+    /// ```
+    pub fn set_trust(&mut self, episode: Id, trust: Trust) -> bool {
+        let Some(held) = self.episodes.iter_mut().find(|held| held.id == episode) else {
+            return false;
+        };
+        held.trust = trust;
+        let touched: HashSet<Id> = self
+            .facts
+            .iter()
+            .filter(|fact| fact.derived_from.contains(&episode))
+            .map(|fact| fact.id)
+            .collect();
+        self.retrust(&touched);
+        true
+    }
+
+    /// Recomputes the trust of each fact in `facts` from the sources this
+    /// memory holds, leaving a fact with none as it was.
+    fn retrust(&mut self, facts: &HashSet<Id>) {
+        let trusts: HashMap<Id, Trust> = self
+            .episodes
+            .iter()
+            .map(|episode| (episode.id, episode.trust))
+            .collect();
+        for fact in &mut self.facts {
+            if !facts.contains(&fact.id) {
+                continue;
+            }
+            if let Some(trust) = Trust::highest(
+                fact.derived_from
+                    .iter()
+                    .filter_map(|id| trusts.get(id).copied()),
+            ) {
+                fact.trust = trust;
+            }
         }
     }
 
@@ -460,8 +628,15 @@ impl Memory {
             })
             .map(|fact| (fact.id, fact.superseded_by))
             .collect();
+        let lost: HashSet<Id> = self
+            .facts
+            .iter()
+            .filter(|fact| fact.derived_from.iter().any(|id| episodes.contains(id)))
+            .map(|fact| fact.id)
+            .collect();
         for fact in &mut self.facts {
             fact.superseded_by = past(fact.superseded_by, &doomed);
+            fact.contests = fact.contests.filter(|id| !doomed.contains_key(id));
             fact.derived_from.retain(|id| !episodes.contains(id));
             fact.reinforced_by.retain(|id| !episodes.contains(id));
         }
@@ -481,6 +656,7 @@ impl Memory {
             .retain(|episode| !episodes.contains(&episode.id));
         self.consolidated.retain(|id| !episodes.contains(id));
         self.facts.retain(|fact| !doomed.contains_key(&fact.id));
+        self.retrust(&lost);
         removed
     }
 
@@ -507,6 +683,7 @@ impl Memory {
         let doomed = HashMap::from([(fact, held.superseded_by)]);
         for other in &mut self.facts {
             other.superseded_by = past(other.superseded_by, &doomed);
+            other.contests = other.contests.filter(|id| *id != fact);
         }
         self.facts.retain(|held| held.id != fact);
         self.mark_consolidated(&sources);
@@ -664,8 +841,10 @@ pub mod consolidate;
 pub mod embed;
 mod scope;
 pub mod store;
+mod trust;
 
 pub use scope::Scope;
+pub use trust::Trust;
 
 #[cfg(test)]
 mod tests {

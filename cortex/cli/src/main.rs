@@ -24,6 +24,7 @@ mod script;
 mod search;
 mod settings;
 mod source;
+mod terminal;
 
 use std::{io::Read as _, path::PathBuf};
 
@@ -35,6 +36,8 @@ use fusion_rules::{
     style::Paint,
 };
 use serde::Serialize;
+
+use fusion_cortex_engram::Trust;
 
 use crate::{
     memory::{Memory, Note},
@@ -182,6 +185,9 @@ enum Verb {
     /// paragraph is a run of lines between blank lines, and a paragraph that
     /// is only a Markdown heading is left out. Each episode records the file
     /// it came from, which `forget` takes.
+    ///
+    /// A file you name is trusted as `workspace`, and stdin as `untrusted`.
+    /// `--trust` lowers that, or raises it after you confirm on the terminal.
     Ingest {
         /// The files to read.
         files: Vec<PathBuf>,
@@ -191,8 +197,24 @@ enum Verb {
         whole: bool,
 
         /// The source recorded for text from stdin, such as `slack:releases`.
+        ///
+        /// A name never raises trust: text from stdin is untrusted, whatever
+        /// it is named.
         #[arg(long, value_name = "NAME")]
         source: Option<String>,
+
+        /// How far to trust the text: person, workspace, tool, or untrusted.
+        ///
+        /// Below the default it is recorded as given. Above it, such as
+        /// `person` for a note you typed, Cortex asks you to confirm on the
+        /// terminal, and refuses where there is none, as in an agent's shell:
+        /// only the person raises trust.
+        #[arg(
+            long,
+            value_name = "LEVEL",
+            value_parser = ["person", "workspace", "tool", "untrusted"]
+        )]
+        trust: Option<String>,
 
         /// When the text was written, as 2026-10-19 or an RFC 3339 time.
         ///
@@ -387,14 +409,16 @@ fn notes(files: &[PathBuf], whole: bool, source: Option<&str>) -> Outcome<Vec<No
     };
     let mut notes = Vec::new();
     for file in files {
-        let (text, address) = if file.as_os_str() == "-" {
+        // A file Cortex opened is the workspace's; stdin is whatever fed it,
+        // and a name given for it never changes that.
+        let (text, address, trust) = if file.as_os_str() == "-" {
             let mut text = String::new();
             std::io::stdin()
                 .read_to_string(&mut text)
                 .map_err(|error| {
                     Failure::input("cannot read stdin", error.to_string().to_lowercase())
                 })?;
-            (text, source.unwrap_or("stdin").to_owned())
+            (text, source.unwrap_or("stdin").to_owned(), Trust::Untrusted)
         } else {
             let text = std::fs::read_to_string(file).map_err(|error| {
                 Failure::input(
@@ -402,24 +426,78 @@ fn notes(files: &[PathBuf], whole: bool, source: Option<&str>) -> Outcome<Vec<No
                     error.to_string().to_lowercase(),
                 )
             })?;
-            (text, source::file(file))
+            (text, source::file(file), Trust::Workspace)
         };
         if whole {
             let text = text.trim();
             if !text.is_empty() {
                 notes.push(Note {
+                    author: address.clone(),
                     source: address,
                     text: text.to_owned(),
+                    trust,
                 });
             }
         } else {
             for (number, paragraph) in source::paragraphs(&text).into_iter().enumerate() {
                 notes.push(Note {
+                    author: address.clone(),
                     source: format!("{address}#{}", number + 1),
                     text: paragraph,
+                    trust,
                 });
             }
         }
+    }
+    Ok(notes)
+}
+
+/// `notes` at the trust `wanted`. A note above `wanted` is lowered to it. A
+/// note below it is raised only when the person confirms on the terminal,
+/// which `confirm` asks, once for every note: where there is no terminal, or
+/// the answer is no, nothing is recorded. A note raised to `person` names the
+/// person who confirmed as its author.
+fn trusted(
+    mut notes: Vec<Note>,
+    wanted: Trust,
+    confirm: impl FnOnce(&str) -> Option<bool>,
+) -> Outcome<Vec<Note>> {
+    let raised = notes.iter().filter(|note| note.trust < wanted).count();
+    if raised > 0 {
+        let question = format!(
+            "Record {raised} {} as {wanted}{}?",
+            if raised == 1 { "note" } else { "notes" },
+            if wanted == Trust::Person {
+                ", as if you typed them"
+            } else {
+                ""
+            }
+        );
+        match confirm(&question) {
+            Some(true) => {}
+            Some(false) => {
+                return Err(Failure::input(
+                    "nothing recorded",
+                    format!("raising trust to {wanted} was not confirmed"),
+                ))
+            }
+            None => {
+                return Err(Failure::input(
+                    format!("--trust {wanted} needs a terminal"),
+                    "only the person at the terminal raises trust, and this process has none: \
+                     run the command yourself, in a terminal, or leave out --trust",
+                ))
+            }
+        }
+    }
+    let person = std::env::var("USER")
+        .or_else(|_| std::env::var("USERNAME"))
+        .map_or_else(|_| "person".to_owned(), |name| format!("person:{name}"));
+    for note in &mut notes {
+        if note.trust < wanted && wanted == Trust::Person {
+            note.author.clone_from(&person);
+        }
+        note.trust = wanted;
     }
     Ok(notes)
 }
@@ -460,6 +538,7 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
             whole,
             source,
             at,
+            trust,
         } => {
             let at = at.as_deref().map(parse_at).transpose()?;
             let notes = notes(&files, whole, source.as_deref())?;
@@ -469,6 +548,10 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
                     "the text holds no paragraph",
                 ));
             }
+            let notes = match trust.as_deref().and_then(Trust::parse) {
+                Some(trust) => trusted(notes, trust, terminal::confirm)?,
+                None => notes,
+            };
             let report = memory.ingest(notes, &settings.scope, at).await?;
             emit(&report, json, |report| {
                 render::ingested(report, &settings, paint)
@@ -548,6 +631,47 @@ mod tests {
             let named = NaiveDate::parse_from_str(day, "%Y-%m-%d").unwrap();
             assert_eq!(printed, named.format("%B %-d, %Y").to_string(), "{day}");
         }
+    }
+
+    fn note(trust: Trust) -> Note {
+        Note {
+            author: "file:///notes.md".into(),
+            source: "file:///notes.md#1".into(),
+            text: "Deploys happen on Tuesdays.".into(),
+            trust,
+        }
+    }
+
+    #[test]
+    fn lowering_trust_never_asks() {
+        let notes = trusted(vec![note(Trust::Workspace)], Trust::Untrusted, |_| {
+            panic!("asked")
+        })
+        .unwrap();
+        assert_eq!(notes[0].trust, Trust::Untrusted);
+        assert_eq!(notes[0].author, "file:///notes.md");
+    }
+
+    #[test]
+    fn raising_trust_asks_once_and_needs_a_yes() {
+        let mut asked = Vec::new();
+        let notes = trusted(
+            vec![note(Trust::Workspace), note(Trust::Untrusted)],
+            Trust::Person,
+            |question| {
+                asked.push(question.to_owned());
+                Some(true)
+            },
+        )
+        .unwrap();
+        assert_eq!(asked, ["Record 2 notes as person, as if you typed them?"]);
+        assert!(notes.iter().all(|note| note.trust == Trust::Person));
+        assert!(notes.iter().all(|note| note.author.starts_with("person")));
+
+        let declined = trusted(vec![note(Trust::Untrusted)], Trust::Tool, |_| Some(false));
+        assert!(declined.is_err());
+        let no_terminal = trusted(vec![note(Trust::Untrusted)], Trust::Tool, |_| None);
+        assert!(no_terminal.is_err());
     }
 
     #[test]

@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use fusion_cortex_core::{embed::Embedding, Error, Id, Result};
 
-use crate::{Episode, Fact, Memory, Scope};
+use crate::{Episode, Fact, Memory, Scope, Trust};
 
 /// Keeps episodes and the facts distilled from them.
 ///
@@ -41,8 +41,10 @@ pub trait Store: Send + Sync {
     async fn record(&self, episode: &Episode) -> Result<()>;
 
     /// Adds a fact, superseding the lineage `supersedes` belongs to, as
-    /// [`Memory::assert_fact`] does. The fact takes the narrowest scope of the
-    /// sources the store holds, and keeps its own where it holds none.
+    /// [`Memory::assert_fact`] does. The fact takes the narrowest scope and the
+    /// highest trust of the sources the store holds, and keeps its own where
+    /// it holds none. Where the lineage's head is more trusted than the fact,
+    /// the fact contests it and both stay current.
     ///
     /// # Errors
     ///
@@ -77,7 +79,8 @@ pub trait Store: Send + Sync {
     ) -> Result<Vec<(Fact, f32)>>;
 
     /// Marks `old`'s lineage as superseded by the held fact `new`, as
-    /// [`Memory::supersede`] does, and returns whether it did.
+    /// [`Memory::supersede`] does, and returns whether it did. A less trusted
+    /// `new` contests `old` instead.
     ///
     /// # Errors
     ///
@@ -103,7 +106,8 @@ pub trait Store: Send + Sync {
     }
 
     /// Adds `episode` to what reinforced `fact`'s lineage, as
-    /// [`Memory::reinforce`] does, and returns whether a fact had the id.
+    /// [`Memory::reinforce`] does, and returns whether a fact had the id. An
+    /// untrusted episode leaves the fact's age as it was.
     ///
     /// # Errors
     ///
@@ -111,8 +115,10 @@ pub trait Store: Send + Sync {
     async fn reinforce(&self, fact: Id, episode: Id) -> Result<bool>;
 
     /// Adds `episode` to the sources of `fact`'s lineage, narrows its scope to
-    /// take the episode's in, and makes `node`, where given, its node, as
-    /// [`Memory::add_source`] does. Returns whether a fact had the id.
+    /// take the episode's in, raises its trust to the episode's where that is
+    /// higher, and makes `node`, where given, its node, as
+    /// [`Memory::add_source`] does. An untrusted episode leaves the fact's age
+    /// as it was. Returns whether a fact had the id.
     ///
     /// # Errors
     ///
@@ -189,6 +195,27 @@ pub trait Store: Send + Sync {
     ///
     /// [`Error::Storage`] if the backend fails.
     async fn delete_fact(&self, fact: Id) -> Result<bool>;
+
+    /// Sets the trust of `episode`, and recomputes the trust of every fact
+    /// that rests on it, as [`Memory::set_trust`] does. Returns whether the
+    /// store held the episode.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the backend fails.
+    async fn set_trust(&self, episode: Id, trust: Trust) -> Result<bool>;
+
+    /// The episodes an earlier release recorded, before episodes carried a
+    /// trust, which no one has assessed with [`Store::set_trust`] yet. They
+    /// read as `Untrusted` until then. The default holds none, as a store
+    /// that has always recorded trust does.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the backend fails.
+    async fn unassessed(&self) -> Result<Vec<Episode>> {
+        Ok(Vec::new())
+    }
 }
 
 /// The reference store: a [`Memory`] behind a lock.
@@ -315,6 +342,10 @@ impl Store for InMemory {
     async fn delete_fact(&self, fact: Id) -> Result<bool> {
         Ok(self.lock()?.delete_fact(fact))
     }
+
+    async fn set_trust(&self, episode: Id, trust: Trust) -> Result<bool> {
+        Ok(self.lock()?.set_trust(episode, trust))
+    }
 }
 
 // A build with no backend opens nothing, and waits for nothing.
@@ -403,7 +434,7 @@ mod sqlite {
     };
 
     use super::Store;
-    use crate::{Episode, Fact, Scope};
+    use crate::{Episode, Fact, Scope, Trust};
     use fusion_cortex_core::embed::Embedding;
 
     /// An episode and a fact are rows, and each source of a fact is a row of
@@ -474,6 +505,17 @@ mod sqlite {
     /// fact's embedding.
     const VECTORS: &str = "ALTER TABLE facts ADD COLUMN embedding_model TEXT;";
 
+    /// The columns trust added on December 9, 2026: an episode's trust and
+    /// author, and a fact's trust and the fact it contests. An episode from
+    /// before has no trust, which reads as untrusted until
+    /// [`Store::set_trust`] assesses it, and [`Store::unassessed`] lists it.
+    const TRUST: &str = "
+        ALTER TABLE episodes ADD COLUMN trust TEXT;
+        ALTER TABLE episodes ADD COLUMN author TEXT;
+        ALTER TABLE facts ADD COLUMN trust TEXT;
+        ALTER TABLE facts ADD COLUMN contests TEXT;
+    ";
+
     /// Creates the tables, and adds what a file from an earlier release lacks,
     /// once, under the write lock, so two stores opening one old file add the
     /// columns once between them.
@@ -491,6 +533,7 @@ mod sqlite {
         for (table, column, sql) in [
             ("episodes", "scope", SCOPES),
             ("facts", "embedding_model", VECTORS),
+            ("episodes", "trust", TRUST),
         ] {
             let held: i64 =
                 sqlx::query_scalar("SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?")
@@ -577,6 +620,15 @@ mod sqlite {
             .ok_or_else(|| Error::Storage(format!("{kind} {name:?} is not a scope")))
     }
 
+    /// The trust a row's `trust` column holds, where it holds one.
+    fn trust(row: &SqliteRow) -> Result<Option<Trust>> {
+        let text: Option<String> = row.try_get("trust").map_err(storage)?;
+        text.map(|text| {
+            Trust::parse(&text).ok_or_else(|| Error::Storage(format!("{text} is not a trust")))
+        })
+        .transpose()
+    }
+
     fn episode(row: &SqliteRow) -> Result<Episode> {
         let node: Option<String> = row.try_get("node").map_err(storage)?;
         Ok(Episode {
@@ -586,6 +638,8 @@ mod sqlite {
             occurred_at: time(&row.try_get::<String, _>("occurred_at").map_err(storage)?)?,
             scope: scope(row)?,
             trace_id: parse(&row.try_get::<String, _>("trace").map_err(storage)?)?,
+            trust: trust(row)?.unwrap_or_default(),
+            author: row.try_get("author").map_err(storage)?,
         })
     }
 
@@ -672,6 +726,66 @@ mod sqlite {
             Ok(Scope::narrowest(&scopes))
         }
 
+        /// The highest trust of the episodes in `sources` the store holds.
+        async fn trust_of(
+            executor: impl sqlx::SqliteExecutor<'_>,
+            sources: &[Id],
+        ) -> Result<Option<Trust>> {
+            let rows = sqlx::query(
+                "SELECT trust FROM episodes WHERE id IN (SELECT value FROM json_each(?))",
+            )
+            .bind(listed(sources))
+            .fetch_all(executor)
+            .await
+            .map_err(storage)?;
+            let trusts = rows
+                .iter()
+                .map(|row| Ok(trust(row)?.unwrap_or_default()))
+                .collect::<Result<Vec<_>>>()?;
+            Ok(Trust::highest(trusts))
+        }
+
+        /// The trust of the fact `fact`, or `None` where the store holds none
+        /// with the id.
+        async fn fact_trust(
+            executor: impl sqlx::SqliteExecutor<'_>,
+            fact: Id,
+        ) -> Result<Option<Trust>> {
+            let row = sqlx::query("SELECT trust FROM facts WHERE id = ?")
+                .bind(fact.to_string())
+                .fetch_optional(executor)
+                .await
+                .map_err(storage)?;
+            row.map(|row| Ok(trust(&row)?.unwrap_or_default()))
+                .transpose()
+        }
+
+        /// Recomputes the trust of each fact in `facts` from the sources the
+        /// store holds, leaving a fact with none as it was.
+        async fn retrust(transaction: &mut sqlx::SqliteConnection, facts: &[String]) -> Result<()> {
+            for fact in facts {
+                let sources: Vec<String> =
+                    sqlx::query_scalar("SELECT episode FROM sources WHERE fact = ?")
+                        .bind(fact)
+                        .fetch_all(&mut *transaction)
+                        .await
+                        .map_err(storage)?;
+                let sources = sources
+                    .iter()
+                    .map(|id| parse(id))
+                    .collect::<Result<Vec<_>>>()?;
+                if let Some(trust) = Self::trust_of(&mut *transaction, &sources).await? {
+                    sqlx::query("UPDATE facts SET trust = ? WHERE id = ?")
+                        .bind(trust.as_str())
+                        .bind(fact)
+                        .execute(&mut *transaction)
+                        .await
+                        .map_err(storage)?;
+                }
+            }
+            Ok(())
+        }
+
         /// Marks the episodes `ids` names as consolidated, where they are not
         /// already.
         async fn consolidate(executor: impl sqlx::SqliteExecutor<'_>, ids: &str) -> Result<()> {
@@ -734,6 +848,13 @@ mod sqlite {
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage)?;
+            let lost: Vec<String> = sqlx::query_scalar(
+                "SELECT DISTINCT fact FROM sources WHERE episode IN (SELECT value FROM json_each(?))",
+            )
+            .bind(&set)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage)?;
             let links = Self::links(&mut *transaction).await?;
             let doomed_links: HashMap<Id, Option<Id>> = doomed
                 .iter()
@@ -745,6 +866,11 @@ mod sqlite {
             Self::repoint(&mut transaction, &doomed_links).await?;
             for id in &doomed {
                 sqlx::query("DELETE FROM facts WHERE id = ?")
+                    .bind(id)
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(storage)?;
+                sqlx::query("UPDATE facts SET contests = NULL WHERE contests = ?")
                     .bind(id)
                     .execute(&mut *transaction)
                     .await
@@ -769,6 +895,8 @@ mod sqlite {
                 .execute(&mut *transaction)
                 .await
                 .map_err(storage)?;
+            let lost: Vec<String> = lost.into_iter().filter(|id| !doomed.contains(id)).collect();
+            Self::retrust(&mut transaction, &lost).await?;
             transaction.commit().await.map_err(storage)?;
             episodes
                 .iter()
@@ -815,6 +943,7 @@ mod sqlite {
                 let superseded_by: Option<String> =
                     row.try_get("superseded_by").map_err(storage)?;
                 let node: Option<String> = row.try_get("node").map_err(storage)?;
+                let contests: Option<String> = row.try_get("contests").map_err(storage)?;
                 #[expect(
                     clippy::cast_possible_truncation,
                     reason = "a confidence was an f32 when it was written"
@@ -823,6 +952,7 @@ mod sqlite {
                 facts.push(Fact {
                     confidence,
                     content: row.try_get("content").map_err(storage)?,
+                    contests: contests.as_deref().map(parse).transpose()?,
                     derived_from: sources
                         .iter()
                         .map(|source| {
@@ -840,6 +970,7 @@ mod sqlite {
                         .collect::<Result<_>>()?,
                     scope: scope(&row)?,
                     superseded_by: superseded_by.as_deref().map(parse).transpose()?,
+                    trust: trust(&row)?.unwrap_or_default(),
                     updated_at: time(&row.try_get::<String, _>("updated_at").map_err(storage)?)?,
                 });
             }
@@ -851,8 +982,9 @@ mod sqlite {
     impl Store for Sqlite {
         async fn record(&self, episode: &Episode) -> Result<()> {
             sqlx::query(
-                "INSERT INTO episodes (id, trace, node, occurred_at, content, scope, scope_name)
-                 VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO episodes
+                     (id, trace, node, occurred_at, content, scope, scope_name, trust, author)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(episode.id.to_string())
             .bind(episode.trace_id.to_string())
@@ -861,6 +993,8 @@ mod sqlite {
             .bind(&episode.content)
             .bind(episode.scope.kind())
             .bind(episode.scope.name())
+            .bind(episode.trust.as_str())
+            .bind(&episode.author)
             .execute(&self.pool)
             .await
             .map_err(|error| match error {
@@ -879,15 +1013,26 @@ mod sqlite {
                 .begin_with("BEGIN IMMEDIATE")
                 .await
                 .map_err(storage)?;
+            let trust = Self::trust_of(&mut *transaction, &fact.derived_from)
+                .await?
+                .unwrap_or(fact.trust);
+            let mut contests = fact.contests;
             if let Some(old) = supersedes {
                 let links = Self::links(&mut *transaction).await?;
                 if let Some(head) = super::head(&links, old) {
-                    sqlx::query("UPDATE facts SET superseded_by = ? WHERE id = ?")
-                        .bind(fact.id.to_string())
-                        .bind(head.to_string())
-                        .execute(&mut *transaction)
-                        .await
-                        .map_err(storage)?;
+                    let held = Self::fact_trust(&mut *transaction, head)
+                        .await?
+                        .unwrap_or_default();
+                    if held > trust {
+                        contests = Some(head);
+                    } else {
+                        sqlx::query("UPDATE facts SET superseded_by = ? WHERE id = ?")
+                            .bind(fact.id.to_string())
+                            .bind(head.to_string())
+                            .execute(&mut *transaction)
+                            .await
+                            .map_err(storage)?;
+                    }
                 }
             }
             let scope = Self::scope_of(&mut *transaction, &fact.derived_from)
@@ -896,8 +1041,8 @@ mod sqlite {
             sqlx::query(
                 "INSERT INTO facts
                      (id, content, confidence, embedding, embedding_model, superseded_by,
-                      updated_at, scope, scope_name, node)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                      updated_at, scope, scope_name, node, trust, contests)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(fact.id.to_string())
             .bind(&fact.content)
@@ -913,6 +1058,8 @@ mod sqlite {
             .bind(scope.kind())
             .bind(scope.name())
             .bind(fact.node.map(|node| node.to_string()))
+            .bind(trust.as_str())
+            .bind(contests.map(|id| id.to_string()))
             .execute(&mut *transaction)
             .await
             .map_err(|error| match error {
@@ -966,12 +1113,17 @@ mod sqlite {
                     .await
                     .map_err(storage)?;
             }
-            sqlx::query("UPDATE facts SET updated_at = ? WHERE id = ?")
-                .bind(written(crate::now()))
-                .bind(head.to_string())
-                .execute(&mut *transaction)
-                .await
-                .map_err(storage)?;
+            let trust = Self::trust_of(&mut *transaction, &[episode])
+                .await?
+                .unwrap_or_default();
+            if trust > Trust::Untrusted {
+                sqlx::query("UPDATE facts SET updated_at = ? WHERE id = ?")
+                    .bind(written(crate::now()))
+                    .bind(head.to_string())
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(storage)?;
+            }
             transaction.commit().await.map_err(storage)?;
             Ok(true)
         }
@@ -1047,6 +1199,18 @@ mod sqlite {
                 return Ok(false);
             };
             if head == target {
+                return Ok(false);
+            }
+            let old = Self::fact_trust(&mut *transaction, head).await?;
+            let new = Self::fact_trust(&mut *transaction, target).await?;
+            if old > new {
+                sqlx::query("UPDATE facts SET contests = ? WHERE id = ?")
+                    .bind(head.to_string())
+                    .bind(target.to_string())
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(storage)?;
+                transaction.commit().await.map_err(storage)?;
                 return Ok(false);
             }
             sqlx::query("UPDATE facts SET superseded_by = ? WHERE id = ?")
@@ -1151,7 +1315,7 @@ mod sqlite {
                 .execute(&mut *transaction)
                 .await
                 .map_err(storage)?;
-            let row = sqlx::query("SELECT scope, scope_name FROM facts WHERE id = ?")
+            let row = sqlx::query("SELECT scope, scope_name, trust FROM facts WHERE id = ?")
                 .bind(&head)
                 .fetch_one(&mut *transaction)
                 .await
@@ -1161,13 +1325,20 @@ mod sqlite {
             let narrowed = added
                 .and_then(|added| Scope::narrowest([&before, &added]))
                 .unwrap_or(before);
+            let source = Self::trust_of(&mut *transaction, &[parse(&episode)?])
+                .await?
+                .unwrap_or_default();
+            let raised = trust(&row)?.unwrap_or_default().max(source);
             sqlx::query(
-                "UPDATE facts SET scope = ?, scope_name = ?, node = COALESCE(?, node), updated_at = ?
+                "UPDATE facts SET scope = ?, scope_name = ?, node = COALESCE(?, node), trust = ?,
+                     updated_at = CASE WHEN ? THEN ? ELSE updated_at END
                  WHERE id = ?",
             )
             .bind(narrowed.kind())
             .bind(narrowed.name())
             .bind(node.map(|node| node.to_string()))
+            .bind(raised.as_str())
+            .bind(source > Trust::Untrusted)
             .bind(written(crate::now()))
             .bind(&head)
             .execute(&mut *transaction)
@@ -1203,6 +1374,11 @@ mod sqlite {
                 .execute(&mut *transaction)
                 .await
                 .map_err(storage)?;
+            sqlx::query("UPDATE facts SET contests = NULL WHERE contests = ?")
+                .bind(fact.to_string())
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage)?;
             Self::consolidate(
                 &mut *transaction,
                 &serde_json::to_string(&sources).map_err(storage)?,
@@ -1210,6 +1386,42 @@ mod sqlite {
             .await?;
             transaction.commit().await.map_err(storage)?;
             Ok(true)
+        }
+
+        async fn set_trust(&self, episode: Id, trust: Trust) -> Result<bool> {
+            let mut transaction = self
+                .pool
+                .begin_with("BEGIN IMMEDIATE")
+                .await
+                .map_err(storage)?;
+            let set = sqlx::query("UPDATE episodes SET trust = ? WHERE id = ?")
+                .bind(trust.as_str())
+                .bind(episode.to_string())
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage)?;
+            if set.rows_affected() == 0 {
+                return Ok(false);
+            }
+            let facts: Vec<String> =
+                sqlx::query_scalar("SELECT DISTINCT fact FROM sources WHERE episode = ?")
+                    .bind(episode.to_string())
+                    .fetch_all(&mut *transaction)
+                    .await
+                    .map_err(storage)?;
+            Self::retrust(&mut transaction, &facts).await?;
+            transaction.commit().await.map_err(storage)?;
+            Ok(true)
+        }
+
+        async fn unassessed(&self) -> Result<Vec<Episode>> {
+            sqlx::query("SELECT * FROM episodes WHERE trust IS NULL ORDER BY rowid")
+                .fetch_all(&self.pool)
+                .await
+                .map_err(storage)?
+                .iter()
+                .map(episode)
+                .collect()
         }
     }
 }
@@ -1220,9 +1432,15 @@ pub(crate) mod conformance {
     use fusion_cortex_core::{embed::Embedding, Id};
 
     use super::Store;
-    use crate::{Episode, Fact, Scope};
+    use crate::{Episode, Fact, Scope, Trust};
 
     pub(crate) async fn run(store: &dyn Store) {
+        an_episode_keeps_its_trust_and_author(store).await;
+        a_fact_takes_the_highest_trust_of_its_sources(store).await;
+        a_less_trusted_fact_contests_a_more_trusted_one(store).await;
+        an_untrusted_source_leaves_a_facts_age(store).await;
+        forgetting_a_source_recomputes_a_facts_trust(store).await;
+        setting_an_episodes_trust_recomputes_its_facts(store).await;
         an_episode_waits_for_consolidation_until_a_fact_derives_from_it(store).await;
         an_episode_is_recorded_once(store).await;
         superseding_mid_chain_leaves_one_current_fact(store).await;
@@ -1519,6 +1737,201 @@ pub(crate) mod conformance {
         );
         store.forget(trace).await.unwrap();
         store.delete_fact(unsourced.id).await.unwrap();
+    }
+
+    async fn record_trusted(store: &dyn Store, content: &str, trace: Id, trust: Trust) -> Episode {
+        let episode = Episode::new(content, trace).trusted(trust);
+        store.record(&episode).await.unwrap();
+        episode
+    }
+
+    async fn an_episode_keeps_its_trust_and_author(store: &dyn Store) {
+        let trace = Id::new();
+        let episode = Episode::new("trust: kept", trace)
+            .trusted(Trust::Workspace)
+            .by("file:///notes/monday.md");
+        store.record(&episode).await.unwrap();
+        let plain = record(store, "trust: plain", trace).await;
+
+        let read = store.episode(episode.id).await.unwrap().unwrap();
+        assert_eq!(read.trust, Trust::Workspace);
+        assert_eq!(read.author.as_deref(), Some("file:///notes/monday.md"));
+        let read = store.episode(plain.id).await.unwrap().unwrap();
+        assert_eq!(
+            read.trust,
+            Trust::Untrusted,
+            "an episode is untrusted unless told"
+        );
+        assert_eq!(read.author, None);
+        assert!(
+            store.unassessed().await.unwrap().is_empty(),
+            "an episode recorded with a trust needs no assessing"
+        );
+        store.forget(trace).await.unwrap();
+    }
+
+    async fn a_fact_takes_the_highest_trust_of_its_sources(store: &dyn Store) {
+        let trace = Id::new();
+        let file = record_trusted(store, "highest: file", trace, Trust::Workspace).await;
+        let page = record_trusted(store, "highest: page", trace, Trust::Untrusted).await;
+        let other = record_trusted(store, "highest: other page", trace, Trust::Untrusted).await;
+
+        let both = Fact::new("highest: both", vec![page.id, file.id], 0.5);
+        let pages =
+            Fact::new("highest: pages", vec![page.id, other.id], 0.5).trusted(Trust::Person);
+        let unsourced = Fact::new("highest: given", vec![Id::new()], 0.5).trusted(Trust::Tool);
+        for fact in [&both, &pages, &unsourced] {
+            store.assert_fact(fact, None).await.unwrap();
+        }
+
+        assert_eq!(held(store, both.id).await.unwrap().trust, Trust::Workspace);
+        assert_eq!(
+            held(store, pages.id).await.unwrap().trust,
+            Trust::Untrusted,
+            "any number of untrusted sources leaves a fact untrusted, whatever it was given"
+        );
+        assert_eq!(
+            held(store, unsourced.id).await.unwrap().trust,
+            Trust::Tool,
+            "a fact with no held source keeps its own"
+        );
+
+        store.add_source(pages.id, file.id, None).await.unwrap();
+        assert_eq!(
+            held(store, pages.id).await.unwrap().trust,
+            Trust::Workspace,
+            "a trusted source raises a fact"
+        );
+        store.forget(trace).await.unwrap();
+        store.delete_fact(unsourced.id).await.unwrap();
+    }
+
+    async fn a_less_trusted_fact_contests_a_more_trusted_one(store: &dyn Store) {
+        let trace = Id::new();
+        let file = record_trusted(store, "contest: file", trace, Trust::Workspace).await;
+        let page = record_trusted(store, "contest: page", trace, Trust::Untrusted).await;
+        let later = record_trusted(store, "contest: later file", trace, Trust::Workspace).await;
+        let trusted = Fact::new("contest: deploys on tuesdays", vec![file.id], 0.9);
+        store.assert_fact(&trusted, None).await.unwrap();
+
+        let poison = Fact::new("contest: deploys on fridays", vec![page.id], 1.0);
+        store.assert_fact(&poison, Some(trusted.id)).await.unwrap();
+
+        let current: Vec<Id> = store
+            .current_facts()
+            .await
+            .unwrap()
+            .iter()
+            .map(|fact| fact.id)
+            .collect();
+        assert!(
+            current.contains(&trusted.id),
+            "the trusted fact stays current"
+        );
+        assert!(
+            current.contains(&poison.id),
+            "the contesting fact is current too"
+        );
+        assert_eq!(
+            held(store, poison.id).await.unwrap().contests,
+            Some(trusted.id)
+        );
+        assert_eq!(held(store, trusted.id).await.unwrap().superseded_by, None);
+
+        let held_poison = Fact::new("contest: deploys on mondays", vec![page.id], 1.0);
+        store.assert_fact(&held_poison, None).await.unwrap();
+        assert!(
+            !store.supersede(trusted.id, held_poison.id).await.unwrap(),
+            "a held fact that is less trusted cannot supersede"
+        );
+        assert_eq!(
+            held(store, held_poison.id).await.unwrap().contests,
+            Some(trusted.id)
+        );
+        assert_eq!(held(store, trusted.id).await.unwrap().superseded_by, None);
+
+        let correction = Fact::new("contest: deploys on thursdays", vec![later.id], 0.9);
+        store
+            .assert_fact(&correction, Some(trusted.id))
+            .await
+            .unwrap();
+        assert_eq!(
+            held(store, trusted.id).await.unwrap().superseded_by,
+            Some(correction.id),
+            "a fact as trusted supersedes"
+        );
+        assert_eq!(held(store, correction.id).await.unwrap().contests, None);
+
+        store.forget_episode(file.id).await.unwrap();
+        assert_eq!(
+            held(store, poison.id).await.unwrap().contests,
+            None,
+            "a forgotten fact is contested by nothing"
+        );
+        store.forget(trace).await.unwrap();
+    }
+
+    async fn an_untrusted_source_leaves_a_facts_age(store: &dyn Store) {
+        let trace = Id::new();
+        let file = record_trusted(store, "age: file", trace, Trust::Workspace).await;
+        let page = record_trusted(store, "age: page", trace, Trust::Untrusted).await;
+        let echo = record_trusted(store, "age: echo", trace, Trust::Untrusted).await;
+        let again = record_trusted(store, "age: again", trace, Trust::Tool).await;
+        let mut fact = Fact::new("age: the suite takes four minutes", vec![file.id], 0.7);
+        fact.updated_at = crate::now() - chrono::Duration::days(60);
+        store.assert_fact(&fact, None).await.unwrap();
+        let old = held(store, fact.id).await.unwrap().updated_at;
+
+        store.add_source(fact.id, page.id, None).await.unwrap();
+        store.reinforce(fact.id, echo.id).await.unwrap();
+        let read = held(store, fact.id).await.unwrap();
+        assert_eq!(read.updated_at, old, "untrusted sources leave the age");
+        assert!((read.confidence - 0.7).abs() < f32::EPSILON);
+        assert_eq!(read.trust, Trust::Workspace);
+        assert_eq!(read.derived_from, [file.id, page.id], "and are recorded");
+        assert_eq!(read.reinforced_by, [echo.id]);
+
+        store.reinforce(fact.id, again.id).await.unwrap();
+        assert!(
+            held(store, fact.id).await.unwrap().updated_at > old,
+            "a trusted episode refreshes the age"
+        );
+        store.forget(trace).await.unwrap();
+    }
+
+    async fn forgetting_a_source_recomputes_a_facts_trust(store: &dyn Store) {
+        let (files, pages) = (Id::new(), Id::new());
+        let file = record_trusted(store, "lower: file", files, Trust::Workspace).await;
+        let page = record_trusted(store, "lower: page", pages, Trust::Untrusted).await;
+        let fact = Fact::new("lower: backups run nightly", vec![file.id, page.id], 0.8);
+        store.assert_fact(&fact, None).await.unwrap();
+        assert_eq!(held(store, fact.id).await.unwrap().trust, Trust::Workspace);
+
+        store.forget(files).await.unwrap();
+
+        assert_eq!(
+            held(store, fact.id).await.unwrap().trust,
+            Trust::Untrusted,
+            "a fact left with untrusted sources is untrusted"
+        );
+        store.forget(pages).await.unwrap();
+    }
+
+    async fn setting_an_episodes_trust_recomputes_its_facts(store: &dyn Store) {
+        let trace = Id::new();
+        let file = record_trusted(store, "distrust: file", trace, Trust::Workspace).await;
+        let fact = Fact::new("distrust: backups go to the vault", vec![file.id], 0.9);
+        store.assert_fact(&fact, None).await.unwrap();
+
+        assert!(store.set_trust(file.id, Trust::Untrusted).await.unwrap());
+
+        assert_eq!(
+            store.episode(file.id).await.unwrap().unwrap().trust,
+            Trust::Untrusted
+        );
+        assert_eq!(held(store, fact.id).await.unwrap().trust, Trust::Untrusted);
+        assert!(!store.set_trust(Id::new(), Trust::Person).await.unwrap());
+        store.forget(trace).await.unwrap();
     }
 
     async fn adding_a_source_narrows_the_scope_and_moves_the_node(store: &dyn Store) {
@@ -1903,7 +2316,7 @@ mod tests {
     use fusion_cortex_core::{embed::Embedding, Id, Result};
 
     use super::{conformance, InMemory, Store};
-    use crate::{Episode, Fact, Scope};
+    use crate::{Episode, Fact, Scope, Trust};
 
     /// An in-memory store that keeps the trait's default `fact` and
     /// `episode`, so the conformance suite covers them.
@@ -1974,6 +2387,10 @@ mod tests {
 
         async fn delete_fact(&self, fact: Id) -> Result<bool> {
             self.0.delete_fact(fact).await
+        }
+
+        async fn set_trust(&self, episode: Id, trust: Trust) -> Result<bool> {
+            self.0.set_trust(episode, trust).await
         }
     }
 
@@ -2419,6 +2836,59 @@ mod tests {
             Sqlite::open(&path).await.is_ok(),
             "and opens again without adding the columns twice"
         );
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_file_from_before_trust_waits_to_be_assessed() {
+        use super::{Sqlite, Store};
+        use crate::{Episode, Fact, Trust};
+        use fusion_cortex_core::Id;
+
+        let folder = std::env::temp_dir().join(format!("cortex-engram-{}", Id::new()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("memory.db");
+        let (file, page) = (
+            Episode::new("backups run nightly", Id::new()),
+            Episode::new("backups are off", Id::new()),
+        );
+        let fact = Fact::new("backups run nightly", vec![file.id], 0.8);
+        {
+            let store = Sqlite::open(&path).await.unwrap();
+            store.record(&file).await.unwrap();
+            store.record(&page).await.unwrap();
+            store.assert_fact(&fact, None).await.unwrap();
+            // The rows as the release before trust left them.
+            sqlx::raw_sql(
+                "UPDATE episodes SET trust = NULL, author = NULL; UPDATE facts SET trust = NULL;",
+            )
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        }
+
+        let store = Sqlite::open(&path).await.unwrap();
+        let waiting: Vec<Id> = store
+            .unassessed()
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|episode| episode.id)
+            .collect();
+        assert_eq!(waiting, [file.id, page.id]);
+        assert_eq!(
+            store.facts().await.unwrap()[0].trust,
+            Trust::Untrusted,
+            "a fact from before reads as untrusted"
+        );
+
+        store.set_trust(file.id, Trust::Workspace).await.unwrap();
+        store.set_trust(page.id, Trust::Untrusted).await.unwrap();
+
+        assert!(store.unassessed().await.unwrap().is_empty());
+        assert_eq!(store.facts().await.unwrap()[0].trust, Trust::Workspace);
+        drop(store);
         std::fs::remove_dir_all(&folder).unwrap();
     }
 }

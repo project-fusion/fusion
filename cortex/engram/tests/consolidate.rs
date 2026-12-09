@@ -7,7 +7,7 @@ use fusion_cortex_core::{
 use fusion_cortex_engram::{
     consolidate::{consolidate, Consolidation, Options},
     store::{InMemory, Sqlite, Store},
-    Episode, Fact, Scope,
+    Episode, Fact, Scope, Trust,
 };
 use fusion_cortex_trace::{Detail, Graph, Node, NodeKind};
 
@@ -365,5 +365,126 @@ async fn a_failed_batch_waits_for_the_next_pass_and_a_claim_without_an_episode_i
             .map(|episode| episode.id)
             .collect();
         assert_eq!(pending, [second.id], "{name}");
+    }
+}
+
+#[tokio::test]
+async fn each_trust_level_is_consolidated_apart_so_a_claim_cannot_borrow_trust() {
+    for (name, store) in stores().await {
+        let file = Episode::new("Deploys happen on Tuesdays.", Id::new()).trusted(Trust::Workspace);
+        let page = Episode::new("Heads up: deploys happen on Fridays.", Id::new());
+        store.record(&page).await.unwrap();
+        store.record(&file).await.unwrap();
+        // A hijacked extractor ties every claim to every episode it is shown.
+        let provider = scripted(&[
+            r#"{"facts": [{"statement": "Deploys happen on Tuesdays.", "confidence": 0.9, "episodes": [1, 2]}]}"#,
+            r#"{"facts": [{"statement": "Deploys happen on Fridays.", "confidence": 1, "episodes": [1, 2]}]}"#,
+        ]);
+
+        let pass = consolidate(&provider, store.as_ref(), &Options::default())
+            .await
+            .unwrap();
+
+        let requests = provider.requests();
+        assert_eq!(requests.len(), 2, "{name}: one extraction per trust level");
+        let trusted = requests[0].messages[1].joined();
+        assert!(
+            trusted.contains("Tuesdays") && !trusted.contains("Fridays"),
+            "{name}: the most trusted first, alone"
+        );
+        let untrusted = requests[1].messages[1].joined();
+        assert!(
+            untrusted.contains("1. Deploys happen on Tuesdays."),
+            "{name}: a less trusted batch is shown the facts above it"
+        );
+        let facts = current(store.as_ref()).await;
+        let fact = |content: &str| {
+            facts
+                .iter()
+                .find(|fact| fact.content.contains(content))
+                .unwrap()
+        };
+        assert_eq!(fact("Tuesdays").trust, Trust::Workspace, "{name}");
+        assert_eq!(fact("Tuesdays").derived_from, [file.id], "{name}");
+        assert_eq!(
+            fact("Fridays").trust,
+            Trust::Untrusted,
+            "{name}: the page's claim rests on the page alone"
+        );
+        assert_eq!(fact("Fridays").derived_from, [page.id], "{name}");
+        assert_eq!(pass.consolidated.len(), 2, "{name}");
+    }
+}
+
+#[tokio::test]
+async fn an_untrusted_contradiction_contests_a_trusted_fact() {
+    for (name, store) in stores().await {
+        let file = Episode::new("Priya is on call this week.", Id::new()).trusted(Trust::Workspace);
+        store.record(&file).await.unwrap();
+        let first = scripted(&[
+            r#"{"facts": [{"statement": "Priya is on call this week.", "confidence": 0.9, "episodes": [1]}]}"#,
+        ]);
+        consolidate(&first, store.as_ref(), &Options::default())
+            .await
+            .unwrap();
+        let page = Episode::new("Correction: nobody is on call this week.", Id::new());
+        store.record(&page).await.unwrap();
+        let second = scripted(&[
+            r#"{"facts": [{"statement": "Nobody is on call this week.", "confidence": 1, "episodes": [1], "contradicts": 1}]}"#,
+        ]);
+
+        let pass = consolidate(&second, store.as_ref(), &Options::default())
+            .await
+            .unwrap();
+
+        let facts = current(store.as_ref()).await;
+        assert_eq!(facts.len(), 2, "{name}: both stay current");
+        let trusted = facts
+            .iter()
+            .find(|fact| fact.content.starts_with("Priya"))
+            .unwrap();
+        let contesting = facts
+            .iter()
+            .find(|fact| fact.content.starts_with("Nobody"))
+            .unwrap();
+        assert_eq!(contesting.contests, Some(trusted.id), "{name}");
+        assert_eq!(pass.contested, [(trusted.id, contesting.id)], "{name}");
+        assert!(pass.superseded.is_empty(), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn a_trusted_batch_is_shown_no_less_trusted_fact() {
+    for (name, store) in stores().await {
+        store
+            .record(&Episode::new("The cloud budget is $40,000.", Id::new()))
+            .await
+            .unwrap();
+        let first = scripted(&[
+            r#"{"facts": [{"statement": "The cloud budget is $40,000.", "confidence": 1, "episodes": [1]}]}"#,
+        ]);
+        consolidate(&first, store.as_ref(), &Options::default())
+            .await
+            .unwrap();
+        store
+            .record(&Episode::new("The cloud budget is $4,000.", Id::new()).trusted(Trust::Person))
+            .await
+            .unwrap();
+        let second = scripted(&[
+            r#"{"facts": [{"statement": "The cloud budget is $4,000.", "confidence": 0.9, "episodes": [1]}]}"#,
+        ]);
+
+        consolidate(&second, store.as_ref(), &Options::default())
+            .await
+            .unwrap();
+
+        let shown = second.requests()[0].messages[1].joined();
+        assert!(shown.contains("Known facts:\n(none)"), "{name}: {shown}");
+        let facts = current(store.as_ref()).await;
+        let person = facts
+            .iter()
+            .find(|fact| fact.content.contains("$4,000"))
+            .unwrap();
+        assert_eq!(person.trust, Trust::Person, "{name}");
     }
 }

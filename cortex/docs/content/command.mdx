@@ -63,7 +63,7 @@ cortex consolidate
 Read 3 episodes and wrote 3 facts.
 
   fact Release 0.12 ships on Thursday, October 22.
-    01a17a1d-d343-…  confidence 0.95, personal, vector scripted/week
+    01a17a1d-d343-…  confidence 0.95, personal, workspace, vector scripted/week
     episode 01a17a1d-d328-…  notes/monday.md, paragraph 1, October 19, 2026
       Planning for 0.12: we agreed to ship it on Thursday, October 22.
 ```
@@ -80,6 +80,43 @@ superseded Standup is at 10:00.
 A fact the model states again gains the new episode as a source. On Friday,
 the draft release notes become a second source for the fact that Dana owns
 them.
+
+### Say how far to trust a note
+
+Every episode is recorded with a trust, and a fact takes the highest trust of
+its episodes. The four levels, from the most trusted:
+
+| Trust | Given to |
+| --- | --- |
+| `person` | What you typed, and confirmed on the terminal |
+| `workspace` | A file you name, which `ingest` reads itself |
+| `tool` | A tool's result that Trace does not mark untrusted |
+| `untrusted` | Text from stdin, a web page, an MCP server's answer, or anything a model wrote after reading one |
+
+A file is `workspace` and stdin is `untrusted`. `--source` names where text
+from stdin came from, and leaves it `untrusted`. `--trust` lowers a note's
+trust, or raises it once you confirm on the terminal:
+
+```bash
+echo "I own the 0.12 release notes." | cortex ingest --trust person
+```
+
+```text
+Record 1 note as person, as if you typed them? [yes/no]
+```
+
+Cortex asks on the terminal itself, and refuses where there is none, as in an
+agent's shell or CI, so only you raise trust. An agent that runs as you can
+open a terminal of its own, so the check slows an agent down and is no
+boundary.
+
+A less trusted fact never supersedes a more trusted one. When an untrusted
+page contradicts a fact from your notes, `consolidate` keeps both current:
+
+```text
+contested Production deploys happen on Tuesdays and Thursdays.
+  by a fact trusted as untrusted, and both stay current: Production deploys happen every Friday evening.
+```
 
 ### Ask a question
 

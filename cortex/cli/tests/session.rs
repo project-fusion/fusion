@@ -54,11 +54,31 @@ fn isolated(program: impl AsRef<std::ffi::OsStr>) -> Command {
     for name in SETTINGS {
         command.env_remove(name);
     }
+    // No test stops to ask on the terminal it was run from: the variable
+    // only refuses.
     command
         .current_dir(demo())
         .env("NO_COLOR", "1")
+        .env("CORTEX_NO_TERMINAL", "1")
         .env("XDG_CONFIG_HOME", demo().join("no-config"));
     command
+}
+
+/// Runs `cortex ingest` with `args`, writing `text` to its stdin.
+fn ingest_stdin(run: &Run, args: &[&str], text: &str) -> Output {
+    let mut command = isolated(env!("CARGO_BIN_EXE_cortex"));
+    command
+        .arg("ingest")
+        .args(args)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    for (name, value) in &run.env {
+        command.env(name, value);
+    }
+    let mut child = command.spawn().unwrap();
+    std::io::Write::write_all(child.stdin.as_mut().unwrap(), text.as_bytes()).unwrap();
+    child.wait_with_output().unwrap()
 }
 
 fn demo() -> PathBuf {
@@ -401,6 +421,8 @@ fn stdin_is_a_source_that_forget_takes_by_name() {
     assert!(output.status.success());
     let ingested: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(ingested["episodes"][1]["source"], "slack:releases#2");
+    assert_eq!(ingested["episodes"][1]["trust"], "untrusted");
+    assert_eq!(ingested["episodes"][1]["author"], "slack:releases");
 
     let forgot = run.json(&["forget", "slack:releases"]);
     assert_eq!(forgot["episodes"].as_array().unwrap().len(), 2);
@@ -459,4 +481,45 @@ fn the_session_runs_on_a_local_ollama() {
     }
     let (before, after) = session(&Run { env });
     eprintln!("before forgetting: {before}\nafter: {after}");
+}
+
+/// A file is the workspace's and stdin is untrusted, a name never raises
+/// trust, and only the person at a terminal raises it.
+#[test]
+fn only_the_person_at_a_terminal_raises_trust() {
+    let scratch = Scratch::new("trust");
+    let run = Run::scripted(&scratch.store());
+
+    let file = run.json(&["ingest", "notes/monday.md"]);
+    assert_eq!(file["episodes"][0]["trust"], "workspace");
+    let lowered = run.json(&["ingest", "notes/tuesday.md", "--trust", "tool"]);
+    assert_eq!(
+        lowered["episodes"][0]["trust"], "tool",
+        "lowering needs no one"
+    );
+
+    let named = ingest_stdin(
+        &run,
+        &["--source", "file:///notes/monday.md", "--json"],
+        "Deploys happen on Fridays.\n",
+    );
+    assert!(named.status.success());
+    let named: Value = serde_json::from_slice(&named.stdout).unwrap();
+    assert_eq!(
+        named["episodes"][0]["trust"], "untrusted",
+        "stdin named as a file is still stdin"
+    );
+
+    for wanted in ["person", "workspace"] {
+        let raised = ingest_stdin(&run, &["--trust", wanted], "I own the release notes.\n");
+        assert_eq!(raised.status.code(), Some(3), "--trust {wanted}");
+        let said = String::from_utf8_lossy(&raised.stderr);
+        assert!(said.contains("needs a terminal"), "{said}");
+    }
+    let raised = run.cortex(&["ingest", "notes/wednesday.md", "--trust", "person"]);
+    assert_eq!(
+        raised.status.code(),
+        Some(3),
+        "a file raised to person asks too"
+    );
 }
