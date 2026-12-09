@@ -14,6 +14,7 @@ impl Reader<'_> {
         let not = || format!("`{}` is not a number or a length", syntax::source(nodes));
         match single(nodes).map_err(|()| not())? {
             Node::Number(value) => Ok(Quantity::Number(value)),
+            Node::Percentage(value) => Ok(Quantity::Percent(value)),
             Node::Dimension(value, unit) => length_unit(&unit)
                 .map(|unit| Quantity::Length(value, unit))
                 .ok_or_else(not),
@@ -32,6 +33,12 @@ impl Reader<'_> {
                     Box::new(self.quantity(value)?),
                     Box::new(self.quantity(step)?),
                 )),
+                [ref up, ref value, ref step] if words(up) == [Node::Ident("up".into())] => {
+                    Ok(Quantity::RoundUp(
+                        Box::new(self.quantity(value)?),
+                        Box::new(self.quantity(step)?),
+                    ))
+                }
                 _ => Err(not()),
             },
             Node::Function(name, arguments) if name == "var" => {
@@ -98,7 +105,11 @@ impl Reader<'_> {
     }
 
     fn layer(&mut self, nodes: &[Node]) -> Result<Layer, String> {
-        let written = words(nodes);
+        let mut written = words(nodes);
+        let inset = matches!(written.first(), Some(Node::Ident(word)) if word == "inset");
+        if inset {
+            written.remove(0);
+        }
         let (lengths, color) = match written.split_last() {
             Some((tail, rest)) if rest.len() >= 2 && colorful(tail) => {
                 (rest, Some(self.color(from_ref(tail))?))
@@ -115,7 +126,11 @@ impl Reader<'_> {
             .iter()
             .map(|node| self.quantity(from_ref(node)))
             .collect::<Result<_, _>>()?;
-        Ok(Layer { lengths, color })
+        Ok(Layer {
+            inset,
+            lengths,
+            color,
+        })
     }
 
     pub(super) fn filters(&mut self, nodes: &[Node]) -> Result<Filters, String> {
@@ -124,11 +139,19 @@ impl Reader<'_> {
                 return self.var(arguments, Self::filters).map(Filters::Var);
             }
         }
+        if let [Node::Ident(none)] = nodes {
+            if none == "none" {
+                return Ok(Filters::None);
+            }
+        }
         words(nodes)
             .iter()
             .map(|node| match node {
                 Node::Function(name, arguments) if name == "blur" => {
                     self.quantity(arguments).map(Filter::Blur)
+                }
+                Node::Function(name, arguments) if name == "brightness" => {
+                    self.quantity(arguments).map(Filter::Brightness)
                 }
                 Node::Function(name, arguments) if name == "saturate" => {
                     self.quantity(arguments).map(Filter::Saturate)

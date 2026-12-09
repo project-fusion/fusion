@@ -216,7 +216,21 @@ fn lengths_keep_their_rems_and_the_rest_is_what_native_reads() {
     assert_eq!(light("duration-fast"), Native::Number(120.0));
     assert_eq!(light("weight-medium"), Native::Number(500.0));
     assert_eq!(light("easing-standard"), text("cubic-bezier(0.2, 0, 0, 1)"));
-    assert_eq!(light("material-backdrop"), text("blur(16px) saturate(1.5)"));
+    assert_eq!(
+        light("material-backdrop"),
+        text("blur(16px) saturate(1.25) brightness(1.06)")
+    );
+    assert_eq!(light("material-rim"), text("none"));
+    assert_eq!(light("material-clear-dim"), Native::Number(0.45));
+    assert_eq!(light("material-press-scale"), Native::Number(1.06));
+    assert_eq!(
+        light("material-highlight"),
+        text("inset 0px 0px 0px 0px #00000000")
+    );
+    assert_eq!(
+        light("material-press-highlight"),
+        text("inset 0px 0px 0px 100vmax #ffffff66")
+    );
     assert_eq!(light("shadow-surface"), text("none"));
     assert_eq!(
         light("shadow-floating"),

@@ -37,6 +37,7 @@ fn unit(name: &str) -> Option<Unit> {
         "em" => Some(Unit::Em),
         "px" => Some(Unit::Px),
         "rem" => Some(Unit::Rem),
+        "vmax" => Some(Unit::Vmax),
         _ => None,
     }
 }
@@ -146,6 +147,16 @@ impl Reader<'_> {
                     first,
                     &Built::Name("transparent".to_owned()),
                     Weight::Scaled(*percent, by),
+                )
+            }
+            /* `alpha(color, ref('material-clear-dim'))`: the share is a
+            reference to a percentage. */
+            ("alpha", [first, by]) => {
+                let by = Box::new(self.built_quantity(by)?);
+                self.built_mix(
+                    first,
+                    &Built::Name("transparent".to_owned()),
+                    Weight::By(by),
                 )
             }
             ("mix", [first, Built::Number(percent), second, Built::Text(space)])
@@ -275,6 +286,10 @@ impl Reader<'_> {
         }
         match built {
             Built::Number(value) => Ok(Quantity::Number(*value)),
+            Built::Call(name, arguments) if name == "percent" => match arguments.as_slice() {
+                [Built::Number(value)] => Ok(Quantity::Percent(*value)),
+                _ => Err(format!("`{built}` does not hold one number")),
+            },
             Built::Call(name, _) if op(name).is_some() => {
                 self.built_math(built, false).map(Quantity::Calc)
             }
@@ -407,6 +422,17 @@ impl Reader<'_> {
     }
 
     fn built_layer(&mut self, built: &Built) -> Result<Layer, String> {
+        if let Some(inner) = arguments(built, "inset") {
+            let [inner] = inner else {
+                return Err(format!("`{built}` does not hold one shadow"));
+            };
+            let mut layer = self.built_layer(inner)?;
+            if layer.inset {
+                return Err(format!("`{built}` is inset twice"));
+            }
+            layer.inset = true;
+            return Ok(layer);
+        }
         let (lengths, color) = match arguments(built, "shadow") {
             Some([Built::List(lengths)]) => (lengths, None),
             Some([Built::List(lengths), color]) => (lengths, Some(self.built_color(color)?)),
@@ -419,12 +445,19 @@ impl Reader<'_> {
             .iter()
             .map(|one| self.built_quantity(one))
             .collect::<Result<_, _>>()?;
-        Ok(Layer { lengths, color })
+        Ok(Layer {
+            inset: false,
+            lengths,
+            color,
+        })
     }
 
     pub(super) fn built_filters(&mut self, built: &Built) -> Result<Filters, String> {
         if let Some(var) = self.named(built, Self::built_filters) {
             return var.map(Filters::Var);
+        }
+        if matches!(built, Built::Name(name) if name == "none") {
+            return Ok(Filters::None);
         }
         match arguments(built, "filters") {
             Some(list) => list
@@ -438,15 +471,17 @@ impl Reader<'_> {
 
     fn built_filter(&mut self, built: &Built) -> Result<Filter, String> {
         match built {
-            Built::Call(name, arguments) if name == "blur" || name == "saturate" => {
+            Built::Call(name, arguments)
+                if name == "blur" || name == "brightness" || name == "saturate" =>
+            {
                 let [amount] = arguments.as_slice() else {
                     return Err(format!("`{built}` does not hold one value"));
                 };
                 let amount = self.built_quantity(amount)?;
-                Ok(if name == "blur" {
-                    Filter::Blur(amount)
-                } else {
-                    Filter::Saturate(amount)
+                Ok(match name.as_str() {
+                    "blur" => Filter::Blur(amount),
+                    "brightness" => Filter::Brightness(amount),
+                    _ => Filter::Saturate(amount),
                 })
             }
             other => Err(format!("`{other}` is not a filter")),

@@ -124,6 +124,20 @@ fn a_token_of_each_kind_is_typed_and_written_as_css() {
             "blur(16px) saturate(1.5)",
         ),
         (
+            "material-b",
+            "filters(blur(px(16)), brightness(1.06))",
+            Kind::Filter,
+            "blur(16px) brightness(1.06)",
+        ),
+        ("material-c", "none", Kind::Filter, "none"),
+        ("material-d", "percent(45)", Kind::Number, "45%"),
+        (
+            "material-e",
+            "inset(shadow([0, 0, 0, vmax(100)], hex('ffffff')))",
+            Kind::Shadow,
+            "inset 0 0 0 100vmax #ffffff",
+        ),
+        (
             "font-a",
             "families('ui-sans-serif', quoted('Segoe UI'))",
             Kind::Family,
@@ -326,4 +340,25 @@ fn a_scaled_duration_prints_as_one_calc_and_evaluates_in_milliseconds() {
     let value = native(&registry.evaluate(feedback, Mode::Light).expect("evaluates"));
     assert_eq!(value, Native::Number(80.0));
     assert!(refused("duration-x", "times(ms(120), ms(2))").contains("is not a number"));
+}
+
+#[test]
+fn a_share_written_as_a_percentage_token_weights_a_mix() {
+    let registry = typed(&[
+        ("material-dim", "percent(25)"),
+        (
+            "material-wash",
+            "alpha(primitive('neutral-1000'), ref('material-dim'))",
+        ),
+    ])
+    .unwrap_or_else(|why| panic!("{}", why.join("\n")));
+    let wash = &registry.tokens()[1];
+    assert_eq!(
+        wash.css,
+        "color-mix(in oklab, var(--_helix-neutral-1000) var(--helix-material-dim), transparent)"
+    );
+    assert_eq!(
+        native(&registry.evaluate(wash, Mode::Light).unwrap()),
+        Native::Text("#00000040".to_owned())
+    );
 }

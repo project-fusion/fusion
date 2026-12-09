@@ -150,6 +150,7 @@ fn length_unit(unit: &str) -> Option<Unit> {
         "em" => Some(Unit::Em),
         "px" => Some(Unit::Px),
         "rem" => Some(Unit::Rem),
+        "vmax" => Some(Unit::Vmax),
         _ => None,
     }
 }
