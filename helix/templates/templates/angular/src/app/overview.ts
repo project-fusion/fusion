@@ -1,6 +1,5 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core'
 import { firstPage, members } from './data'
-import { DOCS } from './docs'
 
 /**
  * The data view.
@@ -20,7 +19,6 @@ import { DOCS } from './docs'
   templateUrl: './overview.html',
 })
 export class Overview {
-  protected readonly docs = DOCS
   protected readonly firstPage = firstPage
   protected readonly members = members
 }

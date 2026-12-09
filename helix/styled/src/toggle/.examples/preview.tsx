@@ -2,7 +2,6 @@ export function Example() {
   return (
     <helix-toggle-group
       default-value="one"
-      hint="How the results are laid out"
       label="View"
     >
       <helix-toggle value="one">List</helix-toggle>

@@ -132,7 +132,6 @@ export default async function Home() {
                   Theming band. */}
               <Eyebrow>Components</Eyebrow>
               <SectionTitle>The panel runs in your browser</SectionTitle>
-              <Lede>Each control in it is a custom element from the Helix package.</Lede>
               <helix-flex
                 align-items="start"
                 class="siteActions"

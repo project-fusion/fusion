@@ -482,21 +482,6 @@ a.cardItem:focus-visible .cardGo {
   padding-inline: var(--helix-space-sm);
 }
 
-/* A touch screen has no hover, so it has its own hint. */
-.hintTouch {
-  display: none;
-}
-
-@media (hover: none) {
-  .hint {
-    display: none;
-  }
-
-  .hintTouch {
-    display: inline;
-  }
-}
-
 /**
  * **On a phone the names stand up and the counts line up under them.** Five
  * columns of about fifty pixels cannot hold "Material Web" or "Shoelace" across,

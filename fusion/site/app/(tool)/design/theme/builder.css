@@ -15,12 +15,6 @@
   padding: var(--helix-space-lg);
 }
 
-/* The caption keeps its `xs` under the heading, now that the heading is a row
-   of the form's `lg` column rather than of a group with it. */
-.themeControlsLede {
-  margin-block-start: calc(var(--helix-space-xs) - var(--helix-space-lg));
-}
-
 /* **The heading's buttons are the toolbar's size.** Hide controls is the same
    function as the toolbar's Show controls, and at the default control size it
    drew 40 beside the toolbar's 32 and the header's 32. The press still
@@ -65,11 +59,6 @@
     to {
       box-shadow: 0 var(--helix-border-thin) 0 var(--helix-color-border);
     }
-  }
-
-  /* The heading's own end padding is the `xs` above the caption here. */
-  .themeControlsLede {
-    margin-block-start: calc(-1 * var(--helix-space-lg));
   }
 }
 

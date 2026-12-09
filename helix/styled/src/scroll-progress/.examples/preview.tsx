@@ -9,23 +9,14 @@ export function Example() {
         id="article"
       >
         <helix-text>
-          <p>Scroll this box and the bar above it fills.</p>
-          <p>
-            A long article reads better with a sense of how much is left, and the bar says it
-            without a number.
-          </p>
-          <p>It follows the box its for attribute names, and the page when there is none.</p>
-          <p>
-            It moves under reduced motion too, as a scrollbar does, because it follows the reader's
-            own hand.
-          </p>
-          <p>On paper it is hidden, since a printed page is not scrolled.</p>
-          <p>
-            A box with nothing to scroll reads as full, as a page that fits on one screen has been
-            read to its end.
-          </p>
-          <p>The bar scales rather than resizing, so following a scroll moves no layout.</p>
-          <p>Place it yourself, such as at the top of a sticky header.</p>
+          <p>Version 4.2 moves invoices to the new ledger.</p>
+          <p>Every invoice issued since March now carries its ledger entry, so a refund finds the line it reverses.</p>
+          <p>Exports gain a currency column, and totals in a mixed export sum per currency.</p>
+          <p>The reminder schedule is per customer: weekly, fortnightly or monthly.</p>
+          <p>Overdue invoices sort to the top of the list, oldest first.</p>
+          <p>Search finds an invoice by its number, its customer or its amount.</p>
+          <p>Bulk actions now cover archive, resend and download.</p>
+          <p>The old ledger stays readable until the end of the year.</p>
         </helix-text>
       </div>
     </div>

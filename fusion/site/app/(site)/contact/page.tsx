@@ -22,9 +22,7 @@ export default function Page() {
             {CONTACT.title}
           </helix-text>
           <helix-text as="p" class={styles.lede} data-measure emphasis="muted">
-            One address, read by the people who would do the work. What follows is what to put in
-            the first message and what happens after you send it, so neither is a thing you have to
-            guess at.
+            One address, read by the people who would do the work.
           </helix-text>
           {/*
            * *One control with two actions on the same address.**

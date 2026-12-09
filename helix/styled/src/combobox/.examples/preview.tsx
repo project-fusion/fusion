@@ -1,7 +1,6 @@
 export function Example() {
   return (
     <helix-combobox
-      hint="Type to narrow the list"
       label="Language"
       name="language"
       placeholder="Search languages"

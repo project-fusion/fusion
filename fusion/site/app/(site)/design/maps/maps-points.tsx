@@ -187,9 +187,7 @@ export function MapsPoints({ credit }: { credit: readonly CreditPart[] }) {
         />
       </helix-map>
       <helix-text aria-live="polite" emphasis="muted" scale="caption">
-        {pressed
-          ? `Pressed: ${pressed}`
-          : 'Press a count to zoom in. Press a point to see its name.'}
+        {pressed}
       </helix-text>
     </div>
   )

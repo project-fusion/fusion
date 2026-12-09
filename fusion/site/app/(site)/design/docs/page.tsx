@@ -31,8 +31,7 @@ export default function DocsIndex() {
         </helix-flex>
         <helix-text as="h1">Docs</helix-text>
         <helix-text as="p" class={styles.lede} emphasis="muted">
-          Install it, theme it, and the ideas underneath. Every family's own API lives on its page
-          under Components; these are the guides that cross families.
+          Install it, theme it, and the ideas underneath.
         </helix-text>
       </helix-flex>
 
