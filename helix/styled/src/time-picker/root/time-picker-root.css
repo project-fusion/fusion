@@ -120,10 +120,7 @@
 [part~="option"][data-between]::part(item) {
   background-color: var(
     --time-picker-range-color,
-    light-dark(
-      color-mix(in oklab, var(--helix-color-foreground) 10%, transparent),
-      var(--helix-color-selected)
-    )
+    light-dark(var(--helix-color-wash-lg), var(--helix-color-selected))
   );
 }
 

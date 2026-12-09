@@ -29,7 +29,7 @@
      1.09; in dark #212121 on #1e1e1e, 1.03. 10% of the ink measures 1.25 and
      1.26 on the group and the board in light and 1.30 to 1.35 in dark, about the
      1.23 of the page's own edges. A toned card keeps its tone as the edge, below. */
-  --_canvas-card-wash: color-mix(in oklab, var(--helix-color-foreground) 10%, transparent);
+  --_canvas-card-wash: var(--helix-color-wash-lg);
   /* A filled card's tint from the hook alone, which is nothing when the page
      sets no color, so the rule below falls back to the wash. */
   --_canvas-card-hook-fill: color-mix(

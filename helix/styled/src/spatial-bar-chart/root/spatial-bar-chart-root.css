@@ -151,7 +151,7 @@
     var(--helix-color-foreground) calc(30% - var(--spatial-bar-chart-shade, 0) * 66%),
     var(--helix-color-surface)
   );
-  --_spatial-bar-chart-line: color-mix(in oklab, var(--helix-color-foreground) 10%, transparent);
+  --_spatial-bar-chart-line: var(--helix-color-wash-lg);
 }
 
 :host([emphasis="muted"]) [part~="bar"][data-tone] [part="face"] {

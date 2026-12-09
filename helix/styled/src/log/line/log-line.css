@@ -50,7 +50,7 @@
    text, as a browser's console draws one. */
 [part="count"] {
   align-self: center;
-  background-color: color-mix(in oklab, var(--helix-color-foreground) 10%, transparent);
+  background-color: var(--helix-color-wash-lg);
   border-radius: var(--helix-radii-full);
   /* Full ink, since the pill is what is quieter and a tinted row takes the
      contrast of muted ink under 4.5:1 at this size. */

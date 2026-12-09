@@ -374,10 +374,7 @@
 [part~="cell"][aria-selected]:is([data-range-start], [data-range-middle], [data-range-end]) {
   background-color: var(
     --date-picker-range-color,
-    light-dark(
-      color-mix(in oklab, var(--helix-color-foreground) 10%, transparent),
-      var(--helix-color-selected)
-    )
+    light-dark(var(--helix-color-wash-lg), var(--helix-color-selected))
   );
 }
 
@@ -396,10 +393,7 @@
   box-shadow: 0 0 0 calc((var(--_calendar-row) - var(--_calendar-day)) / 2)
     var(
       --date-picker-range-color,
-      light-dark(
-        color-mix(in oklab, var(--helix-color-foreground) 10%, transparent),
-        var(--helix-color-selected)
-      )
+      light-dark(var(--helix-color-wash-lg), var(--helix-color-selected))
     );
 }
 

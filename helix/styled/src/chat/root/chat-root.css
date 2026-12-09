@@ -408,7 +408,7 @@
 /* A skeleton's fill: 8% of the ink, light enough to read as a shape rather
    than as anything to read. */
 [part="placeholder-line"] {
-  background-color: color-mix(in oklab, var(--helix-color-foreground) 8%, transparent);
+  background-color: var(--helix-color-wash-md);
   block-size: 1em;
   border-radius: var(--helix-radii-sm);
 }
