@@ -1,7 +1,7 @@
 export function Example() {
   return (
     <helix-checkbox-group
-      hint="Choose where you receive updates."
+      hint="Security alerts always go to email."
       label="Notifications"
       name="group"
       value="one,two"

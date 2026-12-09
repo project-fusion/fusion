@@ -77,7 +77,7 @@
       <!-- `onhelix-before-change` binds with `addEventListener`, so it takes
            the event's own name. -->
       <helix-input
-        hint="Lowercase and hyphens, whatever you type."
+        hint="Lowercase letters and hyphens."
         label="Handle"
         name="handle"
         value={handle}
