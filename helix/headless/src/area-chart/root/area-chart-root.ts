@@ -81,6 +81,19 @@ export interface AreaStack {
 }
 
 /**
+ * The `labels` row a chart with readings draws under its plot, kept empty
+ * while there is nothing to draw: one hidden label, so it is a label's line
+ * tall.
+ *
+ * **Kept so the chart does not grow when its readings come.** A chart that
+ * loads or has none drew its plot alone, and the labels row and the gap
+ * above it arrived with the readings: Line, Bar and Area stood 174 pixels
+ * tall while loading or empty and 196 once drawn, so the page under them
+ * moved 22 pixels when the data came.
+ */
+const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label" style="visibility: hidden">&nbsp;</span></div>`
+
+/**
  * @summary A chart that shows how a total is made up over time, as bands stacked on one another.
  *
  * @description
@@ -461,7 +474,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     const rows = this.sourceRows
     const stack = this.stack
     if (rows.length === 0 || stack.columns.length === 0) {
-      return html`${this.renderEmpty()}${this.renderLabelsKept()}`
+      return html`${this.renderEmpty()}${LABELS_KEPT}`
     }
     const top = this.overlap
       ? Math.max(0, ...stack.layers.map(highest))

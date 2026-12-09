@@ -96,6 +96,19 @@ interface BarFrame {
 }
 
 /**
+ * The `labels` row a chart with readings draws under its plot, kept empty
+ * while there is nothing to draw: one hidden label, so it is a label's line
+ * tall.
+ *
+ * **Kept so the chart does not grow when its readings come.** A chart that
+ * loads or has none drew its plot alone, and the labels row and the gap
+ * above it arrived with the readings: Line, Bar and Area stood 174 pixels
+ * tall while loading or empty and 196 once drawn, so the page under them
+ * moved 22 pixels when the data came.
+ */
+const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label" style="visibility: hidden">&nbsp;</span></div>`
+
+/**
  * @summary A chart that draws a table's categories as columns.
  *
  * @description
@@ -507,7 +520,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
     if (categories.length === 0) {
       return this.orientation === 'horizontal'
         ? this.renderEmpty()
-        : html`${this.renderEmpty()}${this.renderLabelsKept()}`
+        : html`${this.renderEmpty()}${LABELS_KEPT}`
     }
 
     const { domain, floor, other, widest, y, z } = this.frameOf(series, categories.length)
