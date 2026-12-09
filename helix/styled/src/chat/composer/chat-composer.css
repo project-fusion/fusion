@@ -501,6 +501,19 @@
   position: absolute;
 }
 
+/* **On a touch screen, room for both boxes**, since Send's sits after
+   Dictate's and took the overlap: drawn 28 apart by the row's 4 pixel gap,
+   Dictate pressed 32 by 44 and a tap just past the microphone sent the draft
+   (round 20). The margin is what the two boxes need beyond that gap: the
+   target less the drawn size (`control-tight` less `2xs`) less the gap, which
+   is the target less `control-tight`. Nothing under a mouse, where 28 already
+   clears 24. */
+@media (pointer: coarse) {
+  [part~="voice"] {
+    margin-inline-end: max(0px, var(--helix-size-target) - var(--helix-size-control-tight));
+  }
+}
+
 [part="mark"],
 [part~="voice"] svg {
   block-size: var(--helix-size-icon-tight);
