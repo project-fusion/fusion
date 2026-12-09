@@ -7,12 +7,12 @@
 # that day, and the events of that push were dropped rather than delayed. Main
 # then sat on a head no run had checked until the next merge.
 #
-# **Every hour, it looks at `main`'s head** and dispatches `verify` there when
-# no run of it exists for that commit other than a canceled one. A failed run
-# counts as a run: it is already visible, and running it again is a person's
-# call. A head younger than 15 minutes is left alone, since its push run may
-# still be queued, and a duplicate would only cancel it through the
-# concurrency group.
+# **Whenever any run of `verify` finishes, and every hour, it looks at
+# `main`'s head** and dispatches `verify` there when no run of it exists for
+# that commit other than a canceled one. A failed run counts as a run: it is
+# already visible, and running it again is a person's call. A head younger
+# than 15 minutes is left alone, since its push run may still be queued, and a
+# duplicate would only cancel it through the concurrency group.
 #
 # **A head that asks for no run is judged by its parent.** A release ends by
 # pushing a commit that stamps the new version into the manifests, with the
@@ -20,12 +20,22 @@
 # design. The watch walks back past such commits to the first one without the
 # marker, and checks that one.
 #
+# **A finished run of `verify` is what wakes it, and the hour is a backstop.**
+# GitHub runs this repository's schedules late: the weekly ones started 5 to 14
+# hours after their time from October to December 2026, and the hourly one here
+# did not start once in its first five hours. A finished run of `verify`, on any
+# pull request or on `main`, arrives within minutes while anyone is working.
+# Its own dispatched run wakes it again, finds that run, and stops.
+#
 # **`workflow_dispatch` and not a push**, because a token's dispatch starts a
 # workflow where a token's push would not, and a run of `verify` on a dispatch
 # has no `before`, so every job runs: see `verify.yml`.
 name: verify watch
 
 on:
+  workflow_run:
+    workflows: [verify]
+    types: [completed]
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
