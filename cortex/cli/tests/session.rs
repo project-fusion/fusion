@@ -542,3 +542,36 @@ fn only_the_person_at_a_terminal_confirms_a_fact() {
     let unknown = run.cortex(&["confirm", "ffffffff"]);
     assert_eq!(unknown.status.code(), Some(3));
 }
+
+/// `forget --prefix` takes every source whose address starts with the
+/// target, and `--dry-run` changes nothing; `distrust` lowers what it names.
+#[test]
+fn a_prefix_forgets_every_source_under_it_and_a_dry_run_forgets_nothing() {
+    let scratch = Scratch::new("prefix");
+    let run = Run::scripted(&scratch.store());
+    run.json(&["ingest", "notes/monday.md", "--at", "2026-10-19"]);
+    run.json(&["ingest", "notes/tuesday.md", "--at", "2026-10-20"]);
+
+    let preview = run.json(&["forget", "notes/", "--prefix", "--dry-run"]);
+    assert_eq!(preview["dry_run"], true);
+    let both = preview["episodes"].as_array().unwrap().len();
+    assert!(both >= 2, "{preview}");
+    let lowered = run.json(&["distrust", "notes/mon", "--prefix", "--dry-run"]);
+    assert_eq!(lowered["dry_run"], true);
+    let monday = lowered["episodes"].as_array().unwrap().len();
+    assert!(monday >= 1 && monday < both, "{lowered}");
+
+    let distrusted = run.json(&["distrust", "notes/mon", "--prefix"]);
+    assert!(
+        distrusted["episodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|episode| episode["trust"] == "workspace"),
+        "listed as they were"
+    );
+    let forgot = run.json(&["forget", "notes/", "--prefix"]);
+    assert_eq!(forgot["episodes"].as_array().unwrap().len(), both);
+    let nothing = run.cortex(&["forget", "notes/", "--prefix"]);
+    assert_eq!(nothing.status.code(), Some(3));
+}

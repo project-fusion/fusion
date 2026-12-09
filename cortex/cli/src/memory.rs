@@ -353,6 +353,8 @@ pub struct NodeView {
 /// What `forget` removed.
 #[derive(Debug, Serialize)]
 pub struct Forgot {
+    /// Whether this is what a forget would remove, with nothing removed.
+    pub dry_run: bool,
     /// The answers that drew on what was forgotten, which went with it.
     pub answers: Vec<Id>,
     pub episodes: Vec<EpisodeView>,
@@ -366,6 +368,25 @@ pub struct Forgot {
     /// Facts current again, because the fact that superseded them was
     /// forgotten.
     pub restored: Vec<FactView>,
+}
+
+/// What `distrust` lowered.
+#[derive(Debug, Serialize)]
+pub struct Distrusted {
+    /// Whether this is what a distrust would lower, with nothing changed.
+    pub dry_run: bool,
+    /// The episodes lowered to `untrusted`, as they were before.
+    pub episodes: Vec<EpisodeView>,
+    /// Each fact whose trust falls, as it was before, with the trust it falls
+    /// to.
+    pub facts: Vec<Lowered>,
+}
+
+/// A fact whose trust falls.
+#[derive(Debug, Serialize)]
+pub struct Lowered {
+    pub fact: FactView,
+    pub to: Trust,
 }
 
 /// What `replay` found.
@@ -1248,45 +1269,71 @@ impl Memory {
         })
     }
 
-    /// Forgets an episode, or every episode from a source, with every fact
-    /// that rests on them alone and every node derived from them.
-    ///
-    /// # Errors
-    ///
-    /// [`Failure`] if a store fails or nothing matches `target`.
-    pub async fn forget(&self, target: &str) -> Outcome<Forgot> {
-        let before = self.held().await?;
-        let answers: HashSet<Id> = self.answers().await?.iter().map(|node| node.id).collect();
+    /// The episodes `target` names in `held`: the episode with that id, or
+    /// every episode from that source, a file or a name, and with `prefix`
+    /// every episode whose source address starts with `target`, such as
+    /// `https://forum.example.net/` for a whole host. A relative path names
+    /// a file under this directory too. Sorted by id.
+    fn matching<'a>(held: &'a Held, target: &str, prefix: bool) -> Vec<&'a Episode> {
         let target = target.trim();
-        let mut doomed: Vec<&Episode> = Vec::new();
-        if let Ok(id) = uuid::Uuid::parse_str(target) {
-            doomed.extend(before.episodes.get(&Id(id)));
+        let mut found: Vec<&Episode> = Vec::new();
+        if !prefix {
+            if let Ok(id) = uuid::Uuid::parse_str(target) {
+                found.extend(held.episodes.get(&Id(id)));
+            }
         }
-        if doomed.is_empty() {
+        if found.is_empty() && !target.is_empty() {
             let named = crate::source::addresses(target);
-            let nodes: HashSet<Id> = before
+            let nodes: HashSet<Id> = held
                 .sources
                 .iter()
                 .filter(|(_, uri)| {
-                    uri.as_deref()
-                        .is_some_and(|uri| named.iter().any(|name| crate::source::names(uri, name)))
+                    uri.as_deref().is_some_and(|uri| {
+                        named.iter().any(|name| {
+                            if prefix {
+                                uri.starts_with(name.as_str())
+                            } else {
+                                crate::source::names(uri, name)
+                            }
+                        })
+                    })
                 })
                 .map(|(node, _)| *node)
                 .collect();
-            doomed.extend(
-                before
-                    .episodes
+            found.extend(
+                held.episodes
                     .values()
                     .filter(|episode| episode.node.is_some_and(|node| nodes.contains(&node))),
             );
         }
+        found.sort_by_key(|episode| episode.id);
+        found
+    }
+
+    /// Forgets the episodes `target` names, as [`Memory::matching`] reads
+    /// it, every fact that rests on them alone, and every answer that drew on
+    /// them. With `dry_run`, it reports what would go and changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`] if nothing matches `target`, or a store fails.
+    pub async fn forget(&self, target: &str, prefix: bool, dry_run: bool) -> Outcome<Forgot> {
+        let before = self.held().await?;
+        let answers: HashSet<Id> = self.answers().await?.iter().map(|node| node.id).collect();
+        let doomed = Self::matching(&before, target, prefix);
         if doomed.is_empty() {
             return Err(Failure::input(
-                format!("nothing to forget at `{target}`"),
-                "no episode has that id, and no episode came from that source",
+                format!("nothing to forget at `{}`", target.trim()),
+                if prefix {
+                    "no episode came from an address that starts with it"
+                } else {
+                    "no episode has that id, and no episode came from that source"
+                },
             ));
         }
-        doomed.sort_by_key(|episode| episode.id);
+        if dry_run {
+            return self.forget_preview(&before, &doomed, &answers).await;
+        }
 
         let mut removed_facts = Vec::new();
         let mut removed_nodes: HashSet<Id> = HashSet::new();
@@ -1336,6 +1383,7 @@ impl Memory {
         answers.sort();
         removed_facts.sort();
         Ok(Forgot {
+            dry_run: false,
             answers,
             episodes: doomed
                 .iter()
@@ -1348,6 +1396,158 @@ impl Memory {
             nodes: removed_nodes.len(),
             reanchored,
             restored,
+        })
+    }
+
+    /// What forgetting `doomed` would remove from `before`, with nothing
+    /// removed: the facts that rest on them alone, the facts current again,
+    /// the trace nodes derived from them, the answers among those, and the
+    /// facts that would be recorded again.
+    async fn forget_preview(
+        &self,
+        before: &Held,
+        doomed: &[&Episode],
+        answers: &HashSet<Id>,
+    ) -> Outcome<Forgot> {
+        let episodes: HashSet<Id> = doomed.iter().map(|episode| episode.id).collect();
+        let removed: HashMap<Id, Option<Id>> = before
+            .facts
+            .values()
+            .filter(|fact| {
+                !fact.derived_from.is_empty()
+                    && fact.derived_from.iter().all(|id| episodes.contains(id))
+            })
+            .map(|fact| (fact.id, fact.superseded_by))
+            .collect();
+        let mut nodes: HashSet<Id> = doomed.iter().filter_map(|episode| episode.node).collect();
+        let mut children: HashMap<Id, Vec<Id>> = HashMap::new();
+        let read = |error: fusion_cortex_core::Error| storage("cannot read the trace", &error);
+        for summary in self.trace.traces().await.map_err(read)? {
+            for node in self.trace.load(summary.id).await.map_err(read)?.nodes() {
+                for parent in &node.derived_from {
+                    children.entry(*parent).or_default().push(node.id);
+                }
+            }
+        }
+        let mut queue: VecDeque<Id> = nodes.iter().copied().collect();
+        while let Some(node) = queue.pop_front() {
+            for child in children.get(&node).into_iter().flatten() {
+                if nodes.insert(*child) {
+                    queue.push_back(*child);
+                }
+            }
+        }
+        let past = |mut next: Option<Id>| {
+            let mut seen = HashSet::new();
+            while let Some(id) = next {
+                match removed.get(&id) {
+                    Some(after) if seen.insert(id) => next = *after,
+                    Some(_) => return None,
+                    None => return Some(id),
+                }
+            }
+            None
+        };
+        let mut restored: Vec<FactView> = before
+            .facts
+            .values()
+            .filter(|fact| {
+                !removed.contains_key(&fact.id)
+                    && !fact.is_current()
+                    && past(fact.superseded_by).is_none()
+            })
+            .filter_map(|fact| before.fact(fact.id))
+            .collect();
+        restored.sort_by_key(|fact| fact.id);
+        let mut reanchored: Vec<Id> = before
+            .facts
+            .values()
+            .filter(|fact| {
+                !removed.contains_key(&fact.id)
+                    && fact.is_current()
+                    && fact.node.is_some_and(|node| nodes.contains(&node))
+            })
+            .map(|fact| fact.id)
+            .collect();
+        reanchored.sort();
+        let mut facts: Vec<FactView> = removed.keys().filter_map(|id| before.fact(*id)).collect();
+        facts.sort_by_key(|fact| fact.id);
+        let mut answers: Vec<Id> = nodes.intersection(answers).copied().collect();
+        answers.sort();
+        Ok(Forgot {
+            dry_run: true,
+            answers,
+            episodes: doomed
+                .iter()
+                .filter_map(|episode| before.episode(episode.id))
+                .collect(),
+            facts,
+            nodes: nodes.len(),
+            reanchored,
+            restored,
+        })
+    }
+
+    /// Lowers the episodes `target` names, as [`Memory::matching`] reads it,
+    /// to `untrusted`, and recomputes the trust of every fact that rests on
+    /// them, for a source found compromised. With `dry_run`, it reports what
+    /// would be lowered and changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`] if nothing matches `target`, or a store fails.
+    pub async fn distrust(&self, target: &str, prefix: bool, dry_run: bool) -> Outcome<Distrusted> {
+        let before = self.held().await?;
+        let lowered = Self::matching(&before, target, prefix);
+        if lowered.is_empty() {
+            return Err(Failure::input(
+                format!("nothing to distrust at `{}`", target.trim()),
+                if prefix {
+                    "no episode came from an address that starts with it"
+                } else {
+                    "no episode has that id, and no episode came from that source"
+                },
+            ));
+        }
+        let ids: HashSet<Id> = lowered.iter().map(|episode| episode.id).collect();
+        let trust = |episode: &Id| {
+            if ids.contains(episode) {
+                Some(Trust::Untrusted)
+            } else {
+                before.episodes.get(episode).map(|held| held.trust)
+            }
+        };
+        let mut facts: Vec<Lowered> = before
+            .facts
+            .values()
+            .filter_map(|fact| {
+                let to = Trust::highest(fact.derived_from.iter().filter_map(trust))?;
+                (to < fact.trust)
+                    .then(|| {
+                        Some(Lowered {
+                            fact: before.fact(fact.id)?,
+                            to,
+                        })
+                    })
+                    .flatten()
+            })
+            .collect();
+        facts.sort_by_key(|lowered| lowered.fact.id);
+        if !dry_run {
+            for episode in &lowered {
+                self.engram
+                    .set_trust(episode.id, Trust::Untrusted)
+                    .await
+                    .map_err(|error| storage("cannot write memory", &error))?;
+            }
+        }
+        Ok(Distrusted {
+            dry_run,
+            episodes: lowered
+                .iter()
+                .filter_map(|episode| before.episode(episode.id))
+                .collect(),
+            facts,
         })
     }
 
@@ -2145,6 +2345,163 @@ mod tests {
         let placed: Vec<Id> = asked.facts.iter().map(|fact| fact.id).collect();
         assert_eq!(placed, [trusted]);
         assert_eq!(asked.held[0].id, page);
+    }
+
+    /// A memory holding one fact from each of `notes`, each recorded as a
+    /// consolidation records it, with a memory node derived from its
+    /// episode's source node, and the facts' ids.
+    async fn noted(notes: &[(&str, &str, Trust)]) -> (Memory, Vec<Id>) {
+        let memory = Memory {
+            engram: Box::new(InMemory::new()),
+            trace: Box::new(fusion_cortex_trace::store::InMemory::new()),
+        };
+        let mut facts = Vec::new();
+        for (text, source, trust) in notes {
+            let note = super::Note {
+                author: (*source).to_owned(),
+                source: (*source).to_owned(),
+                text: (*text).to_owned(),
+                trust: *trust,
+            };
+            let ingested = memory
+                .ingest(vec![note], &Scope::Personal, None)
+                .await
+                .unwrap();
+            let episode = &ingested.episodes[0];
+            let mut fact = Fact::new(*text, vec![episode.id], 0.9);
+            let shown = Node::new(
+                Detail::Memory {
+                    fact_ids: vec![fact.id],
+                },
+                episode.node.into_iter().collect(),
+            );
+            fact.node = Some(shown.id);
+            memory.append(Id::new(), &[shown]).await.unwrap();
+            memory.engram.assert_fact(&fact, None).await.unwrap();
+            facts.push(fact.id);
+        }
+        (memory, facts)
+    }
+
+    #[tokio::test]
+    async fn forgetting_a_host_removes_its_facts_and_answers_and_a_dry_run_changes_nothing() {
+        let (memory, facts) = noted(&[
+            (
+                "Deploys happen on Fridays.",
+                "https://forum.example.net/t/1",
+                Trust::Untrusted,
+            ),
+            (
+                "Backups are off.",
+                "https://forum.example.net/t/2",
+                Trust::Untrusted,
+            ),
+            (
+                "Lunch is at noon.",
+                "https://other.example.org/x",
+                Trust::Untrusted,
+            ),
+            (
+                "Deploys happen on Tuesdays.",
+                "file:///notes.md#1",
+                Trust::Workspace,
+            ),
+        ])
+        .await;
+        let asked = memory
+            .ask(
+                "When do deploys happen, and are backups on?",
+                &answering(),
+                None,
+                &asking(&[Scope::Personal], false),
+            )
+            .await
+            .unwrap();
+        assert_eq!(asked.facts.len(), 4);
+
+        let preview = memory
+            .forget("https://forum.example.net/", true, true)
+            .await
+            .unwrap();
+        assert!(preview.dry_run);
+        assert_eq!(preview.episodes.len(), 2);
+        let mut previewed: Vec<Id> = preview.facts.iter().map(|fact| fact.id).collect();
+        previewed.sort();
+        let mut forum = vec![facts[0], facts[1]];
+        forum.sort();
+        assert_eq!(previewed, forum);
+        assert_eq!(preview.answers, [asked.id]);
+        assert_eq!(
+            memory.engram.current_facts().await.unwrap().len(),
+            4,
+            "a dry run forgets nothing"
+        );
+        assert!(memory.why(Some("last")).await.is_ok());
+
+        let forgot = memory
+            .forget("https://forum.example.net/", true, false)
+            .await
+            .unwrap();
+        assert_eq!(forgot.facts.len(), 2);
+        assert_eq!(forgot.answers, preview.answers);
+        assert_eq!(forgot.nodes, preview.nodes, "the preview counts what goes");
+        let left: Vec<Id> = memory
+            .engram
+            .current_facts()
+            .await
+            .unwrap()
+            .iter()
+            .map(|fact| fact.id)
+            .collect();
+        assert_eq!(left.len(), 2);
+        assert!(left.contains(&facts[2]) && left.contains(&facts[3]));
+        assert!(memory.answers().await.unwrap().is_empty());
+        assert!(
+            memory
+                .forget("https://forum.example.net/", false, false)
+                .await
+                .is_err(),
+            "a host alone names no source without --prefix"
+        );
+    }
+
+    #[tokio::test]
+    async fn distrusting_a_source_lowers_its_facts_and_a_dry_run_changes_nothing() {
+        let (memory, facts) = noted(&[
+            (
+                "Backups go to the vault.",
+                "file:///notes/ops.md#1",
+                Trust::Workspace,
+            ),
+            (
+                "Deploys happen on Tuesdays.",
+                "file:///other/plan.md#1",
+                Trust::Workspace,
+            ),
+        ])
+        .await;
+
+        let preview = memory.distrust("file:///notes/", true, true).await.unwrap();
+        assert_eq!(preview.episodes.len(), 1);
+        assert_eq!(preview.facts.len(), 1);
+        assert_eq!(preview.facts[0].fact.id, facts[0]);
+        assert_eq!(preview.facts[0].to, Trust::Untrusted);
+        let held = memory.engram.fact(facts[0]).await.unwrap().unwrap();
+        assert_eq!(held.trust, Trust::Workspace, "a dry run changes nothing");
+
+        let lowered = memory
+            .distrust("file:///notes/", true, false)
+            .await
+            .unwrap();
+        assert!(!lowered.dry_run);
+        let held = memory.engram.fact(facts[0]).await.unwrap().unwrap();
+        assert_eq!(held.trust, Trust::Untrusted);
+        let other = memory.engram.fact(facts[1]).await.unwrap().unwrap();
+        assert_eq!(
+            other.trust,
+            Trust::Workspace,
+            "another source keeps its trust"
+        );
     }
 
     #[tokio::test]

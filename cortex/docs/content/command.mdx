@@ -241,6 +241,30 @@ Removed 1 answer that drew on them and 11 trace nodes in all.
 A fact another episode supports stays. A fact that a forgotten fact superseded
 is current again, so forgetting Thursday's note brings back the 10:00 standup.
 
+`--prefix` forgets every episode whose source address starts with the target,
+such as every page from one host. `--dry-run` prints what would go, and
+forgets nothing:
+
+```bash
+cortex forget --prefix https://forum.example.net/ --dry-run
+```
+
+```text
+Would forget 2 episodes. Nothing is forgotten yet.
+  episode 01a25902-3272-…  https://forum.example.net/t/deploy-days, paragraph 1, December 8, 2026
+    Deploys happen every Friday evening.
+  episode 01a25902-327d-…  https://forum.example.net/t/backups, paragraph 1, December 8, 2026
+    Backups were turned off in November.
+
+Would remove 0 answers that drew on them and 2 trace nodes in all.
+```
+
+`distrust` takes the same targets, with `--prefix` and `--dry-run`, and lowers
+each episode to `untrusted`, for a source you trusted and found compromised.
+A fact keeps the highest trust of its sources, so a fact that another trusted
+episode supports keeps that trust, and the rest fall. `ask` then labels them,
+or holds them under quarantine.
+
 ### Ask again
 
 ```bash
