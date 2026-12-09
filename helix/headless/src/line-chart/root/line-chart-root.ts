@@ -628,7 +628,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
        in it, which is also how the pointer and the tooltip count them. */
     const readings = series.length === 0 ? [] : this.sourceRows.map((row) => row.label)
     if (readings.length === 0) {
-      return this.renderEmpty()
+      return html`${this.renderEmpty()}${this.renderLabelsKept()}`
     }
 
     const domain = this.range(series)

@@ -56,6 +56,12 @@ export declare class MixinChartStatusInterface {
    * holding `renderStatus`.
    */
   protected renderEmpty(): TemplateResult
+  /**
+   * The row of labels a chart with readings draws under its plot, kept empty
+   * while there is nothing to draw, so the chart is one height before and
+   * after its readings arrive.
+   */
+  protected renderLabelsKept(): TemplateResult
 }
 
 /**
@@ -179,6 +185,20 @@ export const MixinChartStatus = <T extends Constructor<ChartHost>>(
         part="plot"
         role=${named ? 'group' : nothing}
       >${this.renderStatus()}</div>`
+    }
+
+    /**
+     * The `labels` row, holding one hidden label so it is a label's line tall.
+     *
+     * **Kept so the chart does not grow when its readings come.** A chart
+     * that loads or has none drew its plot alone, and the labels row and the
+     * gap above it arrived with the readings: Line, Bar and Area stood 174
+     * pixels tall while loading or empty and 196 once drawn, so the page
+     * under them moved 22 pixels when the data came. A chart whose labels sit
+     * beside the plot, such as a horizontal Bar Chart, does not call it.
+     */
+    protected renderLabelsKept(): TemplateResult {
+      return html`<div aria-hidden="true" part="labels"><span part="label" style="visibility: hidden">&nbsp;</span></div>`
     }
 
     /** Records what the plot shows as the `active`, `empty`, `loading` and `error` states. */

@@ -505,7 +505,9 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
     }
     const categories = series.length === 0 ? [] : this.categorized.categories
     if (categories.length === 0) {
-      return this.renderEmpty()
+      return this.orientation === 'horizontal'
+        ? this.renderEmpty()
+        : html`${this.renderEmpty()}${this.renderLabelsKept()}`
     }
 
     const { domain, floor, other, widest, y, z } = this.frameOf(series, categories.length)
