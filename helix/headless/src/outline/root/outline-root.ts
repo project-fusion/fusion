@@ -15,6 +15,7 @@ import {
 import { render as drawInto, html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
 import { type Branch, levelOf, nest } from '../levels.js'
+import { drawSectionLinks, watchSections } from '../section/placed.js'
 
 /** The named slots a child goes to, which make it no part of the links. */
 const OWN_SLOTS = new Set(['heading', 'indicator'])
@@ -41,6 +42,12 @@ const isFragment = (element: Element): element is HTMLAnchorElement =>
  * `data-level` is at the top level.
  *
  * A heading slotted into `heading` names the navigation, in place of `label`.
+ *
+ * **Sections that bring their own links.** Wrap each section of the page in an
+ * Outline Section, with its `anchor`, `label` and `level`, and leave the
+ * outline empty. The outline then writes a link for each Outline Section in
+ * its document, in the order they stand, and styles those links as it styles
+ * yours. Links you pass in replace them.
  *
  * **Keyboard.** The links are your anchors, in the tab order as you wrote
  * them, so the outline adds no keys of its own: Tab moves through the links
@@ -95,7 +102,7 @@ const isFragment = (element: Element): element is HTMLAnchorElement =>
  * @practice Set `follow` on an outline with a scrollbar of its own. - It keeps the link of the section in view showing as you scroll the page.
  * @documentation https://fusion.dev/design/components/outline
  *
- * @slot - The links, as anchors with fragment hrefs, or lists holding them.
+ * @slot - The links, as anchors with fragment hrefs, or lists holding them. Left empty, it holds a link for each Outline Section in the document.
  * @slot heading - A heading above the links, such as "On this page". It names the navigation.
  * @slot indicator - A mark of your own, drawn inside the `indicator` part, where `--indicator-x`, `--indicator-y`, `--indicator-inline-size` and `--indicator-block-size` reach it.
  *
@@ -268,6 +275,9 @@ export class HelixHeadlessOutline extends HelixElement {
    * arriving, leaving or changing its level changes the lists drawn for them.
    */
   private childWatch: MutationObserver | undefined
+
+  /** Stops hearing the Outline Sections in the document, whose links it draws where it holds none of yours. */
+  private sectionWatch: (() => void) | undefined
 
   /**
    * The links, in document order. Empty on the server, which has no tree.
@@ -902,6 +912,8 @@ export class HelixHeadlessOutline extends HelixElement {
     super.disconnectedCallback()
     this.childWatch?.disconnect()
     this.childWatch = undefined
+    this.sectionWatch?.()
+    this.sectionWatch = undefined
     this.removeEventListener('click', this.handleClick)
     this.removeEventListener('focusin', this.handleFocusIn)
     this.removeEventListener('focusout', this.handleFocusOut)
@@ -949,6 +961,8 @@ export class HelixHeadlessOutline extends HelixElement {
       childList: true,
       subtree: true,
     })
+    this.sectionWatch = watchSections(() => drawSectionLinks(this))
+    drawSectionLinks(this)
     this.addEventListener('click', this.handleClick)
     this.addEventListener('focusin', this.handleFocusIn)
     this.addEventListener('focusout', this.handleFocusOut)
