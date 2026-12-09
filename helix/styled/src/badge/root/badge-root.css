@@ -112,13 +112,6 @@ slot[name="icon"]::slotted(*) {
   padding-inline: var(--helix-space-none);
 }
 
-/* **Beside an icon, one character keeps its inset.** The icon and the digit
-   are two things, so the mark is not a circle, and with the inset taken away
-   the two met the edge of the fill (round 18). */
-:host(:state(has-icon)) [part="indicator"][data-single]:not([data-dot]) {
-  padding-inline: var(--_badge-inset);
-}
-
 /* Arriving. The mark stays mounted with nothing to show, so this is a state
    change and not an insertion, and both directions transition on their own. */
 [part="indicator"] {
@@ -294,14 +287,20 @@ slot[name="icon"]::slotted(*) {
    Measured in round 18, the neutral dot was #e3e3e3, 1.28:1 on white, and the
    subtle dots 1.08 to 1.64. A dot takes the mark color whatever its emphasis:
    a tint of a fill is the quiet a count can afford and a dot cannot, and an
-   outlined dot rings in the mark. A mark round an icon is read by the icon,
-   and keeps its emphasis. */
-:host(:state(dot)) [part="indicator"],
-:host(:state(dot)[emphasis="subtle"]) [part="indicator"] {
+   outlined dot rings in the mark.
+
+   **Keyed on `data-dot`, which a server writes**, and not on `:state(dot)`,
+   which only the upgraded element records: a server cannot see a slotted
+   icon, so a marker that turned on it drew one mark served and another once
+   hydrated. A mark round an icon is a dot to the server too, so it takes the
+   mark as well, and its icon the ink the fill is solved for. */
+[part="indicator"][data-dot],
+:host([emphasis="subtle"]) [part="indicator"][data-dot] {
   background-color: var(--badge-background-color, var(--_badge-mark));
+  color: var(--badge-color, var(--_badge-on));
 }
 
-:host(:state(dot)[emphasis="outlined"]) [part="indicator"] {
+:host([emphasis="outlined"]) [part="indicator"][data-dot] {
   background-color: var(--badge-background-color, var(--helix-color-background));
   box-shadow:
     inset 0 0 0 var(--helix-border-thick) var(--_badge-mark),
