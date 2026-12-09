@@ -1,0 +1,125 @@
+/* An item in a panel's column, drawn as the `data-megamenu-item` recipe draws
+   a link of your own. An item that holds its name alone is a plain link of the
+   panel, as a bare link in a `data-megamenu-group` is. */
+:host {
+  display: block;
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+[part="link"] {
+  align-items: center;
+  border-radius: var(--helix-radii-sm);
+  color: var(--helix-color-foreground-muted);
+  display: flex;
+  font-family: var(--helix-font-sans);
+  font-size: var(--helix-text-sm);
+  font-weight: var(--helix-weight-medium);
+  justify-content: start;
+  padding: var(--helix-space-xs) var(--helix-space-sm);
+  text-decoration: none;
+  transition:
+    background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
+    color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
+/* Pointing at a row darkens it, and paints nothing. */
+[part="link"]:hover {
+  color: var(--helix-color-foreground);
+}
+
+a[part="link"]:focus-visible {
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: calc(var(--helix-size-focus-offset) * -1);
+}
+
+:host([current="page"]) [part="link"] {
+  color: var(--helix-color-foreground);
+  font-weight: var(--helix-weight-semibold);
+}
+
+/* **A destination with a name and a sentence about it**, or an icon: a grid
+   of the icon, or the current-page dot, beside the name and the sentence. */
+:host(:state(has-description)) [part="link"],
+:host(:state(has-icon)) [part="link"] {
+  align-items: start;
+  color: var(--helix-color-foreground);
+  column-gap: var(--helix-space-sm);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: var(--helix-space-sm);
+  row-gap: var(--helix-space-2xs);
+}
+
+/* No color of its own. */
+[part="icon"] {
+  --icon-size: var(--helix-size-icon-lg);
+
+  display: block;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+:host(:not(:state(has-icon))) [part="icon"] {
+  display: none;
+}
+
+:host(:state(has-description)) [part="name"],
+:host(:state(has-icon)) [part="name"] {
+  font-size: var(--helix-text-sm);
+  font-weight: var(--helix-weight-semibold);
+  grid-column: 2;
+}
+
+[part="description"] {
+  color: var(--helix-color-foreground-muted);
+  display: block;
+  font-size: var(--helix-text-sm);
+  font-weight: var(--helix-weight-regular);
+  grid-column: 2;
+}
+
+:host(:not(:state(has-description))) [part="description"] {
+  display: none;
+}
+
+[part="link"]:hover [part="description"] {
+  color: var(--helix-color-foreground);
+}
+
+/* **Where you are, marked rather than filled**, by a dot before the name,
+   reserved on every row with no icon so the column holds still: transparent,
+   it is still eight pixels wide. A row with an icon keeps the icon as its
+   signal. */
+:host(:state(has-description):not(:state(has-icon))) [part="link"]::before {
+  align-self: center;
+  background-color: transparent;
+  block-size: var(--helix-space-xs);
+  border-radius: var(--helix-radii-full);
+  content: "";
+  grid-column: 1;
+  grid-row: 1;
+  inline-size: var(--helix-space-xs);
+}
+
+:host([current="page"]:state(has-description):not(:state(has-icon))) [part="link"]::before {
+  animation: megamenu-item-current-dot 4s var(--helix-easing-standard) infinite;
+  background-color: var(--helix-color-primary);
+}
+
+/* Interior-only, so 0% and 100% resolve to the resting dot. Declared here,
+   because a shadow root does not reach the document's `helix-current-dot`. */
+@keyframes megamenu-item-current-dot {
+  50% {
+    opacity: 0.45;
+    scale: 0.78;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host([current="page"]) [part="link"]::before {
+    animation: none;
+  }
+}
