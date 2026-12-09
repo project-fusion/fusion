@@ -29,6 +29,7 @@ import {
   originOf,
   type Placed,
   placeBar,
+  placeBarClear,
   shiftBoxes,
   unionOf,
 } from '../geometry.js'
@@ -78,8 +79,9 @@ const listOf = (value: string): string[] => value.split(/\s+/).filter(Boolean)
  *
  * Give it the selection's boxes in `rect`, in the overlay's coordinates, or
  * name an element in the same document with `for`, and it sits centered above
- * them, or below where the overlay's `inset-top` or
- * its top edge leaves no room above. It is a `Toolbar`, so it is one tab stop
+ * them where that covers no text the overlay knows: the other fields' outlines,
+ * with a status or without one, and the field's own lines. Otherwise it goes
+ * below the selection, below the field, or above the field, in that order. It is a `Toolbar`, so it is one tab stop
  * and the arrow keys move between its marks.
  *
  * `value` is the marks the selection carries, each pressed. A press asks with
@@ -121,7 +123,7 @@ const listOf = (value: string): string[] => value.split(/\s+/).filter(Boolean)
  * @cssproperty --edit-overlay-format-bar-x - The bar's left edge, from the overlay's left edge, in pixels. Written on the `controls` part.
  * @cssproperty --edit-overlay-format-bar-y - The bar's top edge, from the overlay's top edge, in pixels. Written on the `controls` part.
  *
- * @cssstate below - The bar sits below the selection, there being no room above it.
+ * @cssstate below - The bar sits below the selection or the field, there being no clear room above.
  */
 @customElement('helix-headless-edit-overlay-format-bar')
 export class HelixHeadlessEditOverlayFormatBar extends HelixElement {
@@ -306,12 +308,16 @@ export class HelixHeadlessEditOverlayFormatBar extends HelixElement {
       return
     }
     const top = overlay.insetTop ?? 0
-    const placed = placeBar(
-      anchor,
-      { height: bar.offsetHeight, width: bar.offsetWidth },
-      { height: overlay.clientHeight - top, width: overlay.clientWidth, x: 0, y: top },
-      this.offset,
-    )
+    const size = { height: bar.offsetHeight, width: bar.offsetWidth }
+    const bounds = { height: overlay.clientHeight - top, width: overlay.clientWidth, x: 0, y: top }
+    const crowd = (
+      overlay as {
+        crowdingFor?: (anchor: EditBox) => { field: EditBox | undefined; others: EditBox[] }
+      }
+    ).crowdingFor?.(anchor)
+    const placed = crowd?.field
+      ? placeBarClear(anchor, crowd.field, size, bounds, this.offset, crowd.others)
+      : placeBar(anchor, size, bounds, this.offset)
     this.placed = placed
     const where = `${placed.side} ${placed.x} ${placed.y}`
     if (where !== this.lastPlaced) {

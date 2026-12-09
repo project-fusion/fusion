@@ -9,7 +9,7 @@ export function Example() {
           id="hero"
         >
           <h1 id="hero-title">Where summer starts on the water</h1>
-          <p>Two weeks of lake days, cabin nights, and friends who stay.</p>
+          <p id="hero-text">Two weeks of lake days, cabin nights, and friends who stay.</p>
         </section>
         <section
           className="facts"
@@ -58,6 +58,11 @@ export function Example() {
           kind="field"
           name="Title"
           status="chosen"
+        ></helix-headless-edit-overlay-outline>
+        <helix-headless-edit-overlay-outline
+          for="hero-text"
+          kind="field"
+          name="Lede"
         ></helix-headless-edit-overlay-outline>
         <helix-headless-edit-overlay-outline
           addable

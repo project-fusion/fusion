@@ -26,9 +26,7 @@
   font-family: var(--helix-font-sans);
   font-size: var(--helix-text-xs);
   font-weight: var(--helix-weight-semibold);
-  letter-spacing: 0.08em;
   margin: 0 0 var(--helix-space-2xs);
-  text-transform: uppercase;
 }
 
 .left h2 {

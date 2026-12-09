@@ -15,7 +15,7 @@ import {
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
 import { styleMap } from 'lit/directives/style-map.js'
-import { type EditBox, lineBoxesOf, tagSide } from '../geometry.js'
+import { type EditBox, lineBoxesOf, overlaps, tagCorner } from '../geometry.js'
 
 /** An element's own box, in the coordinates of the overlay whose box is `origin`. */
 const boxOf = (element: Element, origin: DOMRect): EditBox => {
@@ -292,8 +292,8 @@ export class HelixHeadlessEditOverlay extends HelixElement {
   /** The elements `sizes` watches, besides the overlay. */
   private watched = new Set<Element>()
 
-  /** How far each outline's tag rose above its top edge, the last time it sat there. */
-  private readonly reaches = new WeakMap<HelixHeadlessEditOverlayOutline, number>()
+  /** How far in from its corner each field's tag sits, measured the first time it is drawn. */
+  private readonly insets = new WeakMap<HelixHeadlessEditOverlayOutline, number>()
 
   /**
    * Measures and places the outlines again on the next frame: the boxes of
@@ -341,10 +341,85 @@ export class HelixHeadlessEditOverlay extends HelixElement {
     for (const child of this.knownChildren) {
       ;(child as { replace?: () => void }).replace?.()
     }
-    /* A block's tools and the format bar crowd a field's tag as another
-       field does: the tag moves to the bottom edge rather than run under
-       them. */
-    const tools = outlines
+    const crowding = this.crowders(origin)
+    const bounds = this.bounds
+    for (const outline of outlines) {
+      const box = outline.box
+      if (!box) {
+        continue
+      }
+      const obscured = Math.max(0, Math.min(box.height, this.insetTop - box.y))
+      if (outline.block) {
+        const edge = box.y < this.insetTop ? 'bottom' : 'top'
+        whenHydrated(outline, () => {
+          outline.tagEdge = edge
+          outline.obscured = obscured
+        })
+        /* The tools read the block's place, which a move changes. */
+        for (const child of outline.children) {
+          if (child.slot === 'toolbar') {
+            ;(child as Partial<HelixElement>).requestUpdate?.()
+          }
+        }
+        continue
+      }
+      const tag = outline.tagElement
+      if (!tag || outline.status === undefined) {
+        continue
+      }
+      const drawn = this.drawnBox(outline, origin)
+      const size = tag.getBoundingClientRect()
+      const left = size.left - origin.left - drawn.x
+      const right = drawn.x + drawn.width - (size.right - origin.left)
+      const inset =
+        this.insets.get(outline) ?? Math.max(0, outline.tagAlign === 'left' ? left : right)
+      this.insets.set(outline, inset)
+      const others = this.fieldBoxes(origin, outline).concat(crowding)
+      const corner = tagCorner(
+        drawn,
+        { height: size.height, width: size.width },
+        inset,
+        others,
+        bounds,
+      )
+      whenHydrated(outline, () => {
+        outline.tagEdge = corner.edge
+        outline.tagAlign = corner.side
+        outline.obscured = obscured
+      })
+    }
+  }
+
+  /** The overlay's box less the site's fixed header, where tags and the bar may go. */
+  private get bounds(): EditBox {
+    return {
+      height: Math.max(0, this.clientHeight - this.insetTop),
+      width: this.clientWidth,
+      x: 0,
+      y: this.insetTop,
+    }
+  }
+
+  /** An outline's drawn box, padding included, or its boxes' union while it draws none. */
+  private drawnBox(outline: HelixHeadlessEditOverlayOutline, origin: DOMRect): EditBox {
+    const part = outline.shadowRoot?.querySelector('[part="outline"]')
+    const box = part ? boxOf(part, origin) : undefined
+    return box && box.width > 0 ? box : (outline.box ?? { height: 0, width: 0, x: 0, y: 0 })
+  }
+
+  /**
+   * The fields a tag or the format bar must not cover: every field outline,
+   * with a status or without one, but `except`.
+   */
+  private fieldBoxes(origin: DOMRect, except?: HelixHeadlessEditOverlayOutline): EditBox[] {
+    return this.outlines
+      .filter((outline) => !outline.block && outline !== except && outline.box)
+      .map((outline) => this.drawnBox(outline, origin))
+  }
+
+  /** The chrome a field's tag must not cover: a shown block's tools, and the format bar. */
+  private crowders(origin: DOMRect): EditBox[] {
+    return this.outlines
       .filter((outline) => outline.status !== undefined)
       .flatMap((outline) => [...outline.children].filter((child) => child.slot === 'toolbar'))
       .concat(
@@ -355,40 +430,32 @@ export class HelixHeadlessEditOverlay extends HelixElement {
       )
       .map((child) => boxOf(child, origin))
       .filter((box) => box.width > 0 && box.height > 0)
-    for (const outline of outlines) {
+  }
+
+  /**
+   * @internal What the format bar must not cover over a selection: the field
+   * the selection is in, and every other field and line of text the overlay
+   * knows, with the field's own lines but the selected one. Read by the bar.
+   */
+  crowdingFor(anchor: EditBox): { field: EditBox | undefined; others: EditBox[] } {
+    const origin = this.getBoundingClientRect()
+    const middle = { x: anchor.x + anchor.width / 2, y: anchor.y + anchor.height / 2 }
+    const holder = this.outlines.find((outline) => {
       const box = outline.box
-      if (!box) {
-        continue
-      }
-      const others = outlines
-        .filter((other) => other !== outline && other.status !== undefined)
-        .filter((other) => other.block === outline.block)
-        .flatMap((other) => (other.box ? [other.box] : []))
-        .concat(outline.block ? [] : tools)
-      const tag = outline.tagElement
-      if (tag && outline.tagEdge === 'top') {
-        const rise = origin.top + box.y - tag.getBoundingClientRect().top
-        if (rise > 0) {
-          this.reaches.set(outline, rise)
-        }
-      }
-      const reach = this.reaches.get(outline) ?? tag?.offsetHeight ?? 0
-      const edge = outline.block
-        ? box.y < this.insetTop
-          ? 'bottom'
-          : 'top'
-        : tagSide(box, others, reach, this.insetTop)
-      const obscured = Math.max(0, Math.min(box.height, this.insetTop - box.y))
-      whenHydrated(outline, () => {
-        outline.tagEdge = edge
-        outline.obscured = obscured
-      })
-      /* The tools read the block's place, which a move changes. */
-      for (const child of outline.children) {
-        if (child.slot === 'toolbar') {
-          ;(child as Partial<HelixElement>).requestUpdate?.()
-        }
-      }
+      return (
+        !outline.block &&
+        box !== undefined &&
+        middle.x >= box.x &&
+        middle.x <= box.x + box.width &&
+        middle.y >= box.y &&
+        middle.y <= box.y + box.height
+      )
+    })
+    const lines = (holder?.boxes ?? []).filter((line) => !overlaps(line, anchor))
+    const tools = this.crowders(origin).filter((box) => box.width > 0)
+    return {
+      field: holder ? this.drawnBox(holder, origin) : undefined,
+      others: this.fieldBoxes(origin, holder).concat(lines, tools),
     }
   }
 

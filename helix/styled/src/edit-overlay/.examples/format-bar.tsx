@@ -3,7 +3,7 @@ import './format-bar.css'
 export function Example() {
   return (
     <div className="studio">
-      <h2>A place of recreation</h2>
+      <h2 id="heading">A place of recreation</h2>
       <p id="body">
         New activities and familiar traditions, with time away from{' '}
         <mark id="picked">
@@ -13,6 +13,11 @@ export function Example() {
       </p>
 
       <helix-edit-overlay>
+        <helix-edit-overlay-outline
+          for="heading"
+          kind="field"
+          name="Title"
+        ></helix-edit-overlay-outline>
         <helix-edit-overlay-outline
           for="body"
           kind="field"

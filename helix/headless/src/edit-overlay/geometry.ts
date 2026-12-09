@@ -166,3 +166,84 @@ export const originOf = (element: Element): { x: number; y: number } => {
   const y = typeof overlay?.originY === 'number' ? overlay.originY : 0
   return { x, y }
 }
+
+/** The corner of its outline a name tag sits at, outside the outline's edge. */
+export interface TagCorner {
+  edge: TagSide
+  side: 'left' | 'right'
+}
+
+/**
+ * Which corner a field's tag goes at: the first of top right, top left,
+ * bottom right, and bottom left where a tag of `size`, `inset` pixels in from
+ * the corner and standing just outside the outline `drawn`, covers none of
+ * `others` and stays inside `bounds`. Top right where every corner is
+ * crowded. `others` are the content a tag must not cover: the other fields,
+ * a block's tools, and the format bar.
+ */
+export const tagCorner = (
+  drawn: EditBox,
+  size: { height: number; width: number },
+  inset: number,
+  others: readonly EditBox[],
+  bounds: EditBox,
+): TagCorner => {
+  const corners: TagCorner[] = [
+    { edge: 'top', side: 'right' },
+    { edge: 'top', side: 'left' },
+    { edge: 'bottom', side: 'right' },
+    { edge: 'bottom', side: 'left' },
+  ]
+  const bandOf = ({ edge, side }: TagCorner): EditBox => ({
+    height: size.height,
+    width: size.width,
+    x: side === 'right' ? drawn.x + drawn.width - inset - size.width : drawn.x + inset,
+    y: edge === 'top' ? drawn.y - size.height : drawn.y + drawn.height,
+  })
+  const inside = (band: EditBox): boolean =>
+    band.y >= bounds.y &&
+    band.y + band.height <= bounds.y + bounds.height &&
+    band.x >= bounds.x &&
+    band.x + band.width <= bounds.x + bounds.width
+  const free = corners.find((corner) => {
+    const band = bandOf(corner)
+    return inside(band) && !others.some((other) => overlaps(band, other))
+  })
+  return free ?? { edge: 'top', side: 'right' }
+}
+
+/**
+ * Places a bar of `size` against the selection `anchor` in the field `field`,
+ * where it covers none of `others`: centered above the selection, below it,
+ * below the whole field, or above the whole field, in that order, `gap` pixels
+ * off. `others` are the text a bar must not cover: the other fields, and the
+ * field's own lines but the selected one. Above the selection where every
+ * place is covered, as `placeBar` places it.
+ */
+export const placeBarClear = (
+  anchor: EditBox,
+  field: EditBox,
+  size: { height: number; width: number },
+  bounds: EditBox,
+  gap: number,
+  others: readonly EditBox[],
+): Placed => {
+  const centered = anchor.x + anchor.width / 2 - size.width / 2
+  const furthest = bounds.x + bounds.width - size.width
+  const x = Math.max(bounds.x, Math.min(centered, furthest))
+  const tries: Placed[] = [
+    { side: 'above', x, y: anchor.y - gap - size.height },
+    { side: 'below', x, y: anchor.y + anchor.height + gap },
+    { side: 'below', x, y: field.y + field.height + gap },
+    { side: 'above', x, y: field.y - gap - size.height },
+  ]
+  const fits = (at: Placed): boolean => {
+    const box = { height: size.height, width: size.width, x: at.x, y: at.y }
+    return (
+      box.y >= bounds.y &&
+      box.y + box.height <= bounds.y + bounds.height &&
+      !others.some((other) => overlaps(box, other))
+    )
+  }
+  return tries.find(fits) ?? placeBar(anchor, size, bounds, gap)
+}
