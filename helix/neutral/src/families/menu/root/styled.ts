@@ -55,7 +55,7 @@ export default styles(
     own: {
       floatingBorderColor: null,
       floatingBorderWidth: null,
-      floatingLine: null,
+      floatingBackgroundColor: null,
       floatingShadow: null,
       menuBleed: null,
       menuFrom: null,
@@ -108,15 +108,11 @@ export default styles(
           own: {
             floatingBorderColor: hook.borderColor(token('color-border-floating')),
             floatingBorderWidth: hook.borderWidth(token('border-floating')),
+            /* The fill, which the panel's line inside is mixed over, and
+               which the web sheet's grip reads. */
+            floatingBackgroundColor: fill,
             floatingShadow: hook.shadow(token('shadow-floating')),
           },
-          /* The fill, also for the web sheet's grip, and the line inside mixed over it. */
-          '--_floating-background-color': web(fill),
-          '--helix-color-border': scheme(
-            own.floatingLine,
-            mix(token('color-foreground'), 12, fill),
-          ),
-          backgroundColor: fill,
         }),
         /* A phone's sheet is square where it meets the bottom edge. */
         rule(
@@ -176,7 +172,13 @@ export default styles(
         /* A touch glyph keeps Option's floor: at `sm` it drew 12 in a 44 row (round 16). */
         rule(
           { coarsePointer: true },
-          { '--helix-size-icon': fn('max', glyph, token('size-icon-sm')) },
+          {
+            '--helix-size-icon': fn('max', glyph, token('size-icon-sm')),
+            /* The steps derived from it move with it, as `[data-density]`
+               redeclares them, or they keep the root's. */
+            '--helix-size-icon-loose': fn('round', product(token('size-icon'), 1.2), '2px'),
+            '--helix-size-icon-tight': fn('round', product(token('size-icon'), 0.8), '2px'),
+          },
         ),
         /* A phone's sheet is shorter than the window, clear of the home indicator. */
         rule(
