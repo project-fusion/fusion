@@ -165,6 +165,7 @@
           - treeitem "Tree" [level=2]
           - treeitem "Trend" [level=2]
           - treeitem "Video" [level=2]
+          - treeitem "Video Embed" [level=2]
           - treeitem "Video Playlist" [level=2]
           - treeitem "View Panel" [level=2]
           - treeitem "Virtual List" [level=2]
