@@ -20,7 +20,6 @@
   font-size: var(--helix-text-xs);
   font-weight: var(--helix-weight-medium);
   grid-column: 1 / -1;
-  letter-spacing: var(--helix-tracking-wide);
   margin: var(--helix-space-sm) var(--helix-space-none) var(--helix-space-none);
 }
 
