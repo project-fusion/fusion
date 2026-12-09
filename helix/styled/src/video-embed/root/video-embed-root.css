@@ -1,0 +1,109 @@
+/*
+ *  A video's frame before it plays, as Video draws its own: a dark region with
+ *  an edge, the poster filling it, and the round start control in the middle.
+ */
+:host {
+  color-scheme: dark;
+}
+
+[part="frame"] {
+  aspect-ratio: var(--video-embed-aspect-ratio, 16 / 9);
+  background-color: var(--video-embed-background-color, var(--helix-color-background));
+  border-radius: var(--video-embed-radius, var(--helix-radii-md));
+  overflow: hidden;
+}
+
+/* **An edge, for a dark page**, drawn inside and over the picture, as Video's
+   stage draws it: the well is black in both schemes, and so is a dark page. On
+   a light page it is a line inside a black box and reads as nothing. */
+[part="frame"]::after {
+  border-radius: inherit;
+  content: "";
+  inset: 0;
+  outline: var(--helix-border-thin) solid var(--helix-color-border);
+  outline-offset: calc(var(--helix-border-thin) * -1);
+  pointer-events: none;
+  position: absolute;
+}
+
+[part="poster"] {
+  object-fit: cover;
+}
+
+/* Video's start control, at its size and in its colors, so an embed and a
+   file player on one page start the same way. The whole frame takes the
+   press: the control's box covers it, and its disc is drawn in the middle. */
+[part="play"] {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  inset: 0;
+  position: absolute;
+}
+
+[part="play"]::before {
+  aspect-ratio: 1;
+  background-color: var(--helix-color-overlay);
+  border-radius: var(--helix-radii-full);
+  box-shadow: 0 0 0 var(--helix-border-thin)
+    color-mix(in oklab, var(--helix-color-foreground) 40%, transparent);
+  content: "";
+  inline-size: clamp(var(--helix-size-control), 15%, calc(var(--helix-size-control-loose) * 1.5));
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  position: absolute;
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
+  translate: -50% -50%;
+}
+
+[part="play"] svg {
+  --icon-size: round(
+    calc(clamp(var(--helix-size-control), 15%, calc(var(--helix-size-control-loose) * 1.5)) * 0.4),
+    2px
+  );
+  block-size: var(--icon-size);
+  color: var(--helix-color-foreground);
+  inline-size: var(--icon-size);
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  position: absolute;
+  translate: -50% -50%;
+}
+
+/* Lifted rather than deepened, as Video's: the ground is already a scrim. */
+[part="play"]:hover::before {
+  background-color: color-mix(
+    in oklab,
+    var(--helix-color-overlay) 88%,
+    var(--helix-color-foreground)
+  );
+}
+
+/* The ring on the frame, inside it, since the frame clips to its corner. */
+[part="play"]:focus-visible {
+  border-radius: inherit;
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: calc(var(--helix-size-focus-offset) * -1);
+}
+
+[part="play"]:disabled {
+  cursor: not-allowed;
+}
+
+[part="play"]:disabled::before,
+[part="play"]:disabled svg {
+  opacity: var(--helix-opacity-disabled);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [part="play"]::before {
+    transition: none;
+  }
+}
+
+/* Print: the poster, which is what a page of paper can show. */
+@media print {
+  [part="play"] {
+    display: none;
+  }
+}

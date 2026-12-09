@@ -140,6 +140,7 @@ import { tourArt } from './art/tour'
 import { treeArt } from './art/tree'
 import { trendArt } from './art/trend'
 import { videoArt } from './art/video'
+import { videoEmbedArt } from './art/video-embed'
 import { videoPlaylistArt } from './art/video-playlist'
 import { viewPanelArt } from './art/view-panel'
 import { virtualListArt } from './art/virtual-list'
@@ -327,6 +328,7 @@ const art: Record<string, ReactNode> = {
   tree: treeArt,
   trend: trendArt,
   video: videoArt,
+  'video-embed': videoEmbedArt,
   'video-playlist': videoPlaylistArt,
   'view-panel': viewPanelArt,
   'virtual-list': virtualListArt,
