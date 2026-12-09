@@ -329,7 +329,19 @@ export const MixinField = <T extends Constructor<HelixElement>>(Base: T) => {
      * browser's message.
      */
     @property()
-    feedback = ''
+    get feedback(): string {
+      return this.fieldFeedback
+    }
+
+    /** Removing the attribute, or setting `null` or `undefined`, clears the message. */
+    set feedback(next: string | null | undefined) {
+      const previous = this.fieldFeedback
+      this.fieldFeedback = next ?? ''
+      this.requestUpdate('feedback', previous)
+    }
+
+    /** @internal Prefixed: mixins share one instance, so a bare name could collide. */
+    private fieldFeedback = ''
 
     /**
      * Help text shown under the control. A validation message replaces it.

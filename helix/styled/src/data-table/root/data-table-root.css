@@ -513,6 +513,22 @@
   position: absolute;
 }
 
+/* **On a touch screen a reorderable table's rows reach the target**, as a
+   List's do, so each grip's press is a whole 44 and none is cut by the rows
+   beside it. Under a mouse the rows keep the control height. */
+@media (pointer: coarse) {
+  [part~="row"]:has(> [part="row-grip"]) > * {
+    min-block-size: var(--helix-size-target);
+  }
+
+  /* And the grip's column is as wide, so the table's scrolling edge does not
+     cut the press at the start: it was 41 wide. */
+  [part="row-grip"],
+  [part="grip-head"] {
+    min-inline-size: var(--helix-size-target);
+  }
+}
+
 [part="row-grip-button"]:active {
   cursor: grabbing;
 }

@@ -477,10 +477,14 @@
   /* `all: unset` takes the `border-box` every shadow root is given with it. */
   box-sizing: border-box;
   position: absolute;
-  inset-block-start: calc(
-    var(--drawer-padding-block-start, var(--drawer-padding, var(--_drawer-inset-top))) +
-    (var(--helix-text-lg) * var(--helix-leading-tight) - var(--_drawer-dismiss)) /
-    2
+  /* Rounded, as the title's line box is, so the glyph lands on whole pixels. */
+  inset-block-start: round(
+    calc(
+      var(--drawer-padding-block-start, var(--drawer-padding, var(--_drawer-inset-top))) +
+      (round(var(--helix-text-lg) * var(--helix-leading-tight), 1px) - var(--_drawer-dismiss)) /
+      2
+    ),
+    1px
   );
   inset-inline-end: calc(
     var(--drawer-padding, var(--_drawer-inset)) -
