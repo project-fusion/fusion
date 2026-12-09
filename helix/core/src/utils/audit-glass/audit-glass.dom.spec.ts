@@ -43,3 +43,18 @@ describe('a page that asks for liquid glass', () => {
     expect(told[0]).toContain('--helix-material-rim-width')
   })
 })
+
+describe('a text surface given clear', () => {
+  test('is told once for each tag, naming the fallback', async () => {
+    const { auditClear } = await import('./audit-glass.js')
+    const said: string[] = []
+    console.warn = (...words: unknown[]) => {
+      said.push(words.join(' '))
+    }
+    auditClear('helix-spec-surface')
+    auditClear('helix-spec-surface')
+    const told = said.filter((one) => one.includes('helix-spec-surface'))
+    expect(told).toHaveLength(1)
+    expect(told[0]).toContain('glass')
+  })
+})

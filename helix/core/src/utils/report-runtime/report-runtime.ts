@@ -23,6 +23,8 @@ import { callListener } from '../call-listener/call-listener.js'
 export type RuntimeKind =
   /** A Blockquote's `cite` holds words, where it takes the source's URL. */
   | 'cite-not-url'
+  /** A surface that holds text was given `material="clear"`, which is for controls, and draws glass. Development builds only. */
+  | 'clear-on-text'
   /** A deprecated property, attribute or slot was used; the message names what replaces it. */
   | 'deprecated'
   /** Two landmarks of one kind share a name, so a screen reader lists them alike. */
