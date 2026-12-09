@@ -783,6 +783,56 @@ mod sqlite {
                         .map_err(storage)?;
                 }
             }
+            for fact in facts {
+                Self::unsupersede(&mut *transaction, fact).await?;
+            }
+            Ok(())
+        }
+
+        /// Makes current again each fact that the current fact `fact`
+        /// superseded and that is more trusted than it, and marks `fact` as
+        /// contesting the most trusted of them, as `Memory` does.
+        async fn unsupersede(transaction: &mut sqlx::SqliteConnection, fact: &str) -> Result<()> {
+            let Some(row) =
+                sqlx::query("SELECT trust FROM facts WHERE id = ? AND superseded_by IS NULL")
+                    .bind(fact)
+                    .fetch_optional(&mut *transaction)
+                    .await
+                    .map_err(storage)?
+            else {
+                return Ok(());
+            };
+            let newer = trust(&row)?.unwrap_or_default();
+            let older =
+                sqlx::query("SELECT id, trust FROM facts WHERE superseded_by = ? ORDER BY rowid")
+                    .bind(fact)
+                    .fetch_all(&mut *transaction)
+                    .await
+                    .map_err(storage)?;
+            let mut best: Option<(Trust, String)> = None;
+            for row in older {
+                let held = trust(&row)?.unwrap_or_default();
+                if held <= newer {
+                    continue;
+                }
+                let id: String = row.try_get("id").map_err(storage)?;
+                sqlx::query("UPDATE facts SET superseded_by = NULL WHERE id = ?")
+                    .bind(&id)
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(storage)?;
+                if best.as_ref().is_none_or(|(trust, _)| held > *trust) {
+                    best = Some((held, id));
+                }
+            }
+            if let Some((_, older)) = best {
+                sqlx::query("UPDATE facts SET contests = ? WHERE id = ?")
+                    .bind(older)
+                    .bind(fact)
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(storage)?;
+            }
             Ok(())
         }
 
@@ -1441,6 +1491,7 @@ pub(crate) mod conformance {
         an_untrusted_source_leaves_a_facts_age(store).await;
         forgetting_a_source_recomputes_a_facts_trust(store).await;
         setting_an_episodes_trust_recomputes_its_facts(store).await;
+        a_fact_that_falls_below_what_it_superseded_gives_it_back(store).await;
         an_episode_waits_for_consolidation_until_a_fact_derives_from_it(store).await;
         an_episode_is_recorded_once(store).await;
         superseding_mid_chain_leaves_one_current_fact(store).await;
@@ -1932,6 +1983,41 @@ pub(crate) mod conformance {
         assert_eq!(held(store, fact.id).await.unwrap().trust, Trust::Untrusted);
         assert!(!store.set_trust(Id::new(), Trust::Person).await.unwrap());
         store.forget(trace).await.unwrap();
+    }
+
+    async fn a_fact_that_falls_below_what_it_superseded_gives_it_back(store: &dyn Store) {
+        let (first, second) = (Id::new(), Id::new());
+        let file = record_trusted(store, "give back: file", first, Trust::Workspace).await;
+        let later = record_trusted(store, "give back: later", second, Trust::Workspace).await;
+        let page = record_trusted(store, "give back: page", second, Trust::Untrusted).await;
+        let old = Fact::new("give back: standup at 10:00", vec![file.id], 0.8);
+        store.assert_fact(&old, None).await.unwrap();
+        let new = Fact::new("give back: standup at 9:30", vec![later.id, page.id], 0.9);
+        store.assert_fact(&new, Some(old.id)).await.unwrap();
+        assert_eq!(
+            held(store, old.id).await.unwrap().superseded_by,
+            Some(new.id)
+        );
+
+        store.set_trust(later.id, Trust::Untrusted).await.unwrap();
+
+        assert_eq!(
+            held(store, old.id).await.unwrap().superseded_by,
+            None,
+            "the more trusted fact is current again"
+        );
+        let read = held(store, new.id).await.unwrap();
+        assert_eq!(read.trust, Trust::Untrusted);
+        assert_eq!(read.contests, Some(old.id), "and the newer one contests it");
+
+        store.set_trust(later.id, Trust::Workspace).await.unwrap();
+        assert_eq!(
+            held(store, old.id).await.unwrap().superseded_by,
+            None,
+            "trust rising again supersedes nothing on its own"
+        );
+        store.forget(first).await.unwrap();
+        store.forget(second).await.unwrap();
     }
 
     async fn adding_a_source_narrows_the_scope_and_moves_the_node(store: &dyn Store) {

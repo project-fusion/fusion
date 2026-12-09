@@ -370,6 +370,14 @@ pub struct Forgot {
     pub restored: Vec<FactView>,
 }
 
+/// What `confirm` recorded: the fact, now trusted as `person`, and the fact
+/// it contested, which it replaced.
+#[derive(Debug, Serialize)]
+pub struct Confirmed {
+    pub fact: FactView,
+    pub replaced: Option<FactView>,
+}
+
 /// What `distrust` lowered.
 #[derive(Debug, Serialize)]
 pub struct Distrusted {
@@ -1034,16 +1042,40 @@ impl Memory {
         }
     }
 
+    /// The current fact that `fact` contests, where it contests one: the
+    /// more trusted fact it contradicted, which confirming it replaces.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`] if the store fails.
+    pub async fn contested(&self, fact: &Fact) -> Outcome<Option<Fact>> {
+        let Some(old) = fact.contests else {
+            return Ok(None);
+        };
+        Ok(self
+            .engram
+            .fact(old)
+            .await
+            .map_err(|error| storage("cannot read memory", &error))?
+            .filter(Fact::is_current))
+    }
+
     /// Records that `person` confirmed the fact `fact`: a source node in a
     /// trace of its own, derived from the fact's node, and an episode of the
     /// fact's words, trusted as `Person` and written by `person`, that the
     /// fact rests on from then on. The fact takes `Person` trust, so
     /// quarantine places it. Call it only after the person said yes.
     ///
+    /// **Confirming a fact that contests another replaces that one**, as the
+    /// owner decided on December 9, 2026: the person settled the
+    /// contradiction, so the confirmed fact supersedes the fact it contests,
+    /// which is kept for `why`. Forgetting the confirmation lowers the fact's
+    /// trust again, and Engram then makes the replaced fact current again.
+    ///
     /// # Errors
     ///
     /// [`Failure`] if the store holds no fact with the id, or fails.
-    pub async fn confirm(&self, fact: Id, person: &str) -> Outcome<FactView> {
+    pub async fn confirm(&self, fact: Id, person: &str) -> Outcome<Confirmed> {
         let read = |error: fusion_cortex_core::Error| storage("cannot read memory", &error);
         let Some(held) = self.engram.fact(fact).await.map_err(read)? else {
             return Err(Failure::input(
@@ -1071,13 +1103,29 @@ impl Memory {
             .add_source(held.id, episode.id, None)
             .await
             .map_err(write)?;
-        let mut cited = self.cited([held.id]).await?;
+        let replaced = match self.contested(&held).await? {
+            Some(old)
+                if self
+                    .engram
+                    .supersede(old.id, held.id)
+                    .await
+                    .map_err(write)? =>
+            {
+                Some(old.id)
+            }
+            _ => None,
+        };
+        let mut cited = self.cited([held.id].into_iter().chain(replaced)).await?;
         cited.sources = self.sources().await?;
-        cited.fact(held.id).ok_or_else(|| {
+        let fact = cited.fact(held.id).ok_or_else(|| {
             Failure::input(
                 "the fact is gone",
                 "it was forgotten while it was confirmed",
             )
+        })?;
+        Ok(Confirmed {
+            fact,
+            replaced: replaced.and_then(|old| cited.fact(old)),
         })
     }
 
@@ -2305,7 +2353,7 @@ mod tests {
             memory.fact(&id[..8]).await.is_err(),
             "a start two facts share names neither"
         );
-        let confirmed = memory.confirm(page, "person:dana").await.unwrap();
+        let confirmed = memory.confirm(page, "person:dana").await.unwrap().fact;
         assert_eq!(confirmed.trust, Trust::Person);
         assert!(confirmed
             .sources
@@ -2325,6 +2373,69 @@ mod tests {
         assert!(again.held.is_empty());
         let confirmed = again.facts.iter().find(|fact| fact.id == page).unwrap();
         assert_eq!(confirmed.message, "Fact: Deploys happen on Fridays.");
+    }
+
+    #[tokio::test]
+    async fn confirming_a_contesting_fact_replaces_what_it_contests_until_the_confirmation_goes() {
+        let (memory, trusted, page) = two_sources(&Scope::Personal).await;
+        // The page's fact contests the trusted one, as consolidation leaves
+        // a contradiction from a less trusted batch.
+        let mut contesting = memory.engram.fact(page).await.unwrap().unwrap();
+        assert!(!memory.engram.supersede(trusted, page).await.unwrap());
+        contesting.contests = Some(trusted);
+        assert_eq!(
+            memory
+                .contested(&contesting)
+                .await
+                .unwrap()
+                .map(|fact| fact.id),
+            Some(trusted)
+        );
+
+        let confirmed = memory.confirm(page, "person:dana").await.unwrap();
+
+        assert_eq!(confirmed.replaced.map(|fact| fact.id), Some(trusted));
+        let current: Vec<Id> = memory
+            .engram
+            .current_facts()
+            .await
+            .unwrap()
+            .iter()
+            .map(|fact| fact.id)
+            .collect();
+        assert_eq!(
+            current,
+            [page],
+            "the confirmed fact replaced the one it contested"
+        );
+
+        let mine = confirmed
+            .fact
+            .sources
+            .iter()
+            .find(|source| source.trust == Trust::Person)
+            .unwrap()
+            .id;
+        memory
+            .forget(&mine.to_string(), false, false)
+            .await
+            .unwrap();
+
+        let current: Vec<Id> = memory
+            .engram
+            .current_facts()
+            .await
+            .unwrap()
+            .iter()
+            .map(|fact| fact.id)
+            .collect();
+        assert!(
+            current.contains(&trusted),
+            "forgetting the confirmation makes the replaced fact current again"
+        );
+        let page_fact = memory.engram.fact(page).await.unwrap().unwrap();
+        assert_eq!(page_fact.trust, Trust::Untrusted);
+        assert_eq!(page_fact.contests, Some(trusted));
     }
 
     #[tokio::test]

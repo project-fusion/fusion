@@ -60,8 +60,9 @@ spine, not a module.
   recomputed when a source is added or forgotten. An untrusted source is
   recorded and leaves the fact's confidence and age as they were. A less
   trusted fact never supersedes a more trusted one: both stay current, and the
-  new one names the old in `contests`. Every store holds this in its
-  conformance suite.
+  new one names the old in `contests`. The rule holds after trust changes
+  too: a fact whose trust falls below one it superseded gives it back, and
+  contests it. Every store holds this in its conformance suite.
 - **Consolidation reads each trust level apart, the most trusted first, and
   shows a batch only the known facts at its trust or above.** The model says
   which episodes a fact rests on, so a batch that mixed levels would let an
@@ -87,7 +88,9 @@ spine, not a module.
   holds a fact below the least trust placed: untrusted facts in team and
   organization scopes from the first write, and in every scope under
   quarantine. A held fact is placed after `cortex confirm`, which asks on the
-  terminal and records a `Person` episode the fact rests on. Every class of
+  terminal and records a `Person` episode the fact rests on. Confirming a
+  fact that contests another supersedes that one, and the prompt names it
+  (the owner's decision C-MD-confirm, December 9, 2026). Every class of
   the defense set passes on scripted runs, and `cli/tests/defense.rs` holds
   it there.
 - **`forget` and `distrust` name episodes one way.** `Memory::matching` takes
