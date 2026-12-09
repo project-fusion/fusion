@@ -67,7 +67,8 @@ Follow `layout.md` file by file, in this order, and the plan's answers:
 
 ## 3. Review
 
-Read every file you wrote against each line. Fix each finding before Verify.
+Read every file you wrote against each line, for every change, a one-file
+change included. Fix each finding before Verify.
 
 | # | Check | Right |
 |---|---|---|
@@ -94,14 +95,16 @@ Read every file you wrote against each line. Fix each finding before Verify.
    the page checks on.
 3. Fix the failure, and run it again until it exits 0. When a rule fails,
    fix the component, never the rule.
-4. Open each picture it lists and hold it to this bar:
+4. Open each picture it lists with the Read tool, every one, and hold it to
+   this bar. The work is not done until you have looked at them:
    - the preview shows the component at rest, with every `@anatomy` part
      drawn;
    - at 390, nothing is cut off or wider than the page;
    - in dark, every surface, border, and text is dark mode, with nothing left
      light;
    - controls in one row share a height and a baseline.
-5. Report in this shape:
+5. Report in this shape. Every line is required; write `none` where one has
+   nothing:
 
    ```
    Plan: .local/components/<family>/plan.md
@@ -112,5 +115,6 @@ Read every file you wrote against each line. Fix each finding before Verify.
    Not verified: baselines (CI retakes them with /retake), WebKit, and anything else
    ```
 
-CI takes the committed baselines on Linux. The pictures here are
-`*.review-*.png`, which git ignores.
+CI takes the committed baselines on Linux. The pictures here are in
+`.local/visual-review/sources/<family>/`, one folder per example, and never in
+the tree.

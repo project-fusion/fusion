@@ -88,5 +88,5 @@ bun run fusion x prose check --only voice,dialect,dashes,tag-order,references
 gate "pictures at 1440 and 390, light and dark, with the page checks"
 FAMILY="$family" bun run visual:review
 
-printf '\n== verify: passed. The pictures to look at:\n'
-find "${folders[@]}" -path '*/.examples/*.review-*.png' | sort
+printf '\n== verify: passed. Open each of these pictures before you report:\n'
+find ".local/visual-review/sources/$family" -name '*.review-*.png' | sort

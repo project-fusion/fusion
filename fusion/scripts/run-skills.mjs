@@ -228,7 +228,7 @@ const walk = (folder, at = '') =>
     return entry.isDirectory() ? walk(folder, path) : [path]
   })
 
-/** The paths a repository run changed or added, ignored ones under `.local` included. */
+/** The paths a repository run changed or added, with its plan and pictures under `.local`. */
 const changedIn = (worktree) => {
   const listed = run('git', ['status', '--porcelain', '--untracked-files=all'], worktree)
     .split('\n')
@@ -237,13 +237,11 @@ const changedIn = (worktree) => {
   const local = existsSync(join(worktree, '.local/components'))
     ? walk(join(worktree, '.local/components')).map((path) => `.local/components/${path}`)
     : []
-  const pictures = run(
-    'git',
-    ['ls-files', '--others', '--ignored', '--exclude-standard', 'helix'],
-    worktree,
-  )
-    .split('\n')
-    .filter((path) => /\.review-[a-z-]+\.png$/.test(path))
+  const pictures = existsSync(join(worktree, '.local/visual-review/sources'))
+    ? walk(join(worktree, '.local/visual-review/sources'))
+        .filter((path) => path.endsWith('.png'))
+        .map((path) => `.local/visual-review/sources/${path}`)
+    : []
   return [...new Set([...listed, ...local, ...pictures])]
 }
 
