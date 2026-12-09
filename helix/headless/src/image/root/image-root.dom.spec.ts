@@ -37,6 +37,10 @@ describe('an image', () => {
     await host.updateComplete
     expect(host.status).toBe('loaded')
     expect(part(host, 'placeholder')?.hasAttribute('hidden')).toBe(true)
+    /* Nothing written onto the host. A picture in the browser's cache loads as
+       the element upgrades, before a page hydrates, and an attribute then is
+       one the server never sent: a mismatch in every Next.js app. */
+    expect(host.getAttributeNames().sort()).toEqual(['alt', 'src'])
   })
 
   test('and says so when it never will', async () => {

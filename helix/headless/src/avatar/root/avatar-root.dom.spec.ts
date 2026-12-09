@@ -157,7 +157,9 @@ describe('the status an avatar reports', () => {
     part(avatar, 'image')?.dispatchEvent(new Event('error'))
     await avatar.updateComplete
     expect(avatar.status).toBe('error')
-    expect(avatar.getAttribute('data-status')).toBe('error')
+    /* Nothing on the host: a picture in the cache loads before a page
+       hydrates, and an attribute then is one the server never sent. */
+    expect(avatar.hasAttribute('data-status')).toBe(false)
   })
 
   test('with no picture, reports error and writes nothing onto the host', async () => {
@@ -179,7 +181,7 @@ describe('the status an avatar reports', () => {
     part(avatar, 'image')?.dispatchEvent(new Event('load'))
     await avatar.updateComplete
     expect(avatar.status).toBe('loaded')
-    expect(avatar.getAttribute('data-status')).toBe('loaded')
+    expect(avatar.hasAttribute('data-status')).toBe(false)
   })
 
   test('starts over with a new source, and the image comes back', async () => {

@@ -32,8 +32,8 @@ import { property, state } from 'lit/decorators.js'
  *
  * A sheet of yours reads the state as `:state(loading)`, `:state(loaded)`,
  * `:state(error)`, and `:state(waiting)`, the last while `placeholder-delay`
- * holds the placeholder back. It can also read `data-status` on the host once
- * the picture has loaded or failed.
+ * holds the placeholder back. The element writes no attribute of its own onto
+ * the host, so markup a server rendered hydrates as it was sent.
  *
  * @since 0.1.0
  * @status stable
@@ -155,25 +155,20 @@ export class HelixHeadlessImage extends HelixElement {
    *
    * Read-only to a consumer: it is a report rather than a setting.
    *
-   * **Mirrored to `data-status`, and not reflected as `status`.** It is element
-   * state, so reflecting it puts the element's own bookkeeping into the markup
-   * a consumer rendered: React reads the attribute appearing at upgrade as a
-   * hydration mismatch, and a host pasted back carrying `status="loaded"`
-   * declares that a picture has arrived which this element has never fetched.
-   * The `data-` name is the library's answer to both, being a name a re-parse
-   * cannot mistake for a declaration, and it is what `data-closed` on
-   * `Toast.Item` already does. A picture arrives after somebody fetched it,
-   * which puts this on the safe side of hydration: a fact that can be true on
-   * the *first* update mirrors to a custom state instead, which is what
-   * `:state(open)` and `:state(checked)` are.
+   * **Recorded as the custom states `loaded`, `error` and `loading`, and
+   * written nowhere on the host.** It is element state, so an attribute puts
+   * the element's own bookkeeping into the markup a consumer rendered, and a
+   * host pasted back carrying `status="loaded"` declares that a picture has
+   * arrived which this element has never fetched.
    *
-   * `loading` writes nothing, because it is where every image starts and the
-   * resting state of a mirror is the attribute's absence.
-   *
-   * **Kept beside the custom states, and what the styled tier draws from.** An
-   * engine without `CustomStateSet`, Safari before 17.4 and Firefox before
-   * 126, records no state, and a picture faded in by `:state(loaded)` alone
-   * would stay transparent there for good. A sheet of your own can read either.
+   * **A picture can arrive before the page hydrates.** It was mirrored to
+   * `data-status` on the argument that a fetch comes first, and a picture in
+   * the browser's cache loads in the same frame the element upgrades: in a
+   * Next.js app the attribute appeared before React hydrated, and the dev
+   * overlay reported a mismatch on most pages, until the app set
+   * `suppressHydrationWarning` on every image. The mirror was kept for engines
+   * with no `CustomStateSet`, Safari before 17.4 and Firefox before 126, which
+   * are older than the browsers Helix supports.
    */
   @property({ attribute: false })
   status: 'error' | 'loaded' | 'loading' = 'loading'
@@ -328,19 +323,10 @@ export class HelixHeadlessImage extends HelixElement {
     if (changed.has('src') || changed.has('placeholderDelay')) {
       this.startWait()
     }
-    /* The mirror, written here rather than reflected. `loading` is the resting
-       state and writes nothing, so a picture on its way carries no attribute
-       and one that has arrived or failed says which. */
+    /* As custom states, which a stylesheet reaches without an attribute on
+       the consumer's markup: `:state(loaded)`, `:state(error)`, and
+       `:state(loading)` for the time between. */
     if (changed.has('status')) {
-      if (this.status === 'loading') {
-        this.removeAttribute('data-status')
-      } else {
-        this.setAttribute('data-status', this.status)
-      }
-      /* And as custom states, which a stylesheet reaches without an attribute
-         on the consumer's markup: `:state(loaded)`, `:state(error)`, and
-         `:state(loading)` for the time between, which the mirror leaves
-         unwritten. */
       this.toggleState('loaded', this.status === 'loaded')
       this.toggleState('error', this.status === 'error')
       this.toggleState('loading', this.status === 'loading')

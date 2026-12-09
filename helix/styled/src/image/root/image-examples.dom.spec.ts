@@ -39,7 +39,7 @@ describe('the fallback example', () => {
   run('a picture that failed keeps its description for a screen reader', async () => {
     await example(fallback)
     const host = document.querySelector('helix-image') as HTMLElement
-    await until(() => host.getAttribute('data-status') === 'error')
+    await until(() => (host as HTMLElement & { status?: string }).status === 'error')
     const image = host.shadowRoot?.querySelector('[part="image"]') as HTMLElement
     expect(getComputedStyle(image).visibility).toBe('visible')
     expect(getComputedStyle(image).opacity).toBe('0')
