@@ -5,6 +5,7 @@ export function Example() {
     <helix-flex
       align-items="center"
       gap="lg"
+      wrap
     >
       <helix-qr-code
         className="brand"
