@@ -19,7 +19,7 @@
   background-color: var(--_edit-overlay-color);
   block-size: var(--edit-overlay-insertion-size, 4px);
   border-radius: var(--helix-radii-full);
-  inline-size: var(--edit-overlay-insertion-width, 0);
+  width: var(--edit-overlay-insertion-width, 0);
   left: var(--edit-overlay-insertion-x, 0);
   position: absolute;
   top: calc(var(--edit-overlay-insertion-y, 0) - var(--edit-overlay-insertion-size, 4px) / 2);
@@ -27,13 +27,13 @@
 
 [part="insertion"]::before {
   background-color: var(--helix-color-surface);
-  block-size: 12px;
-  border: 3px solid var(--_edit-overlay-color);
+  block-size: var(--helix-size-icon-sm);
+  border: var(--helix-border-thick) solid var(--_edit-overlay-color);
   border-radius: var(--helix-radii-full);
   box-sizing: border-box;
   content: "";
-  inline-size: 12px;
-  left: -6px;
+  inline-size: var(--helix-size-icon-sm);
+  left: calc(var(--helix-size-icon-sm) / -2);
   position: absolute;
   top: 50%;
   translate: 0 -50%;
@@ -46,7 +46,8 @@
 /* The copy of the tag that follows the pointer, lifted over the page. */
 [part="drag-preview"] {
   background: none;
-  border: none;
+  border: var(--edit-overlay-drag-preview-border-width, var(--helix-border-floating)) solid
+    transparent;
   border-radius: var(--helix-radii-sm);
   box-shadow: var(--edit-overlay-drag-preview-shadow, var(--helix-shadow-floating));
   opacity: 0.95;

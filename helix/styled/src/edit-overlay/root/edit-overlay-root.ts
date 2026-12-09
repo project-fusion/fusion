@@ -31,6 +31,7 @@ import { styles } from './edit-overlay-root.css.js'
  * @documentation https://fusion.dev/design/components/edit-overlay
  *
  * @cssproperty --edit-overlay-color - The color of the outlines, tags, and the line a move draws. Defaults to the theme's accent.
+ * @cssproperty --edit-overlay-drag-preview-border-width - The edge of the tag a pointer drags. Defaults to `--helix-border-floating`.
  * @cssproperty --edit-overlay-drag-preview-shadow - The shadow under the tag a pointer drags. Defaults to `--helix-shadow-floating`.
  * @cssproperty --edit-overlay-insertion-size - The thickness of the line that marks where a moved block lands. Defaults to 4 pixels.
  *

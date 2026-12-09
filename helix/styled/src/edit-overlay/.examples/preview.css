@@ -16,7 +16,7 @@
 .hero {
   align-items: center;
   background-image: linear-gradient(160deg, #1d3557 0%, #2a6f97 55%, #8ab17d 100%);
-  color: #fff;
+  color: var(--helix-color-foreground-media);
   display: flex;
   flex-direction: column;
   gap: var(--helix-space-sm);
@@ -26,8 +26,8 @@
 
 .hero h1 {
   font-family: var(--helix-font-display);
-  font-size: clamp(2rem, 5vw, 3.25rem);
-  font-weight: 600;
+  font-size: var(--helix-text-3xl);
+  font-weight: var(--helix-weight-semibold);
   line-height: 1.1;
   margin: 0;
   max-inline-size: 16ch;
@@ -65,7 +65,7 @@
 .story h2 {
   font-family: var(--helix-font-display);
   font-size: var(--helix-text-2xl);
-  font-weight: 600;
+  font-weight: var(--helix-weight-semibold);
   margin: 0 0 var(--helix-space-xs);
 }
 

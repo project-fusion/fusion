@@ -16,6 +16,7 @@ import '../../toolbar/index.js'
  *
  * @since 0.274.0
  * @status experimental
+ * @documentation https://fusion.dev/design/components/edit-overlay
  *
  * @cssproperty --edit-overlay-tools-background-color - The strip's fill. Defaults to the glass panel's material.
  *

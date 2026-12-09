@@ -43,16 +43,16 @@ describe('the format bar', () => {
   test('offers only the marks the field allows, in its own order', async () => {
     const bar = await make('link italic bold')
     expect(marks(bar).map((mark) => mark.getAttribute('label'))).toEqual(['Bold', 'Italic', 'Link'])
-    expect((part(bar, 'toolbar') as HTMLElement).getAttribute('label')).toBe('Format')
+    expect((part(bar, 'controls') as HTMLElement).getAttribute('label')).toBe('Format')
   })
 
   test('draws nothing for a field that allows no marks, or with no selection', async () => {
     const plain = await make('')
-    expect(part(plain, 'toolbar')).toBeNull()
+    expect(part(plain, 'controls')).toBeNull()
     const unselected = await make('bold')
     unselected.rect = []
     await unselected.updateComplete
-    expect(part(unselected, 'toolbar')).toBeNull()
+    expect(part(unselected, 'controls')).toBeNull()
   })
 
   test('says which marks the selection carries', async () => {
@@ -87,6 +87,6 @@ describe('the format bar', () => {
     await bar.updateComplete
     await bar.updateComplete
     expect(hasState(bar, 'below')).toBe(true)
-    expect(part(bar, 'toolbar')?.hasAttribute('data-placed')).toBe(true)
+    expect(part(bar, 'controls')?.hasAttribute('data-placed')).toBe(true)
   })
 })

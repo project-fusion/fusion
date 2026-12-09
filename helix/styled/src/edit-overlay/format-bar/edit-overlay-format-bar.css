@@ -7,15 +7,15 @@
 /* **The one glass**, as the block tools are. Placed from the overlay's left
    edge, as the selection's boxes are measured. Hidden until it has been
    measured, so it never shows at the corner first. */
-[part="toolbar"] {
+[part="controls"] {
   --toolbar-gap: 2px;
   --toolbar-padding: var(--helix-space-2xs);
-  --toolbar-radius: var(--helix-radii-md);
+  --toolbar-radius: var(--helix-radii-sm);
 
   backdrop-filter: var(--helix-material-backdrop);
   background-color: var(--edit-overlay-format-bar-background-color, var(--helix-material-panel));
   border: var(--helix-border-floating) solid var(--helix-material-border);
-  border-radius: var(--helix-radii-md);
+  border-radius: var(--helix-radii-sm);
   box-shadow: var(--helix-shadow-floating);
   color: var(--helix-color-foreground);
   left: var(--edit-overlay-format-bar-x, 0);
@@ -26,7 +26,7 @@
   white-space: nowrap;
 }
 
-[part="toolbar"]:not([data-placed]) {
+[part="controls"]:not([data-placed]) {
   opacity: 0;
 }
 
@@ -38,13 +38,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [part="toolbar"] {
+  [part="controls"] {
     transition: none;
   }
 }
 
 @media (forced-colors: active) {
-  [part="toolbar"] {
+  [part="controls"] {
     border-color: CanvasText;
   }
 

@@ -16,12 +16,12 @@
   --_pad-inline: 0px;
   --_tag-height: var(--helix-size-tag);
 
-  block-size: calc(var(--edit-overlay-outline-height) + 2 * var(--_pad-block));
+  height: calc(var(--edit-overlay-outline-height) + 2 * var(--_pad-block));
   border-radius: var(--edit-overlay-outline-radius, 0);
   box-shadow: inset 0 0 0 var(--helix-border-thin) var(--_color);
   box-sizing: border-box;
   font-family: var(--helix-font-sans);
-  inline-size: calc(var(--edit-overlay-outline-width) + 2 * var(--_pad-inline));
+  width: calc(var(--edit-overlay-outline-width) + 2 * var(--_pad-inline));
   left: calc(var(--edit-overlay-outline-x) - var(--_pad-inline));
   pointer-events: none;
   position: absolute;
