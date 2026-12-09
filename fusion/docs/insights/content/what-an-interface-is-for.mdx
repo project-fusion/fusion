@@ -1,0 +1,94 @@
+---
+author: Ross Sheppard
+date: 2026-12-08
+description: When agents build most of the screens, an interface becomes the place where a person keeps authority over a machine's work, where they see what it did, judge it, and can say no.
+kicker: Insights
+kind: Essay
+path: /insights/what-an-interface-is-for
+title: What an interface is for, once machines make it
+topic: Design
+---
+
+For most of the history of software, the interface was the expensive part. A
+team could spend weeks on a settings page, because every control had to be
+designed, built, and kept consistent with every other. That cost shaped what we
+thought interfaces were for. They were the product's surface, the part a
+customer touched, and the craft of making them was the craft of making that
+surface easy to use.
+
+The cost is collapsing. An agent will write a settings page in the time it
+takes to describe one, and then the next page, and the one after that, without
+tiring. In the next few years, machines will write most of the screens people
+use, at least in part. So it is worth asking what an interface is for, once
+making one costs almost nothing.
+
+My answer is that an interface becomes the place where a person keeps authority
+over work a machine did. It is where you see what happened, judge whether it was
+right, and say no.
+
+## The scarce thing moved
+
+Two things did not get cheaper when screens did. The first is a person's
+attention. A person can look at only so much, and every generated page competes
+for the same few minutes. The second is the cost of a wrong action: a payment
+sent, a record deleted, a message to the wrong customer. Neither falls when the
+code that draws a button becomes free. Both grow, because software that can act
+on your behalf can also act wrongly, quickly, and many times.
+
+So the design problem changes. For decades the question was how to help a
+person operate software. More and more, the software operates itself and the
+person oversees it. Oversight has needs of its own. You need to see what was
+done, compare it with what you meant, approve or refuse it before it is final,
+and undo it when a mistake gets through. The essential components of the next
+decade are mostly unglamorous: a diff, a confirmation that names exactly what
+will happen, an undo that really undoes, and a record of who or what made each
+change.
+
+## Law for readers who never tire
+
+A second change is harder to see. When people built every screen, a design
+system was guidance. A designer could follow its rules or bend them with
+judgment, and the system trusted that judgment. An agent reads differently. It
+follows what it can read, quickly, consistently, and literally, and it never
+asks what the rule was for. For a reader like that, a design system works less
+like a style guide and more like law.
+
+We built Helix with that reader in mind. Every tag, property, event, and token
+it ships is published as data at a URL, so an agent reads the same reference a
+person does. The set is closed. A tag that is not in the manifest does not
+exist, and a token that is not in the token set resolves to nothing. Contrast is
+measured on every release, with every pair the theme engine produces checked
+against its target, because a rule that can be broken without anyone noticing
+will be broken. None of this makes the screens prettier. It makes them
+answerable: whatever an agent writes, it writes inside limits a person chose and
+can inspect.
+
+This is the part I find most interesting. The design system becomes the written
+record of a team's judgment, applied by readers who cannot share it. Writing it
+well is a new kind of design work, closer to drafting a constitution than to
+drawing a screen. Every rule has to say what it means, because the reader will
+take it at its word.
+
+## Legibility is a moral property
+
+If the interface is where a person keeps authority, some qualities stop being
+refinements and become obligations. Software that acts for you should show you
+where its output came from. It should make an action that cannot be reversed
+feel different from one that can. It should let you refuse without penalty, and
+it should never hide the moment when refusing was still possible.
+
+These are old principles, and they have always been honored unevenly, because
+each one cost time to build. When screens are free, that excuse goes away. What
+remains is a choice about whether the person stays in charge.
+
+## What it asks of designers
+
+None of this means designers matter less. It means their work moves. They will
+spend fewer hours composing screens and more on the constraints every screen
+inherits, and on the few moments where a person must decide. Some of the finest
+interface work of the next years will be invisible in a screenshot: a
+confirmation that names its exact consequence, a history a person can trust, a
+limit that keeps a thousand generated pages coherent.
+
+An interface used to be how a person used a machine. More and more, it will be
+how a person stays in charge of one. That is a larger job, and a more human one.
