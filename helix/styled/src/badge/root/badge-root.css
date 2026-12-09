@@ -270,6 +270,8 @@ slot[name="icon"]::slotted(*) {
   color: var(--badge-color, var(--helix-color-foreground));
 }
 
+/* **The tint in sRGB**, which holds it off the dark page: a danger tint at 22%
+   measures 1.28:1 there, and 1.06 mixed in oklab (December 9, 2026). */
 :host([emphasis="subtle"]) [part="indicator"] {
   background-color: var(
     --badge-background-color,

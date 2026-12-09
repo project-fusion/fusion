@@ -235,7 +235,10 @@
 
 /* **A group's color by its place in the legend**, which is the order of the
    groups' names: the order `connectGraph` hands out the series in, so each
-   mark is the color its notes are drawn in. */
+   mark is the color its notes are drawn in. **The mixes past the eighth are in
+   sRGB** because the notes are: `mixRgb` in `connect-graph/looks.ts` moves a
+   series toward the muted ink and then the primary in RGB, and a swatch mixed
+   in oklab would not match the note beside it. */
 [part~="legend-item"]:nth-child(24n + 1) {
   --_graph-swatch: light-dark(var(--helix-color-series-1), var(--helix-color-series-9));
 }
