@@ -195,11 +195,11 @@
       "inputs": ["src/**", "tests/**"],
       "outputs": []
     },
-    // `token-layer` writes `src/tokens.css` from `src/_modes.css` and the
-    // registry, and `elements-css` writes `src/elements.css` from the tags in
-    // `@fusion.dev/helix`, so both stylesheets are build outputs and have to be
-    // declared here as well, or a cache hit leaves `styles-dist` nothing to
-    // strip.
+    // `token-layer` writes `src/tokens.css` from `src/_modes.css`, the
+    // registry, and `src/_preferences.css`, and `elements-css` writes
+    // `src/elements.css` from the tags in `@fusion.dev/helix`, so both
+    // stylesheets are build outputs and have to be declared here as well, or a
+    // cache hit leaves `styles-dist` nothing to strip.
     //
     // **`elements-css` and not `^build`.** This package is what `@fusion.dev/helix`
     // depends on, so waiting for it to build would be a cycle. The generator
@@ -855,6 +855,7 @@
     "token-layer": {
       "inputs": [
         "src/_modes.css",
+        "src/_preferences.css",
         "src/tokens.ts",
         "$TURBO_ROOT$/helix/styles/scripts/build-token-layer.mjs"
       ],
