@@ -68,6 +68,9 @@ const scaleOf = (
   return { sx: along(own.width, surface.offsetWidth), sy: along(own.height, surface.offsetHeight) }
 }
 
+/** What the observer reports: the box the measurement reads, padding and border included. */
+const BORDER_BOX: ResizeObserverOptions = { box: 'border-box' }
+
 /**
  * Measures the marked child and writes the geometry onto a traveling mark.
  *
@@ -140,14 +143,31 @@ export class IndicatorController implements ReactiveController {
         this.resized = false
       }
     })
-    this.resize.observe(this.host)
+    this.resize.observe(this.host, BORDER_BOX)
     this.watch()
   }
 
-  /** Watches whatever `observe` names now, which `place` asks for on every placement. */
+  /**
+   * Watches the surface and whatever `observe` names now, which `place` asks
+   * for on every placement.
+   *
+   * **The surface too, because what moves an item is not always its own
+   * size.** A Toggle Group's label sits inside its track: the label growing
+   * moves every item along without resizing one, and the host, which the
+   * track grows within, kept its size. Measured on the home page on
+   * December 8, 2026, the mark stayed 12 pixels short of its item.
+   *
+   * **At the border box, which is what is measured.** An observer reports the
+   * content box unless asked, so padding taken off an item moved its edges and
+   * reported nothing.
+   */
   private watch(): void {
+    const surface = this.options.surface()
+    if (surface) {
+      this.resize?.observe(surface, BORDER_BOX)
+    }
     for (const element of this.options.observe?.() ?? []) {
-      this.resize?.observe(element)
+      this.resize?.observe(element, BORDER_BOX)
     }
   }
 
@@ -156,8 +176,13 @@ export class IndicatorController implements ReactiveController {
     this.resize = undefined
     /* The host going away is the third way a move can end, and the one nothing
        was watching. A timer holding a closure over a detached element keeps it
-       alive for the second it has left to run. */
+       alive for the second it has left to run.
+
+       **And the mark lands with it.** With the timer and the listener gone,
+       nothing else takes `data-moving` off, so a host that came back held the
+       swell of a move it made before it left, for as long as it stayed. */
     this.stopWaiting()
+    this.options.indicator()?.removeAttribute('data-moving')
   }
 
   /** Called after every update, which is when the marked child may have moved. */

@@ -99,17 +99,24 @@ describe('what is watched for a change of size', () => {
      are read again on every placement, because a tab strip's tabs have not
      upgraded by its first update and a list read then is empty. Observed
      through a stand-in, put back afterwards, that records what it was given. */
-  const observing = (): { observed: Element[]; restore: () => void } => {
+  const observing = (): {
+    boxes: (ResizeObserverBoxOptions | undefined)[]
+    observed: Element[]
+    restore: () => void
+  } => {
     const real = globalThis.ResizeObserver
     const observed: Element[] = []
+    const boxes: (ResizeObserverBoxOptions | undefined)[] = []
     globalThis.ResizeObserver = class {
       disconnect(): void {}
-      observe(element: Element): void {
+      observe(element: Element, options?: ResizeObserverOptions): void {
         observed.push(element)
+        boxes.push(options?.box)
       }
       unobserve(): void {}
     } as unknown as typeof ResizeObserver
     return {
+      boxes,
       observed,
       restore: () => {
         globalThis.ResizeObserver = real
@@ -136,6 +143,32 @@ describe('what is watched for a change of size', () => {
       items.push(document.getElementById('two') as Element)
       mark.place()
       expect(watching.observed.map((each) => each.id)).toEqual(['host', 'one', 'one', 'two'])
+    } finally {
+      watching.restore()
+    }
+  })
+
+  /* A Toggle Group's label sits inside its track, so the label growing moves
+     every item along without resizing one, and the host the track grows
+     within kept its size: on the home page the mark stayed 12 pixels short of
+     its item. And padding taken off an item moves its edges while its content
+     box stays put, which is all an observer reports unless asked for more. */
+  test('is the surface too, and every box at its border box, which is what is measured', () => {
+    const watching = observing()
+    try {
+      document.body.innerHTML = '<div id="host"><div id="surface"><b id="one"></b></div></div>'
+      const host = document.getElementById('host') as HTMLElement
+      Object.assign(host, { addController: () => {}, requestUpdate: () => {} })
+      const mark = new IndicatorController(host as never, {
+        active: () => null,
+        indicator: () => null,
+        observe: () => [document.getElementById('one') as Element],
+        surface: () => document.getElementById('surface'),
+      })
+      live.push(mark)
+      mark.hostConnected()
+      expect(watching.observed.map((each) => each.id)).toEqual(['host', 'surface', 'one'])
+      expect(watching.boxes).toEqual(['border-box', 'border-box', 'border-box'])
     } finally {
       watching.restore()
     }
@@ -327,6 +360,15 @@ describe('a mark on its way somewhere', () => {
      reduced motion has no transition to end, and neither does one whose
      computed position turns out identical after a resize. A marker that can
      stick is worse than one that clears a little early. */
+  test('and lands when the host leaves, which ends the move with nothing to say so', () => {
+    /* The guard and the listener go with the host, so nothing else would
+       take the swell off a host that comes back. */
+    const one = moved()
+    expect(one.indicator.hasAttribute('data-moving')).toBe(true)
+    one.mark.hostDisconnected()
+    expect(one.indicator.hasAttribute('data-moving')).toBe(false)
+  })
+
   test('or lands on the guard, for the move that has no transition to end', async () => {
     const one = moved()
     expect(one.indicator.hasAttribute('data-moving')).toBe(true)
