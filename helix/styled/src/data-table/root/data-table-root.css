@@ -461,7 +461,9 @@
 /* **Every row lights under the pointer**, which keeps a reader's place across
    a wide row, as a data grid's rows do. Only a row with `row-link` did, so a
    grid that selects and edits drew nothing under the pointer at all. At 4%,
-   under the selected wash, so a chosen row still reads as chosen. */
+   under the selected wash, so a chosen row still reads as chosen. **In sRGB**,
+   because over the true black page 4% in oklab is black itself, 1.000:1, where
+   sRGB measures 1.061 (December 9, 2026). */
 @media (hover: hover) {
   [part~="row"]:not([aria-selected="true"]):hover > * {
     background-color: var(

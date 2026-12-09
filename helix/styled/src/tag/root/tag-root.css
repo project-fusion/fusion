@@ -142,7 +142,9 @@ slot:not([name])::slotted(helix-icon) {
   --_tag-label: var(--_tag-on, var(--helix-color-foreground-inverse));
 }
 
-/* The tone at its edge only. */
+/* The tone at its edge only. **In sRGB**, as the fill is: over the dark page
+   the danger edge measures 2.07:1, and 1.54 mixed in oklab (December 9,
+   2026). */
 :host([emphasis="outlined"]) {
   --_tag-fill: transparent;
   --_tag-edge: color-mix(in srgb, var(--_tag-color) 45%, var(--helix-color-background));
