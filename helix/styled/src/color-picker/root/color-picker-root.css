@@ -269,6 +269,13 @@
   cursor: not-allowed;
 }
 
+/* **A press draws the copy's step in at once**, before the copy lands. Nothing
+   answered the pointer until the copied mark came, and a chip has no wash to
+   take: a wash over the color would change the color it offers (round 19). */
+[part="sample"]:active:not(:disabled) {
+  scale: 0.94;
+}
+
 [part="sample"]:focus-visible {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
   outline-offset: var(--helix-size-focus-offset);
