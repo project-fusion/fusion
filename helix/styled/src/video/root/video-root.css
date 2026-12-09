@@ -632,6 +632,11 @@ slot[name$="-icon"]::slotted(*) {
   position: absolute;
   transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
   translate: -50% -50%;
+  /* **Above the bar**, which follows it and was drawn over it: on a touch
+     screen the scrubber's 44 press reached up across the start button in a
+     short player, so a tap on Play's middle seeked (Video Playlist at 390,
+     round 25). */
+  z-index: var(--helix-layer-raised);
 }
 
 /* Lifted rather than deepened. The ground is already a scrim, and in the dark
