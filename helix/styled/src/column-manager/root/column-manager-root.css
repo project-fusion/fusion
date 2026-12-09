@@ -137,6 +137,22 @@
   cursor: grab;
 }
 
+/* **Their press reaches `--helix-size-target` too**, in the transparent box
+   Reset takes above, so nothing drawn moves. They pressed at 24 by 24 to a
+   finger on a 48 pixel row, and a near miss toggled the row's checkbox
+   (round 20). */
+[part="grip"],
+[part~="pin"] {
+  position: relative;
+}
+
+[part="grip"]::after,
+[part~="pin"]::after {
+  content: "";
+  inset: calc((var(--helix-size-target) - 100%) / -2);
+  position: absolute;
+}
+
 /* **The pin and the grip answer the pointer themselves**, inside the row's
    own wash: the full ink under the pointer and the press wash held, as an
    Icon Button's. They drew nothing of their own, in round 19. */
