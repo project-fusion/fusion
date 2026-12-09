@@ -49,6 +49,6 @@ export const CONTACT: PageCopy = {
     { items: INCLUDE, title: 'What to include' },
     { items: NEXT, title: 'What happens next' },
   ],
-  lede: 'The people who would do the work read every message. Below is what to include in your first message and what happens after you send it.',
+  lede: 'The people who would do the work read every message.',
   title: 'Tell us what you need built',
 }
