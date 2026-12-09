@@ -255,9 +255,38 @@
     flex-wrap: nowrap;
     inset-block-end: calc(var(--helix-space-sm) - var(--helix-space-2xs));
     inset-inline-start: calc(var(--helix-space-sm) - var(--helix-space-2xs));
+    /* **Faded at the edge it scrolls past, while there is more to scroll**,
+       so a group cut by the edge reads as more to come rather than a chip
+       broken in half (390, round 25). Driven by its own scroll: a legend that
+       fits has no scroll timeline, so the fade stays at nothing, and at the
+       far end it goes. */
+    animation: helix-graph-legend-fade linear both;
+    animation-timeline: scroll(self inline);
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--_legend-fade)), transparent);
     overflow-x: auto;
     padding: var(--helix-space-2xs);
     scrollbar-width: none;
+  }
+
+  [part="legend"]:dir(rtl) {
+    mask-image: linear-gradient(to left, #000 calc(100% - var(--_legend-fade)), transparent);
+  }
+}
+
+@property --_legend-fade {
+  inherits: false;
+  initial-value: 0px;
+  syntax: "<length>";
+}
+
+@keyframes helix-graph-legend-fade {
+  0%,
+  90% {
+    --_legend-fade: var(--helix-space-xl);
+  }
+
+  100% {
+    --_legend-fade: 0px;
   }
 }
 
