@@ -299,3 +299,48 @@ fn nothing_it_writes_names_helix_but_the_runtime_it_draws_with() {
     }
     assert!(named.is_empty(), "{}", named.join("\n"));
 }
+
+#[test]
+fn the_gpui_spike_writes_acme_and_names_what_each_element_draws_without() {
+    let acme = Acme::new("gpui");
+    let output = Command::new(binary())
+        .args(["system", "gpui", "--out", "out/gpui", "--config"])
+        .arg(acme.root.join("helix.json"))
+        .current_dir(&acme.root)
+        .env("NO_COLOR", "1")
+        .output()
+        .expect("the binary runs");
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{said}");
+    let button = acme.read("out/gpui/button.generated.rs");
+    for written in [
+        "pub struct Button {",
+        "pub enum ButtonEmphasis {",
+        ".role(gpui::Role::Button)",
+        ".track_focus(&n1_focus)",
+        "pub radius: Option<crate::runtime::L>,",
+        "v = Some(hook_radius.clone().unwrap_or_else(|| rt.px(theme.radius_control)));",
+        "v = Some(theme.color_accent); if emphasis == Some(ButtonEmphasis::Outlined) { v = Some(gpui::transparent_black()); }",
+        "crate::runtime::eased_color(window, cx, &id, \"button-1-background-color\", c, theme.duration_quick, theme.easing_out)",
+        "if (n1_fv) { v = Some(theme.color_focus); }",
+        "crate::runtime::ring(w,",
+        "if disabled { v = Some(0.5_f32); }",
+    ] {
+        assert!(button.contains(written), "{written}\n{button}");
+    }
+    let badge = acme.read("out/gpui/badge.generated.rs");
+    assert!(badge.contains(".role(gpui::Role::Status)"), "{badge}");
+    assert!(badge.contains(".child(value.clone())"), "{badge}");
+    let tabs = acme.read("out/gpui/tabs.generated.rs");
+    assert!(
+        tabs.contains("the `roving-focus` machine: it is drawn at rest, and nothing runs it"),
+        "{tabs}"
+    );
+    let theme = acme.read("out/gpui/theme.generated.rs");
+    assert!(
+        theme.contains("color_accent: gpui::rgba(0x1a4de6ff).into(),"),
+        "{theme}"
+    );
+    assert!(theme.contains("pub fn dark(cx: &App) -> Self"), "{theme}");
+    assert!(theme.contains("dark: true,"), "{theme}");
+}

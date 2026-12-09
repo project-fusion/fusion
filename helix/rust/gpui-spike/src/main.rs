@@ -1,0 +1,176 @@
+//! Draws Helix's own families, written as Rust by `helix system gpui` from
+//! `helix/neutral`, in a GPUI window, and Acme's from the test fixture.
+//!
+//! `cargo run` opens the gallery in light mode, and `cargo run -- dark` in
+//! dark mode. Tab moves focus between the buttons, and a press prints the
+//! button and how it was pressed.
+//!
+//! - `selftest` presses Tab and Enter, then moves the pointer over a ghost
+//!   button and presses it, a second apart, printing each step, and quits:
+//!   `capture.sh` captures between the steps.
+//! - `top` keeps the window above every other, so macOS keeps drawing its
+//!   frames while another app is in front, as a capture needs.
+//! - `reduce` sets GPUI's reduce-motion flag.
+//! - `bench <count>` draws `count` buttons, badges and tags, asks for a new
+//!   frame every frame, prints the frame times of 600 frames after a warm
+//!   up, and quits. With `profile` built in, it prints how long each frame's
+//!   draw took as well. `plain` draws hand-written boxes of the same shape.
+
+mod acme;
+mod derive;
+mod gallery;
+mod helix;
+mod runtime;
+mod selftest;
+
+use std::time::Instant;
+
+use gpui::prelude::*;
+use gpui::{
+    actions, div, px, size, App, Bounds, Context, FocusHandle, KeyBinding, Window,
+    WindowBounds, WindowOptions,
+};
+use gpui_platform::application;
+
+use helix::theme::{ActiveTheme as _, Theme};
+
+actions!(spike, [Next, Previous]);
+
+/// The window's one view.
+struct Gallery {
+    focus: FocusHandle,
+    /// In `bench`, how many of each element to draw, and the frames seen.
+    bench: Option<(usize, Vec<Instant>)>,
+    /// Whether `bench` draws plain boxes written by hand in place of Helix's
+    /// elements, to tell GPUI's own cost from the written code's.
+    plain: bool,
+}
+
+impl Render for Gallery {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        let root = div()
+            .id("gallery")
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|_, _: &Next, window, cx| window.focus_next(cx)))
+            .on_action(cx.listener(|_, _: &Previous, window, cx| window.focus_prev(cx)))
+            .size_full()
+            .bg(theme.color_background)
+            .text_color(theme.color_foreground)
+            .font_family(theme.font_sans.clone())
+            .text_size(px(14.))
+            .p_6()
+            .flex()
+            .flex_col()
+            .gap_6()
+            .overflow_y_scroll();
+        if let Some((count, frames)) = &mut self.bench {
+            frames.push(Instant::now());
+            if frames.len() == 60 + 601 {
+                let intervals: Vec<f64> = frames[60..]
+                    .windows(2)
+                    .map(|pair| (pair[1] - pair[0]).as_secs_f64() * 1000.0)
+                    .collect();
+                let mut sorted = intervals.clone();
+                sorted.sort_by(f64::total_cmp);
+                let mean = intervals.iter().sum::<f64>() / intervals.len() as f64;
+                let at = |share: f64| sorted[((sorted.len() - 1) as f64 * share) as usize];
+                println!(
+                    "bench {count}: {} elements, 600 frames, mean {mean:.2} ms, p50 {:.2} ms, p95 {:.2} ms, p99 {:.2} ms, max {:.2} ms",
+                    *count * 3,
+                    at(0.5),
+                    at(0.95),
+                    at(0.99),
+                    sorted[sorted.len() - 1]
+                );
+                #[cfg(feature = "profile")]
+                {
+                    let draws = window.frame_duration_snapshot().draw_duration_histogram;
+                    let ms = |ns: u64| ns as f64 / 1_000_000.0;
+                    println!(
+                        "draw {count}: {} frames, mean {:.2} ms, p50 {:.2} ms, p95 {:.2} ms, p99 {:.2} ms, max {:.2} ms",
+                        draws.len(),
+                        draws.mean() / 1_000_000.0,
+                        ms(draws.value_at_quantile(0.5)),
+                        ms(draws.value_at_quantile(0.95)),
+                        ms(draws.value_at_quantile(0.99)),
+                        ms(draws.max())
+                    );
+                }
+                cx.quit();
+            }
+            window.request_animation_frame();
+            let count = *count;
+            return if self.plain {
+                root.child(self.plain(count, cx))
+            } else {
+                root.child(self.bench(count))
+            };
+        }
+        root.child(self.buttons(cx))
+            .child(self.icon_buttons(cx))
+            .child(self.badges(cx))
+            .child(self.tags(cx))
+            .child(self.cards(cx))
+            .child(self.dividers(cx))
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let dark = args.iter().any(|one| one == "dark");
+    let top = args.iter().any(|one| one == "top");
+    let reduce = args.iter().any(|one| one == "reduce");
+    let bench = args
+        .iter()
+        .position(|one| one == "bench")
+        .and_then(|at| args.get(at + 1))
+        .and_then(|count| count.parse::<usize>().ok());
+    let plain = args.iter().any(|one| one == "plain");
+    let selftest = args.iter().any(|one| one == "selftest");
+    let started = Instant::now();
+    application().run(move |cx: &mut App| {
+        let theme = if dark { Theme::dark(cx) } else { Theme::light(cx) };
+        cx.set_global(theme);
+        cx.set_reduce_motion(reduce);
+        cx.bind_keys([
+            KeyBinding::new("tab", Next, None),
+            KeyBinding::new("shift-tab", Previous, None),
+        ]);
+        let bounds = Bounds::new(gpui::point(px(40.), px(60.)), size(px(1200.), px(1000.)));
+        let window = cx
+            .open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    kind: if top {
+                        gpui::WindowKind::PopUp
+                    } else {
+                        gpui::WindowKind::Normal
+                    },
+                    titlebar: Some(gpui::TitlebarOptions {
+                        title: Some("Helix on GPUI".into()),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+                |window, cx| {
+                    if selftest {
+                        selftest::drive(window, cx);
+                    }
+                    cx.new(|cx| {
+                        let focus = cx.focus_handle();
+                        window.focus(&focus, cx);
+                        Gallery {
+                            focus,
+                            bench: bench.map(|count| (count, Vec::new())),
+                            plain,
+                        }
+                    })
+                },
+            )
+            .expect("the window opens");
+        let _ = window;
+        eprintln!("first window open after {:?}", started.elapsed());
+        cx.activate(true);
+    });
+}

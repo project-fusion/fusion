@@ -10,9 +10,9 @@
  * says how.
  *
  * **What is read.** Every tracked `.ts`, `.tsx` and `.rs` file. A generated
- * module (`.generated.ts`), a stylesheet module (`.css.ts`) and a declaration
- * file (`.d.ts`) are left out: their length comes from what they are
- * generated from or declare.
+ * module (`.generated.ts` or `.generated.rs`), a stylesheet module (`.css.ts`)
+ * and a declaration file (`.d.ts`) are left out: their length comes from what
+ * they are generated from or declare.
  *
  *   bun fusion/scripts/check-lengths.mjs
  */
@@ -30,7 +30,7 @@ const tracked = execFileSync('git', ['ls-files', '-z', '*.ts', '*.tsx', '*.rs'],
   maxBuffer: 1 << 28,
 })
   .split('\0')
-  .filter((path) => path !== '' && !/\.(generated|css|d)\.ts$/.test(path))
+  .filter((path) => path !== '' && !/\.(generated|css|d)\.ts$|\.generated\.rs$/.test(path))
 
 const lengths = new Map(
   tracked.map((path) => [path, lines(readFileSync(join(root, path), 'utf8'))]),
