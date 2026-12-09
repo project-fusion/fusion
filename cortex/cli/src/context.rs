@@ -3,7 +3,10 @@
 //! backlog, and the decisions that name it come from decision logs. Cortex
 //! writes none of them.
 
-use std::{fmt::Write as _, path::PathBuf};
+use std::{
+    fmt::Write as _,
+    path::{Path, PathBuf},
+};
 
 use chrono::Local;
 use clap::Args;
@@ -18,6 +21,7 @@ use serde::Serialize;
 use crate::{
     decisions::{self, Paragraph, Reference},
     hartley::{self, Backlog, Item, Note},
+    search::Query,
     settings::scope_text,
 };
 
@@ -55,9 +59,16 @@ pub struct Ask {
     #[arg(long)]
     pub all: bool,
 
-    /// The most notes to print, and the most items with no item named.
+    /// The most notes to print, the most items with no item named, and the
+    /// most notes and the most decision paragraphs a search prints.
     #[arg(long, default_value_t = 5, value_name = "COUNT")]
     pub most: usize,
+
+    /// Words to look for: every note and decision paragraph in the scopes
+    /// read that holds each word, in any case. With an item, only its notes
+    /// and the decision paragraphs that name it.
+    #[arg(long, value_name = "WORDS")]
+    pub search: Option<String>,
 }
 
 /// A record as `cortex context` prints it.
@@ -134,12 +145,42 @@ pub struct Overview {
     pub items: Vec<Handed>,
 }
 
+/// A note a search found.
+#[derive(Debug, Serialize)]
+pub struct Found {
+    pub item: ItemView,
+    pub note: NoteView,
+    /// The lines of the note that hold a word searched for, at most three.
+    pub excerpt: Vec<String>,
+}
+
+/// What a search found, in the scopes read.
+#[derive(Debug, Serialize)]
+pub struct Search {
+    pub note: &'static str,
+    pub scopes: Vec<String>,
+    /// The words searched for, folded to lowercase.
+    pub words: String,
+    /// The notes that hold every word, newest first.
+    pub notes: Vec<Found>,
+    /// How many notes hold every word, of which `notes` is the newest.
+    pub note_count: usize,
+    /// The decision paragraphs that hold every word, in the order of their
+    /// logs.
+    pub decisions: Vec<DecisionView>,
+    /// How many decision paragraphs hold every word.
+    pub decision_count: usize,
+    /// Sources that were not read, and why.
+    pub skipped: Vec<String>,
+}
+
 /// What `cortex context` prints.
 #[derive(Debug, Serialize)]
 #[serde(untagged)]
 pub enum Report {
     One(Box<Context>),
     All(Overview),
+    Search(Search),
 }
 
 /// `text` as a record may be printed: every control character other than a
@@ -304,14 +345,27 @@ fn decisions_naming(
     read: &[Scope],
     skipped: &mut Vec<String>,
 ) -> Vec<DecisionView> {
-    let (Some(reference), true) = (reference, read.contains(&Scope::Organization)) else {
-        if !logs.is_empty() && !read.contains(&Scope::Organization) {
+    decisions_where(logs, read, skipped, |text| {
+        reference.is_some_and(|reference| decisions::names(text, reference))
+    })
+}
+
+/// The paragraphs of the logs whose text `keep` accepts, in the
+/// organization scope, where the reader reads it.
+fn decisions_where(
+    logs: &[PathBuf],
+    read: &[Scope],
+    skipped: &mut Vec<String>,
+    keep: impl Fn(&str) -> bool,
+) -> Vec<DecisionView> {
+    if !read.contains(&Scope::Organization) {
+        if !logs.is_empty() {
             skipped.push(
                 "decision logs are read in the organization scope, which you do not read".into(),
             );
         }
         return Vec::new();
-    };
+    }
     let mut found = Vec::new();
     for log in logs {
         let path = log.display().to_string();
@@ -319,7 +373,7 @@ fn decisions_naming(
             Ok(text) => found.extend(
                 decisions::paragraphs(&path, &text)
                     .into_iter()
-                    .filter(|paragraph| decisions::names(&paragraph.text, reference))
+                    .filter(|paragraph| keep(&paragraph.text))
                     .map(
                         |Paragraph {
                              address,
@@ -363,6 +417,9 @@ pub async fn assemble(ask: Ask, read: &[Scope]) -> Outcome<Report> {
     let scopes: Vec<String> = read.iter().map(scope_text).collect();
     let mut skipped = Vec::new();
     let path = ask.hartley.clone().unwrap_or_else(hartley::default_path);
+    if let Some(words) = ask.search.as_deref() {
+        return search(&ask, words, &path, read, scopes).await;
+    }
     let Some(wanted) = ask.item else {
         let backlog = Backlog::open(&path).await?;
         let items = backlog
@@ -407,12 +464,8 @@ pub async fn assemble(ask: Ask, read: &[Scope]) -> Outcome<Report> {
             skipped.push("this Hartley backlog keeps no notes yet".into());
         }
         // An item a tracker brought in names its row in the logs.
-        if reference.is_none() && item.source.starts_with("tracker:") {
-            reference = item
-                .source_id
-                .as_deref()
-                .and_then(|id| id.parse().ok())
-                .map(Reference::Row);
+        if reference.is_none() {
+            reference = row_of(&item);
         }
         let (handovers, notes): (Vec<Note>, Vec<Note>) = backlog
             .notes(&item.id)
@@ -439,6 +492,103 @@ pub async fn assemble(ask: Ask, read: &[Scope]) -> Outcome<Report> {
     }
     context.skipped = skipped;
     Ok(Report::One(Box::new(context)))
+}
+
+/// The row a tracker brought `item` in as, which the decision logs name.
+fn row_of(item: &Item) -> Option<Reference> {
+    item.source_id
+        .as_deref()
+        .filter(|_| item.source.starts_with("tracker:"))
+        .and_then(|id| id.parse().ok())
+        .map(Reference::Row)
+}
+
+/// Finds the notes and decision paragraphs that hold every word of `words`:
+/// on the item `ask` names, where it names one, and in every scope read
+/// otherwise.
+async fn search(
+    ask: &Ask,
+    words: &str,
+    path: &Path,
+    read: &[Scope],
+    scopes: Vec<String>,
+) -> Outcome<Report> {
+    let Some(query) = Query::parse(words) else {
+        return Err(Failure::input(
+            "--search has no word to look for",
+            "give one or more words, such as --search 'postgres ci'",
+        ));
+    };
+    let mut skipped = Vec::new();
+    let mut reference = ask.item.as_deref().and_then(Reference::parse);
+    let question = matches!(reference, Some(Reference::Question(_)));
+    let mut found = Vec::new();
+    if question {
+        if ask.decisions.is_empty() {
+            skipped.push(
+                "a question is found only in decision logs: name one with --decisions".into(),
+            );
+        }
+    } else if ask.item.is_none() && !path.is_file() {
+        // A search of every scope still reads the decision logs.
+        skipped.push(format!("no Hartley backlog at {}", path.display()));
+    } else {
+        let backlog = Backlog::open(path).await?;
+        let mut only = None;
+        if let Some(wanted) = ask.item.as_deref() {
+            let item = backlog.resolve(wanted).await?;
+            if !read.contains(&item.scope) {
+                return Err(hidden(&item, read));
+            }
+            if reference.is_none() {
+                reference = row_of(&item);
+            }
+            only = Some(item.id);
+        }
+        if !backlog.has_notes() {
+            skipped.push("this Hartley backlog keeps no notes yet".into());
+        }
+        found = backlog
+            .notes_where(only.as_deref(), |body| query.matches(body))
+            .await?
+            .into_iter()
+            .filter(|(item, _)| read.contains(&item.scope))
+            .collect();
+    }
+    // With an item named, only the paragraphs that name it; an item with no
+    // row in the logs has none.
+    let item_named = ask.item.is_some();
+    let decisions = decisions_where(&ask.decisions, read, &mut skipped, |text| {
+        let named = match &reference {
+            Some(reference) => decisions::names(text, reference),
+            None => !item_named,
+        };
+        named && query.matches(text)
+    });
+    let note_count = found.len();
+    let decision_count = decisions.len();
+    Ok(Report::Search(Search {
+        note: DATA_NOTE,
+        scopes,
+        words: printable(&query.text()),
+        notes: found
+            .into_iter()
+            .take(ask.most)
+            .map(|(item, note)| Found {
+                excerpt: query
+                    .excerpt(&note.body)
+                    .iter()
+                    .map(|line| printable(line))
+                    .collect(),
+                item: item_view(&item),
+                note: note_view(&note),
+            })
+            .collect(),
+        note_count,
+        decisions: decisions.into_iter().take(ask.most).collect(),
+        decision_count,
+        skipped,
+    }))
 }
 
 fn when(time: chrono::DateTime<chrono::Utc>) -> String {
@@ -507,7 +657,100 @@ pub fn render(report: &Report, paint: Paint) -> String {
             out.trim_end().to_owned()
         }
         Report::One(context) => render_one(context, paint),
+        Report::Search(search) => render_search(search, paint),
     }
+}
+
+/// `count` of a `thing`, with an `s` for more than one.
+fn counted(count: usize, thing: &str) -> String {
+    format!("{count} {thing}{}", if count == 1 { "" } else { "s" })
+}
+
+fn decision(out: &mut String, decision: &DecisionView, paint: Paint) {
+    let heading = decision
+        .heading
+        .as_deref()
+        .map_or_else(String::new, |heading| format!("{heading}, "));
+    let source = format!("decision log, {heading}{}", decision.address);
+    let _ = writeln!(out, "{}", paint.dim(&source));
+    let _ = writeln!(out, "{}", marked(&source, &decision.text));
+}
+
+fn render_search(search: &Search, paint: Paint) -> String {
+    let scopes = search.scopes.join(", ");
+    let mut out = format!("{}\n\n", paint.dim(search.note));
+    if search.note_count + search.decision_count == 0 {
+        let _ = writeln!(
+            out,
+            "No note or decision paragraph in {scopes} holds every word of \"{}\".",
+            search.words
+        );
+    } else {
+        let _ = writeln!(
+            out,
+            "{} and {} in {scopes} hold every word of \"{}\".",
+            counted(search.note_count, "note"),
+            counted(search.decision_count, "decision paragraph"),
+            search.words
+        );
+    }
+    if !search.notes.is_empty() {
+        let _ = writeln!(out, "\n{}", paint.bold("Notes, newest first"));
+        for found in &search.notes {
+            let row = found
+                .item
+                .source_id
+                .as_deref()
+                .map_or_else(String::new, |id| format!("#{id}, "));
+            let about = format!(
+                "{row}item {}, {}, {}",
+                found.item.id,
+                found.item.scope,
+                source(&found.note)
+            );
+            let _ = writeln!(out, "{}", paint.dim(&about));
+            let _ = writeln!(
+                out,
+                "{}",
+                marked(
+                    &format!("{about}: the lines that hold a word"),
+                    &found.excerpt.join("\n")
+                )
+            );
+        }
+        if search.notes.len() < search.note_count {
+            let _ = writeln!(
+                out,
+                "{}",
+                paint.dim(&format!(
+                    "The newest {} of {} notes. Raise --most to print more.",
+                    search.notes.len(),
+                    search.note_count
+                ))
+            );
+        }
+    }
+    if !search.decisions.is_empty() {
+        let _ = writeln!(out, "\n{}", paint.bold("Decision paragraphs"));
+        for found in &search.decisions {
+            decision(&mut out, found, paint);
+        }
+        if search.decisions.len() < search.decision_count {
+            let _ = writeln!(
+                out,
+                "{}",
+                paint.dim(&format!(
+                    "The first {} of {} decision paragraphs. Raise --most to print more.",
+                    search.decisions.len(),
+                    search.decision_count
+                ))
+            );
+        }
+    }
+    for skipped in &search.skipped {
+        let _ = writeln!(out, "\n{}", paint.dim(&format!("Not read: {skipped}.")));
+    }
+    out.trim_end().to_owned()
 }
 
 fn render_one(context: &Context, paint: Paint) -> String {
@@ -550,14 +793,8 @@ fn render_one(context: &Context, paint: Paint) -> String {
     }
     if !context.decisions.is_empty() {
         let _ = writeln!(out, "\n{}", paint.bold("Decisions that name it"));
-        for decision in &context.decisions {
-            let heading = decision
-                .heading
-                .as_deref()
-                .map_or_else(String::new, |heading| format!("{heading}, "));
-            let source = format!("decision log, {heading}{}", decision.address);
-            let _ = writeln!(out, "{}", paint.dim(&source));
-            let _ = writeln!(out, "{}", marked(&source, &decision.text));
+        for found in &context.decisions {
+            decision(&mut out, found, paint);
         }
     }
     for skipped in &context.skipped {

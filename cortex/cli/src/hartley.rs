@@ -336,6 +336,45 @@ impl Backlog {
             .collect()
     }
 
+    /// Every note whose body `keep` accepts, with its item, newest first, on
+    /// the item `only` where one is named. Each body is read and tested
+    /// before its item is built, so a note that does not match costs no
+    /// look at its item's repository.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`] if the backlog cannot be read.
+    pub async fn notes_where(
+        &self,
+        only: Option<&str>,
+        keep: impl Fn(&str) -> bool,
+    ) -> Outcome<Vec<(Item, Note)>> {
+        if !self.has_notes {
+            return Ok(Vec::new());
+        }
+        let rows = sqlx::query(
+            "SELECT notes.item AS note_item, notes.seq, notes.at, notes.kind, notes.author,
+                    notes.body, items.*
+             FROM notes JOIN items ON items.id = notes.item
+             WHERE ?1 IS NULL OR notes.item = ?1
+             ORDER BY notes.at DESC, notes.item, notes.seq DESC",
+        )
+        .bind(only)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|error| failed("cannot read the Hartley backlog", &error))?;
+        let mut found = Vec::new();
+        for row in &rows {
+            let body: String = row
+                .try_get("body")
+                .map_err(|error| failed("cannot read the Hartley backlog", &error))?;
+            if keep(&body) {
+                found.push((item(row)?, self.note(row)?));
+            }
+        }
+        Ok(found)
+    }
+
     fn note(&self, row: &SqliteRow) -> Outcome<Note> {
         let read = |column: &str| -> Outcome<String> {
             row.try_get(column)
