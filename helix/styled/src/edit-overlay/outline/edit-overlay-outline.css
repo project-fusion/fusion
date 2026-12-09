@@ -120,6 +120,17 @@
   top: auto;
 }
 
+/* A block's tag moves to a right corner where its left ones are crowded. */
+:host(:not(:state(field)):not(:state(tag-left))) [part="tag"] {
+  border-radius: 0 0 0 var(--helix-radii-sm);
+  left: auto;
+  right: 0;
+}
+
+:host(:not(:state(field)):not(:state(tag-left)):state(tag-bottom)) [part="tag"] {
+  border-radius: var(--helix-radii-sm) 0 0 0;
+}
+
 /* **A field's tag stands just outside its edge**, so it never covers the
    field's own words, however short a line the field is. */
 :host(:state(field)) [part="tag"] {

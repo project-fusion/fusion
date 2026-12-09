@@ -350,30 +350,28 @@ export class HelixHeadlessEditOverlay extends HelixElement {
       }
       const obscured = Math.max(0, Math.min(box.height, this.insetTop - box.y))
       if (outline.block) {
-        const edge = box.y < this.insetTop ? 'bottom' : 'top'
-        whenHydrated(outline, () => {
-          outline.tagEdge = edge
-          outline.obscured = obscured
-        })
         /* The tools read the block's place, which a move changes. */
         for (const child of outline.children) {
           if (child.slot === 'toolbar') {
             ;(child as Partial<HelixElement>).requestUpdate?.()
           }
         }
-        continue
       }
       const tag = outline.tagElement
       if (!tag || outline.status === undefined) {
+        whenHydrated(outline, () => {
+          outline.obscured = obscured
+        })
         continue
       }
       const drawn = this.drawnBox(outline, origin)
       const size = tag.getBoundingClientRect()
       const left = size.left - origin.left - drawn.x
       const right = drawn.x + drawn.width - (size.right - origin.left)
-      const inset =
-        this.insets.get(outline) ?? Math.max(0, outline.tagAlign === 'left' ? left : right)
+      const inset = this.insets.get(outline) ?? Math.max(0, outline.tagAt === 'left' ? left : right)
       this.insets.set(outline, inset)
+      /* A block's tag keeps off every field and the tools, its own among
+         them; a field's off the other fields and the tools. */
       const others = this.fieldBoxes(origin, outline).concat(crowding)
       const corner = tagCorner(
         drawn,
@@ -381,6 +379,7 @@ export class HelixHeadlessEditOverlay extends HelixElement {
         inset,
         others,
         bounds,
+        outline.block ? 'inside' : 'outside',
       )
       whenHydrated(outline, () => {
         outline.tagEdge = corner.edge
