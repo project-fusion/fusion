@@ -27,6 +27,10 @@
 # pull request or on `main`, arrives within minutes while anyone is working.
 # Its own dispatched run wakes it again, finds that run, and stops.
 #
+# **The runs are looked for twice.** GitHub's search of runs by commit lags the
+# runs themselves, by 44 minutes or more on December 9, 2026, so when it finds
+# none, the last hundred runs of `verify` are read as they stand.
+#
 # **`workflow_dispatch` and not a push**, because a token's dispatch starts a
 # workflow where a token's push would not, and a run of `verify` on a dispatch
 # has no `before`, so every job runs: see `verify.yml`.
@@ -73,6 +77,10 @@ jobs:
           fi
           runs=$(gh api "repos/$REPOSITORY/actions/workflows/verify.yml/runs?head_sha=$head&per_page=100" \
             --jq '[.workflow_runs[] | select(.event != "pull_request") | select(.status != "completed" or .conclusion != "cancelled")] | length')  # dialect:quoted, GitHub's own run conclusion
+          if [ "$runs" -eq 0 ]; then
+            runs=$(gh api "repos/$REPOSITORY/actions/workflows/verify.yml/runs?per_page=100" \
+              --jq "[.workflow_runs[] | select(.head_sha == \"$head\") | select(.event != \"pull_request\") | select(.status != \"completed\" or .conclusion != \"cancelled\")] | length")  # dialect:quoted, GitHub's own run conclusion
+          fi
           if [ "$runs" -gt 0 ]; then
             echo "Main's head $head has $runs run(s) of verify." >> "$GITHUB_STEP_SUMMARY"
             exit 0
