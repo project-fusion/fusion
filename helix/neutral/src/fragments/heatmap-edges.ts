@@ -90,7 +90,7 @@ export default fragment(
               'transparent',
             ),
             blockSize: '1em',
-            borderRadius: hook.cellRadius,
+            borderRadius: hook.cellRadius(product(token('radii-sm'), 0.5)),
             inlineSize: '1em',
           }),
           rule([{ emphasis: 'outlined' }, { emphasis: 'subtle' }], {

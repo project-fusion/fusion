@@ -1753,8 +1753,19 @@
       "+ @media (forced-colors:active) [part~=\"cell\"][part~=\"cell-active\"] { outline-offset }: var(--helix-border-thin)",
       "+ @media (forced-colors:active) [part~=\"cell\"][part~=\"cell-selected\"] { box-shadow }: inset 0 0 0 var(--helix-border-thick)Highlight"
     ],
-    "Left by the December 9, 2026 port of main's edits: the compiler writes the same rule another way (a selector it spells differently, calc() inside max()), or cannot write it yet (a color-mix percentage read from a variable, as the panel steps are).": [
-      "~ [part=\"legend-swatch\"] { border-radius }: var(--heatmap-cell-radius,calc(var(--helix-radii-sm)* .5)) → var(--heatmap-cell-radius)"
+    "Each legend swatch is its tone's paint through Heatmap's hook, as a cell of that tone is. Main's host declares the tone ramp, which the swatch's inline `--heatmap-tone: var(--heatmap-tone-<tone>)` reads; the pilot keeps the ramp in each hook's fallback, so the swatch reads the hook by its `data-tone` instead (December 10, 2026).": [
+      "+ [data-tone=\"1\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-1,color-mix(in oklab,var(--_heatmap-far)35%,var(--helix-color-surface-sunken)))",
+      "+ [data-tone=\"2\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-2,color-mix(in oklab,var(--_heatmap-far)51%,var(--helix-color-surface-sunken)))",
+      "+ [data-tone=\"3\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-3,color-mix(in oklab,var(--_heatmap-far)68%,var(--helix-color-surface-sunken)))",
+      "+ [data-tone=\"4\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-4,color-mix(in oklab,var(--_heatmap-far)84%,var(--helix-color-surface-sunken)))",
+      "+ [data-tone=\"5\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-5,var(--_heatmap-far))",
+      "+ [data-tone=\"accent\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-accent,var(--helix-color-accent))",
+      "+ [data-tone=\"danger\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-danger,var(--helix-color-danger))",
+      "+ [data-tone=\"info\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-info,var(--helix-color-info))",
+      "+ [data-tone=\"muted\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-muted,var(--helix-color-surface-sunken))",
+      "+ [data-tone=\"primary\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-primary,var(--helix-color-primary))",
+      "+ [data-tone=\"success\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-success,var(--helix-color-success))",
+      "+ [data-tone=\"warning\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-warning,var(--helix-color-warning-mark))"
     ],
     "The same paint, with the cells' resting fill as the fallback of `--_legend-paint`, which the swatch's own rule always sets: the value then names a theme token, which the component audit's `tokens` rule asks of a value on one line (December 9, 2026).": [
       "~ [part=\"legend-swatch\"] { background-color }: color-mix(in oklab,var(--_legend-fill,var(--_legend-paint))calc(var(--_legend-area,1)*var(--_heatmap-through,1)*100%),transparent) → color-mix(in oklab,var(--_legend-fill,var(--_legend-paint,light-dark(var(--helix-color-surface-sunken),var(--helix-color-surface-overlay))))calc(var(--_legend-area,1)*var(--_heatmap-through,1)*100%),transparent)"
@@ -3091,6 +3102,20 @@
       "+ @media (forced-colors:active) [part~=\"cell\"][part~=\"cell-selected\"] > * { stroke }: Highlight",
       "+ @media (forced-colors:active) [part~=\"cell\"][part~=\"cell-active\"] > * { stroke-width }: var(--helix-border-thick)",
       "+ @media (forced-colors:active) [part~=\"cell\"][part~=\"cell-selected\"] > * { stroke-width }: var(--helix-border-thick)"
+    ],
+    "Each legend swatch is its tone's paint through Heatmap's hook, as a cell of that tone is. Main's host declares the tone ramp, which the swatch's inline `--heatmap-tone: var(--heatmap-tone-<tone>)` reads; the pilot keeps the ramp in each hook's fallback, so the swatch reads the hook by its `data-tone` instead (December 10, 2026).": [
+      "+ [data-tone=\"1\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-1,color-mix(in oklab,var(--_spatial-heatmap-far)35%,var(--helix-color-surface-sunken)))",
+      "+ [data-tone=\"2\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-2,color-mix(in oklab,var(--_spatial-heatmap-far)51%,var(--helix-color-surface-sunken)))",
+      "+ [data-tone=\"3\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-3,color-mix(in oklab,var(--_spatial-heatmap-far)68%,var(--helix-color-surface-sunken)))",
+      "+ [data-tone=\"4\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-4,color-mix(in oklab,var(--_spatial-heatmap-far)84%,var(--helix-color-surface-sunken)))",
+      "+ [data-tone=\"5\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-5,var(--_spatial-heatmap-far))",
+      "+ [data-tone=\"accent\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-accent,var(--helix-color-accent))",
+      "+ [data-tone=\"danger\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-danger,var(--helix-color-danger))",
+      "+ [data-tone=\"info\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-info,var(--helix-color-info))",
+      "+ [data-tone=\"muted\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-muted,var(--helix-color-surface-sunken))",
+      "+ [data-tone=\"primary\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-primary,var(--helix-color-primary))",
+      "+ [data-tone=\"success\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-success,var(--helix-color-success))",
+      "+ [data-tone=\"warning\"][part=\"legend-swatch\"] { --_legend-paint }: var(--heatmap-tone-warning,var(--helix-color-warning-mark))"
     ],
     "The same paint, with the cells' resting fill as the fallback of `--_legend-paint`, which the swatch's own rule always sets: the value then names a theme token, which the component audit's `tokens` rule asks of a value on one line (December 9, 2026).": [
       "~ [part=\"legend-swatch\"] { background-color }: color-mix(in oklab,var(--_legend-fill,var(--_legend-paint))calc(var(--_legend-area,1)*var(--_spatial-heatmap-through,1)*100%),transparent) → color-mix(in oklab,var(--_legend-fill,var(--_legend-paint,light-dark(var(--helix-color-surface-sunken),var(--helix-color-surface-overlay))))calc(var(--_legend-area,1)*var(--_spatial-heatmap-through,1)*100%),transparent)"
