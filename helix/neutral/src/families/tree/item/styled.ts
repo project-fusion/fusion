@@ -398,7 +398,13 @@ export default styles(
             ),
           }),
           rule({ part: { hidden: true } }, { gridTemplateRows: fit(0) }),
-          rule({ startingStyle: true, part: { hidden: false } }, { gridTemplateRows: fit(0) }),
+          /* Only once the item has settled, so a branch open from the start is drawn
+             open: an item upgraded after the first frame grew its rows in on load
+             (round 25). */
+          rule(
+            { part: { hidden: false }, settled: true, startingStyle: true },
+            { gridTemplateRows: fit(0) },
+          ),
         ]),
         native([
           rule({
