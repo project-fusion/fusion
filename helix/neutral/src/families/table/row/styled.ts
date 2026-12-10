@@ -1,5 +1,6 @@
 import {
   difference,
+  fn,
   hookOf,
   inherited,
   measured,
@@ -45,12 +46,24 @@ export default styles(
       gripDisabledOpacity: token('opacity-disabled'),
       headingBackgroundColor: token('color-background'),
       indent: token('space-lg'),
+      rowCurrentBackgroundColor: token('color-selected'),
       rowDisabledOpacity: token('opacity-disabled'),
       rowHoverBackgroundColor: token('color-hover'),
     },
+    own: {
+      tableBleed: null,
+      tableBleedBody: null,
+      tableBleedClip: null,
+      tableBleedEnd: null,
+      tableBleedFill: null,
+      tableBleedInset: null,
+      tableBleedIsolation: null,
+      tableBleedPosition: null,
+      tableBleedStart: null,
+    },
     stylesheet: 'table/row/table-row.generated.css',
   },
-  ({ hook, on, rule }) => {
+  ({ hook, on, own, rule }) => {
     const wash = token('color-primary-subtle')
     const ring = [
       rule(
@@ -83,6 +96,13 @@ export default styles(
       /* Faded while the table loads, on the cells, since the row draws no box. */
       opacity: inherited('_table-busy-opacity', 1),
     } as const
+    /* A table's `bleed` places a cell's reach against it, and its inset form clips
+       the cell's own fill to its contents and draws it again behind them. */
+    const reach = rule({
+      backgroundClip: own.tableBleedClip('border-box'),
+      isolation: own.tableBleedIsolation('auto'),
+      position: own.tableBleedPosition('static'),
+    })
     const dragged = [rule({ dragging: true }, { opacity: hook.draggingOpacity })]
     const before = ['inset', '0', hook.dropIndicatorSize, '0', '0', hook.dropIndicatorColor]
     const after = [
@@ -108,11 +128,23 @@ export default styles(
       on({ part: 'host', selector: ':host(:last-of-type)' }, [
         web([rule({ '--table-rule-color': 'transparent' })]),
       ]),
+      /* Written out: **the row a reader is on is filled across every cell**, as
+         List fills its `current` row, with the color a selection in a list takes. A
+         row has no box of its own to fill. */
+      on(
+        {
+          part: 'select',
+          selector:
+            ':host(:state(current)) [part~="expand"], :host(:state(current)) [part~="grip"], :host(:state(current)) [part~="select"], :host(:state(current)) ::slotted(*)',
+        },
+        [web([rule({ backgroundColor: hook.rowCurrentBackgroundColor })])],
+      ),
       on('select', [
         rule({
           ...cell,
           paddingInline: [token('space-none'), token('space-md')],
         }),
+        web([reach]),
         ...chosen,
         ...dimmed,
         ...dragged,
@@ -127,6 +159,7 @@ export default styles(
             token('space-xs'),
           ],
         }),
+        web([reach]),
         ...chosen,
         ...dimmed,
         ...dragged,
@@ -134,10 +167,25 @@ export default styles(
         web(ring),
       ]),
       on('grip', [
-        rule({
-          ...cell,
-          paddingInline: [token('space-2xs'), token('space-sm')],
-        }),
+        rule(cell),
+        native([rule({ paddingInline: [token('space-2xs'), token('space-sm')] })]),
+        /* The room for the focus ring is the bleed's in a table that bleeds, so the
+           grip stands on the words' column there, as Data Table's does. */
+        web([
+          rule({
+            backgroundClip: own.tableBleedClip('border-box'),
+            isolation: own.tableBleedIsolation('auto'),
+            paddingInline: [
+              fn(
+                'max',
+                token('space-none'),
+                difference(token('space-2xs'), own.tableBleedStart(token('space-none'))),
+              ),
+              token('space-sm'),
+            ],
+            position: own.tableBleedPosition('static'),
+          }),
+        ]),
         /* A finger's target across, where the pointer is coarse. */
         web([
           rule(
@@ -151,6 +199,7 @@ export default styles(
             },
           ),
         ]),
+        ...chosen,
         ...dragged,
         ...landing,
         web(ring),
@@ -237,9 +286,61 @@ export default styles(
       ]),
       /* Written out: the row has no box, and a pointer on any of its cells has it
          hovered, so the wash is across the whole row. */
-      on({ part: 'grip', selector: ':host(:state(link):hover) ::slotted(*)' }, [
-        web([rule({ backgroundColor: hook.rowHoverBackgroundColor })]),
+      on(
+        {
+          part: 'grip',
+          selector:
+            ':host(:state(link):hover) [part~="expand"], :host(:state(link):hover) [part~="grip"], :host(:state(link):hover) [part~="select"], :host(:state(link):hover) ::slotted(*)',
+        },
+        [web([rule({ backgroundColor: hook.rowHoverBackgroundColor })])],
+      ),
+      /* **A table's `bleed`**, drawn by the row's first and last box, since the row
+         has none: a cell of the row's own here, or one of yours, which draws it in
+         its own sheet. The table sets every private value this reads.
+
+         The first box is the grip, the checkbox or the disclosure button where the
+         row draws one, in that order, and the first of your cells where it draws
+         none. **By what comes before each one, never `:first-child`**: a shadow
+         root served as declarative shadow DOM holds its `<style>` first, so on a
+         served page no box of the row's own is the first child, and the first
+         cell lost its reach until the row upgraded. */
+      on(
+        {
+          part: 'grip',
+          selector:
+            '[part~="grip"], [part~="select"]:not([part~="grip"] ~ *), [part~="expand"]:not([part~="grip"] ~ *, [part~="select"] ~ *), slot:not([part~="expand"] ~ *, [part~="grip"] ~ *, [part~="select"] ~ *)::slotted(:first-child)',
+        },
+        [web([rule({ own: { tableBleedStart: own.tableBleed } })])],
+      ),
+      on({ part: 'grip', selector: '::slotted(:last-child)' }, [
+        web([rule({ own: { tableBleedEnd: own.tableBleed } })]),
       ]),
+      /* Written out: the reach before the first box. In the inset form it is the
+         box's whole fill as well, inset from the rules, behind the box's contents. */
+      on(
+        {
+          part: 'grip',
+          selector: ':is([part~="expand"], [part~="grip"], [part~="select"])::before',
+        },
+        [
+          web([
+            rule({
+              backgroundColor: 'inherit',
+              borderEndStartRadius: fn('min', own.tableBleedStart('0px'), token('radii-sm')),
+              borderStartStartRadius: fn('min', own.tableBleedStart('0px'), token('radii-sm')),
+              content: own.tableBleedFill('none'),
+              insetBlock: [
+                own.tableBleedInset('0px'),
+                own.tableBleedInset(product(token('border-thin'), '-1')),
+              ],
+              insetInline: [product(own.tableBleedStart('0px'), '-1'), own.tableBleedBody('100%')],
+              pointerEvents: 'none',
+              position: 'absolute',
+              zIndex: token('layer-beneath'),
+            }),
+          ]),
+        ],
+      ),
       on({ region: 'default', slotted: '*' }, [
         web([
           rule({ opacity: inherited('_table-busy-opacity', 1) }),

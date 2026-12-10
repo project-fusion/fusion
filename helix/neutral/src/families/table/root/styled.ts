@@ -1,4 +1,5 @@
 import collectionError from '../../../fragments/collection-error.js'
+import { oneOf } from '../../../render.js'
 import {
   difference,
   first,
@@ -6,6 +7,7 @@ import {
   measured,
   native,
   product,
+  quotient,
   scheme,
   sum,
   token,
@@ -44,6 +46,7 @@ export default styles(
   {
     prefix: 'table',
     hooks: {
+      bleed: token('space-row-bleed'),
       blockSize: '24em',
       cellMinBlockSize: token('size-control'),
       columns: null,
@@ -63,6 +66,15 @@ export default styles(
       titleText: token('text-md'),
     },
     own: {
+      tableBleed: null,
+      tableBleedBody: null,
+      tableBleedClip: null,
+      tableBleedEnd: null,
+      tableBleedFill: null,
+      tableBleedInset: null,
+      tableBleedIsolation: null,
+      tableBleedPosition: null,
+      tableBleedStart: null,
       tableBusyOpacity: null,
       tableFade: null,
       tableFadeSize: null,
@@ -72,6 +84,7 @@ export default styles(
       tableHeadingLayer: null,
       tableHeadingPosition: null,
     },
+    props: { bleed: oneOf([true, 'inset'], false) },
     stylesheet: 'table/root/table-root.generated.css',
   },
   ({ hook, include, keyframes, on, own, rule }) => {
@@ -89,6 +102,10 @@ export default styles(
         },
       ),
     ]
+    /* **The headings take the fill `--table-heading-background-color` names**, at
+       rest as well as while windowed. Unset, it is no fill, and a windowed table
+       gives it the page's background below. */
+    const filled = [rule({ backgroundColor: hook.headingBackgroundColor('transparent') })]
     const stuck = [
       rule(
         { windowed: true },
@@ -199,11 +216,12 @@ export default styles(
           display: 'flex',
           paddingInline: [token('space-none'), token('space-md')],
         }),
+        web(filled),
         web(stuck),
         web(ring),
       ]),
-      on('grip-head', [rule(heading), web(stuck), web(ring)]),
-      on('expand-head', [rule(heading), web(stuck), web(ring)]),
+      on('grip-head', [rule(heading), web(filled), web(stuck), web(ring)]),
+      on('expand-head', [rule(heading), web(filled), web(stuck), web(ring)]),
       on('checkbox', [
         /* **A table's checkbox is a step under the density's.** A row's words
            are the control text, 13 at the default density, and a 20 pixel box
@@ -301,6 +319,10 @@ export default styles(
       on('empty', [native([rule(said)]), web([rule({ gridColumn: '1 / -1' })])]),
       on({ slotted: 'helix-table-column' }, [
         web([
+          /* Relayed into each column's box, which draws the headings' fill. */
+          rule({
+            own: { tableHeadingBackgroundColor: hook.headingBackgroundColor('transparent') },
+          }),
           rule(
             { windowed: true },
             {
@@ -338,6 +360,123 @@ export default styles(
           }),
         ]),
       ]),
+      /* **`bleed`: the words stay on the table's edge, and the headings' fill and a
+         row's fill reach past both ends of them**, rounded where they reach out, as
+         Data Table's do. The rules stay on the words' column.
+
+         The host is the box that scrolls sideways, so it takes the room: pulled out
+         by a negative margin and given back as padding, inside the box that clips.
+         The grid takes the same room again, so a windowed grid, which scrolls and
+         clips up and down, holds the reach inside its own padding too.
+
+         A row and a column have no box, and each cell is a shadow root of its own,
+         so the reach is drawn by the first and last box of each row and of the
+         headings, and every one of them reads it from the private values set here.
+         Each is reset on every table, so a table inside a cell of a table that
+         bleeds draws nothing it did not ask for: `table-bleed` is the reach,
+         `table-bleed-fill` the content of the boxes that draw it, so a table that
+         does not bleed draws none, `table-bleed-position` makes a cell the box its
+         reach is placed against, `table-bleed-start` and `table-bleed-end` the reach
+         on the first and the last box of a row, set by the row and, for the
+         headings, here, and the rest the inset form's, below. */
+      on('host', [
+        web([
+          rule({
+            own: {
+              tableBleed: 'initial',
+              tableBleedBody: 'initial',
+              tableBleedClip: 'initial',
+              tableBleedEnd: 'initial',
+              tableBleedFill: 'initial',
+              tableBleedInset: 'initial',
+              tableBleedIsolation: 'initial',
+              tableBleedPosition: 'initial',
+              tableBleedStart: 'initial',
+            },
+          }),
+          rule(
+            { bleed: true },
+            {
+              marginInline: product(own.tableBleed, '-1'),
+              own: { tableBleed: hook.bleed, tableBleedFill: '""', tableBleedPosition: 'relative' },
+              paddingInline: own.tableBleed,
+            },
+          ),
+          /* **`bleed="inset"`: a row's fill kept off the rules**, rounded at both
+             ends, as a menu draws its highlight, for a table set inside a card or a
+             panel of its own. The gap above and below is half the bleed, so a fill
+             never touches the line it sits between. Each cell clips its own fill to
+             its words, where they cover it, and draws it again inset; the headings
+             keep theirs whole, a band the rows sit under. */
+          rule(
+            { bleed: 'inset' },
+            {
+              own: {
+                tableBleedBody: '0px',
+                tableBleedClip: 'text',
+                tableBleedInset: quotient(own.tableBleed, 2),
+                tableBleedIsolation: 'isolate',
+              },
+            },
+          ),
+        ]),
+      ]),
+      on('table', [
+        web([
+          rule(
+            { bleed: true },
+            {
+              boxSizing: 'content-box',
+              marginInline: product(own.tableBleed, '-1'),
+              paddingInline: own.tableBleed,
+            },
+          ),
+        ]),
+      ]),
+      /* Written out: the headings' first and last box. A leading heading of the
+         table's own, over the grips, the checkboxes or the disclosure buttons, is
+         drawn here; a column draws its own from the reach this sets on it. */
+      on(
+        {
+          part: 'head',
+          selector:
+            ':host([bleed]) [part="head"] > slot:first-child::slotted(helix-table-column:first-of-type)',
+        },
+        [web([rule({ own: { tableBleedStart: own.tableBleed } })])],
+      ),
+      on({ part: 'head', selector: ':host([bleed]) ::slotted(helix-table-column:last-of-type)' }, [
+        web([rule({ own: { tableBleedEnd: own.tableBleed } })]),
+      ]),
+      on(
+        {
+          part: 'head',
+          selector:
+            ':host([bleed]:not([windowed])) [part="head"] > :is([part="expand-head"], [part="grip-head"], [part="select-all"]):first-child',
+        },
+        [web([rule({ position: 'relative' })])],
+      ),
+      on(
+        {
+          part: 'head',
+          selector:
+            ':host([bleed]) [part="head"] > :is([part="expand-head"], [part="grip-head"], [part="select-all"]):first-child::before',
+        },
+        [
+          web([
+            rule({
+              backgroundColor: 'inherit',
+              borderEndStartRadius: token('radii-sm'),
+              borderStartStartRadius: token('radii-sm'),
+              content: '""',
+              inlineSize: own.tableBleed,
+              insetBlock: [0, product(token('border-thin'), '-1')],
+              insetInlineStart: product(own.tableBleed, '-1'),
+              pointerEvents: 'none',
+              position: 'absolute',
+            }),
+          ]),
+        ],
+      ),
       keyframes('table-edges', {
         '0%': { '--_table-fade-end': own.tableFadeSize, '--_table-fade-start': '0rem' },
         '5%, 95%': {
