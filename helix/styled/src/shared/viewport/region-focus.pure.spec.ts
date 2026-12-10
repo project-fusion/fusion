@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /* The three pan-and-zoom families take keyboard focus on their region for the
@@ -8,10 +8,16 @@ import { join } from 'node:path'
    the platform blue, beside Graph's and Map's 2px ink. */
 
 const ring =
-  '[part="region"]:focus-visible { outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring); outline-offset: calc(var(--helix-size-focus-offset) * -1); }'
+  '[part="region"]:where(:focus-visible) { outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring); outline-offset: calc(var(--helix-size-focus-offset) * -1); }'
 
+/* A family written once in `helix/neutral` draws a generated sheet beside its element. */
 const read = (family: string): string =>
-  readFileSync(join(import.meta.dir, '../..', family, 'root', `${family}-root.css`), 'utf8')
+  readFileSync(
+    ((path) => (existsSync(path) ? path : path.replace(/\.css$/, '.generated.css')))(
+      join(import.meta.dir, '../..', family, 'root', `${family}-root.css`),
+    ),
+    'utf8',
+  )
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\s+/g, ' ')
 

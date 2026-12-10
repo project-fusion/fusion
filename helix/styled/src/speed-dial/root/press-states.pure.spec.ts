@@ -17,17 +17,17 @@ const read = (path: string): string =>
 
 describe('a press that draws', () => {
   test("Speed Dial's trigger steps its fill under the pointer and held, as a solid Button does", () => {
-    const sheet = read('speed-dial/root/speed-dial-root.css')
+    const sheet = read('speed-dial/root/speed-dial-root.generated.css')
     expect(sheet).toContain(
-      '[part="trigger"]:hover { background-color: var(--speed-dial-background-color, var(--helix-color-primary-surface-hover));',
+      '[part="trigger"]:where(:hover) { background-color: var(--speed-dial-background-color, var(--helix-color-primary-surface-hover));',
     )
     expect(sheet).toContain(
-      '[part="trigger"]:active { background-color: var(--speed-dial-background-color, var(--helix-color-primary-surface-active));',
+      '[part="trigger"]:where(:active) { background-color: var(--speed-dial-background-color, var(--helix-color-primary-surface-active));',
     )
   })
 
   test("Outline's link takes the press wash when held", () => {
-    expect(read('outline/root/outline-root.css')).toContain(
+    expect(read('outline/root/outline-root.generated.css')).toContain(
       '::slotted(a:active) { background-color: var(--helix-color-press); }',
     )
   })
@@ -43,8 +43,8 @@ describe('a press that draws', () => {
   })
 
   test("Chat's retry and Selection Bar's Clear take the press wash when held", () => {
-    expect(read('chat/message/chat-message.css')).toContain(
-      '[part="retry"]:active { background-color: var(--helix-color-press); }',
+    expect(read('chat/message/chat-message.generated.css')).toContain(
+      '[part="retry"]:where(:active) { background-color: var(--helix-color-press); }',
     )
     expect(read('selection-bar/root/selection-bar-root.css')).toContain(
       '[part="clear"]:active { background-color: var(--helix-color-press); }',
