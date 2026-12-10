@@ -32,8 +32,8 @@ describe('the development-only audits in the published files', () => {
     const exported = pkg.exports as unknown as Record<string, Record<string, string>>
     expect(Object.keys(pkg.imports).sort()).toEqual([
       '#audit-children',
-      '#audit-glass',
       '#audit-description',
+      '#audit-glass',
       '#audit-name',
       '#audit-nesting',
       '#audit-number',
