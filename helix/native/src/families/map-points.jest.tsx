@@ -216,9 +216,9 @@ describe("the still picture's streets, water and land", () => {
     const answer = answerOf
     const fetched: MapTileFetch = async (url) => {
       asked.push(url)
-      return url.endsWith('/backup_planet')
-        ? answer({ maxzoom: 14, tiles: ['https://tiles.test/{z}/{x}/{y}.pbf'] })
-        : answer(WATER_TILE)
+      return url.startsWith('https://tiles.test/')
+        ? answer(WATER_TILE)
+        : answer({ maxzoom: 14, tiles: ['https://tiles.test/{z}/{x}/{y}.pbf'] })
     }
     setMapTileFetch(fetched)
     await render(<Frame view="30.261,-97.741,12" />)
@@ -226,7 +226,7 @@ describe("the still picture's streets, water and land", () => {
     await act(async () => {
       await new Promise((done) => setTimeout(done, 20))
     })
-    expect(asked[0]).toBe('https://tiles.openfreemap.org/backup_planet')
+    expect(asked[0]).toMatch(/^https:\/\/tiles\.fusion\.dev\/basemap\/[\d-]+\.json$/)
     expect(
       asked.slice(1).every((url) => /^https:\/\/tiles\.test\/12\/\d+\/\d+\.pbf$/.test(url)),
     ).toBe(true)
