@@ -47,7 +47,6 @@ export const {
   useTarget,
   useTokens,
   useWrapWidth,
-  vectorPackage,
   warnWebTag,
   webOnly,
 } = native
@@ -56,6 +55,7 @@ export const {
    can then write: inferred, their types reached a module inside the package. */
 export const behaviorFor: typeof Native.behaviorFor = native.behaviorFor
 export const element: typeof Native.element = native.element
+export const vectorPackage: typeof Native.vectorPackage = native.vectorPackage
 
 export type {
   DataTableHandle,
