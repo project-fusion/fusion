@@ -110,12 +110,13 @@ export default headless('breadcrumb', {
       {props.fold && (
         <View
           ariaHidden
-          part="fold-separator"
+          data-fold
+          part="separator"
         >
           <View
             ariaHidden
             icon="caret-right"
-            part="fold-separator-mark"
+            part="separator-mark"
           />
         </View>
       )}
@@ -152,6 +153,7 @@ export default headless('breadcrumb', {
               draws="icon"
               gives={{ name: derived.foldMark }}
               part="expand-mark"
+              platform="native"
             />
           </Wrap>
           <Repeat
