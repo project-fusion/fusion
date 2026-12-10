@@ -41,7 +41,6 @@ export default styles(
       ruleColor: token('color-border'),
     },
     own: {
-      tableBleed: null,
       tableBleedBody: null,
       tableBleedClip: null,
       tableBleedEnd: null,
