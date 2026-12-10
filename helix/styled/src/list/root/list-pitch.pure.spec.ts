@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /* A rule between rows is part of the row's pitch, in a divided List and in an
@@ -10,8 +10,14 @@ import { join } from 'node:path'
    mouse and 48 on touch, the label within half a pixel of the row's center.
    Held here as written, since the specs that lay out run in a browser. */
 
+/* A family written once in `helix/neutral` draws a generated sheet beside its element. */
 const read = (path: string): string =>
-  readFileSync(join(import.meta.dir, '../..', path), 'utf8')
+  readFileSync(
+    ((path) => (existsSync(path) ? path : path.replace(/\.css$/, '.generated.css')))(
+      join(import.meta.dir, '../..', path),
+    ),
+    'utf8',
+  )
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\s+/g, ' ')
     .replace(/\( /g, '(')
@@ -20,7 +26,7 @@ const read = (path: string): string =>
 describe('a divided List', () => {
   test('names its rule where it draws it', () => {
     expect(read('list/root/list-root.css')).toMatch(
-      /:host\(\[divided\]\) ::slotted\(\*:not\(:first-child\)\) \{ --_list-rule: var\(--helix-border-thin\); border-block-start: var\(--helix-border-thin\)/,
+      /:host\(:where\(\[divided\]\)\) ::slotted\(\*:where\(:not\(:first-child\)\)\) \{ --_list-rule: var\(--helix-border-thin\); border-block-start: var\(--helix-border-thin\)/,
     )
   })
 
@@ -51,7 +57,7 @@ describe('an Accordion', () => {
     const item = read('accordion/item/accordion-item.css')
     const coarse = item.slice(item.indexOf('@media (pointer: coarse)'))
     expect(coarse).toContain(
-      'max(var(--helix-size-control), var(--helix-size-target) + var(--helix-space-2xs)) - var(--_accordion-rule, 0px)',
+      'max(var(--helix-size-control), calc(var(--helix-size-target) + var(--helix-space-2xs))) - var(--_accordion-rule, 0px)',
     )
   })
 })

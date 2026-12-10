@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /* On a touch screen a Data Table row a person can act on reaches the 44 target,
@@ -7,8 +7,14 @@ import { join } from 'node:path'
    every row does under a mouse. Held here as written, since the specs that lay
    out run in a browser that cannot be given a coarse pointer. */
 
+/* A family written once in `helix/neutral` draws a generated sheet beside its element. */
 const read = (path: string): string =>
-  readFileSync(join(import.meta.dir, '../..', path), 'utf8')
+  readFileSync(
+    ((at) => (existsSync(at) ? at : at.replace(/\.css$/, '.generated.css')))(
+      join(import.meta.dir, '../..', path),
+    ),
+    'utf8',
+  )
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\s+/g, ' ')
 

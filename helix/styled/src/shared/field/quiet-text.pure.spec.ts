@@ -86,7 +86,7 @@ const QUIET: [sheet: string, selector: string, property: string][] = [
   ['slider/root/slider-root.generated.css', '[part="marker-label"]', 'color'],
   ['steps/root/steps-root.generated.css', ':host([marker="numeric"])', '--_steps-marker-color'],
   ['steps/step/step.generated.css', '[part="description"]', 'color'],
-  ['tabs/root/tabs-root.generated.css', '[part="scroll-start"]', 'color'],
+  ['tabs/root/tabs-root.css', '[part="scroll-start"]', 'color'],
   ['tabs/tab/tab.generated.css', '[part="tab"]', 'color'],
   ['textarea/root/textarea-root.generated.css', 'slot[name="start"]', 'color'],
   [
