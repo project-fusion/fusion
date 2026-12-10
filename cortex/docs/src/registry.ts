@@ -106,6 +106,14 @@ export const pages: DocPage[] = [
     slug: 'context',
     title: 'Starting a session from its context',
   },
+  {
+    description:
+      'How Cortex labels and holds facts from sources it does not trust, and what live runs on three models measured.',
+    order: 6,
+    section: 'Guides',
+    slug: 'memory-defense',
+    title: 'Keeping poisoned text out of memory',
+  },
 ]
 
 export const findPage = (slug: string): DocPage | undefined =>
