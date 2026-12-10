@@ -116,10 +116,12 @@ describe('icon button', () => {
   })
 
   test('material is the ground of every emphasis but solid', () => {
-    for (const material of ['frosted', 'glass', 'transparent']) {
-      expect(sheet()).toContain(
-        `:host([material="${material}"]:not([emphasis="solid"])) [part="button"]`,
-      )
+    for (const material of [
+      '[material="frosted"]',
+      ':is([material="glass"], [material="clear"])',
+      '[material="transparent"]',
+    ]) {
+      expect(sheet()).toContain(`:host(${material}:not([emphasis="solid"])) [part="button"]`)
     }
     expect(sheet()).toMatch(
       /backdrop-filter: var\(--icon-button-backdrop, var\(--helix-material-backdrop\)\)/,
