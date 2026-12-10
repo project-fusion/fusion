@@ -1,0 +1,12 @@
+- paragraph: Without bleed
+- separator
+- table "Plans":
+  - row "Plan Seats Storage Price a month"
+  - text: Starter 3 10 GB $0 Team 20 1 TB $48 Business Unlimited 5 TB $120
+- status
+- paragraph: With bleed
+- separator
+- table "Plans":
+  - row "Plan Seats Storage Price a month"
+  - text: Starter 3 10 GB $0 Team 20 1 TB $48 Business Unlimited 5 TB $120
+- status
