@@ -15,6 +15,9 @@ import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 import { html } from 'lit/static-html.js'
 import '../../checkbox/index.js'
 
+/** The values `current` takes, which are `aria-current`'s. */
+export type TableRowCurrent = 'date' | 'location' | 'page' | 'step' | 'time' | 'true'
+
 /** Where a row stands in a move: the row being moved, or the one the drop indicator is beside. */
 export type TableRowMove = 'dragging' | 'drop-after' | 'drop-before'
 
@@ -51,6 +54,9 @@ export type TableRowMove = 'dragging' | 'drop-after' | 'drop-before'
  * which is what the keyboard and a screen reader reach. In a `grid` table,
  * Enter on any cell of the row follows it as well.
  *
+ * **`current` marks the row a reader is on**, such as their own plan in a
+ * table that compares plans, with `aria-current` on the row.
+ *
  * @since 0.1.0
  * @status stable
  * @aliases Row, TableRow
@@ -80,6 +86,7 @@ export type TableRowMove = 'dragging' | 'drop-after' | 'drop-before'
  *
  * @cssproperty --table-row-level - Written by the row on its `expand` cell: how deep the row sits, from 1. Do not set it.
  *
+ * @cssstate current - While the row is `current`.
  * @cssstate dragging - The row is being moved, in a `reorderable` table.
  * @cssstate drop-after - The row being moved goes after this one when it is dropped.
  * @cssstate drop-before - The row being moved goes before this one when it is dropped.
@@ -96,6 +103,22 @@ export class HelixHeadlessTableRow extends HelixElement {
    * finds its columns. Not a consumer's to read or set.
    */
   readonly isTableRow = true
+
+  /**
+   * Marks the row a reader is on: written bare for the current one of a set,
+   * such as their own plan in a table that compares plans, or `page`, `step`,
+   * `location`, `date` or `time` for those. It is `aria-current` on the row.
+   *
+   * Not reflected, as a state never is. `:state(current)` is what a stylesheet
+   * draws it from.
+   */
+  @property({
+    converter: {
+      fromAttribute: (value: string | null): TableRowCurrent | undefined =>
+        value === null || value === 'false' ? undefined : ((value || 'true') as TableRowCurrent),
+    },
+  })
+  current?: TableRowCurrent
 
   /**
    * Takes the row out of the table's selection and out of its link: the row's
@@ -271,12 +294,14 @@ export class HelixHeadlessTableRow extends HelixElement {
        and its checkbox already says so. */
     internalsOf(this).ariaSelected = this.gridCell && this.selectable ? String(this.selected) : null
     internalsOf(this).ariaDisabled = this.disabled ? 'true' : null
+    internalsOf(this).ariaCurrent = this.current ?? null
     internalsOf(this).ariaRowIndex = this.rowIndex > 0 ? String(this.rowIndex) : null
     /* A tree's depth and whether a branch is open, in a grid, which is then a
        `treegrid`. A plain table's disclosure button says it instead. */
     const tree = this.gridCell && this.level > 0
     internalsOf(this).ariaLevel = tree ? String(this.level) : null
     internalsOf(this).ariaExpanded = tree && this.branch ? String(this.open) : null
+    this.toggleState('current', this.current !== undefined)
     this.toggleState('expanded', this.branch && this.open)
     this.toggleState('selected', this.selectable && this.selected)
     this.toggleState('link', this.href !== '' && !this.disabled)

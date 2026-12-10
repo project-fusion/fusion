@@ -18,12 +18,15 @@
    included, since the row has no box to draw one. */
 [part~="select"] {
   align-items: center;
+  background-clip: var(--_table-bleed-clip, border-box);
   border-block-end: var(--helix-border-thin) solid
     var(--table-rule-color, var(--helix-color-border));
   box-sizing: border-box;
   display: flex;
+  isolation: var(--_table-bleed-isolation, auto);
   min-block-size: var(--helix-size-control);
   padding-inline: var(--helix-space-none) var(--helix-space-md);
+  position: var(--_table-bleed-position, static);
 }
 
 /* The disclosure cell of a table whose rows nest: the checkbox cell's box,
@@ -31,19 +34,34 @@
    belongs to. */
 [part~="expand"] {
   align-items: center;
+  background-clip: var(--_table-bleed-clip, border-box);
   border-block-end: var(--helix-border-thin) solid
     var(--table-rule-color, var(--helix-color-border));
   box-sizing: border-box;
   display: flex;
+  isolation: var(--_table-bleed-isolation, auto);
   min-block-size: var(--helix-size-control);
   padding-inline: calc((var(--table-row-level, 1) - 1) * var(--table-indent, var(--helix-space-lg)))
     var(--helix-space-xs);
+  position: var(--_table-bleed-position, static);
+}
+
+/* **The row a reader is on is filled across every cell**, as List fills its
+   `current` row, with the color a selection in a list takes. A row has no box
+   of its own to fill. */
+:host(:state(current)) [part~="expand"],
+:host(:state(current)) [part~="grip"],
+:host(:state(current)) [part~="select"],
+:host(:state(current)) ::slotted(*) {
+  background-color: var(--table-row-current-background-color, var(--helix-color-selected));
 }
 
 /* **A chosen row is washed across every cell**, as Data Table washes it: the
-   row has no box of its own to fill. */
-:host(:state(selected)) [part~="select"],
+   row has no box of its own to fill. The grip is a cell of the row too, so a
+   row that bleeds reaches past its grip in the row's own fill. */
 :host(:state(selected)) [part~="expand"],
+:host(:state(selected)) [part~="grip"],
+:host(:state(selected)) [part~="select"],
 :host(:state(selected)) ::slotted(*) {
   background-color: var(--helix-color-primary-subtle);
 }
@@ -69,8 +87,43 @@
   cursor: pointer;
 }
 
+:host(:state(link):hover) [part~="expand"],
+:host(:state(link):hover) [part~="grip"],
+:host(:state(link):hover) [part~="select"],
 :host(:state(link):hover) ::slotted(*) {
   background-color: var(--table-row-hover-background-color, var(--helix-color-hover));
+}
+
+/* **A table's `bleed`**, drawn by the row's first and last box, since the row
+   has none: a cell of the row's own here, or one of yours, which draws it in
+   its own sheet. The table sets every `--_table-bleed-*` this reads, and says
+   what each is.
+
+   The first box is the grip, the checkbox or the disclosure button where the
+   row draws one, and the first of your cells where it draws none. The slot is
+   the first child of the row's shadow root only then. */
+:is([part~="expand"], [part~="grip"], [part~="select"]):first-child,
+slot:first-child::slotted(:first-child) {
+  --_table-bleed-start: var(--_table-bleed);
+}
+
+::slotted(:last-child) {
+  --_table-bleed-end: var(--_table-bleed);
+}
+
+/* The reach before the first box. In the inset form it is the box's whole
+   fill as well, inset from the rules, behind the box's contents. */
+:is([part~="expand"], [part~="grip"], [part~="select"])::before {
+  background-color: inherit;
+  border-end-start-radius: min(var(--_table-bleed-start, 0px), var(--helix-radii-sm));
+  border-start-start-radius: min(var(--_table-bleed-start, 0px), var(--helix-radii-sm));
+  content: var(--_table-bleed-fill, none);
+  inset-block: var(--_table-bleed-inset, 0px)
+    var(--_table-bleed-inset, calc(var(--helix-border-thin) * -1));
+  inset-inline: calc(var(--_table-bleed-start, 0px) * -1) var(--_table-bleed-body, 100%);
+  pointer-events: none;
+  position: absolute;
+  z-index: var(--helix-layer-beneath);
 }
 
 /* The checkbox cell takes focus in a `grid` table, inset as a cell's ring is. */
@@ -123,12 +176,22 @@
    scrolling box would otherwise cut. */
 [part~="grip"] {
   align-items: center;
+  background-clip: var(--_table-bleed-clip, border-box);
   border-block-end: var(--helix-border-thin) solid
     var(--table-rule-color, var(--helix-color-border));
   box-sizing: border-box;
   display: flex;
+  isolation: var(--_table-bleed-isolation, auto);
   min-block-size: var(--helix-size-control);
-  padding-inline: var(--helix-space-2xs) var(--helix-space-sm);
+  /* The room for the focus ring is the bleed's in a table that bleeds, so the
+     grip stands on the words' column there, as Data Table's does. */
+  padding-inline: max(
+      var(--helix-space-none),
+      var(--helix-space-2xs) -
+      var(--_table-bleed-start, var(--helix-space-none))
+    )
+    var(--helix-space-sm);
+  position: var(--_table-bleed-position, static);
 }
 
 [part~="grip"]:focus-visible {

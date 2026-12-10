@@ -57,6 +57,42 @@
   z-index: var(--_table-heading-layer, auto);
 }
 
+/* **A table's `bleed`, on the first and last heading.** The table sets the
+   reach on those two columns and says what each `--_table-bleed-*` is; unset,
+   nothing here draws. The fill is the heading's own, whole in either form:
+   the headings are a band the rows sit under, and a windowed table's rows
+   scroll under them.
+
+   Unset on every column, so a column of a table inside the first cell of a
+   table that bleeds takes nothing from that cell. The table's own setting
+   wins over this one, since a rule of the shadow root a column is slotted
+   into is stronger than the column's own. */
+:host {
+  --_table-bleed-end: initial;
+  --_table-bleed-start: initial;
+}
+
+[part="column"]::before,
+[part="column"]::after {
+  background-color: inherit;
+  content: var(--_table-bleed-fill, none);
+  inset-block: 0 calc(var(--helix-border-thin) * -1);
+  pointer-events: none;
+  position: absolute;
+}
+
+[part="column"]::before {
+  border-end-start-radius: var(--helix-radii-sm);
+  border-start-start-radius: var(--helix-radii-sm);
+  inset-inline: calc(var(--_table-bleed-start, 0px) * -1) 100%;
+}
+
+[part="column"]::after {
+  border-end-end-radius: var(--helix-radii-sm);
+  border-start-end-radius: var(--helix-radii-sm);
+  inset-inline: 100% calc(var(--_table-bleed-end, 0px) * -1);
+}
+
 /* **The heading's words and chevrons are one button.** Unset rather than
    restyled: a button's own padding, border and font would make a sortable
    heading a different height from the plain one beside it. */
