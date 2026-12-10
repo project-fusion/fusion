@@ -35,7 +35,7 @@ export default headless('toggle', {
     beforeSelect: cancelable(['value']),
     change: bare(),
   },
-  states: ['pressed', 'selected', 'settled'],
+  states: ['iconOnly', 'pressed', 'selected', 'settled'],
   toggle: { onBeforeChange: 'beforeCheck', onChange: 'change', prop: 'selected' },
   render: ({ props, send }) => (
     <Pressable

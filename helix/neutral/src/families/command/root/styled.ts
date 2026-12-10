@@ -21,7 +21,7 @@ import root from './headless.js'
  * `size` and never wider than the window less a margin, with no padding: the list
  * fills it. **The filter field is the top of the panel**, edge to edge, with one
  * rule under it, and **the list has no fill or edge of its own**. Rows get more room
- * than a listbox gives them, moved by the density around. **`inline` draws the
+ * than a listbox gives them, the field step the density sets. **`inline` draws the
  * palette as its own surface** in the page, with no shadow. Print leaves it out.
  */
 export default styles(
@@ -79,31 +79,18 @@ export default styles(
         ]),
       ]),
       /* One text column down the whole panel, and the dialog's corners unless a page
-         sets the palette's. */
+         sets the palette's. Rows take the field step, which every density sets, 8, 12
+         and 16: rules that read the nearest `data-density` through
+         `:host(:where([data-density] *))` were dropped by Chromium, and a token the
+         density sets reaches the root in every engine (round 25). */
       on('host', [
         rule({
           '--option-padding': token('space-sm'),
           '--dialog-radius': hook.radius,
-          own: { commandRow: token('space-sm') },
+          own: { commandRow: token('space-field') },
           '--option-block-padding': own.commandRow,
         }),
       ]),
-      /* Rows move with the density around, which the web reads from the nearest
-         `data-density`. */
-      on(
-        {
-          part: 'host',
-          selector: ':host([data-density="sm"]), :host(:where([data-density="sm"] *))',
-        },
-        [web([rule({ own: { commandRow: token('space-2xs') } })])],
-      ),
-      on(
-        {
-          part: 'host',
-          selector: ':host([data-density="lg"]), :host(:where([data-density="lg"] *))',
-        },
-        [web([rule({ own: { commandRow: token('space-md') } })])],
-      ),
       /* The list fills the panel, which is already the surface. */
       on('listbox', [
         rule({
