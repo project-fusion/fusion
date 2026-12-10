@@ -384,7 +384,8 @@ export const styles = <
     readonly own?: Own
     /** The props only the styled tier has, by name in camelCase, as a headless source declares its own. */
     readonly props?: StyledProps
-    readonly stylesheet: string
+    /** The web stylesheet's path under the styled package's `src`; none for an element that draws a hand-written sheet. */
+    readonly stylesheet?: string
   },
   rules: (
     given: Given<
@@ -402,7 +403,7 @@ export const styles = <
     name: declared.prefix,
     props: [],
     rules: rules(given() as never) as unknown as Family['rules'],
-    stylesheet: declared.stylesheet,
+    ...(declared.stylesheet === undefined ? {} : { stylesheet: declared.stylesheet }),
   }
 }
 
