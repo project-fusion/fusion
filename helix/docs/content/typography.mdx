@@ -166,8 +166,18 @@ documentation page or an article reads better larger:
 
 - It sets the text at `--helix-text-lg`, on `--helix-leading-normal`.
 - It ends each block with `--helix-space-md`.
-- It stops paragraphs, lists, and quotes at 34em.
+- It stops paragraphs, lists, and quotes at `--prose-measure`, 34em by default.
 - It sets a table at 16px, between `md` and `lg`.
+
+**Widen the measure with `--prose-measure`.** Set it on the column when the
+column is wider than 34em and the text should run further, such as a full-width
+page whose tables span the container. Set it to `none` to fill the column:
+
+```css
+.finance-page {
+  --prose-measure: none;
+}
+```
 
 For one-off text outside prose, use `[data-text]` to set the ramp:
 

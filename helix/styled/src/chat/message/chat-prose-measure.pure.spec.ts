@@ -9,7 +9,7 @@ import { join } from 'node:path'
  * A Chat sets its measure on the column and an Editor centers its document in
  * `--editor-measure`, so the 50ch cut under both: a plain answer filled 409
  * pixels of an 800 pixel turn. Only `data-prose="reading"` carries a measure of
- * its own.
+ * its own, `--prose-measure`, which a page widens on a wide column.
  *
  * Read from the sheet, because a measure that comes back on plain prose is the
  * regression this guards, and the base layer is where it would come back.
@@ -39,10 +39,10 @@ describe('the prose measure', () => {
     expect(measured.map(({ selector }) => selector)).toEqual([])
   })
 
-  test('is 34em for a document set for reading', () => {
+  test('is --prose-measure for a document set for reading, at 34em by default', () => {
     const reading = rules.find(
       ({ selector }) => selector === ':where([data-prose="reading"]) :where(p, ul, ol, blockquote)',
     )
-    expect(reading?.body).toBe('max-inline-size: 34em;')
+    expect(reading?.body).toBe('max-inline-size: var(--prose-measure, 34em);')
   })
 })
