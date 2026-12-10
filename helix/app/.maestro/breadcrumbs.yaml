@@ -54,6 +54,6 @@ tags:
     visible: Website redesign
     timeout: 5000
 - tapOn: Website redesign
-- assertVisible: 'Opens #components'
+- assertVisible: 'Opens #redesign'
 - tapOn: OK
 - stopRecording
