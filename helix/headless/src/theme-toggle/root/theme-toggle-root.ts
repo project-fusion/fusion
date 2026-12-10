@@ -1,4 +1,5 @@
 import {
+  COLOR_TRANSITION_ATTRIBUTE,
   type ColorMode,
   type ColorModeTransition,
   colorMode,
@@ -20,7 +21,8 @@ import { property, state } from 'lit/decorators.js'
  * A press moves the whole page to the other color mode. By default the new
  * mode spreads in a circle from the button. `transition` picks another way:
  * `wipe` draws it across from the inline start, `fade` fades it over the old,
- * and `none` changes it at once.
+ * and `none` changes it at once. The button can be pressed again while the
+ * new mode is still arriving, and the page turns back from where it stands.
  *
  * **The choice is the page's**, held on the document element as
  * `data-color-mode`, which is the one thing `helix.css` decides the mode by.
@@ -114,12 +116,41 @@ export class HelixHeadlessThemeToggle extends HelixElement {
     this.unheard ??= onColorModeChange((mode) => {
       this.mode = mode
     })
+    document.addEventListener('click', this.pressedThrough, true)
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback()
     this.unheard?.()
     this.unheard = undefined
+    document.removeEventListener('click', this.pressedThrough, true)
+  }
+
+  /**
+   * **A press on the button while the mode is changing.** For as long as a
+   * view transition runs, the browser sends every click to the document
+   * element, wherever it lands, and `pointer-events` on the transition's
+   * pictures does not change that. A click there that lands inside the button
+   * is passed on to the button, so a second press turns the page back from
+   * where the transition stands.
+   */
+  private readonly pressedThrough = (event: MouseEvent): void => {
+    const root = document.documentElement
+    if (event.target !== root || !root.hasAttribute(COLOR_TRANSITION_ATTRIBUTE)) {
+      return
+    }
+    const button = this.partNamed('button') as HTMLButtonElement | null
+    const box = button?.getBoundingClientRect()
+    if (
+      !box ||
+      event.clientX < box.left ||
+      event.clientX > box.right ||
+      event.clientY < box.top ||
+      event.clientY > box.bottom
+    ) {
+      return
+    }
+    button?.click()
   }
 
   protected override updated(): void {
