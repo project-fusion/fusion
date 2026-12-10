@@ -1675,6 +1675,15 @@
       "+ [part~=\"note\"][part~=\"note-selected\"] { background-color }: var(--graph-note-selected-background-color,var(--helix-color-surface-sunken))",
       "+ @media (forced-colors:active) [part~=\"legend-item\"][part~=\"legend-item-hidden\"] { color }: GrayText"
     ],
+    "Graph's `@property --_legend-fade`: the table has no form for `@property`, and a shadow root ignores the registration, as main's Scroll Area sheet notes, so the fade works unregistered, as Navigation's does.": [
+      "- @property --_legend-fade  { inherits }: false",
+      "- @property --_legend-fade  { initial-value }: 0px",
+      "- @property --_legend-fade  { syntax }: \"<length>\""
+    ],
+    "Graph's reduced-motion legend rule: the compiler writes `@media` outside `@container`, and main nests them the other way round. The same rule.": [
+      "- @container (inline-size<40rem) @media (prefers-reduced-motion:reduce) [part=\"legend\"] { animation-duration }: auto",
+      "+ @media (prefers-reduced-motion:reduce) @container (inline-size<40rem) [part=\"legend\"] { animation-duration }: auto"
+    ],
     "Graph's wide-frame legend: the table's container condition takes only `below`, so main's `@container (inline-size >= 40rem)` values are the legend's own rules and a rule under `inline-size < 40rem` after them restores the narrow ones. The same styles at both widths.": [
       "- @container (inline-size>=40rem) [part=\"legend\"] { margin-block-end }: var(--viewport-inset-bottom-start-block,var(--viewport-inset-bottom,0px))",
       "- @container (inline-size>=40rem) [part=\"legend\"] { margin-inline }: calc(var(--viewport-inset-start,0px)+var(--viewport-inset-bottom-start-inline,0px))var(--viewport-inset-end,0px)",
@@ -1691,15 +1700,6 @@
       "+ @container (inline-size<40rem) [part=\"legend\"] { margin-block-end }: var(--viewport-inset-bottom,0px)",
       "+ @container (inline-size<40rem) [part=\"legend\"] { margin-inline }: var(--viewport-inset-start,0px)var(--viewport-inset-end,0px)",
       "+ @container (inline-size<40rem) [part=\"legend\"] { max-inline-size }: calc(100% - var(--helix-space-sm)*3 - var(--helix-size-control-sm))"
-    ],
-    "Graph's reduced-motion legend rule: the compiler writes `@media` outside `@container`, and main nests them the other way round. The same rule.": [
-      "- @container (inline-size<40rem) @media (prefers-reduced-motion:reduce) [part=\"legend\"] { animation-duration }: auto",
-      "+ @media (prefers-reduced-motion:reduce) @container (inline-size<40rem) [part=\"legend\"] { animation-duration }: auto"
-    ],
-    "Graph's `@property --_legend-fade`: the table has no form for `@property`, and a shadow root ignores the registration, as main's Scroll Area sheet notes, so the fade works unregistered, as Navigation's does.": [
-      "- @property --_legend-fade  { inherits }: false",
-      "- @property --_legend-fade  { initial-value }: 0px",
-      "- @property --_legend-fade  { syntax }: \"<length>\""
     ]
   },
   "helix/styled/src/heatmap/root/heatmap-root.css": {
