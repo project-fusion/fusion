@@ -344,9 +344,6 @@ export default styles(
           gap: token('space-2xs'),
           insetBlockEnd: token('space-sm'),
           insetInlineStart: token('space-sm'),
-          maxInlineSize: web(
-            difference(difference('100%', product(token('space-sm'), 3)), token('size-control-sm')),
-          ),
           position: 'absolute',
         }),
         /* **On a wide frame the legend clears only its own corner**, and shares
