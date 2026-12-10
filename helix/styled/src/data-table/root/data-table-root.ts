@@ -2,6 +2,7 @@ import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessDataTable } from '@fusion.dev/helix-headless/data-table'
 import type { CSSResultGroup, PropertyValues } from 'lit'
 import { property } from 'lit/decorators.js'
+import { bleedConverter } from '../../shared/bleed/bleed.js'
 import { styles as collectionErrorStyles } from '../../shared/collection/error.css.js'
 import { styles as collectionStateStyles } from '../../shared/collection/state.css.js'
 import { styles as liveStyles } from '../../shared/live/live.css.js'
@@ -16,14 +17,6 @@ import '../../number-input/index.js'
 import '../../option/index.js'
 import '../../pagination/index.js'
 import '../../select/index.js'
-
-/** Present is on, `inset` is the inset form, and absent is off, written back the same way. */
-const bleedConverter = {
-  fromAttribute: (value: string | null): boolean | 'inset' =>
-    value === null ? false : value === 'inset' ? 'inset' : true,
-  toAttribute: (value: boolean | 'inset'): string | null =>
-    value === 'inset' ? 'inset' : value ? '' : null,
-}
 
 /**
  * @summary A table drawn from an array of rows, with sorting, filtering, and paging.

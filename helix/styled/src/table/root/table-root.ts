@@ -1,6 +1,8 @@
 import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessTable } from '@fusion.dev/helix-headless/table'
 import type { CSSResultGroup } from 'lit'
+import { property } from 'lit/decorators.js'
+import { bleedConverter } from '../../shared/bleed/bleed.js'
 import { styles as collectionErrorStyles } from '../../shared/collection/error.css.js'
 import { styles as collectionStateStyles } from '../../shared/collection/state.css.js'
 import { styles as liveStyles } from '../../shared/live/live.css.js'
@@ -41,6 +43,7 @@ import '../../checkbox/index.js'
  * @csspart live - A live region that repeats the empty and loading text, and says each step of a move, so screen readers announce it when it changes. Visually hidden in the styled tier.
  * @csspart table - The grid.
  *
+ * @cssproperty --table-bleed - How far the headings' fill and a row's fill reach past their words with `bleed`. Defaults to `--helix-space-row-bleed`, which follows the density.
  * @cssproperty --table-block-size - How tall the table's box is while `windowed`, when it scrolls its rows. 24em by default.
  * @cssproperty --table-columns - Track list for the columns. It overrides the track list worked out from the columns.
  * @cssproperty --table-drag-preview-background-color - The fill behind the copy of a row a pointer drags.
@@ -50,7 +53,7 @@ import '../../checkbox/index.js'
  * @cssproperty --table-drag-preview-radius - The corner radius of the copy of a row a pointer drags.
  * @cssproperty --table-drag-preview-shadow - The shadow that raises the copy of a row a pointer drags over the page.
  * @cssproperty --table-error-color - The color of the words in the line shown while `error-text` is set.
- * @cssproperty --table-heading-background-color - The fill behind the headings while `windowed`, which the rows scroll under. The page's background by default.
+ * @cssproperty --table-heading-background-color - The fill behind the headings. None by default, and the page's background while `windowed`, where the rows scroll under the headings.
  * @cssproperty --table-move-duration - How long a row takes to slide to its new place, or to fade in. Defaults to `--helix-duration-normal`. `0ms` moves nothing.
  * @cssproperty --table-move-easing - The curve a row slides and fades in along. Defaults to `--helix-easing-standard`.
  * @cssproperty --table-title-color - The color of the words in the `heading` slot.
@@ -61,6 +64,24 @@ import '../../checkbox/index.js'
  */
 @customElement('helix-table')
 export class HelixTable extends HelixHeadlessTable {
+  /**
+   * Sets the words of its headings and rows on the table's own edge, with each fill reaching past it.
+   *
+   * The words line up with a divider or a heading beside the table, and the
+   * headings' fill, a hover, a selection or the `current` row is drawn
+   * `--table-bleed` wider on each side, by a negative margin and the same
+   * padding, so nothing moves. The parent has to leave that room: inside
+   * `overflow: hidden` with no inline padding, the fill and the focus ring are
+   * cut at the table's edge. The negative margin is on the table itself, so a
+   * margin of your own on its inline sides, such as `margin: 0 auto`, replaces it.
+   *
+   * `inset` keeps a row's fill off the rules, a gap above and below it, rounded
+   * at both ends as a menu draws its highlight: for a table set inside a card or
+   * a panel of its own, where a fill meeting the lines reads as a band.
+   */
+  @property({ converter: bleedConverter, reflect: true })
+  bleed: boolean | 'inset' = false
+
   static override tier = 'helix-'
 
   static override styles: CSSResultGroup = [

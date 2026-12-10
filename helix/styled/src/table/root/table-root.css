@@ -105,6 +105,7 @@
 /* The checkbox heading of a selectable table, the band the column headings are. */
 [part="select-all"] {
   align-items: center;
+  background-color: var(--table-heading-background-color);
   border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
   box-sizing: border-box;
   display: flex;
@@ -116,6 +117,7 @@
 /* The heading over the grips of a reorderable table: the checkbox heading's
    box, before it, with nothing in it but a name for screen readers. */
 [part="grip-head"] {
+  background-color: var(--table-heading-background-color);
   border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
   box-sizing: border-box;
   min-block-size: var(--helix-size-control-loose);
@@ -124,6 +126,7 @@
 /* The heading over the disclosure buttons of a table whose rows nest, with
    nothing in it but a name for screen readers. */
 [part="expand-head"] {
+  background-color: var(--table-heading-background-color);
   border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
   box-sizing: border-box;
   min-block-size: var(--helix-size-control-loose);
@@ -134,6 +137,15 @@
 [part="select-all"]:focus-visible {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
   outline-offset: calc(var(--helix-size-focus-offset) * -1);
+}
+
+/* **The headings take the fill `--table-heading-background-color` names**,
+   at rest as well as while windowed, relayed into each column's box. Unset, it
+   is no fill, and a windowed table gives it the page's background below. The
+   table's own headings, over the checkboxes, the grips and the disclosure
+   buttons, take it in their rules above. */
+::slotted(helix-table-column) {
+  --_table-heading-background-color: var(--table-heading-background-color);
 }
 
 /* What a collection says instead of rows is `shared/collection/state`'s. */
@@ -348,4 +360,97 @@ slot[name="error"]::slotted(*) {
 :host {
   --table-move-duration: var(--helix-duration-normal);
   --table-move-easing: var(--helix-easing-standard);
+}
+
+/* **`bleed`: the words stay on the table's edge, and the headings' fill and a
+   row's fill reach past both ends of them**, rounded where they reach out, as
+   Data Table's do. The rules stay on the words' column.
+
+   The host is the box that scrolls sideways, so it takes the room: pulled out
+   by a negative margin and given back as padding, inside the box that clips.
+   The grid takes the same room again, so a windowed grid, which scrolls and
+   clips up and down, holds the reach inside its own padding too.
+
+   A row and a column have no box, and each cell is a shadow root of its own,
+   so the reach is drawn by the first and last box of each row and of the
+   headings, and every one of them reads it from the custom properties set
+   here. Each is reset on every table, so a table inside a cell of a table
+   that bleeds draws nothing it did not ask for:
+
+   - `--_table-bleed` is the reach.
+   - `--_table-bleed-fill` is the content of the boxes that draw it, so a table
+     that does not bleed draws none.
+   - `--_table-bleed-position` makes a cell the box its reach is placed against.
+   - `--_table-bleed-start` and `--_table-bleed-end` are the reach on the first
+     and the last box of a row, set by the row and, for the headings, here.
+   - `--_table-bleed-inset`, `--_table-bleed-body`, `--_table-bleed-clip` and
+     `--_table-bleed-isolation` are the inset form's, below. */
+:host {
+  --_table-bleed: initial;
+  --_table-bleed-body: initial;
+  --_table-bleed-clip: initial;
+  --_table-bleed-end: initial;
+  --_table-bleed-fill: initial;
+  --_table-bleed-inset: initial;
+  --_table-bleed-isolation: initial;
+  --_table-bleed-position: initial;
+  --_table-bleed-start: initial;
+}
+
+:host([bleed]) {
+  --_table-bleed: var(--table-bleed, var(--helix-space-row-bleed));
+  --_table-bleed-fill: "";
+  --_table-bleed-position: relative;
+  margin-inline: calc(var(--_table-bleed) * -1);
+  padding-inline: var(--_table-bleed);
+}
+
+:host([bleed]) [part="table"] {
+  box-sizing: content-box;
+  margin-inline: calc(var(--_table-bleed) * -1);
+  padding-inline: var(--_table-bleed);
+}
+
+/* The headings' first and last box. A leading heading of the table's own,
+   over the grips, the checkboxes or the disclosure buttons, is drawn here; a
+   column draws its own from the reach this sets on it. */
+:host([bleed]) [part="head"] > slot:first-child::slotted(helix-table-column:first-of-type) {
+  --_table-bleed-start: var(--_table-bleed);
+}
+
+:host([bleed]) ::slotted(helix-table-column:last-of-type) {
+  --_table-bleed-end: var(--_table-bleed);
+}
+
+:host([bleed]:not([windowed]))
+  [part="head"]
+  > :is([part="expand-head"], [part="grip-head"], [part="select-all"]):first-child {
+  position: relative;
+}
+
+:host([bleed])
+  [part="head"]
+  > :is([part="expand-head"], [part="grip-head"], [part="select-all"]):first-child::before {
+  background-color: inherit;
+  border-end-start-radius: var(--helix-radii-sm);
+  border-start-start-radius: var(--helix-radii-sm);
+  content: "";
+  inline-size: var(--_table-bleed);
+  inset-block: 0 calc(var(--helix-border-thin) * -1);
+  inset-inline-start: calc(var(--_table-bleed) * -1);
+  pointer-events: none;
+  position: absolute;
+}
+
+/* **`bleed="inset"`: a row's fill kept off the rules**, rounded at both ends,
+   as a menu draws its highlight, for a table set inside a card or a panel of
+   its own. The reach past the words is the bleed's; the gap above and below
+   is half the bleed, so a fill never touches the line it sits between. Each
+   cell clips its own fill to its words, where they cover it, and draws it
+   again inset; the headings keep theirs whole, a band the rows sit under. */
+:host([bleed="inset"]) {
+  --_table-bleed-body: 0px;
+  --_table-bleed-clip: text;
+  --_table-bleed-inset: calc(var(--_table-bleed) / 2);
+  --_table-bleed-isolation: isolate;
 }

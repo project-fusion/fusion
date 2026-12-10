@@ -26,6 +26,7 @@ import '../../checkbox/index.js'
  * @cssproperty --table-grip-color - The color of a row's grip, in a `reorderable` table.
  * @cssproperty --table-grip-disabled-opacity - The opacity of a row's grip while a sort decides the order.
  * @cssproperty --table-indent - How far each step of depth sets a nested row's disclosure cell in.
+ * @cssproperty --table-row-current-background-color - The fill across the cells of a `current` row. Defaults to `--helix-color-selected`, the fill List gives its `current` row.
  * @cssproperty --table-row-disabled-opacity - The opacity of the cells of a `disabled` row.
  * @cssproperty --table-row-hover-background-color - The wash across the cells of a row with `href` under the pointer.
  */
