@@ -49,6 +49,7 @@ export default styles(
       selectedColor: null,
     },
     own: {
+      legendPaint: null,
       spatialHeatmapArea: null,
       spatialHeatmapEdge: null,
       spatialHeatmapFace: null,
@@ -355,6 +356,61 @@ export default styles(
         ),
       ]),
       include(spatialHeatmapEdges),
+      /* **A legend swatch is its tone's paint, as a cell of that tone is**,
+         through the same hook: the swatch's inline `--heatmap-tone` names a
+         hook a page may leave unset. After the edges, whose swatch rule
+         reads that inline value. */
+      on('legend-swatch', [
+        web([
+          rule(
+            { 'data-tone': '1' },
+            { own: { legendPaint: hookOf('heatmap', 'tone-1', mix(far, 35, sunken)) } },
+          ),
+          rule(
+            { 'data-tone': '2' },
+            { own: { legendPaint: hookOf('heatmap', 'tone-2', mix(far, 51, sunken)) } },
+          ),
+          rule(
+            { 'data-tone': '3' },
+            { own: { legendPaint: hookOf('heatmap', 'tone-3', mix(far, 68, sunken)) } },
+          ),
+          rule(
+            { 'data-tone': '4' },
+            { own: { legendPaint: hookOf('heatmap', 'tone-4', mix(far, 84, sunken)) } },
+          ),
+          rule({ 'data-tone': '5' }, { own: { legendPaint: hookOf('heatmap', 'tone-5', far) } }),
+          rule(
+            { 'data-tone': 'accent' },
+            { own: { legendPaint: hookOf('heatmap', 'tone-accent', token('color-accent')) } },
+          ),
+          rule(
+            { 'data-tone': 'danger' },
+            { own: { legendPaint: hookOf('heatmap', 'tone-danger', token('color-danger')) } },
+          ),
+          rule(
+            { 'data-tone': 'info' },
+            { own: { legendPaint: hookOf('heatmap', 'tone-info', token('color-info')) } },
+          ),
+          rule(
+            { 'data-tone': 'muted' },
+            { own: { legendPaint: hookOf('heatmap', 'tone-muted', sunken) } },
+          ),
+          rule(
+            { 'data-tone': 'primary' },
+            { own: { legendPaint: hookOf('heatmap', 'tone-primary', token('color-primary')) } },
+          ),
+          rule(
+            { 'data-tone': 'success' },
+            { own: { legendPaint: hookOf('heatmap', 'tone-success', token('color-success')) } },
+          ),
+          rule(
+            { 'data-tone': 'warning' },
+            {
+              own: { legendPaint: hookOf('heatmap', 'tone-warning', token('color-warning-mark')) },
+            },
+          ),
+        ]),
+      ]),
       on('host', [
         web([
           rule([{ empty: true }, { error: true }, { loading: true }], {
