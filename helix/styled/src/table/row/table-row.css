@@ -100,10 +100,15 @@
    what each is.
 
    The first box is the grip, the checkbox or the disclosure button where the
-   row draws one, and the first of your cells where it draws none. The slot is
-   the first child of the row's shadow root only then. */
-:is([part~="expand"], [part~="grip"], [part~="select"]):first-child,
-slot:first-child::slotted(:first-child) {
+   row draws one, in that order, and the first of your cells where it draws
+   none. **By what comes before each one, never `:first-child`**: a shadow root
+   served as declarative shadow DOM holds its `<style>` first, so on a served
+   page no box of the row's own is the first child, and the first cell lost
+   its reach until the row upgraded. */
+[part~="grip"],
+[part~="select"]:not([part~="grip"] ~ *),
+[part~="expand"]:not([part~="grip"] ~ *, [part~="select"] ~ *),
+slot:not([part~="expand"] ~ *, [part~="grip"] ~ *, [part~="select"] ~ *)::slotted(:first-child) {
   --_table-bleed-start: var(--_table-bleed);
 }
 
