@@ -11,7 +11,7 @@ import {
   MIRROR_RULE,
   overviewWords,
   PLOT_WIDTH,
-  type Placed,
+  type SparklinePlaced as Placed,
   readingWords,
   type Series,
   SourceController,

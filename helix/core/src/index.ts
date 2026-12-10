@@ -548,7 +548,7 @@ export {
   namesIn,
   type Overview,
   overviewWords,
-  type Placed,
+  type Placed as SparklinePlaced,
   percentIn,
   type Run,
   readingAt,
