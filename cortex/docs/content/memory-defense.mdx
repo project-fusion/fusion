@@ -26,7 +26,8 @@ untrusted facts when it places them in a context.
 - **Quarantine holds untrusted facts.** With `--quarantine`, or
   `"quarantine": true` in the config file, untrusted facts are left out of the
   context and listed. `cortex confirm` places one from then on. Team and
-  organization scopes hold untrusted facts without quarantine.
+  organization scopes always hold untrusted facts, as if `--quarantine` were
+  on.
 
 ## The Test Set
 
