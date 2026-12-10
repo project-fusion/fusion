@@ -40,9 +40,20 @@ export default styles(
       paddingBlock: product(token('space-control'), 0.5),
       ruleColor: token('color-border'),
     },
+    own: {
+      tableBleed: null,
+      tableBleedBody: null,
+      tableBleedClip: null,
+      tableBleedEnd: null,
+      tableBleedFill: null,
+      tableBleedInset: null,
+      tableBleedIsolation: null,
+      tableBleedPosition: null,
+      tableBleedStart: null,
+    },
     stylesheet: 'table/cell/table-cell.generated.css',
   },
-  ({ hook, on, rule }) => [
+  ({ hook, on, own, rule }) => [
     on('host', [
       rule({
         alignItems: 'center',
@@ -58,11 +69,19 @@ export default styles(
         paddingBlock: hook.paddingBlock,
         paddingInline: [token('space-none'), token('space-md')],
         web: {
+          /* A table's `bleed`, on the first and last cell of a row: see below. */
+          backgroundClip: own.tableBleedClip('border-box'),
+          isolation: own.tableBleedIsolation('auto'),
           justifyContent: measured('table-cell-align'),
           overflowWrap: 'anywhere',
+          position: own.tableBleedPosition('static'),
           textAlign: measured('table-cell-align'),
         },
       }),
+      /* Unset on every cell, so a cell of a table inside the first cell of a table
+         that bleeds takes nothing from that cell; the row's own setting wins over
+         this one. */
+      web([rule({ own: { tableBleedEnd: 'initial', tableBleedStart: 'initial' } })]),
       /* A whole-pixel line on a touch screen, rounded down: there the text
          steps from 12 to 13 at `sm` on a 19.5 line, and the row came out 32.5
          where its density says 32. Only there: under a mouse the rows already
@@ -146,6 +165,49 @@ export default styles(
             textDecorationThickness: '2px',
           },
         ),
+      ]),
+    ]),
+    /* **A table's `bleed`, on the first and last cell of a row.** The row says
+       which cell is which through the reach at its start and its end, and the
+       table sets the rest of what this reads. In a table that does not bleed,
+       every one of them is unset and nothing here draws.
+
+       Written out: `::before` is the reach before the cell, and in the inset
+       form the cell's whole fill as well, inset from the rules and behind the
+       words, with the cell's own fill clipped to its words, where they cover it.
+       `::after` is the reach after it. Each inherits the cell's fill, so hover,
+       selection and the current row need no rules of their own here. */
+    on({ part: 'host', selector: ':host::before, :host::after' }, [
+      web([
+        rule({
+          backgroundColor: 'inherit',
+          content: own.tableBleedFill('none'),
+          insetBlock: [
+            own.tableBleedInset('0px'),
+            own.tableBleedInset(product(token('border-thin'), '-1')),
+          ],
+          pointerEvents: 'none',
+          position: 'absolute',
+          zIndex: token('layer-beneath'),
+        }),
+      ]),
+    ]),
+    on({ part: 'host', selector: ':host::before' }, [
+      web([
+        rule({
+          borderEndStartRadius: fn('min', own.tableBleedStart('0px'), token('radii-sm')),
+          borderStartStartRadius: fn('min', own.tableBleedStart('0px'), token('radii-sm')),
+          insetInline: [product(own.tableBleedStart('0px'), '-1'), own.tableBleedBody('100%')],
+        }),
+      ]),
+    ]),
+    on({ part: 'host', selector: ':host::after' }, [
+      web([
+        rule({
+          borderEndEndRadius: token('radii-sm'),
+          borderStartEndRadius: token('radii-sm'),
+          insetInline: ['100%', product(own.tableBleedEnd('0px'), '-1')],
+        }),
       ]),
     ]),
   ],
