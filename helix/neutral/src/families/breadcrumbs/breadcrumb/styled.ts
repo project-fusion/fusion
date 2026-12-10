@@ -56,7 +56,6 @@ export default styles(
       /* The chevron's even size, seven tenths of the region's icon step. */
       breadcrumbSeparator: null,
     },
-    stylesheet: 'breadcrumbs/breadcrumb/breadcrumb.generated.css',
   },
   ({ hook, on, own, rule }) => {
     /* A crumb's height: the text size times the leading, and never `1lh`. */

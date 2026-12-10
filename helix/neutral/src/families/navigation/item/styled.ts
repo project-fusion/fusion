@@ -30,7 +30,6 @@ export default styles(
       radius: token('radii-sm'),
     },
     own: { navigationItemDisplay: null, navigationItemFloor: null, navigationItemJustify: null },
-    stylesheet: 'navigation/item/navigation-item.generated.css',
   },
   ({ hook, on, own, rule }) => [
     /* The destination's box: the bar's height, with a floor as well, since
