@@ -20,7 +20,7 @@ export function Example() {
             <helix-table-cell>10 GB</helix-table-cell>
             <helix-table-cell>$0</helix-table-cell>
           </helix-table-row>
-          <helix-table-row current>
+          <helix-table-row current="true">
             <helix-table-cell header>Team</helix-table-cell>
             <helix-table-cell>20</helix-table-cell>
             <helix-table-cell>1 TB</helix-table-cell>
@@ -53,7 +53,7 @@ export function Example() {
             <helix-table-cell>10 GB</helix-table-cell>
             <helix-table-cell>$0</helix-table-cell>
           </helix-table-row>
-          <helix-table-row current>
+          <helix-table-row current="true">
             <helix-table-cell header>Team</helix-table-cell>
             <helix-table-cell>20</helix-table-cell>
             <helix-table-cell>1 TB</helix-table-cell>
