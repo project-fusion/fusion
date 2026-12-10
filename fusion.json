@@ -135,7 +135,7 @@
       "planned": {},
       "sheets": ["helix/styles/src/primitives.css", "helix/styles/src/tokens.css"]
     },
-    "shared": ["chart", "dictation", "floating", "viewport"],
+    "shared": ["chart", "dictation", "floating", "prose", "viewport"],
     "tiers": [
       "helix/core/src",
       "helix/headless/src",
