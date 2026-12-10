@@ -31,6 +31,7 @@ import { styles } from './markdown-root.css.js'
  * @practice Put `data-prose` on the element or on a container. - The page's prose recipe then sets the document's type, spacing, lists, and tables.
  * @practice On a server, render `markdownToHtml(text)` inside the element. - The element keeps markup that matches what it would draw, and draws nothing again.
  * @documentation https://fusion.dev/design/components/markdown
+ * @cssproperty --prose-measure - Longest line of a paragraph, a list, or a quote under `data-prose="reading"`, 34em by default. Set it on a column wider than that, or `none` to fill the column.
  */
 @customElement('helix-markdown')
 export class HelixMarkdown extends HelixHeadlessMarkdown {
