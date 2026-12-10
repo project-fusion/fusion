@@ -2437,6 +2437,10 @@
       "+ slot[name=\"menu-icon\"]::slotted(*) { block-size }: var(--helix-size-icon)",
       "+ slot[name=\"menu-icon\"]::slotted(*) { flex }: 0 0 auto",
       "+ slot[name=\"menu-icon\"]::slotted(*) { inline-size }: var(--helix-size-icon)"
+    ],
+    "The same selector: main writes `:not(a, b)`, and the compiler writes `:not(a):not(b)`, which match the same elements.": [
+      "- @media (pointer:coarse) :host(:not([orientation=\"vertical\"],[marker=\"segmented\"])) { --_navigation-item-block-size }: var(--helix-size-control-sm)",
+      "+ @media (pointer:coarse) :host(:not([marker=\"segmented\"]):not([orientation=\"vertical\"])) { --_navigation-item-block-size }: var(--helix-size-control-sm)"
     ]
   },
   "helix/styled/src/notifications/notification/notification.css": {

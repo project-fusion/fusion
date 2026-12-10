@@ -91,6 +91,12 @@ for (const path of generated) {
   const module = sheet.replace(/\.css$/, '.ts')
   const theirs = atRef(module) ?? ''
   const ours = existsSync(join(root, module)) ? readFileSync(join(root, module), 'utf8') : ''
+  /* An element that still draws its hand-written sheet, such as one main added
+     after the pilot wrote its source, holds its generated sheet to nothing. */
+  const generatedName = path.slice(path.lastIndexOf('/') + 1)
+  if (!ours.includes(`./${generatedName}.js`)) {
+    continue
+  }
   const kept = new Set(sharedImports(module, ours))
   for (const shared of sharedImports(module, theirs)) {
     if (!kept.has(shared)) {
