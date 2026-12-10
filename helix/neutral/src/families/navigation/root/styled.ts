@@ -42,9 +42,12 @@ export default styles(
     },
     own: {
       navigationFade: null,
+      navigationItemBlockSize: null,
       navigationItemDisplay: null,
       navigationItemFloor: null,
+      navigationItemHoverSurface: null,
       navigationItemJustify: null,
+      navigationItemTarget: null,
     },
     stylesheet: 'navigation/root/navigation-root.generated.css',
   },
@@ -80,14 +83,32 @@ export default styles(
            the row can measure what does not fit and fold it. */
         web([rule({ minInlineSize: 0 })]),
         /* Down a column an item fills it and reads from its start, as every
-           sidebar's does. */
+           sidebar's does, and has no press box past its row. */
         rule(
           { orientation: 'vertical' },
-          { own: { navigationItemDisplay: 'flex', navigationItemJustify: 'start' } },
+          {
+            own: {
+              navigationItemDisplay: 'flex',
+              navigationItemJustify: 'start',
+              navigationItemTarget: 'none',
+            },
+          },
         ),
         /* Inside a segmented track the items take the track's height, which
            is under the floor an item keeps in a bar. */
-        rule({ marker: 'segmented' }, { own: { navigationItemFloor: 0 } }),
+        rule({ marker: 'segmented' }, { own: { navigationItemFloor: '0px' } }),
+        /* The gliding highlight draws the hover wash, so an item draws none. */
+        rule({ gliding: true }, { own: { navigationItemHoverSurface: 'transparent' } }),
+        /* On a touch screen a column's rows grow to the target, and a row of
+           items keeps its drawn height in the bar that grows to the target. */
+        rule(
+          { coarsePointer: true, orientation: 'vertical' },
+          { own: { navigationItemFloor: token('size-target') } },
+        ),
+        rule(
+          { coarsePointer: true, marker: { not: 'segmented' }, orientation: { not: 'vertical' } },
+          { own: { navigationItemBlockSize: token('size-control-sm') } },
+        ),
         /* Print: the bar, and the mark under it marks a page nobody is on. */
         rule({ print: true }, { display: 'none' }),
       ]),
