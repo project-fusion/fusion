@@ -267,7 +267,8 @@ export interface Family {
    */
   readonly rules: readonly (Include | Keyframes | Rule)[]
   /**
-   * The stylesheet's path under the styled package's `src`.
+   * The stylesheet's path under the styled package's `src`; none for an
+   * element whose web sheet is hand-written.
    */
-  readonly stylesheet: string
+  readonly stylesheet?: string
 }
