@@ -305,7 +305,10 @@ export default headless('heatmap', {
         platform="web"
       >
         <View part="legend-low" />
-        <View part="legend-swatch" />
+        <View
+          data-tone
+          part="legend-swatch"
+        />
         <View part="legend-high" />
       </View>
       {/* What the strip holds, in a sentence, which describes it. */}

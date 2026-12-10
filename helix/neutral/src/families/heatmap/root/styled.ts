@@ -70,6 +70,7 @@ export default styles(
       heatmapFill: null,
       heatmapPaint: null,
       heatmapThrough: null,
+      legendPaint: null,
     },
     props: {
       emphasis: oneOf(['outlined', 'solid', 'subtle']),
@@ -389,6 +390,26 @@ export default styles(
       on('end', [rule({ textAlign: 'end' })]),
       on(['start', 'end'], [native([rule({ flexShrink: 0 })])]),
       include(heatmapEdges),
+      /* **A legend swatch is its tone's paint, as a cell of that tone is**,
+         through the same hook: the swatch's inline `--heatmap-tone` names a
+         hook a page may leave unset. After the edges, whose swatch rule
+         reads that inline value. */
+      on('legend-swatch', [
+        web([
+          rule({ 'data-tone': '1' }, { own: { legendPaint: hook.tone1 } }),
+          rule({ 'data-tone': '2' }, { own: { legendPaint: hook.tone2 } }),
+          rule({ 'data-tone': '3' }, { own: { legendPaint: hook.tone3 } }),
+          rule({ 'data-tone': '4' }, { own: { legendPaint: hook.tone4 } }),
+          rule({ 'data-tone': '5' }, { own: { legendPaint: hook.tone5 } }),
+          rule({ 'data-tone': 'accent' }, { own: { legendPaint: hook.toneAccent } }),
+          rule({ 'data-tone': 'danger' }, { own: { legendPaint: hook.toneDanger } }),
+          rule({ 'data-tone': 'info' }, { own: { legendPaint: hook.toneInfo } }),
+          rule({ 'data-tone': 'muted' }, { own: { legendPaint: hook.toneMuted } }),
+          rule({ 'data-tone': 'primary' }, { own: { legendPaint: hook.tonePrimary } }),
+          rule({ 'data-tone': 'success' }, { own: { legendPaint: hook.toneSuccess } }),
+          rule({ 'data-tone': 'warning' }, { own: { legendPaint: hook.toneWarning } }),
+        ]),
+      ]),
       /* With nothing to draw, the strip and the words share one cell. */
       on('strip', [
         web([rule([{ empty: true }, { error: true }, { loading: true }], { gridArea: '1 / 1' })]),
