@@ -51,6 +51,9 @@ export default styles(
       ruleColor: token('color-border'),
     },
     own: {
+      tableBleedEnd: null,
+      tableBleedFill: null,
+      tableBleedStart: null,
       tableHeadingBackgroundColor: null,
       tableHeadingLayer: null,
       tableHeadingPosition: null,
@@ -79,7 +82,16 @@ export default styles(
     ]
     return [
       on('host', [
-        web([rule({ display: 'contents' })]),
+        /* Unset on every column, so a column of a table inside the first cell of a
+           table that bleeds takes nothing from that cell. The table's own setting
+           wins over this one, since a rule of the shadow root a column is slotted
+           into is stronger than the column's own. */
+        web([
+          rule({
+            display: 'contents',
+            own: { tableBleedEnd: 'initial', tableBleedStart: 'initial' },
+          }),
+        ]),
         native([
           rule({ flexGrow: 1 }),
           /* The menu stands beside the column on a phone, so the rule runs under both. */
@@ -388,6 +400,38 @@ export default styles(
             { insetInlineStart: measured('table-column-pin-offset', '0px') },
           ),
           rule({ pinnedEnd: true }, { insetInlineEnd: measured('table-column-pin-offset', '0px') }),
+        ]),
+      ]),
+      /* **A table's `bleed`, on the first and last heading.** The table sets the
+         reach on those two columns; unset, nothing here draws. The fill is the
+         heading's own, whole in either form: the headings are a band the rows sit
+         under, and a windowed table's rows scroll under them. */
+      on({ before: 'column' }, [
+        web([
+          rule({
+            backgroundColor: 'inherit',
+            borderEndStartRadius: token('radii-sm'),
+            borderStartStartRadius: token('radii-sm'),
+            content: own.tableBleedFill('none'),
+            insetBlock: [0, product(token('border-thin'), '-1')],
+            insetInline: [product(own.tableBleedStart('0px'), '-1'), '100%'],
+            pointerEvents: 'none',
+            position: 'absolute',
+          }),
+        ]),
+      ]),
+      on({ after: 'column' }, [
+        web([
+          rule({
+            backgroundColor: 'inherit',
+            borderEndEndRadius: token('radii-sm'),
+            borderStartEndRadius: token('radii-sm'),
+            content: own.tableBleedFill('none'),
+            insetBlock: [0, product(token('border-thin'), '-1')],
+            insetInline: ['100%', product(own.tableBleedEnd('0px'), '-1')],
+            pointerEvents: 'none',
+            position: 'absolute',
+          }),
         ]),
       ]),
     ]

@@ -1,4 +1,14 @@
-import { headless, Pressable, Repeat, Slot, string, View, Wrap, web } from '../../../render.js'
+import {
+  headless,
+  oneOf,
+  Pressable,
+  Repeat,
+  Slot,
+  string,
+  View,
+  Wrap,
+  web,
+} from '../../../render.js'
 
 /**
  * One row of a table, in its headless tier: the cells it holds, and the cells
@@ -16,6 +26,9 @@ import { headless, Pressable, Repeat, Slot, string, View, Wrap, web } from '../.
  * **`parent` nests the row under another**, by that row's key, and its rows are
  * drawn only while it is open.
  *
+ * **`current` marks the row a reader is on**, such as their own plan in a
+ * table that compares plans, with `aria-current` on the row.
+ *
  * **`href` makes the whole row a link**: a press anywhere on the row follows it,
  * except on a control of the row's own.
  *
@@ -28,6 +41,7 @@ import { headless, Pressable, Repeat, Slot, string, View, Wrap, web } from '../.
  */
 export default headless('table-row', {
   props: {
+    current: oneOf(['date', 'location', 'page', 'step', 'time', 'true']),
     disabled: false,
     href: '',
     parent: '',
@@ -36,7 +50,16 @@ export default headless('table-row', {
     value: '',
   },
   events: {},
-  states: ['dragging', 'dropAfter', 'dropBefore', 'expanded', 'link', 'selected', 'settled'],
+  states: [
+    'current',
+    'dragging',
+    'dropAfter',
+    'dropBefore',
+    'expanded',
+    'link',
+    'selected',
+    'settled',
+  ],
   tableRow: {
     branch: 'branch',
     cells: 'cells',
