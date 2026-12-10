@@ -18,7 +18,7 @@ import { missingPolyfill } from './polyfill'
  * without it a date field's segments are named by their kind, as `month`, and
  * numbers are written by the engine. The rest are dependencies: core
  * constructs `Locale`, `PluralRules`, `RelativeTimeFormat`, and `ListFormat`
- * itself. `helix/native/README.md` says which an app needs.
+ * itself. The package's readme says which an app needs.
  *
  * **Only what is missing runs**, in the order each piece needs the one
  * before: canonical tags, then `Locale`, then `PluralRules`, which

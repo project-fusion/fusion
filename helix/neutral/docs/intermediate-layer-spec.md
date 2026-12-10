@@ -199,36 +199,36 @@ Behavior is a catalog of machines in core, 31 kinds today, each written once as 
 | Machine | Families | Reference today | Pure pieces in core |
 | --- | --- | --- | --- |
 | Press | 6, and the press parts of many more | Button, native today | `pressType`, `plainClick`, once they take plain data |
-| Toggle | 6 | The checked mixin | — |
-| Disclosure | 8 in the page, 21 with overlays | The open mixin, Accordion | — |
+| Toggle | 6 | The checked mixin | None |
+| Disclosure | 8 in the page, 21 with overlays | The open mixin, Accordion | None |
 | Overlay: opening phases, modal, focus scope, scroll lock | 16 | Popover, Dialog | The open-phase counter |
-| Dismissal | 17 by Escape or a press outside, 7 that dismiss themselves | The dismiss controller and dismissible mixin | — |
+| Dismissal | 17 by Escape or a press outside, 7 that dismiss themselves | The dismiss controller and dismissible mixin | None |
 | Single selection | About 22 | Tabs, native today | `resolveActiveItem` |
 | Multiple selection, with ranges and select all | 17 | List, native today | `choiceValue`, `rangeAdd`, `chosenValues` |
 | Roving focus | About 25 | The keyboard navigation controller | `rovingStop`, `inlineStep` |
-| Virtual focus | 4: Combobox, Select, Command, Filter Input | The option window controller | — |
+| Virtual focus | 4: Combobox, Select, Command, Filter Input | The option window controller | None |
 | Grid focus and tree focus | 6 and 4 | Table, Tree | `gridMove`, `treeArrow` |
 | Typeahead | 15 | The keyboard navigation controller | `Typeahead` |
 | Value range | 6 | Slider, Number Input | `clamp`, `nearest` |
-| Hold to repeat | Number Input | Number Input | — |
+| Hold to repeat | Number Input | Number Input | None |
 | Text entry | 12 | Input, the field mixin | `own-rule` |
 | Validation | 19, through the field mixin | The field mixin | `verdict-flags` |
 | Date and time segments, calendar | 4 | Date Input, Date Picker | `date-segments`, `calendar`, `clock` |
 | Reorder | 7 | List, native today | `reorderStep`, already exported to native |
 | Resize drag | 4 | Splitter | Splitter's snap |
-| Point drag | 5 | Color Picker | — |
+| Point drag | 5 | Color Picker | None |
 | Swipe and paging | 3 and 2 | Drawer, Toast, Carousel | `swipe` |
-| Long press | 2 | Speed Dial | — |
-| Viewport pan and zoom | 4, and the later wave | The viewport mixin | — |
+| Long press | 2 | Speed Dial | None |
+| Viewport pan and zoom | 4, and the later wave | The viewport mixin | None |
 | Windowing and load more | 9 and 5 | The virtualize controller | `heights`, `waterfall` |
-| Scroll state and scroll spy | 5 | Scroll Area, Outline | — |
-| Navigation stack | 3 | Drilldown | — |
-| Sequence | 2 | Tour | — |
+| Scroll state and scroll spy | 5 | Scroll Area, Outline | None |
+| Navigation stack | 3 | Drilldown | None |
+| Sequence | 2 | Tour | None |
 | Timers: delay, countdown, idle, clock | 13, 2, 2, 3 | The timer controllers | `ticker` |
-| Load state | 6 | Image | — |
+| Load state | 6 | Image | None |
 | Reading cursor over chart data | 13 | The chart pointer controller | `reading-step` |
-| Indicator | 4 | Tabs, native today | — |
-| Media | 2 | Video | — |
+| Indicator | 4 | Tabs, native today | None |
+| Media | 2 | Video | None |
 
 **How a family uses them (decided October 11, 2026).** A source declares behavior at the level a reader thinks of it, and the compiler expands each declaration into the machines it means. Tabs' `collection` names the prop that holds the chosen item, its seed, and its events, and expands into single selection, roving focus over the tabs, typeahead, and the indicator its tree marks. List's adds a selection mode, which makes the selection multiple, and a `reorder`, which adds the reorder machine. The compiler writes the expansion into the intermediate form's `machines` key, with each binding resolved to a prop, an event, or a part, and refuses one that names nothing. A later wave adds a helper per behavior, such as `toggle` or `disclosure`. One machine can feed another through intents, so in a set where selection follows focus, roving focus raises `select` when it lands on an item.
 
@@ -241,25 +241,25 @@ A capability is a platform service a machine's effects call by name. Its contrac
 | focus | Move focus to a part, restore it, read where it is | `focus({preventScroll})`, `activeElement` | `focus()` on element nodes for fields and keyboard focus; `sendAccessibilityEvent(node, 'focus')` for a screen reader | A screen reader's focus cannot be read, so restoring it is best effort |
 | focusScope | Enter, contain, and restore focus | Tab loop, `inert`, `showModal()` | `accessibilityViewIsModal` on iOS, `importantForAccessibility` on Android | Partial |
 | layer | Show a surface above everything else | `popover`, `dialog.showModal()` | A portal host at the root, inside Gesture Handler's root view, that provides the theme, direction, and collection contexts again | No top layer; stacked layers are ordered by the host |
-| dismiss | Report a request to close, with its reason | Escape, a press outside, blur | A press on the backdrop, Android's back button, `onAccessibilityEscape` | — |
-| position | Place a panel against an anchor, flip, and report the side | Floating UI | Element nodes' `getBoundingClientRect`, Floating UI for React Native, safe-area insets | — |
+| dismiss | Report a request to close, with its reason | Escape, a press outside, blur | A press on the backdrop, Android's back button, `onAccessibilityEscape` | None |
+| position | Place a panel against an anchor, flip, and report the side | Floating UI | Element nodes' `getBoundingClientRect`, Floating UI for React Native, safe-area insets | None |
 | measure | A part's box, and notice when it changes | `getBoundingClientRect`, `ResizeObserver` | `getBoundingClientRect` on element nodes from React Native 0.82, and `onLayout` for changes | Unknown before the first layout |
 | measureText | Text width before drawing | Canvas `measureText` | `onTextLayout` after drawing, or Skia | No measurement before drawing |
-| scroll | Scroll to an offset or item, scroll near an edge while dragging, lock | `scrollTo`, `scrollIntoView`, scroll lock | `ScrollView.scrollTo`, `FlatList.scrollToIndex`, `scrollEnabled`, and Reanimated's `scrollTo` during a gesture | — |
+| scroll | Scroll to an offset or item, scroll near an edge while dragging, lock | `scrollTo`, `scrollIntoView`, scroll lock | `ScrollView.scrollTo`, `FlatList.scrollToIndex`, `scrollEnabled`, and Reanimated's `scrollTo` during a gesture | None |
 | window | Which slice of a long set to draw | The virtualize controller | `FlatList` or FlashList over the collection's keys | Delegated, not ported |
-| announce | Say a message, politely or at once | A delayed status region | `announceForAccessibilityWithOptions` | — |
+| announce | Say a message, politely or at once | A delayed status region | `announceForAccessibilityWithOptions` | None |
 | haptics | lift, pass, drop, cancel, select, notify | Nothing | `expo-haptics` | Web has none, by design |
 | openLink | Follow a destination | A link click | The app's router, then `Linking.openURL` | Modifiers, `target`, and `download` mean nothing |
-| clipboard | Write text and report failure | `navigator.clipboard` | `expo-clipboard` | — |
+| clipboard | Write text and report failure | `navigator.clipboard` | `expo-clipboard` | None |
 | filePicker | Choose files | `<input type="file">` and dropping | `expo-document-picker` | No dropping |
-| timers | A timeout, a shared tick, a frame, and pausing in the background | `setTimeout`, `requestAnimationFrame`, `visibilitychange` | The same, and `AppState` | — |
-| environment | Reduced motion, color scheme, direction, font scale, platform | `matchMedia`, computed `direction` | `AccessibilityInfo` and `reduceMotionChanged`, `useColorScheme`, `I18nManager.isRTL`, `PixelRatio.getFontScale` | — |
+| timers | A timeout, a shared tick, a frame, and pausing in the background | `setTimeout`, `requestAnimationFrame`, `visibilitychange` | The same, and `AppState` | None |
+| environment | Reduced motion, color scheme, direction, font scale, platform | `matchMedia`, computed `direction` | `AccessibilityInfo` and `reduceMotionChanged`, `useColorScheme`, `I18nManager.isRTL`, `PixelRatio.getFontScale` | None |
 | locale | The locale and `Intl`, for the words registry and the formatters | `Intl`, `navigator.language` | Hermes's `Intl` covers `Collator`, `NumberFormat`, and `DateTimeFormat`. `PluralRules`, `RelativeTimeFormat`, and `Locale`, which the words registry uses, come from FormatJS polyfills. | `formatToParts` on numbers is Android-only in Hermes |
 | keys | Key events for a part with keyboard focus | `keydown` | Nothing in React Native on iOS or Android; a native module, to be measured in Phase 0 | No key events in core React Native |
 | textInput | Caret, selection, a veto before input, paste | `setSelectionRange`, `beforeinput` | `TextInput` with `selection` and `onSelectionChange` | No veto before input |
 | form | Submit a value, validity, reset | `ElementInternals`, `requestSubmit` | Nothing | Web-only; the app owns its forms |
-| motionDone | Wait for an entry or exit to finish | `getAnimations().finished` | The motion driver's completion callback | — |
-| vectorDrawing | Draw paths, shapes, and text | SVG | `react-native-svg` | — |
+| motionDone | Wait for an entry or exit to finish | `getAnimations().finished` | The motion driver's completion callback | None |
+| vectorDrawing | Draw paths, shapes, and text | SVG | `react-native-svg` | None |
 | media | Fullscreen, now playing, remote playback, captions | Fullscreen API, Media Session | expo-video | Casting needs a native module |
 
 Two more capabilities wait for the later wave: `gpuDrawing`, which is WebGL on the web and Skia or expo-gl on native, and `renderer`, which drives an external renderer such as MapLibre or three.js on the web and MapLibre Native or expo-three on native.
@@ -483,8 +483,8 @@ Each layer has a precedent, and none of them covers both web components and Reac
 | [Tamagui](https://tamagui.dev/docs/intro/why-a-compiler) | A compiler that extracts styles to atomic CSS on the web and flat styles on native, with tokens, themes, and swappable animation drivers | Tokens that become CSS variables, nested themes, and one motion description with a driver per platform | Tamagui falls back to runtime styling when a style is an open expression. A closed language never does. |
 | [React Strict DOM](https://react.github.io/react-strict-dom/api/css/) | Meta's subset of web elements and CSS, rendered on React Native | Its support table, as evidence of what a style language can promise natively: no grid, no `calc()`, no keyframes, no fixed or sticky position | It brings the web's API to native. This spec writes a neutral source and lowers it to each. |
 | [Design Tokens Format Module 2025.10](https://www.w3.org/community/reports/design-tokens/CG-FINAL-format-20251028/) and [Resolver](https://www.designtokens.org/TR/2025.10/resolver/) | The W3C community group's token file format, with typed tokens, aliases, and modes | The token types and the modes as the registry's interchange format | There is no spring type, so springs go in `$extensions`. [Style Dictionary](https://styledictionary.com/info/dtcg/) does not yet fully support 2025.10, so the Rust compiler writes each platform's format. |
-| [Gesture Handler 3.0](https://swmansion.com/blog/introducing-gesture-handler-3-0-hook-based-api-deeper-reanimated-integration-more-9185b0c8e305) | Native gestures on the UI thread, with hook-based gestures and composition, New Architecture only | Composition as simultaneous, exclusive, and competing, and gesture states as begin, activate, deactivate, and finalize | — |
-| [Reanimated 4](https://docs.swmansion.com/react-native-reanimated/docs/css-animations/animation-name) | Animations on the UI thread, including CSS-shaped transitions and keyframe animations on Android, iOS, and the web | The native lowering of layer 5, and “jump to the end and skip exits” as the reduced-motion default | — |
+| [Gesture Handler 3.0](https://swmansion.com/blog/introducing-gesture-handler-3-0-hook-based-api-deeper-reanimated-integration-more-9185b0c8e305) | Native gestures on the UI thread, with hook-based gestures and composition, New Architecture only | Composition as simultaneous, exclusive, and competing, and gesture states as begin, activate, deactivate, and finalize | None |
+| [Reanimated 4](https://docs.swmansion.com/react-native-reanimated/docs/css-animations/animation-name) | Animations on the UI thread, including CSS-shaped transitions and keyframe animations on Android, iOS, and the web | The native lowering of layer 5, and “jump to the end and skip exits” as the reduced-motion default | None |
 | [React Native 0.82 element nodes](https://reactnative.dev/docs/element-nodes) | DOM-like nodes on refs, with `getBoundingClientRect`, `focus`, and pointer capture | One shape for the measure and focus capabilities on both platforms | Native measurement stays asynchronous where layout has not run. |
 
 ## Migration

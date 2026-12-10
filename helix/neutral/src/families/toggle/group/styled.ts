@@ -228,7 +228,7 @@ export default styles(
        pressed, since one marker cannot travel to two places. */
     on('indicator', [
       /* The track always sets the radius, and the marker and the items
-         inherit it there. The shadow is the travelling marker's below, and
+         inherit it there. The shadow is the traveling marker's below, and
          the web's fill is the lens below it: a phone draws this one. */
       rule({ borderRadius: own.toggleRadius }),
       native([rule({ backgroundColor: hook.indicatorColor })]),

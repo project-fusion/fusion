@@ -44,13 +44,14 @@ const drawn = (): Node[] => {
 }
 
 /**
- * A line of a turn in outline: an empty view in a skeleton's fill, 8% of the ink.
- * A message's bubble has that fill too, and holds its words.
+ * A line of a turn in outline: an empty view in a skeleton's fill, `wash-md`,
+ * the ink at 8%, which the theme writes as eight hex digits. A message's bubble
+ * has that fill too, and holds its words.
  */
 const isLine = (node: Node | string): boolean =>
   typeof node !== 'string' &&
   (node.children ?? []).length === 0 &&
-  /^rgba\(\d+, \d+, \d+, 0\.08\)$/.test(String(flat(node).backgroundColor))
+  /^#[0-9a-f]{6}14$/i.test(String(flat(node).backgroundColor))
 
 /** The turns in outline, each a view holding only lines, and the wrapper around them. */
 const outline = () => {

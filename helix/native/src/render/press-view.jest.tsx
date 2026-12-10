@@ -37,15 +37,25 @@ const button = async () => {
 }
 
 describe('a press', () => {
-  test('moves its fill and its border as its rules name, as a button’s do on the web', async () => {
+  test('moves its fill, its border, its shadow and its scale as its rules name, as a button’s do on the web', async () => {
     const style = await button()
-    expect(style.transitionProperty).toEqual(['backgroundColor', 'borderColor'])
-    expect(style.transitionDuration).toEqual([expect.any(Number), expect.any(Number)])
+    expect(style.transitionProperty).toEqual([
+      'backgroundColor',
+      'borderColor',
+      'boxShadow',
+      'transform',
+    ])
+    expect(style.transitionDuration).toEqual([
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+    ])
   })
 
   test('takes no time while the reader asks for reduced motion', async () => {
     setEnvironment(fakeEnvironment({ reducedMotion: true }))
-    expect((await button()).transitionDuration).toEqual([0, 0])
+    expect((await button()).transitionDuration).toEqual([0, 0, 0, 0])
   })
 
   test('is React Native’s own where nothing in its style moves', () => {
