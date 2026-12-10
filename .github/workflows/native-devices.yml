@@ -251,15 +251,19 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      # **Each pass of the screenshots in two shares**, each on a simulator of
-      # its own: one pass of every family ran into the 60 minutes (run
-      # 43626140354). Android's emulators take one pass each in about 40.
+      # **Each pass of the screenshots in three shares**, each on a simulator
+      # of its own: one pass of every family ran into the 60 minutes (run
+      # 43626140354), and by December 10, 2026 a half took 39 to 62, so two
+      # of the eight ran into it (runs 48490170654 and 48503415443). Android's
+      # emulators take one pass each in about 40.
       matrix:
         part: [flows, screens-light-default, screens-light-largest, screens-dark-default, screens-dark-largest]
-        share: [1-of-2, 2-of-2]
+        share: [1-of-3, 2-of-3, 3-of-3]
         exclude:
           - part: flows
-            share: 2-of-2
+            share: 2-of-3
+          - part: flows
+            share: 3-of-3
     env:
       MAESTRO_CLI_NO_ANALYTICS: 1
       # Maestro's driver starts slowly on a simulator's first boot.
