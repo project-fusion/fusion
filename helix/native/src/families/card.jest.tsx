@@ -164,7 +164,9 @@ describe('the generated Card', () => {
     expect(styleOf(hostOf(light.toJSON()))).toMatchObject({ borderColor: 'transparent' })
     expect(styleOf(hostOf(light.toJSON())).boxShadow).toBeDefined()
     const dark = await render(themed(<HelixCard separation="elevated">Body</HelixCard>, 'dark'))
-    expect(styleOf(hostOf(dark.toJSON()))).toMatchObject({ borderColor: tokens['color-border'] })
+    expect(styleOf(hostOf(dark.toJSON()))).toMatchObject({
+      borderColor: tokens['color-border-floating'],
+    })
   })
 
   test('`material` blurs what is behind the card over a translucent ground, and `transparent` blurs nothing', async () => {
