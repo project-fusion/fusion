@@ -1800,8 +1800,14 @@ helix-toast:not([data-color-mode]) {
   margin-block: var(--helix-space-none) var(--helix-space-md);
 }
 
+/* **The measure is a hook, `--prose-measure`, at 34em by default.** A page
+   whose reading column is wider than the measure, such as a centered column
+   of 908 pixels or a full-width page whose tables span the container, stopped
+   its paragraphs well short of the column, and the only way to widen them was
+   to override this selector. Set `--prose-measure` on the column, or `none`
+   to let the text fill it. */
 :where([data-prose="reading"]) :where(p, ul, ol, blockquote) {
-  max-inline-size: 34em;
+  max-inline-size: var(--prose-measure, 34em);
 }
 
 :where([data-prose="reading"]) :where(table, helix-table) {
