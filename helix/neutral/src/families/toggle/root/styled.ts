@@ -126,6 +126,11 @@ export default styles(
       }),
     ]),
     on({ region: 'end', slotted: '*' }, [rule({ marginInlineStart: token('space-xs') })]),
+    /* The icon alone sits in the middle of a square item, with no step after it for a
+       label that is not there, at Icon Button's glyph: the region's tight step, 12, 16
+       and 20. The small icon filled 16 of a 22 square at `sm` (round 25). */
+    on({ slotted: '[slot="start"]' }, [rule({ iconOnly: true }, { marginInlineEnd: 0 })]),
+    on({ slotted: '*' }, [rule({ iconOnly: true }, { '--icon-size': token('size-icon-tight') })]),
     /* The words, cut short with an ellipsis where the segment is narrower. */
     on('label', [
       rule({ minInlineSize: 0, overflow: 'hidden' }),

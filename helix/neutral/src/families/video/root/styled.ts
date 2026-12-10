@@ -494,7 +494,10 @@ export default styles(
           token('duration-feedback'),
           token('easing-feedback'),
         ]),
-        web: { cursor: 'pointer' },
+        /* **Above the bar on the web**, which follows it and was drawn over
+           it: on a touch screen the scrubber's 44 press reached across the
+           start button in a short player, so a tap on Play seeked (round 25). */
+        web: { cursor: 'pointer', zIndex: token('layer-raised') },
       }),
       web([
         rule({

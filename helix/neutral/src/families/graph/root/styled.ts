@@ -3,6 +3,7 @@ import {
   difference,
   first,
   fn,
+  hookOf,
   inherited,
   list,
   measured,
@@ -57,7 +58,7 @@ export default styles(
     own: { graphSwatch: null, graphWash: null },
     stylesheet: 'graph/root/graph-root.generated.css',
   },
-  ({ hook, include, on, own, rule }) => {
+  ({ hook, include, keyframes, on, own, rule }) => {
     const controlGround = first(
       inherited('viewport-control-background-color'),
       token('color-surface-overlay'),
@@ -118,6 +119,35 @@ export default styles(
         rule({ isolation: 'isolate', minBlockSize: 0, overflow: 'hidden', position: 'relative' }),
       ]),
       on('viewport', [rule({ inset: 0, position: 'absolute' })]),
+      /* **While it loads and has not been drawn, the drawing pulses**, Skeleton's
+         pulse over the box the renderer draws in, with no words: a graph waiting on
+         its model showed 3 to 5 seconds of empty ground. Held still where the
+         reader asked for less motion. */
+      on(
+        {
+          part: 'viewport',
+          selector: ':host(:state(loading):not(:state(ready))) [part="viewport"]::before',
+        },
+        [
+          web([
+            rule({
+              animation: [
+                'helix-graph-pulse',
+                hookOf('skeleton', 'duration', product(token('duration-slow'), 4)),
+                token('easing-cycle'),
+                'infinite',
+              ],
+              backgroundColor: hookOf('skeleton', 'color', token('color-wash-md')),
+              content: '""',
+              inset: 0,
+              pointerEvents: 'none',
+              position: 'absolute',
+            }),
+            rule({ reducedMotion: true }, { animation: 'none' }),
+          ]),
+        ],
+      ),
+      keyframes('helix-graph-pulse', { '50%': { opacity: 0.4 } }),
       on({ part: 'viewport', selector: '[part="viewport"] ::slotted(*)' }, [
         web([rule({ blockSize: '100%', inlineSize: '100%' })]),
       ]),
@@ -319,15 +349,95 @@ export default styles(
           ),
           position: 'absolute',
         }),
-        /* Clear of a Stage's panels, as the controls are. */
+        /* **On a wide frame the legend clears only its own corner**, and shares
+           the bottom row with a Stage panel in the center or at the other end:
+           cleared by the whole bottom edge, it sat a row above a pause panel it
+           did not touch. It stops a gap short of that panel, by the room Stage
+           writes for the corner, and wraps upward only where its groups do not
+           fit in that room. A frame with no Stage keeps the whole edge and the
+           full width. The table has no wide-frame condition, so the wide values
+           are the legend's own and a narrow frame puts back the whole edge,
+           below: a narrow frame folds Stage's panels into its sheet. */
         web([
           rule({
-            marginBlockEnd: first(inherited('viewport-inset-bottom'), '0px'),
+            marginBlockEnd: first(
+              inherited('viewport-inset-bottom-start-block'),
+              inherited('viewport-inset-bottom'),
+              '0px',
+            ),
             marginInline: [
-              first(inherited('viewport-inset-start'), '0px'),
+              sum(
+                first(inherited('viewport-inset-start'), '0px'),
+                first(inherited('viewport-inset-bottom-start-inline'), '0px'),
+              ),
               first(inherited('viewport-inset-end'), '0px'),
             ],
+            maxInlineSize: fn(
+              'min',
+              difference(
+                difference('100%', product(token('space-sm'), 3)),
+                token('size-control-sm'),
+              ),
+              difference(
+                difference(
+                  difference(
+                    first(inherited('viewport-room-bottom-start'), '100vw'),
+                    token('space-sm'),
+                  ),
+                  first(inherited('viewport-inset-start'), '0px'),
+                ),
+                first(inherited('viewport-inset-bottom-start-inline'), '0px'),
+              ),
+            ),
           }),
+          rule(
+            { controlsPlacement: 'bottom-start' },
+            {
+              marginBlockEnd: first(
+                inherited('viewport-inset-bottom-end-block'),
+                inherited('viewport-inset-bottom'),
+                '0px',
+              ),
+              marginInline: [
+                first(inherited('viewport-inset-start'), '0px'),
+                sum(
+                  first(inherited('viewport-inset-end'), '0px'),
+                  first(inherited('viewport-inset-bottom-end-inline'), '0px'),
+                ),
+              ],
+              maxInlineSize: fn(
+                'min',
+                difference(
+                  difference('100%', product(token('space-sm'), 3)),
+                  token('size-control-sm'),
+                ),
+                difference(
+                  difference(
+                    difference(
+                      first(inherited('viewport-room-bottom-end'), '100vw'),
+                      token('space-sm'),
+                    ),
+                    first(inherited('viewport-inset-end'), '0px'),
+                  ),
+                  first(inherited('viewport-inset-bottom-end-inline'), '0px'),
+                ),
+              ),
+            },
+          ),
+          rule(
+            { inlineSize: { below: '40rem' } },
+            {
+              marginBlockEnd: first(inherited('viewport-inset-bottom'), '0px'),
+              marginInline: [
+                first(inherited('viewport-inset-start'), '0px'),
+                first(inherited('viewport-inset-end'), '0px'),
+              ],
+              maxInlineSize: difference(
+                difference('100%', product(token('space-sm'), 3)),
+                token('size-control-sm'),
+              ),
+            },
+          ),
         ]),
         /* One row that scrolls where the frame is narrow, padded by the space
            it is moved in by, so the shadows and the focus ring are whole. */
@@ -342,8 +452,52 @@ export default styles(
             web: { scrollbarWidth: 'none' },
           },
         ),
+        /* **Faded at the edge it scrolls past, while there is more to scroll**,
+           so a group cut by the edge reads as more to come rather than a chip
+           broken in half (390, round 25). Driven by its own scroll: a legend
+           that fits has no scroll timeline, so the fade stays at nothing, and at
+           the far end it goes. Kept where the reader asked for less motion: the
+           fade follows the scroll and nothing moves on its own. */
+        web([
+          rule(
+            { inlineSize: { below: '40rem' } },
+            {
+              animation: ['helix-graph-legend-fade', 'linear', 'both'],
+              animationTimeline: fn('scroll', 'self inline'),
+              maskImage: fn(
+                'linear-gradient',
+                'to right',
+                ['#000', difference('100%', measured('_legend-fade'))],
+                'transparent',
+              ),
+            },
+          ),
+          rule(
+            { inlineSize: { below: '40rem' }, reducedMotion: true },
+            { animationDuration: 'auto' },
+          ),
+        ]),
         rule({ controlsPlacement: 'bottom-start' }, { insetInline: ['auto', token('space-sm')] }),
       ]),
+      on({ part: 'legend', selector: '[part="legend"]:dir(rtl)' }, [
+        web([
+          rule(
+            { inlineSize: { below: '40rem' } },
+            {
+              maskImage: fn(
+                'linear-gradient',
+                'to left',
+                ['#000', difference('100%', measured('_legend-fade'))],
+                'transparent',
+              ),
+            },
+          ),
+        ]),
+      ]),
+      keyframes('helix-graph-legend-fade', {
+        '0%, 90%': { '--_legend-fade': token('space-xl') },
+        '100%': { '--_legend-fade': '0px' },
+      }),
       /* **Each group a button in its color**, raised over the drawing as
          one of the frame's own controls. */
       on('legend-item', [

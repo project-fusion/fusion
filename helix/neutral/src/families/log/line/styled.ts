@@ -1,4 +1,16 @@
-import { first, fn, measured, mix, native, product, sum, token, web } from '../../../style.js'
+import {
+  difference,
+  first,
+  fn,
+  measured,
+  mix,
+  native,
+  product,
+  quotient,
+  sum,
+  token,
+  web,
+} from '../../../style.js'
 import { styles } from '../../../table.js'
 import line from './headless.js'
 
@@ -210,6 +222,23 @@ export default styles(
             outlineOffset: product(token('size-focus-offset'), '-1'),
           },
         ),
+      ]),
+    ]),
+    /* **A number that links or presses is `--helix-size-target` wide**, in a
+       transparent box, so nothing drawn moves. Only wider: taller, each box took
+       the taps of the lines beside it. A line's number pressed 16 by 20 on a
+       phone (round 25). */
+    on({ part: 'number', selector: ':where(a, button)[part="number"]' }, [
+      web([rule({ position: 'relative' })]),
+    ]),
+    on({ part: 'number', selector: ':where(a, button)[part="number"]::after' }, [
+      web([
+        rule({
+          content: '""',
+          insetBlock: 0,
+          insetInline: quotient(difference(token('size-target'), '100%'), '-2'),
+          position: 'absolute',
+        }),
       ]),
     ]),
     on('time', [
