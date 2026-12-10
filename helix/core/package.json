@@ -23,17 +23,17 @@
       "helix-development": "./dist/utils/audit-children/audit-children.js",
       "default": "./dist/utils/audit-children/audit-children-off.js"
     },
-    "./audits/glass": {
-      "types": "./dist/utils/audit-glass/audit-glass.d.ts",
-      "development": "./dist/utils/audit-glass/audit-glass.js",
-      "helix-development": "./dist/utils/audit-glass/audit-glass.js",
-      "default": "./dist/utils/audit-glass/audit-glass-off.js"
-    },
     "./audits/description": {
       "types": "./dist/utils/audit-description/audit-description.d.ts",
       "development": "./dist/utils/audit-description/audit-description.js",
       "helix-development": "./dist/utils/audit-description/audit-description.js",
       "default": "./dist/utils/audit-description/audit-description-off.js"
+    },
+    "./audits/glass": {
+      "types": "./dist/utils/audit-glass/audit-glass.d.ts",
+      "development": "./dist/utils/audit-glass/audit-glass.js",
+      "helix-development": "./dist/utils/audit-glass/audit-glass.js",
+      "default": "./dist/utils/audit-glass/audit-glass-off.js"
     },
     "./audits/name": {
       "types": "./dist/utils/audit-name/audit-name.d.ts",
