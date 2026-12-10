@@ -57,8 +57,12 @@ setColorMode(colorMode() === 'dark' ? 'light' : 'dark', { transition: 'fade' })
 ```
 
 Both write `data-color-mode` on the document element, and change it at once
-under reduced motion. To keep a reader's choice across visits, listen for the
-toggle's `change` event and write the mode into the page you serve next.
+under reduced motion. The toggle can be pressed again during a transition, and
+the page turns back from where the transition stands. While any view transition
+runs, the browser sends every click to the document element, so a button of
+your own that calls `setColorMode` cannot be pressed until the transition ends.
+To keep a reader's choice across visits, listen for the toggle's `change` event
+and write the mode into the page you serve next.
 
 ## Follow the Operating System
 

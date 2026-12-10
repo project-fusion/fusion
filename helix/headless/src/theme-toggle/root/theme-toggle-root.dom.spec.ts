@@ -1,6 +1,13 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
-import { hasState, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import {
+  hasLayout,
+  hasState,
+  mount,
+  nextFrame,
+  part,
+  registerDom,
+} from '@fusion.dev/helix-testing/dom'
 
 beforeAll(async () => {
   registerDom()
@@ -71,3 +78,86 @@ describe('theme toggle', () => {
     expect(button.getAttribute('aria-label')).toBe('Dark mode')
   })
 })
+
+type Transitioning = Document & { startViewTransition?: unknown }
+
+/** Waits up to a second of frames for a view transition's pictures to be animated, and says whether they were. */
+const transitionStarted = async (): Promise<boolean> => {
+  for (let frame = 0; frame < 60; frame += 1) {
+    const running = document.documentElement
+      .getAnimations({ subtree: true })
+      .some((animation) =>
+        ((animation.effect as KeyframeEffect | null)?.pseudoElement ?? '').startsWith(
+          '::view-transition',
+        ),
+      )
+    if (running) {
+      return true
+    }
+    await nextFrame()
+  }
+  return false
+}
+
+/** A click as the browser delivers one during a view transition: on the document element, at a point. */
+const clickThrough = (x: number, y: number): void => {
+  document.documentElement.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y }),
+  )
+}
+
+/* **A press while the mode is changing**, which needs a running view
+   transition: happy-dom has none, and a reader who asked for reduced motion
+   never starts one. While one runs, Chromium and WebKit send every click to
+   the document element, so the spec sends its click there too. */
+if (
+  hasLayout() &&
+  typeof (document as Transitioning).startViewTransition === 'function' &&
+  !matchMedia('(prefers-reduced-motion: reduce)').matches
+) {
+  describe('theme toggle during its transition', () => {
+    const start = async (): Promise<{ toggle: Toggle; box: DOMRect; changes: () => number }> => {
+      document.documentElement.setAttribute('data-color-mode', 'light')
+      const toggle = (await mount(
+        '<helix-headless-theme-toggle></helix-headless-theme-toggle>',
+      )) as Toggle
+      const button = part(toggle, 'button') as HTMLButtonElement
+      let changes = 0
+      toggle.addEventListener('change', () => {
+        changes += 1
+      })
+      button.click()
+      expect(await transitionStarted()).toBe(true)
+      return { box: button.getBoundingClientRect(), changes: () => changes, toggle }
+    }
+
+    /** Waits for the color mode's transition to end. */
+    const ended = async (): Promise<void> => {
+      for (let frame = 0; frame < 120; frame += 1) {
+        if (!document.documentElement.hasAttribute('data-helix-color-transition')) {
+          return
+        }
+        await nextFrame()
+      }
+    }
+
+    test('a click inside the button presses it, and the page turns back', async () => {
+      const { box, changes, toggle } = await start()
+      clickThrough(box.left + box.width / 2, box.top + box.height / 2)
+      await ended()
+      await toggle.updateComplete
+      expect(document.documentElement.getAttribute('data-color-mode')).toBe('light')
+      expect(changes()).toBe(2)
+      expect((part(toggle, 'button') as HTMLElement).getAttribute('aria-pressed')).toBe('false')
+    })
+
+    test('a click outside the button leaves the transition to finish', async () => {
+      const { box, changes, toggle } = await start()
+      clickThrough(box.right + 40, box.top + box.height / 2)
+      await ended()
+      await toggle.updateComplete
+      expect(document.documentElement.getAttribute('data-color-mode')).toBe('dark')
+      expect(changes()).toBe(1)
+    })
+  })
+}
