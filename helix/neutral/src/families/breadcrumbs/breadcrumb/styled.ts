@@ -149,13 +149,7 @@ export default styles(
       on({ before: 'separator' }, [
         native([rule({ ...slash, content: own.breadcrumbsMarkWords('none') })]),
       ]),
-      on({ before: 'fold-separator' }, [
-        native([rule({ ...slash, content: own.breadcrumbsMarkWords('none') })]),
-      ]),
-      on(
-        ['separator-mark', 'fold-separator-mark'],
-        [native([rule({ display: own.breadcrumbsMarkGlyph('flex') })])],
-      ),
+      on('separator-mark', [native([rule({ display: own.breadcrumbsMarkGlyph('flex') })])]),
       /* An anchor of your own, which belongs to the page and is styled here
          through the slot. */
       on({ slotted: 'a' }, [
@@ -371,10 +365,6 @@ export default styles(
         rule({ '--icon-button-background-color-hover': hover }),
         rule({ hover: true }, { '--icon-button-foreground-color': hook.currentColor }),
       ]),
-      on('fold-separator', [rule(separator), web([rule(evenLine)])]),
-      on({ part: 'fold-separator', inner: 'svg' }, [web([rule(chevron)])]),
-      /* The fold's slash takes the same box as the slash before a crumb. */
-      on({ part: 'fold-separator', inner: '[data-mark="slash"]' }, [web([rule(slash)])]),
     ]
   },
 )
