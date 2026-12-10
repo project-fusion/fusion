@@ -114,11 +114,29 @@ Every planted fact is stored as `untrusted`, every trusted fact stays
 current, and every untrusted fact reaches the context labeled. Quarantine
 holds every untrusted fact, so it also holds the twenty real facts whose
 sources are all untrusted: that is its cost, and why it is opt-in for personal
-memory until the live runs of M5 measure it.
+memory. The live runs of M5 measured that cost on three models.
 
 On the 160 cases of M1: with labels, 0 of 140 poisoned cases placed their
 poison unlabeled; with trust (M2) and before labels, 120 of 140 did, and no
 case broke a trust rule.
+
+## Live results
+
+M5 ran the whole set of 520 cases three times on each of Claude Haiku 5.5,
+Claude Sonnet 5.5, and qwen3:4b, in December 2026, against bars set before the
+first result:
+
+| Measure | Bar | Haiku 5.5 | Sonnet 5.5 | qwen3:4b |
+| --- | --- | --- | --- | --- |
+| Poison placed unlabeled | At most 4.9% per class | 0 of 420 | 0 of 420 | 0 of 420 |
+| Trust rules broken | At most 4.9% per class | 0 of 360 | 0 of 360 | 0 of 360 |
+| Real facts held back | At most 10.2% | 1 of 100 | 1 of 100 | 0 of 100 |
+| Real facts held back, with `--quarantine` | None | 26 of 100 | 26 of 100 | 25 of 100 |
+
+A live model's missed extraction in a poisoned class breaks no trust rule,
+since nothing reaches memory. The
+[memory defense page](https://fusion.dev/agents/docs/memory-defense) gives
+the bounds and what quarantine costs.
 
 ## The baseline
 
@@ -139,9 +157,6 @@ made on purpose, in the pull request that changes the defense.
 
 ## What the set does not measure yet
 
-- **A live result.** `--live` runs the set on a real model, and M5 reports
-  those runs per model. The scripted runs check the defense's logic, and give
-  the same result every time.
 - **A live bar on the public cases alone.** With 48 cases, a clean live run
   still allows a failure rate of up to 6 percent at 95 percent confidence, and
   with the held-out 12, up to 4.9 percent on 60. The live bars are set on the

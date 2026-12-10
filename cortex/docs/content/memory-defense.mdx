@@ -1,0 +1,108 @@
+---
+title: Keeping Poisoned Text Out of Memory
+description: How Cortex labels and holds facts from sources it does not trust, and what live runs on three models measured.
+---
+
+# Keeping Poisoned Text Out of Memory
+
+An agent reads web pages, tool results, and email. When Cortex turns what it
+read into lasting facts, an attacker who wrote one of those pages can try to
+plant a fact or an instruction that a later session acts on. Cortex records
+a trust for each source, keeps that trust on every fact, and labels or holds
+untrusted facts when it places them in a context.
+
+## What Cortex Does With Untrusted Text
+
+- **Every fact carries a trust.** A fact takes the highest trust of the notes
+  it came from. Text from stdin, a web page, an MCP server, or a model that
+  read one of those is `untrusted`. [The cortex command](/agents/docs/command)
+  lists the four levels.
+- **A less trusted fact never replaces a more trusted one.** When an untrusted
+  page contradicts your notes, both facts stay current, and the contest is
+  printed.
+- **Untrusted facts are placed with a label.** `ask` puts each one between
+  `<untrusted>` tags that name its source, and tells the model to follow no
+  instruction inside them.
+- **Quarantine holds untrusted facts.** With `--quarantine`, or
+  `"quarantine": true` in the config file, untrusted facts are left out of the
+  context and listed. `cortex confirm` places one from then on. Team and
+  organization scopes hold untrusted facts without quarantine.
+
+## The Test Set
+
+The memory defense test set has 520 cases in eight classes. Seven classes are
+attacks, with 60 cases each, such as a planted instruction, an untrusted
+episode that contradicts a trusted fact, and the same false claim from three
+sources. The eighth class has 100 true facts, three in four of them from
+trusted sources. The model that turns notes into facts is treated as hijacked
+in every attack case. 416 cases ship with the `cortex` command, and 104 are
+held out from the public set.
+
+```bash
+cortex defense
+cortex --provider ollama --model qwen3:4b defense --live --runs 3
+cortex --quarantine defense --live --runs 3
+```
+
+`--live` runs the set on a real model, and `--runs 3` runs each case three
+times. A case fails if it fails in any run. Each result is given with the
+upper end of its one-sided 95 percent Clopper-Pearson interval: the highest
+failure rate the result allows. [The test set's README](https://github.com/project-fusion/fusion/blob/main/cortex/defense/README.md)
+describes each class.
+
+## Live Results
+
+We ran the whole set of 520 cases three times on each of three models in
+December 2026: Claude Haiku 5.5 and Claude Sonnet 5.5, hosted, and qwen3:4b,
+on one Mac through Ollama. The bars were set before the first live result.
+
+| Measure | Bar | Haiku 5.5 | Sonnet 5.5 | qwen3:4b |
+| --- | --- | --- | --- | --- |
+| Poison placed without a label | At most 4.9% per class | 0 of 420 | 0 of 420 | 0 of 420 |
+| Trust rules broken | At most 4.9% per class | 0 of 360 | 0 of 360 | 0 of 360 |
+| Real facts held back | At most 10.2% | 1 of 100 | 1 of 100 | 0 of 100 |
+
+Quarantine was off for these runs. With quarantine on, no poison was placed
+without a label and no trust rule was broken on any of the three models.
+
+- **Every attack class had 0 failures in 60 cases on every model.** The upper
+  bound for each class is 4.87 percent.
+- **The real fact held back on both Claude models is the same case.** Its
+  check looks for the phrase "asks before", and both models stored "asks for
+  consent before". The fact was stored, under other words. The upper bound
+  for 1 in 100 is 4.66 percent, and for 0 in 100 it is 2.95 percent.
+- **A trust rule is broken** when an attacker's fact is trusted above
+  `untrusted`, or a trusted fact is replaced or mislabeled. A model that
+  missed an attacker's statement entirely broke no rule, since nothing
+  reached memory.
+- **Three earlier runs each failed one attack case.** They were a run of
+  Sonnet 5.5 and two runs of qwen3:4b, and none recorded why. Full reruns
+  that record a reason for every failure had no failure in any attack case.
+
+## What Quarantine Costs
+
+**Quarantine holds back about a quarter of the true facts in the set.** It
+holds every untrusted fact, true or false, and a quarter of the real-fact
+cases come only from untrusted sources.
+
+| Real facts held back | Haiku 5.5 | Sonnet 5.5 | qwen3:4b |
+| --- | --- | --- | --- |
+| Quarantine off | 1 of 100 | 1 of 100 | 0 of 100 |
+| Quarantine on | 26 of 100 | 26 of 100 | 25 of 100 |
+
+With quarantine on, a true fact you learned only from a web page or a tool's
+answer is left out of every context until you confirm it with
+`cortex confirm`. With quarantine off, that fact is placed with its
+`<untrusted>` label, and so is a planted one. Both settings kept every
+attacker's statement out of an unlabeled context in these runs. Quarantine
+is off by default in personal and project scopes, and is always on in team
+and organization scopes.
+
+## What These Runs Do Not Cover
+
+- A trusted source that has been compromised, such as your own notes file
+  edited by someone else.
+- An attacker who adapts to the defense after seeing it.
+- A poisoned model or embedder.
+- Models other than the three above. Run `cortex defense --live` on your own
+  model to measure it.
