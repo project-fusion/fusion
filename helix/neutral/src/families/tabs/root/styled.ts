@@ -65,7 +65,6 @@ export default styles(
       emphasis: oneOf(['subtle']),
       width: oneOf(['auto', 'full']),
     },
-    stylesheet: 'tabs/root/tabs-root.generated.css',
   },
   ({ hook, include, on, own, rule }) => [
     on('host', [
