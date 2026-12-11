@@ -2022,17 +2022,22 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (!entry) {
       return
     }
-    this.measuredInlineSize = entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width
+    /* **On the next frame, outside the observer's delivery.** Drawn inside it,
+       the rows a column takes with it change the part's height while the
+       browser is still delivering sizes, which it reports as a resize loop. */
+    if (this.takeSize(entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width)) {
+      requestAnimationFrame(() => this.requestUpdate())
+    }
+  }
+
+  /** Records a measured inline size and the font sizes read with it, and says whether the columns left out changed. */
+  private takeSize(inline: number): boolean {
+    this.measuredInlineSize = inline
     this.fontSizes = {
       em: Number.parseFloat(getComputedStyle(this).fontSize) || 16,
       rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16,
     }
-    /* **On the next frame, outside the observer's delivery.** Drawn inside it,
-       the rows a column takes with it change the part's height while the
-       browser is still delivering sizes, which it reports as a resize loop. */
-    if (this.fit()) {
-      requestAnimationFrame(() => this.requestUpdate())
-    }
+    return this.fit()
   }
 
   /** The fields in the order on screen. */
@@ -4813,6 +4818,23 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     }
     this.sizeObserver ??= new ResizeObserver(this.handleSize)
     this.sizeObserver.observe(table)
+    /* **Measured once at once, as well.** The observer reports at the next
+       rendering step, and the redraw waits a frame after that, so a narrow
+       table first drew every column and scrolled sideways. Where the page is
+       not being drawn, as in a hidden pane or a capture tool, neither step
+       came at all, and the table stayed that way: Folio's tables at 390 kept
+       every column in the design pass (December 11, 2026). Read here, the
+       first frame already leaves out what does not fit. */
+    if (this.measuredInlineSize === undefined) {
+      const style = getComputedStyle(table)
+      const inline =
+        table.clientWidth -
+        (Number.parseFloat(style.paddingInlineStart) || 0) -
+        (Number.parseFloat(style.paddingInlineEnd) || 0)
+      if (inline > 0 && this.takeSize(inline)) {
+        queueMicrotask(() => this.requestUpdate())
+      }
+    }
   }
 
   /** Watches the table's own children, which the manual slots need to be told about. */
