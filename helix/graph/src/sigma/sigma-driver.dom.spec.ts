@@ -1,8 +1,8 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
+import { pixelsOf } from '@fusion.dev/helix-core/graph'
 import { registerDom } from '@fusion.dev/helix-testing/dom'
 import type { GraphLooks } from '../connect-graph/looks.js'
-import { pixelsOf } from '../connect-graph/sizes.js'
 import type { SigmaGraph, SigmaLayout, SigmaRenderer } from './sigma-driver.js'
 
 let sigmaDriver: typeof import('./sigma-driver.js').sigmaDriver

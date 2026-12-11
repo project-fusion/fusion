@@ -15,7 +15,7 @@ const tokens = readFileSync(join(import.meta.dir, '../../../../styles/src/tokens
 describe('the scrollbar thumb', () => {
   test('steps off neutral-500 by the measured amount in each mode', () => {
     expect(tokens).toContain(
-      "'light-dark( oklch(from var(--_helix-neutral-500) calc(l - 0.02) c h), oklch(from var(--_helix-neutral-500) calc(l + 0.03) c h) )'",
+      "relative(primitive('neutral-500'), minus(lightness, 0.02), chroma, hue),\n      relative(primitive('neutral-500'), plus(lightness, 0.03), chroma, hue),",
     )
   })
 })

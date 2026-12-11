@@ -64,8 +64,11 @@ describe('the select sheet, an entry of its own', () => {
     })
   }
 
-  test('the styled select carries none of the sheet’s styles', () => {
-    const css = readFileSync(join(helix, 'styled/src/select/root/select-root.css'), 'utf8')
+  /* The stylesheet the neutral source writes, which a build of the styled
+     tier puts in place, so this runs where one has. */
+  const rootSheet = join(helix, 'styled/src/select/root/select-root.generated.css')
+  test.if(existsSync(rootSheet))('the styled select carries none of the sheet’s styles', () => {
+    const css = readFileSync(rootSheet, 'utf8')
     expect(css).not.toContain('[part="backdrop"]')
     expect(css).not.toContain(':state(sheet)')
   })

@@ -1,6 +1,6 @@
 import { presentAsSheet } from '@fusion.dev/helix-core'
 import type { CSSResult } from 'lit'
-import { startsSwipe } from '../../drawer/swipe-start.js'
+import { listAt, startsSwipe } from '../../drawer/swipe-start.js'
 import type { HelixHeadlessSelect } from '../root/select-root.js'
 
 /** What the sheet reads and calls on its select that the select keeps to itself. */
@@ -43,7 +43,9 @@ export const sheetSelect = (
       moved: (backdrop, progress) => backdrop.style.setProperty('--select-drag-progress', progress),
       open: () => select.open,
       presentation: () => select.presentation,
-      start: (target, event) => startsSwipe(target, event.pointerType, 'y', scrollerOf(select)),
+      start: (target, event) =>
+        startsSwipe(target, event.pointerType) &&
+        listAt(event.composedPath(), 'y', scrollerOf(select)) === undefined,
       surface: () => (select as unknown as Inside).partNamed('surface'),
       timing: () => {
         const style = getComputedStyle(select)

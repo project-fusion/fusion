@@ -17,7 +17,7 @@ const read = (path: string): string =>
 
 describe('a link in a table cell', () => {
   test('takes the link ink and line in a Data Table cell, at rest and on hover', () => {
-    const sheet = read('data-table/root/data-table-root.css')
+    const sheet = read('data-table/root/data-table-root.generated.css')
     expect(sheet).toContain(
       '[part~="cell"] a:any-link:not([data-link]) { color: var(--helix-color-primary); text-decoration: underline;',
     )
@@ -27,8 +27,8 @@ describe('a link in a table cell', () => {
   })
 
   test('answers the pointer in a Table cell', () => {
-    expect(read('table/cell/table-cell.css')).toContain(
-      'slot:not([name])::slotted(a:not([data-link]):hover) { color: var(--helix-color-primary-hover); text-decoration-color: currentColor; text-decoration-thickness: 2px; }',
+    expect(read('table/cell/table-cell.generated.css')).toContain(
+      'slot:not([name])::slotted(a:not([data-link]):where(:hover)) { color: var(--helix-color-primary-hover); text-decoration-color: currentColor; text-decoration-thickness: 2px; }',
     )
   })
 })

@@ -2,7 +2,7 @@ import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessBreadcrumbs } from '@fusion.dev/helix-headless/breadcrumbs'
 import type { CSSResultGroup } from 'lit'
 import { property } from 'lit/decorators.js'
-import { styles } from './breadcrumbs-root.css.js'
+import { styles } from './breadcrumbs-root.generated.css.js'
 import '../breadcrumb/breadcrumb.js'
 
 /**

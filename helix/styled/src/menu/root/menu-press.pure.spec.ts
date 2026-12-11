@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /* A pressed row in a menu whose highlight glides draws the press, not the
@@ -10,8 +10,14 @@ import { join } from 'node:path'
    two stacked to 22.7% in light and 29% in dark against 16 and 19, and a
    destructive row's press drew its hover. */
 
+/* A family written once in `helix/neutral` draws a generated sheet beside its element. */
 const read = (path: string): string =>
-  readFileSync(join(import.meta.dir, path), 'utf8')
+  readFileSync(
+    ((at) => (existsSync(at) ? at : at.replace(/\.css$/, '.generated.css')))(
+      join(import.meta.dir, path),
+    ),
+    'utf8',
+  )
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\s+/g, ' ')
 
@@ -26,7 +32,12 @@ const strengths = (source: string, name: string, ink = 'foreground'): [number, n
   const found = [
     ...source
       .slice(at, at + 400)
-      .matchAll(new RegExp(`var\\(--helix-color-${ink}\\) ([\\d.]+)%`, 'g')),
+      .matchAll(
+        new RegExp(
+          `(?:var\\(--helix-color-${ink}\\)|alpha\\(ref\\('color-${ink}'\\),) ([\\d.]+)`,
+          'g',
+        ),
+      ),
   ].map((match) => Number(match[1]) / 100)
   expect(found.length).toBeGreaterThanOrEqual(2)
   return [found[0] as number, found[1] as number]
@@ -44,7 +55,7 @@ describe('a press in a gliding menu', () => {
   })
 
   test("a destructive row draws the rest of its own press over the danger highlight's 12%", () => {
-    const highlight = root.slice(root.indexOf('[part="highlight"][data-tone="danger"]'))
+    const highlight = root.slice(root.indexOf('[part="highlight"]:where([data-tone="danger"])'))
     expect(highlight).toMatch(/var\(--helix-color-danger\) 12%/)
     const press = strengths(item, '--_menu-item-press:', 'danger')
     const rest = strengths(root, '--_menu-item-glide-press-danger:', 'danger')
@@ -54,10 +65,10 @@ describe('a press in a gliding menu', () => {
 
   test('the press reads the rest first, and a destructive press outranks its hover', () => {
     expect(item).toContain(
-      '[part="item"]:not([aria-disabled="true"]):active { background-color: var( --_menu-item-glide-press,',
+      '[part="item"]:where(:active) { background-color: var(--_menu-item-glide-press, var(--_menu-item-press, var(--helix-color-press))); }',
     )
     expect(item).toContain(
-      ':host([tone="danger"]:not([disabled])) [part~="item"]:not([aria-disabled="true"]):active { background-color: var(--_menu-item-glide-press-danger, var(--_menu-item-press)); }',
+      ':host(:where([tone="danger"]:not([disabled]))) [part="item"]:where(:active) { background-color: var(--_menu-item-glide-press-danger, var(--_menu-item-press)); }',
     )
   })
 

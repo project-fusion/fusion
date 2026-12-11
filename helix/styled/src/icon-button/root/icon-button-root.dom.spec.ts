@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { mount, part, registerDom, type Updatable } from '@fusion.dev/helix-testing/dom'
+import { mount, part, registerDom, type Updatable, unweighted } from '@fusion.dev/helix-testing/dom'
 
 beforeAll(async () => {
   registerDom()
@@ -14,10 +14,12 @@ beforeAll(async () => {
 const sheet = (): string => {
   const declared = (customElements.get('helix-icon-button') as unknown as { styles: unknown })
     .styles
-  return (Array.isArray(declared) ? declared : [declared])
-    .flat(Number.POSITIVE_INFINITY)
-    .map((one) => String((one as { cssText?: string }).cssText ?? ''))
-    .join('\n')
+  return unweighted(
+    (Array.isArray(declared) ? declared : [declared])
+      .flat(Number.POSITIVE_INFINITY)
+      .map((one) => String((one as { cssText?: string }).cssText ?? ''))
+      .join('\n'),
+  )
 }
 
 /** The declarations of the first rule written for `selector`. */
@@ -114,10 +116,12 @@ describe('icon button', () => {
   })
 
   test('material is the ground of every emphasis but solid', () => {
-    for (const material of ['frosted', 'glass', 'transparent']) {
-      expect(sheet()).toContain(
-        `:host([material="${material}"]:not([emphasis="solid"])) [part="button"]`,
-      )
+    for (const material of [
+      '[material="frosted"]',
+      ':is([material="glass"], [material="clear"])',
+      '[material="transparent"]',
+    ]) {
+      expect(sheet()).toContain(`:host(${material}:not([emphasis="solid"])) [part="button"]`)
     }
     expect(sheet()).toMatch(
       /backdrop-filter: var\(--icon-button-backdrop, var\(--helix-material-backdrop\)\)/,

@@ -64,8 +64,11 @@ describe('the combobox sheet, an entry of its own', () => {
     })
   }
 
-  test('the styled combobox carries none of the sheet’s styles', () => {
-    const css = readFileSync(join(helix, 'styled/src/combobox/root/combobox-root.css'), 'utf8')
+  /* The stylesheet the neutral source writes, which a build of the styled
+     tier puts in place, so this runs where one has. */
+  const rootSheet = join(helix, 'styled/src/combobox/root/combobox-root.generated.css')
+  test.if(existsSync(rootSheet))('the styled combobox carries none of the sheet’s styles', () => {
+    const css = readFileSync(rootSheet, 'utf8')
     expect(css).not.toContain('[part="backdrop"]')
     expect(css).not.toContain(':state(sheet)')
   })

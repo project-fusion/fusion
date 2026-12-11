@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import './events.css'
 
 type Arrival = { carried: string; name: string }
 
@@ -73,7 +72,7 @@ export function Example() {
         {heard.map((one, at) => (
           <helix-list-item key={`${one.name}-${at}`}>
             {one.name}
-            {one.carried ? <span slot="description">{one.carried}</span> : null}
+            {one.carried ? <helix-text slot="description">{one.carried}</helix-text> : null}
           </helix-list-item>
         ))}
       </helix-list>
