@@ -41,9 +41,9 @@ comments are rewritten only when the code around them changes.
     particle is capitalized: "Turn Layers On and Off". A heading written as a
     sentence, with its period, stays sentence case. A navigation item that
     names a page is that page's title, so it is Title Case too, and so are
-    filter items. Buttons are Title Case: "Upload Files", "Send the
-    Invitation". Menu items, labels, tags, captions, and body text stay
-    sentence case. `fusion x prose` checks the spelling. Write dates
+    filter items. Buttons and menu items are Title Case: "Upload Files",
+    "Send the Invitation", "Sign Out". Labels, tags, captions, and body text
+    stay sentence case. `fusion x prose` checks the spelling. Write dates
     as "September 15, 2026", with the month spelled out.
 13. **Use the serial comma.** Write "places, routes, and live positions", with a
     comma before the "and" or "or" that ends a list of three or more.
