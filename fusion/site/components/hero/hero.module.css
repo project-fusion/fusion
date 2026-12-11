@@ -309,6 +309,20 @@
   inline-size: var(--icon-button-size);
 }
 
+/* The copy button is defined after the line has risen, so it fades in where it
+   would otherwise appear in one frame. */
+@keyframes site-hero-defined {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .heroInstall helix-copy-button:defined {
+    animation: site-hero-defined calc(var(--helix-duration-slow) * 2) var(--helix-easing-decelerate);
+  }
+}
+
 /**
  * **The rise, from the first paint.** Opacity and a short lift, and nothing
  * else: both run on the compositor, so the frame in which Helix's definitions
