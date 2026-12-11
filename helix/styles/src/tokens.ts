@@ -363,10 +363,12 @@ export const TOKENS: Token[] = [
      Menu inside a Dialog, whose overlay is stepped up past the line. A wash of
      white is lighter than whatever panel it is drawn on, so the edge holds on
      every rung a panel takes: 10% measured 1.33:1 on the overlay, near the
-     light edge's 1.24 on white, where 12% measured 1.43. */
+     light edge's 1.24 on white, where 12% measured 1.43. **12% since December
+     11, 2026**: at 10% a Menu and the Command palette barely lifted off a
+     black page in dark, the edge being all that sets them apart there. */
   [
     'color-border-floating',
-    'light-dark( var(--helix-color-border), color-mix(in oklab, var(--_helix-neutral-0) 10%, transparent) )',
+    'light-dark( var(--helix-color-border), color-mix(in oklab, var(--_helix-neutral-0) 12%, transparent) )',
   ],
   /* **The edge of a read-only mark that carries a value**: a read-only
      Checkbox's box, a Radio's circle, a Switch's track, a Slider's thumb, and a

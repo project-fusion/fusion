@@ -223,6 +223,16 @@ export class HelixHeadlessCommand extends MixinControllerOpen(HelixElement) {
   @property({ type: Boolean })
   controls = false
 
+  /**
+   * Draws a control that closes the palette, in the dialog's corner.
+   *
+   * Handed on to the dialog the palette opens in. Escape and a press on the
+   * scrim close it either way; a phone has neither key nor much scrim, so a
+   * palette that fills a narrow screen needs a way out it can see.
+   */
+  @property({ reflect: true, type: Boolean })
+  dismissible = false
+
   /** The heading over the controls on screen. */
   @words
   @property({ attribute: 'controls-label' })
@@ -871,6 +881,7 @@ export class HelixHeadlessCommand extends MixinControllerOpen(HelixElement) {
     exportparts="body: dialog-body, dismiss: dialog-dismiss, dismiss-mark: dialog-dismiss-mark,
       footer: dialog-footer, header: dialog-header, surface: dialog-surface"
       label=${this.label || this.fallbackLabel}
+      ?dismissible=${this.dismissible}
       .open=${this.open}
       @helix-before-close=${() => {
         if (this.open) {

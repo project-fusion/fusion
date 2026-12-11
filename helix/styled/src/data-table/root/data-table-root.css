@@ -1001,12 +1001,11 @@ slot[name="error"]::slotted(*) {
    its look from the tree its text is in, and a cell is in this shadow root,
    so the rule in `base.css` does not reach it. The same look. */
 ::highlight(helix-filter-match) {
-  background-color: transparent;
+  background-color: light-dark(
+    oklch(from var(--helix-color-warning) 0.93 0.07 h),
+    color-mix(in oklab, var(--helix-color-warning) 32%, transparent)
+  );
   color: var(--helix-color-foreground);
-  text-decoration-color: var(--helix-color-primary);
-  text-decoration-line: underline;
-  text-decoration-thickness: var(--helix-border-thick);
-  text-underline-offset: 0.2em;
 }
 
 /* A pinned column's cells stay at their end of the row while the grid scrolls

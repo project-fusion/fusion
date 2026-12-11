@@ -220,19 +220,21 @@ slot[name="indicator"]::slotted(*) {
  * the answer rather than a mark inside it, and one card in a column being
  * chosen is exactly what a color is for.
  *
- * Three pixels of it, and there is no three-pixel token because a border and a
- * ring are different things: the 1px border stays, and `box-shadow` lays two
- * more outside it. Drawn rather than widened, so nothing about the card's box
+ * Two pixels of it: the 1px border stays, and `box-shadow` lays one more
+ * outside it. Drawn rather than widened, so nothing about the card's box
  * moves when it is chosen and a column of them does not jump as the answer
- * changes. `--helix-border-thick` is the ring, so a theme that thickens its
- * rules thickens this with them.
+ * changes. `--helix-border-thin` is the second line, so a theme that thickens
+ * its rules thickens this with them. **It was three**, the border and a
+ * `border-thick` ring, and a chosen outlined card read as one holding
+ * keyboard focus (December 11, 2026): the focus ring is two pixels drawn
+ * outside the edge, and so was this.
  *
  * The chosen card takes its edge back under `filled` as well, and that is the
  * point of the pair: an unanswered column is grounds alone and the answer is
  * the one with a line around it. */
 :host(:is([separation="filled"], [separation="outlined"]):state(selected)) [part="item"] {
   border-color: var(--_radio-card-edge, var(--helix-color-primary));
-  box-shadow: 0 0 0 var(--helix-border-thick) var(--_radio-card-ring, var(--helix-color-primary));
+  box-shadow: 0 0 0 var(--helix-border-thin) var(--_radio-card-ring, var(--helix-color-primary));
 }
 
 /* **The fill steps up under `filled` only.** `outlined` is an edge and no fill,
