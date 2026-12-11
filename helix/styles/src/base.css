@@ -1527,8 +1527,13 @@ helix-toggle[disabled]::part(item) {
   z-index: var(--helix-layer-raised);
 }
 
-/* The ring turns inward, because the bar has no room to draw it outside. */
-:where(helix-navigation a):focus-visible {
+/* **The ring turns inward on a row in a list**, because the bar has no room
+   to draw it outside, and a list that scrolls cuts off whatever a row draws
+   past its own box: outward, a focused row in a scrolling list of sections
+   showed only its top and bottom edges (December 11, 2026). A navigation item
+   outside `helix-navigation`, a clickable list row and an outline link take it
+   too, each sitting in a column that scrolls. */
+:where([data-navigation-item], [data-list-item], helix-navigation a, helix-outline a):focus-visible {
   outline-offset: calc(var(--helix-size-focus-offset) * -1);
 }
 
