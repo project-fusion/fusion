@@ -137,8 +137,8 @@ const PACE = 0.25
  * @cssproperty --strands-tint - The color of a few strands, for depth. Defaults to `--helix-color-accent`, which is the primary itself unless the theme relates an accent to the brand, as `accent: { from: 'brand', rotate: 40 }` does.
  *
  * @cssstate drawing - The ribbon draws on the GPU, so the gradient under it is hidden.
- * @cssstate opened - The ribbon has drawn its first frame, and the canvas fades in.
  * @cssstate fallback - The element shows its gradient: the renderer draws on the CPU, there is no WebGL, or the browser took the context back. Cleared once the ribbon draws again.
+ * @cssstate opened - The ribbon has drawn its first frame, and the canvas fades in.
  */
 @customElement('helix-strands')
 export class HelixStrands extends HelixElement {
