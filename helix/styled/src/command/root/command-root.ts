@@ -34,6 +34,7 @@ import { styles } from './command-root.css.js'
  *
  * @cssproperty --command-list-size - How tall the list grows before it scrolls.
  * @cssproperty --command-radius - The corners of the palette's panel. Defaults to the dialog's.
+ * @cssproperty --command-scrim - The shade behind the palette. Defaults to the dialog's overlay, lighter in light mode.
  * @cssproperty --command-size - How wide the palette is. Defaults to `40rem`.
  *
  * @layer floating

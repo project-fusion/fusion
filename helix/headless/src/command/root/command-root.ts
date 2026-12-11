@@ -223,6 +223,11 @@ export class HelixHeadlessCommand extends MixinControllerOpen(HelixElement) {
   @property({ type: Boolean })
   controls = false
 
+  /** The heading over the controls on screen. */
+  @words
+  @property({ attribute: 'controls-label' })
+  controlsLabel = 'On this screen'
+
   /**
    * Draws a control that closes the palette, in the dialog's corner.
    *
@@ -232,11 +237,6 @@ export class HelixHeadlessCommand extends MixinControllerOpen(HelixElement) {
    */
   @property({ reflect: true, type: Boolean })
   dismissible = false
-
-  /** The heading over the controls on screen. */
-  @words
-  @property({ attribute: 'controls-label' })
-  controlsLabel = 'On this screen'
 
   /**
    * The text shown when the filter matches no commands.
