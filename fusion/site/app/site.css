@@ -713,6 +713,18 @@ helix-app-header {
   view-transition-name: site-header;
 }
 
+/* **The masthead fades in when its definition lands**, about 600 ms into a
+   cold load. `helix.css` hides a tag by visibility until then, so the bar
+   appeared whole in one frame over a hero that was already rising. An
+   animation, because a transition here would replace the bar's own. It runs
+   once, on the first frame the tag is defined, and the bar
+   stays mounted across routes. */
+@media (prefers-reduced-motion: no-preference) {
+  helix-app-header:defined {
+    animation: site-fade-in calc(var(--helix-duration-slow) * 2) var(--helix-easing-decelerate);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(site-content) {
     animation: site-fade-out var(--helix-duration-fast) var(--helix-easing-standard) both;
