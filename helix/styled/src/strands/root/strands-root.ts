@@ -99,6 +99,10 @@ const PACE = 0.25
  *   `travel` still follows the scroll.
  * - The element is off screen or in a background tab.
  *
+ * **The ribbon fades in on its first frame**, over twice the slow duration,
+ * so it never lands on a page at full strength. The token layer shortens that
+ * duration for a reader who asked for less motion.
+ *
  * It shows a gradient from the same tokens in these cases, and matches
  * `:state(fallback)` and sends `helix-strands-fallback` with the reason:
  * - The renderer draws on the CPU, such as a headless browser or a machine with
@@ -133,6 +137,7 @@ const PACE = 0.25
  * @cssproperty --strands-tint - The color of a few strands, for depth. Defaults to `--helix-color-accent`, which is the primary itself unless the theme relates an accent to the brand, as `accent: { from: 'brand', rotate: 40 }` does.
  *
  * @cssstate drawing - The ribbon draws on the GPU, so the gradient under it is hidden.
+ * @cssstate opened - The ribbon has drawn its first frame, and the canvas fades in.
  * @cssstate fallback - The element shows its gradient: the renderer draws on the CPU, there is no WebGL, or the browser took the context back. Cleared once the ribbon draws again.
  */
 @customElement('helix-strands')
@@ -794,6 +799,9 @@ export class HelixStrands extends HelixElement {
       this.opening = 0
       this.opened = true
       this.paint()
+      /* After the paint, so the fade starts from a drawn frame and never from
+         an empty buffer. */
+      this.toggleState('opened', true)
       this.gate.play()
     }
     if (performance.now() >= this.openBy) {
