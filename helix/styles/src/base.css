@@ -731,12 +731,12 @@ helix-button-group[orientation="vertical"]:not([layout="spaced"]) > button:not(:
 }
 
 /* **Disabled, by its color rather than faded whole**, as `helix-button` is: the
-   label in `foreground-disabled`, and a filled emphasis on `color-disabled`
+   label in `foreground-muted`, and a filled emphasis on the hover wash
    with no tone and no edge. Before the forced-colors rules, which draw it in
    GrayText. */
 [data-button]:disabled,
 [data-button][aria-disabled="true"] {
-  color: var(--helix-color-foreground-disabled);
+  color: var(--helix-color-foreground-muted);
   cursor: not-allowed;
 }
 
@@ -744,7 +744,7 @@ helix-button-group[orientation="vertical"]:not([layout="spaced"]) > button:not(:
 [data-button="solid"][aria-disabled="true"],
 [data-button="subtle"]:disabled,
 [data-button="subtle"][aria-disabled="true"] {
-  background-color: var(--helix-color-disabled);
+  background-color: var(--helix-color-hover);
   border-color: transparent;
 }
 
@@ -1146,7 +1146,7 @@ helix-toggle:state(pressed)::part(item) {
 /* Its label in the disabled ink rather than the item faded whole, which the
    muted ink clears on the selected wash as on the page. */
 helix-toggle[disabled]::part(item) {
-  color: var(--helix-color-foreground-disabled);
+  color: var(--helix-color-foreground-muted);
   cursor: not-allowed;
 }
 

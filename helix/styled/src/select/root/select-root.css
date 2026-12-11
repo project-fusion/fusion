@@ -70,12 +70,12 @@
 }
 
 /* **Drawn by its color rather than faded whole**, as every field is in
-   `shared/field/field-frame.css`: the value in `foreground-disabled` on
-   `color-disabled`, with no edge. */
+   `shared/field/field-frame.css`: the value in `foreground-muted` on
+   the hover wash, with no edge. */
 :host(:disabled) [part="trigger"] {
-  background-color: var(--helix-color-disabled);
+  background-color: var(--helix-color-hover);
   border-color: transparent;
-  color: var(--helix-color-foreground-disabled);
+  color: var(--helix-color-foreground-muted);
   cursor: not-allowed;
 }
 

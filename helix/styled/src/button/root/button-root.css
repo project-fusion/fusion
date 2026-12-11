@@ -381,18 +381,18 @@
    **Drawn by its color rather than faded whole.** At `opacity-disabled` the
    label faded with its fill, so a disabled danger Button measured 2.97:1 in
    light and a primary one on a brand fill in dark less again. The label takes
-   `foreground-disabled`, and a filled emphasis gives up its tone for
-   `color-disabled`, the pair the muted ink is solved against. An outlined
+   `foreground-muted`, and a filled emphasis gives up its tone for
+   the hover wash, the pair the muted ink is solved against. An outlined
    Button keeps its edge and a ghost its lack of one, so each still reads as
    the control it is. Last, so it wins over every emphasis and tone. */
 :host(:disabled) [part="button"] {
-  color: var(--helix-color-foreground-disabled);
+  color: var(--helix-color-foreground-muted);
   cursor: not-allowed;
 }
 
 :host(:disabled[emphasis="solid"]) [part="button"],
 :host(:disabled[emphasis="subtle"]) [part="button"] {
-  background-color: var(--helix-color-disabled);
+  background-color: var(--helix-color-hover);
   border-color: transparent;
 }
 

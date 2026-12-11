@@ -289,7 +289,8 @@ export const TOKENS: Token[] = [
     'Text that recedes and is still read, such as a placeholder, a hint, or a caption.',
   ],
   /* **The quieter ink, for marks that are not text**: a separator, a chevron, a
-     grip. Not a disabled control's label, which takes `foreground-disabled`. The engine does not solve it,
+     grip. Not a disabled control's label, which is `foreground-muted` on the hover
+     wash, a pair the engine measures. The engine does not solve it,
      because the readable range holds one quiet ink and `foreground-muted` is
      that ink, so its contrast on a theme's grounds is not guaranteed. The half
      steps 550 and 450 are where it cleared 4.5:1 on the shipped grounds:
@@ -302,26 +303,6 @@ export const TOKENS: Token[] = [
     'color-foreground-subtle',
     'light-dark(var(--_helix-neutral-500), var(--_helix-neutral-500))',
     'A mark that is not text, such as a separator, a chevron, or a grip. Its contrast is not guaranteed.',
-  ],
-  /* **A disabled control, drawn by its color rather than faded whole.** At
-     `opacity-disabled` a solid control faded its label and its fill together,
-     so the pair kept the fill's step and lost half its contrast: a disabled
-     danger Button measured 2.97:1 in light and 3.78 in dark, a subtle primary
-     4.28, a disabled Tag 3.80, and on a brand fill in dark less again. The
-     fill is the hover wash's strength and the label is the muted ink, which
-     the engine already solves against that wash over the page, a card, a
-     raised panel and an overlay, at 4.5:1 or more. No tone, no edge and a
-     gray label still read as out of reach beside a live control. December 11,
-     2026. */
-  [
-    'color-disabled',
-    'light-dark( color-mix(in oklab, var(--helix-color-foreground) 8%, transparent), color-mix(in oklab, var(--helix-color-foreground) 12%, transparent) )',
-    'The fill of a disabled control that has one, such as a solid Button. A wash of the foreground, so it steps off whatever it is on.',
-  ],
-  [
-    'color-foreground-disabled',
-    'var(--helix-color-foreground-muted)',
-    'The label of a disabled control, readable on the disabled fill and on any surface.',
   ],
   /* **The label on a fill, one per role.** A brand fill and a status fill are
      dark enough to carry white in both modes. An ink fill is the opposite of

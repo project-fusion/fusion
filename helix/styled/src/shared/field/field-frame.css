@@ -79,21 +79,21 @@
 
 /* **Disabled, by its color rather than faded whole.** Each family faded its
    frame to `opacity-disabled`, which took the value down with the well under
-   it. The value takes `foreground-disabled` on `color-disabled`, the pair the
+   it. The value takes `foreground-muted` on the hover wash, the pair the
    muted ink is solved against, and the edge goes, so the field reads as out
    of reach with its words still readable. A ghost field keeps no fill, by the
    family's own rule. */
 :host(:disabled) [part="field"] {
-  background-color: var(--helix-color-disabled);
+  background-color: var(--helix-color-hover);
   border-color: transparent;
-  color: var(--helix-color-foreground-disabled);
+  color: var(--helix-color-foreground-muted);
 }
 
 /* The control states its own ink below, and WebKit paints a disabled input's
    text in its own fill color unless told otherwise. */
 :host(:disabled) [part="control"] {
   -webkit-text-fill-color: currentColor;
-  color: var(--helix-color-foreground-disabled);
+  color: var(--helix-color-foreground-muted);
 }
 
 /* Stripped rather than replaced, so the caret, the selection and the keyboard a

@@ -389,18 +389,18 @@
  * no mirroring, no JavaScript, and nothing written onto the consumer's markup.
  *
  * **Drawn by its color rather than faded whole**, as `Button` is: the glyph in
- * `foreground-disabled`, and a filled emphasis on `color-disabled` with no
+ * `foreground-muted`, and a filled emphasis on the hover wash with no
  * tone and no edge. Faded, a disabled trash glyph measured 2.78:1 on the light
  * page.
  */
 :host(:disabled) [part="button"] {
-  color: var(--helix-color-foreground-disabled);
+  color: var(--helix-color-foreground-muted);
   cursor: not-allowed;
 }
 
 :host(:disabled[emphasis="solid"]) [part="button"],
 :host(:disabled[emphasis="subtle"]) [part="button"] {
-  background-color: var(--helix-color-disabled);
+  background-color: var(--helix-color-hover);
   border-color: transparent;
 }
 

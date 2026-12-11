@@ -22,7 +22,7 @@
 
 /* In the disabled ink, as a disabled field's text is in `field-frame.css`. */
 :host(:disabled) [part="segments"] {
-  color: var(--helix-color-foreground-disabled);
+  color: var(--helix-color-foreground-muted);
 }
 
 /* The segment with focus is marked by its fill, the way a selection is: the
