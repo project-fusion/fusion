@@ -388,13 +388,16 @@
  * inside its own shadow root while carrying no attribute at all, so this needs
  * no mirroring, no JavaScript, and nothing written onto the consumer's markup.
  *
- * **Drawn by its color rather than faded whole**, as `Button` is: the glyph in
- * `foreground-muted`, and a filled emphasis on the hover wash with no
- * tone and no edge. Faded, a disabled trash glyph measured 2.78:1 on the light
- * page.
+ * **Drawn by its color rather than faded whole.** A glyph is a mark, held to
+ * 3:1 rather than text's 4.5, and a resting glyph is already
+ * `foreground-muted`, so the disabled one takes `foreground-subtle`, the
+ * quieter ink for marks, and a filled emphasis gives up its tone for the hover
+ * wash. Faded, a disabled trash glyph measured 2.78:1 on the light page; the
+ * muted ink the label of a disabled `Button` takes drew a disabled arrow in
+ * Edit Overlay's tools the same as the live arrow beside it.
  */
 :host(:disabled) [part="button"] {
-  color: var(--helix-color-foreground-muted);
+  color: var(--helix-color-foreground-subtle);
   cursor: not-allowed;
 }
 
