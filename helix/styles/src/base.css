@@ -2407,16 +2407,18 @@ helix-toast:not([data-color-mode]) {
    validating the inner selector regardless and the gate then risking a browser
    that supports the feature and not the query. A consumer on Turbopack will
    see the same warning, and `turbopack.ignoreIssue` is the answer there too. */
-/* **An underline in the primary color, and no wash.** A wash behind a single
-   matched letter drew a gray block that read as a caret in Combobox and
-   Listbox. */
+/* **The pale wash Find gives every match**, so text that matches what was
+   typed looks one way in Find, Listbox, Combobox and Command. The underline
+   in the primary color before it read as a spelling mark in the palette
+   (December 11, 2026), and a gray wash behind a single matched letter, before
+   that, read as a caret. A warning-hue wash is neither: it is a highlighter's
+   mark, in every theme, since every theme has the hue. */
 ::highlight(helix-filter-match) {
-  background-color: transparent;
+  background-color: light-dark(
+    oklch(from var(--helix-color-warning) 0.93 0.07 h),
+    color-mix(in oklab, var(--helix-color-warning) 32%, transparent)
+  );
   color: var(--helix-color-foreground);
-  text-decoration-color: var(--helix-color-primary);
-  text-decoration-line: underline;
-  text-decoration-thickness: var(--helix-border-thick);
-  text-underline-offset: 0.2em;
 }
 
 /* What Find marks: every match in a pale wash of the warning hue, and the

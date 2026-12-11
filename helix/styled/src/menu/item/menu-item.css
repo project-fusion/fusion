@@ -119,7 +119,10 @@
      padding rather than as an `inline-size`, so a row with nothing here still
      lands its label where its neighbors do. */
   box-sizing: border-box;
-  color: var(--_menu-item-ink, var(--helix-color-foreground-subtle));
+  /* `foreground-muted`, a step under the label: at `foreground-subtle` an
+     outline icon of one and a half pixels read as faint beside its words
+     (December 11, 2026). */
+  color: var(--_menu-item-ink, var(--helix-color-foreground-muted));
   display: flex;
   justify-content: center;
   padding-inline-end: var(--helix-space-xs);
@@ -197,6 +200,18 @@ slot[name="description"][data-empty] {
 
 [part="end"][data-empty] {
   display: none;
+}
+
+/* **An icon after the label ends where a caret ends.** On a row that can be
+   neither ticked nor opened, what is in `end` reaches through the mark's column
+   to the row's edge, so an external link's arrow and a submenu's caret share
+   one trailing edge: in the column before the mark it stood 24 pixels in from
+   the caret above it (December 11, 2026). A shortcut stays in its own column,
+   where the shortcuts of the rows that can be ticked line up with it. */
+:host(:not([checkable])) [part="item"]:not(:has(> slot[name="chevron"]))
+  > [part="end"]:not(:has(> [part="shortcut"])) {
+  grid-column: 3 / -1;
+  justify-content: end;
 }
 
 [part="mark"],

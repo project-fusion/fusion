@@ -818,4 +818,12 @@ describe('a palette laid out in a grid', () => {
     const plain = await palette()
     expect(listbox(plain).hasAttribute('layout')).toBe(false)
   })
+
+  test('`dismissible` reaches the dialog the palette opens in', async () => {
+    const host = await palette(markup.replace('label="Commands"', 'label="Commands" dismissible'))
+    const dialog = host.shadowRoot?.querySelector('helix-headless-dialog')
+    expect(dialog?.hasAttribute('dismissible')).toBe(true)
+    const plain = await palette()
+    expect(plain.shadowRoot?.querySelector('helix-headless-dialog')?.hasAttribute('dismissible')).toBe(false)
+  })
 })

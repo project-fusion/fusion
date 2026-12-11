@@ -91,7 +91,7 @@
     oklch(from var(--helix-color-surface-overlay) calc(l + 0.025) c h)
   );
   background-color: var(--card-background-color, var(--_card-elevated));
-  /* **In dark, the floating edge**, 10% of white over the card's own fill, as
+  /* **In dark, the floating edge**, 12% of white over the card's own fill, as
      a floating panel's: lighter than the fill whatever rung it is on. The
      page's `color-border` sat under the #353535 an elevated card takes inside a
      dark Dialog, 0.305 against 0.33, and drew a dark ring (round 22). */
