@@ -1165,7 +1165,10 @@ export const TOKENS: Token[] = [
   ],
   /* How far a control that does not take a press fades. Every family keeps its own
      hook and reads this behind it. */
-  ['opacity-disabled', '0.5', 'How far a disabled control fades.'],
+  /* 0.6 since December 11, 2026: at 0.5 the label of a disabled solid Button
+     in dark read as gray on gray, and a disabled Select or Icon Button nearly
+     left the page. Still plainly faded beside its enabled neighbor. */
+  ['opacity-disabled', '0.6', 'How far a disabled control fades.'],
   /* Rows that stay on screen while a new set arrives. */
   ['opacity-busy', '0.5', 'How far rows fade while a new set loads.'],
   /* **Quiet ink by the element's own color**, for text on a ground it does not

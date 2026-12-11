@@ -23,7 +23,7 @@ helix-dialog::part(surface) {
    fades in and out. */
 @media (width < 30rem) {
   helix-dialog::part(surface) {
-    border-radius: var(--command-radius, var(--helix-radii-sm));
+    border-radius: var(--command-radius, var(--helix-radii-md));
     margin-block-start: calc(var(--helix-space-sm) + env(safe-area-inset-top, 0px));
     translate: none;
   }
@@ -38,9 +38,25 @@ helix-dialog::part(surface) {
   --option-padding: var(--helix-space-sm);
 }
 
-/* The corners are the dialog's, unless a page sets the palette's. */
+/* **A card's corner**, `radii-md`, unless a page sets the palette's. At the
+   dialog's `radii-sm` a panel this wide read as square beside the cards on the
+   page under it (December 11, 2026).
+
+   **And a lighter scrim in light.** The dialog's is 40% of the darkest gray,
+   for a dialog that asks a question the page waits on; a palette is a quick
+   search over the page, and at 40% it read as heavy. Light takes three fifths
+   of it, 24%. Dark keeps the dialog's,
+   where the panel's edge is what sets it apart. A page's `--dialog-scrim`
+   still wins. */
 :host {
-  --dialog-radius: var(--command-radius, var(--helix-radii-sm));
+  --dialog-radius: var(--command-radius, var(--helix-radii-md));
+  --dialog-scrim: var(
+    --command-scrim,
+    light-dark(
+      color-mix(in oklab, var(--helix-color-overlay) 60%, transparent),
+      var(--helix-color-overlay)
+    )
+  );
 }
 
 /* The list fills the panel, which is already the surface: a second border and a
@@ -70,6 +86,14 @@ helix-listbox::part(items) {
   padding-block: var(--helix-space-xs) var(--helix-space-2xs);
 }
 
+/* **With no footer, the same air under the rows as over them.** The `2xs`
+   above leans on the footer's own inset; without one the last row stood four
+   pixels off the panel's edge and eight under the field (December 11,
+   2026). */
+[part="listbox"]:has(~ [part="footer"][hidden])::part(items) {
+  padding-block-end: var(--helix-space-xs);
+}
+
 /* The field reads as the top of the panel rather than as a control inside it:
    the palette is a search, so its search is the first thing, edge to edge, with
    one rule under it holding the results apart. */
@@ -95,6 +119,18 @@ helix-listbox::part(search-field) {
      rows kept the select's 2xs and the rule did nothing. Read through the
      row size below, which the density rules move. */
   --option-block-padding: var(--_command-row);
+}
+
+/* **A row with a second line is as tall as a row without one.** Each row took
+   the same padding, so a described row stood a caption's line taller than its
+   neighbors and the list moved unevenly under the keys (December 11, 2026).
+   It gives up half a caption's line above and below, never past `2xs`. The
+   caption's line is `text-xs` at `leading-tight`, as Option sets it. */
+::slotted(:state(has-description)) {
+  --option-block-padding: max(
+    var(--helix-space-2xs),
+    calc(var(--_command-row) - var(--helix-text-xs) * var(--helix-leading-tight) / 2)
+  );
 }
 
 /* The keys a reader can press, under the list. */

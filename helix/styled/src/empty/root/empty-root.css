@@ -20,14 +20,20 @@ slot[name="icon"]::slotted(*) {
   color: var(--empty-icon-color, var(--helix-color-foreground-subtle));
 }
 
-/* The heading `heading` draws is set as a slotted one is. */
+/* The heading `heading` draws is set as a slotted one is.
+
+   **It sits as close to its message as to its icon.** One gap separates all
+   three, and the message's half leading added to it below the heading, so the
+   words stood further from their heading than the picture did (December 11,
+   2026). The heading gives back a step under it. */
 slot[name="heading"]::slotted(*),
 [part="heading"] {
   color: var(--empty-heading-color, var(--helix-color-foreground));
   font-size: var(--empty-heading-size, var(--helix-text-lg));
   font-weight: var(--helix-weight-semibold);
   letter-spacing: var(--helix-tracking-tight);
-  margin: var(--helix-space-none);
+  margin: var(--helix-space-none) var(--helix-space-none)
+    calc(var(--helix-space-2xs) * -1);
 }
 
 /*
