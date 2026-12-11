@@ -119,6 +119,24 @@
      for no motion and never to nothing, so the end still fires. */
   transition-duration: var(--helix-duration-fast);
   transition-property: caret-color, color, column-rule-color, outline-color, text-decoration-color;
+
+  /* **Clear until the first frame is drawn, then faded in.** The gradient is
+     hidden as soon as the context is ready, and the first frame lands up to
+     half a second later, so the ribbon went from nothing to full strength in
+     one frame. */
+  opacity: 0;
+}
+
+/* A second transition list on its own rule, so the five colors above keep
+   theirs. Twice the slow step, the length of a hero's entrance. */
+:host(:state(opened)) [part="canvas"] {
+  opacity: 1;
+  transition-duration:
+    var(--helix-duration-fast), var(--helix-duration-fast), var(--helix-duration-fast),
+    var(--helix-duration-fast), var(--helix-duration-fast), calc(var(--helix-duration-slow) * 2);
+  transition-property:
+    caret-color, color, column-rule-color, outline-color, text-decoration-color, opacity;
+  transition-timing-function: ease, ease, ease, ease, ease, var(--helix-easing-decelerate);
 }
 
 /* Over the ribbon and covering it, so it changes nothing about the element's
