@@ -253,7 +253,21 @@ export class PlotRoomWatch implements ReactiveController {
     host.addController(this)
   }
 
+  /**
+   * Watches the box again where the host was moved rather than built: a
+   * reconnected host does not update, so `hostUpdated` alone would leave it
+   * unwatched. See `CategoryAxisController`.
+   */
+  hostConnected(): void {
+    this.watch()
+  }
+
   hostUpdated(): void {
+    this.watch()
+  }
+
+  /** Watches the box the host has drawn, where it is a new one. */
+  private watch(): void {
     const box = this.host.shadowRoot?.querySelector('[part="fallback"]')
     if (!box || box === this.box || typeof ResizeObserver !== 'function') {
       return

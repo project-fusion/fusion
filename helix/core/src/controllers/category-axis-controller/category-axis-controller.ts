@@ -178,8 +178,18 @@ export class CategoryAxisController implements ReactiveController {
     }
   }
 
+  /**
+   * Watches the `labels` part again where the host was moved rather than built.
+   *
+   * **A reconnected host does not update**, so `hostUpdated` alone never
+   * watches again: Lit renders on the first connection and on a change, and
+   * a move is neither. React moves a chart during hydration, after its first
+   * render and before the observer's first report, and the chart then kept
+   * its unmeasured axis, every name drawn and each one cut short.
+   */
   hostConnected(): void {
     globalThis.document?.fonts?.addEventListener?.('loadingdone', this.refont)
+    this.watch()
   }
 
   hostDisconnected(): void {
@@ -189,8 +199,12 @@ export class CategoryAxisController implements ReactiveController {
     this.labels = null
   }
 
-  /** Watches the `labels` part the update drew, where it is a new one. */
   hostUpdated(): void {
+    this.watch()
+  }
+
+  /** Watches the `labels` part the host has drawn, where it is a new one. */
+  private watch(): void {
     const labels = this.host.renderRoot.querySelector('[part="labels"]')
     if (labels === this.labels) {
       return
