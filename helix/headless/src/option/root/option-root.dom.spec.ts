@@ -263,7 +263,9 @@ describe('an option’s own content', () => {
   /* A container that keeps its rows one height, as Command does, needs to
      know which rows draw a second line. */
   test('says when it draws a second line, from the property or the slot', async () => {
-    const plain = (await mount('<helix-headless-option value="a">A</helix-headless-option>')) as Option
+    const plain = (await mount(
+      '<helix-headless-option value="a">A</helix-headless-option>',
+    )) as Option
     expect(hasState(plain, 'has-description')).toBe(false)
     const said = (await mount(
       '<helix-headless-option value="b" description="Second line">B</helix-headless-option>',
@@ -274,7 +276,9 @@ describe('an option’s own content', () => {
     )) as Option
     expect(hasState(slotted, 'has-description')).toBe(true)
     slotted.querySelector('span')?.remove()
-    slotted.shadowRoot?.querySelector('slot[name="description"]')?.dispatchEvent(new Event('slotchange'))
+    slotted.shadowRoot
+      ?.querySelector('slot[name="description"]')
+      ?.dispatchEvent(new Event('slotchange'))
     expect(hasState(slotted, 'has-description')).toBe(false)
   })
 

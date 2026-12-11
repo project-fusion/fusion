@@ -824,6 +824,8 @@ describe('a palette laid out in a grid', () => {
     const dialog = host.shadowRoot?.querySelector('helix-headless-dialog')
     expect(dialog?.hasAttribute('dismissible')).toBe(true)
     const plain = await palette()
-    expect(plain.shadowRoot?.querySelector('helix-headless-dialog')?.hasAttribute('dismissible')).toBe(false)
+    expect(
+      plain.shadowRoot?.querySelector('helix-headless-dialog')?.hasAttribute('dismissible'),
+    ).toBe(false)
   })
 })

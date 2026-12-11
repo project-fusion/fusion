@@ -1533,7 +1533,12 @@ helix-toggle[disabled]::part(item) {
    showed only its top and bottom edges (December 11, 2026). A navigation item
    outside `helix-navigation`, a clickable list row and an outline link take it
    too, each sitting in a column that scrolls. */
-:where([data-navigation-item], [data-list-item], helix-navigation a, helix-outline a):focus-visible {
+:where(
+  [data-navigation-item],
+  [data-list-item],
+  helix-navigation a,
+  helix-outline a
+):focus-visible {
   outline-offset: calc(var(--helix-size-focus-offset) * -1);
 }
 
