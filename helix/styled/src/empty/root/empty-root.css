@@ -32,8 +32,7 @@ slot[name="heading"]::slotted(*),
   font-size: var(--empty-heading-size, var(--helix-text-lg));
   font-weight: var(--helix-weight-semibold);
   letter-spacing: var(--helix-tracking-tight);
-  margin: var(--helix-space-none) var(--helix-space-none)
-    calc(var(--helix-space-2xs) * -1);
+  margin: var(--helix-space-none) var(--helix-space-none) calc(var(--helix-space-2xs) * -1);
 }
 
 /*

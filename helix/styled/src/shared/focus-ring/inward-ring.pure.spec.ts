@@ -36,7 +36,12 @@ describe('the inward focus ring', () => {
       .match(/:where\(([^)]*)\):focus-visible \{([^}]*)\}/g)
       ?.find((candidate) => INWARD.test(candidate))
     expect(rule).toBeDefined()
-    for (const row of ['[data-navigation-item]', '[data-list-item]', 'helix-navigation a', 'helix-outline a']) {
+    for (const row of [
+      '[data-navigation-item]',
+      '[data-list-item]',
+      'helix-navigation a',
+      'helix-outline a',
+    ]) {
       expect(rule).toContain(row)
     }
   })
@@ -57,7 +62,8 @@ describe('the inward focus ring', () => {
   test.each(ROWS)('%s draws its row ring inward', (sheet, selector) => {
     const css = read(sheet)
     const rings = [...bare(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(
-      ([, selectors, body]) => (selectors ?? '').includes(selector) && /outline-offset/.test(body ?? ''),
+      ([, selectors, body]) =>
+        (selectors ?? '').includes(selector) && /outline-offset/.test(body ?? ''),
     )
     expect(rings.length).toBeGreaterThan(0)
     expect(rings.some(([, , body]) => INWARD.test(body ?? ''))).toBe(true)

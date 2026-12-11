@@ -208,7 +208,8 @@ slot[name="description"][data-empty] {
    one trailing edge: in the column before the mark it stood 24 pixels in from
    the caret above it (December 11, 2026). A shortcut stays in its own column,
    where the shortcuts of the rows that can be ticked line up with it. */
-:host(:not([checkable])) [part="item"]:not(:has(> slot[name="chevron"]))
+:host(:not([checkable]))
+  [part="item"]:not(:has(> slot[name="chevron"]))
   > [part="end"]:not(:has(> [part="shortcut"])) {
   grid-column: 3 / -1;
   justify-content: end;

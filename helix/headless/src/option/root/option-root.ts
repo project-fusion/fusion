@@ -414,7 +414,10 @@ export class HelixHeadlessOption extends HelixElement {
   /** Whether the row draws a second line, from `description` or from what is slotted there. */
   private readonly readDescription = (): void => {
     const slot = this.renderRoot?.querySelector<HTMLSlotElement>('slot[name="description"]')
-    this.toggleState('has-description', Boolean(this.description) || (slot ? slotFilled(slot) : false))
+    this.toggleState(
+      'has-description',
+      Boolean(this.description) || (slot ? slotFilled(slot) : false),
+    )
   }
 
   /**
