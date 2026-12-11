@@ -1862,8 +1862,15 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     return Math.min(asked, rows.length - 1 + (this.moreDrawn ? 1 : 0))
   }
 
-  /** How many cells a row has: the grip, the checkbox and every drawn column. */
-  private get width(): number {
+  /**
+   * How many cells a row has: the grip, the checkbox and every drawn column.
+   *
+   * **A count, and not a measure.** Named `width`, it read in a console as the
+   * table's size, and a table of three columns and two lead cells was taken
+   * for one measured at five pixels (December 11, 2026). The measure is
+   * `measuredInlineSize`.
+   */
+  private get cellCount(): number {
     return this.shownColumns.length + this.lead
   }
 
@@ -1884,7 +1891,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
 
   /** The column holding the tab stop, held to the row's width. */
   private get currentColumn(): number {
-    return Math.max(0, Math.min(this.activeColumn, this.width - 1))
+    return Math.max(0, Math.min(this.activeColumn, this.cellCount - 1))
   }
 
   /** The columns declared as children, in the order they are written. */
@@ -3905,7 +3912,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       return
     }
     const last = this.drawnPage.length - 1
-    const width = this.width - 1
+    const width = this.cellCount - 1
     this.moveTo(
       Math.max(0, Math.min(last, at + rows)),
       Math.max(0, Math.min(width, column + this.lead + columns)),
@@ -4534,7 +4541,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       <span
         part="more-cell"
         role="gridcell"
-        aria-colspan=${this.width}
+        aria-colspan=${this.cellCount}
         tabindex=${stop ? '0' : '-1'}
         data-column="0"
         ><button part="more-button" type="button" tabindex="-1" @click=${this.askForMore}>${this.loadMoreLabel}</button></span
@@ -5334,7 +5341,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const to = gridMove(
       event.key,
       place,
-      { last, top: -1, width: this.width },
+      { last, top: -1, width: this.cellCount },
       {
         control: event.ctrlKey || event.metaKey,
         page: event.key.startsWith('Page') ? this.pageStep(place.cell) : 1,
