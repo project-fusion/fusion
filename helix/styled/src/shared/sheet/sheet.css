@@ -143,6 +143,14 @@
   }
 }
 
+/* **Kept under reduced motion**, as Command's scroll edge is: the fill
+   follows the reader's own scroll and nothing moves on its own. */
+@media (prefers-reduced-motion: reduce) {
+  #grip {
+    animation-duration: auto;
+  }
+}
+
 /* Restated, because the `display` above outranks the browser's own. */
 #grip[hidden] {
   display: none;

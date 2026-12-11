@@ -130,6 +130,15 @@ helix-listbox::part(items) {
   }
 }
 
+/* **Kept under reduced motion**, because nothing moves on its own: the fade
+   follows the reader's own scroll, and its duration is the scroll's, which
+   `auto` says. */
+@media (prefers-reduced-motion: reduce) {
+  helix-listbox::part(items) {
+    animation-duration: auto;
+  }
+}
+
 /* **With no footer, the same air under the rows as over them.** The `2xs`
    above leans on the footer's own inset; without one the last row stood four
    pixels off the panel's edge and eight under the field (December 11,
