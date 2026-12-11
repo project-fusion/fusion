@@ -76,6 +76,7 @@ export { isOption, optionsAmong } from '../among.js'
  *
  * @cssstate active - While the keyboard is on the option, which is the option `aria-activedescendant` names.
  * @cssstate disabled - While the option cannot be chosen.
+ * @cssstate has-description - The option draws a second line: `description` is set, or something is slotted into `description`.
  * @cssstate has-indicator - An icon is slotted into `indicator`.
  * @cssstate has-media - Something is slotted into `media`.
  * @cssstate hovered - While a mouse or a pen is over the option. A touch sets no hover, as React Aria's `data-hovered` does not.
@@ -405,6 +406,15 @@ export class HelixHeadlessOption extends HelixElement {
     this.toggleState('selected', this.selected)
     this.toggleState('active', this.active)
     this.toggleState('disabled', this.disabled)
+    if (changed.has('description')) {
+      this.readDescription()
+    }
+  }
+
+  /** Whether the row draws a second line, from `description` or from what is slotted there. */
+  private readonly readDescription = (): void => {
+    const slot = this.renderRoot?.querySelector<HTMLSlotElement>('slot[name="description"]')
+    this.toggleState('has-description', Boolean(this.description) || (slot ? slotFilled(slot) : false))
   }
 
   /**
@@ -427,6 +437,7 @@ export class HelixHeadlessOption extends HelixElement {
     if (indicator) {
       this.toggleState('has-indicator', slotFilled(indicator))
     }
+    this.readDescription()
   }
 
   /**
@@ -522,7 +533,13 @@ export class HelixHeadlessOption extends HelixElement {
         ${
           this.description
             ? html`<span part="description"><slot name="description">${this.description}</slot></span>`
-            : html`<slot name="description" @slotchange=${() => this.requestUpdate()}></slot>`
+            : html`<slot
+                name="description"
+                @slotchange=${() => {
+                  this.readDescription()
+                  this.requestUpdate()
+                }}
+              ></slot>`
         }
       </span>
       ${alternate && captioned ? html`<span data-alternate hidden>${this.alternateLabel}</span>` : nothing}

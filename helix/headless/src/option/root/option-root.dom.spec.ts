@@ -260,6 +260,24 @@ describe('an option’s own content', () => {
     expect(host.text).toBe('Helix')
   })
 
+  /* A container that keeps its rows one height, as Command does, needs to
+     know which rows draw a second line. */
+  test('says when it draws a second line, from the property or the slot', async () => {
+    const plain = (await mount('<helix-headless-option value="a">A</helix-headless-option>')) as Option
+    expect(hasState(plain, 'has-description')).toBe(false)
+    const said = (await mount(
+      '<helix-headless-option value="b" description="Second line">B</helix-headless-option>',
+    )) as Option
+    expect(hasState(said, 'has-description')).toBe(true)
+    const slotted = (await mount(
+      '<helix-headless-option value="c">C<span slot="description">Second line</span></helix-headless-option>',
+    )) as Option
+    expect(hasState(slotted, 'has-description')).toBe(true)
+    slotted.querySelector('span')?.remove()
+    slotted.shadowRoot?.querySelector('slot[name="description"]')?.dispatchEvent(new Event('slotchange'))
+    expect(hasState(slotted, 'has-description')).toBe(false)
+  })
+
   /* A picker of photos or products draws each option as a tile, an image with
      its label under it. */
   test('takes an image in `media`, first in the row, and adds nothing to its words', async () => {
