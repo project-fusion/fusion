@@ -118,6 +118,27 @@ if (!hasLayout()) {
       expect(headings(host)).toEqual(['Name', 'Region', 'Owner'])
     })
 
+    /* Where the page is not drawn, the observer never reports, so the table
+       reads its width once as it first draws (December 11, 2026). */
+    test('is left out from the first draw, with no report from the observer', async () => {
+      const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        get(this: HTMLElement) {
+          return this.getAttribute('part') === 'table' ? 400 : 0
+        },
+      })
+      try {
+        const host = await table()
+        await settle(host)
+        expect(cells(host)[0]).toEqual(['api'])
+      } finally {
+        if (width) {
+          Object.defineProperty(HTMLElement.prototype, 'clientWidth', width)
+        }
+      }
+    })
+
     test('drops its heading, its track and its cells below the width, and the rest stay in line', async () => {
       const host = await table()
       await resize(host, 800)
