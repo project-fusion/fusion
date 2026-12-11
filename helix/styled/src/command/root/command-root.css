@@ -86,6 +86,50 @@ helix-listbox::part(items) {
   padding-block: var(--helix-space-xs) var(--helix-space-2xs);
 }
 
+/* **The end with more past it fades**, as Time Picker's list and Navigation
+   fade theirs. At 390 the palette is a card at the top of the window, and its
+   list stopped flat under a whole row with nothing to say more were below:
+   blind scorers read it as the end of the results (December 11, 2026). A
+   timeline over a list with nothing to scroll is inactive, so a list that
+   fits is never masked. */
+helix-listbox::part(items) {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--_command-fade-start, 0rem),
+    #000 calc(100% - var(--_command-fade-end, 0rem)),
+    transparent
+  );
+}
+
+/* Only where scroll timelines exist. Elsewhere the animation runs on time and
+   holds its last keyframe, which would mask the first rows of a list with
+   nothing to scroll; without it the mask is opaque. */
+@supports (animation-timeline: scroll()) {
+  helix-listbox::part(items) {
+    animation: command-edges linear both;
+    animation-timeline: scroll(self block);
+  }
+}
+
+@keyframes command-edges {
+  0% {
+    --_command-fade-end: var(--helix-space-xl);
+    --_command-fade-start: 0rem;
+  }
+
+  5%,
+  95% {
+    --_command-fade-end: var(--helix-space-xl);
+    --_command-fade-start: var(--helix-space-xl);
+  }
+
+  100% {
+    --_command-fade-end: 0rem;
+    --_command-fade-start: var(--helix-space-xl);
+  }
+}
+
 /* **With no footer, the same air under the rows as over them.** The `2xs`
    above leans on the footer's own inset; without one the last row stood four
    pixels off the panel's edge and eight under the field (December 11,

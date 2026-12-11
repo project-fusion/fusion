@@ -91,7 +91,6 @@ slot[name="end"]::slotted(*) {
 
 :host(:disabled) [part="field"] {
   cursor: not-allowed;
-  opacity: var(--helix-opacity-disabled);
 }
 
 /* Flush with its ground, as a read-only Textarea is. */

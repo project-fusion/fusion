@@ -215,7 +215,6 @@ slot[name="trigger"]::slotted(*) {
 
 :host(:disabled) [part="field"] {
   cursor: not-allowed;
-  opacity: var(--helix-opacity-disabled);
 }
 
 :host(:disabled) [part="control"],

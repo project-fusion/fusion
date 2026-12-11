@@ -284,9 +284,15 @@ slot[name="start"]::slotted(*) {
   outline-offset: var(--helix-size-focus-offset);
 }
 
-/* Out of reach, and drawn so: the platform's own disabled step. */
+/* **Out of reach, and drawn so by its color**: the tone gives way to
+   `color-disabled` and the label to `foreground-disabled`, which clears 4.5:1
+   on it. Faded whole, a disabled tag's 12 pixel label measured 3.80:1 in
+   light. `--tag-disabled-opacity` still fades it further where a page asks. */
 :host([disabled]) {
-  opacity: var(--tag-disabled-opacity, var(--helix-opacity-disabled));
+  --_tag-edge: transparent;
+  --_tag-fill: var(--helix-color-disabled);
+  --_tag-label: var(--helix-color-foreground-disabled);
+  opacity: var(--tag-disabled-opacity, 1);
 }
 
 :host([disabled]) [part="dismiss"] {
