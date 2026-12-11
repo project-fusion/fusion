@@ -30,7 +30,6 @@
 
 :host(:disabled) [part="field"] {
   cursor: not-allowed;
-  opacity: var(--helix-opacity-disabled);
 }
 
 /* What the number adds to the shared reset. Tabular, because the digits are

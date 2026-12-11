@@ -232,7 +232,6 @@
 /* `:host(:disabled)`, not `:host([disabled])`. */
 :host(:disabled) [part="field"] {
   border-style: solid;
-  opacity: var(--helix-opacity-disabled);
 }
 
 :host(:disabled) [part="control"],

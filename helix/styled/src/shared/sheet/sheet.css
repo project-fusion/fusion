@@ -100,8 +100,15 @@
 }
 
 /* The grip a finger drags the sheet down by, held at the top as the rows
-   scroll under it, on the surface's own fill. It takes every touch, so a drag
-   on it moves the sheet where the rows scroll. */
+   scroll under it. It takes every touch, so a drag on it moves the sheet where
+   the rows scroll.
+
+   **No fill of its own while nothing is under it.** It painted the surface's
+   fill over the surface, and a translucent material doubled: a frosted Menu's
+   sheet stood a white strip over a gray body in light (December 11, 2026). It
+   takes the fill once rows scroll under it, so they do not show through, where
+   scroll timelines exist, and keeps it elsewhere. A blur in place of the fill
+   lightened the strip at rest as the fill had. */
 #grip {
   align-items: center;
   background-color: var(--_floating-background-color, var(--helix-color-surface-overlay));
@@ -113,6 +120,27 @@
   position: sticky;
   touch-action: none;
   z-index: 1;
+}
+
+/* A timeline over a surface with nothing to scroll is inactive, so the grip of
+   a short sheet stays clear. */
+@supports (animation-timeline: scroll()) {
+  #grip {
+    animation: sheet-grip-fill linear both;
+    animation-timeline: scroll(nearest block);
+    background-color: transparent;
+  }
+}
+
+@keyframes sheet-grip-fill {
+  0% {
+    background-color: transparent;
+  }
+
+  1%,
+  100% {
+    background-color: var(--_floating-background-color, var(--helix-color-surface-overlay));
+  }
 }
 
 /* Restated, because the `display` above outranks the browser's own. */

@@ -69,9 +69,14 @@
   outline-color: var(--helix-color-danger);
 }
 
+/* **Drawn by its color rather than faded whole**, as every field is in
+   `shared/field/field-frame.css`: the value in `foreground-disabled` on
+   `color-disabled`, with no edge. */
 :host(:disabled) [part="trigger"] {
+  background-color: var(--helix-color-disabled);
+  border-color: transparent;
+  color: var(--helix-color-foreground-disabled);
   cursor: not-allowed;
-  opacity: var(--helix-opacity-disabled);
 }
 
 /* **Read-only, drawn as every read-only field is**: flush with its ground and

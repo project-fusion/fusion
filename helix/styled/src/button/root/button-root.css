@@ -179,8 +179,8 @@
 }
 
 /* Hover deepens the wash rather than drawing a line that was not there. **Every
-   hover is gated on the control being live.** Disabled is `cursor: not-allowed`
-   and half the opacity and nothing else, so an ungated fill still deepens under
+   hover is gated on the control being live.** Disabled sets no fill of its own
+   on an outlined or a ghost Button, so an ungated fill still deepens under
    the pointer: a button that refuses the press and lights up as though it took
    it. */
 :host(:not(:disabled)) [part="button"]:hover {
@@ -376,10 +376,24 @@
   inline-size: 100%;
 }
 
-/* `:host(:disabled)`, not `:host([disabled])`. */
+/* `:host(:disabled)`, not `:host([disabled])`.
+
+   **Drawn by its color rather than faded whole.** At `opacity-disabled` the
+   label faded with its fill, so a disabled danger Button measured 2.97:1 in
+   light and a primary one on a brand fill in dark less again. The label takes
+   `foreground-disabled`, and a filled emphasis gives up its tone for
+   `color-disabled`, the pair the muted ink is solved against. An outlined
+   Button keeps its edge and a ghost its lack of one, so each still reads as
+   the control it is. Last, so it wins over every emphasis and tone. */
 :host(:disabled) [part="button"] {
+  color: var(--helix-color-foreground-disabled);
   cursor: not-allowed;
-  opacity: var(--helix-opacity-disabled);
+}
+
+:host(:disabled[emphasis="solid"]) [part="button"],
+:host(:disabled[emphasis="subtle"]) [part="button"] {
+  background-color: var(--helix-color-disabled);
+  border-color: transparent;
 }
 
 /* **The letters at the middle, in any font**, as the tag's are. The line box

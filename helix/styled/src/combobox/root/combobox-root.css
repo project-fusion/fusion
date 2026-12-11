@@ -120,7 +120,6 @@
 
 :host(:disabled) [part="field"] {
   cursor: not-allowed;
-  opacity: var(--helix-opacity-disabled);
 }
 
 /* **The tight size, which is what Select's caret already is**, and the two were

@@ -139,7 +139,6 @@ slot[name="end"]::slotted(*) {
 
 :host(:disabled) [part="field"] {
   cursor: not-allowed;
-  opacity: var(--helix-opacity-disabled);
 }
 
 /* The press reaches `--helix-size-target`, in a transparent box, so nothing drawn

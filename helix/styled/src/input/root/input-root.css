@@ -48,7 +48,6 @@ slot[name="end"]::slotted(*) {
 
 :host(:disabled) [part="field"] {
   cursor: not-allowed;
-  opacity: var(--helix-opacity-disabled);
 }
 
 /* The two marks the field owns, dressed as one thing. */
