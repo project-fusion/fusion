@@ -932,6 +932,8 @@ slot[name="error"]::slotted(*) {
 [part="group"],
 [part="band"] {
   display: contents;
+  /* The band's words take the table's ink here, on a part with no ground, so the cell's fill and the ink are one pair the theme already measures for a row. */
+  color: var(--data-table-color, var(--helix-color-foreground));
 }
 
 [part="band-cell"] {
@@ -940,7 +942,6 @@ slot[name="error"]::slotted(*) {
   border-block-end: var(--helix-border-thin) solid
     var(--data-table-rule-color, var(--helix-color-border));
   box-sizing: border-box;
-  color: var(--data-table-color, var(--helix-color-foreground));
   display: flex;
   font-family: var(--helix-font-sans);
   font-size: var(--data-table-text, var(--helix-text-control));
