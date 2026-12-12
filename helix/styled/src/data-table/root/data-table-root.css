@@ -898,22 +898,77 @@ slot[name="error"]::slotted(*) {
  *    it. It is the surface the table already sits on rather than a tint, so once
  *    nothing is passing beneath it the heading reads as weight again.
  */
-:host([windowed]) ::slotted(helix-table-column) {
+/* **A grouped table's headings stick too**, over every group, so a reader deep
+   in the third group still reads which column is which. They stick in the box
+   that scrolls them, the `table` part, which takes a page's height through
+   `::part(table)`. `--data-table-heading-position: static` lets them go. */
+:host([windowed]) ::slotted(helix-table-column),
+:host(:state(grouped)) ::slotted(helix-table-column) {
   --_table-heading-background-color: var(
     --data-table-heading-background-color,
     var(--helix-color-background)
   );
   --_table-heading-layer: var(--helix-layer-sticky);
-  --_table-heading-position: sticky;
+  --_table-heading-position: var(--data-table-heading-position, sticky);
 }
 
 /* The checkbox heading is this sheet's own box, and sticks beside them. */
 :host([windowed]) [part="select-all"],
-:host([windowed]) [part="grip-head"] {
+:host([windowed]) [part="grip-head"],
+:host(:state(grouped)) [part="select-all"],
+:host(:state(grouped)) [part="grip-head"] {
   background-color: var(--data-table-heading-background-color, var(--helix-color-background));
   inset-block-start: 0;
-  position: sticky;
+  position: var(--data-table-heading-position, sticky);
   z-index: var(--helix-layer-sticky);
+}
+
+/*
+ *  Grouped rows. A group and its band are rows of the one grid, so neither
+ *    takes a box, and every group's cells sit on the same column tracks. The
+ *    band is one cell across every column: a quiet fill, the group's name in
+ *    the heading weight, and its count muted after it.
+ */
+[part="group"],
+[part="band"] {
+  display: contents;
+}
+
+[part="band-cell"] {
+  align-items: center;
+  background-color: var(--data-table-band-background-color, var(--helix-color-wash-sm));
+  border-block-end: var(--helix-border-thin) solid
+    var(--data-table-rule-color, var(--helix-color-border));
+  box-sizing: border-box;
+  color: var(--data-table-color, var(--helix-color-foreground));
+  display: flex;
+  font-family: var(--helix-font-sans);
+  font-size: var(--data-table-text, var(--helix-text-control));
+  gap: var(--helix-space-xs);
+  grid-column: 1 / -1;
+  min-block-size: var(--helix-size-control);
+  padding-block: var(--data-table-padding-block, calc(var(--helix-space-control) * 0.5));
+  padding-inline: var(--data-table-padding-inline, var(--helix-space-none) var(--helix-space-md));
+}
+
+[part="band-name"] {
+  font-weight: var(--helix-weight-semibold);
+}
+
+[part="band-count"] {
+  color: var(--data-table-band-count-color, var(--helix-color-foreground-muted));
+  font-variant-numeric: tabular-nums;
+}
+
+/* Under `bleed` the band's fill reaches as far as a row's, its words on the
+   words' column. */
+:host([bleed]) [part="band-cell"] {
+  margin-inline: calc(var(--_data-table-bleed) * -1);
+  padding-inline-start: var(--_data-table-bleed);
+}
+
+:host([bleed="inset"]) [part="band-cell"] {
+  border-radius: var(--helix-radii-sm);
 }
 
 /* The spacers are geometry rather than content: they carry the room the rows
@@ -977,6 +1032,11 @@ slot[name="error"]::slotted(*) {
 
   [part="footer"] {
     display: none;
+  }
+
+  /* The name in its weight says where a group starts, on paper as on screen. */
+  [part="band-cell"] {
+    background-color: transparent;
   }
 }
 

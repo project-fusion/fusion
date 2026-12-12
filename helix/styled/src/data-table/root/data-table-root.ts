@@ -40,6 +40,23 @@ import '../../select/index.js'
  * paint, and takes the widths from `columns`, so nothing moves when the table
  * upgrades or draws its own rows.
  *
+ * **Grouped rows** draw each band as a quiet fill across every column, the
+ * group's name in the headings' weight and its count muted after it. The
+ * headings stick to the top of the box that scrolls the rows, as they do
+ * while `windowed`. The `table` part scrolls the columns sideways, so it is
+ * that box. Give it a height to scroll in:
+ *
+ * ```css
+ * helix-data-table::part(table) {
+ *   max-block-size: 70vh;
+ * }
+ * ```
+ *
+ * Where a pane around the table scrolls the rows, set `overflow: visible` on
+ * the part, and the headings stick to the pane. The columns then do not
+ * scroll sideways. Set `--data-table-heading-position` to `static` to let the
+ * headings scroll away with the rows.
+ *
  * @since 0.1.0
  * @status stable
  * @category data
@@ -70,6 +87,8 @@ import '../../select/index.js'
  * @csspart table - The grid.
  *
  * @cssproperty --data-table-bleed - How far a row's fill reaches past its words with `bleed`. Defaults to `--helix-space-row-bleed`, which follows the density.
+ * @cssproperty --data-table-band-background-color - The fill of the band that leads a group of rows. The faintest wash of the text color by default.
+ * @cssproperty --data-table-band-count-color - The color of the count after a group's name in its band.
  * @cssproperty --data-table-block-size - The height of the scrolling box while `windowed`.
  * Ignored otherwise, where the grid is as tall as its rows. It is a fixed height, so a
  * short result keeps the full box with space below it.
@@ -92,9 +111,10 @@ import '../../select/index.js'
  * @cssproperty --data-table-footer-item-gap - The space between the pieces of the footer, such as a summary and the pagination.
  * @cssproperty --data-table-grip-color - The color of a row's grip, with `reorderable-rows`.
  * @cssproperty --data-table-grip-disabled-opacity - The opacity of a row's grip while a sort decides the order.
- * @cssproperty --data-table-heading-background-color - The fill behind a heading while `windowed`.
+ * @cssproperty --data-table-heading-background-color - The fill behind a heading while `windowed` or grouped.
  * It is opaque, because rows scroll under the sticky heading. Unset otherwise.
  * @cssproperty --data-table-heading-color - The text color of a heading.
+ * @cssproperty --data-table-heading-position - How the headings sit while `windowed` or grouped: `sticky`, the default, keeps them at the top of the box that scrolls the rows, and `static` lets them scroll away.
  * @cssproperty --data-table-indent - How far a tree grid's row header steps in for each level. It defaults to the width of the mark that opens a row.
  * @cssproperty --data-table-message-border-color - The edge of the message under a cell whose value a rule refused. The danger color by default.
  * @cssproperty --data-table-message-border-width - The width of that message's edge.
