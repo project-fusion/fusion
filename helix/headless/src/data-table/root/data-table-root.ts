@@ -114,6 +114,14 @@ import {
   HelixViewChangeEvent,
 } from '../events/index.js'
 import { EXPORT_TYPES, type ExportData, type ExportOptions, exportText } from '../export.js'
+import {
+  type Band,
+  bandAt,
+  bandsThrough,
+  type DataTableGroup,
+  type Grouped,
+  groupRows,
+} from '../group.js'
 import { toggledOpen } from '../keys.js'
 import { type Grown, grow } from '../tree.js'
 import {
@@ -255,6 +263,30 @@ const isControl = (element: HTMLElement): boolean =>
  * an open one closes it, and Left on a child moves to its parent. A sort orders
  * the rows under each parent, and a search shows the rows that lead to each
  * match, open.
+ *
+ * **Grouped rows.** `group-by` names the field the rows are grouped by, and
+ * `groupKey` works a group out from each row. Every group is led by a band, a
+ * row across every column with the group's name and how many rows it holds,
+ * and all the groups share one row of headings and one set of column tracks.
+ * `groups` names the groups and puts them in order:
+ *
+ * ```js
+ * table.groups = [
+ *   { key: 'doing', label: 'In progress' },
+ *   { key: 'todo', label: 'To do' },
+ * ]
+ * ```
+ *
+ * - A sort orders the rows within each group, and the groups keep their order.
+ * - A search or a filter that leaves a group no rows hides its band.
+ * - Each group is a `rowgroup` named by its band. The arrow keys move from the
+ *   last row of one group to the first row of the next, past the band.
+ * - The grips of `reorderable-rows` do nothing while the rows are grouped, as
+ *   while a sort is set.
+ * - A band counts its group's rows on every page, and a group that runs onto
+ *   the next page has its band drawn again at the top of that page.
+ * - A `windowed` table draws every row of its page while grouped.
+ * - A tree grid is not grouped.
  *
  * `load-more` adds a row after the last one with a button that sends
  * `helix-load-more`. A `windowed` table also sends it by itself once a reader
@@ -427,6 +459,10 @@ const isControl = (element: HTMLElement): boolean =>
  * @event {HelixViewChangeEvent} helix-view-change - Fired after the view changes, with the whole view in `detail.view` and as JSON in `detail.value`.
  *
  * @csspart after - The space that stands in for the rows below the window. Only while `windowed`.
+ * @csspart band - The row that leads a group, with `group-by` or `groupKey`. Give it `display: contents` where the cells lay out on one grid, as the styled tier does.
+ * @csspart band-cell - The band's one cell, which spans every column and names the group's `rowgroup`.
+ * @csspart band-count - How many rows the group holds, in the words of `group-count-label`.
+ * @csspart band-name - The group's name: its `label` in `groups`, or its key.
  * @csspart before - The space that stands in for the rows above the window. Only while `windowed`.
  * @csspart cell - One cell.
  * @csspart cell-boolean - Added to `cell` in an editable boolean column, which holds a checkbox that toggles in place.
@@ -491,6 +527,7 @@ const isControl = (element: HTMLElement): boolean =>
  * @csspart error - Shown after the rows while `error-text` is set, in place of the empty and loading lines.
  * @csspart footer - The region below the grid.
  * @csspart grip-head - The heading over the row grips, with `reorderable-rows`.
+ * @csspart group - One group of rows, its band first, with `group-by` or `groupKey`. Give it `display: contents` where the cells lay out on one grid, as the styled tier does.
  * @csspart head - The row that holds the column headings. It is `display: contents`, so it takes no space.
  * @csspart live - A copy of the empty and loading messages, which screen readers announce when they change. Visually hidden in the styled tier.
  * @csspart loading - Shown while the rows are loading.
@@ -566,6 +603,7 @@ const isControl = (element: HTMLElement): boolean =>
  *
  * @cssstate empty - While there are no rows to show and none are loading.
  * @cssstate error - While `error-text` is set.
+ * @cssstate grouped - While the rows are grouped, by `group-by` or `groupKey`.
  * @cssstate loading - While `loading` is set, as the rows are on their way.
  */
 @customElement('helix-headless-data-table')
@@ -815,6 +853,39 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   @words
   @property({ attribute: 'gap-label' })
   gapLabel = 'Skip to page {page}'
+
+  /**
+   * The field the rows are grouped by, such as `status`. Each group is led by
+   * a band with its name and its count, under one row of headings. `groupKey`
+   * wins where it is set, and a tree grid is not grouped.
+   */
+  @property({ attribute: 'group-by' })
+  groupBy = ''
+
+  /**
+   * What a group's band says after its name. `{count}` is how many rows the
+   * group holds across every page, written in the locale.
+   */
+  @words
+  @property({ attribute: 'group-count-label' })
+  groupCountLabel = '{count, plural, one {# row} other {# rows}}'
+
+  /**
+   * Returns the group a row falls in, for a group worked out from the row,
+   * such as a date's month. It wins over `group-by`. The value is read as
+   * text, and a row with none falls in the group `ungrouped-label` names.
+   */
+  @property({ attribute: false })
+  groupKey?: ((row: DataRow) => unknown) | undefined
+
+  /**
+   * The groups in the order shown, each with its `key` and the `label` its
+   * band shows, such as `[{ key: 'doing', label: 'In progress' }]`. A group
+   * not listed follows the listed ones, in the order its first row arrives,
+   * and is named by its key. A group with no rows shows no band.
+   */
+  @property({ attribute: false })
+  groups: readonly DataTableGroup[] = []
 
   /** The name of the row in a column's menu that hides the column. */
   @words
@@ -1267,6 +1338,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   @property({ converter: numberConverter('total', 0) })
   total = 0
 
+  /** The name of the group of rows with no value to be grouped by. */
+  @words
+  @property({ attribute: 'ungrouped-label' })
+  ungroupedLabel = 'No group'
+
   /** What the bar says, with `batch-edits`. `{count}` is how many changes are unsaved. */
   @words
   @property({ attribute: 'unsaved-label' })
@@ -1482,7 +1558,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     /* A row is `display: contents`, so its box is its cells'. */
     box: (key) => this.lineOf(key)?.firstElementChild?.getBoundingClientRect(),
     drop: (move) => this.requestRowMove(move),
-    enabled: () => this.rowGrips && !parse(this.sort),
+    enabled: () => this.rowGrips && !parse(this.sort) && !this.grouped,
     grip: (event) => {
       const cell = event
         .composedPath()
@@ -1521,7 +1597,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   private lineOf(key: string): Element | null | undefined {
     const index = this.pagePlaces().get(key)
     const { first, last } = this.virtualize.window
-    return index === undefined || (this.windowed && (index < first || index >= last))
+    return index === undefined || (this.windowing && (index < first || index >= last))
       ? undefined
       : this.renderRoot?.querySelector?.(`[part~="row"][data-row="${index}"]`)
   }
@@ -1647,14 +1723,14 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     /* Null while `windowed` is off, which is what keeps the controller inert
        rather than conditionally constructed: a controller is built once and
        this property can change at runtime. */
-    container: () => (this.windowed ? this.partNamed('table') : null),
+    container: () => (this.windowing ? this.partNamed('table') : null),
     count: () => this.available,
     estimate: () => this.estimate,
     /* Always measured when windowing at all. The uniform path converts offset
        to index by division and is right when rows are one height; a grid whose
        cells wrap is the case it is wrong for. */
-    measured: () => this.windowed,
-    rows: () => (this.windowed ? this.drawn() : []),
+    measured: () => this.windowing,
+    rows: () => (this.windowing ? this.drawn() : []),
   })
 
   /**
@@ -1699,7 +1775,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (this.mode === 'server') {
       return this.childField ? this.tree().rows.length : this.rows.length
     }
-    const matched = this.windowed ? this.flat().rows.length : this.matched
+    const matched = this.windowing ? this.flat().rows.length : this.matched
     const size = this.pageSize
     if (size <= 0) {
       return matched
@@ -1716,9 +1792,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * spent before a cell is drawn. Held against the inputs that change it, a
    * scroll costs a slice.
    *
-   * Only the windowed path uses this. A paged table re-renders when the reader
-   * asks for a page, which is rare enough that holding a second copy of the
-   * result to save a sort is the wrong trade.
+   * The windowed path uses this, and so does a grouped table, which groups
+   * the whole result before it takes a page. An ungrouped paged table
+   * re-renders when the reader asks for a page, which is rare enough that
+   * holding a second copy of the result to save a sort is the wrong trade.
    */
   private held: { key: string; source: readonly DataRow[]; value: Arranged } | undefined
 
@@ -1781,7 +1858,88 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       const { rows, total } = this.tree()
       return { rows, total }
     }
+    if (this.grouped) {
+      return {
+        rows: this.grouping().rows,
+        total: this.mode === 'server' ? this.rows.length : this.arrange().total,
+      }
+    }
     return this.arrange()
+  }
+
+  /**
+   * Whether the rows are drawn in groups: `group-by` or `groupKey` is set, in a
+   * table that is not a tree grid.
+   */
+  get grouped(): boolean {
+    return !this.childField && (this.groupKey !== undefined || Boolean(this.groupBy))
+  }
+
+  /**
+   * Whether the table draws only the rows in view: `windowed`, while the rows
+   * are not grouped. A band is a row the window does not measure, so a grouped
+   * table draws every row of its page.
+   */
+  private get windowing(): boolean {
+    return this.windowed && !this.grouped
+  }
+
+  /** The rows last grouped, kept against what grouped them. */
+  private bunched:
+    | {
+        by: unknown
+        groups: readonly DataTableGroup[]
+        key: string
+        source: readonly DataRow[]
+        value: Grouped
+      }
+    | undefined
+
+  /**
+   * The result in its groups: the arranged rows in `client` mode, and the page
+   * it was handed in `server` mode, which it neither filters nor sorts.
+   */
+  private grouping(): Grouped {
+    const source = this.mode === 'server' ? this.rows : this.arrange().rows
+    const by = this.groupKey ?? this.groupBy ?? ''
+    const key = [this.mode, this.ungroupedLabel].join('\u0000')
+    const kept = this.bunched
+    if (
+      kept?.key === key &&
+      kept.source === source &&
+      kept.by === by &&
+      kept.groups === this.groups
+    ) {
+      return kept.value
+    }
+    const value = groupRows(source, by, {
+      arrival: this.rows,
+      groups: this.groups,
+      unnamed: this.ungroupedLabel,
+    })
+    this.bunched = { by, groups: this.groups, key, source, value }
+    return value
+  }
+
+  /**
+   * Where the drawn page starts in the grouped rows: past the pages before it
+   * in `client` mode, and at the start in `server` mode, whose rows are the
+   * page.
+   */
+  private get groupOffset(): number {
+    const size = this.pageSize
+    return this.mode === 'server' || size <= 0 ? 0 : (this.page - 1) * size
+  }
+
+  /**
+   * A row's `aria-rowindex`: its place in the result counting the header as
+   * row 1, and in a grouped table the band of each group up to its own.
+   */
+  private rowIndexSaid(within: number): number {
+    const index = this.rowIndex(within)
+    return this.grouped
+      ? index + bandsThrough(this.grouping().bands, this.groupOffset + within)
+      : index
   }
 
   private arrange(): Arranged {
@@ -1808,7 +1966,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    */
   private windowOf(rows: readonly DataRow[]): { index: number; row: DataRow }[] {
     const all = rows.map((row, index) => ({ index, row }))
-    if (!this.windowed) {
+    if (!this.windowing) {
       return all
     }
     const { first, last } = this.virtualize.window
@@ -1823,7 +1981,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
 
   /** The row drawn outside the window to keep the tab stop, if there is one. */
   private keptRow(rows: readonly DataRow[]): number | undefined {
-    if (!this.windowed) {
+    if (!this.windowing) {
       return undefined
     }
     const row = this.currentRow(rows)
@@ -1850,7 +2008,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const asked = this.activeRow
     if (asked === undefined) {
       /* At rest the stop follows the window, so Tab lands on a row in view. */
-      const first = this.windowed ? this.virtualize.window.first : 0
+      const first = this.windowing ? this.virtualize.window.first : 0
       return rows.length > 0 ? Math.min(first, rows.length - 1) : -1
     }
     if (asked >= 0 && this.activeKey !== undefined && this.rowKey) {
@@ -2168,18 +2326,22 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   } {
     if (this.mode === 'server') {
       const total = Math.max(this.total, this.rows.length)
-      const page = this.childField ? this.tree().rows : this.rows
+      const page = this.childField
+        ? this.tree().rows
+        : this.grouped
+          ? this.grouping().rows
+          : this.rows
       return { available: page.length, matched: total, page, total }
     }
-    if (this.childField) {
-      const { rows: inOrder, total } = this.tree()
+    if (this.childField || this.grouped) {
+      const { rows: inOrder, total } = this.flat()
       const page = window_(inOrder, this.page, this.pageSize)
-      if (!this.windowed) {
+      if (!this.windowing) {
         this.warnIfCrowded(page.length)
       }
       return { available: page.length, matched: inOrder.length, page, total }
     }
-    if (!this.windowed) {
+    if (!this.windowing) {
       const view = ordered(this.source, this.axes, {
         page: this.page,
         query: this.query,
@@ -2453,7 +2615,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (this.childField) {
       return this.tree().every.map((row, place) => this.keyOf(row, place))
     }
-    const rows = this.mode === 'server' ? this.rows : this.arrange().rows
+    const rows = this.grouped
+      ? this.flat().rows
+      : this.mode === 'server'
+        ? this.rows
+        : this.arrange().rows
     return rows.map((row, place) => this.keyOf(row, place))
   }
 
@@ -2599,7 +2765,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * within one screen of the end, once for each number of rows it holds.
    */
   private askNearEnd(): void {
-    if (!this.windowed || !this.loadMore || this.loading) {
+    if (!this.windowing || !this.loadMore || this.loading) {
       return
     }
     /* Kept by the rows held, which grow with each page whatever the search
@@ -3325,6 +3491,9 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       this.counts.rows === undefined ? null : String(this.counts.rows)
     internalsOf(this).ariaColCount =
       this.counts.columns === undefined ? null : String(this.counts.columns)
+    /* A grouped table's box around the rows has no role to be busy on, so
+       the grid says it. */
+    internalsOf(this).ariaBusy = this.loading && this.grouped && !this.serving ? 'true' : null
     if (changed.has('cellStyles') && this.shadowRoot) {
       this.ownSheets ??= [...this.shadowRoot.adoptedStyleSheets]
       this.shadowRoot.adoptedStyleSheets = [...this.ownSheets, ...this.cellStyles]
@@ -3333,6 +3502,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     this.toggleState('error', this.errorText !== '')
     this.toggleState('empty', !this.loading && !this.hasRows)
     this.toggleState('loading', this.loading)
+    this.toggleState('grouped', this.grouped)
     this.assign()
     /* Once, on the render that drew the rows the served ones stood in for. */
     if (this.servedLast && !this.serving) {
@@ -3354,7 +3524,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     /* After the rows are in the tree, so the pass that measures them is looking
        at the window this render drew. The controller holds its answer when it
        stops changing, so this settles rather than looping. */
-    if (this.windowed) {
+    if (this.windowing) {
       this.virtualize.measure()
     }
     this.askNearEnd()
@@ -4346,43 +4516,40 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const grips = this.rowGrips
     const held = grips ? this.rowMoves.held : undefined
     const mark = held ? this.rowMoves.mark : undefined
-    const still = grips && Boolean(parse(this.sort))
+    const still = grips && (Boolean(parse(this.sort)) || this.grouped)
     /* **The last row is named here, where the page is known.** The styled tier
        found it with `:last-of-type`, a structural pseudo-class that restyles
        every sibling when one row comes or goes: clearing ten thousand rows took
        2.16 s styled against 1.09 s headless, measured October 10, 2026. Nothing
        is named under `windowed`, whose spacer follows the rows, or above the
        load-more row, which is where `:last-of-type` matched no row either. */
-    const last = this.windowed || this.moreDrawn ? -1 : page.length - 1
-    return html`${repeat(
-      rows,
-      ({ index, row }) => this.rowKeyOf(row, index),
-      ({ index, row }) => {
-        const key = chosen ? this.keyOf(row, this.rowIndex(index) - 2) : ''
-        const picked = chosen?.has(key) ?? false
-        const placed = this.childField ? this.tree().placed.get(row) : undefined
-        const stop = (place: number): boolean => index === stopRow && place === stopColumn
-        /* Selected is said on the row for the accessibility tree and on each of
+    const last = this.windowing || this.moreDrawn ? -1 : page.length - 1
+    const line = ({ index, row }: { index: number; row: DataRow }): TemplateResult => {
+      const key = chosen ? this.keyOf(row, this.rowIndex(index) - 2) : ''
+      const picked = chosen?.has(key) ?? false
+      const placed = this.childField ? this.tree().placed.get(row) : undefined
+      const stop = (place: number): boolean => index === stopRow && place === stopColumn
+      /* Selected is said on the row for the accessibility tree and on each of
            its cells for a stylesheet: the row is `display: contents`, so the
            cells are what a selection is painted on, and nothing outside can
            reach a cell by the row it sits in. */
-        const moveKey = grips ? this.moveKeyOf(row) : ''
-        const marked = mark?.key === moveKey ? mark.edge : undefined
-        /* The row is named by its row header, as React Aria's rows are. Named
+      const moveKey = grips ? this.moveKeyOf(row) : ''
+      const marked = mark?.key === moveKey ? mark.edge : undefined
+      /* The row is named by its row header, as React Aria's rows are. Named
            by its content, it was every cell's words, the checkbox's "Select
            Alpha" first. */
-        const header = named ? `row-header-${index}` : undefined
-        return html`<div
+      const header = named ? `row-header-${index}` : undefined
+      return html`<div
           part="row${index === last ? ' row-last' : ''}${held?.key === moveKey ? ' row-dragging' : ''}${marked === 'before' ? ' row-drop-before' : ''}${marked === 'after' ? ' row-drop-after' : ''}${this.rowPartsOf(row, index)}"
           role="row"
-          aria-rowindex=${this.rowIndex(index)}
+          aria-rowindex=${this.rowIndexSaid(index)}
           aria-labelledby=${header ?? nothing}
           aria-selected=${chosen ? String(picked) : nothing}
           aria-level=${placed ? placed.level : nothing}
           aria-posinset=${placed ? placed.position : nothing}
           aria-setsize=${placed ? placed.siblings : nothing}
           aria-expanded=${placed?.branch ? String(placed.open) : nothing}
-          data-index=${this.windowed ? index : nothing}
+          data-index=${this.windowing ? index : nothing}
           data-row=${index}
         >
           ${grips ? this.renderGrip(this.rowName(row, moveKey), stop(0), still) : nothing}${
@@ -4412,8 +4579,74 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
             ),
           )}
         </div>`
-      },
+    }
+    const key = ({ index, row }: { index: number; row: DataRow }): string =>
+      this.rowKeyOf(row, index)
+    if (!this.grouped) {
+      return html`${repeat(rows, key, line)}`
+    }
+    return html`${repeat(
+      this.groupsOf(rows),
+      (group) => group.band.key,
+      (group) => this.renderGroup(group, line, key),
     )}`
+  }
+
+  /**
+   * The drawn rows split by the group each falls in, in order, each with its
+   * group's band and its place among the groups.
+   */
+  private groupsOf(
+    rows: readonly { index: number; row: DataRow }[],
+  ): { band: Band; place: number; rows: { index: number; row: DataRow }[] }[] {
+    const { bands } = this.grouping()
+    const offset = this.groupOffset
+    const out: { band: Band; place: number; rows: { index: number; row: DataRow }[] }[] = []
+    for (const entry of rows) {
+      const band = bandAt(bands, offset + entry.index)
+      if (!band) {
+        continue
+      }
+      const open = out[out.length - 1]
+      if (open?.band === band) {
+        open.rows.push(entry)
+      } else {
+        out.push({ band, place: bands.indexOf(band), rows: [entry] })
+      }
+    }
+    return out
+  }
+
+  /**
+   * One group: a `rowgroup` named by its band, the band, and its rows.
+   *
+   * **The band is a row of one header cell across every column**, as a
+   * `<th scope="rowgroup" colspan>` is in a table, and it names the rowgroup,
+   * so a screen reader can say the group with its rows. It takes no focus:
+   * the arrow keys move from the last row of one group to the first row of
+   * the next, and the band holds nothing to work.
+   */
+  private renderGroup(
+    group: { band: Band; place: number; rows: { index: number; row: DataRow }[] },
+    line: (entry: { index: number; row: DataRow }) => TemplateResult,
+    key: (entry: { index: number; row: DataRow }) => string,
+  ): TemplateResult {
+    const { band, place } = group
+    const id = `band-${place}`
+    return html`<div part="group" role="rowgroup" aria-labelledby=${id}>
+      <div
+        part="band"
+        role="row"
+        aria-rowindex=${this.rowIndex(band.start - this.groupOffset) + place}
+      ><span part="band-cell" role="rowheader" id=${id} aria-colspan=${this.cellCount}
+          ><span part="band-name">${band.label}</span> <span part="band-count">${formatWords(
+            this,
+            'groupCountLabel',
+            { count: band.count },
+          )}</span></span
+        ></div>
+      ${repeat(group.rows, key, line)}
+    </div>`
   }
 
   /**
@@ -4467,7 +4700,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     end: 'after' | 'before',
     kept: number | undefined,
   ): TemplateResult | typeof nothing {
-    if (!this.windowed) {
+    if (!this.windowing) {
       return nothing
     }
     /* The row kept for the tab stop takes its own room out of the spacer on
@@ -4484,7 +4717,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
 
   /** The controller owns the geometry; this is only what tells it to look again. */
   private readonly handleScroll = (): void => {
-    if (this.windowed) {
+    if (this.windowing) {
       this.virtualize.measure()
       this.askNearEnd()
     }
@@ -4542,7 +4775,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       return nothing
     }
     const stop = this.currentRow(page) === page.length
-    return html`<div part="more" role="row" aria-rowindex=${this.rowIndex(page.length)} data-row=${page.length}>
+    return html`<div part="more" role="row" aria-rowindex=${this.rowIndexSaid(page.length)} data-row=${page.length}>
       <span
         part="more-cell"
         role="gridcell"
@@ -4651,7 +4884,12 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
        was. Written in `updated`, the internals being no part of the render. */
     this.counts = {
       columns: columns.length ? columns.length + this.lead : undefined,
-      rows: countKnown ? counted + 1 + (this.moreDrawn ? 1 : 0) : undefined,
+      rows: countKnown
+        ? counted +
+          1 +
+          (this.moreDrawn ? 1 : 0) +
+          (this.grouped && !serving ? this.grouping().bands.length : 0)
+        : undefined,
     }
     const selecting = this.selecting
     return html`<div part="toolbar"
@@ -4659,9 +4897,13 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       ></div>
       <div
         part="table"
-        role="rowgroup"
-        aria-busy=${this.loading ? 'true' : nothing}
-        ?data-scroller=${this.windowed}
+        role=${
+          /* A group is a `rowgroup` of its own, and a rowgroup holds rows
+             and nothing else, so the box around the groups takes no role. */
+          this.grouped && !serving ? 'presentation' : 'rowgroup'
+        }
+        aria-busy=${this.loading && !(this.grouped && !serving) ? 'true' : nothing}
+        ?data-scroller=${this.windowing}
         style=${
           template || reserved > 0
             ? [
@@ -5236,7 +5478,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       return
     }
     this.focusWanted = false
-    if (!this.windowed) {
+    if (!this.windowing) {
       target.focus()
       return
     }

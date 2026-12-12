@@ -272,3 +272,24 @@ describe('a data table that loads more, on the server', () => {
     expect(served).not.toContain('part="more"')
   })
 })
+
+describe('a grouped data table on a server', () => {
+  const grouped = ssr(html`<helix-headless-data-table
+    .rows=${rows}
+    group-by="name"
+    label="Files"
+  >
+    <helix-headless-table-column field="name">Name</helix-headless-table-column>
+  </helix-headless-data-table>`)
+
+  /* The rows are not drawn on a server, so neither are their groups: the
+     served frame is the ungrouped one, and the bands arrive with the rows. */
+  test('serves the frame a table with no groups serves, and no band', () => {
+    expect(partTag(grouped, 'table')).toContain('role="rowgroup"')
+    expect(withoutStyles(grouped)).not.toMatch(/part="(band|group)"/)
+  })
+
+  test('writes nothing onto the host the page did not', () => {
+    expect(hostAttributes(grouped, 'helix-headless-data-table')).toEqual(['group-by', 'label'])
+  })
+})
