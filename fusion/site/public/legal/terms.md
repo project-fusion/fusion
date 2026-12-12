@@ -5,7 +5,7 @@ path: /legal/terms
 title: Terms of Use
 ---
 
-Last updated September 26, 2026. These terms cover this website. They do not
+Last updated December 12, 2026. These terms cover this website. They do not
 cover the software. Every package Fusion publishes is MIT licensed, and the
 `LICENSE` file in the repository is the complete agreement for the software.
 
@@ -58,7 +58,7 @@ we can stand behind.
 
 ## Governing Law and Changes to These Terms
 
-The law of the State of Delaware, United States, governs these terms. When we
+The law of the State of Texas, United States, governs these terms. When we
 change them, we update the date at the top, and the previous wording stays in
 the repository's history, where anyone can read it.
 
