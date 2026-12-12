@@ -932,7 +932,7 @@ slot[name="error"]::slotted(*) {
 [part="group"],
 [part="band"] {
   display: contents;
-  /* The band's words take the table's ink here, on a part with no ground, so the cell's fill and the ink are one pair the theme already measures for a row. */
+  /* The band's words take the table's ink here, on a part that paints no ground; the cell below sets only the fill, so no one rule names an ink beside a ground the surface model has not measured. */
   color: var(--data-table-color, var(--helix-color-foreground));
 }
 
