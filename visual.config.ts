@@ -266,6 +266,17 @@ export default defineConfig({
       scripts: ['/frame.js'],
       styles: ['/frame.css'],
     },
+    /* Rows in groups under one row of headings, where a band's fill and the
+       columns lining up across every group are what is seen. */
+    {
+      files,
+      glob: '{name}/.examples/grouped-rows.html',
+      kind: 'html',
+      name: 'grouped-rows',
+      root: SOURCE.styled,
+      scripts: ['/frame.js'],
+      styles: ['/frame.css'],
+    },
     /* A row's fill reaching past its words is drawn against what it lines up
        with, a heading and a divider, so it is pictured apart too. */
     {

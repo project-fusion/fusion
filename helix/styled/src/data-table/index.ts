@@ -1,3 +1,4 @@
+export type { DataTableGroup } from '@fusion.dev/helix-headless/data-table'
 export {
   type CellCommitDetail,
   type CellEditDetail,

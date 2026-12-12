@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, test } from 'bun:test'
 import { example, hasLayout, idle, logged, registerDom } from '@fusion.dev/helix-testing/dom'
 import columnMenu from '../.examples/column-menu.html' with { type: 'text' }
 import events from '../.examples/events.html' with { type: 'text' }
+import groupedRows from '../.examples/grouped-rows.html' with { type: 'text' }
 import liveUpdates from '../.examples/live-updates.html' with { type: 'text' }
 import loadingMore from '../.examples/loading-more.html' with { type: 'text' }
 import movingRows from '../.examples/moving-rows.html' with { type: 'text' }
@@ -249,6 +250,40 @@ describe('the nested-rows example', () => {
     await idle()
     expect(tree.expanded).toBe('src,src/utils')
     expect(rows(tree)).toHaveLength(7)
+  })
+})
+
+describe('the grouped rows example', () => {
+  run("leads each group with its band, every row on the headings' tracks", async () => {
+    await example(groupedRows)
+    await idle()
+    const tasks = document.getElementById('tasks') as HTMLElement
+    const root = tasks.shadowRoot as ShadowRoot
+    expect(
+      [...root.querySelectorAll('[part="band-cell"]')].map((band) => band.textContent?.trim()),
+    ).toEqual(['In progress 2 rows', 'To do 3 rows', 'Done 2 rows'])
+    /* One row of headings, sticking over every group. */
+    expect(root.querySelectorAll('[part="head"]')).toHaveLength(1)
+    const heading = tasks
+      .querySelector('helix-table-column[field="owner"]')
+      ?.shadowRoot?.querySelector('[part="column"]') as HTMLElement
+    expect(getComputedStyle(heading).position).toBe('sticky')
+    /* The owner column starts at one edge in the heading and in every group. */
+    const edges = new Set(
+      [heading, ...root.querySelectorAll<HTMLElement>('[part~="row"] > [data-column="1"]')].map(
+        (cell) => Math.round(cell.getBoundingClientRect().left),
+      ),
+    )
+    expect(edges.size).toBe(1)
+    /* The band spans the row, from the first column's edge to the last's. */
+    const band = root.querySelector('[part="band-cell"]') as HTMLElement
+    const row = root.querySelector('[part~="row"]') as HTMLElement
+    expect(Math.round(band.getBoundingClientRect().width)).toBe(
+      Math.round(
+        (row.lastElementChild as HTMLElement).getBoundingClientRect().right -
+          (row.firstElementChild as HTMLElement).getBoundingClientRect().left,
+      ),
+    )
   })
 })
 
