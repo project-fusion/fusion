@@ -138,6 +138,16 @@ pub fn cosine(a: &[f32], b: &[f32]) -> Option<f32> {
     Some(cosine)
 }
 
+/// The vectors of one call, and the tokens the model counted for its input,
+/// where it reported them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Embedded {
+    /// One vector for each text, in order.
+    pub vectors: Vec<Embedding>,
+    /// The input tokens the model counted, or `None` where it reported none.
+    pub tokens: Option<u64>,
+}
+
 /// Implemented by every embedding backend, local or remote.
 #[async_trait]
 pub trait Embedder: Send + Sync {
@@ -163,6 +173,21 @@ pub trait Embedder: Send + Sync {
     /// returned a vector for each text that is missing, of another length,
     /// or not [`check`](Embedding::check)ed.
     async fn embed(&self, texts: &[&str], purpose: Purpose) -> Result<Vec<Embedding>>;
+
+    /// Embeds each of `texts`, in order, and says how many tokens the
+    /// model counted for them, where it says. A host that pays for each call
+    /// reads the count here; an embedder whose API reports none, or that runs
+    /// on the user's own hardware, answers `None`, as this default does.
+    ///
+    /// # Errors
+    ///
+    /// Anything [`Embedder::embed`] returns.
+    async fn embed_counted(&self, texts: &[&str], purpose: Purpose) -> Result<Embedded> {
+        Ok(Embedded {
+            vectors: self.embed(texts, purpose).await?,
+            tokens: None,
+        })
+    }
 
     /// Embeds one text.
     ///
@@ -312,6 +337,17 @@ mod tests {
         assert_eq!(one.cosine(&other), None);
         assert_eq!(one.cosine(&longer), None);
         assert_eq!(one.cosine(&one.clone()), Some(1.0));
+    }
+
+    #[tokio::test]
+    async fn an_embedder_that_counts_nothing_says_so() {
+        let scripted = Scripted::new("test/scripted", 2).with("x", vec![0.6, 0.8]);
+        let counted = scripted
+            .embed_counted(&["x"], Purpose::Query)
+            .await
+            .unwrap();
+        assert_eq!(counted.tokens, None);
+        assert_eq!(counted.vectors.len(), 1);
     }
 
     #[tokio::test]
