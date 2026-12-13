@@ -5,6 +5,8 @@
     - /url: /design
   - link "Agents":
     - /url: /agents
+  - link "Pricing":
+    - /url: /pricing
   - link "Services":
     - /url: /company/services
   - link "Insights":
@@ -374,6 +376,8 @@
     - link "Cortex":
       - /url: /agents
     - text: Company
+    - link "Pricing":
+      - /url: /pricing
     - link "Services":
       - /url: /company/services
     - link "Insights":
