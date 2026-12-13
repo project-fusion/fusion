@@ -566,7 +566,7 @@ export const radialDriver = (
       const faded = selecting && !look.selected
       /* In an opened column every spoke leaves the pill's end, one anchor for all, not its middle. */
       const start =
-        focus !== undefined && groupOf(node.id) === focus
+        focus !== undefined && groupOf(node.id) === focus && !isNarrow()
           ? hub.x +
             pillOf(focus, countOf(focus), focus === options.center, shrink()).width / 2 / view.scale
           : hub.x
