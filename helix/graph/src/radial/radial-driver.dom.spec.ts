@@ -170,6 +170,18 @@ describe('radialDriver', () => {
     expect([at('trust'), at('hosted')]).toEqual(ringed)
   })
 
+  test('offers a way back to every group on the canvas while a group is focused', () => {
+    const { box, driver } = drawn()
+    const back = box.querySelector('[data-radial-back]') as HTMLButtonElement
+    expect(back.hidden).toBe(true)
+    driver.focus('Cortex', false)
+    expect(back.hidden).toBe(false)
+    expect(back.textContent).toBe('Back to All Groups')
+    back.click()
+    expect(driver.focused()).toBeUndefined()
+    expect(back.hidden).toBe(true)
+  })
+
   test('never focuses the center group, which is the ring’s middle', () => {
     const { driver } = drawn()
     driver.focus('Company', false)

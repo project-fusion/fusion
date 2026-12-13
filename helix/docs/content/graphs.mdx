@@ -211,11 +211,13 @@ const connection = connectGraph(frame, driver)
 - **Press a hub, or call `driver.focus('Memory')`, to move in on a group.** The
   other groups go, and its notes open as a column beside its hub, each named
   after its dot. On a drawing under 480 pixels wide they open as an outline
-  under the hub instead, so each name has the drawing's width. Press the hub again, or call `driver.focus(undefined)`, to go
+  under the hub instead, so each name has the drawing's width. A Back to All
+  Groups button sits in the drawing's top corner while a group is focused. Press it, or the hub again, or call `driver.focus(undefined)`, to go
   back to the ring.
 - **While a note is selected, the other names stay where they are**, faint.
 - On a narrow screen the frame's list names the notes, the selection and its
-  links included, and the ring shows its groups and dots.
+  links included, and the ring shows its groups and dots. The selected note's
+  name is the one the drawing shows, in a line under the ring.
 
 ## Free the Renderer
 
