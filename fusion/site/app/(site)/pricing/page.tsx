@@ -307,9 +307,7 @@ export default function Page() {
                 <helix-text as="h3" class={styles.questionName}>
                   {question.name}
                 </helix-text>
-                <helix-text as="p" emphasis="muted">
-                  {question.body}
-                </helix-text>
+                <helix-text as="p">{question.body}</helix-text>
               </div>
             ))}
           </div>

@@ -150,7 +150,7 @@
 }
 
 .amount {
-  font-size: clamp(2.5rem, 4vw, 3.25rem);
+  font-size: var(--site-text-title);
   font-weight: var(--helix-weight-semibold);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
@@ -583,7 +583,6 @@
 
 /* The answers start where the table's Site column does. */
 .question > helix-text[as="p"] {
-  color: color-mix(in oklab, var(--helix-color-foreground) 78%, var(--helix-color-background));
   max-inline-size: 60ch;
   padding-inline-start: var(--helix-space-md);
 }
