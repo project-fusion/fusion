@@ -113,7 +113,7 @@ export function ProductPage({
                 wrap
               >
                 {link(action, { 'data-button': 'solid', 'data-button-tone': 'primary' })}
-                {secondary && link(secondary, { 'data-button': 'subtle' })}
+                {secondary && link(secondary, { 'data-button': 'outlined' })}
               </helix-flex>
             </helix-flex>
 

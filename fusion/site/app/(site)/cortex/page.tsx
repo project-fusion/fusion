@@ -99,7 +99,7 @@ export default function Page() {
                 {/* The docs, where the thesis was: a developer who has read
                     the claim looks for how to use it, and the kicker above
                     still leads to where the work stands. */}
-                <Link data-button="subtle" href="/cortex/docs">
+                <Link data-button="outlined" href="/cortex/docs">
                   Read the Docs
                 </Link>
               </helix-flex>
@@ -121,6 +121,8 @@ export default function Page() {
                 ></helix-copy-button>
               </helix-flex>
             </helix-flex>
+
+            <p className={hero.heroWorks}>Engram, Trace, and Recall are in the command line.</p>
           </helix-flex>
         </section>
 

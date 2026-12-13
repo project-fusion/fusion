@@ -380,5 +380,18 @@
 .hero.heroTop {
   align-items: flex-start;
   min-block-size: auto;
-  padding-block-start: calc(var(--helix-size-header) + var(--site-hero-top));
+  padding-block: calc(var(--helix-size-header) + var(--site-hero-top))
+    calc(var(--site-hero-top) * 1.5);
+}
+
+/* On a phone the headline drops a step and balances its lines, so none of
+   the five runs past four lines or leaves a word alone on the first. */
+.heroTop .tDisplay {
+  text-wrap: balance;
+}
+
+@media (width < 30rem) {
+  .heroTop .tDisplay {
+    font-size: calc(var(--helix-text-3xl) * 0.9);
+  }
 }

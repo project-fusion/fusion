@@ -407,10 +407,11 @@ export function MapsHero({
           <Link data-button="solid" data-button-tone="primary" href="#get-started">
             Get Started
           </Link>
-          <Link data-button="subtle" href="/design/theme?layout=map">
+          <Link data-button="outlined" href="/design/theme?layout=map">
             Build Your Theme
           </Link>
         </helix-flex>
+        <p className={hero.heroWorks}>Free during the beta.</p>
         {/* What the first swatch is, in words: a color alone does not say it is
             a whole theme, or where it came from, or that there is a way back. */}
         {sent ? (

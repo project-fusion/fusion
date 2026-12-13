@@ -4,12 +4,10 @@ import type { HelixAppHeader, HelixMegamenu } from '@fusion.dev/helix'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
-import { AppShot } from '@/components/app-shot/app-shot'
 import { PreferencesDrawer } from '@/components/preferences/preferences'
 import { hasMark, ProductMark } from '@/components/product-mark/product-mark'
 import { type Findable, SiteFind } from '@/components/site-find/site-find'
 import { Wordmark } from '@/components/wordmark/wordmark'
-import { CONVERSATION } from '@/content/hartley/hartley'
 import { GROUPS, PRODUCTS, showsState, stateAppearance } from '@/content/products/products'
 import { APP, MAILTO } from '@/utils/site/site'
 import styles from './site-nav.module.css'
@@ -100,7 +98,7 @@ function ProductGroups({
                       </span>
                     )}
                   </Link>
-                  {product.places.length > 0 && (
+                  {(product.places.length > 0 || product.soon) && (
                     <div className={styles.places}>
                       {product.places.map((place) => (
                         <Link
@@ -111,18 +109,15 @@ function ProductGroups({
                           {place.title}
                         </Link>
                       ))}
+                      {/* In the row with the places, as text with a small
+                          state, since it is named and has no page yet. */}
+                      {product.soon && (
+                        <span className={styles.soon}>
+                          {product.soon}
+                          <span className={styles.soonTag}>Coming Soon</span>
+                        </span>
+                      )}
                     </div>
-                  )}
-                  {/* A row of its own under the places, its name in the
-                      places' quiet ink and its state in the tag every state
-                      on the site wears. */}
-                  {product.soon && (
-                    <p className={styles.soon}>
-                      {product.soon}
-                      <helix-tag data-density="sm" tone="neutral">
-                        Coming Soon
-                      </helix-tag>
-                    </p>
                   )}
                 </li>
               ))}
@@ -135,20 +130,42 @@ function ProductGroups({
   )
 }
 
+/** The request and the first steps in the session Hartley's page shows. */
+const SCENE = {
+  ask: 'The cart total is wrong when someone applies the same discount code twice.',
+  steps: [
+    { target: 'applyDiscount', verb: 'Search' },
+    { target: 'src/cart/total.ts', verb: 'Read' },
+  ],
+}
+
 /**
- * The featured card at the panel's end: one link, to Hartley's page, with a
- * picture of the app. **It does not repeat Hartley's row**: no second name and
- * tag, and it opens the product's page, never an email. The picture is
- * decoration at this size, so it is hidden from screen readers.
+ * The featured card under the Use side: one link, to Hartley's page, with a
+ * moment of a session over its name. **It does not repeat Hartley's row**: no
+ * second name, tag or line, and it opens the product's page, never an email.
+ * The moment is decoration, so it is hidden from screen readers.
  */
 function Featured() {
   return (
     <Link className={styles.featured} href="/hartley">
-      <span aria-hidden="true" className={styles.featuredShot}>
-        <AppShot folder="hartley" shot={{ ...CONVERSATION, alt: '' }} sizes="40rem" />
+      {/* **One moment of the session on Hartley's page, set in type**: the
+          request and the first two steps, which a picture of the whole
+          window shrank to noise at a card's width. */}
+      <span aria-hidden="true" className={styles.featuredScene}>
+        <span className={styles.featuredAsk}>{SCENE.ask}</span>
+        {SCENE.steps.map((step) => (
+          <span className={styles.featuredStep} key={step.target}>
+            <span className={styles.featuredDone} />
+            {step.verb} <code>{step.target}</code>
+          </span>
+        ))}
       </span>
-      <strong>See Hartley at Work</strong>
-      <span>Answers, researches, and works in your files, by text or voice.</span>
+      <strong>
+        See Hartley at Work{' '}
+        <span aria-hidden="true" className={styles.featuredArrow}>
+          →
+        </span>
+      </strong>
     </Link>
   )
 }

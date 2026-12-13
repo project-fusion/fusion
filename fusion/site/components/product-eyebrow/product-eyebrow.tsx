@@ -22,7 +22,7 @@ export function ProductEyebrow({
 }) {
   return (
     <p className={styles.eyebrow}>
-      <ProductMark bare id={mark} size={28} />
+      <ProductMark bare id={mark} size={24} />
       <span className={styles.name}>{name}</span>
       {showsState(state) && (
         <helix-tag data-density="sm" tone={stateAppearance(state)}>
