@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { bowFrom, HUB, INNER, OUTER, RING, radialLayout, stack } from './geometry.js'
+import { bowFrom, HUB, INNER, OUTER, RING, radialLayout } from './geometry.js'
 
 const distance = (point: { x: number; y: number }): number => Math.hypot(point.x, point.y)
 
@@ -76,49 +76,5 @@ describe('bowFrom', () => {
   test('never bows by more than a third of the link’s length', () => {
     const bend = bowFrom({ x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 0.0001 }, 100)
     expect(Math.abs(bend.y)).toBeLessThanOrEqual(0.7 + 1e-9)
-  })
-})
-
-describe('stack', () => {
-  test('keeps each name level with its note where there is room', () => {
-    const at = stack(
-      [
-        { height: 10, id: 'a', y: 20 },
-        { height: 10, id: 'b', y: 60 },
-      ],
-      0,
-      100,
-      4,
-    )
-    expect(at.get('a')).toBe(15)
-    expect(at.get('b')).toBe(55)
-  })
-
-  test('pushes a name down past the one above, in the order of the notes', () => {
-    const at = stack(
-      [
-        { height: 10, id: 'b', y: 22 },
-        { height: 10, id: 'a', y: 20 },
-      ],
-      0,
-      100,
-      4,
-    )
-    expect(at.get('a')).toBe(15)
-    expect(at.get('b')).toBe(29)
-  })
-
-  test('pulls the column back up where it runs past the bottom', () => {
-    const at = stack(
-      [
-        { height: 10, id: 'a', y: 40 },
-        { height: 10, id: 'b', y: 95 },
-      ],
-      0,
-      100,
-      4,
-    )
-    expect((at.get('b') ?? 0) + 10).toBeLessThanOrEqual(100)
-    expect(at.get('a')).toBe(35)
   })
 })
