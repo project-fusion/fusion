@@ -257,13 +257,14 @@
   padding-inline-start: calc(var(--mark-size) + var(--helix-space-md));
 }
 
-/* **Quiet links**: the muted ink of the line above at a regular weight, so
-   the product's semibold name stays the one heading in its row, and the
+/* **Quiet links**, one step below the line above (the owner, December 13,
+   2026): the line's muted ink taken a step toward the panel, at a regular
+   weight, so the name, its line and its places read in that order. The
    page's ink with an underline where the pointer is. */
 .places a {
   align-items: center;
   block-size: auto;
-  color: color-mix(in oklab, var(--helix-color-foreground) 82%, var(--helix-color-surface));
+  color: color-mix(in oklab, var(--helix-color-foreground-muted) 85%, var(--helix-color-surface));
   display: inline-flex;
   gap: var(--helix-space-xs);
   font-weight: var(--helix-weight-regular);
