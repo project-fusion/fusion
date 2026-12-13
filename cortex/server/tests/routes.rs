@@ -118,7 +118,7 @@ struct Refused;
 
 #[async_trait]
 impl fusion_cortex_core::embed::Embedder for Refused {
-    fn model(&self) -> &str {
+    fn model(&self) -> &'static str {
         "test/refused"
     }
 
