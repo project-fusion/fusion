@@ -1379,9 +1379,6 @@ helix-toggle[disabled]::part(item) {
   align-items: center;
   color: var(--helix-color-foreground-muted);
   display: flex;
-  /* `xs` rather than `2xs`: at four the mark and the name read as one crowded
-     lockup, and the name is a product's rather than a caption on the mark. */
-  gap: var(--helix-space-xs);
   font-family: var(--helix-font-sans);
   font-size: var(--helix-text-xs);
   font-weight: var(--helix-weight-medium);
@@ -1391,7 +1388,26 @@ helix-toggle[disabled]::part(item) {
      28: measured in Chromium, heading bottom at 35 and the first row's name at
      63. */
   margin: var(--helix-space-none) var(--helix-space-none) var(--helix-space-2xs);
-  padding-inline: var(--helix-space-sm);
+  /* **The name starts where its rows' names start**, past the column they lead
+     with: below. A group of plain links has none, and starts at the links' own
+     `sm`. */
+  padding-inline: var(--_megamenu-heading-start, var(--helix-space-sm)) var(--helix-space-sm);
+}
+
+/* Rows that reserve the current-page dot: the row's `sm`, the dot's `xs`, and
+   the `sm` between the dot and the name. At `sm` alone the heading stood 20
+   pixels left of the names (December 13, 2026). */
+[data-megamenu-group]:has(> [data-megamenu-item]) {
+  --_megamenu-heading-start: calc(var(--helix-space-sm) * 2 + var(--helix-space-xs));
+}
+
+/* Rows that lead with an icon, the dot's cell taken by the icon: 36 pixels
+   left of the names at `sm` alone, on the icons rather than the words. */
+[data-megamenu-group]:has(
+  > [data-megamenu-item] > :where(helix-icon, img, svg),
+  > helix-megamenu-item:state(has-icon)
+) {
+  --_megamenu-heading-start: calc(var(--helix-space-sm) * 2 + var(--helix-size-icon-lg));
 }
 
 /* The product's own mark, where the product is named. */
@@ -1399,11 +1415,16 @@ helix-toggle[disabled]::part(item) {
   --icon-size: var(--helix-size-icon-sm);
 
   flex: 0 0 auto;
-  /* Hung back into the heading's own inset, so the name starts where the rows
-     under it start. Measured at 1440 without the pull: the name at 116 and the
-     first row's title at 104, twelve apart, which reads as a heading indented
-     from its own list. */
-  margin-inline-start: calc(var(--helix-space-sm) - var(--helix-space-xs) - var(--icon-size));
+  /* Hung back into the heading's own inset, its width and the space after it,
+     so the name starts where the rows' names start and the mark stands in the
+     column they lead with.
+
+     **The space is the mark's margin, not the heading's `gap`.** A Text heading
+     draws its mark and name inside its own `h3`, where the heading's `gap`
+     never reaches, so the name stood 8 pixels short of the rows' names there.
+     `xs` rather than `2xs`: at four the mark and the name read as one crowded
+     lockup, and the name is a product's rather than a caption on the mark. */
+  margin-inline: calc((var(--icon-size) + var(--helix-space-xs)) * -1) var(--helix-space-xs);
 }
 
 /* A destination with a name and a sentence about it. */
