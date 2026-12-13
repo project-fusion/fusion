@@ -1,0 +1,45 @@
+- row "Task Owner Points":
+  - columnheader "Task":
+    - button "Task"
+  - columnheader "Owner":
+    - button "Owner"
+  - columnheader "Points":
+    - button "Points"
+- rowgroup "In progress 2 rows":
+  - row "In progress 2 rows":
+    - rowheader "In progress 2 rows"
+  - row "Move search to the server":
+    - rowheader "Move search to the server"
+    - gridcell "Grace"
+    - gridcell "5"
+  - row "Add grouped rows":
+    - rowheader "Add grouped rows"
+    - gridcell "Ada"
+    - gridcell "8"
+- rowgroup "To do 3 rows":
+  - row "To do 3 rows":
+    - rowheader "To do 3 rows"
+  - row "Write the release notes":
+    - rowheader "Write the release notes"
+    - gridcell "Ada"
+    - gridcell "3"
+  - row "Rename the export button":
+    - rowheader "Rename the export button"
+    - gridcell "Grace"
+    - gridcell "1"
+  - row "Review the empty state":
+    - rowheader "Review the empty state"
+    - gridcell "Ada"
+    - gridcell "2"
+- rowgroup "Done 2 rows":
+  - row "Done 2 rows":
+    - rowheader "Done 2 rows"
+  - row "Fix the date filter":
+    - rowheader "Fix the date filter"
+    - gridcell "Linus"
+    - gridcell "2"
+  - row "Cache the column widths":
+    - rowheader "Cache the column widths"
+    - gridcell "Linus"
+    - gridcell "3"
+- status
