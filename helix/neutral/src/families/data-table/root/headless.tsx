@@ -9,7 +9,7 @@ import {
   View,
   Wrap,
 } from '../../../render.js'
-import { events, props } from './api.js'
+import { dataTableRoot, events, paginationExports, props } from './api.js'
 
 /**
  * A table drawn from an array, in its headless tier: columns written as
@@ -35,17 +35,7 @@ export default headless('data-table', {
   props,
   events,
   states: ['empty', 'error', 'grouped', 'loading', 'settled'],
-  dataTableRoot: {
-    data: 'rows',
-    empty: 'empty',
-    every: 'every',
-    heads: 'heads',
-    more: 'more',
-    nests: 'nests',
-    pagination: 'pagination',
-    rows: 'rows',
-    waiting: 'waiting',
-  },
+  dataTableRoot,
   render: ({ dataTableRoot, entry, props }) => (
     <>
       <View part="toolbar">
@@ -325,21 +315,7 @@ export default headless('data-table', {
         {dataTableRoot.pagination && (
           <Wrap
             draws="pagination"
-            exports={{
-              first: true,
-              gap: true,
-              indicator: true,
-              item: true,
-              last: true,
-              list: true,
-              live: true,
-              mark: true,
-              next: true,
-              page: true,
-              'page-current': true,
-              previous: true,
-              status: true,
-            }}
+            exports={paginationExports}
             part="pagination"
           />
         )}
