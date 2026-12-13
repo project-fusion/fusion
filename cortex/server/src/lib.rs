@@ -1,0 +1,30 @@
+//! Hosted team memory: an HTTP service over shared Postgres stores, one
+//! schema per organization.
+//!
+//! **The service is the only writer.** No client holds a database credential:
+//! Hartley and `cortex` reach an organization's memory through this service,
+//! which checks who is asking, keeps each organization in its own schema and
+//! role ([`Stores`]), and opens every store in Engram's shared mode, so
+//! nothing personal is kept, a fact's trust comes from its sources, and every
+//! change is logged.
+//!
+//! **Who may ask is the host's to say.** An [`Authorizer`] turns a platform's
+//! sign-in into a member of an organization and names the organization's
+//! settings. This crate is public and runs with any authorizer; Fusion's own,
+//! over its control plane, lives with Fusion's platform.
+//!
+//! **`/v1` only gains fields.** Every response carries the schema version it
+//! was written to, in its body and in the `cortex-schema` header, and a client
+//! draws a field or a kind it does not know as nothing new.
+
+mod authorize;
+mod http;
+mod stores;
+
+pub use authorize::{Authorizer, Member, Organization, Refusal, Role};
+pub use http::{serve, Server};
+pub use stores::Stores;
+
+/// The version of `/v1` responses this release writes. It rises when a
+/// response gains a field a client may want to know is there.
+pub const SCHEMA: u32 = 1;

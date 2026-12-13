@@ -1,0 +1,149 @@
+//! One shared store for each organization, each in its own schema and role.
+
+use std::collections::HashMap;
+
+use fusion_cortex_core::{postgres::Database, Error, Result};
+use fusion_cortex_engram::store::Postgres;
+use tokio::sync::Mutex;
+use uuid::Uuid;
+
+/// The organizations' stores in one database, opened once each and kept.
+///
+/// **Each organization is a schema owned by a role of its own**, named from
+/// its id: `org_<id>` and `org_<id>_rw`. Every transaction on its store takes
+/// that role and that schema alone ([`Database::within`]), and the service's
+/// login holds each role only to switch to it, so a transaction that misses
+/// the switch reaches no organization.
+///
+/// **A store is kept, not opened per request**, so its turns to write are
+/// the organization's, and one organization's queue of writers cannot take
+/// the pool every organization shares.
+pub struct Stores {
+    database: Database,
+    open: Mutex<HashMap<Uuid, Postgres>>,
+}
+
+impl Stores {
+    /// The stores in `database`, whose login provisions organizations and
+    /// switches to their roles.
+    #[must_use]
+    pub fn new(database: Database) -> Self {
+        Self {
+            database,
+            open: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// The schema `organization` is kept in.
+    #[must_use]
+    pub fn schema(organization: Uuid) -> String {
+        format!("org_{}", organization.simple())
+    }
+
+    /// The role that owns `organization`'s schema.
+    #[must_use]
+    pub fn role(organization: Uuid) -> String {
+        format!("org_{}_rw", organization.simple())
+    }
+
+    /// `organization`'s store, opened shared the first time it is asked for
+    /// and kept after.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the organization was never provisioned, or its
+    /// store cannot be opened.
+    pub async fn store(&self, organization: Uuid) -> Result<Postgres> {
+        if let Some(store) = self.open.lock().await.get(&organization) {
+            return Ok(store.clone());
+        }
+        let held = self
+            .database
+            .within(&Self::schema(organization), &Self::role(organization))?;
+        let opened = Postgres::over(held).await?.shared().await?;
+        // Another request may have opened it meanwhile: the first one kept
+        // stays, so the organization keeps one set of turns.
+        let mut open = self.open.lock().await;
+        Ok(open.entry(organization).or_insert(opened).clone())
+    }
+
+    /// Makes `organization`'s role and schema where they are missing, and
+    /// lets this login switch to the role, and nothing more:
+    ///
+    /// - the role cannot log in, and owns only its schema;
+    /// - the login is granted it `WITH INHERIT FALSE, SET TRUE`, so it holds
+    ///   none of the role's rights until a transaction switches (Postgres 16
+    ///   and later);
+    /// - the role may use the schema pgvector is installed in, where it is.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the login may not make roles or schemas.
+    pub async fn provision(&self, organization: Uuid) -> Result<()> {
+        let schema = Self::schema(organization);
+        let role = Self::role(organization);
+        // Both names are made from a UUID's hex digits, so they need no
+        // quoting and can carry nothing else.
+        let sql = format!(
+            "DO $$ BEGIN
+                 IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{role}') THEN
+                     CREATE ROLE {role} NOLOGIN;
+                 END IF;
+             END $$;
+             GRANT {role} TO CURRENT_USER WITH INHERIT FALSE, SET TRUE;
+             CREATE SCHEMA IF NOT EXISTS {schema} AUTHORIZATION {role};
+             DO $$ DECLARE home TEXT; BEGIN
+                 SELECT namespace.nspname INTO home
+                 FROM pg_extension extension
+                 JOIN pg_namespace namespace ON namespace.oid = extension.extnamespace
+                 WHERE extension.extname = 'vector';
+                 IF home IS NOT NULL THEN
+                     EXECUTE format('GRANT USAGE ON SCHEMA %I TO {role}', home);
+                 END IF;
+             END $$;"
+        );
+        sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+            .execute(self.database.pool())
+            .await
+            .map_err(|error| Error::Storage(error.to_string()))?;
+        Ok(())
+    }
+
+    /// Drops `organization`'s schema, with everything its store held, and
+    /// its role. The schema is dropped as its role, which owns it, since the
+    /// login holds no rights of its own there.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the drop fails.
+    pub async fn remove(&self, organization: Uuid) -> Result<()> {
+        self.open.lock().await.remove(&organization);
+        let schema = Self::schema(organization);
+        let role = Self::role(organization);
+        let held: bool =
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)")
+                .bind(&role)
+                .fetch_one(self.database.pool())
+                .await
+                .map_err(|error| Error::Storage(error.to_string()))?;
+        if !held {
+            return Ok(());
+        }
+        let failed = |error: sqlx::Error| Error::Storage(error.to_string());
+        // The role is taken for this transaction only, so a pooled connection
+        // never goes back to the pool as an organization's role.
+        let mut transaction = self.database.pool().begin().await.map_err(failed)?;
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "SET LOCAL ROLE {role}; DROP SCHEMA IF EXISTS {schema} CASCADE"
+        )))
+        .execute(&mut *transaction)
+        .await
+        .map_err(failed)?;
+        transaction.commit().await.map_err(failed)?;
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP ROLE {role}")))
+            .execute(self.database.pool())
+            .await
+            .map_err(failed)?;
+        Ok(())
+    }
+}

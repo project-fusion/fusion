@@ -17,6 +17,7 @@ spine, not a module.
 | Core | `fusion-cortex-core` | Ids, the provider and embedder abstractions, shared errors, storage locations, and the Postgres connection and migrations the stores share |
 | Providers | `fusion-cortex-provider` | Model clients, one per API and each a feature, local first |
 | Extraction | `fusion-cortex-extract` | Typed extraction: a reply checked against a schema, one retry, and its trace |
+| Server | `fusion-cortex-server` | Hosted team memory: an HTTP service over shared Postgres stores, one schema per organization, behind an authorizer the host supplies |
 
 ## Invariants
 
