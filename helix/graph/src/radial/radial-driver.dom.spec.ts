@@ -121,7 +121,7 @@ describe('radialDriver', () => {
       Number(paths[1]?.getAttribute('stroke-width')),
     )
     /* Each is a curve, bowed clear of its hub. */
-    expect(paths[1]?.getAttribute('d')).toContain('Q')
+    expect(paths[1]?.getAttribute('d')).toContain('C')
   })
 
   test('rings the selected note in the page’s ink and names it', () => {

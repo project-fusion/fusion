@@ -41,6 +41,13 @@ export const polar = (angle: number, share: number): Point => ({
 /** How many notes a fan holds on one arc before it alternates two rows. */
 export const ONE_ARC = 5
 
+/** How near upright a hub's bearing is, as its sine, before its notes split either side of its spoke. */
+export const UPRIGHT = 0.9
+
+/** How far either side of an upright hub's spoke its notes stand, and how far apart its rows are, as shares of the ring. */
+const SPLIT_X = 0.1
+const SPLIT_ROW = 0.11
+
 /** How many middle notes flank the middle hub before they go round in rows. */
 export const FLANKED = 6
 
@@ -113,6 +120,22 @@ export const radialLayout = (
         /* The middle group goes round in three rows close to the center. */
         const angle = (index / list.length) * Math.PI * 2 + 0.2
         places.set(note.id, polar(angle, 0.15 + (index % 3) * 0.055))
+        return
+      }
+      /* **A hub straight above or below the middle splits its notes** into
+         pairs either side of its spoke, a row apiece going outward, with an
+         odd last note on the spoke itself: fanned, their level names ran into
+         one another above the pill (radial review, December 13, 2026). */
+      if (Math.abs(Math.sin(hub.angle)) > UPRIGHT && list.length <= ONE_ARC) {
+        const out = Math.sign(Math.sin(hub.angle))
+        const pairs = Math.floor(list.length / 2)
+        const rows = Math.ceil(list.length / 2)
+        const row = Math.floor(index / 2)
+        const alone = index === list.length - 1 && list.length % 2 === 1
+        const reach = arc * RING - (rows - 1 - row) * SPLIT_ROW * RING
+        const side = alone ? 0 : index % 2 ? 1 : -1
+        const wide = (SPLIT_X + (pairs > 1 ? row * SPLIT_X * 0.6 : 0)) * RING
+        places.set(note.id, { x: hub.x + side * wide, y: out * reach })
         return
       }
       const spread = Math.min(WIDEST, per * list.length)

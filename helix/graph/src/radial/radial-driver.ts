@@ -4,7 +4,7 @@ import { type DrawnLink, type DrawnNode, linkKey } from '../connect-graph/diff.j
 import type { GraphLooks } from '../connect-graph/looks.js'
 import type { GraphPoint } from '../connect-graph/seed.js'
 import { type Box, chromeOver, clearOf, ease, gesturesHeld } from '../overlay/overlay.js'
-import { bowFrom, HUB, OUTER, PER_NOTE, type Point, RING, radialLayout } from './geometry.js'
+import { bowFrom, HUB, OUTER, PER_NOTE, type Point, polar, RING, radialLayout } from './geometry.js'
 
 /** How the radial drawing is laid out where a note does not say. */
 export interface RadialDriverOptions {
@@ -59,6 +59,38 @@ const LINKS_FROM = 480
 
 /** How wide a focused group's names run at most, in pixels. */
 const COLUMN = 300
+
+/** How much a curve's extra length weighs against what it crosses, in the cost a link's route is chosen by. */
+const DETOUR = 6
+
+/** How much a curve's turning past a quarter turn weighs, a radian at a time. */
+const TURN = 16
+
+/** How many control points a side the search for a link's route tries across the drawing. */
+const GRID = 8
+
+/** A link's curve between its ends: the two control points of a cubic. */
+interface Bend {
+  first: Point
+  second: Point
+}
+
+/** The point `at` of the way along a link's curve. */
+const along = (from: Point, bend: Bend, to: Point, at: number): Point => {
+  const rest = 1 - at
+  const a = rest ** 3
+  const b = 3 * rest ** 2 * at
+  const c = 3 * rest * at ** 2
+  const d = at ** 3
+  return {
+    x: a * from.x + b * bend.first.x + c * bend.second.x + d * to.x,
+    y: a * from.y + b * bend.first.y + c * bend.second.y + d * to.y,
+  }
+}
+
+/** How far in from a phone outline's start its trunk runs and its dots sit, in pixels. */
+const OUTLINE_TRUNK = 14
+const OUTLINE_DOT = 30
 
 /** A note's dot, in pixels across its radius, from its size: a leaf about three, a hub about seven. */
 const radiusOf = (size: number): number => 2.6 + Math.min(Math.max(size, 0), 10) * 0.45
@@ -200,6 +232,8 @@ export const radialDriver = (
   container.append(svg)
 
   const nodes = new Map<string, DrawnNode>()
+  /* Each drawn link's chosen curve, kept until the layout or the scale moves. */
+  const routes = new Map<string, Bend>()
   const links = new Map<string, DrawnLink>()
   let looks: GraphLooks | undefined
   let groups: readonly GraphGroup[] = []
@@ -225,6 +259,12 @@ export const radialDriver = (
   const shrink = (): number => {
     const { width } = sizeOfBox()
     return width > 1 && width < 480 ? 0.76 : 1
+  }
+
+  /** Whether the drawing is a phone's: the list names its notes, and a focused group opens as an outline under its hub. */
+  const isNarrow = (): boolean => {
+    const { width } = sizeOfBox()
+    return width >= 2 && width < LINKS_FROM
   }
 
   /** Tells the frame which group is in view, which its legend marks. */
@@ -256,6 +296,7 @@ export const radialDriver = (
       sizeOfBox().width >= 900 ? 0.13 : PER_NOTE,
     )
     hubAt = laid.hubs
+    routes.clear()
     for (const [id, place] of laid.places) {
       const node = nodes.get(id)
       if (node) {
@@ -270,7 +311,9 @@ export const radialDriver = (
     const { height } = sizeOfBox()
     const room = clearing()
     const tall = height - 36 - room.top - room.bottom
-    return Math.max(28, Math.min(tall / Math.max(count, 1), 52))
+    /* On a phone the hub takes a row of its own above the outline. */
+    const rows = isNarrow() ? count + 1 : count
+    return Math.max(28, Math.min(tall / Math.max(rows, 1), 52))
   }
 
   /**
@@ -286,13 +329,27 @@ export const radialDriver = (
       return
     }
     const hub = hubAt.get(focus)
+    /* The group's own order, the one its fan keeps, top to bottom. */
+    const place = groups.find((group) => group.name === focus)?.ids ?? []
     const members = [...nodes.values()]
       .filter((node) => groupOf(node.id) === focus)
-      .sort((one, other) => one.y - other.y || one.x - other.x)
+      .sort((one, other) => place.indexOf(one.id) - place.indexOf(other.id))
     if (!hub || members.length === 0) {
       return
     }
     const scale = rowOf(members.length)
+    if (isNarrow()) {
+      /* **On a phone the group opens as an outline under its hub**: a row
+         apiece below the pill, each dot just in from the pill's start, so
+         each name has nearly the drawing's width. Beside the hub, the names
+         wrapped to three rows against the zoom controls (radial review,
+         December 13, 2026). */
+      const start = hub.x - outlineIndent(members.length) / scale
+      members.forEach((node, index) => {
+        nodes.set(node.id, { ...node, x: start + OUTLINE_DOT / scale, y: hub.y + index + 1 })
+      })
+      return
+    }
     const across = 84 / scale
     members.forEach((node, index) => {
       nodes.set(node.id, {
@@ -301,6 +358,11 @@ export const radialDriver = (
         y: hub.y + index - (members.length - 1) / 2,
       })
     })
+  }
+
+  /** How far a phone outline's start sits left of its hub's middle, in pixels: half the hub's pill. */
+  function outlineIndent(count: number): number {
+    return pillOf(focus ?? '', count, false, shrink()).width / 2
   }
 
   /** Whether a note or a hub is outside the group the view is in, which fades it away. */
@@ -408,6 +470,25 @@ export const radialDriver = (
       }
     }
     const selecting = [...nodes.keys()].some((id) => current.node(id).selected)
+    const outline = focus !== undefined && hubAt.has(focus) && isNarrow()
+    if (outline) {
+      /* The phone outline: one trunk down from the pill's underside, and a short branch to each dot. */
+      const hub = hubAt.get(focus as string) as Point
+      const members = [...nodes.values()].filter(
+        (node) => groupOf(node.id) === focus && !current.node(node.id).hidden,
+      )
+      if (members.length > 0) {
+        const trunk = hub.x - (outlineIndent(members.length) - OUTLINE_TRUNK) / view.scale
+        const last = Math.max(...members.map((node) => node.y))
+        const ink = `stroke="${current.quiet}" stroke-opacity="0.45" stroke-width="1" vector-effect="non-scaling-stroke"`
+        marks.push(`<line x1="${trunk}" y1="${hub.y}" x2="${trunk}" y2="${last}" ${ink}/>`)
+        for (const node of members) {
+          marks.push(`<line x1="${trunk}" y1="${node.y}" x2="${node.x}" y2="${node.y}" ${ink}/>`)
+        }
+      }
+      spokes.innerHTML = marks.join('')
+      return
+    }
     for (const node of nodes.values()) {
       const look = current.node(node.id)
       if (look.hidden) {
@@ -448,19 +529,34 @@ export const radialDriver = (
         }
       })
     /* How many of the curve's points fall on a pill, so a line can bend around one instead of through it. */
-    const hits = (from: Point, bend: Point, to: Point, ends: readonly string[]): number => {
+    const hits = (from: Point, bend: Bend, to: Point, ends: readonly string[]): number => {
       /* A pill weighs most: a line through one reads as a link to its group. A name or a dot only crowds. */
       const blocks: [Box, number][] = [
-        ...walls.map((box): [Box, number] => [box, 20]),
-        ...nameBoxes.map((box): [Box, number] => [box, 2]),
+        ...walls.map((box): [Box, number] => [box, 10]),
+        ...nameBoxes.map((box): [Box, number] => [box, 8]),
         ...dots.filter((dot) => !ends.includes(dot.id)).map((dot): [Box, number] => [dot.box, 3]),
       ]
       let count = 0
-      /* The ends are left out: a line leaves a dot that may sit beside a pill. */
-      for (let step = 2; step < 23; step += 1) {
+      /* A long way round costs too, so of two clear curves the plainer one wins. */
+      let run = 0
+      let last = from
+      /* So does turning: a hook into a dot reads as a knot, not a link. */
+      let turned = 0
+      let heading: number | undefined
+      for (let step = 1; step <= 24; step += 1) {
         const at = step / 24
-        const x = (1 - at) ** 2 * from.x + 2 * (1 - at) * at * bend.x + at ** 2 * to.x
-        const y = (1 - at) ** 2 * from.y + 2 * (1 - at) * at * bend.y + at ** 2 * to.y
+        const { x, y } = along(from, bend, to, at)
+        run += Math.hypot(x - last.x, y - last.y)
+        const toward = Math.atan2(y - last.y, x - last.x)
+        if (heading !== undefined) {
+          turned += Math.abs(Math.atan2(Math.sin(toward - heading), Math.cos(toward - heading)))
+        }
+        heading = toward
+        last = { x, y }
+        /* The ends are left out: a line leaves a dot that may sit beside a pill. */
+        if (step < 2 || step > 22) {
+          continue
+        }
         for (const [box, weight] of blocks) {
           if (
             x > box.left - margin &&
@@ -472,7 +568,21 @@ export const radialDriver = (
           }
         }
       }
-      return count
+      const chord = Math.hypot(to.x - from.x, to.y - from.y) || 1
+      return count + (run / chord - 1) * DETOUR + Math.max(0, turned - Math.PI / 2) * TURN
+    }
+    /* Control points across the drawing, for curves no bow or turn found clear. */
+    const spread = boundsOf()
+    const grid: Point[] = []
+    if (spread) {
+      for (let row = 0; row < GRID; row += 1) {
+        for (let column = 0; column < GRID; column += 1) {
+          grid.push({
+            x: spread.left + ((spread.right - spread.left) * column) / (GRID - 1),
+            y: spread.top + ((spread.bottom - spread.top) * row) / (GRID - 1),
+          })
+        }
+      }
     }
     for (const link of links.values()) {
       const look = looks.link(link.source, link.target)
@@ -498,6 +608,15 @@ export const radialDriver = (
           x: middle.x + normal.x * share * length,
           y: middle.y + normal.y * share * length,
         })),
+        /* Through the open middle, between two hubs' spokes, where no name sits. */
+        ...[...hubAt.values()]
+          .filter((hub) => hub.x !== 0 || hub.y !== 0)
+          .flatMap((hub) => {
+            const turn = Math.PI / Math.max(hubAt.size - 1, 1)
+            return [hub.angle - turn, hub.angle + turn].flatMap((angle) =>
+              [0.25, 0.4, 0.55].map((share) => polar(angle, share)),
+            )
+          }),
         /* Round the outside of the ring, past every fan, where no bow beside the line is clear. */
         ...[1.05, 1.2, 1.35].map((share) => {
           const angle = Math.atan2(middle.y, middle.x)
@@ -505,19 +624,45 @@ export const radialDriver = (
           return { x: Math.cos(angle) * out, y: Math.sin(angle) * out }
         }),
       ]
-      let bend = tries[0] as Point
-      let least = Infinity
-      for (const one of tries) {
-        const count = hits(from, one, to, [link.source, link.target])
-        if (count < least) {
-          least = count
-          bend = one
+      /* Then curves that first leave the note outward from its hub, clear of its own pill, before they turn. */
+      const own = hubOf(link.source)
+      const away = { x: from.x - own.x, y: from.y - own.y }
+      const reach = Math.hypot(away.x, away.y) || 1
+      const leaving = [0.3, 0.5].flatMap((share) => {
+        const first = {
+          x: from.x + (away.x / reach) * share * length,
+          y: from.y + (away.y / reach) * share * length,
         }
-        if (count === 0) {
-          break
+        return tries.map((one): Bend => ({ first, second: one }))
+      })
+      const bends: Bend[] = [
+        ...tries.map(
+          (one): Bend => ({
+            first: {
+              x: from.x + ((one.x - from.x) * 2) / 3,
+              y: from.y + ((one.y - from.y) * 2) / 3,
+            },
+            second: { x: to.x + ((one.x - to.x) * 2) / 3, y: to.y + ((one.y - to.y) * 2) / 3 },
+          }),
+        ),
+        ...leaving,
+        ...grid.flatMap((first) => grid.map((second): Bend => ({ first, second }))),
+      ]
+      const key = `${link.source}>${link.target}@${view.scale.toFixed(2)}:${nameBoxes.length}`
+      let bend = routes.get(key)
+      if (!bend) {
+        let least = Infinity
+        for (const one of bends) {
+          const count = hits(from, one, to, [link.source, link.target])
+          if (count < least) {
+            least = count
+            bend = one
+          }
         }
+        bend ??= bends[0] as Bend
+        routes.set(key, bend)
       }
-      const d = `M${from.x} ${from.y}Q${bend.x} ${bend.y} ${to.x} ${to.y}`
+      const d = `M${from.x} ${from.y}C${bend.first.x} ${bend.first.y} ${bend.second.x} ${bend.second.y} ${to.x} ${to.y}`
       /* A halo of the ground under the line, so where it passes a spoke or a pill's edge it reads as its own. */
       marks.push(
         `<path d="${d}" fill="none" stroke="${looks.ground}" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/>`,
@@ -995,9 +1140,18 @@ export const radialDriver = (
       COLUMN,
       Math.max(0, ...ids.map((id) => widthOf(nodes.get(id)?.label ?? '', NAME))),
     )
+    const room = height - clear.top - clear.bottom
+    if (isNarrow()) {
+      /* The phone outline: the pill at the start, the hub's row and the notes' centered down the room. */
+      return {
+        scale,
+        x: hub.x - (18 + pill / 2 - width / 2) / scale,
+        y: hub.y + ids.length / 2 - (clear.top + room / 2 - height / 2) / scale,
+      }
+    }
     const block = pill / 2 + 84 + 14 + named
     const atX = Math.max(18 + pill / 2, (width - block) / 2 + pill / 2)
-    const atY = clear.top + (height - clear.top - clear.bottom) / 2
+    const atY = clear.top + room / 2
     return {
       scale,
       x: hub.x - (atX - width / 2) / scale,
