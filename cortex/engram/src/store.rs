@@ -486,6 +486,7 @@ mod sqlite {
             PRIMARY KEY (fact, episode)
         );
         CREATE INDEX IF NOT EXISTS reinforcements_by_episode ON reinforcements (episode);
+        CREATE INDEX IF NOT EXISTS facts_by_successor ON facts (superseded_by);
     ";
 
     /// The columns scopes and consolidation added on October 25, 2026, which a
@@ -857,8 +858,17 @@ mod sqlite {
             transaction: &mut sqlx::SqliteConnection,
             doomed: &HashMap<Id, Option<Id>>,
         ) -> Result<()> {
-            let links = Self::links(&mut *transaction).await?;
-            for (id, next) in &links {
+            let ids: Vec<String> = doomed.keys().map(ToString::to_string).collect();
+            let set = serde_json::to_string(&ids).map_err(storage)?;
+            let rows = sqlx::query(
+                "SELECT id, superseded_by FROM facts
+                 WHERE superseded_by IN (SELECT value FROM json_each(?))",
+            )
+            .bind(&set)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage)?;
+            for (id, next) in &Self::links_from(rows)? {
                 if doomed.contains_key(id) {
                     continue;
                 }
@@ -905,7 +915,14 @@ mod sqlite {
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage)?;
-            let links = Self::links(&mut *transaction).await?;
+            let rows = sqlx::query(
+                "SELECT id, superseded_by FROM facts WHERE id IN (SELECT value FROM json_each(?))",
+            )
+            .bind(serde_json::to_string(&doomed).map_err(storage)?)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage)?;
+            let links = Self::links_from(rows)?;
             let doomed_links: HashMap<Id, Option<Id>> = doomed
                 .iter()
                 .map(|id| {
@@ -955,12 +972,31 @@ mod sqlite {
                 .collect()
         }
 
-        /// Every fact's supersession link, by id.
-        async fn links(executor: impl sqlx::SqliteExecutor<'_>) -> Result<HashMap<Id, Option<Id>>> {
-            let rows = sqlx::query("SELECT id, superseded_by FROM facts")
-                .fetch_all(executor)
-                .await
-                .map_err(storage)?;
+        /// The supersession links along the lineage from `from` on, by id:
+        /// the fact itself and each fact after it, empty for an unknown id.
+        /// `UNION` keeps each row once, so a cycle ends the walk.
+        async fn chain(
+            executor: impl sqlx::SqliteExecutor<'_>,
+            from: Id,
+        ) -> Result<HashMap<Id, Option<Id>>> {
+            let rows = sqlx::query(
+                "WITH RECURSIVE chain (id, superseded_by) AS (
+                     SELECT id, superseded_by FROM facts WHERE id = ?
+                     UNION
+                     SELECT facts.id, facts.superseded_by
+                     FROM facts JOIN chain ON facts.id = chain.superseded_by
+                 )
+                 SELECT id, superseded_by FROM chain",
+            )
+            .bind(from.to_string())
+            .fetch_all(executor)
+            .await
+            .map_err(storage)?;
+            Self::links_from(rows)
+        }
+
+        /// The supersession links `rows` hold, by id.
+        fn links_from(rows: Vec<SqliteRow>) -> Result<HashMap<Id, Option<Id>>> {
             let mut links = HashMap::new();
             for row in rows {
                 let id = parse(&row.try_get::<String, _>("id").map_err(storage)?)?;
@@ -1068,7 +1104,7 @@ mod sqlite {
                 .unwrap_or(fact.trust);
             let mut contests = fact.contests;
             if let Some(old) = supersedes {
-                let links = Self::links(&mut *transaction).await?;
+                let links = Self::chain(&mut *transaction, old).await?;
                 if let Some(head) = super::head(&links, old) {
                     let held = Self::fact_trust(&mut *transaction, head)
                         .await?
@@ -1144,7 +1180,7 @@ mod sqlite {
                 .begin_with("BEGIN IMMEDIATE")
                 .await
                 .map_err(storage)?;
-            let links = Self::links(&mut *transaction).await?;
+            let links = Self::chain(&mut *transaction, fact).await?;
             let Some(head) = super::head(&links, fact) else {
                 return Ok(false);
             };
@@ -1243,8 +1279,11 @@ mod sqlite {
                 .begin_with("BEGIN IMMEDIATE")
                 .await
                 .map_err(storage)?;
-            let links = Self::links(&mut *transaction).await?;
-            let (Some(head), Some(target)) = (super::head(&links, old), super::head(&links, new))
+            let (older, newer) = (
+                Self::chain(&mut *transaction, old).await?,
+                Self::chain(&mut *transaction, new).await?,
+            );
+            let (Some(head), Some(target)) = (super::head(&older, old), super::head(&newer, new))
             else {
                 return Ok(false);
             };
@@ -1335,7 +1374,7 @@ mod sqlite {
                 .begin_with("BEGIN IMMEDIATE")
                 .await
                 .map_err(storage)?;
-            let links = Self::links(&mut *transaction).await?;
+            let links = Self::chain(&mut *transaction, fact).await?;
             let Some(head) = super::head(&links, fact) else {
                 return Ok(false);
             };
@@ -1408,10 +1447,16 @@ mod sqlite {
                 .begin_with("BEGIN IMMEDIATE")
                 .await
                 .map_err(storage)?;
-            let links = Self::links(&mut *transaction).await?;
-            let Some(next) = links.get(&fact) else {
+            let Some(row) = sqlx::query("SELECT superseded_by FROM facts WHERE id = ?")
+                .bind(fact.to_string())
+                .fetch_optional(&mut *transaction)
+                .await
+                .map_err(storage)?
+            else {
                 return Ok(false);
             };
+            let next: Option<String> = row.try_get("superseded_by").map_err(storage)?;
+            let next = &next.as_deref().map(parse).transpose()?;
             let sources: Vec<String> =
                 sqlx::query_scalar("SELECT episode FROM sources WHERE fact = ?")
                     .bind(fact.to_string())
@@ -1495,6 +1540,7 @@ pub(crate) mod conformance {
         an_episode_waits_for_consolidation_until_a_fact_derives_from_it(store).await;
         an_episode_is_recorded_once(store).await;
         superseding_mid_chain_leaves_one_current_fact(store).await;
+        a_long_lineage_keeps_one_head_and_forgetting_its_middle_repoints_past_it(store).await;
         reinforcing_adds_a_source_to_the_lineage_head(store).await;
         current_facts_are_most_confident_first(store).await;
         forgetting_a_trace_removes_its_episodes_and_the_facts_they_taught(store).await;
@@ -2280,6 +2326,67 @@ pub(crate) mod conformance {
         store.forget(trace).await.unwrap();
     }
 
+    async fn a_long_lineage_keeps_one_head_and_forgetting_its_middle_repoints_past_it(
+        store: &dyn Store,
+    ) {
+        let trace = Id::new();
+        let mut episodes = Vec::new();
+        let mut facts: Vec<Fact> = Vec::new();
+        // Each fact supersedes by the first id, so every write walks the
+        // whole lineage to its head.
+        for n in 0..24 {
+            let episode = record(store, &format!("lineage {n}"), trace).await;
+            let fact = Fact::new(format!("lineage fact {n}"), vec![episode.id], 0.5);
+            store
+                .assert_fact(&fact, facts.first().map(|first| first.id))
+                .await
+                .unwrap();
+            episodes.push(episode);
+            facts.push(fact);
+        }
+        let current = |facts: Vec<Fact>| -> Vec<String> {
+            facts
+                .into_iter()
+                .map(|fact| fact.content)
+                .filter(|content| content.starts_with("lineage fact"))
+                .collect()
+        };
+        assert_eq!(
+            current(store.current_facts().await.unwrap()),
+            ["lineage fact 23"]
+        );
+
+        store.forget_episode(episodes[10].id).await.unwrap();
+        assert!(store.fact(facts[10].id).await.unwrap().is_none());
+        assert_eq!(
+            store
+                .fact(facts[9].id)
+                .await
+                .unwrap()
+                .unwrap()
+                .superseded_by,
+            Some(facts[11].id)
+        );
+        assert!(store.reinforce(facts[0].id, episodes[0].id).await.unwrap());
+        assert_eq!(
+            store
+                .fact(facts[23].id)
+                .await
+                .unwrap()
+                .unwrap()
+                .reinforced_by,
+            [episodes[0].id]
+        );
+
+        assert!(store.delete_fact(facts[23].id).await.unwrap());
+        assert_eq!(
+            current(store.current_facts().await.unwrap()),
+            ["lineage fact 22"]
+        );
+        assert!(!store.delete_fact(facts[23].id).await.unwrap());
+        store.forget(trace).await.unwrap();
+    }
+
     async fn reinforcing_adds_a_source_to_the_lineage_head(store: &dyn Store) {
         let trace = Id::new();
         let first = record(store, "reinforce", trace).await;
@@ -2831,6 +2938,47 @@ mod tests {
         assert_eq!(reopened.episodes().await.unwrap(), [episode]);
         drop(reopened);
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_supersession_cycle_ends_the_walk_and_successors_are_read_by_index() {
+        use super::{Sqlite, Store};
+        use crate::{Episode, Fact};
+        use fusion_cortex_core::Id;
+
+        let store = Sqlite::in_memory().await.unwrap();
+        let episode = Episode::new("loop", Id::new());
+        store.record(&episode).await.unwrap();
+        let (a, b) = (
+            Fact::new("loop a", vec![episode.id], 0.5),
+            Fact::new("loop b", vec![episode.id], 0.5),
+        );
+        store.assert_fact(&a, None).await.unwrap();
+        store.assert_fact(&b, Some(a.id)).await.unwrap();
+        // A corrupted store: b points back at a.
+        sqlx::query("UPDATE facts SET superseded_by = ? WHERE id = ?")
+            .bind(a.id.to_string())
+            .bind(b.id.to_string())
+            .execute(&store.pool)
+            .await
+            .unwrap();
+
+        assert!(store.reinforce(a.id, episode.id).await.unwrap());
+        assert!(store.delete_fact(a.id).await.unwrap());
+
+        let plan: Vec<String> =
+            sqlx::query("EXPLAIN QUERY PLAN SELECT id FROM facts WHERE superseded_by = 'x'")
+                .fetch_all(&store.pool)
+                .await
+                .unwrap()
+                .iter()
+                .map(|row| sqlx::Row::get::<String, _>(row, "detail"))
+                .collect();
+        assert!(
+            plan.iter().any(|step| step.contains("facts_by_successor")),
+            "{plan:?}"
+        );
     }
 
     #[cfg(feature = "sqlite")]

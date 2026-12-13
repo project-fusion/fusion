@@ -86,12 +86,16 @@ const TRUST: &str = "
     ALTER TABLE facts ADD COLUMN IF NOT EXISTS contests UUID;
 ";
 
+/// The index on each fact's successor, added on December 13, 2026, so a
+/// write finds the facts that point at one fact without reading every fact.
+const SUCCESSORS: &str = "CREATE INDEX IF NOT EXISTS facts_by_successor ON facts (superseded_by);";
+
 /// The schema, a step at a time. A released step is never edited, and a
 /// change is a new step at the end.
 ///
 /// The `pgvector` column is no step, because it exists only where the server
 /// has the extension: [`Postgres::over`] adds it when it opens a database.
-const STEPS: &[&str] = &[MEMORY, MODEL, TRUST];
+const STEPS: &[&str] = &[MEMORY, MODEL, TRUST, SUCCESSORS];
 
 /// The columns a fact is read from. `SELECT *` would also read the generated
 /// `vector` column, whose type a schema without `pgvector` does not have.
@@ -654,22 +658,67 @@ impl Postgres {
         Ok(())
     }
 
-    /// Every fact's supersession link, by id.
-    async fn links(&self, connection: &mut PgConnection) -> Result<HashMap<Id, Option<Id>>> {
+    /// The supersession links along the lineage from `from` on, by id: the
+    /// fact itself and each fact after it, empty for an unknown id. `UNION`
+    /// keeps each row once, so a cycle ends the walk.
+    async fn chain(
+        &self,
+        connection: &mut PgConnection,
+        from: Id,
+    ) -> Result<HashMap<Id, Option<Id>>> {
         let rows = self
             .database
-            .query("SELECT id, superseded_by FROM facts")
+            .query(
+                "WITH RECURSIVE chain (id, superseded_by) AS (
+                     SELECT id, superseded_by FROM facts WHERE id = $1
+                     UNION
+                     SELECT facts.id, facts.superseded_by
+                     FROM facts JOIN chain ON facts.id = chain.superseded_by
+                 )
+                 SELECT id, superseded_by FROM chain",
+            )
+            .bind(from.0)
             .fetch_all(&mut *connection)
             .await
             .map_err(storage_error)?;
-        let mut links = HashMap::new();
-        for row in rows {
-            let next: Option<uuid::Uuid> = row.try_get("superseded_by").map_err(storage_error)?;
-            links.insert(Id(row.try_get("id").map_err(storage_error)?), next.map(Id));
-        }
-        Ok(links)
+        links_from(&rows)
     }
 
+    /// The supersession links of the facts `ids` names, or, with `successors`,
+    /// of the facts whose successor `ids` names, by id.
+    async fn links_of(
+        &self,
+        connection: &mut PgConnection,
+        ids: &[uuid::Uuid],
+        successors: bool,
+    ) -> Result<HashMap<Id, Option<Id>>> {
+        let sql = if successors {
+            "SELECT id, superseded_by FROM facts WHERE superseded_by = ANY($1::uuid[])"
+        } else {
+            "SELECT id, superseded_by FROM facts WHERE id = ANY($1::uuid[])"
+        };
+        let rows = self
+            .database
+            .query(sql)
+            .bind(ids)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        links_from(&rows)
+    }
+}
+
+/// The supersession links `rows` hold, by id.
+fn links_from(rows: &[PgRow]) -> Result<HashMap<Id, Option<Id>>> {
+    let mut links = HashMap::new();
+    for row in rows {
+        let next: Option<uuid::Uuid> = row.try_get("superseded_by").map_err(storage_error)?;
+        links.insert(Id(row.try_get("id").map_err(storage_error)?), next.map(Id));
+    }
+    Ok(links)
+}
+
+impl Postgres {
     /// Repoints every supersession link that leads to a fact in `doomed` past
     /// it, as [`crate::past`] does.
     async fn repoint(
@@ -677,7 +726,8 @@ impl Postgres {
         connection: &mut PgConnection,
         doomed: &HashMap<Id, Option<Id>>,
     ) -> Result<()> {
-        let links = self.links(&mut *connection).await?;
+        let ids: Vec<uuid::Uuid> = doomed.keys().map(|id| id.0).collect();
+        let links = self.links_of(&mut *connection, &ids, true).await?;
         for (id, next) in &links {
             if doomed.contains_key(id) {
                 continue;
@@ -719,7 +769,7 @@ impl Postgres {
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
-        let links = self.links(&mut transaction).await?;
+        let links = self.links_of(&mut transaction, &doomed, false).await?;
         let doomed_links: HashMap<Id, Option<Id>> = doomed
             .iter()
             .map(|id| (Id(*id), links.get(&Id(*id)).copied().flatten()))
@@ -907,7 +957,7 @@ impl Store for Postgres {
             .unwrap_or(fact.trust);
         let mut contests = fact.contests;
         if let Some(old) = supersedes {
-            let links = self.links(&mut transaction).await?;
+            let links = self.chain(&mut transaction, old).await?;
             if let Some(head) = super::head(&links, old) {
                 let held = self
                     .fact_trust(&mut transaction, head)
@@ -1041,8 +1091,9 @@ impl Store for Postgres {
 
     async fn supersede(&self, old: Id, new: Id) -> Result<bool> {
         let mut transaction = self.write().await?;
-        let links = self.links(&mut transaction).await?;
-        let (Some(head), Some(target)) = (super::head(&links, old), super::head(&links, new))
+        let older = self.chain(&mut transaction, old).await?;
+        let newer = self.chain(&mut transaction, new).await?;
+        let (Some(head), Some(target)) = (super::head(&older, old), super::head(&newer, new))
         else {
             return Ok(false);
         };
@@ -1102,7 +1153,7 @@ impl Store for Postgres {
 
     async fn reinforce(&self, fact: Id, episode: Id) -> Result<bool> {
         let mut transaction = self.write().await?;
-        let links = self.links(&mut transaction).await?;
+        let links = self.chain(&mut transaction, fact).await?;
         let Some(head) = super::head(&links, fact) else {
             return Ok(false);
         };
@@ -1145,7 +1196,7 @@ impl Store for Postgres {
 
     async fn add_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
         let mut transaction = self.write().await?;
-        let links = self.links(&mut transaction).await?;
+        let links = self.chain(&mut transaction, fact).await?;
         let Some(head) = super::head(&links, fact) else {
             return Ok(false);
         };
@@ -1278,7 +1329,7 @@ impl Store for Postgres {
 
     async fn delete_fact(&self, fact: Id) -> Result<bool> {
         let mut transaction = self.write().await?;
-        let links = self.links(&mut transaction).await?;
+        let links = self.links_of(&mut transaction, &[fact.0], false).await?;
         let Some(next) = links.get(&fact) else {
             return Ok(false);
         };
