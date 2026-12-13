@@ -25,18 +25,20 @@ export const metadata = pageMetadata({
 /** The column the page leads with, which the table marks as the cards do. */
 const LEAD = PLANS.findIndex((plan) => plan.lead)
 
+/** A priced plan's price as one phrase: `$19 a month`. */
+const quoted = (index: number) =>
+  `${PLANS[index]?.price ?? ''}${PLANS[index]?.per ? ` ${PLANS[index].per}` : ''}`
+
 export default function Page() {
   return (
     <>
-      <PageHero>
+      <PageHero className={styles.hero}>
         <helix-text as="h1" data-section-title>
           {PRICING.title}
         </helix-text>
-        <helix-text as="p" class={styles.lede} data-measure emphasis="muted">
+        <helix-text as="p" class={styles.lede} emphasis="muted">
           {PRICING.lede}
         </helix-text>
-        {/* **Each product, one press away**: the page has a section for each,
-            Folio's first because it is the one with plans to choose from. */}
         <nav aria-label="Products" className={styles.jump}>
           <a href="#folio">{FOLIO_PLANS.name}</a>
           {OFFERS.map((offer) => (
@@ -47,11 +49,11 @@ export default function Page() {
         </nav>
       </PageHero>
 
-      <section aria-labelledby="folio" className={styles.plansBand}>
-        <helix-flex data-shell direction="column" gap="xl">
-          <helix-flex direction="column" gap="sm">
+      <section aria-labelledby="folio" className={styles.folio}>
+        <div className={styles.folioInner} data-shell>
+          <header className={styles.folioHead}>
             <helix-flex align-items="center" gap="sm" wrap>
-              <helix-text as="h2" data-section-title id="folio">
+              <helix-text as="h2" class={styles.folioName} id="folio">
                 {FOLIO_PLANS.name}
               </helix-text>
               <helix-tag tone={stateAppearance(FOLIO_PLANS.state)}>{FOLIO_PLANS.state}</helix-tag>
@@ -59,34 +61,35 @@ export default function Page() {
                 <helix-text emphasis="muted">{FOLIO_PLANS.stateNote}</helix-text>
               )}
             </helix-flex>
-            <helix-text as="p" data-measure emphasis="muted">
+            <helix-text as="p" emphasis="muted">
               {FOLIO_PLANS.lede}
             </helix-text>
-          </helix-flex>
+          </header>
+
           <div className={styles.plans}>
             {PLANS.map((plan) => (
-              <helix-flex
+              <article
+                aria-labelledby={`plan-${plan.name}`}
+                className={styles.plan}
+                data-lead={plan.lead ? '' : undefined}
                 data-material="glass"
                 data-substrate
-                direction="column"
-                gap="lg"
                 key={plan.name}
               >
-                <helix-flex direction="column" gap="xs">
-                  <helix-text as="h3" class={styles.planName}>
+                <div className={styles.planHead}>
+                  <helix-text as="h3" class={styles.planName} id={`plan-${plan.name}`}>
                     {plan.name}
                   </helix-text>
                   <helix-text as="p" emphasis="muted">
                     {plan.about}
                   </helix-text>
-                </helix-flex>
+                </div>
                 <p className={styles.price}>
                   <span className={styles.amount}>{plan.price}</span>
-                  {plan.per && <span className={styles.per}> {plan.per}</span>}
+                  {plan.per && <span className={styles.per}>{plan.per}</span>}
                 </p>
                 {/* The one solid action is the plan the page leads with. Three
-                    solid buttons in a row are three equal asks, and the cards
-                    already say the plans are not equal. */}
+                    solid buttons in a row are three equal asks. */}
                 <a
                   data-button={plan.lead ? 'solid' : 'outlined'}
                   data-button-tone="primary"
@@ -95,29 +98,55 @@ export default function Page() {
                 >
                   {SIGN_UP.action}
                 </a>
-                <ul className={styles.points}>
-                  {plan.points.map((point) => (
-                    <li key={point}>
-                      <helix-icon class={styles.check} name="check" />
-                      {point}
-                    </li>
-                  ))}
-                </ul>
-              </helix-flex>
+                <div className={styles.included}>
+                  <ul className={styles.points}>
+                    {plan.points.map((point) => (
+                      <li key={point}>
+                        <helix-icon class={styles.check} name="check" />
+                        <span>{point}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {plan.note && <p className={styles.note}>{plan.note}</p>}
+                </div>
+              </article>
             ))}
           </div>
-        </helix-flex>
+
+          {/* **Agency and Enterprise, one panel under the cards.** They are
+              Folio plans too, sold by conversation, so they close the plans
+              rather than open a section of their own. */}
+          <div className={styles.contact} data-material="glass" data-substrate>
+            {CONTACT_PLANS.map((plan) => (
+              <div className={styles.contactPlan} key={plan.name}>
+                <div>
+                  <helix-text as="h3" class={styles.contactName}>
+                    {plan.name}
+                  </helix-text>
+                  <helix-text as="p" emphasis="muted">
+                    {plan.about}
+                  </helix-text>
+                </div>
+                <Link data-button="outlined" data-button-tone="primary" href="/contact">
+                  Contact Us
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
       </section>
 
-      <section data-band>
-        <helix-flex data-shell direction="column" gap="xl">
-          <helix-text as="h2" data-section-title>
-            Compare Every Folio Limit
-          </helix-text>
-          {/* A table, because it is one: a limit for each row and a plan for
-              each column. On a phone it scrolls sideways inside its own box
-              with the limit's name held at the start, so a row still reads as
-              a row. */}
+      <section aria-labelledby="limits" className={styles.band}>
+        <div className={styles.stack} data-shell>
+          <div className={styles.sectionHead}>
+            <helix-text as="h2" data-section-title id="limits">
+              Compare Every Folio Limit
+            </helix-text>
+            <helix-text as="p" emphasis="muted">
+              Prices are monthly. Nonprofits and camps get a discount on every paid plan.
+            </helix-text>
+          </div>
+
           {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls sideways takes focus, so a keyboard can scroll it. */}
           <section aria-label="Every limit" className={styles.tableScroll} tabIndex={0}>
             <table className={styles.table}>
@@ -126,11 +155,9 @@ export default function Page() {
                   <td />
                   {COLUMNS.map((name, index) => (
                     <th data-lead={index === LEAD ? '' : undefined} key={name} scope="col">
-                      {name}
+                      <span className={styles.columnName}>{name}</span>
                       <span className={styles.columnPrice}>
-                        {PLANS[index]
-                          ? `${PLANS[index].price}${PLANS[index].per ? ` ${PLANS[index].per}` : ''}`
-                          : 'Contact us'}
+                        {PLANS[index] ? quoted(index) : 'Contact us'}
                       </span>
                     </th>
                   ))}
@@ -154,130 +181,147 @@ export default function Page() {
               </tbody>
             </table>
           </section>
-          <helix-text as="p" emphasis="muted">
-            Prices are monthly. Nonprofits and camps get a discount on every paid plan.
-          </helix-text>
-        </helix-flex>
-      </section>
 
-      {/* **The other products**, each a section with its state and what it
-          costs today. Only prices the owner has set: no other number or date. */}
-      <section aria-label="Other products" data-band>
-        <div className={styles.offers} data-shell>
-          {OFFERS.map((offer) => (
-            <section
-              aria-labelledby={offer.href.slice(1)}
-              className={styles.offer}
-              data-material="glass"
-              data-substrate
-              key={offer.href}
-            >
-              <helix-flex align-items="center" gap="sm" wrap>
-                <helix-text as="h2" class={styles.offerName} id={offer.href.slice(1)}>
-                  {offer.name}
-                </helix-text>
-                {showsState(offer.state) && (
-                  <helix-tag tone={stateAppearance(offer.state)}>{offer.state}</helix-tag>
-                )}
-              </helix-flex>
-              <dl className={styles.offerLines}>
-                {offer.lines.map((line) => (
-                  <div key={line.value}>
-                    {line.label && (
-                      <dt>
-                        {line.label}
-                        {line.soon && <helix-tag tone="neutral">Coming Soon</helix-tag>}
-                      </dt>
-                    )}
-                    <dd data-lone={line.label ? undefined : ''}>{line.value}</dd>
-                  </div>
+          {/* **On a phone, one plan at a time.** The five columns do not
+              fit 390 pixels, so a row of choices picks the plan and the list
+              shows its value for every limit. Radios and `:has()`, so it needs
+              no script, and the lead plan is chosen first. */}
+          <div className={styles.picker}>
+            <fieldset className={styles.pickerChoices}>
+              <legend className={styles.hidden}>Plan</legend>
+              {COLUMNS.map((name, index) => (
+                <label key={name}>
+                  <input
+                    defaultChecked={index === LEAD}
+                    name="limits-plan"
+                    type="radio"
+                    value={index}
+                  />
+                  {name}
+                </label>
+              ))}
+            </fieldset>
+            <dl className={styles.pickerList}>
+              <div className={styles.pickerPrice}>
+                <dt>Price</dt>
+                {COLUMNS.map((name, index) => (
+                  <dd data-plan={index} key={name}>
+                    {PLANS[index] ? quoted(index) : 'Contact us'}
+                  </dd>
                 ))}
-              </dl>
-              {offer.action.href.startsWith('/') ? (
-                <Link data-button="outlined" data-button-tone="primary" href={offer.action.href}>
-                  {offer.action.label}
-                </Link>
-              ) : (
-                <a data-button="outlined" data-button-tone="primary" href={offer.action.href}>
-                  {offer.action.label}
-                </a>
-              )}
-            </section>
-          ))}
+              </div>
+              {LIMITS.map((limit) => (
+                <div key={limit.name}>
+                  <dt>{limit.name}</dt>
+                  {limit.values.map((value, index) => (
+                    <dd data-plan={index} key={COLUMNS[index]}>
+                      {value}
+                    </dd>
+                  ))}
+                </div>
+              ))}
+            </dl>
+          </div>
         </div>
       </section>
 
-      <section aria-labelledby="teams" data-band>
-        <helix-flex data-shell direction="column" gap="xl">
-          <helix-text as="h2" data-section-title id="teams">
-            For Agencies and Larger Teams
+      <section aria-labelledby="products" className={styles.band}>
+        <div className={styles.stack} data-shell>
+          <helix-text as="h2" data-section-title id="products">
+            Hartley, Helix, Maps, and Cortex
           </helix-text>
-          <div className={styles.contact}>
-            {CONTACT_PLANS.map((plan) => (
-              <div
-                className={styles.contactPlan}
+          <div className={styles.offers}>
+            {OFFERS.map((offer) => (
+              <section
+                aria-labelledby={offer.href.slice(1)}
+                className={styles.offer}
                 data-material="glass"
                 data-substrate
-                key={plan.name}
+                key={offer.href}
               >
-                <helix-flex direction="column" gap="xs">
-                  <helix-text as="h3" class={styles.planName}>
-                    {plan.name}
+                <helix-flex align-items="center" gap="sm" wrap>
+                  <helix-text as="h3" class={styles.planName} id={offer.href.slice(1)}>
+                    {offer.name}
                   </helix-text>
-                  <helix-text as="p" emphasis="muted">
-                    {plan.about}
-                  </helix-text>
+                  {showsState(offer.state) && (
+                    <helix-tag tone={stateAppearance(offer.state)}>{offer.state}</helix-tag>
+                  )}
                 </helix-flex>
-                <Link data-button="outlined" data-button-tone="primary" href="/contact">
-                  Contact Us
-                </Link>
+                <div className={styles.offerPrice}>
+                  <p className={styles.offerAmount}>{offer.price}</p>
+                  <helix-text as="p" emphasis="muted">
+                    {offer.terms}
+                  </helix-text>
+                </div>
+                <div className={styles.later}>
+                  {offer.later && (
+                    <>
+                      <p className={styles.laterLabel}>{offer.later.label}</p>
+                      <helix-text as="p" emphasis="muted">
+                        {offer.later.value.replace(/\.$/, '')}. Coming soon.
+                      </helix-text>
+                    </>
+                  )}
+                </div>
+                {offer.action.href.startsWith('/') ? (
+                  <Link
+                    data-button="outlined"
+                    data-button-tone="primary"
+                    data-button-width="full"
+                    href={offer.action.href}
+                  >
+                    {offer.action.label}
+                  </Link>
+                ) : (
+                  <a
+                    data-button="outlined"
+                    data-button-tone="primary"
+                    data-button-width="full"
+                    href={offer.action.href}
+                  >
+                    {offer.action.label}
+                  </a>
+                )}
+              </section>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="questions" className={styles.band}>
+        <div className={styles.stack} data-shell>
+          <helix-text as="h2" data-section-title id="questions">
+            Questions
+          </helix-text>
+          <div className={styles.questions}>
+            {QUESTIONS.map((question) => (
+              <div className={styles.question} key={question.name}>
+                <helix-text as="h3" class={styles.questionName}>
+                  {question.name}
+                </helix-text>
+                <helix-text as="p" emphasis="muted">
+                  {question.body}
+                </helix-text>
               </div>
             ))}
           </div>
-        </helix-flex>
-      </section>
-
-      <section data-band>
-        <div className={styles.questions} data-shell>
-          <helix-text as="h2" data-section-title>
-            Questions
-          </helix-text>
-          <helix-flex direction="column">
-            {QUESTIONS.map((question) => (
-              <helix-flex data-row direction="column" gap="sm" key={question.name}>
-                <helix-text as="h3" scale="body-strong">
-                  {question.name}
-                </helix-text>
-                <helix-text as="p" data-measure emphasis="muted">
-                  {question.body}
-                </helix-text>
-              </helix-flex>
-            ))}
-          </helix-flex>
         </div>
       </section>
 
-      <section data-band>
-        <helix-flex
-          align-items="center"
-          class={styles.signUp}
-          data-shell
-          gap="lg"
-          justify-content="between"
-          wrap
-        >
-          <helix-flex direction="column" gap="sm">
-            <helix-text as="h2" data-section-title>
+      <section aria-labelledby="sign-up" className={styles.closing}>
+        <div data-shell>
+          <div className={styles.signUp} data-material="glass" data-substrate>
+            <helix-text as="h2" data-section-title id="sign-up">
               {SIGN_UP.title}
             </helix-text>
-            <helix-text as="p" data-measure emphasis="muted">
+            <helix-text as="p" class={styles.signUpBody} emphasis="muted">
               {SIGN_UP.body}
             </helix-text>
-          </helix-flex>
-          <a data-button="solid" data-button-tone="primary" href={FOLIO}>
-            {SIGN_UP.action}
-          </a>
-        </helix-flex>
+            <a data-button="solid" data-button-tone="primary" href={FOLIO}>
+              {SIGN_UP.action}
+            </a>
+          </div>
+        </div>
       </section>
     </>
   )
