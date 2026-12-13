@@ -323,7 +323,7 @@ export const radialDriver = (
     const ratio = (width - room.left - room.right) / Math.max(height - room.top - room.bottom, 1)
     /* A phone's ring has no names beside it, so it is stretched until it fills the width as it fills the height. */
     return width < LINKS_FROM
-      ? Math.min(1.3, Math.max(1, ratio / 0.93))
+      ? Math.min(1.6, Math.max(1, ratio / 0.93))
       : Math.min(1.4, Math.max(1, ratio / 1.8))
   }
 
@@ -511,11 +511,22 @@ export const radialDriver = (
        corner they left the ring 60% of the width (radial review, December
        13, 2026). */
     if (origin.width < LINKS_FROM) {
-      /* A phone keeps a band under the ring for the selected note's name. */
-      room.bottom += CAPTION
-      const controls = chromeOver(container).filter((box) => box.left > origin.width / 2)
-      if (controls.length > 0) {
-        room.right = origin.width - Math.min(...controls.map((box) => box.left)) + 4
+      const controls = chromeOver(container).filter(
+        (box) => box.left > origin.width / 2 && box.top < origin.height,
+      )
+      const below = controls.filter((box) => box.top > origin.height / 2)
+      if (below.length > 0) {
+        /* Controls in a row at the bottom keep a band, which the selected note's name shares. */
+        room.bottom = Math.max(
+          room.bottom,
+          origin.height - Math.min(...below.map((box) => box.top)) + 6,
+        )
+      } else {
+        /* A phone keeps a band under the ring for the selected note's name. */
+        room.bottom += CAPTION
+        if (controls.length > 0) {
+          room.right = origin.width - Math.min(...controls.map((box) => box.left)) + 4
+        }
       }
     }
     return room
@@ -1065,14 +1076,14 @@ export const radialDriver = (
         if (narrow && !focused) {
           if (look.selected) {
             const room = clearing()
-            const text = fitted(node.label, width - 32, NAME)
-            const at = toDrawing({
-              bottom: height - room.bottom - CAPTION / 2,
-              left: width / 2,
-              right: width / 2,
-              top: height - room.bottom - CAPTION / 2,
-            })
-            name(text, at.left, at.top + size * 0.35, 'middle', true)
+            /* Beside controls in a row at the bottom, from the start; under the ring, centered, where they keep a column. */
+            const row = chromeOver(container).find(
+              (box) => box.left > width / 2 && box.top > height / 2 && box.top < height,
+            )
+            const text = fitted(node.label, row ? row.left - 28 : width - 32, NAME)
+            const y = row ? (row.top + row.bottom) / 2 : height - room.bottom - CAPTION / 2
+            const at = toDrawing({ bottom: y, left: row ? 16 : width / 2, right: 0, top: y })
+            name(text, at.left, at.top + size * 0.35, row ? 'start' : 'middle', true)
           }
           continue
         }
