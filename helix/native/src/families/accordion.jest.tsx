@@ -216,7 +216,7 @@ describe('the generated Accordion', () => {
     await render(drawn({}, undefined, { disabled: true }))
     await press('Returns')
     expect(expanded('Returns')).toBe(false)
-    expect(styleOf(trigger('Returns')).opacity).toBe(0.5)
+    expect(styleOf(trigger('Returns')).opacity).toBe(0.6)
   })
 
   test('moves focus between the triggers with the arrow keys, Home and End, coming round', async () => {

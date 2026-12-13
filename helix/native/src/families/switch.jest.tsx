@@ -178,12 +178,12 @@ describe('the generated Switch', () => {
     expect(on()).toBe(false)
   })
 
-  test('says it is disabled, takes no press, and is drawn at half opacity', async () => {
+  test('says it is disabled, takes no press, and is drawn faded', async () => {
     await render(<Switch disabled>Email</Switch>)
     expect(theSwitch().props.accessibilityState).toMatchObject({ disabled: true })
     await fireEvent.press(theSwitch())
     expect(on()).toBe(false)
-    expect(styleOf(screen.root).opacity).toBe(0.5)
+    expect(styleOf(screen.root).opacity).toBe(0.6)
   })
 
   test('takes no press while read-only, and still says where it is', async () => {

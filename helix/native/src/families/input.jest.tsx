@@ -272,7 +272,9 @@ describe('the generated Input', () => {
     expect(field().props.editable).toBe(false)
     expect(field().props.accessibilityState).toEqual({ disabled: true })
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
-    expect(styleOf(frame()).opacity).toBe(0.5)
+    /* Drawn by its color rather than faded whole: the hover wash, no edge. */
+    expect(styleOf(frame()).opacity ?? 1).toBe(1)
+    expect(styleOf(frame()).backgroundColor).toBe(token('color-hover'))
     await render(<Input clearable defaultValue="Ada" label="Name" readonly />)
     expect(field().props.showSoftInputOnFocus).toBe(false)
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()

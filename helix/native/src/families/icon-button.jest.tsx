@@ -103,7 +103,7 @@ describe('an icon button', () => {
     expect(heard).toHaveLength(3)
   })
 
-  test('says it is disabled, takes no press, and is drawn at half its opacity', async () => {
+  test('says it is disabled, takes no press, and is drawn whole, by its color', async () => {
     const onPress = jest.fn()
     await render(themed(close({ disabled: true, onPress })))
     const button = screen.getByRole('button', { name: 'Close' })
@@ -111,7 +111,7 @@ describe('an icon button', () => {
     await fireEvent.press(button)
     await pressKey('Enter')
     expect(onPress).not.toHaveBeenCalled()
-    expect(styleOf(button).opacity).toBe(0.5)
+    expect(styleOf(button).opacity ?? 1).toBe(1)
   })
 
   test('keeps its focus while disabled under `focusableWhenDisabled`, and takes no press', async () => {

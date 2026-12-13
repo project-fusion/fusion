@@ -176,7 +176,7 @@ describe('a press on a toggle', () => {
 })
 
 describe('a disabled toggle', () => {
-  test('says so, takes no press or key, and is drawn at half its opacity', async () => {
+  test('says so, takes no press or key, and is drawn faded', async () => {
     const heard: string[] = []
     await render(
       themed(
@@ -190,7 +190,7 @@ describe('a disabled toggle', () => {
     await fireEvent.press(toggle)
     await pressKey('Enter')
     expect([pressed('Bold'), heard]).toEqual([false, []])
-    expect(styleOf(toggle).opacity).toBe(0.5)
+    expect(styleOf(toggle).opacity).toBe(0.6)
   })
 })
 

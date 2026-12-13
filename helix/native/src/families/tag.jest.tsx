@@ -173,12 +173,12 @@ describe('a removable tag', () => {
     expect(screen.getByText('Apple')).toBeTruthy()
   })
 
-  test('is out of reach while disabled: no action, and drawn at half strength', async () => {
+  test('is out of reach while disabled: no action, and drawn whole, by its color', async () => {
     await render(tag({ children: 'Archived', disabled: true, dismissible: true }))
     const press = pressOf('Archived')
     expect(press.props.accessibilityActions).toBeUndefined()
     expect(press.props.accessibilityState).toMatchObject({ disabled: true })
-    expect(styleOf(hostOf('Archived')).opacity).toBe(0.5)
+    expect(styleOf(hostOf('Archived')).opacity ?? 1).toBe(1)
   })
 })
 
