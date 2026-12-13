@@ -271,12 +271,15 @@ export const radialDriver = (
    */
   const stretch = (): number => {
     const { height, width } = sizeOfBox()
-    if (width < 900 || height < 2) {
+    if (height < 2 || width < 2 || (width >= LINKS_FROM && width < 900)) {
       return 1
     }
     const room = clearing()
     const ratio = (width - room.left - room.right) / Math.max(height - room.top - room.bottom, 1)
-    return Math.min(1.4, Math.max(1, ratio / 1.8))
+    /* A phone's ring has no names beside it, so it is stretched until it fills the width as it fills the height. */
+    return width < LINKS_FROM
+      ? Math.min(1.3, Math.max(1, ratio / 0.93))
+      : Math.min(1.4, Math.max(1, ratio / 1.8))
   }
 
   /** Whether the drawing is a phone's: the list names its notes, and a focused group opens as an outline under its hub. */
@@ -414,7 +417,7 @@ export const radialDriver = (
   const framing = (box: Box, side = 0): View => {
     const { height, width } = sizeOfBox()
     const room = clearing()
-    const pad = width < 600 ? 18 : PADDING
+    const pad = width < 600 ? 24 : PADDING
     const across = Math.max(box.right - box.left, 0.001)
     const down = Math.max(box.bottom - box.top, 0.001)
     const wide = width - pad * 2 - side * 2 - room.left - room.right
@@ -454,6 +457,16 @@ export const radialDriver = (
     } else {
       room.top = at.bottom - origin.top + 8
     }
+    /* **On a phone the zoom controls keep a column**, so the ring is framed
+       in the width beside them and its dots never sit under a button: in a
+       corner they left the ring 60% of the width (radial review, December
+       13, 2026). */
+    if (origin.width < LINKS_FROM) {
+      const controls = chromeOver(container).filter((box) => box.left > origin.width / 2)
+      if (controls.length > 0) {
+        room.right = origin.width - Math.min(...controls.map((box) => box.left)) + 4
+      }
+    }
     return room
   }
 
@@ -462,7 +475,8 @@ export const radialDriver = (
     const opacity = focus === undefined ? 0.22 : 0
     /* Two guides, the middle's and the hubs'; one round the fans ran through their names. */
     const across = stretch()
-    rings.innerHTML = [0.3, HUB]
+    /* A stretched ring draws no guides: as ellipses they read as a distortion, and they ran through names. */
+    rings.innerHTML = (across === 1 ? [0.3, HUB] : [])
       .map(
         (share) =>
           `<ellipse cx="0" cy="0" rx="${share * RING * across}" ry="${share * RING}" fill="none" stroke="${ink}" stroke-opacity="${opacity}" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
@@ -518,7 +532,8 @@ export const radialDriver = (
       if (away(groupOf(node.id) ?? options.center)) {
         continue
       }
-      const faded = selecting && !look.raised && !look.selected
+      /* A linked note's spoke steps back too, so the link is the one strong line that reaches it. */
+      const faded = selecting && !look.selected
       marks.push(
         `<line x1="${hub.x}" y1="${hub.y}" x2="${node.x}" y2="${node.y}" stroke="${current.quiet}" stroke-opacity="${faded ? 0.08 : 0.45}" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
       )
@@ -779,7 +794,7 @@ export const radialDriver = (
       const font = ((middle ? HUB_NAME + 1 : HUB_NAME) * small) / view.scale
       const y = (box.top + box.bottom) / 2
       marks.push(
-        `<g data-hub="${escaped(name)}" style="cursor:pointer"><rect x="${box.left}" y="${box.top}" width="${box.right - box.left}" height="${box.bottom - box.top}" rx="${(box.bottom - box.top) / 2}" fill="${on ? color : current.ground}" stroke="${color}" stroke-opacity="${group?.faded ? 0.45 : 1}" stroke-width="${middle ? 1.75 : 1.5}" vector-effect="non-scaling-stroke"/><text fill-opacity="${group?.faded ? 0.5 : 1}" x="${(box.left + box.right) / 2}" y="${y}" dy="0.35em" text-anchor="middle" font-family="${current.font}" font-size="${font}" font-weight="600" fill="${on ? current.ground : current.ink}">${escaped(name)}<tspan data-count="" dx="${(6 * small) / view.scale}" font-size="${(COUNT * small) / view.scale}" font-weight="500" fill="${on ? current.ground : current.quiet}">${countOf(name)}</tspan></text></g>`,
+        `<g data-hub="${escaped(name)}" style="cursor:pointer"><rect x="${box.left}" y="${box.top}" width="${box.right - box.left}" height="${box.bottom - box.top}" rx="${(box.bottom - box.top) / 2}" fill="${on ? color : current.ground}" stroke="${color}" stroke-opacity="${group?.faded ? 0.55 : 1}" stroke-width="${middle ? 1.75 : 1.5}" vector-effect="non-scaling-stroke"/><text fill-opacity="${group?.faded ? 0.68 : 1}" x="${(box.left + box.right) / 2}" y="${y}" dy="0.35em" text-anchor="middle" font-family="${current.font}" font-size="${font}" font-weight="600" fill="${on ? current.ground : current.ink}">${escaped(name)}<tspan data-count="" dx="${(6 * small) / view.scale}" font-size="${(COUNT * small) / view.scale}" font-weight="500" fill="${on ? current.ground : current.quiet}">${countOf(name)}</tspan></text></g>`,
       )
     }
     hubs.innerHTML = marks.join('')
@@ -838,7 +853,7 @@ export const radialDriver = (
       drawn.push({ bottom: y + font * 0.32, left, right: left + wide, top: y - font * 0.92 })
       marks.push(
         `<rect x="${left - pad}" y="${y - font * 0.92}" width="${wide + pad * 2}" height="${font * 1.24}" rx="${3 / view.scale}" fill="${current.ground}" stroke="none"/>`,
-        `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${font}" font-weight="${strong ? 600 : 500}" fill="${strong ? current.ink : current.quiet}" fill-opacity="${faint ? 0.55 : 1}" stroke="${current.ground}" stroke-width="${halo * 2}">${escaped(text)}</text>`,
+        `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${font}" font-weight="${strong ? 600 : 500}" fill="${strong ? current.ink : current.quiet}" fill-opacity="${faint ? 0.7 : 1}" stroke="${current.ground}" stroke-width="${halo * 2}">${escaped(text)}</text>`,
       )
     }
     /* Each hub's pill is taken space: a name never covers one. */
