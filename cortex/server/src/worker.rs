@@ -231,6 +231,11 @@ impl Worker {
             .await
             .map_err(|refusal| Error::Storage(refusal.message))?;
         let store = self.stores.store(organization).await?;
+        // Requests that expired, were withdrawn, or were approved a day ago
+        // go, with any words they still held, whether or not a model runs.
+        crate::requests::sweep(&self.stores.held(organization)?, chrono::Utc::now())
+            .await
+            .map_err(|refusal| Error::Storage(refusal.message))?;
         // Reservations left behind, by a lapsed lease with its work done or
         // a ledger that did not answer, are charged first.
         for adopted in store.adopt(&self.id).await? {
