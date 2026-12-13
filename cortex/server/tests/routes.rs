@@ -1057,6 +1057,35 @@ async fn sweep(world: &World) -> Pass {
     .unwrap()
 }
 
+/// Requests aged past what the sweep keeps: one expired waiting, and one
+/// approved and one left half approved more than a day ago.
+async fn aged(world: &World) -> (Uuid, (Uuid, Uuid)) {
+    let expired = world.ask("cli-alice", "The train leaves at noon.").await;
+    world
+        .sql(
+            "UPDATE requests SET expires_at = now() - interval '1 minute' WHERE id = $1",
+            expired,
+        )
+        .await;
+    let old = world.ask("cli-alice", "The API is in Go.").await;
+    assert_eq!(world.approve("page-alice", old).await.0, StatusCode::OK);
+    world
+        .sql(
+            "UPDATE requests SET decided_at = now() - interval '25 hours' WHERE id = $1",
+            old,
+        )
+        .await;
+    let stuck = world.ask("cli-alice", "The lease ends in May.").await;
+    world
+        .sql(
+            "UPDATE requests SET state = 'approving', decided_at = now() - interval '25 hours'
+                 WHERE id = $1",
+            stuck,
+        )
+        .await;
+    (expired, (old, stuck))
+}
+
 #[tokio::test]
 async fn a_decided_request_keeps_no_words_and_the_worker_sweeps_what_nothing_needs() {
     within(|world| async move {
@@ -1090,21 +1119,7 @@ async fn a_decided_request_keeps_no_words_and_the_worker_sweeps_what_nothing_nee
             "withdrawn, its words go at once"
         );
 
-        let expired = world.ask("cli-alice", "The train leaves at noon.").await;
-        world
-            .sql(
-                "UPDATE requests SET expires_at = now() - interval '1 minute' WHERE id = $1",
-                expired,
-            )
-            .await;
-        let old = world.ask("cli-alice", "The API is in Go.").await;
-        assert_eq!(world.approve("page-alice", old).await.0, StatusCode::OK);
-        world
-            .sql(
-                "UPDATE requests SET decided_at = now() - interval '25 hours' WHERE id = $1",
-                old,
-            )
-            .await;
+        let (expired, old) = aged(&world).await;
         let halfway = world.ask("cli-alice", "Lunch is at one.").await;
         world
             .sql(
@@ -1130,7 +1145,11 @@ async fn a_decided_request_keeps_no_words_and_the_worker_sweeps_what_nothing_nee
             "expired: gone with its words"
         );
         assert!(!after.contains_key(&withdrawn), "withdrawn: gone");
-        assert!(!after.contains_key(&old), "approved a day ago: gone");
+        assert!(!after.contains_key(&old.0), "approved a day ago: gone");
+        assert!(
+            !after.contains_key(&old.1),
+            "left half approved a day ago: gone with its words"
+        );
         assert_eq!(
             after[&approved],
             ("approved".to_owned(), false),
