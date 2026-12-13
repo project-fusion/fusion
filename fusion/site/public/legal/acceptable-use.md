@@ -1,6 +1,6 @@
 ---
 description: What you may and may not do with the sandbox and the theme builder.
-kicker: Acceptable use
+kicker: Legal
 path: /legal/acceptable-use
 title: Acceptable Use
 ---
