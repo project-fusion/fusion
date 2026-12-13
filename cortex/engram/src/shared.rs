@@ -137,7 +137,7 @@ fn private(base: &str) -> bool {
 
 impl Shared {
     /// The organization `organization`'s memory at the service `base` (such
-    /// as `https://memory.fusion.dev`), with the service's own `token`.
+    /// as `https://memory.example.com`), with the service's own `token`.
     ///
     /// # Errors
     ///
@@ -382,7 +382,7 @@ mod tests {
     #[test]
     fn a_token_goes_only_over_https_or_to_this_computer() {
         for base in [
-            "https://memory.fusion.dev",
+            "https://memory.example.com",
             "http://127.0.0.1:8080",
             "http://localhost",
             "http://[::1]:9",
@@ -390,7 +390,7 @@ mod tests {
             assert!(private(base), "{base}");
         }
         for base in [
-            "http://memory.fusion.dev",
+            "http://memory.example.com",
             "http://127.0.0.1.example.com",
             "http://localhost.evil:80",
             "ftp://127.0.0.1",
