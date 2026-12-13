@@ -161,10 +161,7 @@ export default styles(
             ),
           },
         ),
-        rule(
-          { formDisabled: true },
-          { cursor: web('not-allowed'), opacity: token('opacity-disabled') },
-        ),
+        rule({ formDisabled: true }, { cursor: web('not-allowed') }),
       ]),
       include(fieldFrame),
       on({ region: 'tags', slotted: '*' }, [rule({ flex: '0 0 auto', maxInlineSize: '100%' })]),

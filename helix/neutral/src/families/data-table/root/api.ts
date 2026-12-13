@@ -40,6 +40,12 @@ export const props = {
   filter: string(),
   flashChanges: web(false),
   gapLabel: 'Skip to page {page}',
+  /* Grouped rows, each group led by a band under one row of headings. A phone's
+     table is not grouped. */
+  groupBy: web(''),
+  groupCountLabel: web('{count, plural, one {# row} other {# rows}}'),
+  groupKey: web(callback('(row: Readonly<Record<string, unknown>>) => unknown')),
+  groups: web(property(object())),
   hideColumnLabel: 'Hide column',
   label: '',
   loading: false,
@@ -92,6 +98,7 @@ export const props = {
   sortedLabel:
     '{direction, select, ascending {Sorted by {column}, ascending} descending {Sorted by {column}, descending} other {Sorted by {column}}}',
   total: 0,
+  ungroupedLabel: web('No group'),
   unsavedLabel: web('{count, plural, one {# unsaved change} other {# unsaved changes}}'),
   unsortedLabel: 'Not sorted',
   windowed: false,

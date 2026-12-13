@@ -4,9 +4,13 @@ import {
   difference,
   fn,
   hookOf,
+  measured,
+  mix,
   native,
   product,
+  quotient,
   safeArea,
+  scheme,
   sum,
   token,
   web,
@@ -30,14 +34,16 @@ export default styles(
     prefix: 'command',
     hooks: {
       listSize: '22rem',
-      radius: token('radii-sm'),
+      radius: token('radii-md'),
+      /* The dialog's overlay in dark, three fifths of it in light. */
+      scrim: scheme(mix(token('color-overlay'), 60, 'transparent'), token('color-overlay')),
       size: '40rem',
     },
     props: { material: oneOf(['frosted', 'glass']) },
     own: { commandListCap: null, commandRow: null },
     stylesheet: 'command/root/command-root.generated.css',
   },
-  ({ hook, on, own, rule }) => {
+  ({ hook, keyframes, on, own, rule }) => {
     const padding = hookOf('option', 'padding')
     const edge = [token('border-thin'), 'solid', token('color-border')] as const
     return [
@@ -78,8 +84,18 @@ export default styles(
           ),
         ]),
       ]),
-      /* One text column down the whole panel, and the dialog's corners unless a page
-         sets the palette's. Rows take the field step, which every density sets, 8, 12
+      /* One text column down the whole panel. **A card's corner**, `radii-md`,
+         unless a page sets the palette's. At the dialog's `radii-sm` a panel this
+         wide read as square beside the cards on the page under it (December 11,
+         2026).
+
+         **And a lighter scrim in light.** The dialog's is 40% of the darkest
+         gray, for a dialog that asks a question the page waits on; a palette is
+         a quick search over the page, and at 40% it read as heavy. Light takes
+         three fifths of it, 24%. Dark keeps the dialog's, where the panel's edge
+         is what sets it apart. A page's `--dialog-scrim` still wins.
+
+         Rows take the field step, which every density sets, 8, 12
          and 16: rules that read the nearest `data-density` through
          `:host(:where([data-density] *))` were dropped by Chromium, and a token the
          density sets reaches the root in every engine (round 25). */
@@ -87,6 +103,7 @@ export default styles(
         rule({
           '--option-padding': token('space-sm'),
           '--dialog-radius': hook.radius,
+          '--dialog-scrim': hook.scrim,
           own: { commandRow: token('space-field') },
           '--option-block-padding': own.commandRow,
         }),
@@ -111,7 +128,58 @@ export default styles(
              and rule. */
           paddingBlock: [token('space-xs'), token('space-2xs')],
         }),
+        /* **The end with more past it fades**, as Time Picker's list and
+           Navigation fade theirs. At 390 the palette is a card at the top of the
+           window, and its list stopped flat under a whole row with nothing to say
+           more were below: blind scorers read it as the end of the results
+           (December 11, 2026). A timeline over a list with nothing to scroll is
+           inactive, so a list that fits is never masked. */
+        web([
+          rule({
+            maskImage: fn(
+              'linear-gradient',
+              'to bottom',
+              'transparent',
+              ['#000', measured('_command-fade-start', '0rem')],
+              ['#000', difference('100%', measured('_command-fade-end', '0rem'))],
+              'transparent',
+            ),
+          }),
+          /* Only where scroll timelines exist. Elsewhere the animation runs on
+             time and holds its last keyframe, which would mask the first rows of
+             a list with nothing to scroll; without it the mask is opaque. */
+          rule(
+            { supports: '(animation-timeline: scroll())' },
+            {
+              animation: ['command-edges', 'linear', 'both'],
+              animationTimeline: fn('scroll', 'self block'),
+            },
+          ),
+          /* **Kept under reduced motion**, because nothing moves on its own: the
+             fade follows the reader's own scroll, and its duration is the
+             scroll's, which `auto` says. */
+          rule({ reducedMotion: true }, { animationDuration: 'auto' }),
+        ]),
       ]),
+      keyframes('command-edges', {
+        '0%': { '--_command-fade-end': token('space-xl'), '--_command-fade-start': '0rem' },
+        '5%, 95%': {
+          '--_command-fade-end': token('space-xl'),
+          '--_command-fade-start': token('space-xl'),
+        },
+        '100%': { '--_command-fade-end': '0rem', '--_command-fade-start': token('space-xl') },
+      }),
+      /* **With no footer, the same air under the rows as over them.** The `2xs`
+         above leans on the footer's own inset; without one the last row stood
+         four pixels off the panel's edge and eight under the field (December 11,
+         2026). */
+      on(
+        {
+          part: 'listbox-items',
+          selector: '[part="listbox"]:has(~ [part="footer"][hidden])::part(items)',
+        },
+        [web([rule({ paddingBlockEnd: token('space-xs') })])],
+      ),
       /* What the `error` region holds, such as a button that tries again,
          sits a step after the list's error words, as it does in Table. */
       on({ region: 'error', slotted: '*' }, [
@@ -121,6 +189,26 @@ export default styles(
       on('listbox-search', [rule({ borderBlockEnd: edge, padding })]),
       on('listbox-search-field', [
         rule({ fontSize: fn('max', token('text-field-min'), token('text-md')) }),
+      ]),
+      /* **A row with a second line is as tall as a row without one.** Each row
+         took the same padding, so a described row stood a caption's line taller
+         than its neighbors and the list moved unevenly under the keys (December
+         11, 2026). It gives up half a caption's line above and below, never past
+         `2xs`. The caption's line is `text-xs` at `leading-tight`, as Option
+         sets it. */
+      on({ slotted: ':state(has-description)' }, [
+        web([
+          rule({
+            '--option-block-padding': fn(
+              'max',
+              token('space-2xs'),
+              difference(
+                own.commandRow,
+                quotient(product(token('text-xs'), token('leading-tight')), 2),
+              ),
+            ),
+          }),
+        ]),
       ]),
       /* The keys a reader can press, under the list, in the same column. */
       on('footer', [

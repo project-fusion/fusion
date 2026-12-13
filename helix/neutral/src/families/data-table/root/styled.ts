@@ -33,6 +33,8 @@ export default styles(
   {
     prefix: 'data-table',
     hooks: {
+      bandBackgroundColor: token('color-wash-sm'),
+      bandCountColor: token('color-foreground-muted'),
       cellAlign: null,
       draggingOpacity: 0.5,
       dropIndicatorColor: token('color-primary'),
@@ -58,6 +60,7 @@ export default styles(
       footerItemGap: token('space-md'),
       headingBackgroundColor: token('color-background'),
       headingColor: null,
+      headingPosition: 'sticky',
       moreBorderColor: token('color-border'),
       moreHoverBackgroundColor: token('color-surface-raised'),
       morePaddingBlock: token('space-2xs'),
@@ -117,7 +120,7 @@ export default styles(
     const heldHead = {
       backgroundColor: hook.headingBackgroundColor,
       insetBlockStart: 0,
-      position: 'sticky',
+      position: hook.headingPosition,
       zIndex: token('layer-sticky'),
     } as const
     return [
@@ -215,6 +218,40 @@ export default styles(
       on({ part: 'row', selector: '[part~="row"] > *' }, [
         web([rule({ backgroundColor: hook.rowBackgroundColor })]),
       ]),
+      /* **Grouped rows.** A group and its band are rows of the one grid, so
+         neither takes a box, and every group's cells sit on the same column
+         tracks. The band is one cell across every column: a quiet fill, the
+         group's name in the heading weight, and its count muted after it. The
+         band's words take the table's ink on the row, a part that paints no
+         ground; the cell sets only the fill, so no one rule names an ink beside
+         a ground the surface model has not measured. Before the bleed, which
+         reaches the band's fill out as a row's. */
+      on(['group', 'band'], [web([rule({ color: hook.color, display: 'contents' })])]),
+      on('band-cell', [
+        web([
+          rule({
+            alignItems: 'center',
+            backgroundColor: hook.bandBackgroundColor,
+            borderBlockEnd: [token('border-thin'), 'solid', hook.ruleColor],
+            boxSizing: 'border-box',
+            display: 'flex',
+            fontFamily: token('font-sans'),
+            fontSize: hook.text,
+            gap: token('space-xs'),
+            gridColumn: '1 / -1',
+            minBlockSize: token('size-control'),
+            paddingBlock: hook.paddingBlock,
+            paddingInline: hook.paddingInline([token('space-none'), token('space-md')]),
+          }),
+          /* The name in its weight says where a group starts, on paper as on
+             screen. */
+          rule({ print: true }, { backgroundColor: 'transparent' }),
+        ]),
+      ]),
+      on('band-name', [web([rule({ fontWeight: token('weight-semibold') })])]),
+      on('band-count', [
+        web([rule({ color: hook.bandCountColor, fontVariantNumeric: 'tabular-nums' })]),
+      ]),
       include(dataTableBleed),
       on({ part: 'row', selector: ':host([row-link]) [part~="row"] > [part~="cell"]' }, [
         web([rule({ cursor: 'pointer' })]),
@@ -299,22 +336,28 @@ export default styles(
               tableHeadingText: measured('data-table-text'),
             },
           }),
-          rule(
-            { windowed: true },
-            {
-              own: {
-                tableHeadingBackgroundColor: hook.headingBackgroundColor,
-                tableHeadingLayer: token('layer-sticky'),
-                tableHeadingPosition: 'sticky',
-              },
+          /* **A grouped table's headings stick too**, over every group, so a
+             reader deep in the third group still reads which column is which.
+             They stick in the box that scrolls them, the `table` part, which
+             takes a page's height through `::part(table)`.
+             `--data-table-heading-position: static` lets them go. */
+          rule([{ windowed: true }, { grouped: true }], {
+            own: {
+              tableHeadingBackgroundColor: hook.headingBackgroundColor,
+              tableHeadingLayer: token('layer-sticky'),
+              tableHeadingPosition: hook.headingPosition,
             },
-          ),
+          }),
         ]),
       ]),
       on({ slotted: 'helix-table-column[sortable]' }, [web([rule({ cursor: 'pointer' })])]),
       /* Written out: a chosen row's checkbox cell holds two names. */
       on({ part: 'select', selector: '[part~="select"]' }, [web([rule(leadBox)])]),
-      on(['select-all', 'grip-head'], [rule(leadBox), web([rule({ windowed: true }, heldHead)])]),
+      /* The checkbox heading is this sheet's own box, and sticks beside them. */
+      on(
+        ['select-all', 'grip-head'],
+        [rule(leadBox), web([rule([{ windowed: true }, { grouped: true }], heldHead)])],
+      ),
       on('row-grip', [web([rule(leadBox)])]),
       /* The box column: its checkbox at the start, its padding the row's own. */
       on({ part: 'select', selector: ':host [part~="select"], :host [part="select-all"]' }, [

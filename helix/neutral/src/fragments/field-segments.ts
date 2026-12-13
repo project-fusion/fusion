@@ -11,7 +11,10 @@ import { fragment } from '../table.js'
  *
  * **The segment with focus is marked by its fill**, and the ring stays the field's.
  * The fill is `primary-surface`, the ground `foreground-on-primary` is solved
- * against. A family writes a disabled row's rule, since a fragment declares no state.
+ * against.
+ *
+ * **A disabled row is in the disabled ink**, `foreground-muted`, as a disabled
+ * field's text is in `field-frame`.
  *
  * **On a phone each segment is a field** in the row, beside a literal in each copy,
  * and the copy draws whichever it holds.
@@ -41,6 +44,7 @@ export default fragment(
         minInlineSize: 0,
         whiteSpace: 'nowrap',
       }),
+      rule({ formDisabled: true }, { color: token('color-foreground-muted') }),
     ]),
     on('segment', [
       rule({

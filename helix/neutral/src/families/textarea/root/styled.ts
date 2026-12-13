@@ -167,10 +167,7 @@ export default styles(
       ]),
     ]),
     on('field', [
-      rule(
-        { formDisabled: true },
-        { web: { cursor: 'not-allowed' }, opacity: token('opacity-disabled') },
-      ),
+      rule({ formDisabled: true }, { web: { cursor: 'not-allowed' } }),
       /* Flush with its ground. */
       rule({ readonly: true }, { backgroundColor: 'transparent' }),
       /* Forced colors flatten the danger hue, so a wrong field keeps a heavier edge. */

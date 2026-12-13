@@ -53,7 +53,7 @@ export default styles(
     hooks: ({ own }) => ({
       backgroundColor: own.tagFill,
       borderColor: own.tagEdge,
-      disabledOpacity: token('opacity-disabled'),
+      disabledOpacity: 1,
       fontWeight: token('weight-medium'),
       foregroundColor: own.tagLabel,
       gap: token('space-2xs'),
@@ -188,8 +188,21 @@ export default styles(
             },
           },
         }),
-        /* Out of reach, and drawn so: the platform's own disabled step. */
-        rule({ has: 'disabled' }, { opacity: hook.disabledOpacity }),
+        /* **Out of reach, and drawn so by its color**: the tone gives way to
+         the hover wash and the label to `foreground-muted`, which clears 4.5:1
+         on it. Faded whole, a disabled tag's 12 pixel label measured 3.80:1 in
+         light. `--tag-disabled-opacity` still fades it further where a page asks. */
+        rule(
+          { has: 'disabled' },
+          {
+            opacity: hook.disabledOpacity,
+            own: {
+              tagEdge: 'transparent',
+              tagFill: token('color-hover'),
+              tagLabel: token('color-foreground-muted'),
+            },
+          },
+        ),
         /* Selected in a group that selects: the tone filled, as `solid` draws it. */
         rule({ selected: true }, solid),
         rule({ print: true }, { web: { printColorAdjust: 'economy' } }),

@@ -27,6 +27,12 @@ const ring = [token('size-focus-ring'), 'solid', token('color-focus-ring')] as c
  *   label at every density, at least `--helix-text-field-min`, the size below
  *   which iOS Safari zooms into a focused field.
  * - **A placeholder is regular**, where the value is medium, in the muted ink.
+ * - **A disabled field is drawn by its color rather than faded whole.** Each
+ *   family faded its frame to `opacity-disabled`, which took the value down
+ *   with the well under it. The value takes `foreground-muted` on the hover
+ *   wash, the pair the muted ink is solved against, and the edge goes, so the
+ *   field reads as out of reach with its words still readable. A ghost field
+ *   keeps no fill, by the family's own rule.
  */
 export default fragment('field-frame', { parts: ['field', 'control'] }, ({ on, rule }) => [
   on('host', [rule({ display: 'flex', flexDirection: 'column', gap: token('space-2xs') })]),
@@ -36,10 +42,22 @@ export default fragment('field-frame', { parts: ['field', 'control'] }, ({ on, r
       { within: { host: ['focusWithin'] } },
       { borderColor: token('color-focus-ring'), outline: ring, outlineOffset: 0 },
     ),
+    rule(
+      { formDisabled: true },
+      {
+        backgroundColor: token('color-hover'),
+        borderColor: 'transparent',
+        color: token('color-foreground-muted'),
+      },
+    ),
   ]),
   on('control', [
+    /* **A value longer than the field ends in an ellipsis** while the field is
+       at rest. A long address was cut at the field's edge mid-letter, with
+       nothing to say more of it was there (December 11, 2026). Focused, the
+       browser scrolls the value instead, as it always has. */
     rule({
-      web: { all: 'unset' },
+      web: { all: 'unset', textOverflow: 'ellipsis' },
       boxSizing: 'border-box',
       color: token('color-foreground'),
       flex: '1 1 auto',
@@ -48,6 +66,15 @@ export default fragment('field-frame', { parts: ['field', 'control'] }, ({ on, r
       fontWeight: token('weight-medium'),
       minInlineSize: 0,
     }),
+    /* The control states its own ink above, and WebKit paints a disabled
+       input's text in its own fill color unless told otherwise. */
+    rule(
+      { formDisabled: true },
+      {
+        web: { WebkitTextFillColor: 'currentColor' },
+        color: token('color-foreground-muted'),
+      },
+    ),
   ]),
   on({ placeholder: 'control' }, [
     rule({ color: token('color-foreground-muted'), fontWeight: token('weight-regular') }),

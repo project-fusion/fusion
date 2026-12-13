@@ -18,7 +18,8 @@ import { headless, number, Slot, string, View, web } from '../../../render.js'
  * does too, and `travel`, which lays the ribbon down a scrolling document. A
  * phone has no document to find an id in or to scroll, so it draws the
  * ribbon in its own box, and `fallback`, which a phone without the peer
- * draws as its gradient without saying so.
+ * draws as its gradient without saying so. `opened`, which the web sets once
+ * the first frame is drawn and fades the canvas in under, is the web's too.
  *
  * **Held to `helix-strands`.** `helix system check` compares the props, the
  * events, the states, the regions, and the parts with what the manifest says
@@ -45,7 +46,7 @@ export default headless('strands', {
   events: {
     strandsFallback: web(['reason']),
   },
-  states: ['drawing', 'fallback', 'settled'],
+  states: ['drawing', 'fallback', 'opened', 'settled'],
   strands: {},
   render: () => (
     <>

@@ -7,13 +7,14 @@ import { fragment } from '../table.js'
  * row's is. A row has no box to take a margin, so the table takes the room as
  * padding inside the box that scrolls and clips, pulled back out by the same
  * margin, and the first and last cell of each row paint their own fill into
- * it. The table's parent has to leave the room, as a list's does. After them,
- * a tree grid's row header steps in by its depth.
+ * it. The table's parent has to leave the room, as a list's does. A group's
+ * band reaches as far. After them, a tree grid's row header steps in by its
+ * depth.
  */
 export default fragment(
   'data-table-bleed',
   {
-    parts: ['cell', 'row', 'table'],
+    parts: ['band-cell', 'cell', 'row', 'table'],
     hooks: { bleed: null, indent: null, toggleGap: null, toggleSize: null },
     own: { dataTableBleed: null, dataTableDepth: null, dataTableGutter: null },
     props: ['bleed'],
@@ -223,6 +224,20 @@ export default fragment(
         ]),
       ],
     ),
+    /* Under `bleed` a group's band reaches as far as a row's fill, its words
+       on the words' column. */
+    on('band-cell', [
+      web([
+        rule(
+          { bleed: true },
+          {
+            marginInline: product(own.dataTableBleed, '-1'),
+            paddingInlineStart: own.dataTableBleed,
+          },
+        ),
+        rule({ bleed: 'inset' }, { borderRadius: token('radii-sm') }),
+      ]),
+    ]),
     /* Written out: a row header holds two names, and steps in by its depth. */
     on({ part: 'cell', selector: ':host([child-field]) [part~="cell-header"]' }, [
       web([

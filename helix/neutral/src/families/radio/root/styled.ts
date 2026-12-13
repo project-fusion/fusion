@@ -107,7 +107,16 @@ export default styles(
           { separation: 'outlined' },
           { backgroundColor: hook.cardBackgroundColor('transparent') },
         ),
-        /* Chosen: the brand color, as a ring laid outside the edge. */
+        /* Chosen: the brand color, as a ring laid outside the edge.
+
+         Two pixels of it: the 1px border stays, and `box-shadow` lays one more
+         outside it. Drawn rather than widened, so nothing about the card's box
+         moves when it is chosen and a column of them does not jump as the answer
+         changes. `border-thin` is the second line, so a theme that thickens its
+         rules thickens this with them. **It was three**, the border and a
+         `border-thick` ring, and a chosen outlined card read as one holding
+         keyboard focus (December 11, 2026): the focus ring is two pixels drawn
+         outside the edge, and so was this. */
         rule(
           { separation: ['filled', 'outlined'], selected: true },
           {
@@ -116,7 +125,7 @@ export default styles(
               '0',
               '0',
               '0',
-              token('border-thick'),
+              token('border-thin'),
               inherited('_radio-card-ring', token('color-primary')),
             ],
           },

@@ -1,4 +1,15 @@
-import { difference, measured, mix, product, quotient, sum, token, web } from '../style.js'
+import {
+  difference,
+  fn,
+  measured,
+  mix,
+  product,
+  quotient,
+  scheme,
+  sum,
+  token,
+  web,
+} from '../style.js'
 import { fragment } from '../table.js'
 
 /**
@@ -7,7 +18,8 @@ import { fragment } from '../table.js'
  *
  * - **A search's matches** are painted by the Custom Highlight API. A highlight
  *   takes its look from the tree its text is in, and a cell is in the table's
- *   shadow root, so the rule in `base.css` does not reach it: the same look here.
+ *   shadow root, so the rule in `base.css` does not reach it: the same look here,
+ *   the pale wash of the warning hue Find gives every match.
  * - **A pinned column's cells stay at their end of the row** while the grid
  *   scrolls sideways, on the page's ground, so the cells passing under them do
  *   not show through.
@@ -56,12 +68,11 @@ export default fragment(
     on({ part: 'cell', selector: '::highlight(helix-filter-match)' }, [
       web([
         rule({
-          backgroundColor: 'transparent',
+          backgroundColor: scheme(
+            fn('oklch', ['from', token('color-warning'), 0.93, 0.07, 'h']),
+            mix(token('color-warning'), 32, 'transparent'),
+          ),
           color: token('color-foreground'),
-          textDecorationColor: token('color-primary'),
-          textDecorationLine: 'underline',
-          textDecorationThickness: token('border-thick'),
-          textUnderlineOffset: '0.2em',
         }),
       ]),
     ]),
