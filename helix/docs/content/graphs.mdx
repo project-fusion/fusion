@@ -202,8 +202,9 @@ const connection = connectGraph(frame, driver)
   a group, sits in the middle.
 - **The layout is the driver's own.** A note's `x` and `y` are not read, so the
   ring reads the same each time the graph is drawn.
-- **Links are drawn for the selected note**, curved clear of its group's hub,
-  and the rest of the drawing steps back. At rest, the spokes are the only lines.
+- **Links are drawn for the selected note**, curved clear of the pills, and the
+  rest of the drawing steps back. At rest, the spokes are the only lines. A
+  drawing under 480 pixels wide draws no links: the list names them.
 - **Press a hub, or call `driver.focus('Memory')`, to move in on a group.** The
   other groups go, and its notes open as a column beside its hub, each named
   after its dot. Press the hub again, or call `driver.focus(undefined)`, to go
@@ -312,7 +313,9 @@ frame.addEventListener('helix-before-graph-filter', (event) => {
 ```
 
 The legend is drawn where the notes have two groups or more. On a frame
-narrower than 40rem it is one row, which scrolls.
+narrower than 40rem it is one row, which scrolls. `focusedGroup` names a group
+the drawing has moved in on, and the legend marks it as current; the radial
+driver sets it as it focuses.
 
 ## Find Groups in the Links
 
