@@ -55,8 +55,13 @@
   /* Dense, as the bar's own glass is: the panel hangs over every page's hero,
      and at the site's 30% glass a bright band under it took muted text below
      its contrast and showed the headline through as a smudge. */
-  background: color-mix(in oklab, var(--helix-color-surface) 90%, transparent);
-  border: var(--helix-border-thin) solid var(--helix-color-border);
+  background: color-mix(in oklab, var(--helix-color-surface) 96%, transparent);
+  /* A step stronger in dark, where the hairline went into the black. */
+  border: var(--helix-border-thin) solid
+    light-dark(
+      var(--helix-color-border),
+      color-mix(in oklab, var(--helix-color-foreground) 18%, transparent)
+    );
   /* Hung below the bar with a gap, not laid over its lower edge. */
   margin-block-start: var(--helix-space-lg);
   border-radius: var(--helix-radii-lg);
@@ -246,6 +251,7 @@
 .productLink > span {
   color: var(--helix-color-foreground-muted);
   font-size: var(--helix-text-sm);
+  line-height: 1.45;
 }
 
 /* The places, as quiet links under the line, starting where the line does.
@@ -257,16 +263,16 @@
   flex-wrap: wrap;
   font-size: var(--helix-text-sm);
   gap: var(--helix-space-2xs) var(--helix-space-md);
-  margin: var(--helix-space-xs) 0 0;
+  margin: var(--helix-space-2xs) 0 0;
   padding-inline-start: calc(var(--mark-size) + var(--helix-space-md));
 }
 
-/* **Quiet**: the muted ink of the line above, a regular weight, and the
-   page's ink where the pointer is, so the product's name stays the one
-   heading in its row. */
+/* **Quiet links**: the page's ink at a regular weight, so they read as
+   links against the muted line above, and the product's semibold name stays
+   the one heading in its row. Underlined where the pointer is. */
 .places a {
   block-size: auto;
-  color: var(--helix-color-foreground-muted);
+  color: var(--helix-color-foreground);
   font-weight: var(--helix-weight-regular);
   padding: 0;
   text-decoration: none;
@@ -289,14 +295,6 @@
   color: var(--helix-color-foreground-muted);
   display: inline-flex;
   gap: var(--helix-space-xs);
-}
-
-.soonTag {
-  border: var(--helix-border-thin) solid var(--helix-color-border);
-  border-radius: var(--helix-radii-sm);
-  font-size: var(--helix-text-xs);
-  line-height: 1.4;
-  padding-inline: var(--helix-space-2xs);
 }
 
 /* **The focus ring outside the text.** The nav's rule draws it inward, which
@@ -329,11 +327,8 @@
   /* Stretched, against the nav's rule for its links, which centers a link's
      children: in a column that shrank the picture to nothing. */
   align-items: stretch;
-  background-color: color-mix(
-    in oklab,
-    var(--helix-color-foreground) light-dark(4%, 6%),
-    transparent
-  );
+  /* A blue tint, so the card is never the gray of a lit row above it. */
+  background-color: color-mix(in oklab, var(--helix-color-accent) light-dark(6%, 12%), transparent);
   block-size: auto;
   border-radius: var(--helix-radii-md);
   color: var(--helix-color-foreground);
@@ -341,12 +336,12 @@
   flex-direction: column;
   font-size: var(--helix-text-sm);
   font-weight: var(--helix-weight-regular);
-  gap: var(--helix-space-2xs);
   justify-content: start;
   /* Out to the rows' lit edge, so a lit row and the card share both sides. */
-  margin-block-start: var(--helix-space-sm);
+  gap: var(--helix-space-sm);
+  margin-block-start: var(--helix-space-md);
   margin-inline: calc(var(--helix-space-sm) * -1);
-  padding: var(--helix-space-sm) var(--helix-space-sm) var(--helix-space-md);
+  padding: var(--helix-space-md) var(--helix-space-sm);
   text-align: start;
   text-decoration: none;
   transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
@@ -356,7 +351,7 @@
 .featured:hover {
   background-color: color-mix(
     in oklab,
-    var(--helix-color-foreground) light-dark(7%, 10%),
+    var(--helix-color-accent) light-dark(10%, 18%),
     transparent
   );
 }
@@ -364,24 +359,20 @@
 /* **One moment of the session, set in type**: the request as the app draws
    it, a bubble at the end, and two finished steps under it. */
 .featuredScene {
-  background: var(--helix-color-background);
-  border: var(--helix-border-thin) solid var(--helix-color-border);
-  border-radius: var(--helix-radii-sm);
   display: flex;
   flex-direction: column;
   font-size: var(--helix-text-xs);
   gap: var(--helix-space-xs);
-  margin-block-end: var(--helix-space-xs);
-  padding: var(--helix-space-sm);
 }
 
 .featuredAsk {
   align-self: end;
   background: color-mix(
     in oklab,
-    var(--helix-color-accent) light-dark(14%, 32%),
-    var(--helix-color-background)
+    var(--helix-color-accent) light-dark(16%, 40%),
+    var(--helix-color-surface)
   );
+  color: var(--helix-color-foreground);
   border-radius: var(--helix-radii-md);
   line-height: 1.45;
   margin-block-end: var(--helix-space-2xs);

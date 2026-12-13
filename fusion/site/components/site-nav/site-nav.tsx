@@ -114,7 +114,9 @@ function ProductGroups({
                       {product.soon && (
                         <span className={styles.soon}>
                           {product.soon}
-                          <span className={styles.soonTag}>Coming Soon</span>
+                          <helix-tag data-density="sm" tone="neutral">
+                            Coming Soon
+                          </helix-tag>
                         </span>
                       )}
                     </div>
@@ -151,6 +153,12 @@ function Featured() {
       {/* **One moment of the session on Hartley's page, set in type**: the
           request and the first two steps, which a picture of the whole
           window shrank to noise at a card's width. */}
+      <strong>
+        See Hartley at Work{' '}
+        <span aria-hidden="true" className={styles.featuredArrow}>
+          →
+        </span>
+      </strong>
       <span aria-hidden="true" className={styles.featuredScene}>
         <span className={styles.featuredAsk}>{SCENE.ask}</span>
         {SCENE.steps.map((step) => (
@@ -160,12 +168,6 @@ function Featured() {
           </span>
         ))}
       </span>
-      <strong>
-        See Hartley at Work{' '}
-        <span aria-hidden="true" className={styles.featuredArrow}>
-          →
-        </span>
-      </strong>
     </Link>
   )
 }

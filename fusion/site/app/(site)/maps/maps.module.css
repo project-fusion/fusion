@@ -470,3 +470,8 @@ h1.mapsTitle {
     font-size: calc(var(--helix-text-3xl) * 0.9);
   }
 }
+
+/* The outlined action on the page's ground, over the map's lines. */
+.mapsActions [data-button="outlined"] {
+  background-color: var(--helix-color-background);
+}

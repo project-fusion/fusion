@@ -380,8 +380,13 @@
 .hero.heroTop {
   align-items: flex-start;
   min-block-size: auto;
-  padding-block: calc(var(--helix-size-header) + var(--site-hero-top))
-    calc(var(--site-hero-top) * 1.5);
+  padding-block: calc(var(--helix-size-header) + var(--site-hero-top)) var(--site-hero-top);
+}
+
+/* The outlined action on the page's ground, so the light behind a hero does
+   not run through it. */
+.heroTop [data-button="outlined"] {
+  background-color: var(--helix-color-background);
 }
 
 /* On a phone the headline drops a step and balances its lines, so none of
