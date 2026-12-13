@@ -88,6 +88,12 @@ pub enum Error {
     /// was taken. Sending the same request again later may succeed.
     #[error("busy: {0}")]
     Busy(String),
+
+    /// The request no longer fits the store's state, such as a write under a
+    /// lease that lapsed, or a fact on a source the store does not hold.
+    /// Sending it again fails the same way: the caller drops it.
+    #[error("conflict: {0}")]
+    Conflict(String),
 }
 
 impl Error {
@@ -100,9 +106,11 @@ impl Error {
         match self {
             Self::Status { status, .. } => matches!(status, 408 | 409 | 429) || *status >= 500,
             Self::Transport(_) | Self::Busy(_) => true,
-            Self::InvalidOutput(_) | Self::NotFound(_) | Self::Provider(_) | Self::Storage(_) => {
-                false
-            }
+            Self::InvalidOutput(_)
+            | Self::NotFound(_)
+            | Self::Provider(_)
+            | Self::Storage(_)
+            | Self::Conflict(_) => false,
         }
     }
 }
