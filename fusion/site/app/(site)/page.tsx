@@ -23,7 +23,7 @@ import {
 } from '@/content/folio/folio'
 import { CONVERSATION, HARTLEY_BAND, JOIN, PROOFS } from '@/content/hartley/hartley'
 import { INSIGHTS } from '@/content/insights'
-import { DELIVERY, ENGAGEMENT, HERO, PROBLEM } from '@/content/landing/helix-landing'
+import { DELIVERY, ENGAGEMENT, HERO, MECHANISMS, PROBLEM } from '@/content/landing/helix-landing'
 import { SERVICES } from '@/content/services/services'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { EMAIL, SITE, SOCIALS } from '@/utils/site/site'
@@ -100,6 +100,15 @@ export default async function Home() {
             <SectionTitle>{PROBLEM.title}</SectionTitle>
             <Lede>{PROBLEM.lede}</Lede>
           </helix-flex>
+
+          <div className={`${band.bandRow} ${styles.stagger}`}>
+            {MECHANISMS.map((one) => (
+              <helix-flex class={band.bandCell} direction="column" gap="md" key={one.name}>
+                <Eyebrow>{one.name}</Eyebrow>
+                <Claim>{one.claim}</Claim>
+              </helix-flex>
+            ))}
+          </div>
         </Band>
 
         <Band id="mechanism">
