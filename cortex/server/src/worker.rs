@@ -225,15 +225,15 @@ impl Worker {
     /// [`Error::Storage`] where the organization's settings or store cannot
     /// be read, or the model fails in a way the pass cannot hand back.
     pub async fn pass(&self, organization: Uuid) -> Result<Pass> {
+        let store = self.stores.store(organization).await?;
+        // Requests nothing needs go first, with any words they still held,
+        // whether or not the settings answer or a model runs.
+        crate::requests::sweep(&self.stores.held(organization)?, chrono::Utc::now())
+            .await
+            .map_err(|refusal| Error::Storage(refusal.message))?;
         let settings = self
             .authorizer
             .organization(organization)
-            .await
-            .map_err(|refusal| Error::Storage(refusal.message))?;
-        let store = self.stores.store(organization).await?;
-        // Requests that expired, were withdrawn, or were approved a day ago
-        // go, with any words they still held, whether or not a model runs.
-        crate::requests::sweep(&self.stores.held(organization)?, chrono::Utc::now())
             .await
             .map_err(|refusal| Error::Storage(refusal.message))?;
         // Reservations left behind, by a lapsed lease with its work done or

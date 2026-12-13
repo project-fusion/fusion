@@ -10,8 +10,8 @@
 //! **A request keeps its words only while it waits.** Approved, its text is
 //! the episodes'; withdrawn, it was never shared: either way its items,
 //! `via` and `model` go at once. The worker's pass deletes each request that
-//! expired waiting, each withdrawn, and each approved more than
-//! [`DECIDED_KEPT`] ago.
+//! expired waiting, each withdrawn, and each approved, or left half approved,
+//! more than [`DECIDED_KEPT`] ago.
 
 use chrono::{DateTime, Duration, Utc};
 use fusion_cortex_core::postgres::Database;
@@ -494,20 +494,23 @@ pub(crate) async fn shift(
 }
 
 /// How long an approved request's empty row is kept: as long as it counts
-/// against its person's approvals of the day.
+/// against its person's approvals of the day. A request left half approved
+/// that long, by a service that stopped midway and a person who did not
+/// approve again, goes too, with the words it had not yet written.
 pub const DECIDED_KEPT: Duration = Duration::days(1);
 
 /// Deletes the requests nothing needs any more, returning how many: each
 /// that expired waiting, with the words its person never approved; each
-/// withdrawn; and each approved more than [`DECIDED_KEPT`] ago. A request
-/// half approved stays, for its approval to finish.
+/// withdrawn; and each approved, or left half approved, more than
+/// [`DECIDED_KEPT`] ago. A request half approved more recently stays, for
+/// its approval to finish.
 pub(crate) async fn sweep(database: &Database, now: DateTime<Utc>) -> Result<u64, Refusal> {
     let mut transaction = database.begin().await.map_err(failed)?;
     let swept = sqlx::query(
         "DELETE FROM requests
          WHERE (state = 'pending' AND expires_at <= $1)
             OR state = 'withdrawn'
-            OR (state = 'approved' AND decided_at <= $2)",
+            OR (state IN ('approved', 'approving') AND decided_at <= $2)",
     )
     .bind(now)
     .bind(now - DECIDED_KEPT)
