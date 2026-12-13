@@ -81,7 +81,7 @@
 .check {
   color: var(--helix-color-accent);
   flex: none;
-  margin-block-start: 0.2em;
+  margin-block-start: var(--helix-space-2xs);
 }
 
 /* Agency and Enterprise, two halves of one band under the cards. */
