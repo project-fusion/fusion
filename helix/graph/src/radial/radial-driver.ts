@@ -207,6 +207,8 @@ export const radialDriver = (
   let view: View = { scale: 24, x: 0, y: 0 }
   let framed = false
   let measured: { height: number; width: number } | undefined
+  /* Where the names were last drawn, which a link keeps off: they hold their places through a selection. */
+  let nameBoxes: Box[] = []
   let gliding = 0
   let press: ((id: string | undefined) => void) | undefined
   const held = gesturesHeld(container)
@@ -429,9 +431,11 @@ export const radialDriver = (
       })
     /* How many of the curve's points fall on a pill, so a line can bend around one instead of through it. */
     const hits = (from: Point, bend: Point, to: Point, ends: readonly string[]): number => {
-      const blocks = [
-        ...walls,
-        ...dots.filter((dot) => !ends.includes(dot.id)).map((dot) => dot.box),
+      /* A pill weighs most: a line through one reads as a link to its group. A name or a dot only crowds. */
+      const blocks: [Box, number][] = [
+        ...walls.map((box): [Box, number] => [box, 20]),
+        ...nameBoxes.map((box): [Box, number] => [box, 2]),
+        ...dots.filter((dot) => !ends.includes(dot.id)).map((dot): [Box, number] => [dot.box, 3]),
       ]
       let count = 0
       /* The ends are left out: a line leaves a dot that may sit beside a pill. */
@@ -439,16 +443,15 @@ export const radialDriver = (
         const at = step / 24
         const x = (1 - at) ** 2 * from.x + 2 * (1 - at) * at * bend.x + at ** 2 * to.x
         const y = (1 - at) ** 2 * from.y + 2 * (1 - at) * at * bend.y + at ** 2 * to.y
-        if (
-          blocks.some(
-            (box) =>
-              x > box.left - margin &&
-              x < box.right + margin &&
-              y > box.top - margin &&
-              y < box.bottom + margin,
-          )
-        ) {
-          count += 1
+        for (const [box, weight] of blocks) {
+          if (
+            x > box.left - margin &&
+            x < box.right + margin &&
+            y > box.top - margin &&
+            y < box.bottom + margin
+          ) {
+            count += weight
+          }
         }
       }
       return count
@@ -470,10 +473,19 @@ export const radialDriver = (
       const normal = { x: -(to.y - from.y) / length, y: (to.x - from.x) / length }
       const tries = [
         bowFrom(from, to, hubOf(link.source), (HUB_RADIUS * 3) / view.scale),
-        ...[0.2, -0.2, 0.4, -0.4, 0.6, -0.6, 0.85, -0.85, 1.1, -1.1].map((share) => ({
+        ...Array.from(
+          { length: 32 },
+          (_, index) => (index % 2 ? -1 : 1) * 0.1 * (1 + (index >> 1)),
+        ).map((share) => ({
           x: middle.x + normal.x * share * length,
           y: middle.y + normal.y * share * length,
         })),
+        /* Round the outside of the ring, past every fan, where no bow beside the line is clear. */
+        ...[1.05, 1.2, 1.35].map((share) => {
+          const angle = Math.atan2(middle.y, middle.x)
+          const out = Math.max(Math.hypot(from.x, from.y), Math.hypot(to.x, to.y)) * share
+          return { x: Math.cos(angle) * out, y: Math.sin(angle) * out }
+        }),
       ]
       let bend = tries[0] as Point
       let least = Infinity
@@ -616,6 +628,7 @@ export const radialDriver = (
     const narrow = width >= 2 && width < 480
     const taken: Box[] = [...chrome]
     const marks: string[] = []
+    const drawn: Box[] = []
     const name = (
       text: string,
       x: number,
@@ -629,6 +642,7 @@ export const radialDriver = (
       const wide = widthOf(text, font)
       const left = anchor === 'start' ? x : anchor === 'end' ? x - wide : x - wide / 2
       const pad = 3 / view.scale
+      drawn.push({ bottom: y + font * 0.32, left, right: left + wide, top: y - font * 0.92 })
       marks.push(
         `<rect x="${left - pad}" y="${y - font * 0.92}" width="${wide + pad * 2}" height="${font * 1.24}" rx="${3 / view.scale}" fill="${current.ground}" stroke="none"/>`,
         `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${font}" font-weight="${strong ? 600 : 500}" fill="${strong ? current.ink : current.quiet}" fill-opacity="${faint ? 0.55 : 1}" stroke="${current.ground}" stroke-width="${halo * 2}">${escaped(text)}</text>`,
@@ -867,6 +881,7 @@ export const radialDriver = (
     }
     names.setAttribute('font-family', current.font)
     names.innerHTML = marks.join('')
+    nameBoxes = drawn
   }
 
   const render = (): void => {
