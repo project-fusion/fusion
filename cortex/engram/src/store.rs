@@ -2334,8 +2334,10 @@ pub(crate) mod conformance {
         let mut facts: Vec<Fact> = Vec::new();
         // Each fact supersedes by the first id, so every write walks the
         // whole lineage to its head.
+        let pair = Id::new();
         for n in 0..24 {
-            let episode = record(store, &format!("lineage {n}"), trace).await;
+            let from = if (12..14).contains(&n) { pair } else { trace };
+            let episode = record(store, &format!("lineage {n}"), from).await;
             let fact = Fact::new(format!("lineage fact {n}"), vec![episode.id], 0.5);
             store
                 .assert_fact(&fact, facts.first().map(|first| first.id))
@@ -2366,6 +2368,18 @@ pub(crate) mod conformance {
                 .unwrap()
                 .superseded_by,
             Some(facts[11].id)
+        );
+        // Two facts in a row forgotten at once: the link skips both.
+        store.forget(pair).await.unwrap();
+        assert!(store.fact(facts[12].id).await.unwrap().is_none());
+        assert_eq!(
+            store
+                .fact(facts[11].id)
+                .await
+                .unwrap()
+                .unwrap()
+                .superseded_by,
+            Some(facts[14].id)
         );
         assert!(store.reinforce(facts[0].id, episodes[0].id).await.unwrap());
         assert_eq!(
@@ -2964,17 +2978,26 @@ mod tests {
             .await
             .unwrap();
 
-        assert!(store.reinforce(a.id, episode.id).await.unwrap());
+        // The walk from a stops where it comes back to a, so a is the head.
+        let again = Episode::new("loop again", Id::new());
+        store.record(&again).await.unwrap();
+        assert!(store.reinforce(a.id, again.id).await.unwrap());
+        assert_eq!(
+            store.fact(a.id).await.unwrap().unwrap().reinforced_by,
+            [again.id]
+        );
         assert!(store.delete_fact(a.id).await.unwrap());
 
-        let plan: Vec<String> =
-            sqlx::query("EXPLAIN QUERY PLAN SELECT id FROM facts WHERE superseded_by = 'x'")
-                .fetch_all(&store.pool)
-                .await
-                .unwrap()
-                .iter()
-                .map(|row| sqlx::Row::get::<String, _>(row, "detail"))
-                .collect();
+        let plan: Vec<String> = sqlx::query(
+            "EXPLAIN QUERY PLAN SELECT id, superseded_by FROM facts
+                 WHERE superseded_by IN (SELECT value FROM json_each('[\"x\"]'))",
+        )
+        .fetch_all(&store.pool)
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| sqlx::Row::get::<String, _>(row, "detail"))
+        .collect();
         assert!(
             plan.iter().any(|step| step.contains("facts_by_successor")),
             "{plan:?}"
