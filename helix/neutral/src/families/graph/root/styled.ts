@@ -491,6 +491,87 @@ export default styles(
           ),
         ]),
       ]),
+      /* **On a narrow frame the controls float at the bottom end, in a row**,
+         just above the legend where there is one, so the drawing keeps its
+         whole width: a column in the top corner took a sixth of a phone's
+         width from the whole height of the drawing (radial review, December
+         13, 2026). A frame that names its own corner keeps it, and pan
+         buttons keep their cross. */
+      on(
+        {
+          part: 'controls',
+          selector:
+            ':host(:not([controls-placement])) [part="controls"]:not(:has([part="pan-up"]))',
+        },
+        [
+          web([
+            rule(
+              { inlineSize: { below: '40rem' } },
+              {
+                gridTemplateAreas: '"zoomin zoomout full"',
+                insetBlock: ['auto', token('space-sm')],
+                insetInline: ['auto', token('space-sm')],
+              },
+            ),
+          ]),
+        ],
+      ),
+      on(
+        {
+          part: 'controls',
+          selector:
+            ':host(:not([controls-placement])) [part="controls"]:has([part="notes-toggle"]):not(:has([part="pan-up"]))',
+        },
+        [
+          web([
+            rule(
+              { inlineSize: { below: '40rem' } },
+              { gridTemplateAreas: '"zoomin zoomout notes full"' },
+            ),
+          ]),
+        ],
+      ),
+      on(
+        {
+          part: 'controls',
+          selector:
+            ':host(:not([controls-placement])) [part="controls"]:not(:has([part="pan-up"])):has(~ [part="legend"])',
+        },
+        [
+          web([
+            rule(
+              { inlineSize: { below: '40rem' } },
+              {
+                insetBlockEnd: sum(
+                  sum(token('space-sm'), token('size-control-sm')),
+                  token('space-xs'),
+                ),
+              },
+            ),
+          ]),
+        ],
+      ),
+      /* With the controls above it, the legend takes the whole width. */
+      on(
+        {
+          part: 'legend',
+          selector:
+            ':host(:not([controls-placement])) [part="controls"]:not(:has([part="pan-up"])) ~ [part="legend"]',
+        },
+        [
+          web([
+            rule(
+              { inlineSize: { below: '40rem' } },
+              {
+                maxInlineSize: sum(
+                  difference('100%', product(token('space-sm'), 2)),
+                  product(token('space-2xs'), 2),
+                ),
+              },
+            ),
+          ]),
+        ],
+      ),
       keyframes('helix-graph-legend-fade', {
         '0%, 90%': { '--_legend-fade': token('space-xl') },
         '100%': { '--_legend-fade': '0px' },
@@ -538,15 +619,22 @@ export default styles(
       ]),
       /* Written out: each group's mark in the series color at its place
          among the groups' names, as `connectGraph` hands the colors out. A
-         phone's machine writes each group's color on its button. **The mixes
-         past the eighth are in sRGB** because the notes are: `mixRgb` in
-         `connect-graph/looks.ts` mixes in RGB, and a swatch mixed in oklab
-         would not match the note beside it. */
+         phone's machine writes each group's color on its button, so each
+         mark is the color its notes are drawn in, in either mode. **The mixes
+         are in sRGB** because the notes are: `mixRgb` in
+         `connect-graph/looks.ts` moves a series toward the muted ink and then
+         the primary in RGB, and a swatch mixed in oklab would not match the
+         note beside it. */
       on({ part: 'legend-item', selector: '[part~="legend-item"]:nth-child(24n + 1)' }, [
         web([
           rule({
             own: {
-              graphSwatch: fn('light-dark', token('color-series-1'), token('color-series-9')),
+              graphSwatch: mix(
+                mix(token('color-series-1'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
             },
           }),
         ]),
@@ -555,7 +643,12 @@ export default styles(
         web([
           rule({
             own: {
-              graphSwatch: fn('light-dark', token('color-series-2'), token('color-series-10')),
+              graphSwatch: mix(
+                mix(token('color-series-2'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
             },
           }),
         ]),
@@ -564,7 +657,12 @@ export default styles(
         web([
           rule({
             own: {
-              graphSwatch: fn('light-dark', token('color-series-3'), token('color-series-11')),
+              graphSwatch: mix(
+                mix(token('color-series-3'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
             },
           }),
         ]),
@@ -573,7 +671,12 @@ export default styles(
         web([
           rule({
             own: {
-              graphSwatch: fn('light-dark', token('color-series-4'), token('color-series-12')),
+              graphSwatch: mix(
+                mix(token('color-series-4'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
             },
           }),
         ]),
@@ -582,7 +685,12 @@ export default styles(
         web([
           rule({
             own: {
-              graphSwatch: fn('light-dark', token('color-series-5'), token('color-series-13')),
+              graphSwatch: mix(
+                mix(token('color-series-5'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
             },
           }),
         ]),
@@ -591,7 +699,12 @@ export default styles(
         web([
           rule({
             own: {
-              graphSwatch: fn('light-dark', token('color-series-6'), token('color-series-14')),
+              graphSwatch: mix(
+                mix(token('color-series-6'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
             },
           }),
         ]),
@@ -600,7 +713,12 @@ export default styles(
         web([
           rule({
             own: {
-              graphSwatch: fn('light-dark', token('color-series-7'), token('color-series-15')),
+              graphSwatch: mix(
+                mix(token('color-series-7'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
             },
           }),
         ]),
@@ -609,7 +727,12 @@ export default styles(
         web([
           rule({
             own: {
-              graphSwatch: fn('light-dark', token('color-series-8'), token('color-series-16')),
+              graphSwatch: mix(
+                mix(token('color-series-8'), 70, token('color-foreground-muted'), 'srgb'),
+                86,
+                token('color-primary'),
+                'srgb',
+              ),
             },
           }),
         ]),

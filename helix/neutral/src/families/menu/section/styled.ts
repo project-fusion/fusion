@@ -1,4 +1,4 @@
-import { native, sum, token, web } from '../../../style.js'
+import { inherited, native, sum, token, web } from '../../../style.js'
 import { styles } from '../../../table.js'
 import section from './headless.js'
 
@@ -8,7 +8,8 @@ import section from './headless.js'
  *
  * **A section decides its own leading column**, so a section of plain rows
  * under a section of icons starts its labels at the row's edge. Its heading
- * is the menu's small type, a step quieter than the rows, at their inset.
+ * is the menu's small type, a step quieter than the rows, starting where
+ * their labels start.
  */
 export default styles(
   section,
@@ -33,6 +34,14 @@ export default styles(
         ),
       ]),
     ]),
+    /* The menu's small type, a step quieter than the rows.
+
+       **It starts where its rows' labels start**: the row's inset, which is
+       the field's at every density with or without `bleed`, and past the
+       leading column where the section holds one open, so the heading lines
+       up with the words rather than with the icons. At `space-sm` it stood 4
+       pixels right of its rows at `sm` and 4 left at `lg` (December 13,
+       2026). */
     on('heading', [
       rule({
         color: hook.sectionHeadingColor,
@@ -40,7 +49,10 @@ export default styles(
         fontWeight: token('weight-medium'),
         lineHeight: token('leading-normal'),
         paddingBlock: [token('space-xs'), token('space-2xs')],
-        paddingInline: token('space-sm'),
+        paddingInline: [
+          sum(token('space-field'), inherited('menu-item-start', '0px')),
+          token('space-sm'),
+        ],
         userSelect: 'none',
       }),
       /* A phone's heading stands down on a page below the top, where its
