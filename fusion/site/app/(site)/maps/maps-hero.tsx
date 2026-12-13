@@ -15,6 +15,7 @@ import type { CreditPart, MapSnapshot } from '@fusion.dev/helix-map/snapshot'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { MapCredit } from '@/components/map-credit/map-credit'
+import { ProductMark } from '@/components/product-mark/product-mark'
 import { ThemeTry } from '@/components/theme-try/theme-try'
 import { MAP_FAILED, MAPS } from '@/content/maps/maps'
 import { WALK } from '@/content/maps/routes'
@@ -395,7 +396,8 @@ export function MapsHero({
       <div className={styles.mapsIntro} ref={panel}>
         {/* Maps is a product of its own, in beta (the owner, December 13,
             2026): its tiles at tiles.fusion.dev work today and are free. */}
-        <helix-flex align-items="center" data-density="sm" gap="xs">
+        <helix-flex align-items="center" data-density="sm" gap="sm">
+          <ProductMark id="maps" size={40} />
           <helix-tag tone="info">Beta</helix-tag>
         </helix-flex>
         <helix-text as="h1" class={styles.mapsTitle}>

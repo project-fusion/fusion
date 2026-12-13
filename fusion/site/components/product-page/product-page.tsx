@@ -6,6 +6,7 @@ import { Eyebrow } from '@/components/eyebrow/eyebrow'
 import hero from '@/components/hero/hero.module.css'
 import { Lede } from '@/components/lede/lede'
 import { NewsKicker } from '@/components/news-kicker/news-kicker'
+import { type MarkId, ProductMark } from '@/components/product-mark/product-mark'
 import { SectionTitle } from '@/components/section-title/section-title'
 import { ThemeScope } from '@/components/theme-context/theme-context'
 import type { Proof, Shot } from '@/content/hartley/hartley'
@@ -32,6 +33,7 @@ export function ProductPage({
   folder,
   hero: words,
   id,
+  mark,
   proofs,
   proofsTitle,
   secondary,
@@ -45,6 +47,8 @@ export function ProductPage({
   /** The folder under `public/media` the pictures are in. */
   folder: string
   hero: { accent: string; kicker: string; lede: string; title: string }
+  /** The product's mark, over the kicker. */
+  mark: MarkId
   /** The page's own name, for the ids its sections take. */
   id: string
   proofs: readonly Proof[]
@@ -87,6 +91,7 @@ export function ProductPage({
             gap="lg"
             id={`${id}-hero-words`}
           >
+            <ProductMark id={mark} size={64} />
             <NewsKicker href="#start" label={stage} text={words.kicker} />
 
             <h1 className={hero.tDisplay}>

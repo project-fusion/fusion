@@ -42,26 +42,18 @@
   }
 }
 
-/* The panel and the bar are one sheet, so the panel stops drawing its own.
-   **`.navGlass` already grows to the panel's bottom**, measured by the nav and
-   set as a block size, so a single blurred surface covers the bar and whatever
-   it opened. The panel kept its own edge inside that: a top border, two top
-   corners, and a `0 4px 12px` shadow whose blur reaches back up over the bar. */
+/* **The Products panel floats under the bar, a card of its own glass**, not a
+   band joined to the bar (the owner's lead, H, December 13, 2026): the site's
+   glass and blur, a hairline, the landing page's lit top edge and a cast. */
 .navPanel::part(surface) {
-  border-block-start: 0;
-  border-start-end-radius: 0;
-  border-start-start-radius: 0;
-  /* A line under it, because its shadow draws nothing against a pale page. */
-  border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
-  /* **A fade of the page color under the edge, opaque where the panel cuts.**
-     The page eases back in over the 32px the surface's clip leaves below it.
-     At 70% and a 28px blur the wash only half covered what the panel cut: the
-     descender of the home headline's "g" showed under the edge as a gray
-     half-disc, its ink at 93 of 255 in light against 22 bare. A plain shadow
-     left the same letter whole and black. The fade holds 86% or more over a
-     descender's 8px and is spent before the clip at 32px. Its blur starts
-     1px below the panel's top, so nothing reaches back over the bar. */
-  box-shadow: 0 16px 15px var(--helix-color-background);
+  backdrop-filter: var(--site-glass-backdrop);
+  background: var(--site-glass);
+  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-lg);
+  box-shadow:
+    0 1px 0 0 color-mix(in oklab, var(--helix-color-foreground) 6%, transparent) inset,
+    0 24px 48px -24px rgb(0 0 0 / light-dark(0.25, 0.6));
+  padding: var(--helix-space-lg);
 }
 
 /* The navigation drawer is a menu, not prose. **`data-link` is the prose recipe
@@ -142,72 +134,146 @@
   font-size: var(--helix-text-sm);
 }
 
-/* **One region: a column for each product** (launch plan D9, December 11,
-   2026). Five side by side where the bar has room for five, two to a row
-   where it does not. The panel's own grid is `auto-fit` columns of one size,
-   which is right for a panel of lists, so the surface is one track and the
-   columns are this module's.
-
-   **A measure named here and never written into the tracks**, for the reason
-   `site.css` gives: a raw length in a spacing property reads as a token that
-   got away. 80rem is the page's own measure. */
-.navPanel::part(surface) {
-  --site-panel-measure: 80rem;
-
-  grid-auto-flow: row;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/* Each group pulls back by the row recipe's inset, so a product's name starts
-   where the panel's edge does. A rule between columns, so four lists read as
-   four products and not as one list in four parts. */
+/* **Build With, Use, and the featured card**, side by side. The two sides
+   share the width the card leaves, and a rule stands between each. */
 .products {
   display: grid;
-  gap: var(--helix-space-xl) var(--helix-space-lg);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-inline-start: calc(var(--helix-space-sm) * -1);
+  gap: var(--helix-space-lg);
+  grid-template-columns: minmax(16rem, 1fr) minmax(16rem, 1fr) 18rem;
+  inline-size: min(68rem, calc(100vw - 2 * var(--helix-space-2xl)));
 }
 
-@media (width >= 64rem) {
-  .products {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-
-  .products > * + * {
-    border-inline-start: var(--helix-border-thin) solid var(--helix-material-border);
-    padding-inline-start: var(--helix-space-lg);
-  }
+.products > * + * {
+  border-inline-start: var(--helix-border-thin) solid var(--helix-color-border);
+  padding-inline-start: var(--helix-space-lg);
 }
 
-/* The product: its name, its stage where it is not yet Active, and its line.
-   The row recipe draws the rest. `1lh` on the name for the reason `site.css`
-   gives the rows: a tag is taller than the text, and a flex line grows to its
-   tallest item. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--helix-space-2xs);
+}
+
+.groupName {
+  color: var(--helix-color-foreground-muted);
+  font-size: var(--helix-text-xs);
+  font-weight: var(--helix-weight-medium);
+  margin: 0 0 var(--helix-space-xs);
+}
+
+/* A product, and what sits under it, lit as one where the pointer is. */
+.product {
+  border-radius: var(--helix-radii-md);
+  margin-inline: calc(var(--helix-space-sm) * -1);
+  padding: var(--helix-space-sm);
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
+.product:hover,
+.product:focus-within {
+  background-color: color-mix(in oklab, var(--helix-color-foreground) 5%, transparent);
+}
+
+/* The mark, then the name over the line. **These anchors sit inside the nav,
+   so they match `helix-navigation a`**, which fills the bar's height, centers
+   one word and refuses to wrap it: each is undone here. */
+.productLink {
+  align-items: start;
+  block-size: auto;
+  color: var(--helix-color-foreground);
+  column-gap: var(--helix-space-md);
+  display: grid;
+  font-weight: var(--helix-weight-regular);
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: 0;
+  row-gap: var(--helix-space-2xs);
+  text-decoration: none;
+  white-space: normal;
+}
+
+.productLink:hover {
+  background-color: transparent;
+}
+
+.productLink > svg {
+  grid-row: span 2;
+}
+
 .productLink > strong {
   align-items: center;
-  block-size: 1lh;
   display: flex;
+  font-size: var(--helix-text-sm);
+  font-weight: var(--helix-weight-semibold);
   gap: var(--helix-space-sm);
 }
 
-/* The places in a product, one line each under it. The row recipe's sentence
-   is what a product row is for; a place keeps only its name, so a column of
-   six stays shorter than the product line above it reads. */
-.productRow {
+.productLink > span {
   color: var(--helix-color-foreground-muted);
-  padding-block: var(--helix-space-2xs);
+  font-size: var(--helix-text-sm);
 }
 
-.productRow > strong {
-  font-weight: var(--helix-weight-regular);
+/* The places, as quiet text under the line, starting where the line does. */
+.places,
+.soon {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--helix-text-sm);
+  gap: var(--helix-space-2xs) var(--helix-space-md);
+  margin: var(--helix-space-xs) 0 0;
+  padding-inline-start: calc(36px + var(--helix-space-md));
 }
 
-.productRow:hover,
-.productRow[aria-current="page"] {
+.places a {
+  block-size: auto;
+  color: var(--helix-color-foreground-muted);
+  padding: 0;
+  text-decoration: none;
+}
+
+.places a:hover,
+.places a[aria-current="page"] {
+  background-color: transparent;
   color: var(--helix-color-foreground);
 }
 
-/* The first place sits a step under its product's line. */
-.productLink + .productRow {
+.soon {
+  color: var(--helix-color-foreground-muted);
+}
+
+.featured {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--helix-text-sm);
+  gap: var(--helix-space-xs);
+}
+
+.featured > strong {
+  align-items: center;
+  display: flex;
+  gap: var(--helix-space-sm);
   margin-block-start: var(--helix-space-xs);
+}
+
+.featured > span {
+  color: var(--helix-color-foreground-muted);
+}
+
+.featuredAction {
+  block-size: auto;
+  color: var(--helix-color-accent);
+  font-weight: var(--helix-weight-medium);
+  padding: 0;
+  text-decoration: none;
+}
+
+/* In the drawer, the same list, one column, the places starting under the
+   name at the drawer's smaller mark. */
+.navMenu .group {
+  gap: var(--helix-space-2xs);
+}
+
+.navMenu .places,
+.navMenu .soon {
+  padding-inline-start: calc(32px + var(--helix-space-md));
 }

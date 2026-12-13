@@ -27,6 +27,7 @@ export default function Page() {
       folder="hartley"
       hero={HARTLEY_HERO}
       id="hartley"
+      mark="hartley"
       proofs={PROOFS}
       proofsTitle="Any Model, a Full Record, and Your Approval"
       secondary={{ href: '/cortex', label: 'Read About Cortex' }}

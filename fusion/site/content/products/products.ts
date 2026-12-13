@@ -91,6 +91,20 @@ export interface Destination {
  */
 export interface Product {
   /**
+   * The side of the Products menu it sits on: `build`, the substrates a team
+   * builds with (Helix, Cortex), or `use`, the products a reader uses as they
+   * are (Folio, Hartley, Maps). The owner's lead, December 13, 2026.
+   */
+  group: 'build' | 'use'
+  /**
+   * The two or three places a reader goes to by name, as quiet links under the
+   * product's line in the menu and the drawer. Everything else is on the
+   * product's page. Empty where the product's page is the only place yet.
+   */
+  places: { href: string; title: string }[]
+  /** A part of it named and not here yet, shown as Coming Soon under it. */
+  soon?: string
+  /**
    * The paragraph the landing page gives it.
    *
    * Separate from `summary` because the two are read at different distances: a
@@ -203,9 +217,11 @@ export const PRODUCTS: Product[] = [
   {
     body: 'A smart, easy CMS. Edit your site in forms or by clicking the page itself, ask the assistant for a change and approve it, and every published change is a commit in your site’s own repository.',
     destinations: [],
+    group: 'use',
     href: '/folio',
     mark: 'folio',
     name: 'Folio',
+    places: [{ href: '/pricing', title: 'Pricing' }],
     role: 'The CMS',
     /* Invitation-only from mid-January (launch plan D4); no later date is
        promised here. */
@@ -216,9 +232,11 @@ export const PRODUCTS: Product[] = [
   {
     body: 'An agent that works with any model and records every step. Hartley answers, researches, and works in your files, by text or voice.',
     destinations: [],
+    group: 'use',
     href: '/hartley',
     mark: 'hartley',
     name: 'Hartley',
+    places: [],
     role: 'The agent',
     /* In alpha on macOS, with nothing to download until signed builds exist,
        so its page asks a reader to join the alpha. */
@@ -314,11 +332,17 @@ export const PRODUCTS: Product[] = [
         title: 'Visual Testing',
       },
     ],
+    group: 'build',
     href: '/helix',
     install: 'bun add @fusion.dev/helix',
     license: 'MIT',
     mark: 'helix',
     name: 'Helix',
+    places: [
+      { href: '/design/components', title: 'Components' },
+      { href: '/design/docs', title: 'Docs' },
+      { href: '/design/sandbox', title: 'Sandbox' },
+    ],
     role: 'The DNA',
     state: 'Released',
     summary: 'A design system of web components, themed from your brand color.',
@@ -329,9 +353,14 @@ export const PRODUCTS: Product[] = [
   {
     body: 'Maps in your brand’s colors, from Helix components, on tiles we host. Free during the beta.',
     destinations: [],
+    group: 'use',
     href: '/maps',
     mark: 'maps',
     name: 'Maps',
+    places: [
+      { href: '/maps#get-started', title: 'Get Started' },
+      { href: '/design/theme?layout=map', title: 'Theme Builder' },
+    ],
     role: 'The map',
     state: 'Beta',
     summary: 'Maps in your brand’s colors, on tiles we host.',
@@ -370,14 +399,26 @@ export const PRODUCTS: Product[] = [
         title: 'Context',
       },
     ],
+    group: 'build',
     href: '/cortex',
     install: 'npm install --global @fusion.dev/cortex-cli',
     mark: 'cortex',
     name: 'Cortex',
+    places: [
+      { href: '/cortex/docs', title: 'Docs' },
+      { href: '/cortex#trace-example', title: 'An Example Trace' },
+    ],
     role: 'The mind',
+    soon: 'Hosted Team Memory',
     /* Released: open source and published (the owner, December 13, 2026).
        Only its hosted team memory is Coming Soon, until that beta opens. */
     state: 'Released',
     summary: 'Memory and provenance for AI systems, kept when you change models.',
   },
 ]
+
+/** The two sides of the Products menu, in the order they read. */
+export const GROUPS = [
+  { id: 'build', title: 'Build With' },
+  { id: 'use', title: 'Use' },
+] as const
