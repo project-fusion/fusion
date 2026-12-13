@@ -60,7 +60,7 @@ export const SERVICES: Service[] = [
       'A ranked list of what to build, what to buy, and what to leave alone',
       'The first thing to do, and why',
     ],
-    name: 'AI capability audit',
+    name: 'AI Capability Audit',
     outcome:
       'A document you own and can act on without us. If you do not need a larger engagement, the audit says so.',
     summary: 'Up to two weeks to find out which AI work is worth building.',
@@ -73,7 +73,7 @@ export const SERVICES: Service[] = [
       'Types for the frameworks you use',
       'A component manifest, documentation, and build checks',
     ],
-    name: 'Design system sprint',
+    name: 'Design System Sprint',
     outcome:
       'Your design system, in your repository, under your license. It keeps working after we leave.',
     summary: 'Helix, applied to your product, as working code in your repository.',
@@ -86,7 +86,7 @@ export const SERVICES: Service[] = [
       'Architecture decisions written down with their trade-offs',
       'We hand the work over as we go',
     ],
-    name: 'Conversational build',
+    name: 'Conversational Build',
     outcome:
       'Working software and the reasoning behind it, in your hands. It keeps running after we leave.',
     summary: 'We build software with you while the specification is still changing.',
