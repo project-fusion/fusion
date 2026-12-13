@@ -646,7 +646,7 @@ async fn ask(
         let copier = login::copier(place, &data()?)?;
         // Noted before any copy is placed, so signing out cleans this store
         // too, whichever store it opens then.
-        login::touched(&data()?, copier, &settings.store).await?;
+        login::touched(&data()?, copier, &sharing::located(&settings.store)).await?;
         // What the organization forgot goes from this computer before more
         // is placed. Where the service cannot say, the question goes on.
         if let Err(failure) = sharing::prune(memory, place.organization, &shared).await {
