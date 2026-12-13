@@ -303,6 +303,13 @@ fn created_index(sql: &str) -> &str {
 /// `pgvector` is wanted and the extension is installed or can be created,
 /// and in Rust otherwise. Also says whether the extension filters inside its
 /// index scan.
+///
+/// **A store held to one schema never creates the extension.** Its
+/// `search_path` names that schema alone, so the extension would land there,
+/// and every other schema in the database would then depend on one
+/// organization's schema, and lose its vectors when that schema is dropped.
+/// It uses the extension where it is installed already, in a schema its role
+/// may use, and says so where its role may not.
 async fn vectors(database: &Database, pgvector: bool) -> Result<(Vectors, bool)> {
     let mut transaction = database.begin().await?;
     lock(database, &mut transaction).await?;
@@ -318,7 +325,7 @@ async fn vectors(database: &Database, pgvector: bool) -> Result<(Vectors, bool)>
         .await
         .map_err(storage_error)?;
     let mut installed = extension(database, &mut transaction).await?;
-    if !column && pgvector && installed.is_none() {
+    if !column && pgvector && installed.is_none() && database.schema().is_none() {
         let available: bool = database
             .scalar("SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector')")
             .fetch_one(&mut *transaction)
@@ -338,6 +345,22 @@ async fn vectors(database: &Database, pgvector: bool) -> Result<(Vectors, bool)>
                 Err(_) => attempt.rollback().await.map_err(storage_error)?,
             }
             installed = extension(database, &mut transaction).await?;
+        }
+    }
+    if let (Some((schema, _)), Some(within)) = (&installed, database.schema()) {
+        if column || pgvector {
+            let usable: bool = database
+                .scalar("SELECT has_schema_privilege($1, 'USAGE')")
+                .bind(schema)
+                .fetch_one(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+            if !usable {
+                return Err(Error::Storage(format!(
+                    "pgvector is installed in the schema {schema}, which the role for {within} \
+                     may not use: grant it USAGE on {schema}"
+                )));
+            }
         }
     }
     let chosen = match installed {
@@ -1528,7 +1551,7 @@ mod tests {
         let outcome = tokio::spawn(run(admin.clone(), made)).await;
         for (schema, role) in names {
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                "DROP SCHEMA {schema} CASCADE; DROP ROLE {role}"
+                "DROP SCHEMA {schema} CASCADE; DROP OWNED BY {role}; DROP ROLE {role}"
             )))
             .execute(admin.pool())
             .await
@@ -1589,21 +1612,32 @@ mod tests {
             );
 
             // A login role with an empty search_path, as the hosted service's
-            // is, finds no tables until a transaction switches.
-            let mut transaction = admin.pool().begin().await.unwrap();
-            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                "SET LOCAL ROLE {}; SET LOCAL search_path = ''",
-                acme.role
-            )))
-            .execute(&mut *transaction)
-            .await
-            .unwrap();
+            // is, finds no tables and takes no write lock until a transaction
+            // switches. Each is tried in a transaction of its own, since a
+            // failed statement ends the one it runs in.
+            let unswitched = || async {
+                let mut transaction = admin.pool().begin().await.unwrap();
+                sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                    "SET LOCAL ROLE {}; SET LOCAL search_path = ''",
+                    acme.role
+                )))
+                .execute(&mut *transaction)
+                .await
+                .unwrap();
+                transaction
+            };
+            let mut transaction = unswitched().await;
+            let locked = lock(&admin, &mut transaction).await;
+            assert!(
+                matches!(&locked, Err(Error::Storage(why)) if why.contains("names no schema")),
+                "no schema, no write lock: {locked:?}"
+            );
+            transaction.rollback().await.unwrap();
+            let mut transaction = unswitched().await;
             let read = sqlx::raw_sql("SELECT count(*) FROM episodes")
                 .execute(&mut *transaction)
                 .await;
             assert!(read.is_err(), "no schema, no episodes table");
-            let locked = lock(&admin, &mut transaction).await;
-            assert!(locked.is_err(), "no schema, no write lock");
         })
         .await;
     }
@@ -1621,22 +1655,86 @@ mod tests {
                 .await
                 .unwrap();
 
+            // Whether a write in the organization `database` is held to could
+            // take its lock now, asked without waiting for it.
+            let free = |database: Database| async move {
+                let mut transaction = database.begin().await.unwrap();
+                let free: bool = database
+                    .scalar(
+                        "SELECT pg_try_advisory_xact_lock(($1::bigint << 32) | oid::bigint)
+                         FROM pg_namespace WHERE nspname = current_schema()",
+                    )
+                    .bind(WRITE_LOCK)
+                    .fetch_one(&mut *transaction)
+                    .await
+                    .unwrap();
+                transaction.rollback().await.unwrap();
+                free
+            };
+
             let held = first.write().await.unwrap();
+            assert!(!free(acme.store_on(&admin)).await, "its own lock is held");
+            assert!(free(globex.store_on(&admin)).await, "another's is not");
             let elsewhere = Episode::new("written beside a held lock", Id::new());
             tokio::time::timeout(Duration::from_secs(10), second.record(&elsewhere))
                 .await
                 .expect("another organization does not wait")
                 .unwrap();
-            let waiting = Episode::new("written after the lock", Id::new());
-            assert!(
-                tokio::time::timeout(Duration::from_millis(300), first.record(&waiting))
-                    .await
-                    .is_err(),
-                "a record waits for its own organization's lock"
-            );
             held.rollback().await.unwrap();
-            first.record(&waiting).await.unwrap();
-            assert_eq!(ids(&first.episodes().await.unwrap()), vec![waiting.id]);
+            assert!(
+                free(acme.store_on(&admin)).await,
+                "and it ends with the transaction"
+            );
+            let after = Episode::new("written after the lock", Id::new());
+            first.record(&after).await.unwrap();
+            assert_eq!(ids(&first.episodes().await.unwrap()), vec![after.id]);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_store_held_to_a_schema_uses_pgvector_where_it_is_and_never_creates_it() {
+        with_organizations(1, |admin, organizations| async move {
+            let acme = &organizations[0];
+            let mut transaction = admin.pool().begin().await.unwrap();
+            let available: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector')",
+            )
+            .fetch_one(&mut *transaction)
+            .await
+            .unwrap();
+            transaction.commit().await.unwrap();
+            if !available {
+                eprintln!("skipped: the server has no pgvector");
+                return;
+            }
+            // Installed where the database keeps it, outside any
+            // organization, as the conformance suites install it. Two suites
+            // may race to create it, and the one that loses finds it made.
+            let _ = sqlx::raw_sql("CREATE EXTENSION IF NOT EXISTS vector")
+                .execute(admin.pool())
+                .await;
+            let mut connection = admin.pool().acquire().await.unwrap();
+            let (home, _) = extension(&admin, &mut connection)
+                .await
+                .unwrap()
+                .expect("pgvector installed");
+            drop(connection);
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "GRANT USAGE ON SCHEMA {} TO {}",
+                identifier(&home),
+                acme.role
+            )))
+            .execute(admin.pool())
+            .await
+            .unwrap();
+
+            let store = Postgres::opened(acme.store_on(&admin), true).await.unwrap();
+            assert_eq!(store.vectors(), &Vectors::Pgvector(home.clone()));
+            let mut connection = admin.pool().acquire().await.unwrap();
+            let (still, _) = extension(&admin, &mut connection).await.unwrap().unwrap();
+            assert_eq!(still, home, "the extension stays where it was");
+            assert_ne!(still, acme.schema, "and never moves into an organization");
         })
         .await;
     }

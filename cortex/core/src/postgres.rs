@@ -110,6 +110,12 @@ impl Database {
     /// transaction [`Database::begin`] starts runs `SET LOCAL ROLE` and sets
     /// `search_path` to `schema` alone, for that transaction only.
     ///
+    /// The connecting role needs the right to set `role`: from Postgres 16, a
+    /// role that is not a superuser holds it only through
+    /// `GRANT <role> TO <login> WITH SET TRUE`. Migrations still take one lock
+    /// for the whole database, so schemas opening after a release migrate one
+    /// at a time.
+    ///
     /// ```
     /// # async fn run(database: fusion_cortex_core::postgres::Database) -> fusion_cortex_core::Result<()> {
     /// let acme = database.within("org_0193a4", Some("org_0193a4_rw"))?;
