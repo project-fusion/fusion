@@ -19,6 +19,38 @@ import { SITE } from './utils/site/site'
  * the window before they do.
  */
 
+/**
+ * The content security policy, sent report-only until a crawl shows that it
+ * blocks nothing (see `headers` below). One directive to a line.
+ */
+const CONTENT_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://tiles.fusion.dev https://s3.amazonaws.com",
+  "font-src 'self' data:",
+  "connect-src 'self' https://tiles.fusion.dev https://s3.amazonaws.com",
+  "worker-src 'self' blob:",
+  "frame-src 'self'",
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join('; ')
+
+/** The browser features no page here uses, turned off. */
+const PERMISSIONS_POLICY = [
+  'camera=()',
+  'geolocation=()',
+  'payment=()',
+  'usb=()',
+  'serial=()',
+  'hid=()',
+  'bluetooth=()',
+  'midi=()',
+  'browsing-topics=()',
+].join(', ')
+
 const config: NextConfig = {
   /**
    * Development builds into its own directory.
@@ -64,11 +96,26 @@ const config: NextConfig = {
        *   fusion, console, products and demos repositories the same day; the
        *   sandbox frames its own preview from this origin, which this allows.
        *
-       * A full content security policy comes later, report-only first.
+       * **The full policy, report-only first**, as D8 set out. Measured on
+       * December 13, 2026 across the landing page, Helix, Cortex, the
+       * reference, Maps, Graph, the sandbox, the theme builder, and the
+       * documents: every request is to this origin, `tiles.fusion.dev`, or
+       * the terrain tiles on `s3.amazonaws.com`, and Maps runs its workers
+       * from `blob:`. Next writes its payload as inline scripts and Helix sets
+       * inline styles, so both allow `'unsafe-inline'` until the pages carry a
+       * nonce. A browser reports what this policy would have blocked in its
+       * console; once a crawl shows none, it becomes the enforced policy.
+       *
+       * **And the features no page uses are off.** The camera, location,
+       * payment, and device APIs. The microphone, the clipboard, and
+       * fullscreen stay as they are: the sandbox delegates them to its preview
+       * frame, whose origin is opaque, for dictation and its own controls.
        */
       {
         headers: [
           { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'Content-Security-Policy-Report-Only', value: CONTENT_POLICY },
+          { key: 'Permissions-Policy', value: PERMISSIONS_POLICY },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
         ],
@@ -120,6 +167,10 @@ const config: NextConfig = {
       },
     ]
   },
+
+  /* No `X-Powered-By: Next.js`. It told every visitor which framework, and so
+     which advisories, to try, and told a reader nothing. */
+  poweredByHeader: false,
 
   reactStrictMode: true,
 
