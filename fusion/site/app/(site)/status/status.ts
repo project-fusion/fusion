@@ -1,6 +1,6 @@
 import { STATUS_SOURCE } from '@/utils/site/site'
 
-/**
+/*
  * What the status page reads: the console's public `GET /v1/status`, which
  * judges each component from the uptime probes the console runs every five
  * minutes (console `utils/uptime/status.ts`).
