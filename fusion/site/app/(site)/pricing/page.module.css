@@ -150,12 +150,27 @@
   font-weight: var(--helix-weight-medium);
 }
 
-/* The limit's name stays in view while the plans scroll under it on a phone. */
+/* The limit's name stays in view while the plans scroll under it on a phone.
+   A set width, so the plans share the rest evenly, and on a phone the next
+   plan's column shows at the edge to say the table scrolls. */
 .table tbody th,
 .table thead td {
   background-color: var(--helix-color-background);
+  inline-size: 12rem;
   inset-inline-start: 0;
   position: sticky;
+}
+
+@media (width < 60rem) {
+  .table {
+    min-inline-size: 48rem;
+  }
+
+  .table tbody th,
+  .table thead td {
+    inline-size: 8rem;
+    min-inline-size: 8rem;
+  }
 }
 
 .columnPrice {
