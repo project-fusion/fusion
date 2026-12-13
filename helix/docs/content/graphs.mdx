@@ -204,12 +204,13 @@ const connection = connectGraph(frame, driver)
   ring reads the same each time the graph is drawn.
 - **Links are drawn for the selected note**, curved clear of its group's hub,
   and the rest of the drawing steps back. At rest, the spokes are the only lines.
-- **Press a hub, or call `driver.focus('Memory')`, to move in on a group.** Its
-  fan fills the box, the other groups fade away, and its notes' names stand in a
-  column on each side, each joined to its note by a line. Press the hub again,
-  or call `driver.focus(undefined)`, to go back to the ring.
-- On a narrow screen, read the graph from the frame's list: the ring is a
-  picture of it beside the list, as every driver's drawing is.
+- **Press a hub, or call `driver.focus('Memory')`, to move in on a group.** The
+  other groups go, and its notes open as a column beside its hub, each named
+  after its dot. Press the hub again, or call `driver.focus(undefined)`, to go
+  back to the ring.
+- **While a note is selected, the other names stay where they are**, faint.
+- On a narrow screen the frame's list names the notes, the selection and its
+  links included, and the ring shows its groups and dots.
 
 ## Free the Renderer
 

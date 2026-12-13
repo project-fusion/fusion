@@ -21,8 +21,8 @@ export interface RadialDriverOptions {
 /** The radial driver, which a page can also point at one group. */
 export interface RadialDriver extends GraphDriver {
   /**
-   * Moves in on a group, by name, so its fan fills the box and its notes'
-   * names stand in columns beside it; no name, or `undefined`, goes back to
+   * Moves in on a group, by name, opening its notes as a column beside its
+   * hub, each named after its dot; no name, or `undefined`, goes back to
    * the whole ring. Animated unless `animate` is false or the reader asked
    * for less motion.
    */
@@ -159,9 +159,9 @@ interface View {
  * notes fan from, with the rest of the drawing stepped back; at rest the
  * spokes are the only lines, which keeps a dense body of notes readable.
  *
- * **`focus(group)` moves in on one group**: its fan fills the box, the other
- * groups fade away, and its notes' names stand in a column on each side with
- * a leader line to each note, in the order of the notes so no two lines cross.
+ * **`focus(group)` moves in on one group**: the other groups go, and its
+ * notes open as a column beside its hub, a row apiece, each named after its
+ * dot, so no name crowds another and no line crosses one.
  *
  * **SVG and nothing else**, as the isometric driver: the frame's list,
  * search, and keys work as they do with every driver, and on a narrow screen
@@ -249,7 +249,7 @@ export const radialDriver = (
     opened()
   }
 
-  /** How far apart a narrow drawing's opened column sets its notes, in pixels, and so how many pixels a unit is there. */
+  /** How far apart a focused group's column sets its notes, in pixels, and so how many pixels a unit is there. */
   const rowOf = (count: number): number => {
     const { height } = sizeOfBox()
     const room = clearing()
@@ -258,11 +258,12 @@ export const radialDriver = (
   }
 
   /**
-   * **On a narrow drawing a focused group opens as a column**: its hub at the
-   * start and its notes one under another beside it, a row apiece, so each
-   * name has the width after its dot and none crowds another. A fan's names
-   * crowded one another and the zoom controls at 390 (radial review, December
-   * 13, 2026). The ring's own places come back when the focus goes.
+   * **A focused group opens as a column**: its hub at the start and its notes
+   * one under another beside it, a row apiece, so each name has the width
+   * after its dot and none crowds another. A fan's names crowded one another
+   * and the zoom controls at 390, and their leaders zigzagged at 1440 (radial
+   * review, December 13, 2026). The ring's own places come back when the
+   * focus goes.
    */
   function opened(): void {
     if (focus === undefined) {
@@ -582,8 +583,8 @@ export const radialDriver = (
   /**
    * The names: each hub's under its circle; the selected note's and the
    * hovered one's always; the rest outward beside their dots where they do
-   * not cover a name already drawn. In a focused group, its notes' names
-   * stand in a column each side instead, joined to their dots.
+   * not cover a name already drawn. In a focused group, each name follows
+   * its dot in the opened column instead.
    */
   function drawNames(): void {
     if (!looks) {
