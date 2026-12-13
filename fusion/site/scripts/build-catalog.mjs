@@ -361,7 +361,7 @@ for (const page of docPages) {
  * Markdown sibling. Read from the inlined sources, which the package's own
  * build writes, so a page its registry names and has no file for has already
  * failed that build. */
-const CORTEX_DOCS = join(PUBLIC, 'agents/docs')
+const CORTEX_DOCS = join(PUBLIC, 'cortex/docs')
 rmSync(CORTEX_DOCS, { force: true, recursive: true })
 mkdirSync(CORTEX_DOCS, { recursive: true })
 for (const page of cortexDocPages) {
