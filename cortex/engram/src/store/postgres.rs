@@ -86,16 +86,22 @@ const TRUST: &str = "
     ALTER TABLE facts ADD COLUMN IF NOT EXISTS contests UUID;
 ";
 
-/// The index on each fact's successor, added on December 13, 2026, so a
+/// The index on each fact's successor, added on December 12, 2026, so a
 /// write finds the facts that point at one fact without reading every fact.
-const SUCCESSORS: &str = "CREATE INDEX IF NOT EXISTS facts_by_successor ON facts (superseded_by);";
+///
+/// **It is no step**, as the `pgvector` column is none: a step raises the
+/// schema's version, and a release that knows fewer steps refuses to open a
+/// database past them. An index changes no row a release reads, so a store
+/// adds it when it opens a database, under the write lock, and an older
+/// release sharing the database keeps working.
+const SUCCESSORS: &str = "CREATE INDEX IF NOT EXISTS facts_by_successor ON facts (superseded_by)";
 
 /// The schema, a step at a time. A released step is never edited, and a
 /// change is a new step at the end.
 ///
 /// The `pgvector` column is no step, because it exists only where the server
 /// has the extension: [`Postgres::over`] adds it when it opens a database.
-const STEPS: &[&str] = &[MEMORY, MODEL, TRUST, SUCCESSORS];
+const STEPS: &[&str] = &[MEMORY, MODEL, TRUST];
 
 /// The columns a fact is read from. `SELECT *` would also read the generated
 /// `vector` column, whose type a schema without `pgvector` does not have.
@@ -210,6 +216,23 @@ fn index_name(model: &str, dimensions: usize) -> String {
         hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
     format!("facts_embedding_{hash:016x}")
+}
+
+/// Adds [`SUCCESSORS`] where the schema lacks it, under the write lock.
+async fn successors(database: &Database) -> Result<()> {
+    let mut transaction = database.begin().await?;
+    database
+        .query("SELECT pg_advisory_xact_lock($1)")
+        .bind(WRITE_LOCK)
+        .execute(&mut *transaction)
+        .await
+        .map_err(storage_error)?;
+    database
+        .query(SUCCESSORS)
+        .execute(&mut *transaction)
+        .await
+        .map_err(storage_error)?;
+    transaction.commit().await.map_err(storage_error)
 }
 
 /// Decides how the store at `database` scores vectors, under the write lock:
@@ -363,6 +386,7 @@ impl Postgres {
 
     async fn opened(database: Database, pgvector: bool) -> Result<Self> {
         database.migrate(COMPONENT, STEPS).await?;
+        successors(&database).await?;
         let (vectors, iterative) = vectors(&database, pgvector).await?;
         Ok(Self {
             database,
