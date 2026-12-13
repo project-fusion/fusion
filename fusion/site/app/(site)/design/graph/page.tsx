@@ -215,7 +215,7 @@ export default function Page() {
             <SectionTitle>{started?.title}</SectionTitle>
             <Lede>{started?.body?.[0]}</Lede>
             <div className={styles.graphInstall}>
-              <Snippet code={GRAPH_INSTALL} label="Install" language="sh" />
+              <Snippet code={GRAPH_INSTALL} label="Install" language="sh" wrap />
             </div>
             <helix-flex class="siteActions" data-density="lg">
               <Link data-button="solid" data-button-tone="primary" href="/design/docs/graphs">

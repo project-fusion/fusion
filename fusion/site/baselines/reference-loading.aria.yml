@@ -212,10 +212,10 @@
     - link "Contact":
       - /url: /contact
     - text: Legal
-    - link "Terms of use":
+    - link "Terms of Use":
       - /url: /legal/terms
     - link "Privacy":
       - /url: /legal/privacy
-    - link "Acceptable use":
+    - link "Acceptable Use":
       - /url: /legal/acceptable-use
 - alert

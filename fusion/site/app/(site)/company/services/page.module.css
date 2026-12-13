@@ -101,6 +101,15 @@
   border-block-start: var(--helix-border-thin) solid var(--helix-material-border);
 }
 
+/* **One inset on a phone.** The card's sections drop their own padding under
+   40rem so the words start on the page's 24px line, and an offer kept its
+   `space-xl`, which put its text at 48 under a heading at 24. */
+@media (max-width: 40rem) {
+  .offer {
+    padding-inline: 0;
+  }
+}
+
 @media (min-width: 60rem) {
   .offerRow {
     grid-auto-columns: 1fr;

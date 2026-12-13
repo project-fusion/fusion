@@ -136,7 +136,7 @@ export const GRAPH: PageCopy = {
         body: `${pillar.claim} ${pillar.facts.join(' ')}`,
         name: pillar.name,
       })),
-      kicker: 'Why Helix',
+      kicker: 'Theme',
       title: 'Themed Graphs With a Searchable List',
     },
     {
@@ -149,7 +149,7 @@ export const GRAPH: PageCopy = {
     },
     {
       items: GRAPH_FEATURES.map((feature) => ({ body: feature.body, name: feature.title })),
-      kicker: 'Features',
+      kicker: 'Notes',
       title: 'Set on a Note or the Frame',
     },
     {
@@ -179,7 +179,7 @@ export const GRAPH: PageCopy = {
         'Helix, the connector, and a renderer. The Graphs guide covers the rest.',
         `\`${GRAPH_INSTALL}\``,
       ],
-      kicker: 'Get started',
+      kicker: 'Install',
       title: 'Install With One Command',
     },
     {
@@ -188,7 +188,7 @@ export const GRAPH: PageCopy = {
         body: `${layer.stage ?? layer.owner}. ${layer.body}`,
         name: layer.title,
       })),
-      kicker: 'Under the hood',
+      kicker: 'Parts',
       title: 'Four Parts, From Element to Renderer',
     },
   ],

@@ -3,8 +3,9 @@ import { MdxPage, mdxPageMetadata } from '@/components/mdx-page/mdx-page'
 /**
  * Announcements, which belong to neither `/legal` nor `/company`.
  *
- * Centered and tagged rather than kickered: it reads as a notice rather than as
- * a section of the site.
+ * Left-aligned on the reading column with its kicker, like every other document
+ * on the site. Centered over a left-aligned body, the head and the text had two
+ * different axes.
  */
 export const dynamicParams = false
 
@@ -13,10 +14,5 @@ export function generateMetadata() {
 }
 
 export default function Page() {
-  return (
-    <MdxPage
-      path="/announcements"
-      shape={{ centered: true, meta: <helix-tag tone="accent">Announcement</helix-tag> }}
-    />
-  )
+  return <MdxPage path="/announcements" shape={{}} />
 }

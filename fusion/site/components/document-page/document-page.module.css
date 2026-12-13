@@ -42,7 +42,15 @@
   --_band-light: oklch(from var(--helix-color-accent) max(l, 0.54) c h);
 
   background-color: var(--helix-color-background);
+  /* **The band settles into the page instead of stopping.** On its own the
+     diagonal ended in a straight edge across the window, strongest in light,
+     where it read as a seam. The first layer, on top, takes the last part of
+     the band down to the page's own ground. */
   background-image: linear-gradient(
+    to bottom,
+    transparent 55%,
+    var(--helix-color-background) 100%
+  ), linear-gradient(
     152deg,
     color-mix(in oklab, var(--_band-light) 62%, var(--helix-color-background)) 0%,
     color-mix(in oklab, var(--_band-light) 38%, var(--helix-color-background)) 30%,

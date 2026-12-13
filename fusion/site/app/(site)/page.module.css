@@ -512,6 +512,16 @@
    Split at 60rem the stage had about 245px, and the cards clipped what they
    held. Doubled so it outranks the band's own split whichever sheet loads
    last. */
+/* **The words hold beside the panel while it scrolls.** The panel is about twice
+   as tall as the words, which left a 500px empty column under them at 1440. */
+@media (width >= 80rem) {
+  .showcaseSplit > :first-child {
+    align-self: start;
+    inset-block-start: calc(var(--helix-space-3xl) + var(--helix-space-lg));
+    position: sticky;
+  }
+}
+
 @media (min-width: 60rem) and (width < 80rem) {
   .showcaseSplit.showcaseSplit {
     grid-template-columns: minmax(0, 1fr);

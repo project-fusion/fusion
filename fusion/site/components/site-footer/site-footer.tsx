@@ -28,9 +28,9 @@ const FOOTER_GROUPS = [
   {
     heading: 'Legal',
     items: [
-      { href: '/legal/terms', label: 'Terms of use' },
+      { href: '/legal/terms', label: 'Terms of Use' },
       { href: '/legal/privacy', label: 'Privacy' },
-      { href: '/legal/acceptable-use', label: 'Acceptable use' },
+      { href: '/legal/acceptable-use', label: 'Acceptable Use' },
     ],
   },
 ]

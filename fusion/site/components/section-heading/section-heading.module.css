@@ -71,8 +71,9 @@
  *
  * After rather than before: inline and leading, the mark reads as the first
  * character of the title. Trailing, it is plainly an affordance the heading
- * carries. Shown at rest here too, there being no hover on a touch screen to
- * reveal it with.
+ * carries. **Hidden at rest, as it is on a wide screen.** Shown at rest, a mark
+ * after every heading read as part of each title on a phone; it still appears
+ * on focus, and its press area stays where it is.
  *
  * **Inline, in the line of the last word.** The mark is the last child, so in
  * the heading's own flow it follows the words wherever they end. A flex row
@@ -84,7 +85,6 @@
     inset-block-start: auto;
     inset-inline-end: auto;
     margin-inline-start: var(--helix-space-sm);
-    opacity: 1;
     padding-inline-end: 0;
     /* Relative, which holds the press area above and leaves the mark in flow. */
     position: relative;

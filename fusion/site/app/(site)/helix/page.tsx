@@ -5,6 +5,7 @@ import hero from '@/components/hero/hero.module.css'
 import { Lede } from '@/components/lede/lede'
 import { ProductEyebrow } from '@/components/product-eyebrow/product-eyebrow'
 import { SectionTitle } from '@/components/section-title/section-title'
+import { Showcase } from '@/components/showcase/showcase'
 import { Picture } from '@/components/site-nav/tiles'
 import { ThemeScope } from '@/components/theme-context/theme-context'
 import { HERO } from '@/content/landing/helix-landing'
@@ -103,13 +104,26 @@ export default function Page() {
           </helix-flex>
         </section>
 
+        {/* **The product, before the places to read about it.** The same live
+            panel the landing page runs: real Helix elements, which change with
+            the theme a reader picks. A product page that only links onward asks
+            the reader to take the components on trust. */}
+        <Band cardId="helix-showcase" shell="plain" wide>
+          <helix-flex class={band.bandSection} direction="column" gap="md">
+            <Eyebrow>Components</Eyebrow>
+            <SectionTitle>Live Components, in Your Browser</SectionTitle>
+          </helix-flex>
+          <div className={band.bandSection}>
+            <Showcase />
+          </div>
+        </Band>
+
         {/* The same places the masthead's band shows, from the same list, with
             the same pictures: a panel and a page disagreeing about what a
             product contains is the fault two lists of it would produce. */}
         <Band cardId="helix-places">
           <helix-flex class={band.bandSection} direction="column" gap="md">
-            <Eyebrow>Where to go</Eyebrow>
-            <SectionTitle>What Fusion Helix Ships, and How You Work With It</SectionTitle>
+            <SectionTitle>Design System, Maps, and Graph</SectionTitle>
           </helix-flex>
 
           <div className={`${styles.places} ${styles.stagger}`}>
@@ -141,20 +155,16 @@ export default function Page() {
 
         <section className={styles.closingCard} data-band data-closing id="close">
           <helix-flex align-items="center" data-shell direction="column" gap="lg">
-            <SectionTitle>Work With Us</SectionTitle>
-            <Lede>
-              We deliver interface work into your repository, built on Helix, so each engagement
-              adds to the foundation.
-            </Lede>
-            <a
-              className="siteActions"
-              data-button="solid"
-              data-button-tone="primary"
-              data-density="lg"
-              href="/contact"
-            >
-              Start a Conversation
-            </a>
+            <SectionTitle>Start Building With Helix</SectionTitle>
+            <Lede>Install one package, then pick a component from the reference.</Lede>
+            <helix-flex class="siteActions" data-density="lg" gap="sm" justify-content="center" wrap>
+              <Link data-button="solid" data-button-tone="primary" href="/design/components">
+                Browse the Components
+              </Link>
+              <Link data-button="subtle" href="/contact">
+                Start a Conversation
+              </Link>
+            </helix-flex>
           </helix-flex>
         </section>
       </div>

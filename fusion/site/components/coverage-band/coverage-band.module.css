@@ -12,14 +12,16 @@
 }
 
 /**
- * **The words at the top and the size at the foot, level with the table's
- * end.** The table is the taller half, so the introduction stretches to its
- * height and the figure and the link settle to the bottom, which leaves no
- * empty column under a short block of text.
+ * **The words stay beside the table while it scrolls.** The table is the
+ * taller half. Settling the figure and the link to its foot left about 500px
+ * of empty column between the key and the size at 1440, so the introduction
+ * keeps its own height and holds under the header as the table passes.
  */
 @media (min-width: 60rem) {
-  .added {
-    margin-block-start: auto;
+  .intro {
+    align-self: start;
+    inset-block-start: calc(var(--helix-space-3xl) + var(--helix-space-lg));
+    position: sticky;
   }
 }
 

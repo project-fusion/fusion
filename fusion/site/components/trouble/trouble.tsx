@@ -27,14 +27,13 @@ export function NotFoundBody() {
       <p className={styles.troubleKicker}>404</p>
       <h1 className={styles.troubleTitle}>That page is not here.</h1>
       <p className={styles.troubleLede}>
-        The link may be old, or the address may have a typo in it. Nothing has been deleted to make
-        this happen: we keep the writing and the component reference where they were.
+        The link may be old, or the address may have a typo in it.
       </p>
 
       <div className={styles.troubleWays}>
-        <Way path="/">Front page</Way>
+        <Way path="/">Home</Way>
         <Way path="/helix">Helix</Way>
-        <Way path="/insights">Writing</Way>
+        <Way path="/insights">Insights</Way>
       </div>
     </div>
   )

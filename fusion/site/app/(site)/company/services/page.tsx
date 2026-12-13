@@ -117,9 +117,6 @@ export default async function Page() {
            *                 table rather than as a panel making a point.
            */}
           <helix-flex class={band.bandSection} direction="column" gap="md">
-            <helix-text emphasis="muted" scale="label">
-              What we take on
-            </helix-text>
             <helix-text as="h2" data-section-title>
               Three Offers, in the Order They Usually Happen
             </helix-text>

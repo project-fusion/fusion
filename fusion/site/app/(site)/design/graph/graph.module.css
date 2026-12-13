@@ -31,6 +31,10 @@
 .graphHeroFrame {
   --graph-background-color: var(--helix-color-background);
   --graph-block-size: var(--_graph-hero-size);
+  /* **The controls on the header's edge.** At the frame's own 12px they sat
+     against the window, under the header and outside the line the wordmark
+     and Sign In hold, so they read as detached from the graph. */
+  --viewport-edge: var(--site-chrome-inset);
 }
 
 .graphHeroFrame::part(region) {

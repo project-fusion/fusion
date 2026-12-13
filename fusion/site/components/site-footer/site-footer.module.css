@@ -85,7 +85,7 @@
    columns came out at three widths with an identical gap between them: the eye
    reads the gap as the thing that varies. `1fr` columns would divide the whole
    remaining width and push Legal to the far edge, which is a table of contents
-   rather than a footer. `12ch` is measured on "Acceptable use", the widest. */
+   rather than a footer. `12ch` is measured on "Acceptable Use", the widest. */
 .footerGroup {
   display: flex;
   flex-direction: column;
