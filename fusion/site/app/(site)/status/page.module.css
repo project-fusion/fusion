@@ -1,0 +1,108 @@
+/* The status page. One route applies these and no other. */
+
+/* The lede at the reading size the site's other ledes take. */
+.lede {
+  font-size: var(--helix-text-lg);
+}
+
+/* One card of rows, a hairline between each. */
+.list {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--helix-space-sm);
+  padding-inline: var(--helix-space-lg);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--helix-space-sm);
+  padding-block: var(--helix-space-lg);
+}
+
+.row + .row {
+  border-block-start: 1px solid var(--helix-color-border);
+}
+
+.head {
+  align-items: baseline;
+  display: flex;
+  gap: var(--helix-space-md);
+  justify-content: space-between;
+}
+
+.name {
+  font-size: var(--helix-text-md);
+  font-weight: 600;
+  margin: 0;
+}
+
+.state {
+  align-items: center;
+  color: var(--helix-color-foreground-muted);
+  display: inline-flex;
+  font-size: var(--helix-text-sm);
+  gap: var(--helix-space-xs);
+}
+
+.dot {
+  background: var(--helix-color-border);
+  block-size: 0.5rem;
+  border-radius: 50%;
+  inline-size: 0.5rem;
+}
+
+.state[data-state="up"] .dot {
+  background: var(--helix-color-success);
+}
+
+.state[data-state="down"] .dot {
+  background: var(--helix-color-danger);
+}
+
+.state[data-state="unknown"] .dot {
+  background: var(--helix-color-warning);
+}
+
+/* Thirty days as thirty bars, each filling its share of the row. */
+.days {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.day {
+  background: var(--helix-color-border);
+  block-size: 1.75rem;
+  border-radius: 2px;
+}
+
+.day[data-day="up"] {
+  background: var(--helix-color-success);
+}
+
+.day[data-day="partial"] {
+  background: var(--helix-color-warning);
+}
+
+.day[data-day="down"] {
+  background: var(--helix-color-danger);
+}
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+}
+
+@media (max-width: 40rem) {
+  .list {
+    padding-inline: var(--helix-space-md);
+  }
+
+  .day {
+    block-size: 1.25rem;
+  }
+}

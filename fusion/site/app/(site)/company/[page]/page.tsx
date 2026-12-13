@@ -7,6 +7,7 @@ import { MdxPage, mdxPageMetadata, type PageShape } from '@/components/mdx-page/
  * action, which is more than a shape here can describe.
  */
 const PAGES: Record<string, PageShape> = {
+  security: { outline: true },
   thesis: { hero: true },
 }
 
