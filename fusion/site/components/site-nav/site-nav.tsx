@@ -99,7 +99,7 @@ export function SiteMenu({
          *             as a label over its list while the branch is open, and as two
          *             smaller, grayer rows beside Services and Insights while it is
          *             closed, which is how the drawer opens on most pages. At the
-         *             default `peer`, Helix and Cortex are rows like the rest, and
+         *             default `peer`, the four products are rows like the rest, and
          *             the chevron says each one holds more. A product row still
          *             carries no `href`: its own page sits under it as Overview.
          */}
