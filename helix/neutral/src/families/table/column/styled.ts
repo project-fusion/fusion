@@ -56,6 +56,7 @@ export default styles(
       tableBleedStart: null,
       tableHeadingBackgroundColor: null,
       tableHeadingBleed: null,
+      tableHeadingBleedRadius: null,
       tableHeadingLabelDisplay: null,
       tableHeadingLabelOverflow: null,
       tableHeadingLabelWhiteSpace: null,
@@ -89,7 +90,8 @@ export default styles(
         /* Unset on every column, so a column of a table inside the first cell of a
            table that bleeds takes nothing from that cell. The table's own setting
            wins over this one, since a rule of the shadow root a column is slotted
-           into is stronger than the column's own. */
+           into is stronger than the column's own. `table-heading-bleed-radius`
+           squares the reach where a table's rows scroll under its headings. */
         web([
           rule({
             display: 'contents',
@@ -414,8 +416,8 @@ export default styles(
         web([
           rule({
             backgroundColor: 'inherit',
-            borderEndStartRadius: token('radii-sm'),
-            borderStartStartRadius: token('radii-sm'),
+            borderEndStartRadius: own.tableHeadingBleedRadius(token('radii-sm')),
+            borderStartStartRadius: own.tableHeadingBleedRadius(token('radii-sm')),
             content: own.tableBleedFill('none'),
             insetBlock: [0, product(token('border-thin'), '-1')],
             insetInline: [product(own.tableBleedStart('0px'), '-1'), '100%'],
@@ -428,8 +430,8 @@ export default styles(
         web([
           rule({
             backgroundColor: 'inherit',
-            borderEndEndRadius: token('radii-sm'),
-            borderStartEndRadius: token('radii-sm'),
+            borderEndEndRadius: own.tableHeadingBleedRadius(token('radii-sm')),
+            borderStartEndRadius: own.tableHeadingBleedRadius(token('radii-sm')),
             content: own.tableBleedFill('none'),
             insetBlock: [0, product(token('border-thin'), '-1')],
             insetInline: ['100%', product(own.tableBleedEnd('0px'), '-1')],
