@@ -178,7 +178,7 @@ export default function Page() {
           class={styles.signUp}
           data-shell
           gap="lg"
-          justify-content="space-between"
+          justify-content="between"
           wrap
         >
           <helix-flex direction="column" gap="sm">
