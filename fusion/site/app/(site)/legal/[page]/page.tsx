@@ -4,9 +4,9 @@ import { MdxPage, mdxPageMetadata, type PageShape } from '@/components/mdx-page/
  * The three pages a reader scans a footer for.
  */
 const PAGES: Record<string, PageShape> = {
-  'acceptable-use': { outline: true },
-  privacy: { outline: true },
-  terms: { outline: true },
+  'acceptable-use': { outline: true, reference: true },
+  privacy: { outline: true, reference: true },
+  terms: { outline: true, reference: true },
 }
 
 export const dynamicParams = false

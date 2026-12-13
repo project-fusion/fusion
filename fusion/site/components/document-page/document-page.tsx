@@ -15,6 +15,7 @@ export function DocumentPage({
   outline,
   lede,
   meta,
+  reference,
   title,
   trail,
 }: {
@@ -41,6 +42,11 @@ export function DocumentPage({
   lede?: string
   /** Facts about this document, where it has any worth stating. */
   meta?: ReactNode
+  /**
+   * A policy or reference document, consulted more than read: its body is set at
+   * the site's 14px body size, where an essay's is set at the 18px reading size.
+   */
+  reference?: boolean
   title: string
   /** The way back, where this document is one of a set. */
   trail?: ReactNode
@@ -93,7 +99,7 @@ export function DocumentPage({
   )
 
   return (
-    <div className={styles.document}>
+    <div className={`${styles.document} ${reference ? styles.documentReference : ''}`}>
       {hero && (
         <section className={styles.documentHero}>
           <helix-flex

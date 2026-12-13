@@ -53,51 +53,53 @@ export default async function Page() {
       </section>
 
       {status ? (
-        <section data-band>
-          <div className={styles.list} data-material="glass" data-shell data-substrate>
-            {status.components.map((component) => {
-              const days = lastThirtyDays(component.days, now)
-              const total = share(component.days)
-              return (
-                <div className={styles.row} key={component.name}>
-                  <div className={styles.head}>
-                    <helix-text as="h2" class={styles.name}>
-                      {component.name}
-                    </helix-text>
-                    <span className={styles.state} data-state={component.state}>
-                      <span aria-hidden="true" className={styles.dot} />
-                      {STATE_LABEL[component.state]}
-                    </span>
+        <section className={styles.board} data-band>
+          <div data-shell>
+            <div className={styles.list} data-material="glass" data-substrate>
+              {status.components.map((component) => {
+                const days = lastThirtyDays(component.days, now)
+                const total = share(component.days)
+                return (
+                  <div className={styles.row} key={component.name}>
+                    <div className={styles.head}>
+                      <helix-text as="h2" class={styles.name}>
+                        {component.name}
+                      </helix-text>
+                      <span className={styles.state} data-state={component.state}>
+                        <span aria-hidden="true" className={styles.dot} />
+                        {STATE_LABEL[component.state]}
+                      </span>
+                    </div>
+                    <ol aria-label={`${component.name}, last 30 days`} className={styles.days}>
+                      {days.map((day) => {
+                        const state = dayState(day)
+                        const label = `${day.day}: ${DAY_LABEL[state]}`
+                        return (
+                          <li
+                            aria-label={label}
+                            className={styles.day}
+                            data-day={state}
+                            key={day.day}
+                            title={label}
+                          />
+                        )
+                      })}
+                    </ol>
+                    <div className={styles.foot}>
+                      <helix-text emphasis="muted" scale="caption">
+                        30 days ago
+                      </helix-text>
+                      <helix-text emphasis="muted" scale="caption">
+                        {total ? `${total} answered` : 'No probes yet'}
+                      </helix-text>
+                      <helix-text emphasis="muted" scale="caption">
+                        Today
+                      </helix-text>
+                    </div>
                   </div>
-                  <ol aria-label={`${component.name}, last 30 days`} className={styles.days}>
-                    {days.map((day) => {
-                      const state = dayState(day)
-                      const label = `${day.day}: ${DAY_LABEL[state]}`
-                      return (
-                        <li
-                          aria-label={label}
-                          className={styles.day}
-                          data-day={state}
-                          key={day.day}
-                          title={label}
-                        />
-                      )
-                    })}
-                  </ol>
-                  <div className={styles.foot}>
-                    <helix-text emphasis="muted" scale="caption">
-                      30 days ago
-                    </helix-text>
-                    <helix-text emphasis="muted" scale="caption">
-                      {total ? `${total} answered` : 'No probes yet'}
-                    </helix-text>
-                    <helix-text emphasis="muted" scale="caption">
-                      Today
-                    </helix-text>
-                  </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
         </section>
       ) : null}
