@@ -223,3 +223,48 @@
   font-size: var(--helix-text-lg);
   line-height: var(--helix-leading-normal);
 }
+
+/* **A bullet in prose is a line of text, so its row is as tall as its words.**
+   Helix's list row starts at a control's height, 40, which is right for a list
+   a reader presses and wrong in an argument: measured on Security, a one-line
+   bullet was 43 tall around a 27 line, so a three-item list took the room of
+   five paragraphs. The ordered rail above sets its own padding. */
+.documentBody helix-list-item::part(row) {
+  min-block-size: 0;
+}
+
+.documentBody helix-list:not([kind="ordered"]) {
+  --list-item-padding: var(--helix-space-2xs) var(--helix-space-none);
+}
+
+/* **A policy is consulted, so it is set at the site's body size.** Security
+   and the legal pages are scanned for one answer, and at the 18px reading size
+   they read as essays: the owner asked on December 13, 2026 why Security was
+   19px (18 at 1440, and the root grows past 1440). Here the body is 14px,
+   the size of every other page's text, and the measure is 38rem, which sets
+   about 80 characters at 14px, measured on Security's longest paragraph. Its
+   section headings step down to 24, one step over a 14px body where 32 was
+   two. */
+.documentReference {
+  --document-measure: 38rem;
+}
+
+.documentReference .documentBody :is(helix-text[as="p"], helix-list-item, [data-item-text]) {
+  font-size: var(--helix-text-md);
+}
+
+.documentReference .documentBody > * + * {
+  margin-block-start: var(--helix-space-md);
+}
+
+.documentReference .documentBody > * + :where(h2, h3, helix-text[as="h2"], helix-text[as="h3"]) {
+  margin-block-start: var(--helix-space-2xl);
+}
+
+.documentReference .documentBody :where(h2) {
+  font-size: var(--helix-text-xl);
+}
+
+.documentReference .documentBody :where(helix-text[as="h2"]) {
+  --text-font-size: var(--helix-text-xl);
+}

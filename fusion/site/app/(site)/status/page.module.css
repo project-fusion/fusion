@@ -5,7 +5,16 @@
   font-size: var(--helix-text-lg);
 }
 
-/* One card of rows, a hairline between each. */
+/* **The board follows the head without a band's gap of its own.** Two bands
+   in a row put 216px of empty page between the last line of the head and the
+   card, at 1440, which read as a page that had stopped loading. */
+.board {
+  padding-block-start: 0;
+}
+
+/* One card of rows, a hairline between each. **Inside the shell, never the
+   shell itself**: the card's own padding replaced the shell's inset, so the
+   card ran from 0 to 1440 while the head above it started at 86. */
 .list {
   display: flex;
   flex-direction: column;
@@ -75,7 +84,10 @@
 }
 
 .day {
-  background: var(--helix-color-border);
+  /* A day with no probes is quieter than a day that has a reading: 25 of the
+     30 days were drawn as solid blocks in the border color, so the history
+     read as a wall of gray with the real days at its end. */
+  background: color-mix(in oklab, var(--helix-color-border) 50%, transparent);
   block-size: 1.75rem;
   border-radius: var(--helix-radii-sm);
 }

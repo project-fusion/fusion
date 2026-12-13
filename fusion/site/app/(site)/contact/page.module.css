@@ -12,6 +12,9 @@
  * every step empty: measured at 1440, a rule of 1264px against 611px of content.
  */
 .stepBody {
+  /* The paragraph on the name's baseline, where it started at the top of the
+     name's 24px line box and stood above it. */
+  align-items: baseline;
   flex: 1 1 auto;
   min-inline-size: 0;
 }
@@ -20,4 +23,21 @@
    it read as a caption under an h1 set at the section title's size. */
 .lede {
   font-size: var(--helix-text-lg);
+}
+
+/* **A section follows the one above it by one band's gap, not two.** Each
+   section is a band, and two bands in a row put 216px of page between the
+   last line of one section and the heading of the next at 1440, so the page
+   read as three islands. */
+.follow {
+  padding-block-start: 0;
+}
+
+/* **The numbers take one width, so the step names share an edge.** In the
+   label face "01" set narrower than "02" and "03", and the names beside them
+   started at 124, 127 and 127 at 1440. Baseline, so the number sits on the
+   name's line where it sat at the top of a 24px line box. */
+.stepNumber {
+  font-variant-numeric: tabular-nums;
+  inline-size: 2.5ch;
 }

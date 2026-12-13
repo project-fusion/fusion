@@ -10,7 +10,7 @@ import { outlineOf } from '@/utils/outline/outline'
  * How one MDX page departs from the default, which is most of what a section
  * route has to say about its own pages.
  *
- * Anything needing more than these four is a route of its own rather than a
+ * Anything needing more than these five is a route of its own rather than a
  * fifth field here.
  */
 export interface PageShape {
@@ -18,6 +18,7 @@ export interface PageShape {
   hero?: boolean
   meta?: ReactNode
   outline?: boolean
+  reference?: boolean
 }
 
 /**
@@ -43,6 +44,7 @@ export async function MdxPage({ path, shape }: { path: string; shape: PageShape 
       lede={page.lede}
       meta={shape.meta}
       outline={shape.outline && source ? outlineOf(source) : undefined}
+      reference={shape.reference}
       title={page.title}
     />
   )

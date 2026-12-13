@@ -49,7 +49,7 @@ export default function Page() {
         </helix-flex>
       </section>
 
-      <section data-band>
+      <section className={styles.follow} data-band>
         <helix-flex data-shell direction="column" gap="xl">
           <helix-text as="h2" data-measure data-section-title>
             {CONTACT.blocks[0]?.title}
@@ -86,15 +86,15 @@ export default function Page() {
         </helix-flex>
       </section>
 
-      <section data-band>
+      <section className={styles.follow} data-band>
         <helix-flex data-shell direction="column" gap="xl">
           <helix-text as="h2" data-measure data-section-title>
             {CONTACT.blocks[1]?.title}
           </helix-text>
           <helix-flex direction="column">
             {NEXT.map((item, index) => (
-              <helix-flex align-items="start" data-row gap="lg" key={item.name} wrap>
-                <helix-text emphasis="muted" scale="label">
+              <helix-flex align-items="baseline" data-row gap="lg" key={item.name} wrap>
+                <helix-text class={styles.stepNumber} emphasis="muted" scale="label">
                   {String(index + 1).padStart(2, '0')}
                 </helix-text>
                 {/* The name and the body side by side, not stacked.
