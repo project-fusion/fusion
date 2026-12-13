@@ -1,3 +1,5 @@
+import { STATUS_SOURCE } from '@/utils/site/site'
+
 /**
  * What the status page reads: the console's public `GET /v1/status`, which
  * judges each component from the uptime probes the console runs every five
@@ -8,7 +10,7 @@
  * Where the status comes from. `FUSION_STATUS_URL` points a local build at a
  * stand-in.
  */
-export const STATUS_URL = process.env.FUSION_STATUS_URL ?? 'https://console.fusion.dev/v1/status'
+export const STATUS_URL = process.env.FUSION_STATUS_URL ?? STATUS_SOURCE
 
 /** One UTC day's answered and total probes. */
 export type Day = { day: string; ok: number; total: number }

@@ -19,6 +19,12 @@ export const SITE = 'https://fusion.dev'
  * refusing outside senders (269) and dropping mail entirely (283); a second
  * spelling is the one failure of it that is ours to prevent.
  */
+/**
+ * Where `/status` reads each service's state: the console's public status
+ * route, which judges the uptime probes the console runs.
+ */
+export const STATUS_SOURCE = 'https://console.fusion.dev/v1/status'
+
 export const EMAIL = 'hello@fusion.dev'
 
 /** The contact address as a link target. */

@@ -20,7 +20,7 @@ Please test only with an account and data of your own. If you reach data that
 is not yours, stop there and tell us what you saw. Do not publish the problem
 until we have fixed it. We do not pay rewards for reports.
 
-The same address is in our [security.txt](/.well-known/security.txt).
+The same address is in our [security.txt](https://fusion.dev/.well-known/security.txt).
 
 ## Signing In
 
