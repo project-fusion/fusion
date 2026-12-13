@@ -7,7 +7,7 @@
    the answers carry the prices' detail, and at Helix's 14 they read as fine
    print beside 52 pixel prices. The table stays at 14, where every plan's
    column holds its longest value on one line at 1440. */
-:is(.points, .pickerList, .offerTerms, .question > p, .caption) {
+:is(.points, .pickerList, .offerTerms, .question > helix-text[as="p"], .caption) {
   font-size: calc(var(--helix-text-md) * 15 / 14);
 }
 
@@ -114,8 +114,14 @@
 .plan.plan[data-lead][data-substrate] {
   background:
     linear-gradient(
-      color-mix(in oklab, var(--helix-color-accent) 5%, transparent),
-      color-mix(in oklab, var(--helix-color-accent) 5%, transparent)
+      light-dark(
+        color-mix(in oklab, var(--helix-color-accent) 5%, transparent),
+        color-mix(in oklab, var(--helix-color-accent) 10%, transparent)
+      ),
+      light-dark(
+        color-mix(in oklab, var(--helix-color-accent) 5%, transparent),
+        color-mix(in oklab, var(--helix-color-accent) 10%, transparent)
+      )
     ),
     var(--site-glass);
   box-shadow:
@@ -203,6 +209,7 @@
 }
 
 .points li {
+  text-wrap: pretty;
   display: grid;
   gap: var(--helix-space-sm);
   grid-template-columns: auto minmax(0, 1fr);
@@ -370,7 +377,7 @@
 .table [data-lead] {
   background-color: light-dark(
     color-mix(in oklab, var(--helix-color-accent) 5%, transparent),
-    color-mix(in oklab, var(--helix-color-accent) 8%, transparent)
+    color-mix(in oklab, var(--helix-color-accent) 12%, transparent)
   );
 }
 
@@ -575,14 +582,14 @@
 }
 
 /* The answers start where the table's Site column does. */
-.question > p {
+.question > helix-text[as="p"] {
   color: color-mix(in oklab, var(--helix-color-foreground) 78%, var(--helix-color-background));
   max-inline-size: 60ch;
   padding-inline-start: var(--helix-space-md);
 }
 
 @media (width < 48rem) {
-  .question > p {
+  .question > helix-text[as="p"] {
     padding-inline-start: 0;
   }
 }
@@ -654,8 +661,10 @@
     inline-size: 100vw;
     justify-content: start;
     margin-inline: calc(var(--site-inset) * -1);
+    /* The first pill on the page's content edge, which the hero's own
+       inset, the masthead's, sits inside. */
+    padding-inline: var(--helix-space-lg);
     overflow-x: auto;
-    padding-inline: var(--site-inset);
     scrollbar-width: none;
   }
 
