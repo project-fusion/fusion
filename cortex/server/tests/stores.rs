@@ -9,7 +9,7 @@ use fusion_cortex_core::{
     postgres::{Database, TEST_DATABASE},
     storage, Id,
 };
-use fusion_cortex_engram::{store::Store, Episode, Scope, Trust};
+use fusion_cortex_engram::{store::Store, Episode, Fact, Scope, Trust};
 use fusion_cortex_server::{
     Authorizer, Member, Organization, Refusal, Role, Server, Stores, DELETED_ACCOUNT, SCHEMA,
 };
@@ -161,8 +161,8 @@ async fn a_deleted_account_is_relabeled_and_its_organizations_are_listed() {
         return;
     }
     let stores = Arc::new(Stores::new(database.clone()));
-    let (acme, globex) = (Uuid::now_v7(), Uuid::now_v7());
-    for organization in [acme, globex] {
+    let (acme, globex, unopened) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+    for organization in [acme, globex, unopened] {
         stores.provision(organization).await.unwrap();
     }
     let kept = Arc::clone(&stores);
@@ -170,29 +170,67 @@ async fn a_deleted_account_is_relabeled_and_its_organizations_are_listed() {
         let stores = kept;
         let listed = stores.organizations().await.unwrap();
         assert!(
-            listed.contains(&acme) && listed.contains(&globex),
+            [acme, globex, unopened]
+                .iter()
+                .all(|one| listed.contains(one)),
             "{listed:?}"
         );
-        let store = stores.store(acme).await.unwrap();
-        for (text, author) in [
-            ("acme ships on Fridays", "account:alice"),
-            ("acme is in Leeds", "account:bob"),
-        ] {
-            let said = Episode::new(text, Id::new())
+        let said = |text: &str, author: &str| {
+            Episode::new(text, Id::new())
                 .within(Scope::Organization)
                 .trusted(Trust::Workspace)
-                .by(author);
-            store.record(&said).await.unwrap();
+                .by(author)
+        };
+        let store = stores.store(acme).await.unwrap();
+        let hers = said("acme ships on Fridays", "account:alice");
+        store.record(&hers).await.unwrap();
+        store
+            .record(&said("acme is in Leeds", "account:bob"))
+            .await
+            .unwrap();
+        let fact =
+            Fact::new("acme ships on Fridays", vec![hers.id], 0.9).within(Scope::Organization);
+        store.assert_fact(&fact, None).await.unwrap();
+        assert_eq!(store.owned("account:alice").await.unwrap(), vec![fact.id]);
+        let held = stores.held(acme).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        for state in ["pending", "approved"] {
+            sqlx::query(
+                "INSERT INTO requests (id, author, kind, via, model, items, state, created_at, expires_at)
+                 VALUES ($1, 'account:alice', 'share', 'cortex share', NULL,
+                         '[{\"text\": \"her words\"}]'::jsonb, $2, now(), now() + interval '1 day')",
+            )
+            .bind(Uuid::now_v7())
+            .bind(state)
+            .execute(&mut *transaction)
+            .await
+            .unwrap();
         }
+        transaction.commit().await.unwrap();
+        let theirs = stores.store(globex).await.unwrap();
+        theirs
+            .record(&said("globex ships on Mondays", "account:alice"))
+            .await
+            .unwrap();
+
         stores.relabel(acme, "alice").await.unwrap();
         stores.relabel(acme, "alice").await.unwrap();
+        stores
+            .relabel(unopened, "alice")
+            .await
+            .expect("a store never opened relabels too");
+
         assert_eq!(store.authored("account:alice").await.unwrap(), Vec::new());
-        assert_eq!(store.authored(DELETED_ACCOUNT).await.unwrap().len(), 1);
+        assert_eq!(
+            store.authored(DELETED_ACCOUNT).await.unwrap(),
+            vec![hers.id]
+        );
         assert_eq!(
             store.authored("account:bob").await.unwrap().len(),
             1,
             "only theirs"
         );
+        assert_eq!(store.owned(DELETED_ACCOUNT).await.unwrap(), vec![fact.id]);
         let logged: Vec<String> = store
             .changes(0, 100)
             .await
@@ -204,10 +242,38 @@ async fn a_deleted_account_is_relabeled_and_its_organizations_are_listed() {
             !logged.iter().any(|author| author == "account:alice"),
             "{logged:?}"
         );
+        let mut transaction = held.begin().await.unwrap();
+        let requests: Vec<(String, String, serde_json::Value)> =
+            sqlx::query_as("SELECT author, state, items FROM requests ORDER BY state")
+                .fetch_all(&mut *transaction)
+                .await
+                .unwrap();
+        transaction.commit().await.unwrap();
+        assert_eq!(
+            requests,
+            vec![
+                (
+                    DELETED_ACCOUNT.to_owned(),
+                    "approved".to_owned(),
+                    serde_json::json!([])
+                ),
+                (
+                    DELETED_ACCOUNT.to_owned(),
+                    "withdrawn".to_owned(),
+                    serde_json::json!([])
+                ),
+            ],
+            "every request loses her words, and a waiting one is withdrawn"
+        );
+        assert_eq!(
+            theirs.authored("account:alice").await.unwrap().len(),
+            1,
+            "another organization is not touched"
+        );
         assert!(stores.relabel(acme, "not an account").await.is_err());
     };
     let result = tokio::spawn(outcome).await;
-    for organization in [acme, globex] {
+    for organization in [acme, globex, unopened] {
         stores.remove(organization).await.unwrap();
     }
     assert!(!stores.organizations().await.unwrap().contains(&acme));

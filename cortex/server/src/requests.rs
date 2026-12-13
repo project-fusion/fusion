@@ -351,14 +351,26 @@ pub(crate) async fn withdraw_all(database: &Database, author: &str) -> Result<u6
 
 /// Writes `to` as the author of every request `author` made, once their
 /// account is deleted.
+///
+/// One statement withdraws every request of theirs still waiting, takes the
+/// text out of all of them, and writes `to` as their author, so no request
+/// made in between keeps their words.
 pub(crate) async fn relabel(database: &Database, author: &str, to: &str) -> Result<(), Refusal> {
     let mut transaction = database.begin().await.map_err(failed)?;
-    sqlx::query("UPDATE requests SET author = $2 WHERE author = $1")
-        .bind(author)
-        .bind(to)
-        .execute(&mut *transaction)
-        .await
-        .map_err(failed)?;
+    sqlx::query(
+        "UPDATE requests
+         SET author = $2,
+             state = CASE WHEN state IN ('pending', 'approving') THEN 'withdrawn' ELSE state END,
+             decided_at = COALESCE(decided_at, $3),
+             items = '[]'::jsonb, via = NULL, model = NULL
+         WHERE author = $1",
+    )
+    .bind(author)
+    .bind(to)
+    .bind(Utc::now())
+    .execute(&mut *transaction)
+    .await
+    .map_err(failed)?;
     transaction.commit().await.map_err(failed)
 }
 
