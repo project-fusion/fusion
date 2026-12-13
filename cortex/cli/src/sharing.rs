@@ -163,12 +163,11 @@ pub async fn clean_owed(
                 Ok(memory) => forget_sign_in(&memory, &copiers).await,
                 Err(failure) => Err(failure),
             };
-            match forgotten {
-                Ok(count) => cleaned.forgotten += count,
-                Err(_) => {
-                    cleaned.owed.push(location);
-                    continue;
-                }
+            if let Ok(count) = forgotten {
+                cleaned.forgotten += count;
+            } else {
+                cleaned.owed.push(location);
+                continue;
             }
         }
         if crate::login::cleaned(data, &location).await.is_err() {
