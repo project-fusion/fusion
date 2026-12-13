@@ -466,7 +466,7 @@ export const radialDriver = (
       const font = ((middle ? HUB_NAME + 1 : HUB_NAME) * small) / view.scale
       const y = (box.top + box.bottom) / 2
       marks.push(
-        `<g data-hub="${escaped(name)}" style="cursor:pointer" opacity="${group?.faded ? 0.5 : 1}"><rect x="${box.left}" y="${box.top}" width="${box.right - box.left}" height="${box.bottom - box.top}" rx="${(box.bottom - box.top) / 2}" fill="${on ? color : current.ground}" stroke="${color}" stroke-width="${middle ? 1.75 : 1.5}" vector-effect="non-scaling-stroke"/><text x="${(box.left + box.right) / 2}" y="${y}" dy="0.35em" text-anchor="middle" font-family="${current.font}" font-size="${font}" font-weight="600" fill="${on ? current.ground : current.ink}">${escaped(name)}<tspan data-count="" dx="${(6 * small) / view.scale}" font-size="${(COUNT * small) / view.scale}" font-weight="500" fill="${on ? current.ground : current.quiet}">${countOf(name)}</tspan></text></g>`,
+        `<g data-hub="${escaped(name)}" style="cursor:pointer"><rect x="${box.left}" y="${box.top}" width="${box.right - box.left}" height="${box.bottom - box.top}" rx="${(box.bottom - box.top) / 2}" fill="${on ? color : current.ground}" stroke="${color}" stroke-opacity="${group?.faded ? 0.45 : 1}" stroke-width="${middle ? 1.75 : 1.5}" vector-effect="non-scaling-stroke"/><text fill-opacity="${group?.faded ? 0.5 : 1}" x="${(box.left + box.right) / 2}" y="${y}" dy="0.35em" text-anchor="middle" font-family="${current.font}" font-size="${font}" font-weight="600" fill="${on ? current.ground : current.ink}">${escaped(name)}<tspan data-count="" dx="${(6 * small) / view.scale}" font-size="${(COUNT * small) / view.scale}" font-weight="500" fill="${on ? current.ground : current.quiet}">${countOf(name)}</tspan></text></g>`,
       )
     }
     hubs.innerHTML = marks.join('')
@@ -526,7 +526,16 @@ export const radialDriver = (
       )
     }
     /* Each hub's pill is taken space: a name never covers one. */
-    taken.push(...pills().map((pill) => pill.box))
+    // A pill keeps 4px clear around it, so no name touches its edge.
+    const margin = 4 / view.scale
+    taken.push(
+      ...pills().map(({ box }) => ({
+        bottom: box.bottom + margin,
+        left: box.left - margin,
+        right: box.right + margin,
+        top: box.top - margin,
+      })),
+    )
     if (focus !== undefined && hubAt.has(focus)) {
       /* On a narrow drawing the frame's list names the group's notes. */
       if (width >= 600 || width < 2) {
