@@ -303,9 +303,19 @@
   table-layout: fixed;
 }
 
-.labelColumn,
+/* The limits' names, then the three priced plans, then the plans sold by
+   conversation, a little wider, so the one row where Agency and Enterprise
+   differ holds one line. */
+.labelColumn {
+  inline-size: 18%;
+}
+
 .planColumn {
-  inline-size: 20%;
+  inline-size: 18.5%;
+}
+
+.contactColumn {
+  inline-size: 26.5%;
 }
 
 .table :is(th, td) {
@@ -325,6 +335,7 @@
 }
 
 .table tbody th {
+  padding-inline-end: var(--helix-space-xs);
   color: color-mix(in oklab, var(--helix-color-foreground) 78%, var(--helix-color-background));
   font-weight: var(--helix-weight-regular);
 }
@@ -341,16 +352,18 @@
   z-index: var(--helix-layer-raised);
 }
 
+/* Short, since it stays over the rows: the name and price at body size and
+   a small action, about 100 pixels in all. */
 .table thead :is(th, td) {
   background-color: var(--helix-color-background);
   border-block-end-color: var(--helix-color-border);
-  padding-block: var(--helix-space-md);
+  padding-block: var(--helix-space-sm);
   vertical-align: bottom;
 }
 
 .columnName {
   display: block;
-  font-size: var(--helix-text-lg);
+  font-size: calc(var(--helix-text-md) * 15 / 14);
   font-weight: var(--helix-weight-semibold);
   letter-spacing: var(--helix-tracking-tight);
 }
@@ -358,12 +371,14 @@
 .columnPrice {
   color: var(--helix-color-foreground-muted);
   display: block;
-  font-size: var(--helix-text-md);
+  font-size: var(--helix-text-sm);
   font-weight: var(--helix-weight-regular);
 }
 
 .columnAction {
-  margin-block-start: var(--helix-space-sm);
+  --button-size: var(--helix-size-control-sm);
+
+  margin-block-start: var(--helix-space-xs);
 }
 
 /* The corner holds the comparison's one line, under the limits' names. */
@@ -393,10 +408,11 @@
   color: var(--helix-color-foreground-muted);
 }
 
-/* Agency's and Enterprise's values, one line each, where they differ. */
+/* Agency's and Enterprise's values on one line, where they differ, a step
+   smaller so the row keeps the others' height. */
 .contactValues {
-  display: flex;
-  flex-direction: column;
+  font-size: var(--helix-text-sm);
+  white-space: nowrap;
 }
 
 /* ============================================================ phone ====== */
@@ -543,18 +559,18 @@
 }
 
 /* **On the table's grid**: the name in the limits' column, the terms from the
-   Free column, and each term's value from the Site column. */
+   Free column, each term's value from the Site column, and the way in from the
+   Agency and Enterprise column. */
 .offer {
   align-items: start;
   display: grid;
-  grid-template-columns: 20% minmax(0, 1fr);
-  padding: var(--helix-space-lg) var(--helix-space-md) var(--helix-space-lg) 0;
+  grid-template-columns: 18% minmax(0, 1fr) 26.5%;
+  padding: var(--helix-space-lg) 0;
   row-gap: var(--helix-space-sm);
   scroll-margin-block-start: var(--helix-size-header);
 }
 
-/* The name, and under it the way in. The table's first column insets its
-   names by the same step. */
+/* The name. The table's first column insets its names by the same step. */
 .offer > :first-child {
   grid-row: 1;
   padding-inline-start: var(--helix-space-lg);
@@ -576,7 +592,7 @@
   display: flex;
   padding-inline-start: var(--helix-space-md);
   grid-column: 2;
-  grid-row: 1 / span 2;
+  grid-row: 1;
   flex-direction: column;
   gap: var(--helix-space-sm);
   margin: 0;
@@ -586,7 +602,7 @@
 .term {
   align-items: baseline;
   display: grid;
-  grid-template-columns: 25% minmax(0, 1fr);
+  grid-template-columns: 33.33% minmax(0, 1fr);
 }
 
 @media (width < 40rem) {
@@ -621,7 +637,7 @@
     color-mix(in oklab, var(--helix-color-border) 70%, transparent);
   display: grid;
   gap: var(--helix-space-xs) 0;
-  grid-template-columns: 40% minmax(0, 1fr);
+  grid-template-columns: 36.5% minmax(0, 1fr);
   padding-block: var(--helix-space-lg);
 }
 
@@ -631,10 +647,9 @@
   }
 }
 
-/* The answers start where the table's Site column does, a fifth across past
-   the limits' names. */
+/* The answers start where the table's Site column does. */
 .question > helix-text[as="p"] {
-  max-inline-size: 60ch;
+  max-inline-size: 72ch;
   padding-inline-start: var(--helix-space-md);
 }
 
@@ -787,10 +802,10 @@
 /* A product's action, as a link: the plan buttons are the page's asks, and
    four more buttons under them would ask as loudly. */
 .offerAction {
-  margin-inline-start: var(--helix-space-lg);
+  margin-inline-start: var(--helix-space-md);
   align-items: center;
-  grid-column: 1;
-  grid-row: 2;
+  grid-column: 3;
+  grid-row: 1;
   color: var(--helix-color-foreground);
   display: inline-flex;
   font-weight: var(--helix-weight-medium);
@@ -849,7 +864,7 @@
 
 @media (width < 48rem) {
   .offer {
-    padding-inline-start: var(--helix-space-lg);
+    padding-inline: var(--helix-space-lg);
   }
 
   .offer > :first-child,

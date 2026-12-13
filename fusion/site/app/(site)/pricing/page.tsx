@@ -43,11 +43,12 @@ const contactCell = (limit: LimitRow) => {
   }
   return (
     <span className={styles.contactValues}>
-      {values.map((value, index) => (
-        <span key={CONTACT_PLANS[index]?.name}>
-          {CONTACT_PLANS[index]?.name}: {value.charAt(0).toLowerCase() + value.slice(1)}
-        </span>
-      ))}
+      {values
+        .map(
+          (value, index) =>
+            `${CONTACT_PLANS[index]?.name}: ${value.charAt(0).toLowerCase()}${value.slice(1)}`,
+        )
+        .join(' · ')}
     </span>
   )
 }
@@ -223,7 +224,7 @@ export default function Page() {
                   {PLANS.map((plan) => (
                     <col className={styles.planColumn} key={plan.name} />
                   ))}
-                  <col className={styles.planColumn} />
+                  <col className={styles.contactColumn} />
                 </colgroup>
                 {/* The header stays in view while the rows scroll under it,
                     with each plan's action in its column. */}
