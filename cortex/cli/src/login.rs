@@ -213,12 +213,16 @@ pub async fn login(place: &Place, data: &Path, show: impl FnOnce(&str)) -> Outco
     Shared::exchange(&place.service, &kept.access, place.organization)
         .await
         .map_err(|error| refused_by_service(&error))?;
-    let _lock = lock(data).await?;
-    // A sign-in this replaces would live on at the platform, unrevoked.
-    if let Some(old) = read_loose(data) {
+    let lock = lock(data).await?;
+    let old = read_loose(data);
+    write(data, &kept)?;
+    drop(lock);
+    // A sign-in this replaced would live on at the platform, unrevoked. It
+    // is ended once the new one is kept, and outside the lock, which other
+    // commands wait on.
+    if let Some(old) = old.filter(|old| old.refresh != kept.refresh) {
         end(old).await;
     }
-    write(data, &kept)?;
     Ok(Signed {
         organization: place.organization,
         service: place.service.clone(),
@@ -335,7 +339,9 @@ async fn end(kept: Credentials) -> bool {
 ///
 /// [`Failure`] where the credentials file cannot be removed.
 pub async fn logout(data: &Path) -> Outcome<Left> {
-    let _lock = lock(data).await?;
+    // Signing out goes ahead without the lock where it cannot be had: a
+    // sign-in is forgotten whatever else holds it.
+    let _lock = lock(data).await.ok();
     let path = credentials_path(data);
     let forgotten = path.exists();
     let ended = match read_loose(data) {
@@ -636,6 +642,12 @@ async fn lock(data: &Path) -> Outcome<File> {
         options.mode(0o600);
     }
     let file = options.open(&path).map_err(|error| cannot(&path, &error))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600))
+            .map_err(|error| cannot(&path, &error))?;
+    }
     let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
     loop {
         match file.try_lock() {

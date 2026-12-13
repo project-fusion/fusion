@@ -31,7 +31,14 @@ pub const OPEN: usize = 20;
 /// What `share` and `ingest --shared` report.
 #[derive(Debug, Serialize)]
 pub struct Requested {
+    /// The scope the requests ask to write to.
+    pub scope: String,
+    /// The requests sent, each with its page.
     pub requests: Vec<Request>,
+    /// Why sending stopped before the last request, where it did: the
+    /// requests above went, and what they did not hold was not sent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stopped: Option<String>,
 }
 
 /// One request sent, and where its person approves it.
@@ -74,23 +81,81 @@ pub struct Withdrawn {
     pub id: Uuid,
 }
 
-/// The shared scope `scope` writes to: a project as it is, the organization
-/// for the organization and for the default personal scope, which never
-/// leaves this computer. A team scope is refused: it is not shared memory's.
+/// The shared scope `scope` writes to: a project as it is, and the
+/// organization for the organization and for the default personal scope.
+/// A personal scope named on purpose (`named`), and a team scope, are
+/// refused: neither leaves this computer.
 ///
 /// # Errors
 ///
-/// [`Failure`] for a team scope.
-pub fn scope(scope: &Scope) -> Outcome<Scope> {
+/// [`Failure`] for a named personal scope, a team scope, or a project name
+/// the service would refuse.
+pub fn scope(scope: &Scope, named: bool) -> Outcome<Scope> {
     match scope {
+        Scope::Project(name) if !plain_project(name) => Err(Failure::input(
+            format!("`{name}` cannot name a shared project"),
+            "a project's name is 1 to 100 letters, digits, hyphens, underscores, dots and slashes",
+        )),
         Scope::Project(_) | Scope::Organization => Ok(scope.clone()),
-        Scope::Personal => Ok(Scope::Organization),
+        Scope::Personal if !named => Ok(Scope::Organization),
+        Scope::Personal => Err(Failure::input(
+            "a personal scope is not shared",
+            "personal memory never leaves this computer",
+        )
+        .hint("--scope organization, or --scope project:<name>")),
         Scope::Team(_) => Err(Failure::input(
             "a team scope is not shared",
             "shared memory holds the organization's scope and its projects",
         )
         .hint("--scope organization, or --scope project:<name>")),
     }
+}
+
+/// Whether `name` may name a shared project, as the service checks it.
+fn plain_project(name: &str) -> bool {
+    (1..=100).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'/'))
+}
+
+/// Whether the service refuses `character` in a request: a control or
+/// formatting character other than a line break or a tab, which would make
+/// what a person reads differ from what a model reads.
+#[must_use]
+pub fn hidden(character: char) -> bool {
+    (character.is_control() && !matches!(character, '\n' | '\t'))
+        || matches!(character,
+            '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2064}'
+            | '\u{2066}'..='\u{2069}' | '\u{FEFF}' | '\u{00AD}' | '\u{180E}')
+}
+
+/// `text` with Windows line ends made plain and byte-order marks taken out,
+/// which files carry without anyone meaning them.
+#[must_use]
+pub fn clean(text: &str) -> String {
+    text.replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .replace('\u{FEFF}', "")
+}
+
+/// Refuses, before anything is sent, an item holding a character the
+/// service refuses, naming the item and the character.
+fn check(items: &[String]) -> Outcome<()> {
+    for (number, item) in items.iter().enumerate() {
+        if let Some(character) = item.chars().find(|character| hidden(*character)) {
+            return Err(Failure::input(
+                format!("item {} cannot be shared", number + 1),
+                format!(
+                    "it holds U+{:04X}, a hidden character the service refuses, in \"{}\"",
+                    u32::from(character),
+                    one_line(item)
+                ),
+            )
+            .hint("take the character out of the text, and nothing is sent until then"));
+        }
+    }
+    Ok(())
 }
 
 /// `text` in pieces of at most `most` characters, cut after a sentence where
@@ -190,15 +255,23 @@ pub async fn ask(
     scope: &Scope,
     via: &str,
 ) -> Outcome<Requested> {
-    let items: Vec<String> = texts.iter().flat_map(|text| pieces(text, TEXT)).collect();
+    let items: Vec<String> = texts
+        .iter()
+        .flat_map(|text| pieces(&clean(text), TEXT))
+        .collect();
     if items.is_empty() {
         return Err(Failure::input("nothing to share", "the text is empty"));
     }
+    check(&items)?;
+    // The service counts only what waits for a yes, not an approval under
+    // way.
     let waiting = shared
         .waiting()
         .await
         .map_err(|error| refused("cannot read your requests", &error))?
-        .len();
+        .iter()
+        .filter(|request| request.state == "pending")
+        .count();
     let needed = items.len().div_ceil(ITEMS);
     if waiting + needed > OPEN {
         return Err(Failure::input(
@@ -213,27 +286,31 @@ pub async fn ask(
             .iter()
             .map(|text| (text.as_str(), scope.clone()))
             .collect();
-        let id = shared
-            .ask(purpose, &pairs, Some(via), None)
-            .await
-            .map_err(|error| {
+        let id = match shared.ask(purpose, &pairs, Some(via), None).await {
+            Ok(id) => id,
+            Err(error) if requests.is_empty() => {
+                return Err(refused("cannot ask to share", &error));
+            }
+            Err(error) => {
                 let failure = refused("cannot ask to share", &error);
-                if requests.is_empty() {
-                    failure
-                } else {
-                    failure.hint(format!(
-                        "{} requests went before it; cortex requests lists them",
-                        requests.len()
-                    ))
-                }
-            })?;
+                return Ok(Requested {
+                    scope: crate::settings::scope_text(scope),
+                    requests,
+                    stopped: Some(format!("{}: {}", failure.what, failure.why)),
+                });
+            }
+        };
         requests.push(Request {
             id,
             items: chunk.len(),
             approve: approve_at(place, id),
         });
     }
-    Ok(Requested { requests })
+    Ok(Requested {
+        scope: crate::settings::scope_text(scope),
+        requests,
+        stopped: None,
+    })
 }
 
 /// The person's requests waiting for their yes.
@@ -322,10 +399,17 @@ pub fn requested(report: &Requested) -> String {
     let items: usize = report.requests.iter().map(|request| request.items).sum();
     let noun = if items == 1 { "item" } else { "items" };
     let mut out = format!(
-        "Asked to share {items} {noun}. Nothing is shared until you approve it in your browser:\n"
+        "Asked to share {items} {noun} in the {} scope. Nothing is shared until you approve it in your browser:\n",
+        report.scope
     );
     for request in &report.requests {
         let _ = write!(out, "\n  {}", request.approve);
+    }
+    if let Some(why) = &report.stopped {
+        let _ = write!(
+            out,
+            "\n\nStopped before the rest: {why}. The requests above were sent; what they do not hold was not."
+        );
     }
     out
 }
@@ -391,6 +475,13 @@ fn one_line(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use tokio::{
+        io::{AsyncReadExt as _, AsyncWriteExt as _},
+        net::TcpListener,
+    };
+
     use super::*;
 
     #[test]
@@ -420,10 +511,271 @@ mod tests {
 
     #[test]
     fn personal_goes_to_the_organization_and_a_team_never_leaves() {
-        assert_eq!(scope(&Scope::Personal).unwrap(), Scope::Organization);
+        assert_eq!(scope(&Scope::Personal, false).unwrap(), Scope::Organization);
+        assert!(
+            scope(&Scope::Personal, true).is_err(),
+            "a personal scope named on purpose stays"
+        );
         let project = Scope::Project("site".into());
-        assert_eq!(scope(&project).unwrap(), project);
-        assert!(scope(&Scope::Team("core".into())).is_err());
+        assert_eq!(scope(&project, true).unwrap(), project);
+        assert!(scope(&Scope::Project("my site".into()), true).is_err());
+        assert!(scope(&Scope::Team("core".into()), true).is_err());
+    }
+
+    #[test]
+    fn line_ends_and_byte_order_marks_are_cleaned_and_hidden_characters_refused() {
+        assert_eq!(clean("\u{FEFF}one\r\ntwo\rthree"), "one\ntwo\nthree");
+        let joined = vec!["fine".to_owned(), "a\u{200D}b".to_owned()];
+        let failure = check(&joined).unwrap_err();
+        assert_eq!(failure.what, "item 2 cannot be shared");
+        assert!(failure.why.contains("U+200D"), "{}", failure.why);
+        assert!(check(&["tab\tand\nline".to_owned()]).is_ok());
+    }
+
+    /// A shared memory service on this computer: `waiting` requests listed,
+    /// each POST answered with a new id until `fails_at`, which gets a 429.
+    /// It records each request's line and body.
+    async fn service(
+        waiting: Vec<(&'static str, Uuid)>,
+        fails_at: Option<usize>,
+    ) -> (Shared, Arc<Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = Arc::clone(&seen);
+        tokio::spawn(async move {
+            let mut posts = 0;
+            loop {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut buffer = vec![0_u8; 65_536];
+                let mut read = 0;
+                loop {
+                    let got = stream.read(&mut buffer[read..]).await.unwrap();
+                    read += got;
+                    let text = String::from_utf8_lossy(&buffer[..read]).into_owned();
+                    let done = text.split_once("\r\n\r\n").is_some_and(|(head, body)| {
+                        let length = head
+                            .lines()
+                            .find_map(|line| {
+                                line.to_lowercase()
+                                    .strip_prefix("content-length: ")
+                                    .map(str::to_owned)
+                            })
+                            .and_then(|value| value.trim().parse::<usize>().ok())
+                            .unwrap_or(0);
+                        body.len() >= length
+                    });
+                    if done || got == 0 {
+                        break;
+                    }
+                }
+                let text = String::from_utf8_lossy(&buffer[..read]).into_owned();
+                log.lock().unwrap().push(text.clone());
+                let (status, answer) = if text.starts_with("GET") {
+                    let requests: Vec<serde_json::Value> = waiting
+                        .iter()
+                        .map(|(state, id)| {
+                            serde_json::json!({
+                                "id": id, "purpose": "share", "state": state,
+                                "expires_at": "2099-01-01T00:00:00Z", "items": [],
+                            })
+                        })
+                        .collect();
+                    (200, serde_json::json!({ "requests": requests }))
+                } else if text.starts_with("DELETE") {
+                    (200, serde_json::json!({}))
+                } else {
+                    posts += 1;
+                    if Some(posts) == fails_at {
+                        (429, serde_json::json!({ "error": "too_many" }))
+                    } else {
+                        (
+                            201,
+                            serde_json::json!({ "request": { "id": Uuid::new_v4() } }),
+                        )
+                    }
+                };
+                let body = answer.to_string();
+                let response = format!(
+                    "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(response.as_bytes()).await;
+            }
+        });
+        let shared = Shared::new(format!("http://127.0.0.1:{port}"), Uuid::nil(), "token").unwrap();
+        (shared, seen)
+    }
+
+    fn place() -> Place {
+        Place {
+            approvals: "https://app.example.com/memory".to_owned(),
+            client: Uuid::nil(),
+            issuer: "https://auth.example.com".to_owned(),
+            organization: Uuid::nil(),
+            ports: vec![1],
+            service: "https://memory.example.com".to_owned(),
+        }
+    }
+
+    fn texts(count: usize) -> Vec<String> {
+        (0..count)
+            .map(|number| format!("Fact number {number}."))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn many_items_go_in_requests_of_twenty() {
+        let (shared, seen) = service(vec![], None).await;
+        let sent = ask(
+            &shared,
+            &place(),
+            Purpose::Ingest,
+            &texts(25),
+            &Scope::Organization,
+            "cortex ingest a.md",
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            sent.requests
+                .iter()
+                .map(|request| request.items)
+                .collect::<Vec<_>>(),
+            [20, 5]
+        );
+        assert!(sent.requests[0]
+            .approve
+            .starts_with("https://app.example.com/memory/requests/"));
+        assert_eq!(sent.scope, "organization");
+        assert_eq!(
+            seen.lock()
+                .unwrap()
+                .iter()
+                .filter(|text| text.starts_with("POST"))
+                .count(),
+            2
+        );
+    }
+
+    #[tokio::test]
+    async fn only_what_waits_for_a_yes_counts_against_the_limit() {
+        let pending = |count| {
+            (0..count)
+                .map(|_| ("pending", Uuid::new_v4()))
+                .collect::<Vec<_>>()
+        };
+        let mut full = pending(19);
+        full.push(("approving", Uuid::new_v4()));
+        let (shared, seen) = service(full, None).await;
+        let refused = ask(
+            &shared,
+            &place(),
+            Purpose::Share,
+            &texts(25),
+            &Scope::Organization,
+            "cortex share",
+        )
+        .await;
+        assert_eq!(refused.unwrap_err().what, "too much to share at once");
+        assert!(
+            seen.lock()
+                .unwrap()
+                .iter()
+                .all(|text| !text.starts_with("POST")),
+            "nothing was sent"
+        );
+
+        let mut room = pending(18);
+        room.extend((0..5).map(|_| ("approving", Uuid::new_v4())));
+        let (shared, _) = service(room, None).await;
+        assert!(ask(
+            &shared,
+            &place(),
+            Purpose::Share,
+            &texts(25),
+            &Scope::Organization,
+            "cortex share"
+        )
+        .await
+        .is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_request_refused_midway_keeps_the_ones_sent() {
+        let (shared, _) = service(vec![], Some(2)).await;
+        let sent = ask(
+            &shared,
+            &place(),
+            Purpose::Ingest,
+            &texts(45),
+            &Scope::Organization,
+            "cortex ingest",
+        )
+        .await
+        .unwrap();
+        assert_eq!(sent.requests.len(), 1, "the first went and is listed");
+        assert!(sent.stopped.is_some());
+        assert!(requested(&sent).contains(&sent.requests[0].approve));
+
+        let (shared, _) = service(vec![], Some(1)).await;
+        assert!(ask(
+            &shared,
+            &place(),
+            Purpose::Share,
+            &texts(1),
+            &Scope::Organization,
+            "cortex share"
+        )
+        .await
+        .is_err());
+    }
+
+    #[tokio::test]
+    async fn a_hidden_character_sends_nothing() {
+        let (shared, seen) = service(vec![], None).await;
+        let text = vec!["Deploys on Fridays.\u{202E}".to_owned()];
+        assert!(ask(
+            &shared,
+            &place(),
+            Purpose::Share,
+            &text,
+            &Scope::Organization,
+            "cortex share"
+        )
+        .await
+        .is_err());
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn withdraw_takes_one_request_by_the_start_of_its_id() {
+        let one = Uuid::parse_str("aaaa0000-0000-7000-8000-000000000001").unwrap();
+        let two = Uuid::parse_str("aaaa0000-0000-7000-8000-000000000002").unwrap();
+        let (shared, seen) = service(vec![("pending", one), ("pending", two)], None).await;
+        assert!(withdraw(&shared, "aaaa")
+            .await
+            .unwrap_err()
+            .what
+            .contains("2 waiting requests"));
+        assert!(withdraw(&shared, "").await.is_err());
+        assert!(withdraw(&shared, "bbbb").await.is_err());
+        assert_eq!(
+            withdraw(&shared, "AAAA0000-0000-7000-8000-000000000002")
+                .await
+                .unwrap()
+                .id,
+            two
+        );
+        let deleted: Vec<String> = seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|text| text.starts_with("DELETE"))
+            .cloned()
+            .collect();
+        assert_eq!(deleted.len(), 1);
+        assert!(deleted[0].contains(&two.to_string()));
     }
 
     #[test]

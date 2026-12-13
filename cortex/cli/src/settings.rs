@@ -102,6 +102,9 @@ pub struct Settings {
     pub script: Option<PathBuf>,
     /// Where the organization's shared memory is, where it has one.
     pub shared: Option<crate::login::Place>,
+    /// Whether a flag or the config file named the scope, rather than the
+    /// default.
+    pub scope_named: bool,
     pub store: String,
 }
 
@@ -136,10 +139,9 @@ impl Settings {
             model: given.embed_model.or(file.embed_model),
             name: embedder,
         });
-        let scope = given
-            .scope
-            .or(file.scope)
-            .map_or(Ok(Scope::Personal), |text| parse_scope(&text))?;
+        let named = given.scope.or(file.scope);
+        let scope_named = named.is_some();
+        let scope = named.map_or(Ok(Scope::Personal), |text| parse_scope(&text))?;
         let read = if given.read.is_empty() {
             file.read.unwrap_or_default()
         } else {
@@ -166,6 +168,7 @@ impl Settings {
             scope,
             script: given.script.or(file.script),
             shared: file.shared,
+            scope_named,
             store,
         })
     }
