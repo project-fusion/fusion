@@ -87,7 +87,7 @@ export const PLANS: PricedPlan[] = TABLE.plans.map((plan) => ({
   about: `${WORDS[plan.sites] ?? count(plan.sites)} ${plan.sites === 1 ? 'site' : 'sites'} ${where(
     plan,
     'on a Fusion address',
-  )}${plan.approvalSteps ? ', and approvals with several steps' : ''}.`,
+  )}${plan.approvalSteps ? ', and approvals' : ''}.`,
   lead: plan.plan === 'site',
   name: plan.name,
   per:
@@ -162,7 +162,7 @@ export const LIMITS: LimitRow[] = [
 
 /** The line under the comparison's heading. */
 export const COMPARE_NOTE =
-  'Prices are monthly. Viewers and approvers are free on every plan. Nonprofits and camps get a discount on every paid plan.'
+  'Prices are monthly. Nonprofits and camps get a discount on every paid plan.'
 
 /** Every plan's name, in the table's column order. */
 export const COLUMNS = [

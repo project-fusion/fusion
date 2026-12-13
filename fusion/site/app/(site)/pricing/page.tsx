@@ -7,6 +7,7 @@ import {
   FOLIO,
   FOLIO_PLANS,
   LIMITS,
+  type LimitRow,
   OFFERS,
   PLANS,
   PRICING,
@@ -30,6 +31,18 @@ const LEAD = PLANS.findIndex((plan) => plan.lead)
 const quoted = (index: number) =>
   `${PLANS[index]?.price ?? ''}${PLANS[index]?.per ? ` ${PLANS[index].per}` : ''}`
 
+/**
+ * **The plans sold by conversation share one cell where they share a value.**
+ * Agency and Enterprise read "Set for you" on most rows, and ten copies of it
+ * bury the one row where they differ.
+ */
+const contactCells = (limit: LimitRow) => {
+  const contact = limit.values.slice(PLANS.length)
+  return contact.every((value) => value === contact[0])
+    ? [{ span: contact.length, value: contact[0] ?? '' }]
+    : contact.map((value) => ({ span: 1, value }))
+}
+
 export default function Page() {
   return (
     <>
@@ -41,10 +54,14 @@ export default function Page() {
           {PRICING.lede}
         </helix-text>
         <nav aria-label="Products" className={styles.jump}>
-          <a href="#folio">{FOLIO_PLANS.name}</a>
+          <a href="#folio">
+            {FOLIO_PLANS.name}
+            <helix-icon name="arrow-down" />
+          </a>
           {OFFERS.map((offer) => (
             <a href={`#${offer.href.slice(1)}`} key={offer.href}>
               {offer.name}
+              <helix-icon name="arrow-down" />
             </a>
           ))}
         </nav>
@@ -131,7 +148,12 @@ export default function Page() {
                     {plan.about}
                   </helix-text>
                 </div>
-                <Link data-button="outlined" data-button-tone="primary" href="/contact">
+                <Link
+                  className={styles.contactAction}
+                  data-button="outlined"
+                  data-button-tone="primary"
+                  href="/contact"
+                >
                   Contact Us
                 </Link>
               </div>
@@ -180,13 +202,18 @@ export default function Page() {
                 {LIMITS.map((limit) => (
                   <tr key={limit.name}>
                     <th scope="row">{limit.name}</th>
-                    {limit.values.map((value, index) => (
-                      <td
-                        data-lead={index === LEAD ? '' : undefined}
-                        data-muted={index >= PLANS.length ? '' : undefined}
-                        key={COLUMNS[index]}
-                      >
+                    {limit.values.slice(0, PLANS.length).map((value, index) => (
+                      <td data-lead={index === LEAD ? '' : undefined} key={COLUMNS[index]}>
                         {value}
+                      </td>
+                    ))}
+                    {contactCells(limit).map((cell, index) => (
+                      <td
+                        colSpan={cell.span > 1 ? cell.span : undefined}
+                        data-muted=""
+                        key={COLUMNS[PLANS.length + index]}
+                      >
+                        {cell.value}
                       </td>
                     ))}
                   </tr>
@@ -218,7 +245,7 @@ export default function Page() {
               <div className={styles.pickerPrice}>
                 <dt>Price</dt>
                 {COLUMNS.map((name, index) => (
-                  <dd data-plan={index} key={name}>
+                  <dd className={styles.pickerValue} data-plan={index} key={name}>
                     {PLANS[index] ? quoted(index) : 'Contact us'}
                   </dd>
                 ))}
@@ -227,7 +254,7 @@ export default function Page() {
                 <div key={limit.name}>
                   <dt>{limit.name}</dt>
                   {limit.values.map((value, index) => (
-                    <dd data-plan={index} key={COLUMNS[index]}>
+                    <dd className={styles.pickerValue} data-plan={index} key={COLUMNS[index]}>
                       {value}
                     </dd>
                   ))}
@@ -258,22 +285,18 @@ export default function Page() {
                     <helix-tag tone={stateAppearance(offer.state)}>{offer.state}</helix-tag>
                   )}
                 </helix-flex>
-                <div className={styles.offerPrice}>
-                  <p className={styles.offerAmount}>{offer.price}</p>
-                  <helix-text as="p" emphasis="muted">
-                    {offer.terms}
-                  </helix-text>
-                </div>
-                <div className={styles.later}>
+                <dl className={styles.offerTerms}>
+                  <div>
+                    <dt>{offer.price}</dt>
+                    <dd>{offer.terms}</dd>
+                  </div>
                   {offer.later && (
-                    <>
-                      <p className={styles.laterLabel}>{offer.later.label}</p>
-                      <helix-text as="p" emphasis="muted">
-                        {offer.later.value.replace(/\.$/, '')}. Coming soon.
-                      </helix-text>
-                    </>
+                    <div>
+                      <dt>{offer.later.label}</dt>
+                      <dd>{offer.later.value.replace(/\.$/, '')}. Coming soon.</dd>
+                    </div>
                   )}
-                </div>
+                </dl>
                 {offer.action.href.startsWith('/') ? (
                   <Link className={styles.offerAction} href={offer.action.href}>
                     {offer.action.label}
