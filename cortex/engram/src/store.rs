@@ -1623,6 +1623,9 @@ pub(crate) mod conformance {
                 vec![0.1, 0.9, 0.3, 0.0],
             )
             .with("the suite runs nightly", vec![0.0, 0.2, 0.9, 0.1])
+            .with("scoped: organization", vec![0.2, 0.2, 0.2, 0.9])
+            .with("scoped: site", vec![0.3, 0.1, 0.2, 0.8])
+            .with("scoped: web", vec![0.1, 0.3, 0.1, 0.9])
             .with(
                 "who writes up what changed in each version?",
                 vec![0.8, 0.3, 0.1, 0.0],
@@ -1710,6 +1713,31 @@ pub(crate) mod conformance {
             .await
             .unwrap();
         assert_eq!(both.len(), 2);
+        // Every kind of scope, and a team of the same kind but another name.
+        let web = Scope::Team("web".into());
+        let site = Scope::Project("site".into());
+        let mut kept = Vec::new();
+        for (content, scope) in [
+            ("scoped: organization", Scope::Organization),
+            ("scoped: site", site.clone()),
+            ("scoped: web", web.clone()),
+        ] {
+            let seen = record_within(store, content, trace, scope).await;
+            let mut fact = Fact::new(content, vec![seen.id], 0.8);
+            assert_embedded(store, &mut fact).await;
+            kept.push(fact.id);
+        }
+        let mut read: Vec<Id> = store
+            .nearest(&question, &[core.clone(), Scope::Organization, site], 10)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|(fact, _)| fact.id)
+            .collect();
+        read.sort();
+        let mut expected = vec![theirs.id, kept[0], kept[1]];
+        expected.sort();
+        assert_eq!(read, expected, "every scope asked for, and no other team");
         assert!(store.nearest(&question, &[], 10).await.unwrap().is_empty());
         assert!(store
             .nearest(&question, &[Scope::Personal], 0)
