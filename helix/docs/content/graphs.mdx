@@ -209,9 +209,9 @@ const connection = connectGraph(frame, driver)
   rest of the drawing steps back. At rest, the spokes are the only lines. A
   drawing under 480 pixels wide draws no links: the list names them.
 - **Press a hub, or call `driver.focus('Memory')`, to move in on a group.** The
-  other groups go, and its notes open as a column beside its hub, each named
-  after its dot. On a drawing under 480 pixels wide the group keeps its fan,
-  drawn large with its dots unnamed, and the list names them. A Back to All
+  other groups go, and its notes open either side of its hub, each named
+  beside its dot. On a drawing under 900 pixels wide they open in one column
+  to the right, and under 480 pixels each name takes up to two lines. A Back to All
   Groups button sits in the drawing's top corner while a group is focused. Press it, or the hub again, or call `driver.focus(undefined)`, to go
   back to the ring.
 - **While a note is selected, the other names stay where they are**, faint.
