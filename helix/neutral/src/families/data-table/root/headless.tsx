@@ -233,8 +233,8 @@ export default headless('data-table', {
               part="band-cell"
               role="rowheader"
             >
-              <Text part="band-name" />
-              <Text part="band-count" />
+              <View part="band-name" />
+              <View part="band-count" />
             </View>
           </View>
         </View>
