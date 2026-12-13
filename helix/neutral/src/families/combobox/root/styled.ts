@@ -192,11 +192,9 @@ export default styles(
         web([rule({ flex: [1, 1, hook.controlSize] })]),
       ]),
       /* A phone has no `ch`: the text keeps the height of a control across. */
-      on('control', [
-        native([rule({ minInlineSize: token('size-control') })]),
-        /* A placeholder or an answer longer than the box ends in an ellipsis. */
-        web([rule({ textOverflow: 'ellipsis' })]),
-      ]),
+      /* A placeholder or an answer longer than the box ends in an ellipsis,
+         as the field frame draws every control's. */
+      on('control', [native([rule({ minInlineSize: token('size-control') })])]),
       on('field', [
         rule({ formDisabled: true }, { cursor: web('not-allowed') }),
         /* A list that could not load says so while the panel is shut, with

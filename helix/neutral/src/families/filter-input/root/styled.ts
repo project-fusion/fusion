@@ -171,11 +171,9 @@ export default styles(
       on({ part: 'control', selector: '[part="field"] [part="control"]' }, [
         web([rule({ flex: [1, 1, hook.controlSize] })]),
       ]),
-      on('control', [
-        native([rule({ flex: [1, 1, hook.controlSize] })]),
-        /* A placeholder cut by the chips ends in an ellipsis. */
-        web([rule({ textOverflow: 'ellipsis' })]),
-      ]),
+      /* A placeholder cut by the chips ends in an ellipsis, as the field
+         frame draws every control's. */
+      on('control', [native([rule({ flex: [1, 1, hook.controlSize] })])]),
       /* A phone has no `ch`: the text keeps the height of a control across. */
       on('control', [native([rule({ minInlineSize: token('size-control') })])]),
       on('lead', [

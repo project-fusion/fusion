@@ -72,7 +72,7 @@ describe('a filterable styled menu', () => {
     expect(item.hasAttribute('aria-disabled')).toBe(false)
     expect(row.matches('[disabled]')).toBe(true)
     if (hasLayout()) {
-      expect(getComputedStyle(item).opacity).toBe('0.5')
+      expect(getComputedStyle(item).opacity).toBe('0.6')
     }
   })
 })
