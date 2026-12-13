@@ -276,6 +276,16 @@ enum Verb {
         /// the question or not.
         #[arg(long, value_name = "SCORE")]
         floor: Option<f32>,
+
+        /// Place the organization's shared memory beside yours.
+        ///
+        /// The question goes to the shared memory service, which finds the
+        /// facts nearest it in the organization's scope and the projects you
+        /// read, and keeps nothing of it. A shared fact below `tool` trust,
+        /// or one waiting for a person, is held, with the page to confirm it
+        /// on.
+        #[arg(long)]
+        shared: bool,
     },
     /// Confirm a fact as yours, so quarantine places it.
     ///
@@ -614,25 +624,46 @@ async fn consolidate(
 }
 
 /// Runs `cortex ask` and prints its answer.
-async fn ask(
-    memory: &Memory,
-    question: &str,
+/// A question, and how `ask` answers it.
+struct Question {
+    text: String,
     most: usize,
     floor: Option<f32>,
+    shared: bool,
+}
+
+async fn ask(
+    memory: &Memory,
+    question: &Question,
     settings: &Settings,
     json: bool,
     paint: Paint,
 ) -> Outcome<Code> {
     let provider = models::provider(&settings.provider, settings)?;
     let embedder = models::embedder(settings)?;
+    let (found, approvals) = if question.shared {
+        let (shared, place) = reach(settings).await?;
+        let found =
+            sharing::nearest(&shared, &question.text, &settings.read, question.most).await?;
+        (found, Some(place.approvals.as_str()))
+    } else {
+        (Vec::new(), None)
+    };
     let asking = Asking {
         read: &settings.read,
-        most,
-        floor,
+        most: question.most,
+        floor: question.floor,
         quarantine: settings.quarantine,
+        shared: &found,
+        approvals,
     };
     let report = memory
-        .ask(question, provider.as_ref(), embedder.as_deref(), &asking)
+        .ask(
+            &question.text,
+            provider.as_ref(),
+            embedder.as_deref(),
+            &asking,
+        )
         .await?;
     warn(&report.warnings, json);
     emit(&report, json, |report| render::asked(report, paint));
@@ -873,17 +904,15 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
             question,
             most,
             floor,
+            shared,
         } => {
-            ask(
-                &memory,
-                &question.join(" "),
+            let question = Question {
+                text: question.join(" "),
                 most,
                 floor,
-                &settings,
-                json,
-                paint,
-            )
-            .await
+                shared,
+            };
+            ask(&memory, &question, &settings, json, paint).await
         }
         Verb::Confirm { fact } => confirm(&memory, &fact, json, paint).await,
         Verb::Why { target } => {

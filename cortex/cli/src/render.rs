@@ -179,15 +179,28 @@ pub fn asked(report: &Asked, paint: Paint) -> String {
         ))
     );
     for held in &report.held {
+        let confirm = match &held.confirm_at {
+            Some(page) => format!("Confirm it in your browser: {page}"),
+            None => format!("Confirm it as yours: cortex confirm {}", held.id),
+        };
+        // A held fact may come from a file or a service, so nothing in it
+        // moves the terminal.
+        let content: String = held
+            .content
+            .chars()
+            .map(|character| {
+                if character.is_control() {
+                    ' '
+                } else {
+                    character
+                }
+            })
+            .collect();
         let _ = write!(
             out,
-            "\n{} {}\n  {}\n",
+            "\n{} {content}\n  {}\n",
             paint.bold("held for its trust"),
-            held.content,
-            paint.dim(&format!(
-                "{}, from {}. Confirm it as yours: cortex confirm {}",
-                held.trust, held.source, held.id
-            ))
+            paint.dim(&format!("{}, from {}. {confirm}", held.trust, held.source))
         );
     }
     if !report.held.is_empty() {
