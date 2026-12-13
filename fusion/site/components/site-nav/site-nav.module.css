@@ -143,8 +143,8 @@
 }
 
 /* **One region: a column for each product** (launch plan D9, December 11,
-   2026). Four side by side where the bar has room for four, two by two where
-   it has room for two. The panel's own grid is `auto-fit` columns of one size,
+   2026). Five side by side where the bar has room for five, two to a row
+   where it does not. The panel's own grid is `auto-fit` columns of one size,
    which is right for a panel of lists, so the surface is one track and the
    columns are this module's.
 
@@ -170,7 +170,7 @@
 
 @media (width >= 64rem) {
   .products {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .products > * + * {
