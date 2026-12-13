@@ -4,6 +4,7 @@ import { example, hasLayout, idle, part, registerDom } from '@fusion.dev/helix-t
 import architecture from '../.examples/architecture.html' with { type: 'text' }
 import brain from '../.examples/brain.html' with { type: 'text' }
 import brain3d from '../.examples/brain-3d.html' with { type: 'text' }
+import decisions from '../.examples/decisions.html' with { type: 'text' }
 import knot from '../.examples/knot.html' with { type: 'text' }
 import large from '../.examples/large.html' with { type: 'text' }
 import live from '../.examples/live.html' with { type: 'text' }
@@ -53,6 +54,23 @@ describe('the preview example', () => {
     expect(graph.active).toBe('churn')
     expect(names(graph)[0]).toBe('Churn review')
     expect(part(graph, 'count')?.textContent).toBe('8 notes')
+  })
+})
+
+describe('the decisions example', () => {
+  run('gives the frame its teams, and a press on a row selects that decision', async () => {
+    await example(decisions)
+    await idle()
+    const graph = document.querySelector('helix-graph') as unknown as HTMLElement & {
+      active: string
+    }
+    expect(part(graph, 'count')?.textContent).toBe('22 notes')
+    const row = [
+      ...(graph.shadowRoot?.querySelectorAll<HTMLElement>('[role="option"]') ?? []),
+    ].find((option) => option.textContent?.includes('Billing runs on Stripe'))
+    row?.click()
+    await idle()
+    expect(graph.active).toBe('stripe')
   })
 })
 
