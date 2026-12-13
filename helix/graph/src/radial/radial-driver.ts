@@ -69,6 +69,9 @@ const BACK_INSET = 12
 /** The band a phone keeps under the ring for the selected note's name, in pixels. */
 const CAPTION = 24
 
+/** The room a phone keeps above the ring, in pixels, for a name over a dot at its top. */
+const CAPTION_ABOVE = 14
+
 /** How much a curve's extra length weighs against what it crosses, in the cost a link's route is chosen by. */
 const DETOUR = 6
 
@@ -506,6 +509,8 @@ export const radialDriver = (
        corner they left the ring 60% of the width (radial review, December
        13, 2026). */
     if (origin.width < LINKS_FROM) {
+      /* Room above the ring for the selected note's name over a dot at its top. */
+      room.top += CAPTION_ABOVE
       const controls = chromeOver(container).filter(
         (box) => box.left > origin.width / 2 && box.top < origin.height,
       )
@@ -1088,32 +1093,23 @@ export const radialDriver = (
             }
           }
         }
-        /* **On a phone the drawing names only the selected note**, in one line
-           under the ring, where the ring on its dot says which it is: beside
-           its dot it had a few words' room (radial review, December 13, 2026). */
+        /* **On a phone the drawing names only the selected note**, in one
+           line beside its dot: above it in the drawing's upper half, below it
+           in the lower, where the ring on the dot says which it is. Under the
+           ring or beside the controls it sat a phone's height from its dot
+           (radial review, December 14, 2026). */
         if (narrow && !focused) {
           if (look.selected) {
-            const room = clearing()
-            /* Beside controls in a row at the bottom, from the start; under the ring, centered, where they keep a column. */
-            const row = chromeOver(container).find(
-              (box) => box.left > width / 2 && box.top > height / 2 && box.top < height,
-            )
-            /* In up to two lines beside the controls, so it is whole more often than cut. */
-            const lines = row
-              ? rowsOf(node.label, row.left - 28, NAME, 2)
-              : [fitted(node.label, width - 32, NAME)]
-            const y = row ? (row.top + row.bottom) / 2 : height - room.bottom - CAPTION / 2
-            const step = NAME * 1.25
-            lines.forEach((line, index) => {
-              const middle = y + (index - (lines.length - 1) / 2) * step
-              const at = toDrawing({
-                bottom: middle,
-                left: row ? 16 : width / 2,
-                right: 0,
-                top: middle,
-              })
-              name(line, at.left, at.top + size * 0.35, row ? 'start' : 'middle', true)
-            })
+            const text = fitted(node.label, width - 24, NAME)
+            const half = widthOf(text, NAME) / 2
+            const screenX = (node.x - view.x) * view.scale + width / 2
+            const screenY = (node.y - view.y) * view.scale + height / 2
+            const ring = radiusOf(node.size) + 7
+            const above = screenY < height / 2
+            const baseline = above ? screenY - ring - 6 : screenY + ring + NAME
+            const middle = Math.min(Math.max(screenX, 12 + half), width - 12 - half)
+            const at = toDrawing({ bottom: baseline, left: middle, right: middle, top: baseline })
+            name(text, at.left, at.top, 'middle', true)
           }
           continue
         }
