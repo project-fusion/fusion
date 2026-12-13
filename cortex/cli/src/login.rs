@@ -24,7 +24,7 @@ use aws_lc_rs::{
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use chrono::{DateTime, Utc};
 use fusion_cortex_core::Error;
-use fusion_cortex_engram::shared::{private, Shared};
+use fusion_cortex_engram::shared::{client, private, Shared};
 use fusion_rules::error::{Failure, Outcome};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -77,7 +77,11 @@ impl Place {
     ///
     /// [`Failure`] for an address that is not `https` or this computer.
     fn checked(&self) -> Outcome<&Self> {
-        for (name, address) in [("issuer", &self.issuer), ("service", &self.service)] {
+        for (name, address) in [
+            ("approvals", &self.approvals),
+            ("issuer", &self.issuer),
+            ("service", &self.service),
+        ] {
             if !private(address) {
                 return Err(Failure::input(
                     format!("the shared {name} {address} is not https"),
@@ -186,10 +190,8 @@ pub async fn login(place: &Place, data: &Path, show: impl FnOnce(&str)) -> Outco
             .hint("cortex login")
         })??;
     drop(listener);
-    let http = reqwest::Client::new();
     let tokens = grant(
-        &http,
-        place,
+        &place.issuer,
         &[
             ("grant_type", "authorization_code"),
             ("code", &code),
@@ -212,6 +214,10 @@ pub async fn login(place: &Place, data: &Path, show: impl FnOnce(&str)) -> Outco
         .await
         .map_err(|error| refused_by_service(&error))?;
     let _lock = lock(data).await?;
+    // A sign-in this replaces would live on at the platform, unrevoked.
+    if let Some(old) = read_loose(data) {
+        end(old).await;
+    }
     write(data, &kept)?;
     Ok(Signed {
         organization: place.organization,
@@ -226,10 +232,6 @@ pub async fn login(place: &Place, data: &Path, show: impl FnOnce(&str)) -> Outco
 ///
 /// [`Failure`] where there is no sign-in for `place`, the platform refuses
 /// the refresh, or the service refuses the sign-in.
-#[expect(
-    dead_code,
-    reason = "the shared commands, in the next change, start from it"
-)]
 pub async fn shared(place: &Place, data: &Path) -> Outcome<Shared> {
     place.checked()?;
     let access = fresh(place, data).await?;
@@ -255,59 +257,105 @@ async fn fresh(place: &Place, data: &Path) -> Outcome<String> {
     if kept.expires_at - Utc::now() > MARGIN {
         return Ok(kept.access);
     }
-    let tokens = grant(
-        &reqwest::Client::new(),
-        place,
-        &[
-            ("grant_type", "refresh_token"),
-            ("refresh_token", &kept.refresh),
-            ("client_id", &place.client.to_string()),
-        ],
-    )
-    .await
-    .map_err(|failure| Failure::input("the sign-in has ended", failure.why).hint("cortex login"))?;
-    let access = tokens.access.clone();
-    write(
-        data,
-        &Credentials {
-            access: tokens.access,
-            expires_at: tokens.expires_at,
-            refresh: tokens.refresh,
-            ..kept
-        },
-    )?;
-    Ok(access)
+    Ok(refresh(kept, data).await?.access)
 }
 
-/// Forgets the kept sign-in, and asks the platform to end its session.
+fn refreshing(kept: &Credentials) -> [(&'static str, String); 3] {
+    [
+        ("grant_type", "refresh_token".to_owned()),
+        ("refresh_token", kept.refresh.clone()),
+        ("client_id", kept.client.to_string()),
+    ]
+}
+
+/// `kept`, refreshed at its platform and written to `data`. The caller holds
+/// the lock.
+async fn refresh(kept: Credentials, data: &Path) -> Outcome<Credentials> {
+    let form = refreshing(&kept);
+    let form: Vec<(&str, &str)> = form
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect();
+    let tokens = grant(&kept.issuer, &form).await.map_err(|failure| {
+        Failure::input("the sign-in has ended", failure.why).hint("cortex login")
+    })?;
+    let fresh = Credentials {
+        access: tokens.access,
+        expires_at: tokens.expires_at,
+        refresh: tokens.refresh,
+        ..kept
+    };
+    // The platform has turned the refresh token over: one lost here ends the
+    // sign-in, and the error says so.
+    write(data, &fresh).map_err(|failure| {
+        Failure::input(
+            "the refreshed sign-in could not be kept",
+            format!("{}, so the sign-in has ended", failure.why),
+        )
+        .hint("cortex login")
+    })?;
+    Ok(fresh)
+}
+
+/// Ends `kept`'s session at its platform, refreshing first where its access
+/// token has ended, since the platform takes only a live one. Whether it
+/// ended.
+async fn end(kept: Credentials) -> bool {
+    if !private(&kept.issuer) {
+        return false;
+    }
+    let access = if kept.expires_at - Utc::now() > MARGIN {
+        kept.access.clone()
+    } else {
+        let form = refreshing(&kept);
+        let form: Vec<(&str, &str)> = form
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        match grant(&kept.issuer, &form).await {
+            Ok(tokens) => tokens.access,
+            Err(_) => return false,
+        }
+    };
+    client()
+        .post(format!(
+            "{}/logout?scope=local",
+            kept.issuer.trim_end_matches('/')
+        ))
+        .bearer_auth(&access)
+        .send()
+        .await
+        .is_ok_and(|response| response.status().is_success())
+}
+
+/// Forgets the kept sign-in, whatever state its file is in, and asks the
+/// platform to end its session.
 ///
 /// # Errors
 ///
 /// [`Failure`] where the credentials file cannot be removed.
 pub async fn logout(data: &Path) -> Outcome<Left> {
     let _lock = lock(data).await?;
-    let Some(kept) = read(data)? else {
-        return Ok(Left {
-            forgotten: false,
-            ended: false,
-        });
-    };
-    let ended = private(&kept.issuer)
-        && reqwest::Client::new()
-            .post(format!(
-                "{}/logout?scope=local",
-                kept.issuer.trim_end_matches('/')
-            ))
-            .bearer_auth(&kept.access)
-            .send()
-            .await
-            .is_ok_and(|response| response.status().is_success());
     let path = credentials_path(data);
-    fs::remove_file(&path).map_err(|error| cannot(&path, &error))?;
-    Ok(Left {
-        forgotten: true,
-        ended,
-    })
+    let forgotten = path.exists();
+    let ended = match read_loose(data) {
+        Some(kept) => end(kept).await,
+        None => false,
+    };
+    if forgotten {
+        fs::remove_file(&path).map_err(|error| cannot(&path, &error))?;
+    }
+    // What a write that stopped midway left.
+    if let Ok(entries) = fs::read_dir(folder(data)) {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if name.starts_with("credentials.") && name.ends_with(".tmp") {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
+    Ok(Left { forgotten, ended })
 }
 
 fn not_signed_in() -> Failure {
@@ -431,17 +479,28 @@ async fn callback(listener: &TcpListener, state: &str) -> Outcome<String> {
         };
         let mut buffer = vec![0_u8; 8192];
         let mut read = 0;
-        while read < buffer.len() {
-            match stream.read(&mut buffer[read..]).await {
-                Ok(0) | Err(_) => break,
-                Ok(count) => read += count,
+        // A connection that sends nothing, as a browser's preconnect may,
+        // is let go after a few seconds, so the real return is not kept
+        // waiting behind it.
+        let reading = async {
+            while read < buffer.len() {
+                match stream.read(&mut buffer[read..]).await {
+                    Ok(0) | Err(_) => break,
+                    Ok(count) => read += count,
+                }
+                if buffer[..read]
+                    .windows(4)
+                    .any(|window| window == b"\r\n\r\n")
+                {
+                    break;
+                }
             }
-            if buffer[..read]
-                .windows(4)
-                .any(|window| window == b"\r\n\r\n")
-            {
-                break;
-            }
+        };
+        if tokio::time::timeout(Duration::from_secs(5), reading)
+            .await
+            .is_err()
+        {
+            continue;
         }
         let head = String::from_utf8_lossy(&buffer[..read]);
         let target = head
@@ -511,9 +570,9 @@ struct Tokens {
 }
 
 /// The platform's token endpoint's answer to `form`.
-async fn grant(http: &reqwest::Client, place: &Place, form: &[(&str, &str)]) -> Outcome<Tokens> {
-    let response = http
-        .post(place.at("/oauth/token"))
+async fn grant(issuer: &str, form: &[(&str, &str)]) -> Outcome<Tokens> {
+    let response = client()
+        .post(format!("{}/oauth/token", issuer.trim_end_matches('/')))
         .header("content-type", "application/x-www-form-urlencoded")
         .header("accept", "application/json")
         .body(encoded(form))
@@ -552,7 +611,10 @@ async fn grant(http: &reqwest::Client, place: &Place, form: &[(&str, &str)]) -> 
                 )
             })
     };
-    let lasts = body["expires_in"].as_i64().unwrap_or(0).clamp(0, 86_400);
+    // An answer that says nothing of when the token ends is taken to last
+    // the platform's usual hour, so a missing field does not turn the
+    // refresh token over on every command.
+    let lasts = body["expires_in"].as_i64().unwrap_or(3600).clamp(0, 86_400);
     Ok(Tokens {
         access: text("access_token")?,
         expires_at: Utc::now() + chrono::TimeDelta::seconds(lasts),
@@ -560,32 +622,61 @@ async fn grant(http: &reqwest::Client, place: &Place, form: &[(&str, &str)]) -> 
     })
 }
 
-/// Holds the credentials lock until dropped.
+/// Holds the credentials lock until dropped, waiting at most a minute for
+/// another command to let it go.
 async fn lock(data: &Path) -> Outcome<File> {
     let dir = folder(data);
     make_private_dir(&dir)?;
     let path = dir.join("credentials.lock");
-    let file = OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(&path)
-        .map_err(|error| cannot(&path, &error))?;
-    tokio::task::spawn_blocking(move || file.lock().map(|()| file))
-        .await
-        .map_err(|_| Failure::input("cannot lock the credentials", "the lock was lost"))?
-        .map_err(|error| cannot(&path, &error))
-}
-
-fn make_private_dir(dir: &Path) -> Outcome<()> {
-    let mut builder = fs::DirBuilder::new();
-    builder.recursive(true);
+    let mut options = OpenOptions::new();
+    options.create(true).truncate(false).write(true);
     #[cfg(unix)]
     {
-        use std::os::unix::fs::DirBuilderExt as _;
-        builder.mode(0o700);
+        use std::os::unix::fs::OpenOptionsExt as _;
+        options.mode(0o600);
     }
-    builder.create(dir).map_err(|error| cannot(dir, &error))
+    let file = options.open(&path).map_err(|error| cannot(&path, &error))?;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(fs::TryLockError::WouldBlock) if tokio::time::Instant::now() < deadline => {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            Err(fs::TryLockError::WouldBlock) => {
+                return Err(Failure::input(
+                    "cannot use the sign-in",
+                    "another cortex command has held it for a minute",
+                )
+                .hint("try again once it finishes"))
+            }
+            Err(fs::TryLockError::Error(error)) => return Err(cannot(&path, &error)),
+        }
+    }
+}
+
+/// Makes `dir`, and keeps it to you alone where it was already there.
+fn make_private_dir(dir: &Path) -> Outcome<()> {
+    fs::create_dir_all(dir).map_err(|error| cannot(dir, &error))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode = fs::metadata(dir)
+            .map_err(|error| cannot(dir, &error))?
+            .permissions()
+            .mode();
+        if mode & 0o077 != 0 {
+            fs::set_permissions(dir, fs::Permissions::from_mode(mode & 0o700))
+                .map_err(|error| cannot(dir, &error))?;
+        }
+    }
+    Ok(())
+}
+
+/// The kept credentials where the file parses, whoever can read it.
+fn read_loose(data: &Path) -> Option<Credentials> {
+    let text = fs::read_to_string(credentials_path(data)).ok()?;
+    serde_json::from_str(&text).ok()
 }
 
 /// The kept credentials, or none.
@@ -737,11 +828,8 @@ mod tests {
                     }
                 }
                 let text = String::from_utf8_lossy(&buffer[..read]).into_owned();
-                let body = text
-                    .split_once("\r\n\r\n")
-                    .map_or_else(String::new, |(_, body)| body.to_owned());
                 let turn = counted.fetch_add(1, Ordering::SeqCst);
-                seen.lock().unwrap().push(body);
+                seen.lock().unwrap().push(text.clone());
                 // Slow enough that a second refresher waits on the lock.
                 tokio::time::sleep(Duration::from_millis(100)).await;
                 let answer = serde_json::json!({
@@ -956,6 +1044,13 @@ mod tests {
             .await;
             get("code_challenge")
         });
+        let mut before = place.clone();
+        before.organization = Uuid::from_u128(1);
+        write(
+            &data,
+            &kept(&before, Utc::now() + chrono::TimeDelta::minutes(30)),
+        )
+        .unwrap();
         let signed = login(&place, &data, |address| {
             shown.send(address.to_owned()).unwrap();
         })
@@ -976,6 +1071,10 @@ mod tests {
             "the verifier answers the challenge"
         );
         assert!(
+            forms[2].starts_with("POST /auth/v1/logout") && forms[2].contains("access-old"),
+            "the sign-in it replaced was ended"
+        );
+        assert!(
             forms[1].contains(&place.organization.to_string()),
             "the service was asked"
         );
@@ -984,6 +1083,145 @@ mod tests {
             (kept.access.as_str(), kept.refresh.as_str()),
             ("access-0", "refresh-0")
         );
+        fs::remove_dir_all(&data).unwrap();
+    }
+
+    /// A listener that answers every request with `answer`, and says
+    /// whether it was reached.
+    async fn answering(answer: String) -> (u16, Arc<AtomicUsize>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let reached = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&reached);
+        tokio::spawn(async move {
+            loop {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut buffer = vec![0_u8; 8192];
+                let _ = stream.read(&mut buffer).await;
+                counted.fetch_add(1, Ordering::SeqCst);
+                let _ = stream.write_all(answer.as_bytes()).await;
+            }
+        });
+        (port, reached)
+    }
+
+    #[tokio::test]
+    async fn a_token_request_follows_no_redirect() {
+        let (elsewhere, reached) = answering(
+            "HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}".to_owned(),
+        )
+        .await;
+        let (issuer, _) = answering(format!(
+            "HTTP/1.1 307 Temporary Redirect\r\nlocation: http://127.0.0.1:{elsewhere}/stolen\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+        ))
+        .await;
+        let failure = grant(
+            &format!("http://127.0.0.1:{issuer}"),
+            &[("grant_type", "refresh_token"), ("refresh_token", "secret")],
+        )
+        .await
+        .err()
+        .unwrap();
+        assert!(failure.why.contains("307"), "{}", failure.why);
+        assert_eq!(
+            reached.load(Ordering::SeqCst),
+            0,
+            "the body went nowhere else"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn logging_out_with_an_ended_token_refreshes_to_end_the_session() {
+        let (issuer, _, seen) = platform(3600).await;
+        let data = scratch();
+        let place = place(&issuer);
+        write(
+            &data,
+            &kept(&place, Utc::now() - chrono::TimeDelta::hours(2)),
+        )
+        .unwrap();
+        let left = logout(&data).await.unwrap();
+        assert!(left.forgotten && left.ended);
+        let seen = seen.lock().unwrap().clone();
+        assert!(seen[0].contains("refresh_token=refresh-old"));
+        assert!(seen[1].starts_with("POST /auth/v1/logout?scope=local"));
+        assert!(
+            seen[1]
+                .to_lowercase()
+                .contains("authorization: bearer access-0"),
+            "with the live token"
+        );
+        fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[tokio::test]
+    async fn logging_out_clears_a_file_that_is_refused() {
+        let data = scratch();
+        fs::create_dir_all(folder(&data)).unwrap();
+        fs::write(credentials_path(&data), "not json").unwrap();
+        fs::write(folder(&data).join("credentials.1234.tmp"), "half").unwrap();
+        assert!(read(&data).is_err());
+        let left = logout(&data).await.unwrap();
+        assert!(left.forgotten && !left.ended);
+        assert!(!credentials_path(&data).exists());
+        assert!(
+            !folder(&data).join("credentials.1234.tmp").exists(),
+            "a half write goes too"
+        );
+        fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_silent_connection_does_not_hold_the_callback() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let silent = tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .unwrap();
+        tokio::spawn(async move { browse(port, "/callback?code=ours&state=right").await });
+        let code = tokio::time::timeout(Duration::from_secs(15), callback(&listener, "right"))
+            .await
+            .expect("the real return gets through")
+            .unwrap();
+        assert_eq!(code, "ours");
+        drop(silent);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_folder_already_there_is_made_yours_alone() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let data = scratch();
+        fs::create_dir_all(folder(&data)).unwrap();
+        fs::set_permissions(folder(&data), fs::Permissions::from_mode(0o755)).unwrap();
+        let _lock = lock(&data).await.unwrap();
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&folder(&data)), 0o700);
+        assert_eq!(mode(&folder(&data).join("credentials.lock")), 0o600);
+        fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_changed_issuer_or_client_is_not_signed_in() {
+        let data = scratch();
+        let place = place("https://auth.example.com");
+        write(
+            &data,
+            &kept(&place, Utc::now() + chrono::TimeDelta::minutes(30)),
+        )
+        .unwrap();
+        let mut issuer = place.clone();
+        issuer.issuer = "https://elsewhere.example.com".to_owned();
+        let mut client = place.clone();
+        client.client = Uuid::from_u128(9);
+        let mut service = place.clone();
+        service.service = "https://other.example.com".to_owned();
+        for changed in [issuer, client, service] {
+            assert_eq!(
+                fresh(&changed, &data).await.unwrap_err().what,
+                "not signed in"
+            );
+        }
         fs::remove_dir_all(&data).unwrap();
     }
 

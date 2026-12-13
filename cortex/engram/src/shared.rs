@@ -115,24 +115,38 @@ impl std::fmt::Debug for Shared {
 }
 
 /// Whether `base` keeps a bearer token private on the way: `https`, or plain
-/// `http` to this computer.
+/// `http` to this computer, with no user name or password, which would let
+/// what looks like this computer name another host.
+#[must_use]
 pub fn private(base: &str) -> bool {
-    if base.starts_with("https://") {
-        return true;
-    }
-    let Some(rest) = base.strip_prefix("http://") else {
+    let Ok(url) = reqwest::Url::parse(base) else {
         return false;
     };
-    let authority = rest.split('/').next().unwrap_or_default();
-    let host = if authority.starts_with('[') {
-        authority
-            .split(']')
-            .next()
-            .map_or("", |inside| &authority[..=inside.len()])
-    } else {
-        authority.split(':').next().unwrap_or_default()
-    };
-    matches!(host, "localhost" | "127.0.0.1" | "[::1]")
+    if !url.username().is_empty() || url.password().is_some() {
+        return false;
+    }
+    match url.scheme() {
+        "https" => url.host_str().is_some(),
+        "http" => matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")),
+        _ => false,
+    }
+}
+
+/// The HTTP client every request carrying a token goes through: it follows
+/// no redirect, which would carry a request's body on to wherever it points,
+/// and gives up on a service that stops answering.
+///
+/// # Panics
+///
+/// Never: the builder fails only for TLS settings this sets none of.
+#[must_use]
+pub fn client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .expect("a client with no TLS settings builds")
 }
 
 impl Shared {
@@ -155,7 +169,7 @@ impl Shared {
             )));
         }
         Ok(Self {
-            client: reqwest::Client::new(),
+            client: client(),
             base,
             organization,
             token: token.into(),
@@ -391,6 +405,9 @@ mod tests {
         }
         for base in [
             "http://memory.example.com",
+            "http://localhost:1@memory.example.com",
+            "http://[::1]@memory.example.com",
+            "https://user:secret@memory.example.com",
             "http://127.0.0.1.example.com",
             "http://localhost.evil:80",
             "ftp://127.0.0.1",
