@@ -9,21 +9,16 @@
 # says what each one does. What they make stays in the run's artifacts for
 # seven days, and the run's summary says what passed.
 #
-# **Each platform builds the gallery once and runs it on five devices at
-# once**: one for the flows and the frame rate, and one for each of the four
-# passes of screenshots, each with a timeout of its own. In run 41367807734, on
-# November 1, 2026, with 57 families, a pass of screenshots took 16 minutes on
-# Android and 12 to 16 on iOS, about 17 seconds a family. Four of them on one
-# device ran out its 60 minutes on both platforms, and a job canceled inside a
-# pass kept nothing. The flows took 25 minutes on Android and 39 on iOS.
-#
-# **That split still fits with every family in.** Helix has 122 families with
-# examples, so one pass of them all would take about 35 minutes of device time,
-# and starting the device takes about 5 more on iOS and 2 on Android, under the
-# timeout of 60. Against one screens job on each platform, each platform pays
-# that start three more times: about 15 minutes on iOS, which bills 150 while
-# the repository is private, and 6 on Android. A job stopped by its timeout
-# still keeps the passes that ended and what the pass in progress left.
+# **Each platform builds the gallery once and runs it on several devices at
+# once**, each job with a timeout of its own: one for the flows and the frame
+# rate, and the four passes of screenshots. Android takes each pass on one
+# emulator, five jobs, in about 40 minutes each. iOS deals each pass into three
+# shares, thirteen jobs, since a whole pass on one simulator and then half of
+# one ran into the 60 minutes (runs 43626140354, 48490170654, and
+# 48503415443). On December 10, 2026, the iOS shares took 34 to 47 minutes and
+# the flows 50 (run 48517929540). Starting a simulator takes about 5 minutes,
+# so each extra iOS share costs about that much again. A job stopped by its
+# timeout still keeps the passes that ended and what the pass in progress left.
 #
 # **A night with nothing new for the devices runs nothing.** `changed`
 # compares the night's commit with the last run that passed on `main`, over
