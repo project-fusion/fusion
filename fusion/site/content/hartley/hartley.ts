@@ -116,9 +116,9 @@ export const PROOFS: readonly Proof[] = [
 /** The hero, as the page and its `.md` both say it. */
 export const HARTLEY_HERO = {
   accent: 'and records every step.',
-  /** The stage's line, beside the stage. */
-  kicker: 'In alpha on macOS',
   lede: 'Hartley answers, researches, and works in your files, by text or voice.',
+  /** The line under the actions. */
+  note: 'For macOS.',
   title: 'An agent that works with any model,',
 }
 

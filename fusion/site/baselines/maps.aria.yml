@@ -16,7 +16,7 @@
   - /url: https://app.fusion.dev
 - main:
   - text: Beta
-  - heading "Interactive Maps in Your Brand’s Colors" [level=1]
+  - heading "Interactive maps in your brand’s colors." [level=1]
   - paragraph: Add places, routes, and live positions to a map drawn by MapLibre or Leaflet, styled with your theme.
   - link "Get Started":
     - /url: "#get-started"

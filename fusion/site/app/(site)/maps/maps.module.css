@@ -92,15 +92,16 @@
   display: flex;
   flex-direction: column;
   gap: var(--helix-space-md);
-  inline-size: min(38rem, 48%);
+  inline-size: min(44rem, 50%);
   inset-block-start: 0;
   /* **On the bands' edge past their measure**: at 3840 the pitch sat at the
      window's gutter, 112 pixels in, while every band under it started at 1,200
      (round 18). Under 90rem plus the gutters this is 0, as before. */
   inset-inline-start: max(0px, calc((100% - var(--site-band-measure)) / 2 - var(--site-inset)));
-  justify-content: center;
-  /* Clear of the bar docked under it at the foot. */
-  padding-block: var(--helix-space-2xl) calc(var(--helix-space-2xl) * 2.5);
+  /* At the top, as every product page's hero starts, and clear of the bar
+     docked under it at the foot. */
+  justify-content: flex-start;
+  padding-block: var(--site-hero-top) calc(var(--helix-space-2xl) * 2.5);
   /* The page's gutter at the start, where the page's text starts, and only
      room at the end, where the map is. */
   padding-inline: var(--site-inset) var(--helix-space-xl);
@@ -159,18 +160,12 @@
   );
 }
 
-.mapsTitle {
-  /* A column's hero rather than the landing page's full-width line, which
-     set this claim five words to a line. */
-  font-size: var(--site-text-title);
-  letter-spacing: var(--helix-tracking-tight);
-  line-height: 1.02;
-  text-wrap: balance;
-}
-
-.mapsLede {
-  font-size: clamp(var(--helix-text-lg), 1.6vw, var(--helix-text-xl));
-  line-height: var(--helix-leading-normal);
+/* The product pages' display type in a column: a step smaller than the
+   centered heroes' full-width line, which would set this claim three words
+   to a line. */
+h1.mapsTitle {
+  font-size: clamp(var(--helix-text-3xl), 3.4vw, calc(var(--helix-text-3xl) * 1.3));
+  margin: 0;
 }
 
 /* **The page's ground run in over the map**: from the start edge, solid
@@ -236,7 +231,7 @@
   .mapsIntro {
     block-size: auto;
     inline-size: auto;
-    padding: var(--site-band) var(--site-inset) var(--helix-space-xl);
+    padding: var(--site-hero-top) var(--site-inset) var(--helix-space-xl);
     position: static;
   }
 

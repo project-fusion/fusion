@@ -3,7 +3,7 @@
 import type { HelixAppHeader, HelixMegamenu } from '@fusion.dev/helix'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { type CSSProperties, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { AppShot } from '@/components/app-shot/app-shot'
 import { PreferencesDrawer } from '@/components/preferences/preferences'
 import { hasMark, ProductMark } from '@/components/product-mark/product-mark'
@@ -50,11 +50,14 @@ export const DESTINATIONS = [
  */
 function ProductGroups({
   compact = false,
+  featured,
   pathname,
   size,
 }: {
   /** The drawer's form: no line under the name, so the sections below arrive within a screen. */
   compact?: boolean
+  /** The card under the Use side, in the panel, which fills the room its two products leave. */
+  featured?: ReactNode
   pathname: string
   size: number
 }) {
@@ -110,12 +113,21 @@ function ProductGroups({
                       ))}
                     </div>
                   )}
-                  {/* Plain text, not a chip: it qualifies the product above
-                      and must not outweigh it. */}
-                  {product.soon && <p className={styles.soon}>{product.soon}, coming soon</p>}
+                  {/* A row of its own under the places, its name in the
+                      places' quiet ink and its state in the tag every state
+                      on the site wears. */}
+                  {product.soon && (
+                    <p className={styles.soon}>
+                      {product.soon}
+                      <helix-tag data-density="sm" tone="neutral">
+                        Coming Soon
+                      </helix-tag>
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>
+            {group.id === 'use' && featured}
           </div>
         )
       })}
@@ -133,7 +145,7 @@ function Featured() {
   return (
     <Link className={styles.featured} href="/hartley">
       <span aria-hidden="true" className={styles.featuredShot}>
-        <AppShot folder="hartley" shot={{ ...CONVERSATION, alt: '' }} sizes="16rem" />
+        <AppShot folder="hartley" shot={{ ...CONVERSATION, alt: '' }} sizes="40rem" />
       </span>
       <strong>See Hartley at Work</strong>
       <span>Answers, researches, and works in your files, by text or voice.</span>
@@ -178,6 +190,7 @@ export function SiteMenu({
 
   return (
     <helix-drawer
+      class={styles.siteDrawer}
       dismissible
       label="Site navigation"
       onhelix-before-close={() => onOpenChange(false)}
@@ -208,26 +221,6 @@ export function SiteMenu({
             </li>
           ))}
         </ul>
-        <a
-          className={styles.navAction}
-          data-button="solid"
-          data-button-tone="primary"
-          data-density="lg"
-          href={MAILTO}
-        >
-          Get in Touch
-        </a>
-        {/* The app, which the site reaches and never markets (launch plan
-            D8): a workspace's owner signs in to it from here. */}
-        <a
-          className={styles.navAction}
-          data-button="outlined"
-          data-button-tone="primary"
-          data-density="lg"
-          href={APP}
-        >
-          Sign In
-        </a>
         {/*
          * *What the bar drops on a narrow screen, picked up here.**
          *             The masthead had a wordmark, a repository mark, a preferences button
@@ -254,6 +247,30 @@ export function SiteMenu({
           </helix-flex>
         )}
       </div>
+      {/* **The two actions, pinned under the list**, so they are on the
+          first screen however long the list grows. */}
+      <helix-flex class={styles.navActions} direction="column" gap="sm" slot="footer">
+        <a
+          className={styles.navAction}
+          data-button="solid"
+          data-button-tone="primary"
+          data-density="lg"
+          href={MAILTO}
+        >
+          Get in Touch
+        </a>
+        {/* The app, which the site reaches and never markets (launch plan
+              D8): a workspace's owner signs in to it from here. */}
+        <a
+          className={styles.navAction}
+          data-button="outlined"
+          data-button-tone="primary"
+          data-density="lg"
+          href={APP}
+        >
+          Sign In
+        </a>
+      </helix-flex>
     </helix-drawer>
   )
 }
@@ -391,8 +408,7 @@ export function SiteNav({
                 product is its mark, name, state and line, with its places as
                 quiet links under it; everything else is on its page. */}
             <div className={styles.products}>
-              <ProductGroups pathname={pathname} size={36} />
-              <Featured />
+              <ProductGroups featured={<Featured />} pathname={pathname} size={36} />
             </div>
           </helix-megamenu>
           {SECTIONS.map((section) => (

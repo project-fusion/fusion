@@ -85,6 +85,10 @@
      floor. */
   --site-band: clamp(var(--helix-space-2xl), 7.5vw, 9rem);
 
+  /* Where a product page's first words start under the bar, the same on all
+     five: 80px at 1440 and 40px on a phone. */
+  --site-hero-top: clamp(2.5rem, 6vw + 1rem, 5rem);
+
   /* How wide a band's content is allowed to get. **Capped, so a large display
      gets more margin rather than a wider card.** `--site-inset` stops growing at
      112px, so past about 1630 every extra pixel went into the card: measured at

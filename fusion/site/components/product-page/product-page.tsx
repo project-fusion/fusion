@@ -5,11 +5,12 @@ import { Claim } from '@/components/claim/claim'
 import { Eyebrow } from '@/components/eyebrow/eyebrow'
 import hero from '@/components/hero/hero.module.css'
 import { Lede } from '@/components/lede/lede'
-import { NewsKicker } from '@/components/news-kicker/news-kicker'
-import { type MarkId, ProductMark } from '@/components/product-mark/product-mark'
+import { ProductEyebrow } from '@/components/product-eyebrow/product-eyebrow'
+import type { MarkId } from '@/components/product-mark/product-mark'
 import { SectionTitle } from '@/components/section-title/section-title'
 import { ThemeScope } from '@/components/theme-context/theme-context'
 import type { Proof, Shot } from '@/content/hartley/hartley'
+import type { ProductState } from '@/content/products/products'
 import { CortexAura } from '../../app/(site)/cortex/cortex-aura'
 import styles from './product-page.module.css'
 
@@ -34,6 +35,7 @@ export function ProductPage({
   hero: words,
   id,
   mark,
+  name,
   proofs,
   proofsTitle,
   secondary,
@@ -46,9 +48,12 @@ export function ProductPage({
   close: { lede: string; title: string }
   /** The folder under `public/media` the pictures are in. */
   folder: string
-  hero: { accent: string; kicker: string; lede: string; title: string }
-  /** The product's mark, over the kicker. */
+  /** The hero's words. `note` is the one quiet line under its actions. */
+  hero: { accent: string; lede: string; note: string; title: string }
+  /** The product's mark, small, beside its name over the headline. */
   mark: MarkId
+  /** The product's name, over the headline. */
+  name: string
   /** The page's own name, for the ids its sections take. */
   id: string
   proofs: readonly Proof[]
@@ -61,8 +66,8 @@ export function ProductPage({
    * A page with none keeps its words and the row of claims.
    */
   shot?: Shot | undefined
-  /** The product's state, in the kicker over the headline, where it shows one. */
-  stage?: string | undefined
+  /** The product's state, beside its name, where it shows one. */
+  stage: ProductState
 }) {
   const external = (href: string) => href.startsWith('http') || href.startsWith('mailto:')
   const link = (one: Action, props: Record<string, string>) =>
@@ -82,7 +87,7 @@ export function ProductPage({
             its record in Cortex, so the product pages share its light. */}
         <CortexAura className={styles.reelAura} pattern="threads" />
 
-        <section className={hero.hero} id={`${id}-hero`}>
+        <section className={`${hero.hero} ${hero.heroTop}`} id={`${id}-hero`}>
           <helix-flex
             align-items="center"
             class={hero.heroShell}
@@ -91,8 +96,7 @@ export function ProductPage({
             gap="lg"
             id={`${id}-hero-words`}
           >
-            <ProductMark id={mark} size={64} />
-            <NewsKicker href="#start" label={stage} text={words.kicker} />
+            <ProductEyebrow mark={mark} name={name} state={stage} />
 
             <h1 className={hero.tDisplay}>
               {words.title} <span className={hero.tDisplayAccent}>{words.accent}</span>
@@ -112,6 +116,8 @@ export function ProductPage({
                 {secondary && link(secondary, { 'data-button': 'subtle' })}
               </helix-flex>
             </helix-flex>
+
+            <p className={hero.heroWorks}>{words.note}</p>
 
             {/* The app, under the words, as wide as the shell allows. */}
             {shot && (

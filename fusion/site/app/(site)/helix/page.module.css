@@ -20,12 +20,6 @@
   position: relative;
 }
 
-/* A product page's hero is the landing page's screen, so the claim sits at
-   the same height on every page a reader lands on. */
-.productHero {
-  min-block-size: 100svh;
-}
-
 /* The places a reader goes, as the tiles the masthead's band shows: the
    picture, the name, and one line. As many to a row as fit at a readable
    size, and the rest wrap. */

@@ -1,0 +1,16 @@
+/* The mark, the name and the state on one line, at a label's size, one gap
+   between each. The mark is a step taller than the name's capitals, which
+   is the size at which its cut still reads. */
+.eyebrow {
+  align-items: center;
+  color: var(--helix-color-foreground);
+  display: inline-flex;
+  gap: var(--helix-space-sm);
+  margin: 0;
+}
+
+.name {
+  font-size: var(--helix-text-lg);
+  font-weight: var(--helix-weight-semibold);
+  letter-spacing: var(--helix-tracking-tight);
+}

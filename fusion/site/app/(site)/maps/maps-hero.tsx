@@ -14,10 +14,12 @@ import { followTheme, mapLibreDriver, mapLibreStyle } from '@fusion.dev/helix-ma
 import type { CreditPart, MapSnapshot } from '@fusion.dev/helix-map/snapshot'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
+import hero from '@/components/hero/hero.module.css'
+import { Lede } from '@/components/lede/lede'
 import { MapCredit } from '@/components/map-credit/map-credit'
-import { ProductMark } from '@/components/product-mark/product-mark'
+import { ProductEyebrow } from '@/components/product-eyebrow/product-eyebrow'
 import { ThemeTry } from '@/components/theme-try/theme-try'
-import { MAP_FAILED, MAPS } from '@/content/maps/maps'
+import { MAP_FAILED, MAPS, MAPS_HERO } from '@/content/maps/maps'
 import { WALK } from '@/content/maps/routes'
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer/use-coarse-pointer'
 import { boundsOf, clearOf } from '@/utils/map-view/map-view'
@@ -396,16 +398,11 @@ export function MapsHero({
       <div className={styles.mapsIntro} ref={panel}>
         {/* Maps is a product of its own, in beta (the owner, December 13,
             2026): its tiles at tiles.fusion.dev work today and are free. */}
-        <helix-flex align-items="center" data-density="sm" gap="sm">
-          <ProductMark id="maps" size={40} />
-          <helix-tag tone="info">Beta</helix-tag>
-        </helix-flex>
-        <helix-text as="h1" class={styles.mapsTitle}>
-          {intro?.title}
-        </helix-text>
-        <helix-text as="p" class={styles.mapsLede} data-measure emphasis="muted">
-          {intro?.body?.[0]}
-        </helix-text>
+        <ProductEyebrow mark="maps" name="Maps" state="Beta" />
+        <h1 className={`${hero.tDisplay} ${styles.mapsTitle}`}>
+          {MAPS_HERO.title} <span className={hero.tDisplayAccent}>{MAPS_HERO.accent}</span>
+        </h1>
+        <Lede>{intro?.body?.[0]}</Lede>
         <helix-flex class={`siteActions ${styles.mapsActions}`} data-density="lg" gap="sm" wrap>
           <Link data-button="solid" data-button-tone="primary" href="#get-started">
             Get Started
