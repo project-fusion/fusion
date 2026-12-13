@@ -73,7 +73,7 @@ const CAPTION = 24
 const DETOUR = 6
 
 /** How far clear of a pill a link keeps, in pixels. */
-const CLEAR = 7
+const CLEAR = 18
 
 /** A box grown by `by` on every side. */
 const grown = (box: Box, by: number): Box => ({
@@ -738,6 +738,26 @@ export const radialDriver = (
         }
         return tries.map((one): Bend => ({ first, second: one }))
       })
+      /* And curves that arrive along the target's spoke, from its hub's side, so the line lands on the dot without a hook. */
+      const theirs = hubOf(link.target)
+      const inward = { x: theirs.x - to.x, y: theirs.y - to.y }
+      const inwardReach = Math.hypot(inward.x, inward.y) || 1
+      const arriving = [0.25, 0.45].flatMap((share) => {
+        const second = {
+          x: to.x + (inward.x / inwardReach) * share * length,
+          y: to.y + (inward.y / inwardReach) * share * length,
+        }
+        return [0.3, 0.5].flatMap((out) => [
+          ...grid.map((first): Bend => ({ first, second })),
+          {
+            first: {
+              x: from.x + (away.x / reach) * out * length,
+              y: from.y + (away.y / reach) * out * length,
+            },
+            second,
+          },
+        ])
+      })
       const bends: Bend[] = [
         ...tries.map(
           (one): Bend => ({
@@ -749,6 +769,7 @@ export const radialDriver = (
           }),
         ),
         ...leaving,
+        ...arriving,
         ...grid.flatMap((first) => grid.map((second): Bend => ({ first, second }))),
       ]
       const key = `${link.source}>${link.target}@${view.scale.toFixed(2)}:${nameBoxes.length}`
