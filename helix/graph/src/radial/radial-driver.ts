@@ -753,11 +753,10 @@ export const radialDriver = (
       const r = radiusOf(node.size) / view.scale
       const fill = look.emphasis === 'outlined' ? current.ground : look.color
       const ringed = look.selected ? 2 : node.id === hovered || look.keyed ? 1.5 : 0
-      /* **A note the selection links to wears a thin ring in its own color**,
-         so on a phone, where no link or name is drawn, the drawing still
-         shows which dots the selection reaches (radial review, December 13,
-         2026). */
-      const linked = !look.selected && look.raised && selecting
+      /* **A note the selection links to wears a thin ring in its own color**
+         on a wide drawing, beside its link. Not on a phone: there the rings of
+         a fan's neighbors met in one blob (radial review, December 13, 2026). */
+      const linked = !look.selected && look.raised && selecting && !isNarrow()
       const ring =
         ringed > 0
           ? `<circle cx="${node.x}" cy="${node.y}" r="${r + 5 / view.scale}" fill="none" stroke="${current.ink}" stroke-width="${ringed}" vector-effect="non-scaling-stroke"/>`
