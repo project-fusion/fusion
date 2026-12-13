@@ -101,13 +101,13 @@ export default function Page() {
                 wrap
               >
                 <a data-button="solid" data-button-tone="primary" href="#trace-example">
-                  See an example trace
+                  See an Example Trace
                 </a>
                 {/* The docs, where the thesis was: a developer who has read
                     the claim looks for how to use it, and the kicker above
                     still leads to where the work stands. */}
                 <Link data-button="subtle" href="/cortex/docs">
-                  Read the docs
+                  Read the Docs
                 </Link>
               </helix-flex>
               {/* **The command, where a developer looks for it.** Cortex is

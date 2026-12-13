@@ -190,23 +190,24 @@ export function SiteMenu({
          *             usable pixels. The two that are not navigation move into the panel
          *             the Menu already opens, so the bar carries the wordmark and one way
          *             in.
-         */}onPreferences && (
-        <helix-flex class={styles.navExtras} direction="column" gap="2xs">
-          <button className={styles.navExtra} onClick={onPreferences} type="button">
-            <helix-icon name="gear"></helix-icon>
-            Preferences
-          </button>
-          <a
-            className={styles.navExtra}
-            href="https://github.com/project-fusion"
-            rel="noreferrer"
-            target="_blank"
-          >
-            <helix-icon name="github-logo"></helix-icon>
-            Source on GitHub
-          </a>
-        </helix-flex>
-        )
+         */}
+        {onPreferences && (
+          <helix-flex class={styles.navExtras} direction="column" gap="2xs">
+            <button className={styles.navExtra} onClick={onPreferences} type="button">
+              <helix-icon name="gear"></helix-icon>
+              Preferences
+            </button>
+            <a
+              className={styles.navExtra}
+              href="https://github.com/project-fusion"
+              rel="noreferrer"
+              target="_blank"
+            >
+              <helix-icon name="github-logo"></helix-icon>
+              Source on GitHub
+            </a>
+          </helix-flex>
+        )}
       </div>
     </helix-drawer>
   )
