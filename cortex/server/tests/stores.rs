@@ -154,6 +154,36 @@ async fn each_organization_is_provisioned_kept_apart_and_removed() {
     }
 }
 
+/// Writes a request by `author` in each of `states`, as the service would.
+async fn ask_as(held: &Database, author: &str, states: &[&str]) {
+    let mut transaction = held.begin().await.unwrap();
+    for state in states {
+        sqlx::query(
+            "INSERT INTO requests (id, author, kind, via, model, items, state, created_at, expires_at)
+             VALUES ($1, $2, 'share', 'cortex share', NULL,
+                     '[{\"text\": \"her words\"}]'::jsonb, $3, now(), now() + interval '1 day')",
+        )
+        .bind(Uuid::now_v7())
+        .bind(author)
+        .bind(state)
+        .execute(&mut *transaction)
+        .await
+        .unwrap();
+    }
+    transaction.commit().await.unwrap();
+}
+
+/// Every request's author, state and items, by state.
+async fn requests_in(held: &Database) -> Vec<(String, String, serde_json::Value)> {
+    let mut transaction = held.begin().await.unwrap();
+    let requests = sqlx::query_as("SELECT author, state, items FROM requests ORDER BY state")
+        .fetch_all(&mut *transaction)
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+    requests
+}
+
 #[tokio::test]
 async fn a_deleted_account_is_relabeled_and_its_organizations_are_listed() {
     let database = lazy();
@@ -193,20 +223,7 @@ async fn a_deleted_account_is_relabeled_and_its_organizations_are_listed() {
         store.assert_fact(&fact, None).await.unwrap();
         assert_eq!(store.owned("account:alice").await.unwrap(), vec![fact.id]);
         let held = stores.held(acme).unwrap();
-        let mut transaction = held.begin().await.unwrap();
-        for state in ["pending", "approved"] {
-            sqlx::query(
-                "INSERT INTO requests (id, author, kind, via, model, items, state, created_at, expires_at)
-                 VALUES ($1, 'account:alice', 'share', 'cortex share', NULL,
-                         '[{\"text\": \"her words\"}]'::jsonb, $2, now(), now() + interval '1 day')",
-            )
-            .bind(Uuid::now_v7())
-            .bind(state)
-            .execute(&mut *transaction)
-            .await
-            .unwrap();
-        }
-        transaction.commit().await.unwrap();
+        ask_as(&held, "account:alice", &["pending", "approved"]).await;
         let theirs = stores.store(globex).await.unwrap();
         theirs
             .record(&said("globex ships on Mondays", "account:alice"))
@@ -242,13 +259,7 @@ async fn a_deleted_account_is_relabeled_and_its_organizations_are_listed() {
             !logged.iter().any(|author| author == "account:alice"),
             "{logged:?}"
         );
-        let mut transaction = held.begin().await.unwrap();
-        let requests: Vec<(String, String, serde_json::Value)> =
-            sqlx::query_as("SELECT author, state, items FROM requests ORDER BY state")
-                .fetch_all(&mut *transaction)
-                .await
-                .unwrap();
-        transaction.commit().await.unwrap();
+        let requests = requests_in(&held).await;
         assert_eq!(
             requests,
             vec![
