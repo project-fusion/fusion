@@ -13,14 +13,13 @@ use fusion_cortex_engram::{
     store::{Postgres, Store},
     Episode, Fact, Scope, Trust,
 };
-use http_body_util::Full;
 use hyper::{body::Bytes, Method, Request, Response, StatusCode};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::{
-    http::{answer, Server},
+    http::{answer, Body, Server},
     requests::{self, marks, Asked, Pending},
     tokens::{Caller, Kind},
     Refusal, CONFIRM_WITHIN,
@@ -52,6 +51,8 @@ pub(crate) enum Route {
     ForgetAuthor(String),
     /// `GET usage`.
     Usage,
+    /// `GET changes?after=`: the change stream.
+    Changes,
 }
 
 impl Route {
@@ -70,6 +71,7 @@ impl Route {
             (&Method::DELETE, ["episodes", episode]) => Self::ForgetEpisode(id(episode)?),
             (&Method::DELETE, ["authors", account]) => Self::ForgetAuthor((*account).to_owned()),
             (&Method::GET, ["usage"]) => Self::Usage,
+            (&Method::GET, ["changes"]) => Self::Changes,
             _ => return None,
         })
     }
@@ -86,7 +88,8 @@ impl Route {
             | Self::Withdraw(_)
             | Self::Facts
             | Self::Why(_)
-            | Self::Usage => &[Kind::Member, Kind::View],
+            | Self::Usage
+            | Self::Changes => &[Kind::Member, Kind::View],
         }
     }
 }
@@ -194,7 +197,7 @@ struct Over {
     over: Uuid,
 }
 
-type Answered = Result<Response<Full<Bytes>>, Refusal>;
+type Answered = Result<Response<Body>, Refusal>;
 
 /// What every route of an organization works with: who asks, what they
 /// sent, and the organization's store and its own tables.
@@ -250,6 +253,7 @@ impl Server {
             Route::ForgetEpisode(id) => Self::forget_episode(&on, id).await,
             Route::ForgetAuthor(account) => Self::forget_author(&on, &account).await,
             Route::Usage => self.usage(&on).await,
+            Route::Changes => self.changes(on).await,
         }
     }
 
@@ -533,6 +537,36 @@ impl Server {
         Ok(answer(
             StatusCode::OK,
             json!({ "facts": facts, "cap": limits.facts }),
+        ))
+    }
+
+    /// `GET changes?after=<seq>`: every change after `seq` (or after the
+    /// `Last-Event-ID` a reconnecting client sends), then each as it
+    /// commits, as Server-Sent Events.
+    async fn changes(&self, on: On<'_>) -> Answered {
+        let resumed = on
+            .request
+            .headers()
+            .get("last-event-id")
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.trim().parse::<i64>().ok());
+        let after = resumed
+            .or_else(|| {
+                query(on.request)
+                    .get("after")
+                    .and_then(|at| at.parse().ok())
+            })
+            .unwrap_or(0)
+            .max(0);
+        let channel = on.store.channel().await.map_err(stored)?;
+        let wake = self.notifier().subscribe(&channel);
+        Ok(crate::stream::follow(
+            on.store,
+            self.authorizer_shared(),
+            on.caller,
+            after,
+            wake,
+            self.recheck(),
         ))
     }
 }

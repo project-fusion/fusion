@@ -1,8 +1,8 @@
 //! The HTTP service: requests in, JSON answers out.
 
-use std::{convert::Infallible, sync::Arc};
+use std::{convert::Infallible, sync::Arc, time::Duration};
 
-use http_body_util::{BodyExt, Full, Limited};
+use http_body_util::{combinators::UnsyncBoxBody, BodyExt, Full, Limited};
 use hyper::{
     body::{Bytes, Incoming},
     header::{HeaderValue, AUTHORIZATION, CONTENT_TYPE},
@@ -18,9 +18,17 @@ use uuid::Uuid;
 
 use crate::{
     routes::Route,
+    stream::Notifier,
     tokens::{Caller, Claims, Keys, Kind, LIFETIME, SKEW},
     Authorizer, Refusal, Stores, SCHEMA,
 };
+
+/// How often an open stream asks the authorizer whether its person is still
+/// a member.
+pub const RECHECK: Duration = Duration::from_secs(60);
+
+/// Every answer's body: a whole JSON document, or the change stream.
+pub type Body = UnsyncBoxBody<Bytes, Infallible>;
 
 /// The largest request body the service reads: an episode is short, and a
 /// pending request holds at most a few of them.
@@ -33,6 +41,10 @@ pub struct Server {
     stores: Arc<Stores>,
     keys: Keys,
     client: String,
+    /// The one listening connection, started with the first stream.
+    notifier: std::sync::OnceLock<Arc<Notifier>>,
+    /// How often an open stream asks the authorizer again.
+    recheck: Duration,
 }
 
 /// What `POST /v1/token` and `POST /v1/view-token` read: the organization
@@ -93,7 +105,33 @@ impl Server {
             stores,
             keys,
             client: client.into(),
+            notifier: std::sync::OnceLock::new(),
+            recheck: RECHECK,
         }
+    }
+
+    /// The same service, asking about an open stream's person every
+    /// `recheck` rather than every [`RECHECK`].
+    #[must_use]
+    pub fn rechecking(mut self, recheck: Duration) -> Self {
+        self.recheck = recheck;
+        self
+    }
+
+    /// The authorizer, shared, for a stream to keep asking.
+    pub(crate) fn authorizer_shared(&self) -> Arc<dyn Authorizer> {
+        Arc::clone(&self.authorizer)
+    }
+
+    /// The listening connection, started the first time a stream asks.
+    pub(crate) fn notifier(&self) -> &Notifier {
+        self.notifier
+            .get_or_init(|| Notifier::start(self.stores.pool()))
+    }
+
+    /// How often an open stream asks the authorizer again.
+    pub(crate) fn recheck(&self) -> Duration {
+        self.recheck
     }
 
     /// The organizations' stores this service writes in.
@@ -109,7 +147,7 @@ impl Server {
     }
 
     /// The answer to `request`, whose body has been read whole.
-    pub async fn respond(&self, request: Request<Bytes>) -> Response<Full<Bytes>> {
+    pub async fn respond(&self, request: Request<Bytes>) -> Response<Body> {
         let path: Vec<&str> = request.uri().path().trim_matches('/').split('/').collect();
         let answered = match (request.method(), path.as_slice()) {
             (&Method::GET, ["health"]) => Ok(answer(StatusCode::OK, json!({ "ok": true }))),
@@ -143,7 +181,7 @@ impl Server {
         &self,
         request: &Request<Bytes>,
         kind: Kind,
-    ) -> Result<Response<Full<Bytes>>, Refusal> {
+    ) -> Result<Response<Body>, Refusal> {
         let token = bearer(request)?;
         let wanted: Exchange = serde_json::from_slice(request.body()).map_err(|_| {
             Refusal::new(
@@ -246,16 +284,17 @@ impl Server {
             account: claims.account,
             role,
             signed_in_at: claims.signed_in_at,
+            expires_at: claims.expires_at,
         })
     }
 }
 
 /// `body` as a JSON answer with `status`, carrying the schema version.
-pub(crate) fn answer(status: StatusCode, mut body: Value) -> Response<Full<Bytes>> {
+pub(crate) fn answer(status: StatusCode, mut body: Value) -> Response<Body> {
     if let Value::Object(fields) = &mut body {
         fields.insert("schema".to_owned(), json!(SCHEMA));
     }
-    let mut response = Response::new(Full::new(Bytes::from(body.to_string())));
+    let mut response = Response::new(Full::new(Bytes::from(body.to_string())).boxed_unsync());
     *response.status_mut() = status;
     let headers = response.headers_mut();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
@@ -264,7 +303,7 @@ pub(crate) fn answer(status: StatusCode, mut body: Value) -> Response<Full<Bytes
 }
 
 /// `refusal` as an answer: its status, and its code and message.
-pub(crate) fn refused(refusal: &Refusal) -> Response<Full<Bytes>> {
+pub(crate) fn refused(refusal: &Refusal) -> Response<Body> {
     answer(
         StatusCode::from_u16(refusal.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
         json!({ "error": { "code": refusal.code, "message": refusal.message } }),
@@ -295,7 +334,7 @@ pub async fn serve(listener: TcpListener, server: Arc<Server>) -> std::io::Resul
 }
 
 /// Reads `request`'s body, at most [`LARGEST_BODY`], then answers it.
-async fn read_then_respond(server: &Server, request: Request<Incoming>) -> Response<Full<Bytes>> {
+async fn read_then_respond(server: &Server, request: Request<Incoming>) -> Response<Body> {
     let (parts, body) = request.into_parts();
     match Limited::new(body, LARGEST_BODY).collect().await {
         Ok(read) => {

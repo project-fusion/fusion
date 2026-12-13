@@ -22,12 +22,14 @@ mod http;
 mod requests;
 mod routes;
 mod stores;
+mod stream;
 mod tokens;
 
 pub use authorize::{Authorizer, Member, Organization, Refusal, Role, CONFIRM_WITHIN};
-pub use http::{serve, Server};
+pub use http::{serve, Body, Server, RECHECK};
 pub use requests::{marks, Purpose, APPROVALS, EXPIRY, ITEMS, OPEN, TEXT};
 pub use stores::Stores;
+pub use stream::KEEPALIVE;
 pub use tokens::{Caller, Claims, Keys, Kind, LIFETIME, SKEW};
 
 /// The version of `/v1` responses this release writes. It rises when a
