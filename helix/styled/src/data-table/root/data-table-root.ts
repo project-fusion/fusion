@@ -2,7 +2,6 @@ import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessDataTable } from '@fusion.dev/helix-headless/data-table'
 import type { CSSResultGroup, PropertyValues } from 'lit'
 import { property } from 'lit/decorators.js'
-import { bleedConverter } from '../../shared/bleed/bleed.js'
 import { styles as collectionErrorStyles } from '../../shared/collection/error.css.js'
 import { styles as collectionStateStyles } from '../../shared/collection/state.css.js'
 import { styles as liveStyles } from '../../shared/live/live.css.js'
@@ -88,7 +87,7 @@ import '../../select/index.js'
  *
  * @cssproperty --data-table-band-background-color - The fill of the band that leads a group of rows. The faintest wash of the text color by default.
  * @cssproperty --data-table-band-count-color - The color of the count after a group's name in its band.
- * @cssproperty --data-table-bleed - How far a row's fill reaches past its words with `bleed`. Defaults to `--helix-space-row-bleed`, which follows the density.
+ * @cssproperty --data-table-bleed - How far a row's fill reaches past its words. Defaults to `--helix-space-row-bleed`, which follows the density. No effect with `bleed="none"`.
  * @cssproperty --data-table-block-size - The height of the scrolling box while `windowed`.
  * Ignored otherwise, where the grid is as tall as its rows. It is a fixed height, so a
  * short result keeps the full box with space below it.
@@ -145,23 +144,26 @@ import '../../select/index.js'
 @customElement('helix-data-table')
 export class HelixDataTable extends HelixHeadlessDataTable {
   /**
-   * Sets the words of its rows on the table's own edge, with each fill reaching past it.
+   * How far a row's fill reaches past the words, at both ends of the row.
    *
-   * The words line up with a divider or a heading beside the table, and a hover, a
-   * selection or the current row is drawn `--data-table-bleed` wider on each side,
-   * by a negative margin and the same padding, so nothing moves. The parent has
-   * to leave that room: inside `overflow: hidden` with no inline padding, the
-   * fill and the focus ring are cut at the table's edge.
+   * By default the words, the headings and the rules stay on the table's own
+   * edge, which lines them up with a divider or a heading beside the table, and
+   * a band, a hover, a selection or a changed row is drawn `--data-table-bleed`
+   * wider on each side, by a negative margin and the same padding, so nothing
+   * moves. The parent has to leave that room: inside `overflow: hidden` with no
+   * inline padding, the fill is cut at the table's edge.
    *
-   * `inset` keeps the fill off the rules, a gap above and below it, rounded at
-   * both ends as a menu draws its highlight: for a table set inside a card or
-   * a panel of its own, where a fill meeting the lines reads as a band.
+   * - `inset` keeps the fill off the rules, a gap above and below it, rounded at
+   *   both ends as a menu draws its highlight: for a table set inside a card or
+   *   a panel of its own, where a fill meeting the lines reads as a band.
+   * - `none` ends the fill at the words, for a table set flush in a box with no
+   *   room around it.
    *
-   * Chosen rows next to each other read as one block in either form, with no
-   * rule across it and no corners inside it.
+   * Chosen rows next to each other read as one block in the default and the
+   * `inset` form, with no rule across it and no corners inside it.
    */
-  @property({ converter: bleedConverter, reflect: true })
-  bleed: boolean | 'inset' = false
+  @property({ reflect: true })
+  bleed?: 'inset' | 'none'
 
   static override tier = 'helix-'
 

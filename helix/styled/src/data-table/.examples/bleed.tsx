@@ -12,7 +12,6 @@ export function Example() {
       <p className="heading">Services</p>
       <helix-divider></helix-divider>
       <helix-data-table
-        bleed
         default-selected="web,worker"
         label="Services"
         row-key="name"

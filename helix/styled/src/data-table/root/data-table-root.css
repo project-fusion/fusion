@@ -189,6 +189,49 @@
   }
 }
 
+/* **A value longer than its column ends in an ellipsis, on one line**, so the
+   row keeps its height and the words never stop at the column's edge. A track
+   holds what its cells hold unless the column's `width` lets it narrow, or a
+   reader narrows it, so that is where this shows. The value is the table's
+   `<bdi>`; a value a column's `cell` draws is the column's to fit.
+
+   **Clipped across and never up and down**, and trimmed to its capitals as
+   the cell is, so the words sit where an inline value sat and a descender
+   below the trimmed line still draws: `overflow: hidden` cut "gives" to
+   "aives" in a served table on December 9, 2026. */
+[part~="cell"] > bdi {
+  display: block;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@supports (text-box: trim-both cap alphabetic) {
+  [part~="cell"] > bdi {
+    text-box-edge: cap alphabetic;
+  }
+}
+
+/* Beside a tree grid's toggle the value takes the rest of the row header, so
+   it ends in its ellipsis there rather than dropping under the toggle. */
+[part~="cell"]:has(> [part~="toggle"]) {
+  align-items: center;
+  display: flex;
+}
+
+[part~="cell"]:has(> [part~="toggle"]) > bdi {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* **A heading ends in an ellipsis too**, relayed to the column, whose own
+   heading wraps inside a `Table`. */
+::slotted(helix-table-column) {
+  --_table-heading-label-display: block;
+  --_table-heading-label-overflow: hidden;
+  --_table-heading-label-white-space: nowrap;
+}
+
 /*
  *  No rule under the last row, so a table inside a bordered box does not show two
  *    lines a pixel apart.
@@ -304,38 +347,55 @@
   background-color: var(--data-table-row-background-color);
 }
 
-/* **`bleed`: the rules stay on the words' column, and a row's fill reaches
-   past both ends of them.** Rounded where it reaches out, as a list row's fill
-   is, with the rules on its top and bottom edges: the fill says which row, and
-   the rules still say where the table's column of content runs.
+/* **A row's fill reaches past both ends of its words, unless `bleed="none"`.**
+   The rules stay on the words' column. The fill is rounded where it reaches
+   out, as a list row's fill is, with the rules on its top and bottom edges:
+   the fill says which row, and the rules say where the table's column of
+   content runs. Ending at the words, the fill put a band's name and a hovered
+   row's first word flush on its edge (reported December 12, 2026).
 
    A row has no box to take a margin, so the table takes the room instead, as
    padding inside the box that scrolls and clips, pulled back out by the same
    margin. The cells, their rules and the headings stay in the content box,
    and the first and last cell of each row paint their own fill into the room.
    The table's parent has to leave it, as a list's does. */
-:host([bleed]) {
+:host(:not([bleed="none"])) {
   --_data-table-bleed: var(--data-table-bleed, var(--helix-space-row-bleed));
 }
 
-:host([bleed]) [part="table"] {
+:host([bleed="none"]) {
+  --_data-table-bleed: 0px;
+}
+
+:host(:not([bleed="none"])) [part="table"] {
   box-sizing: content-box;
   margin-inline: calc(var(--_data-table-bleed) * -1);
   padding-inline: var(--_data-table-bleed);
 }
 
-:host([bleed]) [part~="row"] > :first-child,
-:host([bleed]) [part~="row"] > :last-child {
+:host(:not([bleed="none"])) [part~="row"] > :first-child,
+:host(:not([bleed="none"])) [part~="row"] > :last-child {
   position: relative;
 }
 
+/* **A pinned cell stays sticky**, which places its reach as well, and the
+   reach takes the ground the cell holds, so what scrolls under a pinned
+   column is covered out to the table's edge. */
+:host(:not([bleed="none"]))
+  [part~="row"]
+  > :is([part~="cell-pinned-start"], [part~="cell-pinned-end"]) {
+  position: sticky;
+}
+
 /* `inherit` from the cell, so the reach is the row's fill in every state the
-   rules below give it, hover, selected, dragging, and nothing at rest. Down
-   over the rule's own thickness too, so the fill ends where the line under
-   the row does rather than a hair above it. */
-:host([bleed]) [part~="row"] > :first-child::before,
-:host([bleed]) [part~="row"] > :last-child::after {
+   rules below give it, hover, selected, dragging, and nothing at rest. The
+   shadow too, so a changed row's wash and the line where a moved row would
+   land reach as far. Down over the rule's own thickness, so the fill ends
+   where the line under the row does rather than a hair above it. */
+:host(:not([bleed="none"])) [part~="row"] > :first-child::before,
+:host(:not([bleed="none"])) [part~="row"] > :last-child::after {
   background-color: inherit;
+  box-shadow: inherit;
   content: "";
   inline-size: var(--_data-table-bleed);
   inset-block: 0 calc(var(--helix-border-thin) * -1);
@@ -343,16 +403,46 @@
   position: absolute;
 }
 
-:host([bleed]) [part~="row"] > :first-child::before {
+:host(:not([bleed="none"])) [part~="row"] > :first-child::before {
   border-end-start-radius: var(--helix-radii-sm);
   border-start-start-radius: var(--helix-radii-sm);
   inset-inline-start: calc(var(--_data-table-bleed) * -1);
 }
 
-:host([bleed]) [part~="row"] > :last-child::after {
+:host(:not([bleed="none"])) [part~="row"] > :last-child::after {
   border-end-end-radius: var(--helix-radii-sm);
   border-start-end-radius: var(--helix-radii-sm);
   inset-inline-end: calc(var(--_data-table-bleed) * -1);
+}
+
+/* **The headings' first box reaches as far**, where it is the table's own, a
+   checkbox or a grip heading, on its `::after`, since a grip heading's
+   `::before` holds its width. A column heading draws its own, from the edge
+   the table marks it with and the reach relayed to it. The fill is the
+   heading's: none while the headings scroll, and the ground they stick on
+   while they stick, so the rows scrolling under them stay covered past the
+   words too, out to a square corner. */
+:host(:not([bleed="none"])) ::slotted(helix-table-column) {
+  --_table-bleed-fill: "";
+  --_table-heading-bleed: var(--_data-table-bleed);
+}
+
+:host(:not([bleed="none"]):not([windowed]):not(:state(grouped)))
+  [part="head"]
+  > :is([part="select-all"], [part="grip-head"]):first-child {
+  position: relative;
+}
+
+:host(:not([bleed="none"]))
+  [part="head"]
+  > :is([part="select-all"], [part="grip-head"]):first-child::after {
+  background-color: inherit;
+  content: "";
+  inline-size: var(--_data-table-bleed);
+  inset-block: 0 calc(var(--helix-border-thin) * -1);
+  inset-inline-start: calc(var(--_data-table-bleed) * -1);
+  pointer-events: none;
+  position: absolute;
 }
 
 /* **A leading checkbox or grip on the words' column**, rather than a step in
@@ -360,7 +450,7 @@
    which the bleed now gives, and the box sat centered in its track: start
    aligned with no start padding, it stands where the text of a table with no
    such column would. The track keeps its width, so nothing after it moves. */
-:host([bleed])
+:host(:not([bleed="none"]))
   :where([part~="row"], [part="head"])
   > :is([part~="select"], [part="select-all"], [part="row-grip"], [part="grip-head"]):first-child {
   justify-content: flex-start;
@@ -370,25 +460,27 @@
 /* **Chosen rows next to each other are one block**, as a run of chosen rows in
    a list is one selection: no rule across it and no corners inside it, only
    at its first row's top and its last row's bottom. */
-:host([bleed]) [part~="row"][aria-selected="true"]:has(+ [part~="row"][aria-selected="true"]) > * {
+:host(:not([bleed="none"]))
+  [part~="row"][aria-selected="true"]:has(+ [part~="row"][aria-selected="true"])
+  > * {
   border-block-end-color: transparent;
 }
 
-:host([bleed])
+:host(:not([bleed="none"]))
   [part~="row"][aria-selected="true"]:has(+ [part~="row"][aria-selected="true"])
   > :first-child::before,
-:host([bleed])
+:host(:not([bleed="none"]))
   [part~="row"][aria-selected="true"]:has(+ [part~="row"][aria-selected="true"])
   > :last-child::after {
   border-end-end-radius: var(--helix-radii-none);
   border-end-start-radius: var(--helix-radii-none);
 }
 
-:host([bleed])
+:host(:not([bleed="none"]))
   [part~="row"][aria-selected="true"]
   + [part~="row"][aria-selected="true"]
   > :first-child::before,
-:host([bleed])
+:host(:not([bleed="none"]))
   [part~="row"][aria-selected="true"]
   + [part~="row"][aria-selected="true"]
   > :last-child::after {
@@ -961,15 +1053,46 @@ slot[name="error"]::slotted(*) {
   font-variant-numeric: tabular-nums;
 }
 
-/* Under `bleed` the band's fill reaches as far as a row's, its words on the
-   words' column. */
-:host([bleed]) [part="band-cell"] {
+/* **The band's fill reaches as far as a row's**, drawn past each end of the
+   cell as a row's is, so its name stays on the words' column and its rule on
+   the rules' column. */
+:host(:not([bleed="none"])) [part="band-cell"] {
+  position: relative;
+}
+
+:host(:not([bleed="none"])) [part="band-cell"]::before,
+:host(:not([bleed="none"])) [part="band-cell"]::after {
+  background-color: inherit;
+  content: "";
+  inline-size: var(--_data-table-bleed);
+  inset-block: 0 calc(var(--helix-border-thin) * -1);
+  pointer-events: none;
+  position: absolute;
+}
+
+:host(:not([bleed="none"])) [part="band-cell"]::before {
+  border-end-start-radius: var(--helix-radii-sm);
+  border-start-start-radius: var(--helix-radii-sm);
+  inset-inline-start: calc(var(--_data-table-bleed) * -1);
+}
+
+:host(:not([bleed="none"])) [part="band-cell"]::after {
+  border-end-end-radius: var(--helix-radii-sm);
+  border-start-end-radius: var(--helix-radii-sm);
+  inset-inline-end: calc(var(--_data-table-bleed) * -1);
+}
+
+/* In the inset form the band is one rounded fill across the reach, its name
+   on the words' column. */
+:host([bleed="inset"]) [part="band-cell"] {
+  border-radius: var(--helix-radii-sm);
   margin-inline: calc(var(--_data-table-bleed) * -1);
   padding-inline-start: var(--_data-table-bleed);
 }
 
-:host([bleed="inset"]) [part="band-cell"] {
-  border-radius: var(--helix-radii-sm);
+:host([bleed="inset"]) [part="band-cell"]::before,
+:host([bleed="inset"]) [part="band-cell"]::after {
+  content: none;
 }
 
 /* The spacers are geometry rather than content: they carry the room the rows
@@ -1239,22 +1362,33 @@ slot[name="error"]::slotted(*) {
 }
 
 /* An unsaved change, under `batch-edits`: a wash of the primary and a mark in
-   the corner, so the change reads without its color too. */
+   the corner, so the change reads without its color too. **The mark is a
+   background layer**, so the last cell's `::after` stays free to draw the
+   row's fill past the words. The color sits under a second, empty layer,
+   which is the one the inset form clips to the words. */
 [part~="cell-unsaved"] {
   background-color: var(--data-table-unsaved-background-color, var(--helix-color-primary-subtle));
+  background-image:
+    linear-gradient(to bottom left, var(--helix-color-primary) 50%, transparent 50%), none;
+  background-position:
+    right top,
+    0 0;
+  background-repeat: no-repeat;
+  background-size:
+    var(--helix-space-xs) var(--helix-space-xs),
+    auto;
 }
 
-[part~="cell-unsaved"]::after {
-  border-block-start: var(--helix-space-xs) solid var(--helix-color-primary);
-  border-inline-start: var(--helix-space-xs) solid transparent;
-  content: "";
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  position: absolute;
+:host(:dir(rtl)) [part~="cell-unsaved"] {
+  background-image:
+    linear-gradient(to bottom right, var(--helix-color-primary) 50%, transparent 50%), none;
+  background-position:
+    left top,
+    0 0;
 }
 
-[part~="cell-unsaved"]:not([part~="cell-editable"]) {
-  position: relative;
+:host([bleed="inset"]) [part~="row"] > [part~="cell-unsaved"] {
+  background-clip: border-box, text;
 }
 
 [part="edits"] {
