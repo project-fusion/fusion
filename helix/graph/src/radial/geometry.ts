@@ -38,14 +38,6 @@ export const polar = (angle: number, share: number): Point => ({
   y: Math.sin(angle) * share * RING,
 })
 
-/**
- * Lays notes out on a ring. **Each group is a hub** on an inner ring, in the
- * order the groups are given, starting straight up and going clockwise; the
- * `center` group, and any note without a group, sits in the middle. **A
- * group's notes fan out from its hub** in the order given, alternating
- * between two rows so neighbors do not touch, and the fan opens wider the
- * more notes it holds, up to about a sixth of a turn.
- */
 /** How many notes a fan holds on one arc before it alternates two rows. */
 export const ONE_ARC = 5
 
@@ -58,6 +50,14 @@ export const FLANK = 0.47
 /** How far apart the flanking notes stand one above another, as a share of the ring. */
 const FLANK_ROW = 0.12
 
+/**
+ * Lays notes out on a ring. **Each group is a hub** on an inner ring, in the
+ * order the groups are given, starting straight up and going clockwise; the
+ * `center` group, and any note without a group, sits in the middle. **A
+ * group's notes fan out from its hub** in the order given, alternating
+ * between two rows so neighbors do not touch, and the fan opens wider the
+ * more notes it holds, up to about a sixth of a turn.
+ */
 export const radialLayout = (
   notes: readonly Placed[],
   order: readonly string[],
