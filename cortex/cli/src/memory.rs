@@ -2474,6 +2474,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[expect(clippy::too_many_lines, reason = "one ask, followed from its context to why")]
     async fn shared_facts_are_placed_beside_mine_and_the_held_ones_link_to_their_page() {
         let memory = Memory {
             engram: Box::new(InMemory::new()),
