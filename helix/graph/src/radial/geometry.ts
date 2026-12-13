@@ -46,6 +46,15 @@ export const polar = (angle: number, share: number): Point => ({
  * between two rows so neighbors do not touch, and the fan opens wider the
  * more notes it holds, up to about a sixth of a turn.
  */
+/** How many middle notes flank the middle hub before they go round in rows. */
+export const FLANKED = 6
+
+/** How far from the middle the flanking notes sit, as a share of the ring. */
+export const FLANK = 0.47
+
+/** How far apart the flanking notes stand one above another, as a share of the ring. */
+const FLANK_ROW = 0.12
+
 export const radialLayout = (
   notes: readonly Placed[],
   order: readonly string[],
@@ -65,12 +74,34 @@ export const radialLayout = (
     members.set(name, [...(members.get(name) ?? []), note])
   }
   const places = new Map<string, Point>()
+  /* **A few middle notes flank the middle hub**, either side of it in the gap
+     between hubs nearest level, so their names run out level between the
+     other pills instead of across their spokes (radial review, December 13,
+     2026). More than FLANKED go round in rows. */
+  const gaps =
+    outer.length === 0
+      ? [0]
+      : outer.map((_, index) => ((index + 0.5) / outer.length) * Math.PI * 2 - Math.PI / 2)
+  const level = gaps.reduce(
+    (best, angle) => (Math.abs(Math.cos(angle)) > Math.abs(Math.cos(best)) ? angle : best),
+    gaps[0] as number,
+  )
+  const toward = Math.cos(level) >= 0 ? level : level + Math.PI
+  const flanked = (members.get(middle)?.length ?? 0) <= FLANKED
   for (const [name, list] of members) {
     const hub = hubs.get(name)
     if (!hub) {
       continue
     }
     list.forEach((note, index) => {
+      if (name === middle && flanked) {
+        const side = index % 2
+        const count = Math.ceil((list.length - side) / 2)
+        const row = Math.floor(index / 2)
+        const base = polar(toward + side * Math.PI, FLANK)
+        places.set(note.id, { x: base.x, y: base.y + (row - (count - 1) / 2) * FLANK_ROW * RING })
+        return
+      }
       if (name === middle) {
         /* The middle group goes round in three rows close to the center. */
         const angle = (index / list.length) * Math.PI * 2 + 0.2
