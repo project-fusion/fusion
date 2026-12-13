@@ -1,6 +1,7 @@
 import {
   difference,
   fn,
+  list,
   measured,
   mix,
   product,
@@ -219,25 +220,50 @@ export default fragment(
       web([rule({ color: token('color-foreground-muted') })]),
     ]),
     /* An unsaved change, under `batch-edits`: a wash of the primary and a mark
-       in the corner, so the change reads without its color too. */
+       in the corner, so the change reads without its color too. **The mark is
+       a background layer**, so the last cell's `::after` stays free to draw
+       the row's fill past the words. The color sits under a second, empty
+       layer, which is the one the inset form clips to the words. */
     on({ part: 'cell', selector: '[part~="cell-unsaved"]' }, [
-      web([rule({ backgroundColor: hook.unsavedBackgroundColor(token('color-primary-subtle')) })]),
-    ]),
-    on({ part: 'cell', selector: '[part~="cell-unsaved"]::after' }, [
       web([
         rule({
-          borderBlockStart: [token('space-xs'), 'solid', token('color-primary')],
-          borderInlineStart: [token('space-xs'), 'solid', 'transparent'],
-          content: '""',
-          insetBlockStart: 0,
-          insetInlineEnd: 0,
-          position: 'absolute',
+          backgroundColor: hook.unsavedBackgroundColor(token('color-primary-subtle')),
+          backgroundImage: list(
+            fn(
+              'linear-gradient',
+              'to bottom left',
+              [token('color-primary'), '50%'],
+              ['transparent', '50%'],
+            ),
+            'none',
+          ),
+          backgroundPosition: list(['right', 'top'], [0, 0]),
+          backgroundRepeat: 'no-repeat',
+          backgroundSize: list([token('space-xs'), token('space-xs')], 'auto'),
         }),
       ]),
     ]),
-    on({ part: 'cell', selector: '[part~="cell-unsaved"]:not([part~="cell-editable"])' }, [
-      web([rule({ position: 'relative' })]),
+    /* Written out: the mark stays in the corner the row ends at. */
+    on({ part: 'cell', selector: ':host(:dir(rtl)) [part~="cell-unsaved"]' }, [
+      web([
+        rule({
+          backgroundImage: list(
+            fn(
+              'linear-gradient',
+              'to bottom right',
+              [token('color-primary'), '50%'],
+              ['transparent', '50%'],
+            ),
+            'none',
+          ),
+          backgroundPosition: list(['left', 'top'], [0, 0]),
+        }),
+      ]),
     ]),
+    on(
+      { part: 'cell', selector: ':host([bleed="inset"]) [part~="row"] > [part~="cell-unsaved"]' },
+      [web([rule({ backgroundClip: list('border-box', 'text') })])],
+    ),
     on('edits', [
       web([
         rule({

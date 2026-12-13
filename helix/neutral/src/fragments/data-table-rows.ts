@@ -94,6 +94,40 @@ export default fragment(
       on({ part: 'cell', selector: '[part~="cell"] > *' }, [
         web([rule({ supports: '(text-box: trim-both cap alphabetic)' }, { textBoxEdge: 'text' })]),
       ]),
+      /* **A value longer than its column ends in an ellipsis, on one line**, so
+         the row keeps its height and the words never stop at the column's
+         edge. A track holds what its cells hold unless the column's `width`
+         lets it narrow, or a reader narrows it, so that is where this shows.
+         The value is the table's `<bdi>`; a value a column's `cell` draws is
+         the column's to fit.
+
+         **Clipped across and never up and down**, and trimmed to its capitals
+         as the cell is, so the words sit where an inline value sat and a
+         descender below the trimmed line still draws: `overflow: hidden` cut
+         "gives" to "aives" in a served table on December 9, 2026. */
+      on({ part: 'cell', selector: '[part~="cell"] > bdi' }, [
+        web([
+          rule({
+            display: 'block',
+            overflowX: 'clip',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }),
+          rule(
+            { supports: '(text-box: trim-both cap alphabetic)' },
+            { textBoxEdge: 'cap alphabetic' },
+          ),
+        ]),
+      ]),
+      /* Beside a tree grid's toggle the value takes the rest of the row
+         header, so it ends in its ellipsis there rather than dropping under
+         the toggle. */
+      on({ part: 'cell', selector: '[part~="cell"]:has(> [part~="toggle"])' }, [
+        web([rule({ alignItems: 'center', display: 'flex' })]),
+      ]),
+      on({ part: 'cell', selector: '[part~="cell"]:has(> [part~="toggle"]) > bdi' }, [
+        web([rule({ flex: '1', minInlineSize: 0 })]),
+      ]),
       /* Written out: the last column ends on the rule, and the page's last row has none. */
       on({ part: 'cell', selector: '[part~="cell"]:last-child' }, [
         web([

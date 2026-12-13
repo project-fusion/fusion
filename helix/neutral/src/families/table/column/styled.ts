@@ -55,6 +55,10 @@ export default styles(
       tableBleedFill: null,
       tableBleedStart: null,
       tableHeadingBackgroundColor: null,
+      tableHeadingBleed: null,
+      tableHeadingLabelDisplay: null,
+      tableHeadingLabelOverflow: null,
+      tableHeadingLabelWhiteSpace: null,
       tableHeadingLayer: null,
       tableHeadingPosition: null,
     },
@@ -431,6 +435,42 @@ export default styles(
             insetInline: ['100%', product(own.tableBleedEnd('0px'), '-1')],
             pointerEvents: 'none',
             position: 'absolute',
+          }),
+        ]),
+      ]),
+      /* **A data table's reach, on the heading at either end of its row.**
+         The table marks the first and the last heading it draws with
+         `data-edge` and relays its reach as `--_table-heading-bleed`, since it
+         puts its columns in order by assigning them, and no selector it can
+         write knows which one is first. The fill is drawn by the rule above.
+         Written out: the mark is the web element's, which the table writes. */
+      on({ part: 'column', selector: '[part="column"][data-edge~="start"]' }, [
+        web([rule({ own: { tableBleedStart: own.tableHeadingBleed } })]),
+      ]),
+      on({ part: 'column', selector: '[part="column"][data-edge~="end"]' }, [
+        web([rule({ own: { tableBleedEnd: own.tableHeadingBleed } })]),
+      ]),
+      /* Square, since a data table's rows scroll under its headings while they
+         stick, and a rounded corner showed the row passing beneath it. */
+      on(
+        {
+          part: 'column',
+          selector: '[part="column"][data-edge]::before, [part="column"][data-edge]::after',
+        },
+        [web([rule({ borderRadius: token('radii-none') })])],
+      ),
+      /* **The heading's words**, as they stand unless a table asks for one
+         line: a data table's headings end in an ellipsis, as its values do,
+         and keep the row's height. A `Table` relays none of these, so its
+         headings wrap. Written out: the words are the slot inside either box. */
+      on({ part: 'column', selector: '[part="column"] > slot, [part="sort"] > slot' }, [
+        web([
+          rule({
+            display: own.tableHeadingLabelDisplay('contents'),
+            minInlineSize: 0,
+            overflow: own.tableHeadingLabelOverflow('visible'),
+            textOverflow: 'ellipsis',
+            whiteSpace: own.tableHeadingLabelWhiteSpace('normal'),
           }),
         ]),
       ]),
