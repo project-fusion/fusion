@@ -83,6 +83,11 @@ pub enum Error {
     /// The requested record does not exist.
     #[error("not found: {0}")]
     NotFound(Id),
+
+    /// The store is busy: a lock was not free in time, or every turn to write
+    /// was taken. Sending the same request again later may succeed.
+    #[error("busy: {0}")]
+    Busy(String),
 }
 
 impl Error {
@@ -94,7 +99,7 @@ impl Error {
     pub fn is_retryable(&self) -> bool {
         match self {
             Self::Status { status, .. } => matches!(status, 408 | 409 | 429) || *status >= 500,
-            Self::Transport(_) => true,
+            Self::Transport(_) | Self::Busy(_) => true,
             Self::InvalidOutput(_) | Self::NotFound(_) | Self::Provider(_) | Self::Storage(_) => {
                 false
             }
