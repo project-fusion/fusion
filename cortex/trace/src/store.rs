@@ -638,9 +638,13 @@ mod sqlite {
         }
 
         async fn traces(&self) -> Result<Vec<Summary>> {
+            // One query: each trace's count and its first node, joined.
             let rows = sqlx::query(
-                "SELECT trace, COUNT(*) AS count, MIN(id) AS first FROM nodes
-                 GROUP BY trace ORDER BY trace DESC",
+                "SELECT nodes.trace, counts.count, nodes.id, nodes.created_at, nodes.detail
+                 FROM (SELECT trace, COUNT(*) AS count, MIN(id) AS first
+                       FROM nodes GROUP BY trace) AS counts
+                 JOIN nodes ON nodes.id = counts.first
+                 ORDER BY nodes.trace DESC",
             )
             .fetch_all(&self.pool)
             .await
@@ -649,14 +653,7 @@ mod sqlite {
             for row in rows {
                 let trace: String = row.try_get("trace").map_err(storage)?;
                 let count: i64 = row.try_get("count").map_err(storage)?;
-                let first: String = row.try_get("first").map_err(storage)?;
-                let first_row =
-                    sqlx::query("SELECT id, created_at, detail FROM nodes WHERE id = ?")
-                        .bind(&first)
-                        .fetch_one(&self.pool)
-                        .await
-                        .map_err(storage)?;
-                let first = node(&first_row, Vec::new())?;
+                let first = node(&row, Vec::new())?;
                 summaries.push(Summary {
                     created_at: first.created_at,
                     first: Some(first),

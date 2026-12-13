@@ -96,6 +96,18 @@ const TRUST: &str = "
 /// release sharing the database keeps working.
 const SUCCESSORS: &str = "CREATE INDEX IF NOT EXISTS facts_by_successor ON facts (superseded_by)";
 
+/// The indexes on the columns writes and reads filter by, added on December
+/// 12, 2026, and on open for the reason [`SUCCESSORS`] is: the facts that
+/// contest one fact, the current facts of one embedding model, and the
+/// episodes no pass has read.
+const INDEXES: &[&str] = &[
+    "CREATE INDEX IF NOT EXISTS facts_by_contest ON facts (contests)",
+    "CREATE INDEX IF NOT EXISTS current_facts_by_model ON facts (embedding_model)
+         WHERE superseded_by IS NULL",
+    "CREATE INDEX IF NOT EXISTS pending_episodes ON episodes (id)
+         WHERE consolidated_at IS NULL",
+];
+
 /// The schema, a step at a time. A released step is never edited, and a
 /// change is a new step at the end.
 ///
@@ -218,7 +230,8 @@ fn index_name(model: &str, dimensions: usize) -> String {
     format!("facts_embedding_{hash:016x}")
 }
 
-/// Adds [`SUCCESSORS`] where the schema lacks it, under the write lock.
+/// Adds [`SUCCESSORS`] and [`INDEXES`] where the schema lacks them, under
+/// the write lock.
 async fn successors(database: &Database) -> Result<()> {
     let mut transaction = database.begin().await?;
     database
@@ -227,11 +240,13 @@ async fn successors(database: &Database) -> Result<()> {
         .execute(&mut *transaction)
         .await
         .map_err(storage_error)?;
-    database
-        .query(SUCCESSORS)
-        .execute(&mut *transaction)
-        .await
-        .map_err(storage_error)?;
+    for sql in std::iter::once(SUCCESSORS).chain(INDEXES.iter().copied()) {
+        database
+            .query(sql)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+    }
     transaction.commit().await.map_err(storage_error)
 }
 
