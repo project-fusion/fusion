@@ -6,7 +6,6 @@ import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { FilterBar, filterBar } from '@/components/filter-bar/filter-bar'
 import { GridBand } from '@/components/grid-band/grid-band'
 import { PageHero, pageHero } from '@/components/page-hero/page-hero'
-import { useFocusOnLoad } from '@/hooks/use-focus-on-load/use-focus-on-load'
 import { useSearchKey } from '@/hooks/use-search-key/use-search-key'
 import type { Insight } from '../../../content/insights'
 import styles from './insight-browser.module.css'
@@ -69,22 +68,12 @@ export function InsightBrowser({
      say is where the field starts. Both seed; `default-value` is the one a reset
      returns to, which is the honest word for an opening value. */
   const [query, setQuery] = useState(initialQuery)
-  /* A ref so the `/` shortcut and the focus-on-load below can reach the field. */
+  /* A ref so the `/` shortcut can reach the field. */
   const searchField = useRef<HelixInput>(null)
   const focusSearch = useSearchKey(searchField)
 
-  /* Focused on arrival, matching the gallery.
-   *
-   * The cost is real and is accepted: pulling a screen reader past the heading
-   * and into a text box skips the one line that says what the page is. It is
-   * paid because the two galleries are the same page shape, and a reader should
-   * not have to learn which of them takes the keyboard.
-   *
-   * `preventScroll`, as the gallery does, so focusing does not jump the page
-   * past the hero it is sitting in. The `/` beside the field stays: it is what
-   * gets a reader back to the search after they have scrolled away, which
-   * focusing on load never did. */
-  useFocusOnLoad(searchField)
+  /* No focus on arrival, as on the component gallery: the owner's call of
+     December 13, 2026. */
   const [topic, setTopic] = useState(initialTopic || ALL)
   const [kind, setKind] = useState(initialKind || ALL)
   const router = useRouter()
