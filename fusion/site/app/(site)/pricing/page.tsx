@@ -7,6 +7,7 @@ import {
   FOLIO,
   FOLIO_PLANS,
   LIMITS,
+  type LimitRow,
   OFFERS,
   PLANS,
   PRICING,
@@ -25,6 +26,30 @@ export const metadata = pageMetadata({
 
 /** The column the page leads with, which the table marks as the cards do. */
 const LEAD = PLANS.findIndex((plan) => plan.lead)
+
+/** The plans sold by conversation, as the comparison's one column for both. */
+const CONTACT_COLUMN = CONTACT_PLANS.map((plan) => plan.name).join(' and ')
+
+/**
+ * **Agency and Enterprise share a column.** They differ on one limit, how many
+ * sites, and read "Set for you" on the rest; two columns of it were most of the
+ * table. Where they differ, the cell names each plan's value.
+ */
+const contactCell = (limit: LimitRow) => {
+  const values = limit.values.slice(PLANS.length)
+  if (values.every((value) => value === values[0])) {
+    return values[0]
+  }
+  return (
+    <span className={styles.contactValues}>
+      {values.map((value, index) => (
+        <span key={CONTACT_PLANS[index]?.name}>
+          {CONTACT_PLANS[index]?.name}: {value.charAt(0).toLowerCase() + value.slice(1)}
+        </span>
+      ))}
+    </span>
+  )
+}
 
 /** A priced plan's price as one phrase: `$19 a month`. */
 const quoted = (index: number) =>
@@ -69,13 +94,33 @@ export default function Page() {
             </helix-text>
           </header>
 
+          {/* **On a phone, one plan at a time.** A row of choices picks the
+              card, and the card holds every limit, so the plans and the
+              comparison are one thing to read. Radios and `:has()`, so it
+              needs no script, and the lead plan is chosen first. */}
+          <fieldset className={styles.switcher}>
+            <legend className={styles.hidden}>Plan</legend>
+            {PLANS.map((plan, index) => (
+              <label key={plan.name}>
+                <input
+                  defaultChecked={index === LEAD}
+                  name="folio-plan"
+                  type="radio"
+                  value={index}
+                />
+                {plan.name}
+              </label>
+            ))}
+          </fieldset>
+
           <div className={styles.plans}>
-            {PLANS.map((plan) => (
+            {PLANS.map((plan, index) => (
               <article
                 aria-labelledby={`plan-${plan.name}`}
                 className={styles.plan}
                 data-lead={plan.lead ? '' : undefined}
                 data-material="glass"
+                data-plan={index}
                 data-substrate
                 key={plan.name}
               >
@@ -116,6 +161,17 @@ export default function Page() {
                       </li>
                     )}
                   </ul>
+                  {/* Every limit, for the phone, where this card is the
+                      comparison. */}
+                  <dl className={styles.planLimits}>
+                    {LIMITS.map((limit) => (
+                      <div key={limit.name}>
+                        <dt>{limit.name}</dt>
+                        <dd>{limit.values[index]}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {plan.note && <p className={styles.planNote}>{plan.note}</p>}
                 </div>
               </article>
             ))}
@@ -146,103 +202,82 @@ export default function Page() {
               </div>
             ))}
           </div>
-        </div>
-      </section>
 
-      <section aria-labelledby="limits" className={styles.band}>
-        <div className={styles.stack} data-shell>
-          <div className={styles.sectionHead}>
-            <helix-text as="h2" data-section-title id="limits">
-              Compare Every Folio Limit
-            </helix-text>
-            <helix-text as="p" class={styles.caption} emphasis="muted">
-              {COMPARE_NOTE}
-            </helix-text>
-          </div>
+          <helix-text as="p" class={`${styles.caption} ${styles.phoneNote}`} emphasis="muted">
+            {COMPARE_NOTE}
+          </helix-text>
 
-          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls sideways takes focus, so a keyboard can scroll it. */}
-          <section aria-label="Every limit" className={styles.tableScroll} tabIndex={0}>
-            <table className={styles.table}>
-              <colgroup>
-                <col className={styles.labelColumn} />
-                {COLUMNS.map((name, index) => (
-                  <col
-                    className={index < PLANS.length ? styles.pricedColumn : styles.contactColumn}
-                    key={name}
-                  />
-                ))}
-              </colgroup>
-              <thead>
-                <tr>
-                  <td />
-                  {COLUMNS.map((name, index) => (
-                    <th data-lead={index === LEAD ? '' : undefined} key={name} scope="col">
-                      <span className={styles.columnName}>{name}</span>
-                      <span className={styles.columnPrice}>
-                        {PLANS[index] ? quoted(index) : 'Contact us'}
-                      </span>
-                    </th>
+          {/* **The comparison is Folio's**, so it sits in Folio's section under
+              a heading a step below Folio's own. On a phone the cards above
+              hold it. */}
+          <div className={styles.compare}>
+            <div className={styles.sectionHead}>
+              <helix-text as="h3" class={styles.compareTitle} id="limits">
+                Compare Every Folio Limit
+              </helix-text>
+              <helix-text as="p" class={styles.caption} emphasis="muted">
+                {COMPARE_NOTE}
+              </helix-text>
+            </div>
+            <div className={styles.tableFrame}>
+              <table aria-labelledby="limits" className={styles.table}>
+                <colgroup>
+                  <col className={styles.labelColumn} />
+                  {PLANS.map((plan) => (
+                    <col className={styles.planColumn} key={plan.name} />
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {LIMITS.map((limit) => (
-                  <tr key={limit.name}>
-                    <th scope="row">{limit.name}</th>
-                    {limit.values.map((value, index) => (
-                      <td
-                        data-lead={index === LEAD ? '' : undefined}
-                        data-muted={index >= PLANS.length ? '' : undefined}
-                        key={COLUMNS[index]}
-                      >
-                        {value}
-                      </td>
+                  <col className={styles.planColumn} />
+                </colgroup>
+                {/* The header stays in view while the rows scroll under it,
+                    with each plan's action in its column. */}
+                <thead>
+                  <tr>
+                    <td />
+                    {PLANS.map((plan, index) => (
+                      <th data-lead={index === LEAD ? '' : undefined} key={plan.name} scope="col">
+                        <span className={styles.columnName}>{plan.name}</span>
+                        <span className={styles.columnPrice}>{quoted(index)}</span>
+                        <a
+                          className={styles.columnAction}
+                          data-button={plan.lead ? 'solid' : 'outlined'}
+                          data-button-tone="primary"
+                          data-button-width="full"
+                          href={FOLIO}
+                        >
+                          {SIGN_UP.action}
+                        </a>
+                      </th>
                     ))}
+                    <th scope="col">
+                      <span className={styles.columnName}>{CONTACT_COLUMN}</span>
+                      <span className={styles.columnPrice}>Contact us</span>
+                      <Link
+                        className={styles.columnAction}
+                        data-button="outlined"
+                        data-button-tone="primary"
+                        data-button-width="full"
+                        href="/contact"
+                      >
+                        Contact Us
+                      </Link>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
-          {/* **On a phone, one plan at a time.** The five columns do not
-              fit 390 pixels, so a row of choices picks the plan and the list
-              shows its value for every limit. Radios and `:has()`, so it needs
-              no script, and the lead plan is chosen first. */}
-          <div className={styles.picker}>
-            <fieldset className={styles.pickerChoices}>
-              <legend className={styles.hidden}>Plan</legend>
-              {COLUMNS.map((name, index) => (
-                <label key={name}>
-                  <input
-                    defaultChecked={index === LEAD}
-                    name="limits-plan"
-                    type="radio"
-                    value={index}
-                  />
-                  {name}
-                </label>
-              ))}
-            </fieldset>
-            <dl className={styles.pickerList}>
-              <div className={styles.pickerPrice}>
-                <dt>Price</dt>
-                {COLUMNS.map((name, index) => (
-                  <dd className={styles.pickerValue} data-plan={index} key={name}>
-                    {PLANS[index] ? quoted(index) : 'Contact us'}
-                  </dd>
-                ))}
-              </div>
-              {LIMITS.map((limit) => (
-                <div key={limit.name}>
-                  <dt>{limit.name}</dt>
-                  {limit.values.map((value, index) => (
-                    <dd className={styles.pickerValue} data-plan={index} key={COLUMNS[index]}>
-                      {value}
-                    </dd>
+                </thead>
+                <tbody>
+                  {LIMITS.map((limit) => (
+                    <tr key={limit.name}>
+                      <th scope="row">{limit.name}</th>
+                      {limit.values.slice(0, PLANS.length).map((value, index) => (
+                        <td data-lead={index === LEAD ? '' : undefined} key={COLUMNS[index]}>
+                          {value}
+                        </td>
+                      ))}
+                      <td data-muted="">{contactCell(limit)}</td>
+                    </tr>
                   ))}
-                </div>
-              ))}
-            </dl>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
@@ -268,12 +303,12 @@ export default function Page() {
                   )}
                 </helix-flex>
                 <dl className={styles.offerTerms}>
-                  <div>
+                  <div className={styles.term}>
                     <dt>{offer.price}</dt>
                     <dd>{offer.terms}</dd>
                   </div>
                   {offer.later && (
-                    <div>
+                    <div className={styles.term}>
                       <dt>{offer.later.label}</dt>
                       <dd>{offer.later.value.replace(/\.$/, '')}. Coming soon.</dd>
                     </div>
@@ -315,17 +350,20 @@ export default function Page() {
       </section>
 
       <section aria-labelledby="sign-up" className={styles.closing}>
-        <div data-shell>
-          <div className={styles.signUp}>
-            <helix-text as="h2" data-section-title id="sign-up">
-              {SIGN_UP.title}
-            </helix-text>
-            <helix-text as="p" class={styles.signUpBody} emphasis="muted">
-              {SIGN_UP.body}
-            </helix-text>
+        <div className={styles.signUp} data-shell>
+          <helix-text as="h2" class={styles.signUpTitle} id="sign-up">
+            {SIGN_UP.title}
+          </helix-text>
+          <helix-text as="p" class={styles.signUpBody} emphasis="muted">
+            {SIGN_UP.body}
+          </helix-text>
+          <div className={styles.signUpActions}>
             <a data-button="solid" data-button-tone="primary" href={FOLIO}>
               {SIGN_UP.action}
             </a>
+            <Link data-button="outlined" data-button-tone="primary" href="/contact">
+              Contact Us
+            </Link>
           </div>
         </div>
       </section>

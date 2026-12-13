@@ -5,9 +5,8 @@
 
 /* **The page reads at 15 pixels.** The lists, the terms, the captions and
    the answers carry the prices' detail, and at Helix's 14 they read as fine
-   print beside 52 pixel prices. The table stays at 14, where every plan's
-   column holds its longest value on one line at 1440. */
-:is(.points, .pickerList, .offerTerms, .question > helix-text[as="p"], .caption) {
+   print beside 52 pixel prices. */
+:is(.points, .offerTerms, .question > helix-text[as="p"], .caption) {
   font-size: calc(var(--helix-text-md) * 15 / 14);
 }
 
@@ -161,9 +160,6 @@
   color: var(--helix-color-foreground-muted);
 }
 
-/* Light mode casts a softer shadow than the landing page's dark one, here
-   where cards sit in rows; a phone keeps the site's own none. Three deep to
-   sit over the glass rule's two. */
 /* **One edge for every card**: a hairline that holds on true black, and the
    site's moving lit ring on the plan the page leads with only. On every card
    at once the ring was a stray light on a different side of each. */
@@ -182,6 +178,8 @@
   content: none;
 }
 
+/* Light mode casts a softer shadow than the landing page's dark one, here
+   where cards sit in rows; a phone keeps the site's own none. */
 @media (width >= 40rem) {
   :is(.plan, .contact, .offers)[data-substrate][data-material="glass"] {
     --card-cast: light-dark(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.55));
@@ -265,12 +263,6 @@
   min-inline-size: 10rem;
 }
 
-@media (width < 40rem) {
-  .contactAction {
-    align-self: stretch;
-  }
-}
-
 @media (width < 60rem) {
   .contact {
     grid-template-columns: minmax(0, 1fr);
@@ -296,68 +288,79 @@
 
 /* ======================================================== table ========== */
 
-.tableScroll {
-  border: var(--helix-border-thin) solid var(--helix-color-border);
-  border-radius: var(--helix-radii-lg);
-  overflow-x: auto;
+/* **The comparison is Folio's**, set apart from the plans by a wider step and
+   headed a level below Folio. */
+.compare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--helix-space-lg);
+  margin-block-start: clamp(var(--helix-space-2xl), 5vw, 4.5rem);
 }
 
-.tableScroll:focus-visible {
-  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
-  outline-offset: 2px;
+.compareTitle {
+  font-size: var(--helix-text-xl);
+  font-weight: var(--helix-weight-semibold);
+  letter-spacing: var(--helix-tracking-tight);
+  line-height: var(--helix-leading-tight);
+}
+
+/* `clip`, so the corners round without making a box that scrolls: the header
+   holds to the top of the window only while no ancestor scrolls. */
+.tableFrame {
+  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-lg);
+  overflow: clip;
 }
 
 /* Fixed, so every plan takes an equal column whatever its longest value. */
 .table {
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: calc(var(--helix-text-md) * 15 / 14);
   inline-size: 100%;
-  min-inline-size: 54rem;
   table-layout: fixed;
+}
+
+.labelColumn,
+.planColumn {
+  inline-size: 20%;
 }
 
 .table :is(th, td) {
   border-block-end: var(--helix-border-thin) solid
     color-mix(in oklab, var(--helix-color-border) 70%, transparent);
-  padding: var(--helix-space-md) var(--helix-space-sm);
+  padding: var(--helix-space-md);
   text-align: start;
+  vertical-align: top;
 }
 
 .table :is(th, td):first-child {
   padding-inline-start: var(--helix-space-lg);
-  vertical-align: top;
 }
 
 .table tbody tr:last-child :is(th, td) {
   border-block-end: none;
 }
 
-/* Wide enough that every limit's name holds one line. */
-/* **Every plan takes an equal column**, each wide enough at 1440 that "$0.20
-   a day, up to $3 a month" holds one line, and the limits' names take a
-   little more. */
-.labelColumn {
-  inline-size: 17%;
-}
-
-.pricedColumn {
-  inline-size: 16.6%;
-}
-
-.contactColumn {
-  inline-size: 16.6%;
-}
-
-.table thead :is(th, td) {
-  padding-block: var(--helix-space-lg);
-}
-
 .table tbody th {
-  color: var(--helix-color-foreground-muted);
+  color: color-mix(in oklab, var(--helix-color-foreground) 78%, var(--helix-color-background));
   font-weight: var(--helix-weight-regular);
 }
 
 .table tbody td {
   font-variant-numeric: tabular-nums;
+}
+
+/* **The header stays in view under the masthead**, on the page's own ground so
+   the rows pass under it, with each plan's action in its column. */
+.table thead :is(th, td) {
+  background-color: var(--helix-color-background);
+  border-block-end-color: var(--helix-color-border);
+  inset-block-start: var(--helix-size-header);
+  padding-block: var(--helix-space-md);
+  position: sticky;
+  vertical-align: bottom;
+  z-index: var(--helix-layer-raised);
 }
 
 .columnName {
@@ -370,18 +373,27 @@
 .columnPrice {
   color: var(--helix-color-foreground-muted);
   display: block;
+  font-size: var(--helix-text-md);
   font-weight: var(--helix-weight-regular);
 }
 
-/* The lead column, tinted with the accent its card is ringed with. */
+.columnAction {
+  margin-block-start: var(--helix-space-sm);
+}
+
+/* The lead column, tinted with the accent its card is ringed with. The header
+   cell lays the tint over the page's ground, so it stays opaque. */
 .table [data-lead] {
-  background-color: light-dark(
+  --lead-tint: light-dark(
     color-mix(in oklab, var(--helix-color-accent) 5%, transparent),
-    color-mix(in oklab, var(--helix-color-accent) 12%, transparent)
+    color-mix(in oklab, var(--helix-color-accent) 10%, transparent)
   );
+
+  background-color: var(--lead-tint);
 }
 
 .table thead [data-lead] {
+  background: linear-gradient(var(--lead-tint), var(--lead-tint)), var(--helix-color-background);
   box-shadow: inset 0 2px 0 0 var(--helix-color-accent);
 }
 
@@ -389,20 +401,47 @@
   color: var(--helix-color-foreground-muted);
 }
 
-/* **The plan picker, for a phone.** Hidden until the table is. */
-.picker {
+/* Agency's and Enterprise's values, one line each, where they differ. */
+.contactValues {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ============================================================ phone ====== */
+
+/* **On a phone, one plan card at a time**, chosen by a segmented row, and the
+   card holds every limit. The comparison under the cards and its caption
+   leave with it, except the caption's line, which follows the panel. */
+.switcher,
+.planLimits,
+.planNote,
+.phoneNote {
   display: none;
 }
 
-@media (width < 48rem) {
-  .tableScroll {
+@media (width < 60rem) {
+  .switcher {
+    display: flex;
+  }
+
+  .points,
+  .compare {
     display: none;
   }
 
-  .picker {
+  .planLimits {
     display: flex;
-    flex-direction: column;
-    gap: var(--helix-space-md);
+  }
+
+  .planNote,
+  .phoneNote {
+    display: block;
+  }
+
+  .folioInner:has(.switcher input[value="0"]:checked) .plan:not([data-plan="0"]),
+  .folioInner:has(.switcher input[value="1"]:checked) .plan:not([data-plan="1"]),
+  .folioInner:has(.switcher input[value="2"]:checked) .plan:not([data-plan="2"]) {
+    display: none;
   }
 }
 
@@ -416,32 +455,29 @@
 }
 
 /* A segmented row: the radio is the whole label's hit area and is not drawn. */
-.pickerChoices {
+.switcher {
   background-color: var(--helix-color-surface-sunken);
   border: var(--helix-border-thin) solid var(--helix-color-border);
   border-radius: var(--helix-radii-md);
-  display: flex;
   gap: var(--helix-space-2xs);
   margin: 0;
   padding: var(--helix-space-2xs);
 }
 
-.pickerChoices label {
+.switcher label {
   align-items: center;
   border-radius: calc(var(--helix-radii-md) - var(--helix-space-2xs));
   color: var(--helix-color-foreground-muted);
   cursor: pointer;
   display: flex;
-  font-size: var(--helix-text-sm);
-  flex: 1 1 auto;
+  flex: 1 1 0;
   font-weight: var(--helix-weight-medium);
   justify-content: center;
   min-block-size: var(--helix-size-target);
-  padding-inline: var(--helix-space-xs);
   position: relative;
 }
 
-.pickerChoices input {
+.switcher input {
   appearance: none;
   border-radius: inherit;
   cursor: pointer;
@@ -450,24 +486,26 @@
   position: absolute;
 }
 
-.pickerChoices input:focus-visible {
+.switcher input:focus-visible {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
   outline-offset: 0;
 }
 
-.pickerChoices label:has(input:checked) {
+.switcher label:has(input:checked) {
   background-color: light-dark(var(--helix-color-surface-overlay), var(--helix-color-press));
   box-shadow: var(--helix-shadow-sm);
   color: var(--helix-color-foreground);
 }
 
-.pickerList {
-  display: flex;
+/* Every limit in the card: the name on the left, the plan's value on the
+   right, each row on a hairline. */
+.planLimits {
   flex-direction: column;
+  font-size: calc(var(--helix-text-md) * 15 / 14);
   margin: 0;
 }
 
-.pickerList > div {
+.planLimits > div {
   align-items: baseline;
   border-block-end: var(--helix-border-thin) solid
     color-mix(in oklab, var(--helix-color-border) 70%, transparent);
@@ -477,27 +515,29 @@
   padding-block: var(--helix-space-sm);
 }
 
-.pickerList dt {
+.planLimits > div:first-child {
+  padding-block-start: 0;
+}
+
+.planLimits > div:last-child {
+  border-block-end: none;
+  padding-block-end: 0;
+}
+
+.planLimits dt {
   color: color-mix(in oklab, var(--helix-color-foreground) 78%, var(--helix-color-background));
 }
 
-.pickerList dd {
+.planLimits dd {
   font-variant-numeric: tabular-nums;
   margin: 0;
   text-align: end;
 }
 
-.pickerPrice .pickerValue {
-  font-weight: var(--helix-weight-semibold);
-}
-
-/* Only the chosen plan's values. */
-.picker:has(input[value="0"]:checked) .pickerValue:not([data-plan="0"]),
-.picker:has(input[value="1"]:checked) .pickerValue:not([data-plan="1"]),
-.picker:has(input[value="2"]:checked) .pickerValue:not([data-plan="2"]),
-.picker:has(input[value="3"]:checked) .pickerValue:not([data-plan="3"]),
-.picker:has(input[value="4"]:checked) .pickerValue:not([data-plan="4"]) {
-  display: none;
+.planNote {
+  color: var(--helix-color-foreground-muted);
+  font-size: var(--helix-text-sm);
+  margin: 0;
 }
 
 /* ====================================================== products ========= */
@@ -539,18 +579,18 @@
   margin: 0;
 }
 
-.offerTerms > div {
+.term {
   align-items: baseline;
   column-gap: var(--helix-space-sm);
   display: flex;
   flex-wrap: wrap;
 }
 
-.offerTerms > div > dt {
+.term > dt {
   font-weight: var(--helix-weight-semibold);
 }
 
-.offerTerms > div > dd {
+.term > dd {
   color: var(--helix-color-foreground-muted);
   margin: 0;
 }
@@ -571,7 +611,7 @@
     color-mix(in oklab, var(--helix-color-border) 70%, transparent);
   display: grid;
   gap: var(--helix-space-xs) 0;
-  grid-template-columns: 35.5% minmax(0, 1fr);
+  grid-template-columns: 40% minmax(0, 1fr);
   padding-block: var(--helix-space-lg);
 }
 
@@ -581,7 +621,8 @@
   }
 }
 
-/* The answers start where the table's Site column does. */
+/* The answers start where the table's Site column does, a fifth across past
+   the limits' names. */
 .question > helix-text[as="p"] {
   max-inline-size: 60ch;
   padding-inline-start: var(--helix-space-md);
@@ -602,27 +643,69 @@
 
 /* ======================================================= closing ========= */
 
+/* **The page's last ask, on the hero's own lattice**, so the page ends where
+   it began: the heading at the page title's size, a line, and the two ways
+   in. */
 .closing {
-  padding-block: clamp(var(--helix-space-3xl), 8vw, 7.5rem) var(--site-band);
+  isolation: isolate;
+  margin-block-start: clamp(var(--helix-space-3xl), 8vw, 7.5rem);
+  padding-block: clamp(var(--helix-space-3xl), 8vw, 7.5rem);
+  position: relative;
 }
 
-/* The page's last ask, on the page itself: a heading, a line, the action. */
+.closing::before {
+  background-image: radial-gradient(var(--site-lattice) 1px, transparent 1px);
+  background-position: center;
+  background-size: var(--site-lattice-pitch) var(--site-lattice-pitch);
+  content: "";
+  inset: 0;
+  mask-image: radial-gradient(ellipse 60% 70% at 50% 50%, #000 0%, transparent 100%);
+  pointer-events: none;
+  position: absolute;
+  z-index: var(--helix-layer-base);
+}
+
 .signUp {
   align-items: center;
   display: flex;
   flex-direction: column;
   gap: var(--helix-space-md);
+  position: relative;
   text-align: center;
+  z-index: var(--helix-layer-raised);
 }
 
-.signUpBody {
-  max-inline-size: 64ch;
+.signUpTitle {
+  font-size: var(--site-text-title);
+  font-weight: var(--helix-weight-semibold);
+  letter-spacing: var(--helix-tracking-tight);
+  line-height: var(--helix-leading-tight);
   text-wrap: balance;
 }
 
-.signUp > a {
-  margin-block-start: var(--helix-space-sm);
-  min-inline-size: 14rem;
+.signUpBody {
+  font-size: clamp(var(--helix-text-md), 1.6vw, var(--helix-text-lg));
+  max-inline-size: 48ch;
+  text-wrap: balance;
+}
+
+.signUpActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--helix-space-sm);
+  justify-content: center;
+  margin-block-start: var(--helix-space-md);
+}
+
+.signUpActions > :is(a, [data-button]) {
+  min-inline-size: 12rem;
+}
+
+@media (width < 40rem) {
+  .signUpActions {
+    align-self: stretch;
+    flex-direction: column;
+  }
 }
 
 /* ======================================================= products ======== */
