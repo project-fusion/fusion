@@ -111,7 +111,7 @@ export default function Page() {
             argument. Each module carries its own stage beside its name. */}
         <Band cardId="cortex-modules">
           <helix-flex class={band.bandSection} direction="column" gap="md">
-            <Eyebrow>What Cortex includes</Eyebrow>
+            <Eyebrow>Modules</Eyebrow>
             <SectionTitle>Memory, Provenance, and Context</SectionTitle>
             <Lede>Three modules, and each can say where a fact came from.</Lede>
           </helix-flex>
