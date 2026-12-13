@@ -199,7 +199,8 @@ const connection = connectGraph(frame, driver)
 - **Each group is a hub on a ring**, in the order the frame lists the groups,
   with its name and how many notes it holds. **Its notes fan out from it**,
   each joined to it by a fine spoke. The notes of a hub straight above or
-  below the middle stand in pairs either side of its spoke. The `center` group, and any note without
+  below the middle stand in pairs either side of its spoke. On a drawing much
+  wider than tall the ring is drawn wider across. The `center` group, and any note without
   a group, sits in the middle.
 - **The layout is the driver's own.** A note's `x` and `y` are not read, so the
   ring reads the same each time the graph is drawn.
@@ -316,8 +317,8 @@ frame.addEventListener('helix-before-graph-filter', (event) => {
 
 The legend is drawn where the notes have two groups or more. On a frame
 narrower than 40rem it is one row, which scrolls. `focusedGroup` names a group
-the drawing has moved in on, and the legend marks it as current; the radial
-driver sets it as it focuses.
+the drawing has moved in on, and the legend marks it as current and scrolls
+it into view; the radial driver sets it as it focuses.
 
 ## Find Groups in the Links
 
