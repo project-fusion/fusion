@@ -209,7 +209,13 @@ export default function Page() {
           <helix-flex align-items="center" data-shell direction="column" gap="lg">
             <SectionTitle>Start Building With Cortex</SectionTitle>
             <Lede>Install the command line, then follow the quickstart.</Lede>
-            <helix-flex class="siteActions" data-density="lg" gap="sm" justify-content="center" wrap>
+            <helix-flex
+              class="siteActions"
+              data-density="lg"
+              gap="sm"
+              justify-content="center"
+              wrap
+            >
               <Link data-button="solid" data-button-tone="primary" href="/cortex/docs/quickstart">
                 Read the Quickstart
               </Link>

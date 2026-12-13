@@ -46,17 +46,15 @@
      diagonal ended in a straight edge across the window, strongest in light,
      where it read as a seam. The first layer, on top, takes the last part of
      the band down to the page's own ground. */
-  background-image: linear-gradient(
-    to bottom,
-    transparent 55%,
-    var(--helix-color-background) 100%
-  ), linear-gradient(
-    152deg,
-    color-mix(in oklab, var(--_band-light) 62%, var(--helix-color-background)) 0%,
-    color-mix(in oklab, var(--_band-light) 38%, var(--helix-color-background)) 30%,
-    color-mix(in oklab, var(--_band-light) 16%, var(--helix-color-background)) 62%,
-    var(--helix-color-background) 100%
-  );
+  background-image:
+    linear-gradient(to bottom, transparent 55%, var(--helix-color-background) 100%),
+    linear-gradient(
+      152deg,
+      color-mix(in oklab, var(--_band-light) 62%, var(--helix-color-background)) 0%,
+      color-mix(in oklab, var(--_band-light) 38%, var(--helix-color-background)) 30%,
+      color-mix(in oklab, var(--_band-light) 16%, var(--helix-color-background)) 62%,
+      var(--helix-color-background) 100%
+    );
   /* The header's own height plus the hairline under it, so the band starts at
      the top of the window rather than under the bar. */
   margin-block-start: calc((var(--helix-size-header) + var(--helix-border-thin)) * -1);
