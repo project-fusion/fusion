@@ -133,3 +133,33 @@ export const events = {
   sort: ['value'],
   viewChange: web(['value', 'view']),
 }
+
+/** What the table reads and computes, each read in the render as `dataTableRoot.x`. */
+export const dataTableRoot = {
+  data: 'rows',
+  empty: 'empty',
+  every: 'every',
+  heads: 'heads',
+  more: 'more',
+  nests: 'nests',
+  pagination: 'pagination',
+  rows: 'rows',
+  waiting: 'waiting',
+}
+
+/** The parts of the Pagination a table draws in its footer, exported under its own names. */
+export const paginationExports = {
+  first: true,
+  gap: true,
+  indicator: true,
+  item: true,
+  last: true,
+  list: true,
+  live: true,
+  mark: true,
+  next: true,
+  page: true,
+  'page-current': true,
+  previous: true,
+  status: true,
+}
