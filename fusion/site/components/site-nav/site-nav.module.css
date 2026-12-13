@@ -306,6 +306,9 @@
 
 /* One link: a picture of the app, a name, and a line, quieter than a row. */
 .featured {
+  /* Stretched, against the nav's rule for its links, which centers a link's
+     children: in a column that shrank the picture to nothing. */
+  align-items: stretch;
   align-self: start;
   block-size: auto;
   border-radius: var(--helix-radii-md);
