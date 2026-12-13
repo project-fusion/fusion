@@ -64,7 +64,7 @@
 /* **A table's `bleed`, on the first and last cell of a row.** The row says
    which cell is which through `--_table-bleed-start` and `--_table-bleed-end`,
    and the table sets the rest of what this reads, and says what each is. In a
-   table that does not bleed, every one of them is unset and nothing here draws.
+   table with `bleed="none"`, every one of them is unset and nothing here draws.
 
    `::before` is the reach before the cell, and in the inset form the cell's
    whole fill as well, inset from the rules and behind the words, with the

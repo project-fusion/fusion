@@ -66,7 +66,8 @@
    Unset on every column, so a column of a table inside the first cell of a
    table that bleeds takes nothing from that cell. The table's own setting
    wins over this one, since a rule of the shadow root a column is slotted
-   into is stronger than the column's own. */
+   into is stronger than the column's own. `--_table-heading-bleed-radius`
+   squares the reach where a table's rows scroll under its headings. */
 :host {
   --_table-bleed-end: initial;
   --_table-bleed-start: initial;
@@ -82,14 +83,14 @@
 }
 
 [part="column"]::before {
-  border-end-start-radius: var(--helix-radii-sm);
-  border-start-start-radius: var(--helix-radii-sm);
+  border-end-start-radius: var(--_table-heading-bleed-radius, var(--helix-radii-sm));
+  border-start-start-radius: var(--_table-heading-bleed-radius, var(--helix-radii-sm));
   inset-inline: calc(var(--_table-bleed-start, 0px) * -1) 100%;
 }
 
 [part="column"]::after {
-  border-end-end-radius: var(--helix-radii-sm);
-  border-start-end-radius: var(--helix-radii-sm);
+  border-end-end-radius: var(--_table-heading-bleed-radius, var(--helix-radii-sm));
+  border-start-end-radius: var(--_table-heading-bleed-radius, var(--helix-radii-sm));
   inset-inline: 100% calc(var(--_table-bleed-end, 0px) * -1);
 }
 

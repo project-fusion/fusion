@@ -1,5 +1,5 @@
-/* The room the fills reach into: a table with `bleed` draws its fills past its
-   own edge, so whatever holds it leaves that much inline padding. */
+/* The room the fills reach into: a table draws its fills past its own edge,
+   so whatever holds it leaves that much inline padding. */
 .panel {
   display: flex;
   flex-direction: column;

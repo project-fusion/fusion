@@ -181,6 +181,7 @@ slot[name="error"]::slotted(*) {
     --table-heading-background-color,
     var(--helix-color-background)
   );
+  --_table-heading-bleed-radius: var(--helix-radii-none);
   --_table-heading-layer: var(--helix-layer-sticky);
   --_table-heading-position: sticky;
 }
@@ -362,9 +363,11 @@ slot[name="error"]::slotted(*) {
   --table-move-easing: var(--helix-easing-standard);
 }
 
-/* **`bleed`: the words stay on the table's edge, and the headings' fill and a
-   row's fill reach past both ends of them**, rounded where they reach out, as
-   Data Table's do. The rules stay on the words' column.
+/* **The headings' fill and a row's fill reach past both ends of the words,
+   unless `bleed="none"`**, rounded where they reach out, as Data Table's do.
+   The words stay on the table's edge, and the rules on the words' column.
+   Ending at the words, a fill put a row's first word flush on its edge
+   (reported for Data Table on December 12, 2026).
 
    The host is the box that scrolls sideways, so it takes the room: pulled out
    by a negative margin and given back as padding, inside the box that clips.
@@ -379,7 +382,7 @@ slot[name="error"]::slotted(*) {
 
    - `--_table-bleed` is the reach.
    - `--_table-bleed-fill` is the content of the boxes that draw it, so a table
-     that does not bleed draws none.
+     with `bleed="none"` draws none.
    - `--_table-bleed-position` makes a cell the box its reach is placed against.
    - `--_table-bleed-start` and `--_table-bleed-end` are the reach on the first
      and the last box of a row, set by the row and, for the headings, here.
@@ -397,7 +400,7 @@ slot[name="error"]::slotted(*) {
   --_table-bleed-start: initial;
 }
 
-:host([bleed]) {
+:host(:not([bleed="none"])) {
   --_table-bleed: var(--table-bleed, var(--helix-space-row-bleed));
   --_table-bleed-fill: "";
   --_table-bleed-position: relative;
@@ -405,7 +408,7 @@ slot[name="error"]::slotted(*) {
   padding-inline: var(--_table-bleed);
 }
 
-:host([bleed]) [part="table"] {
+:host(:not([bleed="none"])) [part="table"] {
   box-sizing: content-box;
   margin-inline: calc(var(--_table-bleed) * -1);
   padding-inline: var(--_table-bleed);
@@ -414,21 +417,23 @@ slot[name="error"]::slotted(*) {
 /* The headings' first and last box. A leading heading of the table's own,
    over the grips, the checkboxes or the disclosure buttons, is drawn here; a
    column draws its own from the reach this sets on it. */
-:host([bleed]) [part="head"] > slot:first-child::slotted(helix-table-column:first-of-type) {
+:host(:not([bleed="none"]))
+  [part="head"]
+  > slot:first-child::slotted(helix-table-column:first-of-type) {
   --_table-bleed-start: var(--_table-bleed);
 }
 
-:host([bleed]) ::slotted(helix-table-column:last-of-type) {
+:host(:not([bleed="none"])) ::slotted(helix-table-column:last-of-type) {
   --_table-bleed-end: var(--_table-bleed);
 }
 
-:host([bleed]:not([windowed]))
+:host(:not([bleed="none"]):not([windowed]))
   [part="head"]
   > :is([part="expand-head"], [part="grip-head"], [part="select-all"]):first-child {
   position: relative;
 }
 
-:host([bleed])
+:host(:not([bleed="none"]))
   [part="head"]
   > :is([part="expand-head"], [part="grip-head"], [part="select-all"]):first-child::before {
   background-color: inherit;
@@ -440,6 +445,14 @@ slot[name="error"]::slotted(*) {
   inset-inline-start: calc(var(--_table-bleed) * -1);
   pointer-events: none;
   position: absolute;
+}
+
+/* **Square while the headings stick**, as a column's reach is then, since the
+   rows scroll under them and a rounded corner showed a row passing beneath. */
+:host([windowed])
+  [part="head"]
+  > :is([part="expand-head"], [part="grip-head"], [part="select-all"]):first-child::before {
+  border-radius: var(--helix-radii-none);
 }
 
 /* **`bleed="inset"`: a row's fill kept off the rules**, rounded at both ends,
