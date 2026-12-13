@@ -6,8 +6,7 @@ title: Security
 ---
 
 Last updated December 13, 2026. This page covers the Fusion app at
-app.fusion.dev, Folio, and the services they use. Our
-[privacy notice](/legal/privacy) says what data we keep and why.
+app.fusion.dev, Folio, and the services they use.
 
 ## Report a Security Problem
 
@@ -33,13 +32,13 @@ The same address is in our [security.txt](/.well-known/security.txt).
 ## Your Data
 
 - Every connection to our servers uses TLS. Our servers talk to each other
-  over encrypted connections too.
+  over our hosting provider's encrypted private network.
 - Our databases and file storage are encrypted at rest by our hosting
   providers.
 - Our servers check that you are a member of a workspace before they read or
   change its records.
 - Folio's database enforces row-level security, so a request for one site
-  cannot read another site's rows.
+  cannot read another site's content.
 - The secrets a site keeps with us, such as the token for its repository, are
   encrypted and bound to that site.
 - Each database is backed up every day, and each backup is kept for seven days.
@@ -47,8 +46,8 @@ The same address is in our [security.txt](/.well-known/security.txt).
 
 ## Our Software
 
-- Every change to our code goes through a pull request and automated tests
-  before it ships.
+- Changes to our code go through pull requests and automated tests before
+  they ship.
 - We check our dependencies against known vulnerabilities every week, and
   update them as fixes come out.
 - Our servers hold their secrets in their hosts' secret stores. No secret is
@@ -68,3 +67,4 @@ answering. The [status page](/status) shows the result of those checks.
 | Vercel | This site and map tiles |
 | Anthropic | AI answers, when you ask for one |
 | Resend | Email, such as invitations |
+| GitHub | Our code, and each Folio site's published content in its own repository |
