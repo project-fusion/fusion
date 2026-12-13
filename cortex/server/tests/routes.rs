@@ -957,3 +957,37 @@ async fn confirming_ones_own_fact_raises_it_and_leaves_its_contest_open() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_reader_learns_which_facts_it_copied_were_forgotten() {
+    within(|world| async move {
+        let kept = a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let forgotten = a_fact(&world, "alice", "share", "The train leaves at noon.").await;
+        let path = format!("episodes/{}", forgotten.derived_from[0].0);
+        world
+            .call("cli-alice", Method::DELETE, &path, json!({}))
+            .await;
+        let never = Uuid::now_v7();
+        let ids = json!({ "ids": [kept.id.0, forgotten.id.0, never] });
+        for who in ["cli-bob", "page-bob"] {
+            let (status, answer) = world
+                .call(who, Method::POST, "facts/known", ids.clone())
+                .await;
+            assert_eq!(status, StatusCode::OK, "{who}: {answer}");
+            assert_eq!(answer["gone"], json!([forgotten.id.0, never]), "{who}");
+        }
+        let many: Vec<Uuid> = (0..=fusion_cortex_server::KNOWN)
+            .map(|_| Uuid::now_v7())
+            .collect();
+        let (status, _) = world
+            .call(
+                "cli-bob",
+                Method::POST,
+                "facts/known",
+                json!({ "ids": many }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    })
+    .await;
+}

@@ -643,6 +643,11 @@ async fn ask(
     let embedder = models::embedder(settings)?;
     let (found, approvals) = if question.shared {
         let (shared, place) = reach(settings).await?;
+        // What the organization forgot goes from this computer before more
+        // is placed. Where the service cannot say, the question goes on.
+        if let Err(failure) = sharing::prune(memory, &shared).await {
+            warn(&[format!("{}: {}", failure.what, failure.why)], json);
+        }
         let found =
             sharing::nearest(&shared, &question.text, &settings.read, question.most).await?;
         (found, Some(place.approvals.as_str()))
@@ -834,8 +839,13 @@ async fn sign_in(place: &login::Place, json: bool) -> Outcome<Code> {
     Ok(Code::Ok)
 }
 
-async fn sign_out(json: bool) -> Outcome<Code> {
-    let left = login::logout(&data()?).await?;
+async fn sign_out(settings: &Settings, json: bool) -> Outcome<Code> {
+    let mut left = login::logout(&data()?).await?;
+    // A computer signed out of the organization keeps none of its words.
+    match Memory::open(&settings.store).await {
+        Ok(memory) => left.copies_forgotten = memory.forget_shared(None).await?,
+        Err(failure) => warn(&[format!("{}: {}", failure.what, failure.why)], json),
+    }
     emit(&left, json, |left| {
         match (left.forgotten, left.ended) {
             (false, _) => "There was no sign-in to forget.",
@@ -873,7 +883,7 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
         | Verb::Ingest { shared: true, .. }
         | Verb::Requests
         | Verb::Withdraw { .. }) => return share(verb, &settings, json).await,
-        Verb::Logout => return sign_out(json).await,
+        Verb::Logout => return sign_out(&settings, json).await,
         Verb::Defense(ask) => return defend(ask, &settings, json, paint).await,
         other => other,
     };

@@ -29,6 +29,7 @@ mod worker;
 pub use authorize::{Authorizer, Member, Organization, Refusal, Role, CONFIRM_WITHIN};
 pub use http::{serve, Body, Server, RECHECK};
 pub use requests::{marks, Purpose, APPROVALS, EXPIRY, ITEMS, OPEN, TEXT};
+pub use routes::KNOWN;
 pub use stores::{Stores, DELETED_ACCOUNT};
 pub use stream::KEEPALIVE;
 pub use tokens::{Caller, Claims, Keys, Kind, LIFETIME, SKEW};
