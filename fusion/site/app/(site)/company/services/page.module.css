@@ -149,6 +149,12 @@
   font-size: var(--helix-text-md);
 }
 
+/* A line of prose at a reading length, now that one panel takes the row: at
+   the card's full width a line ran to about 150 characters. */
+.closingRow [data-prose] {
+  max-inline-size: 62ch;
+}
+
 /* Side by side, as many as the document has: one panel takes the row rather
    than half of it with the other half empty. */
 @media (min-width: 60rem) {

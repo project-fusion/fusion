@@ -29,25 +29,6 @@ export const metadata = pageMetadata({
 })
 
 /**
- * What a reader can check about any fact Cortex keeps, which is the argument
- * for a memory layer at all. Each is a line from the thesis.
- */
-const ACCOUNTS = [
-  {
-    body: 'Engram keeps what a system has seen and what it has learned, as two stores, and moves facts from the first to the second.',
-    name: 'What It Knows',
-  },
-  {
-    body: 'Trace links every memory, context, and output to its inputs, so you can follow any claim back to the source it came from.',
-    name: 'Where It Learned It',
-  },
-  {
-    body: 'The record is kept apart from the model. Replace the model, and what the system knows and where it came from stays.',
-    name: 'How Far to Trust It',
-  },
-]
-
-/**
  * The command that installs Cortex, as `@fusion.dev/cortex-docs`' command page
  * gives it, in the short form so it fits a phone's column.
  */
@@ -190,17 +171,6 @@ export default function Page() {
               generated.
             </Lede>
           </helix-flex>
-
-          <div className={`${band.bandRow} ${styles.stagger}`}>
-            {ACCOUNTS.map((one) => (
-              <helix-flex class={band.bandCell} direction="column" gap="sm" key={one.name}>
-                <Claim>{one.name}</Claim>
-                <helix-text as="p" emphasis="muted">
-                  {one.body}
-                </helix-text>
-              </helix-flex>
-            ))}
-          </div>
         </Band>
 
         {/* The close, in the brand's own fill: the one solid object on the
@@ -219,8 +189,9 @@ export default function Page() {
               <Link data-button="solid" data-button-tone="primary" href="/cortex/docs/quickstart">
                 Read the Quickstart
               </Link>
-              <Link data-button="subtle" href="/contact">
+              <Link data-link="quiet" href="/contact">
                 Start a Conversation
+                <helix-icon name="arrow-right"></helix-icon>
               </Link>
             </helix-flex>
           </helix-flex>

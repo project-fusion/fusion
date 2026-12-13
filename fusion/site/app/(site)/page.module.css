@@ -487,16 +487,20 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* **On the services' grid.** Three equal tracks with a gap of twice the
+   section padding put each column's words on the line the service above it
+   starts on: the row of cells pads each cell by `space-xl`, and this section
+   pads once, so the gap carries the other two. The button takes the third. */
 @media (min-width: 60rem) {
   .terms {
     align-items: start;
-    gap: var(--helix-space-xl);
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    column-gap: calc(var(--helix-space-xl) * 2);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 .termsAction {
-  align-self: center;
+  align-self: start;
 }
 
 /* ── The links beside the showcase ─────────────────────────────────── */
