@@ -107,8 +107,8 @@ const fitted = (text: string, width: number, size: number): string => {
   return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[,;:.]$/, '').trimEnd()}…`
 }
 
-/** A name in at most two rows of `width` pixels, broken between words, the second cut to fit. */
-export const rowsOf = (text: string, width: number, size = NAME): string[] => {
+/** A name in at most `most` rows of `width` pixels, two unless asked, broken between words, the last cut to fit. */
+export const rowsOf = (text: string, width: number, size = NAME, most = 2): string[] => {
   const words = text.split(' ')
   let first = ''
   while (
@@ -120,7 +120,12 @@ export const rowsOf = (text: string, width: number, size = NAME): string[] => {
   if (!first) {
     return [fitted(text, width, size)]
   }
-  return words.length === 0 ? [first] : [first, fitted(words.join(' '), width, size)]
+  if (words.length === 0) {
+    return [first]
+  }
+  return most > 2
+    ? [first, ...rowsOf(words.join(' '), width, size, most - 1)]
+    : [first, fitted(words.join(' '), width, size)]
 }
 
 /** Whether the reader asked for less motion. */
@@ -596,6 +601,27 @@ export const radialDriver = (
         top: box.top - margin,
       })),
     )
+    /* The spokes drawn now, hub to dot, so no name sits across one. */
+    const spokeLines: [Point, Point][] = []
+    for (const node of nodes.values()) {
+      const look = current.node(node.id)
+      const group = groupOf(node.id) ?? options.center
+      if (look.hidden || away(group)) {
+        continue
+      }
+      spokeLines.push([hubOf(node.id), node])
+    }
+    const crossesSpoke = (box: Box): boolean =>
+      spokeLines.some(([from, to]) => {
+        for (let step = 1; step < 20; step += 1) {
+          const x = from.x + ((to.x - from.x) * step) / 20
+          const y = from.y + ((to.y - from.y) * step) / 20
+          if (x > box.left && x < box.right && y > box.top && y < box.bottom) {
+            return true
+          }
+        }
+        return false
+      })
     /* Whether a leader from a dot to its name stays off every pill. */
     const leaderClear = (from: Point, to: Point): boolean => {
       for (let step = 1; step < 16; step += 1) {
@@ -664,9 +690,10 @@ export const radialDriver = (
           continue
         }
         /* A name that must show, where nothing is clear, takes its first place over whatever is there. */
-        const plan = forced
-          ? [...tries, { ...(tries[0] as (typeof tries)[number]), over: true }]
-          : tries
+        const plan =
+          forced || (linked && narrow)
+            ? [...tries, { ...(tries[0] as (typeof tries)[number]), over: true }]
+            : tries
         for (const attempt of plan) {
           const room = width < 2 ? Infinity : (attempt.right ? roomRight : roomLeft) - attempt.shift
           const across = Math.min(limit, room) * attempt.cut
@@ -675,7 +702,7 @@ export const radialDriver = (
             widthOf(node.label, NAME) <= across || width < 2
               ? [node.label]
               : attempt.cut === 1
-                ? rowsOf(node.label, across)
+                ? rowsOf(node.label, across, NAME, narrow ? 3 : 2)
                 : [fitted(node.label, across, NAME)]
           if ((rows[0] ?? '').length < 6 && !forced) {
             continue
@@ -693,7 +720,10 @@ export const radialDriver = (
             top: y - size * 0.8,
           }
           const over = 'over' in attempt
-          if (!clearOf(box, chrome) || (!over && (!clearOf(box, taken) || !inside(box)))) {
+          if (
+            !clearOf(box, chrome) ||
+            (!over && (!clearOf(box, taken) || !inside(box) || crossesSpoke(box)))
+          ) {
             continue
           }
           const moved = attempt.dy !== 0 || attempt.shift > 0
