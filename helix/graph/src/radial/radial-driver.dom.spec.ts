@@ -155,15 +155,19 @@ describe('radialDriver', () => {
     expect(driver.focused()).toBeUndefined()
   })
 
-  test('in a focused group, hides the others and stands its names in columns with leader lines', () => {
+  test('in a focused group, hides the others and opens its notes as a column, each named after its dot', () => {
     const { driver, layer } = drawn()
+    const at = (id: string): string | null | undefined =>
+      layer('notes').querySelector(`[data-id="${id}"] circle`)?.getAttribute('cx')
+    const ringed = [at('trust'), at('hosted')]
     driver.focus('Cortex', false)
-    const helix = layer('notes').querySelector('[data-id="border"]')
-    expect(helix).toBeNull()
-    expect(layer('names').querySelectorAll('path').length).toBe(2)
+    expect(layer('notes').querySelector('[data-id="border"]')).toBeNull()
+    /* One column: the group's notes share a line, apart from where the ring put them. */
+    expect(at('trust')).toBe(at('hosted'))
     expect(layer('names').textContent).toContain('Hosted team')
+    expect(layer('names').textContent).toContain('Only a person')
     driver.focus(undefined, false)
-    expect(layer('names').querySelectorAll('path')).toHaveLength(0)
+    expect([at('trust'), at('hosted')]).toEqual(ringed)
   })
 
   test('never focuses the center group, which is the ring’s middle', () => {

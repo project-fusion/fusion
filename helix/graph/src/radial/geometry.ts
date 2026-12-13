@@ -62,6 +62,8 @@ export const radialLayout = (
   notes: readonly Placed[],
   order: readonly string[],
   center?: string,
+  /* The share of the ring a small fan stands on: further out where pills are large beside the ring, as on a phone. */
+  arc = OUTER,
 ): Radial => {
   const outer = order.filter((name) => name !== center)
   const hubs = new Map<string, Point & { angle: number }>()
@@ -114,7 +116,7 @@ export const radialLayout = (
       const spread = Math.min(WIDEST, PER_NOTE * list.length)
       const step = list.length > 1 ? index / (list.length - 1) - 0.5 : 0
       /* A small fan stands on one arc, so its dots and their names keep one order; a large one alternates two rows for room. */
-      const row = list.length <= ONE_ARC ? OUTER : index % 2 ? OUTER : INNER
+      const row = list.length <= ONE_ARC ? arc : index % 2 ? OUTER : INNER
       places.set(note.id, polar(hub.angle + step * spread, row))
     })
   }
@@ -138,46 +140,4 @@ export const bowFrom = (from: Point, to: Point, hub: Point, clearance: number): 
   const length = Math.hypot(to.x - from.x, to.y - from.y)
   const push = Math.min(length * 0.35, Math.max(0, clearance - distance) + length * 0.1)
   return { x: middle.x + (dx / distance) * push, y: middle.y + (dy / distance) * push }
-}
-
-/** One name to place in a column beside a fan: where its note is, and how tall the name is. */
-export interface Callout {
-  height: number
-  id: string
-  y: number
-}
-
-/**
- * Stacks names down a column in the order of their notes, each at its note's
- * height where there is room, pushed down past the one above where there is
- * not, and pulled back up from the bottom where the column runs past `bottom`,
- * so leader lines never cross and no name leaves the box.
- */
-export const stack = (
-  callouts: readonly Callout[],
-  top: number,
-  bottom: number,
-  gap: number,
-): Map<string, number> => {
-  const sorted = [...callouts].sort((one, other) => one.y - other.y)
-  const placed: number[] = []
-  let next = top
-  for (const callout of sorted) {
-    const at = Math.max(callout.y - callout.height / 2, next)
-    placed.push(at)
-    next = at + callout.height + gap
-  }
-  /* Back up from the bottom, each as far as the room above it allows. */
-  let over = next - gap - bottom
-  for (let index = sorted.length - 1; index >= 0 && over > 0; index--) {
-    const above =
-      index > 0 ? (placed[index - 1] ?? top) + (sorted[index - 1]?.height ?? 0) + gap : top
-    const room = Math.max(0, (placed[index] ?? 0) - above)
-    const move = Math.min(over, room)
-    for (let after = index; after < sorted.length; after++) {
-      placed[after] = (placed[after] ?? 0) - move
-    }
-    over -= move
-  }
-  return new Map(sorted.map((callout, index) => [callout.id, placed[index] ?? top]))
 }

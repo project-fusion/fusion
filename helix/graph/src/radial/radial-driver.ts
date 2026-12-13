@@ -4,7 +4,7 @@ import { type DrawnLink, type DrawnNode, linkKey } from '../connect-graph/diff.j
 import type { GraphLooks } from '../connect-graph/looks.js'
 import type { GraphPoint } from '../connect-graph/seed.js'
 import { type Box, chromeOver, clearOf, ease, gesturesHeld } from '../overlay/overlay.js'
-import { bowFrom, HUB, type Point, RING, radialLayout, stack } from './geometry.js'
+import { bowFrom, HUB, OUTER, type Point, RING, radialLayout } from './geometry.js'
 
 /** How the radial drawing is laid out where a note does not say. */
 export interface RadialDriverOptions {
@@ -54,9 +54,8 @@ const COUNT = 11
 /** How far a drag goes before it is a pan rather than a press, in pixels. */
 const DRAG = 4
 
-/** How wide a column of names beside a focused group is at most, in pixels, and the room between names. */
+/** How wide a focused group's names run at most, in pixels. */
 const COLUMN = 300
-const GAP = 6
 
 /** A note's dot, in pixels across its radius, from its size: a leaf about three, a hub about seven. */
 const radiusOf = (size: number): number => 2.6 + Math.min(Math.max(size, 0), 10) * 0.45
@@ -238,6 +237,7 @@ export const radialDriver = (
       [...nodes.keys()].map((id) => ({ group: groupOf(id), id })),
       order,
       options.center,
+      shrink() < 1 ? 0.95 : OUTER,
     )
     hubAt = laid.hubs
     for (const [id, place] of laid.places) {
@@ -265,8 +265,7 @@ export const radialDriver = (
    * 13, 2026). The ring's own places come back when the focus goes.
    */
   function opened(): void {
-    const { width } = sizeOfBox()
-    if (focus === undefined || width < 2 || width >= 600) {
+    if (focus === undefined) {
       return
     }
     const hub = hubAt.get(focus)
@@ -363,7 +362,8 @@ export const radialDriver = (
   const drawRings = (): void => {
     const ink = looks?.quiet ?? 'currentColor'
     const opacity = focus === undefined ? 0.22 : 0
-    rings.innerHTML = [0.3, HUB, 1.02]
+    /* Two guides, the middle's and the hubs'; one round the fans ran through their names. */
+    rings.innerHTML = [0.3, HUB]
       .map(
         (share) =>
           `<circle cx="0" cy="0" r="${share * RING}" fill="none" stroke="${ink}" stroke-opacity="${opacity}" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
@@ -434,7 +434,7 @@ export const radialDriver = (
       ]
       let count = 0
       /* The ends are left out: a line leaves a dot that may sit beside a pill. */
-      for (let step = 3; step < 22; step += 1) {
+      for (let step = 2; step < 23; step += 1) {
         const at = step / 24
         const x = (1 - at) ** 2 * from.x + 2 * (1 - at) * at * bend.x + at ** 2 * to.x
         const y = (1 - at) ** 2 * from.y + 2 * (1 - at) * at * bend.y + at ** 2 * to.y
@@ -689,9 +689,7 @@ export const radialDriver = (
       return true
     }
     const focused = focus !== undefined && hubAt.has(focus)
-    if (focused && (width >= 600 || width < 2)) {
-      columns(current, marks, size, halo)
-    } else if (focused) {
+    if (focused) {
       /* The opened column: each name after its dot, in up to three rows of the width left before the frame's edge or its controls. */
       const line = size * 1.25
       const controls = chromeOver(container)
@@ -712,7 +710,8 @@ export const radialDriver = (
             )
             .map((one) => one.left - 10),
         )
-        const rows = rowsOf(node.label, stop - screenX, NAME, 3)
+        /* A box with no layout yet gives each name the widest column. */
+        const rows = rowsOf(node.label, width < 2 ? COLUMN : stop - screenX, NAME, 3)
         const top = node.y - ((rows.length - 1) * line) / 2
         const strong = look.selected || look.raised || node.id === hovered
         rows.forEach((row, index) => {
@@ -771,6 +770,34 @@ export const radialDriver = (
         }
         if (narrow && !focused) {
           continue
+        }
+        /* **A dot straight above or below its hub is named over or under it**, centered, where that is clear: beside it, its name crowded its neighbours'. */
+        const out = { x: node.x - hub.x, y: node.y - hub.y }
+        if (Math.abs(out.y) > Math.abs(out.x) * 3 && !forced) {
+          const text = fitted(node.label, Math.min(limit, width < 2 ? Infinity : width - 24), NAME)
+          const wide = widthOf(text, size)
+          const down = out.y > 0
+          const reach = (radiusOf(node.size) + 6) / view.scale
+          const base = down ? node.y + reach + size * 0.85 : node.y - reach - size * 0.3
+          const box: Box = {
+            bottom: base + size * 0.4,
+            left: node.x - wide / 2,
+            right: node.x + wide / 2,
+            top: base - size * 0.8,
+          }
+          if (clearOf(box, taken) && clearOf(box, chrome) && inside(box) && !crossesSpoke(box)) {
+            taken.push(box)
+            name(
+              text,
+              node.x,
+              base,
+              'middle',
+              look.selected || look.raised,
+              size,
+              look.label === 'never',
+            )
+            continue
+          }
         }
         /* A name that must show, where nothing is clear, takes its first place over whatever is there. */
         const faint = look.label === 'never' && node.id !== hovered
@@ -839,72 +866,6 @@ export const radialDriver = (
     }
     names.setAttribute('font-family', current.font)
     names.innerHTML = marks.join('')
-  }
-
-  /** The focused group's names, in a column each side of its fan, each joined to its dot by a leader line. */
-  const columns = (current: GraphLooks, marks: string[], size: number, halo: number): void => {
-    const hub = hubAt.get(focus as string) as Point
-    const members = [...nodes.values()].filter(
-      (node) => groupOf(node.id) === focus && !current.node(node.id).hidden,
-    )
-    const { height, width } = sizeOfBox()
-    const top = view.y - height / 2 / view.scale + PADDING / view.scale
-    const bottom = view.y + height / 2 / view.scale - PADDING / view.scale
-    const wide = Math.max(120, Math.min(COLUMN, width / 2 - 120)) / view.scale
-    const line = size * 1.35
-    for (const right of [true, false]) {
-      const side = members.filter((node) => node.x >= hub.x === right)
-      if (side.length === 0) {
-        continue
-      }
-      const reach = right
-        ? Math.max(...side.map((node) => node.x))
-        : Math.min(...side.map((node) => node.x))
-      const edge = right
-        ? Math.min(
-            view.x + width / 2 / view.scale - PADDING / view.scale - wide,
-            reach + 40 / view.scale,
-          )
-        : Math.max(
-            view.x - width / 2 / view.scale + PADDING / view.scale + wide,
-            reach - 40 / view.scale,
-          )
-      const wrapped = new Map(side.map((node) => [node.id, rowsOf(node.label, wide * view.scale)]))
-      /* **Each leader leaves its dot along its spoke**, a short way out from
-         the hub, and only then turns for the column: the names stack in the
-         order of those turns, so no leader passes another note's dot. */
-      const stubOf = (node: Point): Point => {
-        const dx = node.x - hub.x
-        const dy = node.y - hub.y
-        const length = Math.hypot(dx, dy) || 1
-        const reach = 22 / view.scale
-        return { x: node.x + (dx / length) * reach, y: node.y + (dy / length) * reach }
-      }
-      const at = stack(
-        side.map((node) => ({
-          height: (wrapped.get(node.id)?.length ?? 1) * line,
-          id: node.id,
-          y: stubOf(node).y,
-        })),
-        top,
-        bottom,
-        GAP / view.scale,
-      )
-      for (const node of side) {
-        const look = current.node(node.id)
-        const y = (at.get(node.id) ?? node.y) + size
-        const end = right ? edge - 6 / view.scale : edge + 6 / view.scale
-        const strong = look.selected || look.raised || node.id === hovered
-        marks.push(
-          `<path d="M${node.x} ${node.y}L${stubOf(node).x} ${stubOf(node).y}L${end + (right ? -10 : 10) / view.scale} ${y - size * 0.35}L${end} ${y - size * 0.35}" fill="none" stroke="${current.quiet}" stroke-opacity="${strong ? 0.6 : 0.3}" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
-        )
-        ;(wrapped.get(node.id) ?? []).forEach((row, index) => {
-          marks.push(
-            `<text x="${edge}" y="${y + index * line}" text-anchor="${right ? 'start' : 'end'}" font-size="${size}" font-weight="${strong ? 600 : 500}" fill="${strong ? current.ink : current.quiet}" stroke="${current.ground}" stroke-width="${halo * 2}">${escaped(row)}</text>`,
-          )
-        })
-      }
-    }
   }
 
   const render = (): void => {
@@ -982,43 +943,32 @@ export const radialDriver = (
     }
   }
 
-  /** The view that fills the box with a group's fan, leaving room for a column of names each side. */
+  /** The view on a focused group, opened as a column with its names after it. */
   const focusView = (group: string): View | undefined => {
     const ids = groups.find((one) => one.name === group)?.ids.filter((id) => nodes.has(id)) ?? []
     const hub = hubAt.get(group)
-    const box = boundsOf(ids)
-    if (!box || !hub) {
+    if (ids.length === 0 || !hub) {
       return undefined
     }
     const { height, width } = sizeOfBox()
-    const wide = width >= 600
-    if (!wide && width > 1) {
-      /* The opened column: a unit a row, the hub's pill clear of the start, the column centered down the room the legend leaves. */
-      const scale = rowOf(ids.length)
-      const clear = clearing()
-      const pill = pillOf(group, countOf(group), false, shrink()).width
-      const atX = 18 + pill / 2
-      const atY = clear.top + (height - clear.top - clear.bottom) / 2
-      return {
-        scale,
-        x: hub.x - (atX - width / 2) / scale,
-        y: hub.y - (atY - height / 2) / scale,
-      }
-    }
-    /* Room each side for the column of names. */
-    const room = Math.min(COLUMN, width / 2 - 120) + 48
-    const fit = framing(
-      {
-        bottom: Math.max(box.bottom, hub.y),
-        left: Math.min(box.left, hub.x),
-        right: Math.max(box.right, hub.x),
-        top: Math.min(box.top, hub.y),
-      },
-      room,
+    /* The opened column: a unit a row, the column centered down the room the
+       legend leaves, and the hub, its notes and their names centered across,
+       the hub's pill clear of the start where they do not fit. */
+    const scale = rowOf(ids.length)
+    const clear = clearing()
+    const pill = pillOf(group, countOf(group), false, shrink()).width
+    const named = Math.min(
+      COLUMN,
+      Math.max(0, ...ids.map((id) => widthOf(nodes.get(id)?.label ?? '', NAME))),
     )
-    /* **No closer than a few times the whole ring**, so a group of a few notes is not stretched across the box. */
-    const whole = boundsOf()
-    return whole ? { ...fit, scale: Math.min(fit.scale, framing(whole).scale * 3.2) } : fit
+    const block = pill / 2 + 84 + 14 + named
+    const atX = Math.max(18 + pill / 2, (width - block) / 2)
+    const atY = clear.top + (height - clear.top - clear.bottom) / 2
+    return {
+      scale,
+      x: hub.x - (atX - width / 2) / scale,
+      y: hub.y - (atY - height / 2) / scale,
+    }
   }
 
   /* Drag to pan and the wheel to zoom, as far as the frame's gestures allow.
