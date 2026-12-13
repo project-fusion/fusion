@@ -528,12 +528,9 @@ impl Postgres {
             shared: false,
             worker: None,
         };
-        // A schema that was opened shared once is shared for every handle
-        // held to it, so a deletion job or an admin tool keeps its rules and
-        // its log. Only Cortex's own record says so, never a table's name.
-        if store.database.schema().is_none() {
-            return Ok(store);
-        }
+        // A schema that was opened shared once is shared for every handle,
+        // so a deletion job or an admin tool keeps its rules and its log.
+        // Only Cortex's own record says so, never a table's name.
         let mut transaction = store.database.begin().await?;
         let marked = shared_marked(&store.database, &mut transaction).await?;
         transaction.commit().await.map_err(storage_error)?;
@@ -1877,6 +1874,10 @@ impl Postgres {
         let mut transaction = self.database.begin().await?;
         if !shared_marked(&self.database, &mut transaction).await? {
             lock(&self.database, &mut transaction).await?;
+        }
+        // Read again under the lock: another first open may have made it
+        // while this one waited.
+        if !shared_marked(&self.database, &mut transaction).await? {
             let foreign: bool = self
                 .database
                 .scalar("SELECT to_regclass('changes') IS NOT NULL")
@@ -3411,21 +3412,80 @@ mod tests {
         with_organizations(1, |admin, organizations| async move {
             let store = shared(&admin, &organizations[0]).await;
             let first = by("alice", "web", "deploys are on Fridays");
+            let again = by("alice", "web", "we still deploy on Fridays");
             let second = by("alice", "web", "the release train leaves at noon");
             store.record(&first).await.unwrap();
+            store.record(&again).await.unwrap();
             store.record(&second).await.unwrap();
             let claim = store
                 .claim("w1", 10, Duration::from_secs(600))
                 .await
                 .unwrap();
-            assert_eq!(ids(&claim.episodes), vec![first.id, second.id]);
+            assert_eq!(ids(&claim.episodes), vec![first.id, again.id, second.id]);
             let worker = store.clone().fenced("w1");
             let fact = Fact::new("deploys are on Fridays", vec![first.id], 0.8);
             worker.assert_fact(&fact, None).await.unwrap();
+            assert!(worker.reinforce(fact.id, again.id).await.unwrap());
 
             // The pass stops here (a Busy error, say) and runs again.
             let left = worker.unconsolidated().await.unwrap();
-            assert_eq!(ids(&left), vec![second.id], "only what is not yet a fact");
+            assert_eq!(
+                ids(&left),
+                vec![second.id],
+                "neither a fact's source nor its reinforcement comes back"
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn two_first_opens_of_a_shared_store_at_once_both_succeed() {
+        with_organizations(1, |admin, organizations| async move {
+            let acme = &organizations[0];
+            let one = Postgres::opened(acme.store_on(&admin), false)
+                .await
+                .unwrap();
+            let other = Postgres::opened(acme.store_on(&admin), false)
+                .await
+                .unwrap();
+            assert!(!one.is_shared() && !other.is_shared());
+            let (one, other) = tokio::join!(one.shared(), other.shared());
+            assert!(one.unwrap().is_shared());
+            assert!(other.unwrap().is_shared());
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_handle_held_to_a_shared_schema_by_its_search_path_is_shared_too() {
+        with_organizations(1, |admin, organizations| async move {
+            let acme = &organizations[0];
+            let store = shared(&admin, acme).await;
+            let said = by("alice", "web", "the release is on Friday");
+            store.record(&said).await.unwrap();
+            let Ok(storage::Location::Postgres(location)) =
+                storage::Location::parse(&std::env::var(TEST_DATABASE).unwrap())
+            else {
+                unreachable!()
+            };
+            let pool = sqlx::postgres::PgPoolOptions::new()
+                .max_connections(2)
+                .connect_with(
+                    location
+                        .url
+                        .parse::<PgConnectOptions>()
+                        .unwrap()
+                        .options([("search_path", acme.schema.as_str())]),
+                )
+                .await
+                .unwrap();
+            let by_path = Postgres::opened(Database::new(pool, location.pooled), false)
+                .await
+                .unwrap();
+            assert!(by_path.is_shared());
+            by_path.forget_episode(said.id).await.unwrap();
+            let log = store.changes(0, 100).await.unwrap();
+            assert!(log.iter().all(|change| change.summary.is_none()), "{log:?}");
         })
         .await;
     }
