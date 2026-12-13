@@ -1,0 +1,1002 @@
+//! Signing in to the organization's shared memory: `cortex login`, `cortex
+//! logout`, and the service token every shared command starts from.
+//!
+//! The sign-in is the platform's OAuth flow for a public client, with PKCE:
+//! the browser comes back to one of a few fixed ports on this computer, since
+//! the platform matches a redirect's port exactly. The platform's tokens are
+//! kept in a file only you can read, and each command trades them for the
+//! service's own short-lived token. The platform turns a refresh token over on
+//! every use, so a refresh takes a file lock and reads the file again inside
+//! it: two commands at once refresh once.
+
+use std::{
+    fmt::{self, Write as _},
+    fs::{self, File, OpenOptions},
+    io::Write as _,
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+use aws_lc_rs::{
+    digest,
+    rand::{SecureRandom as _, SystemRandom},
+};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use chrono::{DateTime, Utc};
+use fusion_cortex_core::Error;
+use fusion_cortex_engram::shared::{private, Shared};
+use fusion_rules::error::{Failure, Outcome};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tokio::{
+    io::{AsyncReadExt as _, AsyncWriteExt as _},
+    net::TcpListener,
+};
+use uuid::Uuid;
+
+/// The loopback ports `cortex` is registered with at the platform, tried in
+/// order. A busy port is never traded for another, which the platform would
+/// refuse.
+pub const PORTS: [u16; 3] = [47_310, 47_311, 47_312];
+
+/// How long `login` waits for the browser.
+const WAIT: Duration = Duration::from_secs(300);
+
+/// How close to its end an access token is refreshed.
+const MARGIN: chrono::TimeDelta = chrono::TimeDelta::seconds(60);
+
+/// Where an organization's shared memory is, from the config file's `shared`
+/// object.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Place {
+    /// The page a person decides requests on, in their own session.
+    pub approvals: String,
+    /// The `cortex` client's id at the platform.
+    pub client: Uuid,
+    /// The platform's sign-in, which serves `/oauth/authorize`,
+    /// `/oauth/token` and `/logout` under it.
+    pub issuer: String,
+    /// The organization whose memory it is.
+    pub organization: Uuid,
+    /// The loopback ports `cortex` is registered with.
+    #[serde(default = "ports")]
+    pub ports: Vec<u16>,
+    /// The memory service.
+    pub service: String,
+}
+
+fn ports() -> Vec<u16> {
+    PORTS.to_vec()
+}
+
+impl Place {
+    /// The place, where both addresses keep a token private on the way.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`] for an address that is not `https` or this computer.
+    fn checked(&self) -> Outcome<&Self> {
+        for (name, address) in [("issuer", &self.issuer), ("service", &self.service)] {
+            if !private(address) {
+                return Err(Failure::input(
+                    format!("the shared {name} {address} is not https"),
+                    "a token is never sent in the clear",
+                ));
+            }
+        }
+        if self.ports.is_empty() {
+            return Err(Failure::input(
+                "no port to sign in on",
+                "the shared ports list is empty",
+            ));
+        }
+        Ok(self)
+    }
+
+    fn at(&self, path: &str) -> String {
+        format!("{}{path}", self.issuer.trim_end_matches('/'))
+    }
+
+    fn holds(&self, kept: &Credentials) -> bool {
+        kept.issuer == self.issuer
+            && kept.client == self.client
+            && kept.organization == self.organization
+            && kept.service == self.service
+    }
+}
+
+/// The platform's tokens for one place, as the credentials file keeps them.
+#[derive(Clone, Deserialize, Serialize)]
+struct Credentials {
+    access: String,
+    client: Uuid,
+    expires_at: DateTime<Utc>,
+    issuer: String,
+    organization: Uuid,
+    refresh: String,
+    service: String,
+}
+
+impl fmt::Debug for Credentials {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Credentials")
+            .field("expires_at", &self.expires_at)
+            .field("issuer", &self.issuer)
+            .field("organization", &self.organization)
+            .field("service", &self.service)
+            .finish_non_exhaustive()
+    }
+}
+
+/// What `login` reports.
+#[derive(Debug, Serialize)]
+pub struct Signed {
+    pub organization: Uuid,
+    pub service: String,
+}
+
+/// What `logout` reports.
+#[derive(Debug, Serialize)]
+pub struct Left {
+    /// Whether there was a sign-in to forget.
+    pub forgotten: bool,
+    /// Whether the platform ended the session too. Where it did not, the
+    /// refresh token lives on there until it is revoked.
+    pub ended: bool,
+}
+
+/// The folder the credentials file is kept in, in `data`.
+fn folder(data: &Path) -> PathBuf {
+    data.join("cortex")
+}
+
+fn credentials_path(data: &Path) -> PathBuf {
+    folder(data).join("credentials.json")
+}
+
+/// Signs in at `place`: listens on the first free port, shows the address the
+/// browser opens through `show`, waits for the platform to send it back, and
+/// keeps the tokens in `data` once the service accepts them.
+///
+/// # Errors
+///
+/// [`Failure`] where every port is taken, the sign-in is refused or not made
+/// in time, or the service refuses the tokens.
+pub async fn login(place: &Place, data: &Path, show: impl FnOnce(&str)) -> Outcome<Signed> {
+    place.checked()?;
+    let (listener, port) = listen(&place.ports).await?;
+    let redirect = format!("http://127.0.0.1:{port}/callback");
+    let verifier = random(32)?;
+    let state = random(16)?;
+    show(&authorize_url(
+        place,
+        &redirect,
+        &challenge(&verifier),
+        &state,
+    ));
+    let code = tokio::time::timeout(WAIT, callback(&listener, &state))
+        .await
+        .map_err(|_| {
+            Failure::input(
+                "not signed in",
+                "the browser did not come back within five minutes",
+            )
+            .hint("cortex login")
+        })??;
+    drop(listener);
+    let http = reqwest::Client::new();
+    let tokens = grant(
+        &http,
+        place,
+        &[
+            ("grant_type", "authorization_code"),
+            ("code", &code),
+            ("redirect_uri", &redirect),
+            ("client_id", &place.client.to_string()),
+            ("code_verifier", &verifier),
+        ],
+    )
+    .await?;
+    let kept = Credentials {
+        access: tokens.access,
+        client: place.client,
+        expires_at: tokens.expires_at,
+        issuer: place.issuer.clone(),
+        organization: place.organization,
+        refresh: tokens.refresh,
+        service: place.service.clone(),
+    };
+    Shared::exchange(&place.service, &kept.access, place.organization)
+        .await
+        .map_err(|error| refused_by_service(&error))?;
+    let _lock = lock(data).await?;
+    write(data, &kept)?;
+    Ok(Signed {
+        organization: place.organization,
+        service: place.service.clone(),
+    })
+}
+
+/// The organization's memory at `place`, with a fresh service token from the
+/// kept sign-in, refreshed first where it is about to end.
+///
+/// # Errors
+///
+/// [`Failure`] where there is no sign-in for `place`, the platform refuses
+/// the refresh, or the service refuses the sign-in.
+#[expect(
+    dead_code,
+    reason = "the shared commands, in the next change, start from it"
+)]
+pub async fn shared(place: &Place, data: &Path) -> Outcome<Shared> {
+    place.checked()?;
+    let access = fresh(place, data).await?;
+    Shared::exchange(&place.service, &access, place.organization)
+        .await
+        .map_err(|error| refused_by_service(&error))
+}
+
+/// The kept access token for `place`, refreshed under the lock where it ends
+/// within a minute.
+async fn fresh(place: &Place, data: &Path) -> Outcome<String> {
+    let kept = read(data)?
+        .filter(|kept| place.holds(kept))
+        .ok_or_else(not_signed_in)?;
+    if kept.expires_at - Utc::now() > MARGIN {
+        return Ok(kept.access);
+    }
+    let _lock = lock(data).await?;
+    // Another command may have refreshed while this one waited.
+    let kept = read(data)?
+        .filter(|kept| place.holds(kept))
+        .ok_or_else(not_signed_in)?;
+    if kept.expires_at - Utc::now() > MARGIN {
+        return Ok(kept.access);
+    }
+    let tokens = grant(
+        &reqwest::Client::new(),
+        place,
+        &[
+            ("grant_type", "refresh_token"),
+            ("refresh_token", &kept.refresh),
+            ("client_id", &place.client.to_string()),
+        ],
+    )
+    .await
+    .map_err(|failure| Failure::input("the sign-in has ended", failure.why).hint("cortex login"))?;
+    let access = tokens.access.clone();
+    write(
+        data,
+        &Credentials {
+            access: tokens.access,
+            expires_at: tokens.expires_at,
+            refresh: tokens.refresh,
+            ..kept
+        },
+    )?;
+    Ok(access)
+}
+
+/// Forgets the kept sign-in, and asks the platform to end its session.
+///
+/// # Errors
+///
+/// [`Failure`] where the credentials file cannot be removed.
+pub async fn logout(data: &Path) -> Outcome<Left> {
+    let _lock = lock(data).await?;
+    let Some(kept) = read(data)? else {
+        return Ok(Left {
+            forgotten: false,
+            ended: false,
+        });
+    };
+    let ended = private(&kept.issuer)
+        && reqwest::Client::new()
+            .post(format!(
+                "{}/logout?scope=local",
+                kept.issuer.trim_end_matches('/')
+            ))
+            .bearer_auth(&kept.access)
+            .send()
+            .await
+            .is_ok_and(|response| response.status().is_success());
+    let path = credentials_path(data);
+    fs::remove_file(&path).map_err(|error| cannot(&path, &error))?;
+    Ok(Left {
+        forgotten: true,
+        ended,
+    })
+}
+
+fn not_signed_in() -> Failure {
+    Failure::input(
+        "not signed in",
+        "there is no sign-in to this organization's shared memory",
+    )
+    .hint("cortex login")
+}
+
+fn refused_by_service(error: &Error) -> Failure {
+    match error {
+        Error::Status { status: 401, .. } => Failure::input(
+            "the shared memory service refused the sign-in",
+            "it is not a member's, or it has ended",
+        )
+        .hint("cortex login"),
+        other => Failure::input("cannot reach the shared memory service", other.to_string()),
+    }
+}
+
+fn cannot(path: &Path, error: &std::io::Error) -> Failure {
+    Failure::input(
+        format!("cannot write {}", path.display()),
+        error.to_string().to_lowercase(),
+    )
+}
+
+/// The first of `ports` free on the loopback address.
+async fn listen(ports: &[u16]) -> Outcome<(TcpListener, u16)> {
+    for &port in ports {
+        if let Ok(listener) = TcpListener::bind(("127.0.0.1", port)).await {
+            return Ok((listener, port));
+        }
+    }
+    let list: Vec<String> = ports.iter().map(u16::to_string).collect();
+    Err(Failure::input(
+        "cannot sign in",
+        format!("ports {} on this computer are all in use", list.join(", ")),
+    )
+    .hint("close what holds one of them, such as another cortex login"))
+}
+
+/// `bytes` random bytes, as unpadded base64url.
+fn random(bytes: usize) -> Outcome<String> {
+    let mut buffer = vec![0_u8; bytes];
+    SystemRandom::new()
+        .fill(&mut buffer)
+        .map_err(|_| Failure::input("cannot sign in", "this computer gave no random bytes"))?;
+    Ok(URL_SAFE_NO_PAD.encode(buffer))
+}
+
+/// PKCE's S256 challenge for `verifier`.
+fn challenge(verifier: &str) -> String {
+    URL_SAFE_NO_PAD.encode(digest::digest(&digest::SHA256, verifier.as_bytes()))
+}
+
+fn authorize_url(place: &Place, redirect: &str, challenge: &str, state: &str) -> String {
+    let query = [
+        ("response_type", "code"),
+        ("client_id", &place.client.to_string()),
+        ("redirect_uri", redirect),
+        ("code_challenge", challenge),
+        ("code_challenge_method", "S256"),
+        ("state", state),
+    ];
+    format!("{}?{}", place.at("/oauth/authorize"), encoded(&query))
+}
+
+fn encoded(pairs: &[(&str, &str)]) -> String {
+    pairs
+        .iter()
+        .map(|(name, value)| format!("{}={}", encode(name), encode(value)))
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+fn encode(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            out.push(char::from(byte));
+        } else {
+            let _ = write!(out, "%{byte:02X}");
+        }
+    }
+    out
+}
+
+fn decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        match bytes[at] {
+            b'+' => out.push(b' '),
+            b'%' if at + 2 < bytes.len() => {
+                let hex = std::str::from_utf8(&bytes[at + 1..at + 3]).ok();
+                match hex.and_then(|hex| u8::from_str_radix(hex, 16).ok()) {
+                    Some(byte) => {
+                        out.push(byte);
+                        at += 2;
+                    }
+                    None => out.push(b'%'),
+                }
+            }
+            byte => out.push(byte),
+        }
+        at += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Waits for the browser's return with `state`, and answers it. A request for
+/// another path, or with another state, is answered and passed over, so a page
+/// that guesses the port can neither end the wait nor hand in its own code.
+async fn callback(listener: &TcpListener, state: &str) -> Outcome<String> {
+    loop {
+        let Ok((mut stream, _)) = listener.accept().await else {
+            continue;
+        };
+        let mut buffer = vec![0_u8; 8192];
+        let mut read = 0;
+        while read < buffer.len() {
+            match stream.read(&mut buffer[read..]).await {
+                Ok(0) | Err(_) => break,
+                Ok(count) => read += count,
+            }
+            if buffer[..read]
+                .windows(4)
+                .any(|window| window == b"\r\n\r\n")
+            {
+                break;
+            }
+        }
+        let head = String::from_utf8_lossy(&buffer[..read]);
+        let target = head
+            .lines()
+            .next()
+            .and_then(|line| line.strip_prefix("GET "))
+            .and_then(|rest| rest.split(' ').next())
+            .unwrap_or_default();
+        let (path, query) = target.split_once('?').unwrap_or((target, ""));
+        let params: Vec<(String, String)> = query
+            .split('&')
+            .filter_map(|pair| pair.split_once('='))
+            .map(|(name, value)| (decode(name), decode(value)))
+            .collect();
+        let get = |name: &str| {
+            params
+                .iter()
+                .find(|(key, _)| key == name)
+                .map(|(_, value)| value.clone())
+        };
+        if path != "/callback" || get("state").as_deref() != Some(state) {
+            answer(&mut stream, 404, "Not found.").await;
+            continue;
+        }
+        if let Some(code) = get("code").filter(|code| !code.is_empty()) {
+            answer(
+                &mut stream,
+                200,
+                "Signed in to Cortex. You can close this tab and return to the terminal.",
+            )
+            .await;
+            return Ok(code);
+        }
+        answer(&mut stream, 200, "Not signed in. Return to the terminal.").await;
+        let why = get("error").unwrap_or_else(|| "no code came back".to_owned());
+        return Err(Failure::input(
+            "not signed in",
+            format!("the platform answered {}", short(&why)),
+        )
+        .hint("cortex login"));
+    }
+}
+
+async fn answer(stream: &mut tokio::net::TcpStream, status: u16, text: &str) {
+    let reason = if status == 200 { "OK" } else { "Not Found" };
+    let response = format!(
+        "HTTP/1.1 {status} {reason}\r\ncontent-type: text/plain; charset=utf-8\r\ncontent-length: {}\r\ncache-control: no-store\r\nconnection: close\r\n\r\n{text}",
+        text.len()
+    );
+    let _ = stream.write_all(response.as_bytes()).await;
+    let _ = stream.shutdown().await;
+}
+
+/// At most 120 characters of what the platform said, with nothing but
+/// printable ASCII, since it reaches the terminal.
+fn short(text: &str) -> String {
+    text.chars()
+        .filter(|character| character.is_ascii_graphic() || *character == ' ')
+        .take(120)
+        .collect()
+}
+
+struct Tokens {
+    access: String,
+    expires_at: DateTime<Utc>,
+    refresh: String,
+}
+
+/// The platform's token endpoint's answer to `form`.
+async fn grant(http: &reqwest::Client, place: &Place, form: &[(&str, &str)]) -> Outcome<Tokens> {
+    let response = http
+        .post(place.at("/oauth/token"))
+        .header("content-type", "application/x-www-form-urlencoded")
+        .header("accept", "application/json")
+        .body(encoded(form))
+        .send()
+        .await
+        .map_err(|error| {
+            Failure::input("cannot reach the platform", error.without_url().to_string())
+        })?;
+    let status = response.status();
+    let body: Value = response
+        .bytes()
+        .await
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or(Value::Null);
+    if !status.is_success() {
+        let said = body["error_description"]
+            .as_str()
+            .or_else(|| body["error"].as_str())
+            .or_else(|| body["msg"].as_str())
+            .unwrap_or("nothing");
+        return Err(Failure::input(
+            "the platform refused the sign-in",
+            format!("it answered {} and {}", status.as_u16(), short(said)),
+        ));
+    }
+    let text = |name: &str| {
+        body[name]
+            .as_str()
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+            .ok_or_else(|| {
+                Failure::input(
+                    "the platform refused the sign-in",
+                    format!("it gave no {name}"),
+                )
+            })
+    };
+    let lasts = body["expires_in"].as_i64().unwrap_or(0).clamp(0, 86_400);
+    Ok(Tokens {
+        access: text("access_token")?,
+        expires_at: Utc::now() + chrono::TimeDelta::seconds(lasts),
+        refresh: text("refresh_token")?,
+    })
+}
+
+/// Holds the credentials lock until dropped.
+async fn lock(data: &Path) -> Outcome<File> {
+    let dir = folder(data);
+    make_private_dir(&dir)?;
+    let path = dir.join("credentials.lock");
+    let file = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+        .map_err(|error| cannot(&path, &error))?;
+    tokio::task::spawn_blocking(move || file.lock().map(|()| file))
+        .await
+        .map_err(|_| Failure::input("cannot lock the credentials", "the lock was lost"))?
+        .map_err(|error| cannot(&path, &error))
+}
+
+fn make_private_dir(dir: &Path) -> Outcome<()> {
+    let mut builder = fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt as _;
+        builder.mode(0o700);
+    }
+    builder.create(dir).map_err(|error| cannot(dir, &error))
+}
+
+/// The kept credentials, or none.
+///
+/// # Errors
+///
+/// [`Failure`] where the file cannot be read, does not parse, or others on
+/// this computer could read it.
+fn read(data: &Path) -> Outcome<Option<Credentials>> {
+    let path = credentials_path(data);
+    let text = match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => {
+            return Err(Failure::input(
+                format!("cannot read {}", path.display()),
+                error.to_string().to_lowercase(),
+            ))
+        }
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode = fs::metadata(&path)
+            .map_err(|error| cannot(&path, &error))?
+            .permissions()
+            .mode();
+        if mode & 0o077 != 0 {
+            return Err(Failure::input(
+                format!("{} can be read by others", path.display()),
+                "a sign-in is kept only where you alone can read it",
+            )
+            .hint("cortex logout, then cortex login"));
+        }
+    }
+    serde_json::from_str(&text).map(Some).map_err(|error| {
+        Failure::input(
+            format!("{} does not parse", path.display()),
+            error.to_string(),
+        )
+        .hint("cortex logout, then cortex login")
+    })
+}
+
+/// Writes `kept` whole, readable by you alone, in place of what was kept.
+fn write(data: &Path, kept: &Credentials) -> Outcome<()> {
+    let dir = folder(data);
+    make_private_dir(&dir)?;
+    let path = credentials_path(data);
+    let temporary = dir.join(format!("credentials.{}.tmp", Uuid::new_v4()));
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        options.mode(0o600);
+    }
+    let text = serde_json::to_string(kept)
+        .map_err(|error| Failure::input("cannot keep the sign-in", error.to_string()))?;
+    let written = options.open(&temporary).and_then(|mut file| {
+        file.write_all(text.as_bytes())?;
+        file.sync_all()
+    });
+    if let Err(error) = written.and_then(|()| fs::rename(&temporary, &path)) {
+        let _ = fs::remove_file(&temporary);
+        return Err(cannot(&path, &error));
+    }
+    Ok(())
+}
+
+/// Opens `address` in the browser, where this computer has a way to.
+pub fn open_browser(address: &str) {
+    let opener = if cfg!(target_os = "macos") {
+        "open"
+    } else if cfg!(windows) {
+        "explorer"
+    } else {
+        "xdg-open"
+    };
+    let _ = std::process::Command::new(opener)
+        .arg(address)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    };
+
+    use super::*;
+
+    fn place(issuer: &str) -> Place {
+        Place {
+            approvals: "https://app.example.com/memory".to_owned(),
+            client: Uuid::nil(),
+            issuer: issuer.to_owned(),
+            organization: Uuid::from_u128(7),
+            ports: PORTS.to_vec(),
+            service: "https://memory.example.com".to_owned(),
+        }
+    }
+
+    fn scratch() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("cortex-login-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// A token endpoint on this computer that answers every request with
+    /// `refresh` turned over, counting the refreshes and the forms it saw.
+    async fn platform(
+        lasts: i64,
+    ) -> (String, Arc<AtomicUsize>, Arc<std::sync::Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let count = Arc::new(AtomicUsize::new(0));
+        let forms = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let (counted, seen) = (Arc::clone(&count), Arc::clone(&forms));
+        tokio::spawn(async move {
+            loop {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut buffer = vec![0_u8; 8192];
+                let mut read = 0;
+                loop {
+                    let got = stream.read(&mut buffer[read..]).await.unwrap();
+                    read += got;
+                    let text = String::from_utf8_lossy(&buffer[..read]).into_owned();
+                    if let Some((head, body)) = text.split_once("\r\n\r\n") {
+                        let length: usize = head
+                            .lines()
+                            .find_map(|line| {
+                                line.to_lowercase()
+                                    .strip_prefix("content-length: ")
+                                    .map(str::to_owned)
+                            })
+                            .and_then(|value| value.trim().parse().ok())
+                            .unwrap_or(0);
+                        if body.len() >= length || got == 0 {
+                            break;
+                        }
+                    }
+                    if got == 0 {
+                        break;
+                    }
+                }
+                let text = String::from_utf8_lossy(&buffer[..read]).into_owned();
+                let body = text
+                    .split_once("\r\n\r\n")
+                    .map_or_else(String::new, |(_, body)| body.to_owned());
+                let turn = counted.fetch_add(1, Ordering::SeqCst);
+                seen.lock().unwrap().push(body);
+                // Slow enough that a second refresher waits on the lock.
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                let answer = serde_json::json!({
+                    "access_token": format!("access-{turn}"),
+                    "refresh_token": format!("refresh-{turn}"),
+                    "expires_in": lasts,
+                    "token": "service",
+                })
+                .to_string();
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{answer}",
+                    answer.len()
+                );
+                stream.write_all(response.as_bytes()).await.unwrap();
+            }
+        });
+        (format!("http://127.0.0.1:{port}/auth/v1"), count, forms)
+    }
+
+    fn kept(place: &Place, expires_at: DateTime<Utc>) -> Credentials {
+        Credentials {
+            access: "access-old".to_owned(),
+            client: place.client,
+            expires_at,
+            issuer: place.issuer.clone(),
+            organization: place.organization,
+            refresh: "refresh-old".to_owned(),
+            service: place.service.clone(),
+        }
+    }
+
+    #[test]
+    fn the_challenge_is_s256_of_the_verifier() {
+        assert_eq!(
+            challenge("abc"),
+            "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0"
+        );
+        let verifier = random(32).unwrap();
+        assert_eq!(verifier.len(), 43);
+        assert_ne!(verifier, random(32).unwrap());
+    }
+
+    #[test]
+    fn the_authorize_address_carries_the_challenge_and_state() {
+        let place = place("https://auth.example.com/auth/v1/");
+        let url = authorize_url(&place, "http://127.0.0.1:47310/callback", "c+/", "s t");
+        assert!(
+            url.starts_with("https://auth.example.com/auth/v1/oauth/authorize?response_type=code&")
+        );
+        assert!(url.contains("redirect_uri=http%3A%2F%2F127.0.0.1%3A47310%2Fcallback"));
+        assert!(url.contains("code_challenge=c%2B%2F&code_challenge_method=S256&state=s%20t"));
+        assert_eq!(decode("s%20t+u%2"), "s t u%2");
+    }
+
+    #[test]
+    fn a_place_in_the_clear_is_refused() {
+        assert!(place("http://auth.example.com").checked().is_err());
+        assert!(place("http://127.0.0.1:9999").checked().is_ok());
+        let mut open = place("https://auth.example.com");
+        open.service = "http://memory.example.com".to_owned();
+        assert!(open.checked().is_err());
+    }
+
+    async fn browse(port: u16, target: &str) -> String {
+        let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .unwrap();
+        stream
+            .write_all(format!("GET {target} HTTP/1.1\r\nhost: 127.0.0.1\r\n\r\n").as_bytes())
+            .await
+            .unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).await.unwrap();
+        answer
+    }
+
+    #[tokio::test]
+    async fn the_callback_takes_only_its_own_state() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let browser = tokio::spawn(async move {
+            let other = browse(port, "/favicon.ico").await;
+            let forged = browse(port, "/callback?code=theirs&state=guess").await;
+            let real = browse(port, "/callback?code=ours&state=right").await;
+            (other, forged, real)
+        });
+        let code = callback(&listener, "right").await.unwrap();
+        let (other, forged, real) = browser.await.unwrap();
+        assert_eq!(code, "ours");
+        assert!(other.starts_with("HTTP/1.1 404"));
+        assert!(
+            forged.starts_with("HTTP/1.1 404"),
+            "a guessed state hands in nothing"
+        );
+        assert!(real.contains("Signed in to Cortex"));
+
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(
+            async move { browse(port, "/callback?error=access_denied%0A&state=right").await },
+        );
+        let failure = callback(&listener, "right").await.unwrap_err();
+        assert_eq!(failure.why, "the platform answered access_denied");
+    }
+
+    #[tokio::test]
+    async fn every_taken_port_is_named_and_none_is_traded() {
+        let first = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = first.local_addr().unwrap().port();
+        let failure = listen(&[port]).await.unwrap_err();
+        assert!(failure.why.contains(&port.to_string()));
+    }
+
+    #[tokio::test]
+    async fn the_credentials_are_yours_alone_and_never_printed() {
+        let data = scratch();
+        let place = place("https://auth.example.com");
+        write(&data, &kept(&place, Utc::now())).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let path = credentials_path(&data);
+            assert_eq!(
+                fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+            assert_eq!(
+                fs::metadata(folder(&data)).unwrap().permissions().mode() & 0o777,
+                0o700
+            );
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+            assert!(read(&data).is_err(), "readable by others is refused");
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let printed = format!("{:?}", read(&data).unwrap().unwrap());
+        assert!(!printed.contains("access-old") && !printed.contains("refresh-old"));
+        fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_token_in_date_is_used_and_another_place_is_not_signed_in() {
+        let data = scratch();
+        let place = place("https://auth.example.com");
+        write(
+            &data,
+            &kept(&place, Utc::now() + chrono::TimeDelta::minutes(30)),
+        )
+        .unwrap();
+        assert_eq!(fresh(&place, &data).await.unwrap(), "access-old");
+        let mut elsewhere = place.clone();
+        elsewhere.organization = Uuid::from_u128(8);
+        assert_eq!(
+            fresh(&elsewhere, &data).await.unwrap_err().what,
+            "not signed in"
+        );
+        fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn two_commands_at_once_refresh_once() {
+        let (issuer, count, forms) = platform(3600).await;
+        let data = scratch();
+        let place = place(&issuer);
+        write(&data, &kept(&place, Utc::now())).unwrap();
+        let (one, two) = tokio::join!(fresh(&place, &data), fresh(&place, &data));
+        assert_eq!(one.unwrap(), "access-0");
+        assert_eq!(two.unwrap(), "access-0");
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+        let form = forms.lock().unwrap()[0].clone();
+        assert!(
+            form.contains("grant_type=refresh_token") && form.contains("refresh_token=refresh-old")
+        );
+        let kept = read(&data).unwrap().unwrap();
+        assert_eq!(
+            kept.refresh, "refresh-0",
+            "the turned-over refresh token is kept"
+        );
+        fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_sign_in_is_kept_once_the_service_accepts_it() {
+        let (issuer, _, forms) = platform(3600).await;
+        let data = scratch();
+        let mut place = place(&issuer);
+        place.service = issuer.trim_end_matches("/auth/v1").to_owned();
+        let free = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        place.ports = vec![free.local_addr().unwrap().port()];
+        drop(free);
+        let (shown, address) = tokio::sync::oneshot::channel::<String>();
+        let browser = tokio::spawn(async move {
+            let address = address.await.unwrap();
+            let query = address.split_once('?').unwrap().1;
+            let get = |name: &str| {
+                query
+                    .split('&')
+                    .find_map(|pair| pair.strip_prefix(&format!("{name}=")))
+                    .map(decode)
+                    .unwrap()
+            };
+            let redirect = get("redirect_uri");
+            let port: u16 = redirect
+                .trim_start_matches("http://127.0.0.1:")
+                .trim_end_matches("/callback")
+                .parse()
+                .unwrap();
+            assert_eq!(get("code_challenge_method"), "S256");
+            browse(
+                port,
+                &format!("/callback?code=ours&state={}", encode(&get("state"))),
+            )
+            .await;
+            get("code_challenge")
+        });
+        let signed = login(&place, &data, |address| {
+            shown.send(address.to_owned()).unwrap();
+        })
+        .await
+        .unwrap();
+        let sent_challenge = browser.await.unwrap();
+        assert_eq!(signed.organization, place.organization);
+
+        let forms = forms.lock().unwrap().clone();
+        assert!(forms[0].contains("grant_type=authorization_code&code=ours&"));
+        let verifier = forms[0]
+            .split('&')
+            .find_map(|pair| pair.strip_prefix("code_verifier="))
+            .unwrap();
+        assert_eq!(
+            challenge(&decode(verifier)),
+            sent_challenge,
+            "the verifier answers the challenge"
+        );
+        assert!(
+            forms[1].contains(&place.organization.to_string()),
+            "the service was asked"
+        );
+        let kept = read(&data).unwrap().unwrap();
+        assert_eq!(
+            (kept.access.as_str(), kept.refresh.as_str()),
+            ("access-0", "refresh-0")
+        );
+        fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[tokio::test]
+    async fn logging_out_forgets_the_sign_in() {
+        let (issuer, _, _) = platform(3600).await;
+        let data = scratch();
+        let place = place(&issuer);
+        write(&data, &kept(&place, Utc::now())).unwrap();
+        let left = logout(&data).await.unwrap();
+        assert!(left.forgotten && left.ended);
+        assert!(read(&data).unwrap().is_none());
+        assert!(!logout(&data).await.unwrap().forgotten);
+        fs::remove_dir_all(&data).unwrap();
+    }
+}

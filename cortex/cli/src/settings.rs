@@ -51,6 +51,8 @@ pub struct File {
     pub read: Option<Vec<String>>,
     pub scope: Option<String>,
     pub script: Option<PathBuf>,
+    /// Where the organization's shared memory is.
+    pub shared: Option<crate::login::Place>,
     pub store: Option<String>,
 }
 
@@ -98,6 +100,8 @@ pub struct Settings {
     pub scope: Scope,
     /// The script the `scripted` provider and embedder answer from.
     pub script: Option<PathBuf>,
+    /// Where the organization's shared memory is, where it has one.
+    pub shared: Option<crate::login::Place>,
     pub store: String,
 }
 
@@ -161,6 +165,7 @@ impl Settings {
             read,
             scope,
             script: given.script.or(file.script),
+            shared: file.shared,
             store,
         })
     }
@@ -255,7 +260,7 @@ fn home() -> Option<PathBuf> {
 }
 
 /// Where your data goes: `$XDG_DATA_HOME`, then each platform's own place.
-fn data_dir() -> Option<PathBuf> {
+pub fn data_dir() -> Option<PathBuf> {
     platform_dir("XDG_DATA_HOME", ".local/share")
 }
 
