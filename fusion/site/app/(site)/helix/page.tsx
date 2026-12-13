@@ -78,7 +78,7 @@ export default function Page() {
                 <Link data-button="solid" data-button-tone="primary" href="/design/components">
                   Browse the Components
                 </Link>
-                <Link data-button="subtle" href="/design/docs">
+                <Link data-button="outlined" href="/design/docs">
                   Read the Docs
                 </Link>
               </helix-flex>

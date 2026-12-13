@@ -248,12 +248,27 @@ const MARKS: Record<MarkId, { large: ReactElement; small: ReactElement }> = {
 export const hasMark = (id: string): id is MarkId => id in MARKS
 
 /**
+ * Where each mark's small form sits in its 100-unit box, stroke included:
+ * x, y, width, and height. Measured in the browser on December 13, 2026. A
+ * bare mark is drawn from these, so it starts where its ink starts and lines
+ * up with text beside it.
+ */
+const BOUNDS: Record<MarkId, [number, number, number, number]> = {
+  cortex: [18.6, 14.4, 63.0, 71.2],
+  folio: [15.0, 10.1, 70.0, 79.9],
+  hartley: [6.1, 18.5, 92.3, 63.0],
+  helix: [3.6, 24.2, 92.9, 51.7],
+  maps: [17.9, 1.9, 64.4, 91.3],
+}
+
+/**
  * A product's mark on its tile, `size` pixels square. At 32 and below it
  * draws the small form, which holds its stroke at favicon sizes.
  *
- * `bare` drops the tile and draws the mark alone, filling its box, for a mark
- * that sits inside a line of text, such as the chip over a product page's
- * headline.
+ * `bare` drops the tile and draws the small form alone, cropped to its ink,
+ * for a mark in a line of text such as the name over a product page's
+ * headline. Its area matches a `size`-pixel square, so the five marks weigh
+ * the same beside one another whatever their proportions.
  */
 export function ProductMark({
   bare = false,
@@ -266,15 +281,17 @@ export function ProductMark({
 }) {
   const mark = MARKS[id]
   if (bare) {
+    const [x, y, width, height] = BOUNDS[id]
+    const scale = size / Math.sqrt(width * height)
     return (
       <svg
         aria-hidden="true"
         className={`${styles.tile} ${styles.bare}`}
-        height={size}
-        viewBox="0 0 100 100"
-        width={size}
+        height={Math.round(height * scale)}
+        viewBox={`${x} ${y} ${width} ${height}`}
+        width={Math.round(width * scale)}
       >
-        {size <= 32 ? mark.small : mark.large}
+        {mark.small}
       </svg>
     )
   }

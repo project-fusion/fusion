@@ -223,7 +223,7 @@ export const PRODUCTS: Product[] = [
     name: 'Folio',
     places: [
       { href: 'https://folio.fusion.dev', title: 'Join the Waitlist' },
-      { href: '/pricing#folio', title: 'Pricing' },
+      { href: '/folio#content', title: 'Content' },
     ],
     role: 'The CMS',
     /* Invitation-only from mid-January (launch plan D4); no later date is
