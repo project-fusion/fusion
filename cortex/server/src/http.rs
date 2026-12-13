@@ -221,7 +221,9 @@ impl Server {
             ));
         }
         if !plain_account(&member.account) {
-            return Err(Refusal::unavailable(
+            return Err(Refusal::new(
+                502,
+                "bad_platform",
                 "The platform named an account Cortex cannot write.",
             ));
         }

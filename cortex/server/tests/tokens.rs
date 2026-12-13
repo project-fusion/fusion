@@ -43,6 +43,17 @@ struct Platform {
 
 impl Platform {
     fn answer(&self, token: &str, organization: Uuid) -> Result<Member, Refusal> {
+        // Like a platform that says so, an organization no one is in does
+        // not exist.
+        let known = self
+            .members
+            .lock()
+            .unwrap()
+            .keys()
+            .any(|(_, held)| *held == organization);
+        if !known {
+            return Err(Refusal::not_found("No such organization."));
+        }
         let sign_in = self
             .sign_ins
             .get(token)
@@ -294,7 +305,7 @@ async fn a_platform_answering_for_another_organization_or_from_the_future_is_ref
     let (status, _) = exchange(&world.server, "/v1/token", Some("odd"), world.acme).await;
     assert_eq!(
         status,
-        StatusCode::SERVICE_UNAVAILABLE,
+        StatusCode::BAD_GATEWAY,
         "an account it cannot write"
     );
 }
@@ -310,6 +321,13 @@ async fn an_organization_one_is_not_in_looks_like_one_that_does_not_exist() {
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
+    // Globex exists (bob is in it); alice is not in it.
+    world
+        .platform
+        .members
+        .lock()
+        .unwrap()
+        .insert(("bob".to_owned(), world.globex), Role::Member);
     world
         .platform
         .members
@@ -376,6 +394,19 @@ async fn a_forged_malformed_or_overlong_token_is_refused() {
     let (_, answer) = exchange(&world.server, "/v1/token", Some("cli-alice"), world.acme).await;
     let good = token(&answer);
     let parts: Vec<&str> = good.split('.').collect();
+    // The same key's signature over the same body, without the audience,
+    // as a signature this key made for anything else would be.
+    let unaddressed = {
+        use aws_lc_rs::signature::Ed25519KeyPair;
+        let pair = Ed25519KeyPair::from_pkcs8(&pkcs8).unwrap();
+        let bare = pair.sign(format!("{}.{}", parts[0], parts[1]).as_bytes());
+        format!(
+            "{}.{}.{}",
+            parts[0],
+            parts[1],
+            URL_SAFE_NO_PAD.encode(bare.as_ref())
+        )
+    };
 
     let mut changed: Value =
         serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[1]).unwrap()).unwrap();
@@ -401,13 +432,14 @@ async fn a_forged_malformed_or_overlong_token_is_refused() {
     ));
     for (token, why) in [
         (forged, "another organization written in"),
+        (unaddressed, "a signature without the audience"),
         (
             format!("k9.{}.{}", parts[1], parts[2]),
             "a key it does not list",
         ),
         (format!("{good}.extra"), "four parts"),
         (format!("{}.{}.", parts[0], parts[1]), "an empty signature"),
-        (padded, "padded base64"),
+        (padded, "a changed body"),
         (stranger, "another key under the same id"),
         (overlong, "a longer life than the service gives"),
         (ahead, "issued in the future"),
