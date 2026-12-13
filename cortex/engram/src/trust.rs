@@ -116,7 +116,7 @@ impl Trust {
     /// assert_eq!(Trust::after([&notes, &page]), Trust::Untrusted);
     /// assert_eq!(Trust::after([]), Trust::Untrusted);
     /// ```
-    #[cfg(feature = "consolidate")]
+    #[cfg(feature = "trace")]
     pub fn after<'a>(read: impl IntoIterator<Item = &'a fusion_cortex_trace::Node>) -> Self {
         use fusion_cortex_trace::Detail;
         read.into_iter()
