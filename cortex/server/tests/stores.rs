@@ -52,7 +52,7 @@ fn lazy() -> Database {
     Database::new(pool, location.pooled)
 }
 
-async fn body(response: hyper::Response<http_body_util::Full<Bytes>>) -> serde_json::Value {
+async fn body(response: hyper::Response<fusion_cortex_server::Body>) -> serde_json::Value {
     use http_body_util::BodyExt;
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
     serde_json::from_slice(&bytes).unwrap()

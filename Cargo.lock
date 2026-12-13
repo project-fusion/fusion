@@ -1266,6 +1266,7 @@ dependencies = [
  "chrono",
  "fusion-cortex-core",
  "fusion-cortex-engram",
+ "futures-util",
  "http-body-util",
  "hyper",
  "hyper-util",

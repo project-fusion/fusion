@@ -14,6 +14,7 @@ base64.workspace = true
 chrono.workspace = true
 fusion-cortex-core = { workspace = true, features = ["postgres"] }
 fusion-cortex-engram = { workspace = true, features = ["postgres"] }
+futures-util.workspace = true
 http-body-util.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true

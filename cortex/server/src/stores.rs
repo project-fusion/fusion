@@ -67,6 +67,12 @@ impl Stores {
         Ok(open.entry(organization).or_insert(opened).clone())
     }
 
+    /// The login's own pool, for the one connection that listens for every
+    /// organization's changes.
+    pub(crate) fn pool(&self) -> sqlx::PgPool {
+        self.database.pool().clone()
+    }
+
     /// A handle on the database held to `organization`'s schema and role,
     /// for the server's own tables there.
     ///
