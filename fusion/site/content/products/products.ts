@@ -10,9 +10,12 @@ export type ProductState = 'Released' | 'Beta' | 'Alpha' | 'Coming Soon'
  * The tag tone for a state. A released product carries no tag at all: a tag
  * says a product is not done yet (the owner, December 13, 2026, who also ruled
  * out "Building" for the standard Coming Soon, Alpha and Beta).
+ *
+ * **One quiet tone for every state** (queue row 788, December 13, 2026): the
+ * word says which state it is. A tan Alpha beside blue Betas drew the eye to
+ * the tags ahead of the names they sit beside.
  */
-export const stateAppearance = (state: ProductState) =>
-  state === 'Beta' ? 'info' : state === 'Alpha' ? 'warning' : 'neutral'
+export const stateAppearance = (_state: ProductState) => 'neutral' as const
 
 /** Whether a product shows its state, which a released one does not. */
 export const showsState = (state: ProductState) => state !== 'Released'
@@ -102,8 +105,12 @@ export interface Product {
    * product's page. Empty where the product's page is the only place yet.
    */
   places: { href: string; title: string }[]
-  /** A part of it named and not here yet, shown with a Coming Soon tag under it. */
-  soon?: string
+  /**
+   * A part of it with a state of its own, shown with its places under the
+   * product's line: Cortex's hosted team memory, a beta by invitation while
+   * Cortex itself is released.
+   */
+  part?: { href: string; state: ProductState; title: string }
   /**
    * The paragraph the landing page gives it.
    *
@@ -392,14 +399,14 @@ export const PRODUCTS: Product[] = [
     install: 'npm install --global @fusion.dev/cortex-cli',
     mark: 'cortex',
     name: 'Cortex',
-    places: [
-      { href: '/cortex/docs', title: 'Docs' },
-      { href: '/cortex#trace-example', title: 'An Example Trace' },
-    ],
-    role: 'The mind',
-    soon: 'Hosted Team Memory',
     /* Released: open source and published (the owner, December 13, 2026).
-       Only its hosted team memory is Coming Soon, until that beta opens. */
+       Its hosted team memory opened on December 13, 2026 as a beta, by
+       invitation, which its row on the pricing page says. */
+    part: { href: '/pricing#cortex', state: 'Beta', title: 'Team Memory' },
+    /* Docs, then the hosted team memory as its `part`: one row with the
+       tag. The example trace is on the Cortex page, a scroll from its top. */
+    places: [{ href: '/cortex/docs', title: 'Docs' }],
+    role: 'The mind',
     state: 'Released',
     summary: 'Memory and provenance for AI systems, kept when you change models.',
   },
