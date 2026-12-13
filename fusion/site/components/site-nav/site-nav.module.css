@@ -45,6 +45,12 @@
 /* **The Products panel floats under the bar, a card of its own glass**, not a
    band joined to the bar (the owner's lead, H, December 13, 2026): the site's
    glass and blur, a hairline, the landing page's lit top edge and a cast. */
+/* Room for three columns, where the megamenu's own measure is 52rem: the
+   two sides and the featured card at 1440 need 62. */
+.navPanel {
+  --megamenu-size: 62rem;
+}
+
 .navPanel::part(surface) {
   backdrop-filter: var(--site-glass-backdrop);
   background: var(--site-glass);
