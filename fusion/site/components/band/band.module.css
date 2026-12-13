@@ -77,7 +77,9 @@
   display: grid;
   margin-inline: auto;
   max-inline-size: var(--site-band-measure);
-  overflow: hidden;
+  /* `clip` and not `hidden`: both cut the corners, and only `hidden` makes the
+     card a scroll container, which stops a sticky column inside it. */
+  overflow: clip;
   inline-size: 100%;
 }
 

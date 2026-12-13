@@ -40,10 +40,10 @@ const STATE_LABEL = {
 } as const
 
 const DAY_LABEL = {
-  down: 'no probe answered',
-  none: 'no probes',
-  partial: 'some probes failed',
-  up: 'every probe answered',
+  down: 'no check answered',
+  none: 'no checks',
+  partial: 'some checks failed',
+  up: 'every check answered',
 } as const
 
 export default async function Page() {
@@ -72,7 +72,7 @@ export default async function Page() {
             {status ? ` Updated ${when(status.at)}.` : ' Try again in a few minutes.'}
           </helix-text>
           <helix-flex data-density="lg" gap="sm" wrap>
-            <a data-button="subtle" href="/status/feed.xml">
+            <a data-button="solid" data-button-tone="primary" href="/status/feed.xml">
               Subscribe to Incident Updates
             </a>
           </helix-flex>
@@ -117,7 +117,7 @@ export default async function Page() {
                         30 days ago
                       </helix-text>
                       <helix-text class={styles.uptime} scale="caption">
-                        {total ? `${total} uptime` : 'No probes yet'}
+                        {total ? `${total} uptime` : 'No checks yet'}
                       </helix-text>
                       <helix-text emphasis="muted" scale="caption">
                         Today
@@ -129,7 +129,7 @@ export default async function Page() {
             </div>
             {since ? (
               <helix-text as="p" class={styles.note} emphasis="muted" scale="caption">
-                Checks began on {longDay(since)}. Days before that have no probes.
+                Checks began on {longDay(since)}. Days before that have no checks.
               </helix-text>
             ) : null}
           </div>

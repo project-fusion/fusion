@@ -214,7 +214,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
               <Eyebrow>{points?.kicker}</Eyebrow>
               <SectionTitle>{points?.title}</SectionTitle>
               <Lede>{points?.body?.[0]}</Lede>
-              <Snippet code={POINTS_MARKUP} label="The markup" language="html" />
+              <Snippet code={POINTS_MARKUP} label="The markup" language="html" wrap />
             </helix-flex>
             <div className={band.bandSection}>
               <MapsPoints credit={credit} />
@@ -311,7 +311,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
             <SectionTitle>{started?.title}</SectionTitle>
             <Lede>{started?.body?.[0]}</Lede>
             <div className={styles.mapsInstall}>
-              <Snippet code={MAP_INSTALL} label="Install" language="sh" />
+              <Snippet code={MAP_INSTALL} label="Install" language="sh" wrap />
             </div>
             <helix-flex class="siteActions" data-density="lg">
               <Link data-button="solid" data-button-tone="primary" href="/design/docs/maps">

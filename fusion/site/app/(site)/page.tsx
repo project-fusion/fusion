@@ -106,11 +106,6 @@ export default async function Home() {
               <helix-flex class={band.bandCell} direction="column" gap="md" key={one.name}>
                 <Eyebrow>{one.name}</Eyebrow>
                 <Claim>{one.claim}</Claim>
-                <ul className={styles.proofList}>
-                  {one.bullets.map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-                </ul>
               </helix-flex>
             ))}
           </div>

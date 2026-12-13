@@ -35,15 +35,15 @@ export const metadata = pageMetadata({
 const ACCOUNTS = [
   {
     body: 'Engram keeps what a system has seen and what it has learned, as two stores, and moves facts from the first to the second.',
-    name: 'What it knows',
+    name: 'What It Knows',
   },
   {
     body: 'Trace links every memory, context, and output to its inputs, so you can follow any claim back to the source it came from.',
-    name: 'Where it learned it',
+    name: 'Where It Learned It',
   },
   {
     body: 'The record is kept apart from the model. Replace the model, and what the system knows and where it came from stays.',
-    name: 'How far to trust it',
+    name: 'How Far to Trust It',
   },
 ]
 
@@ -182,7 +182,7 @@ export default function Page() {
             reader can check about any fact Cortex keeps. */}
         <Band>
           <helix-flex class={band.bandSection} direction="column" gap="md">
-            <Eyebrow>Why a memory layer</Eyebrow>
+            <Eyebrow>Memory</Eyebrow>
             <SectionTitle>The Record Stays When You Replace the Model</SectionTitle>
             <Lede>
               Cortex records what a system knows, where it learned it, and how far to trust it. That
@@ -207,19 +207,16 @@ export default function Page() {
             page, and the one place it asks for something. */}
         <section className={styles.closingCard} data-band data-closing id="close">
           <helix-flex align-items="center" data-shell direction="column" gap="lg">
-            <SectionTitle>Work With Us</SectionTitle>
-            <Lede>
-              We take on work that also improves Cortex, so each engagement adds to the foundation.
-            </Lede>
-            <a
-              className="siteActions"
-              data-button="solid"
-              data-button-tone="primary"
-              data-density="lg"
-              href="/contact"
-            >
-              Start a Conversation
-            </a>
+            <SectionTitle>Start Building With Cortex</SectionTitle>
+            <Lede>Install the command line, then follow the quickstart.</Lede>
+            <helix-flex class="siteActions" data-density="lg" gap="sm" justify-content="center" wrap>
+              <Link data-button="solid" data-button-tone="primary" href="/cortex/docs/quickstart">
+                Read the Quickstart
+              </Link>
+              <Link data-button="subtle" href="/contact">
+                Start a Conversation
+              </Link>
+            </helix-flex>
           </helix-flex>
         </section>
       </div>

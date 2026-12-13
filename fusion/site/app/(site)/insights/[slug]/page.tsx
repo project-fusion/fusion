@@ -92,7 +92,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
                   way they go; this sits beside a heading, where the same glyph is
                   decoration on a link that already reads as one. */}
             <Link data-link="quiet" href="/insights">
-              All insights
+              All Insights
             </Link>
           </helix-flex>
 
@@ -114,7 +114,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
                 >
                   <helix-flex direction="column" gap="2xs">
                     <helix-flex align-items="center" data-density="sm" gap="xs">
-                      <helix-tag>{other.topic}</helix-tag>
+                      <helix-tag tone="accent">{other.topic}</helix-tag>
                       <helix-text emphasis="muted" scale="caption">
                         {other.minutes} min
                       </helix-text>
@@ -180,7 +180,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
            */}
           <Link className={styles.insightTrail} data-button="ghost" href="/insights">
             <helix-icon name="caret-left"></helix-icon>
-            All insights
+            All Insights
           </Link>
         </>
       }

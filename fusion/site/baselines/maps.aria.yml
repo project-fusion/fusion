@@ -71,7 +71,7 @@
     - radio "Site" [checked]
     - radio "Light"
     - radio "Dark"
-  - paragraph: Why Helix
+  - paragraph: Theme
   - heading "Themed Maps, Written in HTML" [level=2]
   - paragraph: Your brand
   - paragraph: Styled with your theme.
@@ -116,7 +116,7 @@
     - link "OpenStreetMap":
       - /url: https://www.openstreetmap.org/copyright
     - status
-  - paragraph: What you can add
+  - paragraph: Elements
   - heading "All HTML Elements" [level=2]
   - paragraph: Place markers, routes, and live positions inside the map. Each takes a tone, such as primary or danger, for its color.
   - paragraph: Markers
@@ -189,7 +189,7 @@
       - button "Face north"
     - status
   - button "Show the Next Frame"
-  - paragraph: On every map
+  - paragraph: Style
   - heading "Landmarks, Highway Signs, and Your Typeface" [level=2]
   - paragraph: The style Helix makes from your theme draws landmarks, highway signs, and a globe on every map. An option on the style or the frame adds each of the rest.
   - paragraph: Landmarks
@@ -210,7 +210,7 @@
   - paragraph: A Layers Menu
   - text: One button opens a menu with a tile for each layer you add. Press a tile to turn its layer on or off. A route and its dotted legs share one tile.
   - code: controls="layers"
-  - paragraph: Get started
+  - paragraph: Install
   - heading "Install With One Command" [level=2]
   - paragraph: Helix, the map connector, and MapLibre.
   - text: Install
@@ -218,7 +218,7 @@
   - code: bun add @fusion.dev/helix @fusion.dev/helix-map maplibre-gl
   - link "Read the Maps Guide":
     - /url: /design/docs/maps
-  - paragraph: Under the hood
+  - paragraph: Parts
   - heading "Six Parts, From Elements to Tiles" [level=2]
   - paragraph: MapLibre or Leaflet draws the map itself.
   - list:
@@ -283,10 +283,10 @@
     - link "Contact":
       - /url: /contact
     - text: Legal
-    - link "Terms of use":
+    - link "Terms of Use":
       - /url: /legal/terms
     - link "Privacy":
       - /url: /legal/privacy
-    - link "Acceptable use":
+    - link "Acceptable Use":
       - /url: /legal/acceptable-use
 - alert

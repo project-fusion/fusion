@@ -243,11 +243,11 @@ export function ComponentBrowser({
                   decoration that happens to point right. */}
             <Link data-button href="/design/components/button">
               <helix-icon name="flag-banner-fold"></helix-icon>
-              Start
+              Start With Button
             </Link>
             <Link data-button href="/design/sandbox">
               <helix-icon name="microscope"></helix-icon>
-              Sandbox
+              Open the Sandbox
             </Link>
           </helix-button-group>
         </helix-flex>

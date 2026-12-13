@@ -130,7 +130,6 @@
 .note {
   display: block;
   margin-block-start: var(--helix-space-md);
-  padding-inline: var(--helix-space-lg);
 }
 
 .empty {
@@ -163,8 +162,3 @@
   gap: var(--helix-space-2xs);
 }
 
-@media (max-width: 40rem) {
-  .note {
-    padding-inline: var(--helix-space-md);
-  }
-}

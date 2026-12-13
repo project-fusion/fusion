@@ -246,7 +246,7 @@ export const MAPS: PageCopy = {
         body: `${pillar.claim} ${pillar.facts.join(' ')}`,
         name: pillar.name,
       })),
-      kicker: 'Why Helix',
+      kicker: 'Theme',
       title: 'Themed Maps, Written in HTML',
     },
     {
@@ -259,7 +259,7 @@ export const MAPS: PageCopy = {
         'Place markers, routes, and live positions inside the map. Each takes a tone, such as primary or danger, for its color.',
       ],
       items: MAP_FEATURES.map((feature) => ({ body: feature.body, name: feature.title })),
-      kicker: 'What you can add',
+      kicker: 'Elements',
       title: 'All HTML Elements',
     },
     {
@@ -290,12 +290,12 @@ export const MAPS: PageCopy = {
         'The style Helix makes from your theme draws landmarks, highway signs, and a globe on every map. An option on the style or the frame adds each of the rest.',
       ],
       items: MAP_BASICS.map((feature) => ({ body: feature.body, name: feature.title })),
-      kicker: 'On every map',
+      kicker: 'Style',
       title: 'Landmarks, Highway Signs, and Your Typeface',
     },
     {
       body: ['Helix, the map connector, and MapLibre.', `\`${MAP_INSTALL}\``],
-      kicker: 'Get started',
+      kicker: 'Install',
       title: 'Install With One Command',
     },
     {
@@ -304,7 +304,7 @@ export const MAPS: PageCopy = {
         body: `${layer.stage ?? layer.owner}. ${layer.body}`,
         name: layer.title,
       })),
-      kicker: 'Under the hood',
+      kicker: 'Parts',
       title: 'Six Parts, From Elements to Tiles',
     },
   ],

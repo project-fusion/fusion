@@ -10,7 +10,7 @@ import styles from './page.module.css'
  * the first section.
  */
 export const metadata = pageMetadata({
-  description: 'Install it, theme it, and the ideas underneath.',
+  description: 'Install Helix, set a theme, and read how each part works.',
   path: '/design/docs',
   title: 'Docs',
 })
@@ -31,7 +31,7 @@ export default function DocsIndex() {
         </helix-flex>
         <helix-text as="h1">Docs</helix-text>
         <helix-text as="p" class={styles.lede} emphasis="muted">
-          Install it, theme it, and the ideas underneath.
+          Install Helix, set a theme, and read how each part works.
         </helix-text>
       </helix-flex>
 

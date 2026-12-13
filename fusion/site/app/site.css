@@ -170,6 +170,14 @@
   padding-block: var(--site-band);
 }
 
+/* **Two bands in a row share one gap.** Each band pads both of its ends, so two
+   cards in a row stood 216px apart at 1440, twice the space a band puts around
+   itself, and a page of cards read as a deck of separate slides. The second
+   band keeps a quarter of its top: 135 between cards at 1440 and 60 on a phone. */
+[data-band] + [data-band] {
+  padding-block-start: calc(var(--site-band) / 4);
+}
+
 /* The panel is a window onto the sheet, never a surface of its own.
    **Unconditional, and never keyed to the open state.** `helix-before-close`
    fires before the panel moves, so a state-keyed rule came off on the frame the
