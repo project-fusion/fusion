@@ -3,10 +3,11 @@ description: How we protect your account and your data, and how to report a secu
 kicker: Company
 path: /company/security
 title: Security
+updated: 2026-12-13
 ---
 
-Last updated December 13, 2026. This page covers the Fusion app at
-app.fusion.dev, Folio, and the services they use.
+This page covers the Fusion app at app.fusion.dev, Folio, and the services they
+use.
 
 ## Report a Security Problem
 

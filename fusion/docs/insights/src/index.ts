@@ -83,6 +83,12 @@ export interface SitePage {
   /** File name without its extension. */
   slug: string
   title: string
+  /**
+   * When the page's text last changed in substance, as `YYYY-MM-DD`, for a
+   * policy whose reader needs to know which version they read. Shown under the
+   * title rather than as the body's first sentence.
+   */
+  updated?: string
 }
 
 /** The page served at a path, if this package holds one. */

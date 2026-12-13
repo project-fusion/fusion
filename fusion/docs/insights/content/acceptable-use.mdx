@@ -3,11 +3,12 @@ description: What you may and may not do with the sandbox and the theme builder.
 kicker: Legal
 path: /legal/acceptable-use
 title: Acceptable Use
+updated: 2026-09-26
 ---
 
-Last updated September 26, 2026. This policy covers `/design/sandbox` and
-`/design/theme`, the two pages that run code you write. The policy is short,
-because the way the sandbox is built prevents most misuse.
+This policy covers `/design/sandbox` and `/design/theme`, the two pages that run
+code you write. The policy is short, because the way the sandbox is built
+prevents most misuse.
 
 ## Your Code Runs in Your Browser
 

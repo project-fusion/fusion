@@ -3,10 +3,11 @@ description: This site keeps three preferences in your browser, and uses no cook
 kicker: Legal
 path: /legal/privacy
 title: Privacy Policy
+updated: 2026-12-08
 ---
 
-Last updated December 8, 2026. This page describes what the site does with
-your data. The site stores very little, so the page is short.
+This page describes what the site does with your data. The site stores very
+little, so the page is short.
 
 ## We Do Not Collect What You Type
 

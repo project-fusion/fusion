@@ -2,6 +2,7 @@ import { findSitePage, sitePageSources } from '@fusion.dev/insights'
 import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { DocumentPage } from '@/components/document-page/document-page'
+import { formatDate } from '@/content/insights'
 import { renderDocument } from '@/utils/mdx/mdx'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { outlineOf } from '@/utils/outline/outline'
@@ -42,7 +43,14 @@ export async function MdxPage({ path, shape }: { path: string; shape: PageShape 
       hero={shape.hero}
       kicker={shape.centered ? undefined : page.kicker}
       lede={page.lede}
-      meta={shape.meta}
+      meta={
+        shape.meta ??
+        (page.updated ? (
+          <helix-text emphasis="muted" scale="caption">
+            Last updated {formatDate(page.updated)}
+          </helix-text>
+        ) : undefined)
+      }
       outline={shape.outline && source ? outlineOf(source) : undefined}
       reference={shape.reference}
       title={page.title}
