@@ -187,6 +187,49 @@ pub struct Postgres {
     /// a search confined to some scopes still finds as many facts as asked.
     iterative: bool,
     vectors: Vectors,
+    /// Turns to write, shared by the store's clones. A writer takes one
+    /// before it takes a connection, so writers queued behind a slow one
+    /// wait here, holding nothing, and never take every connection of a pool
+    /// other schemas share.
+    turns: Arc<tokio::sync::Semaphore>,
+}
+
+/// How many of one store's writers may hold a connection at once, unless
+/// [`Postgres::writers`] sets another number. They write one at a time under
+/// the schema's lock, so more would only wait on it, each holding a
+/// connection.
+pub const WRITERS: usize = 2;
+
+/// A transaction that holds the schema's write lock and one of the store's
+/// turns to write, until it commits or is dropped.
+struct Writing {
+    transaction: sqlx::Transaction<'static, sqlx::Postgres>,
+    _turn: tokio::sync::OwnedSemaphorePermit,
+}
+
+impl Writing {
+    async fn commit(self) -> std::result::Result<(), sqlx::Error> {
+        self.transaction.commit().await
+    }
+
+    #[cfg(test)]
+    async fn rollback(self) -> std::result::Result<(), sqlx::Error> {
+        self.transaction.rollback().await
+    }
+}
+
+impl std::ops::Deref for Writing {
+    type Target = PgConnection;
+
+    fn deref(&self) -> &PgConnection {
+        &self.transaction
+    }
+}
+
+impl std::ops::DerefMut for Writing {
+    fn deref_mut(&mut self) -> &mut PgConnection {
+        &mut self.transaction
+    }
 }
 
 fn storage_error(error: impl std::fmt::Display) -> Error {
@@ -474,6 +517,7 @@ impl Postgres {
             indexed: Arc::new(Mutex::new(HashSet::new())),
             iterative,
             vectors,
+            turns: Arc::new(tokio::sync::Semaphore::new(WRITERS)),
         })
     }
 
@@ -606,11 +650,35 @@ impl Postgres {
         Ok(ranked)
     }
 
-    /// A transaction that holds the write lock.
-    async fn write(&self) -> Result<sqlx::Transaction<'static, sqlx::Postgres>> {
+    /// A transaction that holds the write lock, once this store's turn to
+    /// write comes. A store held to a schema waits for its turn at most as
+    /// long as it waits for a lock, and then fails rather than queue.
+    async fn write(&self) -> Result<Writing> {
+        let waiting = Arc::clone(&self.turns).acquire_owned();
+        let turn = match self.database.lock_wait() {
+            Some(wait) => tokio::time::timeout(wait, waiting).await.map_err(|_| {
+                Error::Storage(format!(
+                    "the store's writers are all busy after {} ms; try again",
+                    wait.as_millis()
+                ))
+            })?,
+            None => waiting.await,
+        }
+        .map_err(storage_error)?;
         let mut transaction = self.database.begin().await?;
         lock(&self.database, &mut transaction).await?;
-        Ok(transaction)
+        Ok(Writing {
+            transaction,
+            _turn: turn,
+        })
+    }
+
+    /// The same store, letting at most `most` of its writers hold a
+    /// connection at once (at least one).
+    #[must_use]
+    pub fn writers(mut self, most: usize) -> Self {
+        self.turns = Arc::new(tokio::sync::Semaphore::new(most.max(1)));
+        self
     }
 
     /// The narrowest scope of the episodes in `sources` the store holds.
@@ -1910,6 +1978,56 @@ mod tests {
             let mut connection = admin.pool().acquire().await.unwrap();
             let (still, _) = extension(&admin, &mut connection).await.unwrap().unwrap();
             assert_eq!(still, home, "the extension stays where it was");
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_writer_waits_a_bounded_time_and_queues_before_it_takes_a_connection() {
+        with_organizations(1, |admin, organizations| async move {
+            let acme = &organizations[0];
+            let short = Duration::from_millis(200);
+            let first = Postgres::opened(acme.store_on(&admin), false)
+                .await
+                .unwrap();
+            let other = Postgres::opened(acme.store_on(&admin).waiting(short), false)
+                .await
+                .unwrap();
+
+            // Behind another store's held lock, the database stops the wait.
+            let held = first.write().await.unwrap();
+            let blocked = tokio::time::timeout(
+                Duration::from_secs(10),
+                other.record(&Episode::new("behind a held lock", Id::new())),
+            )
+            .await
+            .expect("the wait is bounded")
+            .err();
+            assert!(
+                matches!(&blocked, Some(Error::Storage(why)) if why.contains("lock timeout")),
+                "the lock wait ends at lock_timeout: {blocked:?}"
+            );
+            held.rollback().await.unwrap();
+
+            // Behind its own busy writers, a store turns the next one away
+            // before it takes a connection.
+            let single = Postgres::opened(acme.store_on(&admin).waiting(short), false)
+                .await
+                .unwrap()
+                .writers(1);
+            let busy = single.write().await.unwrap();
+            let turned = single
+                .record(&Episode::new("one writer too many", Id::new()))
+                .await
+                .err();
+            assert!(
+                matches!(&turned, Some(Error::Storage(why)) if why.contains("writers are all busy")),
+                "the queue is bounded too: {turned:?}"
+            );
+            busy.rollback().await.unwrap();
+            let after = Episode::new("written once the turn is free", Id::new());
+            single.record(&after).await.unwrap();
+            assert_eq!(ids(&single.episodes().await.unwrap()), vec![after.id]);
         })
         .await;
     }
