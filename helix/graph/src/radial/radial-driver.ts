@@ -65,6 +65,17 @@ const COLUMN = 300
 /** How much a curve's extra length weighs against what it crosses, in the cost a link's route is chosen by. */
 const DETOUR = 6
 
+/** How far clear of a pill a link keeps, in pixels. */
+const CLEAR = 7
+
+/** A box grown by `by` on every side. */
+const grown = (box: Box, by: number): Box => ({
+  bottom: box.bottom + by,
+  left: box.left - by,
+  right: box.right + by,
+  top: box.top - by,
+})
+
 /** How much a curve's turning past a quarter turn weighs, a radian at a time. */
 const TURN = 30
 
@@ -534,8 +545,14 @@ export const radialDriver = (
       }
       /* A linked note's spoke steps back too, so the link is the one strong line that reaches it. */
       const faded = selecting && !look.selected
+      /* In an opened column every spoke leaves the pill's end, one anchor for all, not its middle. */
+      const start =
+        focus !== undefined && groupOf(node.id) === focus
+          ? hub.x +
+            pillOf(focus, countOf(focus), focus === options.center, shrink()).width / 2 / view.scale
+          : hub.x
       marks.push(
-        `<line x1="${hub.x}" y1="${hub.y}" x2="${node.x}" y2="${node.y}" stroke="${current.quiet}" stroke-opacity="${faded ? 0.08 : 0.45}" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
+        `<line x1="${start}" y1="${hub.y}" x2="${node.x}" y2="${node.y}" stroke="${current.quiet}" stroke-opacity="${faded ? 0.08 : 0.45}" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
       )
     }
     spokes.innerHTML = marks.join('')
@@ -567,7 +584,7 @@ export const radialDriver = (
     const hits = (from: Point, bend: Bend, to: Point, ends: readonly string[]): number => {
       /* A pill weighs most: a line through one reads as a link to its group. A name or a dot only crowds. */
       const blocks: [Box, number][] = [
-        ...walls.map((box): [Box, number] => [box, 16]),
+        ...walls.map((box): [Box, number] => [grown(box, CLEAR / view.scale), 16]),
         ...nameBoxes.map((box): [Box, number] => [box, 8]),
         ...dots.filter((dot) => !ends.includes(dot.id)).map((dot): [Box, number] => [dot.box, 1]),
       ]
@@ -724,6 +741,7 @@ export const radialDriver = (
     }
     const current = looks
     const marks: string[] = []
+    const selecting = [...nodes.keys()].some((id) => current.node(id).selected)
     for (const node of nodes.values()) {
       const look = current.node(node.id)
       if (look.hidden) {
@@ -735,13 +753,21 @@ export const radialDriver = (
       const r = radiusOf(node.size) / view.scale
       const fill = look.emphasis === 'outlined' ? current.ground : look.color
       const ringed = look.selected ? 2 : node.id === hovered || look.keyed ? 1.5 : 0
+      /* **A note the selection links to wears a thin ring in its own color**,
+         so on a phone, where no link or name is drawn, the drawing still
+         shows which dots the selection reaches (radial review, December 13,
+         2026). */
+      const linked = !look.selected && look.raised && selecting
       const ring =
         ringed > 0
           ? `<circle cx="${node.x}" cy="${node.y}" r="${r + 5 / view.scale}" fill="none" stroke="${current.ink}" stroke-width="${ringed}" vector-effect="non-scaling-stroke"/>`
-          : ''
-      /* A hit area wider than the dot, so a small note is easy to press. */
+          : linked
+            ? `<circle cx="${node.x}" cy="${node.y}" r="${r + 4 / view.scale}" fill="none" stroke="${look.color}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`
+            : ''
+      /* A hit area wider than the dot, so a small note is easy to press: wider on a phone, where a finger presses it. */
+      const reach = (isNarrow() ? 14 : 8) / view.scale
       marks.push(
-        `<g data-id="${escaped(node.id)}" style="cursor:pointer"><circle cx="${node.x}" cy="${node.y}" r="${r + 8 / view.scale}" fill="transparent"/><circle cx="${node.x}" cy="${node.y}" r="${r}" fill="${fill}" stroke="${look.color}" stroke-width="${look.emphasis === 'outlined' ? 1.5 : 0}" vector-effect="non-scaling-stroke"/>${ring}</g>`,
+        `<g data-id="${escaped(node.id)}" style="cursor:pointer"><circle cx="${node.x}" cy="${node.y}" r="${r + reach}" fill="transparent"/><circle cx="${node.x}" cy="${node.y}" r="${r}" fill="${fill}" stroke="${look.color}" stroke-width="${look.emphasis === 'outlined' ? 1.5 : 0}" vector-effect="non-scaling-stroke"/>${ring}</g>`,
       )
     }
     notes.innerHTML = marks.join('')
