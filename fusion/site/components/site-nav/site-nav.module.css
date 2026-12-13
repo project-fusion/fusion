@@ -317,12 +317,18 @@
   gap: var(--helix-space-xs);
   justify-content: start;
   padding: 0;
+  text-align: start;
   text-decoration: none;
   white-space: normal;
 }
 
 .featured:hover {
   background-color: transparent;
+}
+
+/* A block, so the picture inside takes the card's width. */
+.featuredShot {
+  display: block;
 }
 
 .featured > strong {
