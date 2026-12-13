@@ -320,7 +320,7 @@ export const radialDriver = (
     /* A phone's ring has no names beside it, so it is stretched until it fills the width as it fills the height. */
     return width < LINKS_FROM
       ? Math.min(1.6, Math.max(1, ratio / 0.93))
-      : Math.min(1.4, Math.max(1, ratio / 1.8))
+      : Math.min(1.6, Math.max(1, ratio / 1.5))
   }
 
   /** Whether the drawing is a phone's: the list names its notes, and a focused group keeps its fan, unnamed. */
