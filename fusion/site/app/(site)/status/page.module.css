@@ -33,7 +33,7 @@
 
 .name {
   font-size: var(--helix-text-md);
-  font-weight: 600;
+  font-weight: var(--helix-weight-semibold);
   margin: 0;
 }
 
@@ -67,7 +67,7 @@
 /* Thirty days as thirty bars, each filling its share of the row. */
 .days {
   display: grid;
-  gap: 3px;
+  gap: var(--helix-space-2xs);
   grid-template-columns: repeat(30, minmax(0, 1fr));
   list-style: none;
   margin: 0;
@@ -77,7 +77,7 @@
 .day {
   background: var(--helix-color-border);
   block-size: 1.75rem;
-  border-radius: 2px;
+  border-radius: var(--helix-radii-sm);
 }
 
 .day[data-day="up"] {
