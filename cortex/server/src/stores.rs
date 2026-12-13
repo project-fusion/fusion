@@ -7,6 +7,12 @@ use fusion_cortex_engram::store::Postgres;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
+/// The advisory lock every grant on, or revoke from, a schema organizations
+/// share takes: Postgres refuses two changes to one schema's privileges at
+/// once ("tuple concurrently updated"), as two organizations provisioned
+/// together would make.
+const GRANTS: i64 = 0x636f_7274_6578_6163;
+
 /// The organizations' stores in one database, opened once each and kept.
 ///
 /// **Each organization is a schema owned by a role of its own**, named from
@@ -110,8 +116,11 @@ impl Stores {
         let role = Self::role(organization);
         // Both names are made from a UUID's hex digits, so they need no
         // quoting and can carry nothing else.
+        // One statement batch, so one implicit transaction: the lock is held
+        // until it ends.
         let sql = format!(
-            "DO $$ BEGIN
+            "SELECT pg_advisory_xact_lock({GRANTS});
+             DO $$ BEGIN
                  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{role}') THEN
                      CREATE ROLE {role} NOLOGIN;
                  END IF;
@@ -174,7 +183,8 @@ impl Stores {
         // The grant on pgvector's schema, which provisioning made, would
         // keep the role from being dropped.
         sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-            "DO $$ DECLARE home TEXT; BEGIN
+            "SELECT pg_advisory_xact_lock({GRANTS});
+             DO $$ DECLARE home TEXT; BEGIN
                  SELECT namespace.nspname INTO home
                  FROM pg_extension extension
                  JOIN pg_namespace namespace ON namespace.oid = extension.extnamespace
