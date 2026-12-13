@@ -6,7 +6,12 @@ const at = '2026-12-13T12:00:00.000Z'
 describe('pagePath', () => {
   test('keeps the path and drops the query and fragment', () => {
     expect(pagePath('https://fusion.dev/design/sandbox?e=abc#top')).toBe('/design/sandbox')
-    expect(pagePath('not a url')).toBe('unknown')
+  })
+
+  test('is null for a page that is not on fusion.dev over HTTP(S)', () => {
+    expect(pagePath('not a url')).toBeNull()
+    expect(pagePath('https://evil.example/')).toBeNull()
+    expect(pagePath('foo:<img src=x onerror=alert(1)>')).toBeNull()
   })
 })
 
@@ -18,6 +23,9 @@ describe('blockedSource', () => {
     expect(blockedSource('eval')).toBe('eval')
     expect(blockedSource('data:image/png;base64,AAAA')).toBe('data')
     expect(blockedSource('blob')).toBe('blob')
+    expect(blockedSource('not a url')).toBe('other')
+    expect(blockedSource('foo:bar')).toBe('other')
+    expect(blockedSource(`https://${'a'.repeat(300)}.example/`)).toHaveLength(100)
   })
 })
 
@@ -64,6 +72,22 @@ describe('toEvents', () => {
     expect(events).toHaveLength(1)
     expect(events[0]?.count).toBe(2)
     expect(events[0]?.location).toBe('/')
+  })
+
+  test('counts at most 100, and skips pages that are not ours', () => {
+    const one = {
+      body: {
+        blockedURL: 'https://cdn.example/a.js',
+        disposition: 'report',
+        documentURL: 'https://fusion.dev/',
+        effectiveDirective: 'script-src-elem',
+      },
+      type: 'csp-violation',
+    }
+    const elsewhere = { ...one, body: { ...one.body, documentURL: 'https://evil.example/' } }
+    const events = toEvents([...Array.from({ length: 150 }, () => one), elsewhere], at)
+    expect(events).toHaveLength(1)
+    expect(events[0]?.count).toBe(100)
   })
 
   test('a body of anything else is no events', () => {
