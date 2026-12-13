@@ -28,7 +28,13 @@ const Token = ({ name }: { readonly name: string }) => (
   <View testID={`token ${name} ${useTokens()[name]}`} />
 )
 
-const TOKENS = ['color-border', 'color-danger', 'color-foreground-muted', 'color-primary']
+const TOKENS = [
+  'color-border',
+  'color-danger',
+  'color-foreground-muted',
+  'color-hover',
+  'color-primary',
+]
 
 const themed = (children: ReactNode) => (
   <HelixTheme mode="light">

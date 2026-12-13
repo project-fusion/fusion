@@ -172,7 +172,7 @@ describe('Virtual List on a phone', () => {
     let dimmed = false
     for (let at = words.parent; at; at = at.parent) {
       dimmed ||=
-        (StyleSheet.flatten(at.props.style) as { opacity?: number } | undefined)?.opacity === 0.5
+        (StyleSheet.flatten(at.props.style) as { opacity?: number } | undefined)?.opacity === 0.6
     }
     expect(dimmed).toBe(true)
   })
