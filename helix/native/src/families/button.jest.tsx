@@ -105,7 +105,8 @@ describe('the generated Button', () => {
     expect(button.props.accessibilityState).toMatchObject({ disabled: true })
     await fireEvent.press(button)
     expect(onPress).not.toHaveBeenCalled()
-    expect(styleOf(button).opacity).toBe(0.5)
+    /* Drawn by its color rather than faded whole. */
+    expect(styleOf(button).opacity ?? 1).toBe(1)
   })
 
   test('keeps its focus while disabled under `focusableWhenDisabled`, says it is disabled, and refuses a press', async () => {
@@ -122,7 +123,7 @@ describe('the generated Button', () => {
     expect(button.props.focusable).toBe(true)
     await fireEvent.press(button)
     expect(onPress).not.toHaveBeenCalled()
-    expect(styleOf(button).opacity).toBe(0.5)
+    expect(styleOf(button).opacity ?? 1).toBe(1)
   })
 
   test('keeps its keyboard focus on Android while disabled under `focusableWhenDisabled`, where a disabled state would take it, and says its words in its label and that it is disabled in its value', async () => {

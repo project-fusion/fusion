@@ -117,7 +117,7 @@ describe('Tree on a phone', () => {
   test('a disabled row is dimmed, and a press on it does nothing', async () => {
     const heard = jest.fn()
     await draw({ onBeforeActivate: heard })
-    expect(StyleSheet.flatten(row('Draft').props.style).opacity).toBe(0.5)
+    expect(StyleSheet.flatten(row('Draft').props.style).opacity).toBe(0.6)
     await press('Draft')
     expect(heard).not.toHaveBeenCalled()
   })

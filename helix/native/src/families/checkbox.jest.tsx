@@ -219,12 +219,12 @@ describe('the generated Checkbox', () => {
     expect(state()).toBe(false)
   })
 
-  test('says it is disabled, takes no press, and is drawn at half opacity', async () => {
+  test('says it is disabled, takes no press, and is drawn faded', async () => {
     await render(<Checkbox disabled>Terms</Checkbox>)
     expect(theBox().props.accessibilityState).toMatchObject({ disabled: true })
     await fireEvent.press(theBox())
     expect([state(), focus.moved]).toEqual([false, []])
-    expect(styleOf(screen.root).opacity).toBe(0.5)
+    expect(styleOf(screen.root).opacity).toBe(0.6)
   })
 
   test('takes no press while read-only', async () => {
