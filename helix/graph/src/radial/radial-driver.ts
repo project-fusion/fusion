@@ -55,7 +55,7 @@ const COUNT = 11
 const DRAG = 4
 
 /** How wide a column of names beside a focused group is at most, in pixels, and the room between names. */
-const COLUMN = 240
+const COLUMN = 300
 const GAP = 6
 
 /** A note's dot, in pixels across its radius, from its size: a leaf about three, a hub about seven. */
@@ -63,6 +63,25 @@ const radiusOf = (size: number): number => 2.6 + Math.min(Math.max(size, 0), 10)
 
 /** A hub's circle, in pixels across its radius. */
 const HUB_RADIUS = 13
+
+/** A hub's pill, in pixels: its name and count with room each side, and its height; the middle group's a size larger. */
+const pillOf = (
+  name: string,
+  count: number,
+  middle: boolean,
+  shrink = 1,
+): { height: number; width: number } => {
+  const font = (middle ? HUB_NAME + 1 : HUB_NAME) * shrink
+  return {
+    height: (middle ? 30 : 26) * shrink,
+    // Bold names run wider than the plain measure; the count sits 6px after the name.
+    width:
+      widthOf(name, font) * 1.1 +
+      6 +
+      widthOf(String(count), COUNT * shrink) +
+      (middle ? 30 : 26) * shrink,
+  }
+}
 
 /** Text made safe to write into markup. */
 const escaped = (text: string): string =>
@@ -85,7 +104,7 @@ const fitted = (text: string, width: number, size: number): string => {
   const room = Math.max(1, Math.floor(width / (size * 0.56)) - 1)
   const cut = text.slice(0, room)
   const space = cut.lastIndexOf(' ')
-  return `${(space > room * 0.6 ? cut.slice(0, space) : cut).replace(/[,;:.]$/, '').trimEnd()}…`
+  return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[,;:.]$/, '').trimEnd()}…`
 }
 
 /** A name in at most two rows of `width` pixels, broken between words, the second cut to fit. */
@@ -193,6 +212,12 @@ export const radialDriver = (
     return { height: box.height || 1, width: box.width || 1 }
   }
 
+  /** How much smaller hub pills draw on a phone-wide drawing, so they leave the dots clear. */
+  const shrink = (): number => {
+    const { width } = sizeOfBox()
+    return width > 1 && width < 480 ? 0.82 : 1
+  }
+
   /** A note's group, as the frame last named the groups. */
   const groupOf = (id: string): string | undefined =>
     groups.find((group) => group.ids.includes(id))?.name
@@ -247,21 +272,53 @@ export const radialDriver = (
   /** The view that holds `box` in the drawing's box, with `side` pixels kept clear at the left and right. */
   const framing = (box: Box, side = 0): View => {
     const { height, width } = sizeOfBox()
+    const room = clearing()
+    const pad = width < 600 ? 12 : PADDING
     const across = Math.max(box.right - box.left, 0.001)
     const down = Math.max(box.bottom - box.top, 0.001)
-    const scale = Math.min(
-      Math.max(
-        Math.min((width - PADDING * 2 - side * 2) / across, (height - PADDING * 2) / down),
-        SMALLEST,
-      ),
-      LARGEST,
-    )
-    return { scale, x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 }
+    const wide = width - pad * 2 - side * 2 - room.left - room.right
+    const tall = height - pad * 2 - room.top - room.bottom
+    const scale = Math.min(Math.max(Math.min(wide / across, tall / down), SMALLEST), LARGEST)
+    /* The box's middle goes to the middle of the room the frame's own parts leave. */
+    const screen = {
+      x: room.left + (width - room.left - room.right) / 2,
+      y: room.top + (height - room.top - room.bottom) / 2,
+    }
+    return {
+      scale,
+      x: (box.left + box.right) / 2 - (screen.x - width / 2) / scale,
+      y: (box.top + box.bottom) / 2 - (screen.y - height / 2) / scale,
+    }
+  }
+
+  /**
+   * The room the frame's legend takes along the top or bottom of the
+   * drawing, in pixels, so the ring is framed in what is left. The zoom
+   * controls take a corner, not a column: names keep clear of them instead.
+   */
+  const clearing = (): { bottom: number; left: number; right: number; top: number } => {
+    const room = { bottom: 0, left: 0, right: 0, top: 0 }
+    const frame = container.closest('helix-graph, helix-headless-graph')
+    const origin = container.getBoundingClientRect()
+    const legend = frame?.shadowRoot?.querySelector('[part="legend"]')
+    if (!legend || origin.width < 2) {
+      return room
+    }
+    const at = legend.getBoundingClientRect()
+    if (at.width === 0 || at.height === 0 || at.bottom <= origin.top || at.top >= origin.bottom) {
+      return room
+    }
+    if (at.top - origin.top > origin.height / 2) {
+      room.bottom = origin.bottom - at.top + 8
+    } else {
+      room.top = at.bottom - origin.top + 8
+    }
+    return room
   }
 
   const drawRings = (): void => {
     const ink = looks?.quiet ?? 'currentColor'
-    const opacity = focus === undefined ? 0.22 : 0.08
+    const opacity = focus === undefined ? 0.22 : 0
     rings.innerHTML = [0.3, HUB, 1.02]
       .map(
         (share) =>
@@ -278,10 +335,14 @@ export const radialDriver = (
     const current = looks
     const marks: string[] = []
     for (const [name, hub] of hubAt) {
-      if (name !== (options.center ?? '') && hubAt.has(options.center ?? '')) {
+      if (
+        focus === undefined &&
+        name !== (options.center ?? '') &&
+        hubAt.has(options.center ?? '')
+      ) {
         const middle = hubAt.get(options.center ?? '') as Point
         marks.push(
-          `<line x1="${middle.x}" y1="${middle.y}" x2="${hub.x}" y2="${hub.y}" stroke="${current.quiet}" stroke-opacity="${focus === undefined ? 0.25 : 0.06}" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
+          `<line x1="${middle.x}" y1="${middle.y}" x2="${hub.x}" y2="${hub.y}" stroke="${current.quiet}" stroke-opacity="0.25" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
         )
       }
     }
@@ -292,8 +353,10 @@ export const radialDriver = (
         continue
       }
       const hub = hubOf(node.id)
-      const faded =
-        away(groupOf(node.id) ?? options.center) || (selecting && !look.raised && !look.selected)
+      if (away(groupOf(node.id) ?? options.center)) {
+        continue
+      }
+      const faded = selecting && !look.raised && !look.selected
       marks.push(
         `<line x1="${hub.x}" y1="${hub.y}" x2="${node.x}" y2="${node.y}" stroke="${current.quiet}" stroke-opacity="${faded ? 0.08 : 0.45}" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
       )
@@ -338,7 +401,9 @@ export const radialDriver = (
       if (look.hidden) {
         continue
       }
-      const gone = away(groupOf(node.id) ?? options.center)
+      if (away(groupOf(node.id) ?? options.center)) {
+        continue
+      }
       const r = radiusOf(node.size) / view.scale
       const fill = look.emphasis === 'outlined' ? current.ground : look.color
       const ringed = look.selected ? 2 : node.id === hovered || look.keyed ? 1.5 : 0
@@ -348,10 +413,41 @@ export const radialDriver = (
           : ''
       /* A hit area wider than the dot, so a small note is easy to press. */
       marks.push(
-        `<g data-id="${escaped(node.id)}" style="cursor:pointer" opacity="${gone ? 0.15 : 1}"><circle cx="${node.x}" cy="${node.y}" r="${r + 8 / view.scale}" fill="transparent"/><circle cx="${node.x}" cy="${node.y}" r="${r}" fill="${fill}" stroke="${look.color}" stroke-width="${look.emphasis === 'outlined' ? 1.5 : 0}" vector-effect="non-scaling-stroke"/>${ring}</g>`,
+        `<g data-id="${escaped(node.id)}" style="cursor:pointer"><circle cx="${node.x}" cy="${node.y}" r="${r + 8 / view.scale}" fill="transparent"/><circle cx="${node.x}" cy="${node.y}" r="${r}" fill="${fill}" stroke="${look.color}" stroke-width="${look.emphasis === 'outlined' ? 1.5 : 0}" vector-effect="non-scaling-stroke"/>${ring}</g>`,
       )
     }
     notes.innerHTML = marks.join('')
+  }
+
+  /** How many notes a hub holds, as the frame shows them. */
+  const countOf = (name: string): number => {
+    const group = groups.find((one) => one.name === name)
+    const current = looks
+    return group && current
+      ? group.ids.filter((id) => nodes.has(id) && !current.node(id).hidden).length
+      : 0
+  }
+
+  /** The pill each hub is drawn as, in the drawing's units: its name and how many notes it holds, in one shape. */
+  const pills = (): { box: Box; name: string }[] => {
+    const out: { box: Box; name: string }[] = []
+    for (const [name, hub] of hubAt) {
+      if ((!groups.some((group) => group.name === name) && name !== options.center) || away(name)) {
+        continue
+      }
+      const size = pillOf(name, countOf(name), name === options.center, shrink())
+      const half = { x: size.width / 2 / view.scale, y: size.height / 2 / view.scale }
+      out.push({
+        box: {
+          bottom: hub.y + half.y,
+          left: hub.x - half.x,
+          right: hub.x + half.x,
+          top: hub.y - half.y,
+        },
+        name,
+      })
+    }
+    return out
   }
 
   const drawHubs = (): void => {
@@ -361,20 +457,16 @@ export const radialDriver = (
     }
     const current = looks
     const marks: string[] = []
-    for (const [name, hub] of hubAt) {
+    for (const { box, name } of pills()) {
       const group = groups.find((one) => one.name === name)
-      const count = group
-        ? group.ids.filter((id) => nodes.has(id) && !current.node(id).hidden).length
-        : 0
-      if (!group && name !== options.center) {
-        continue
-      }
+      const middle = name === options.center
       const on = focus === name
-      const gone = away(name)
-      const r = (name === options.center ? HUB_RADIUS * 1.3 : HUB_RADIUS) / view.scale
       const color = group?.color ?? current.ink
+      const small = shrink()
+      const font = ((middle ? HUB_NAME + 1 : HUB_NAME) * small) / view.scale
+      const y = (box.top + box.bottom) / 2
       marks.push(
-        `<g data-hub="${escaped(name)}" style="cursor:pointer" opacity="${gone ? 0.15 : group?.faded ? 0.45 : 1}"><circle cx="${hub.x}" cy="${hub.y}" r="${r}" fill="${on ? color : current.ground}" stroke="${color}" stroke-width="1.5" vector-effect="non-scaling-stroke"/><text x="${hub.x}" y="${hub.y}" dy="0.35em" text-anchor="middle" font-family="${current.font}" font-size="${COUNT / view.scale}" font-weight="600" fill="${on ? current.ground : current.ink}">${count}</text></g>`,
+        `<g data-hub="${escaped(name)}" style="cursor:pointer" opacity="${group?.faded ? 0.5 : 1}"><rect x="${box.left}" y="${box.top}" width="${box.right - box.left}" height="${box.bottom - box.top}" rx="${(box.bottom - box.top) / 2}" fill="${on ? color : current.ground}" stroke="${color}" stroke-width="${middle ? 1.75 : 1.5}" vector-effect="non-scaling-stroke"/><text x="${(box.left + box.right) / 2}" y="${y}" dy="0.35em" text-anchor="middle" font-family="${current.font}" font-size="${font}" font-weight="600" fill="${on ? current.ground : current.ink}">${escaped(name)}<tspan data-count="" dx="${(6 * small) / view.scale}" font-size="${(COUNT * small) / view.scale}" font-weight="500" fill="${on ? current.ground : current.quiet}">${countOf(name)}</tspan></text></g>`,
       )
     }
     hubs.innerHTML = marks.join('')
@@ -424,34 +516,22 @@ export const radialDriver = (
       strong: boolean,
       font = size,
     ): void => {
+      /* A plate of the ground behind the name, so no line crosses its text. */
+      const wide = widthOf(text, font)
+      const left = anchor === 'start' ? x : anchor === 'end' ? x - wide : x - wide / 2
+      const pad = 3 / view.scale
       marks.push(
+        `<rect x="${left - pad}" y="${y - font * 0.92}" width="${wide + pad * 2}" height="${font * 1.24}" rx="${3 / view.scale}" fill="${current.ground}" stroke="none"/>`,
         `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${font}" font-weight="${strong ? 600 : 500}" fill="${strong ? current.ink : current.quiet}" stroke="${current.ground}" stroke-width="${halo * 2}">${escaped(text)}</text>`,
       )
     }
-    /* Each hub's name first: they are the drawing's landmarks. */
-    if (options.hubLabels !== false) {
-      for (const [hubName, hub] of hubAt) {
-        if (
-          away(hubName) ||
-          (!groups.some((group) => group.name === hubName) && hubName !== options.center)
-        ) {
-          continue
-        }
-        const font = HUB_NAME / view.scale
-        const r = (hubName === options.center ? HUB_RADIUS * 1.3 : HUB_RADIUS) / view.scale
-        const y = hub.y + r + font * 1.1
-        const wide = widthOf(hubName, font)
-        taken.push({
-          bottom: y + font * 0.3,
-          left: hub.x - wide / 2,
-          right: hub.x + wide / 2,
-          top: y - font,
-        })
-        name(hubName, hub.x, y, 'middle', true, font)
-      }
-    }
+    /* Each hub's pill is taken space: a name never covers one. */
+    taken.push(...pills().map((pill) => pill.box))
     if (focus !== undefined && hubAt.has(focus)) {
-      columns(current, marks, size, halo)
+      /* On a narrow drawing the frame's list names the group's notes. */
+      if (width >= 600 || width < 2) {
+        columns(current, marks, size, halo)
+      }
     } else {
       const order = [...nodes.values()]
         .filter((node) => {
@@ -468,9 +548,21 @@ export const radialDriver = (
       for (const node of order) {
         const look = current.node(node.id)
         const hub = hubOf(node.id)
-        const right = node.x >= hub.x
         const gap = (radiusOf(node.size) + 5) / view.scale
-        const text = fitted(node.label, COLUMN, NAME)
+        /* Outward from the hub, unless the box has more room on the other side; cut to the room there is. */
+        const edges = toDrawing({ bottom: height - 4, left: 4, right: width - 4, top: 4 })
+        const roomRight = (edges.right - node.x - gap) * view.scale
+        const roomLeft = (node.x - gap - edges.left) * view.scale
+        const outward = node.x >= hub.x
+        const want = widthOf(node.label, NAME)
+        const right =
+          width < 2
+            ? outward
+            : (outward ? roomRight : roomLeft) >= want
+              ? outward
+              : roomRight >= roomLeft
+        const room = width < 2 ? Infinity : right ? roomRight : roomLeft
+        const text = fitted(node.label, Math.min(look.selected ? COLUMN * 1.6 : COLUMN, room), NAME)
         const wide = widthOf(text, size)
         const x = right ? node.x + gap : node.x - gap
         const box: Box = {
@@ -600,6 +692,29 @@ export const radialDriver = (
       }
     }
     gliding = requestAnimationFrame(frame)
+  }
+
+  /** Whether a point is in the box now, clear of its edges. */
+  const inView = (point: Point | undefined): boolean => {
+    if (!point) {
+      return true
+    }
+    const { height, width } = sizeOfBox()
+    const margin = 24 / view.scale
+    return (
+      Math.abs(point.x - view.x) <= width / 2 / view.scale - margin &&
+      Math.abs(point.y - view.y) <= height / 2 / view.scale - margin
+    )
+  }
+
+  /** Frames what the reader chose to see again: the focused group, or the whole ring. */
+  const reframeKept = (animate: boolean): void => {
+    const aimed = focus === undefined ? undefined : focusView(focus)
+    if (aimed) {
+      go(aimed, animate)
+    } else {
+      fitAll(animate)
+    }
   }
 
   const fitAll = (animate: boolean): void => {
@@ -776,10 +891,13 @@ export const radialDriver = (
   }
 
   const driver: RadialDriver = {
+    /* **A selection is lit, never zoomed to**: the ring stays whole, or the
+       focused group stays in focus, and the view moves only to bring a note
+       that has gone out of the box back into it. */
     center: (id, animate) => {
       const node = nodes.get(id)
-      if (node) {
-        go({ ...view, x: node.x, y: node.y }, animate)
+      if (node && !inView(node)) {
+        reframeKept(animate)
       }
     },
     draw: (graph) => {
@@ -794,10 +912,8 @@ export const radialDriver = (
       fitAll(false)
     },
     fit: (ids, animate) => {
-      const box = boundsOf(ids)
-      if (box) {
-        const next = framing(box)
-        go({ ...next, scale: Math.min(next.scale, 48) }, animate)
+      if (!ids || ids.length === 0 || ids.some((id) => !inView(nodes.get(id)))) {
+        reframeKept(animate)
       }
     },
     focus: (group, animate = !still()) => {
@@ -828,6 +944,12 @@ export const radialDriver = (
       }
       if (framed) {
         fitAll(false)
+        /* The legend the groups fill is drawn after them, so frame again once it is. */
+        requestAnimationFrame(() => {
+          if (framed) {
+            fitAll(false)
+          }
+        })
       } else {
         show()
       }

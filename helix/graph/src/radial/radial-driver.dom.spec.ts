@@ -87,12 +87,13 @@ describe('radialDriver', () => {
       'Helix',
     ])
     const cortex = hubs.find((hub) => hub.getAttribute('data-hub') === 'Cortex')
-    expect(cortex?.querySelector('text')?.textContent).toBe('2')
+    expect(cortex?.querySelector('[data-count]')?.textContent).toBe('2')
+    expect(cortex?.querySelector('text')?.textContent).toContain('Cortex')
     const company = hubs
       .find((hub) => hub.getAttribute('data-hub') === 'Company')
-      ?.querySelector('circle')
-    expect(company?.getAttribute('cx')).toBe('0')
-    expect(company?.getAttribute('cy')).toBe('0')
+      ?.querySelector('rect')
+    const middle = Number(company?.getAttribute('x')) + Number(company?.getAttribute('width')) / 2
+    expect(middle).toBeCloseTo(0)
   })
 
   test('lays its notes out itself, whatever place they came with, each joined to its hub by a spoke', () => {
@@ -139,21 +140,21 @@ describe('radialDriver', () => {
     }
     press(layer('notes').querySelector('[data-id="border"] circle'))
     expect(pressed).toEqual(['border'])
-    press(layer('hubs').querySelector('[data-hub="Cortex"] circle'))
+    press(layer('hubs').querySelector('[data-hub="Cortex"] rect'))
     expect(driver.focused()).toBe('Cortex')
     /* The hub of the group in view takes its color, and pressing it again goes back to the ring. */
-    expect(layer('hubs').querySelector('[data-hub="Cortex"] circle')?.getAttribute('fill')).toBe(
+    expect(layer('hubs').querySelector('[data-hub="Cortex"] rect')?.getAttribute('fill')).toBe(
       'rgb(200, 60, 60)',
     )
-    press(layer('hubs').querySelector('[data-hub="Cortex"] circle'))
+    press(layer('hubs').querySelector('[data-hub="Cortex"] rect'))
     expect(driver.focused()).toBeUndefined()
   })
 
-  test('in a focused group, fades the others away and stands its names in columns with leader lines', () => {
+  test('in a focused group, hides the others and stands its names in columns with leader lines', () => {
     const { driver, layer } = drawn()
     driver.focus('Cortex', false)
     const helix = layer('notes').querySelector('[data-id="border"]')
-    expect(helix?.getAttribute('opacity')).toBe('0.15')
+    expect(helix).toBeNull()
     expect(layer('names').querySelectorAll('path').length).toBe(2)
     expect(layer('names').textContent).toContain('Hosted team')
     driver.focus(undefined, false)
