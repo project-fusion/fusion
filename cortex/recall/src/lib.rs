@@ -1039,6 +1039,119 @@ pub fn relevant<'a>(
     ranked
 }
 
+/// A fact a shared store found near the question, as its service gives it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Found {
+    /// The fact, in the shared store's scope and trust.
+    pub fact: Fact,
+    /// Whether the service holds it for a person to confirm.
+    pub held: bool,
+    /// Its cosine similarity to the question, from -1 to 1.
+    pub similarity: f32,
+}
+
+/// Where a placed fact came from.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Origin {
+    /// This computer's own memory.
+    Local,
+    /// The organization's shared memory.
+    Shared,
+}
+
+impl Selection {
+    /// Whether this selection holds `found`, a fact from a shared store.
+    ///
+    /// Shared memory has no personal scope a reader chose the sources of:
+    /// every fact in it, in a project scope too, needs [`Selection::shared`]
+    /// trust, and a fact its service holds stays held.
+    ///
+    /// ```
+    /// use fusion_cortex_engram::{Fact, Scope, Trust};
+    /// use fusion_cortex_recall::{Found, Selection};
+    ///
+    /// let found = |trust, held| Found {
+    ///     fact: Fact::new("Deploys are on Fridays.", vec![], 1.0)
+    ///         .within(Scope::Project("site".into()))
+    ///         .trusted(trust),
+    ///     held,
+    ///     similarity: 0.8,
+    /// };
+    ///
+    /// assert!(Selection::top(8).holds_shared(&found(Trust::Untrusted, false)), "a project scope too");
+    /// assert!(!Selection::top(8).holds_shared(&found(Trust::Tool, false)));
+    /// assert!(Selection::top(8).holds_shared(&found(Trust::Person, true)), "the service held it");
+    /// ```
+    #[must_use]
+    pub fn holds_shared(&self, found: &Found) -> bool {
+        found.held || found.fact.trust < self.least.max(self.shared)
+    }
+}
+
+/// The facts of a shared store that `selection` places, best first.
+///
+/// A fact's score is its confidence times half again its similarity above
+/// zero, as [`relevant`] scores a fact by [`Vector`] alone, and the floor
+/// applies to that similarity. Held facts, and facts no longer current, are
+/// left out.
+#[must_use]
+pub fn shared(found: &[Found], selection: Selection) -> Vec<(&Fact, f32)> {
+    let mut ranked: Vec<(&Fact, f32)> = found
+        .iter()
+        .filter(|found| found.fact.is_current() && !selection.holds_shared(found))
+        .filter_map(|found| {
+            let similarity = found.similarity.max(0.0);
+            (similarity >= selection.floor && found.fact.confidence >= 0.1).then_some((
+                &found.fact,
+                found.fact.confidence * (0.5 + 0.5 * similarity),
+            ))
+        })
+        .collect();
+    ranked.sort_by(|a, b| b.1.total_cmp(&a.1));
+    ranked.truncate(selection.most);
+    ranked
+}
+
+/// The facts of two stores together, best first and at most `most`, each
+/// with its score and where it came from.
+///
+/// Each list is ranked on its own first, by [`relevant`] and [`shared`]; a
+/// fact both hold, by id, is placed once, from this computer.
+///
+/// ```
+/// use fusion_cortex_engram::{Fact, Scope, Trust};
+/// use fusion_cortex_recall::{alongside, Origin};
+///
+/// let mine = Fact::new("I run the docs with bun.", vec![], 0.6);
+/// let ours = Fact::new("The site deploys on Fridays.", vec![], 0.9)
+///     .within(Scope::Organization)
+///     .trusted(Trust::Person);
+///
+/// let placed = alongside(vec![(&mine, 0.5)], vec![(&ours, 0.8)], 1);
+///
+/// assert_eq!(placed.len(), 1);
+/// assert_eq!(placed[0].2, Origin::Shared);
+/// ```
+#[must_use]
+pub fn alongside<'a>(
+    local: Vec<(&'a Fact, f32)>,
+    shared: Vec<(&'a Fact, f32)>,
+    most: usize,
+) -> Vec<(&'a Fact, f32, Origin)> {
+    let mut placed: Vec<(&Fact, f32, Origin)> = local
+        .into_iter()
+        .map(|(fact, score)| (fact, score, Origin::Local))
+        .collect();
+    for (fact, score) in shared {
+        if !placed.iter().any(|(mine, _, _)| mine.id == fact.id) {
+            placed.push((fact, score, Origin::Shared));
+        }
+    }
+    placed.sort_by(|a, b| b.1.total_cmp(&a.1));
+    placed.truncate(most);
+    placed
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1064,6 +1177,61 @@ mod tests {
             }],
             role: Role::User,
         }
+    }
+
+    fn found(content: &str, trust: Trust, held: bool, similarity: f32) -> Found {
+        Found {
+            fact: Fact::new(content, vec![], 0.9)
+                .within(Scope::Organization)
+                .trusted(trust),
+            held,
+            similarity,
+        }
+    }
+
+    #[test]
+    fn shared_facts_are_held_below_tool_and_ranked_by_similarity() {
+        let found = vec![
+            found("near", Trust::Tool, false, 0.9),
+            found("far", Trust::Tool, false, 0.2),
+            found("untrusted", Trust::Untrusted, false, 0.95),
+            found("held", Trust::Person, true, 0.95),
+            found("opposite", Trust::Tool, false, -0.5),
+        ];
+        let placed = shared(&found, Selection::top(8).floor(0.3));
+        let contents: Vec<&str> = placed
+            .iter()
+            .map(|(fact, _)| fact.content.as_str())
+            .collect();
+        assert_eq!(contents, ["near"]);
+
+        let all = shared(&found, Selection::top(8));
+        let contents: Vec<&str> = all.iter().map(|(fact, _)| fact.content.as_str()).collect();
+        assert_eq!(
+            contents,
+            ["near", "far", "opposite"],
+            "below zero is zero, not negative"
+        );
+
+        let open = shared(&found, Selection::top(8).open());
+        assert_eq!(
+            open.len(),
+            4,
+            "open places what is held for trust, but not what the service holds"
+        );
+    }
+
+    #[test]
+    fn two_stores_are_placed_once_each_by_score() {
+        let mine = Fact::new("mine", vec![], 0.5);
+        let ours = Fact::new("ours", vec![], 0.9).within(Scope::Organization);
+        let both = mine.clone();
+        let placed = alongside(vec![(&mine, 0.4)], vec![(&ours, 0.7), (&both, 0.9)], 8);
+        let order: Vec<(&str, Origin)> = placed
+            .iter()
+            .map(|(fact, _, origin)| (fact.content.as_str(), *origin))
+            .collect();
+        assert_eq!(order, [("ours", Origin::Shared), ("mine", Origin::Local)]);
     }
 
     /// The rules and the task, then `reads` turns that each read a large file.
