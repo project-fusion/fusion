@@ -58,16 +58,20 @@ pub struct Database {
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Within {
     schema: String,
-    role: Option<String>,
+    role: String,
 }
 
-/// Whether `name` is a plain lowercase identifier: a letter or underscore,
-/// then letters, digits and underscores, 63 bytes at most, as Postgres keeps
-/// a name. Only such a name is switched to, since a role cannot be a bound
-/// parameter.
+/// Whether `name` may be switched to: a plain lowercase identifier (a letter
+/// or underscore, then letters, digits and underscores, 63 bytes at most, as
+/// Postgres keeps a name) that names nothing of the server's own, so no
+/// `pg_` name, `public`, `information_schema` or `postgres`. Only such a name
+/// is put in a statement, since neither a role nor a `search_path` can be a
+/// bound parameter of `SET`.
 fn plain(name: &str) -> bool {
     let mut bytes = name.bytes();
     name.len() <= 63
+        && !name.starts_with("pg_")
+        && !["public", "information_schema", "postgres"].contains(&name)
         && bytes
             .next()
             .is_some_and(|first| first.is_ascii_lowercase() || first == b'_')
@@ -106,19 +110,29 @@ impl Database {
         }
     }
 
-    /// The same pool, held to `schema` and, where given, `role`: each
-    /// transaction [`Database::begin`] starts runs `SET LOCAL ROLE` and sets
-    /// `search_path` to `schema` alone, for that transaction only.
+    /// The same pool, held to `schema` and `role`: each transaction
+    /// [`Database::begin`] starts takes `role` and sets `search_path` to
+    /// `schema`, then `pg_temp`, for that transaction only, and refuses to go
+    /// on unless `schema` is then the one it writes in. `pg_temp` comes last
+    /// so a temporary table, which a pooled connection can carry from one
+    /// transaction to the next, never hides one of the schema's tables.
     ///
-    /// The connecting role needs the right to set `role`: from Postgres 16, a
-    /// role that is not a superuser holds it only through
-    /// `GRANT <role> TO <login> WITH SET TRUE`. Migrations still take one lock
-    /// for the whole database, so schemas opening after a release migrate one
-    /// at a time.
+    /// **What the connecting role needs.** The right to set `role`, which
+    /// from Postgres 16 a role that is not a superuser holds only through
+    /// `GRANT <role> TO <login> WITH SET TRUE`. Granted `WITH INHERIT FALSE`,
+    /// with an empty `search_path` of its own, the login reaches no
+    /// organization's tables without the switch.
+    ///
+    /// **What it does not bound.** Every handle shares one pool, and a write
+    /// waiting on its schema's lock holds a connection while it waits, so one
+    /// schema's queue of writers can take every connection. A service over
+    /// many schemas bounds that wait itself. Migrations take one lock for the
+    /// whole database, so schemas opening after a release migrate one at a
+    /// time.
     ///
     /// ```
     /// # async fn run(database: fusion_cortex_core::postgres::Database) -> fusion_cortex_core::Result<()> {
-    /// let acme = database.within("org_0193a4", Some("org_0193a4_rw"))?;
+    /// let acme = database.within("org_0193a4", "org_0193a4_rw")?;
     /// assert_eq!(acme.schema(), Some("org_0193a4"));
     /// # Ok(())
     /// # }
@@ -127,9 +141,9 @@ impl Database {
     /// # Errors
     ///
     /// [`Error::Storage`] where `schema` or `role` is not a plain lowercase
-    /// identifier.
-    pub fn within(&self, schema: &str, role: Option<&str>) -> Result<Self> {
-        for name in std::iter::once(schema).chain(role) {
+    /// identifier, or names one of the server's own.
+    pub fn within(&self, schema: &str, role: &str) -> Result<Self> {
+        for name in [schema, role] {
             if !plain(name) {
                 return Err(Error::Storage(format!(
                     "`{name}` is not a plain lowercase name, so it cannot be switched to"
@@ -139,7 +153,7 @@ impl Database {
         Ok(Self {
             within: Some(Within {
                 schema: schema.to_owned(),
-                role: role.map(str::to_owned),
+                role: role.to_owned(),
             }),
             ..self.clone()
         })
@@ -151,6 +165,10 @@ impl Database {
         self.within.as_ref().map(|within| within.schema.as_str())
     }
 
+    /// The pool itself, for setting a database up and for tests. A statement
+    /// run on it directly skips the switch a [`Database::within`] handle
+    /// makes, so a store never uses it.
+    #[doc(hidden)]
     #[must_use]
     pub fn pool(&self) -> &PgPool {
         &self.pool
@@ -184,23 +202,30 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// [`Error::Storage`] if no connection can be had, or the role cannot be
-    /// taken.
+    /// [`Error::Storage`] if no connection can be had, the role cannot be
+    /// taken, or the schema does not exist or the role may not use it.
     pub async fn begin(&self) -> Result<sqlx::Transaction<'static, sqlx::Postgres>> {
         let mut transaction = self.pool.begin().await.map_err(storage_error)?;
-        if let Some(within) = &self.within {
-            if let Some(role) = &within.role {
-                // `plain` admits no quote, so quoting it cannot be escaped.
-                sqlx::raw_sql(sqlx::AssertSqlSafe(format!("SET LOCAL ROLE \"{role}\"")))
-                    .execute(&mut *transaction)
-                    .await
-                    .map_err(storage_error)?;
-            }
-            self.query("SELECT set_config('search_path', $1, true)")
-                .bind(format!("\"{}\"", within.schema))
-                .execute(&mut *transaction)
+        if let Some(Within { schema, role }) = &self.within {
+            // `plain` admits no quote, so quoting a name cannot be escaped.
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "SET LOCAL ROLE \"{role}\"; SET LOCAL search_path = \"{schema}\", pg_temp"
+            )))
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+            // A schema the role may not use is left out of the path, as one
+            // that does not exist is, and the next would be written in.
+            let current: Option<String> = self
+                .scalar("SELECT current_schema()::text")
+                .fetch_one(&mut *transaction)
                 .await
                 .map_err(storage_error)?;
+            if current.as_deref() != Some(schema.as_str()) {
+                return Err(Error::Storage(format!(
+                    "the schema {schema} does not exist or the role {role} may not use it"
+                )));
+            }
         }
         Ok(transaction)
     }
@@ -340,7 +365,7 @@ mod tests {
 
     #[test]
     fn only_a_plain_lowercase_name_is_switched_to() {
-        for name in ["org_0193a4", "_held", "org_0193a4_rw"] {
+        for name in ["org_0193a4", "_held", "org_0193a4_rw", "publicity"] {
             assert!(plain(name), "{name}");
         }
         let long = "a".repeat(64);
@@ -351,6 +376,11 @@ mod tests {
             "org-x",
             "org\"; DROP",
             "org x",
+            "public",
+            "pg_catalog",
+            "pg_write_server_files",
+            "information_schema",
+            "postgres",
             long.as_str(),
         ] {
             assert!(!plain(name), "{name}");

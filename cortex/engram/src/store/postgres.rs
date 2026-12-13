@@ -1493,12 +1493,15 @@ impl Store for Postgres {
 #[cfg(test)]
 mod tests {
     //! Organizations kept apart in one database, each in its own schema with
-    //! its own role, as a hosted team store keeps them. These need a role
-    //! that may create roles, as the conformance database's owner may.
+    //! its own role, as a hosted team store keeps them. These make roles, a
+    //! login, schemas owned by roles and a database of their own, and switch
+    //! to those roles, so they need a superuser login, as CI's is. They skip,
+    //! with a message, under any other.
 
     use std::time::Duration;
 
     use fusion_cortex_core::postgres::TEST_DATABASE;
+    use sqlx::postgres::PgConnectOptions;
 
     use super::*;
 
@@ -1510,7 +1513,7 @@ mod tests {
 
     impl Organization {
         fn store_on(&self, admin: &Database) -> Database {
-            admin.within(&self.schema, Some(&self.role)).unwrap()
+            admin.within(&self.schema, &self.role).unwrap()
         }
     }
 
@@ -1532,6 +1535,16 @@ mod tests {
         let admin = Database::connect(&location)
             .await
             .expect("the test database");
+        let superuser: bool =
+            sqlx::query_scalar("SELECT rolsuper FROM pg_roles WHERE rolname = current_user")
+                .fetch_one(admin.pool())
+                .await
+                .expect("the login's own role");
+        if !superuser {
+            eprintln!("skipped: {TEST_DATABASE} must log in as a superuser to make roles");
+            admin.pool().close().await;
+            return;
+        }
         let mut made = Vec::new();
         for _ in 0..count {
             let schema = format!("org_{}", Id::new().0.simple());
@@ -1551,7 +1564,8 @@ mod tests {
         let outcome = tokio::spawn(run(admin.clone(), made)).await;
         for (schema, role) in names {
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                "DROP SCHEMA {schema} CASCADE; DROP OWNED BY {role}; DROP ROLE {role}"
+                "DROP SCHEMA {schema} CASCADE; DROP OWNED BY {role}; DROP ROLE {role};
+                 DROP ROLE IF EXISTS {schema}_login"
             )))
             .execute(admin.pool())
             .await
@@ -1587,57 +1601,183 @@ mod tests {
             assert_eq!(ids(&first.episodes().await.unwrap()), vec![theirs.id]);
             assert_eq!(ids(&second.episodes().await.unwrap()), vec![ours.id]);
 
-            let crossed = admin.within(&globex.schema, Some(&acme.role)).unwrap();
+            let crossed = admin.within(&globex.schema, &acme.role).unwrap();
+            let refused = Postgres::opened(crossed, false).await.err();
             assert!(
-                Postgres::opened(crossed, false).await.is_err(),
-                "one organization's role cannot open another's schema"
+                matches!(&refused, Some(Error::Storage(why)) if why.contains("may not use it")),
+                "one organization's role cannot open another's schema: {refused:?}"
+            );
+            let absent = admin.within("org_absent", &acme.role).unwrap();
+            let refused = Postgres::opened(absent, false).await.err();
+            assert!(
+                matches!(&refused, Some(Error::Storage(why)) if why.contains("does not exist")),
+                "a schema that does not exist holds no store: {refused:?}"
             );
         })
         .await;
     }
 
+    /// The connection options of `location`, logged in as `user`.
+    fn as_user(location: &storage::Postgres, user: &str, password: &str) -> PgConnectOptions {
+        location
+            .url
+            .parse::<PgConnectOptions>()
+            .expect("the test database's URL")
+            .username(user)
+            .password(password)
+    }
+
     #[tokio::test]
-    async fn a_transaction_without_the_switch_finds_nothing_to_write() {
+    async fn a_login_without_the_switch_reaches_no_organization() {
         with_organizations(1, |admin, organizations| async move {
             let acme = &organizations[0];
+            let theirs = Episode::new("acme ships on Fridays", Id::new());
             Postgres::opened(acme.store_on(&admin), false)
                 .await
-                .unwrap();
-
-            let absent = admin.within("org_absent", Some(&acme.role)).unwrap();
-            let refused = Postgres::opened(absent, false).await;
-            assert!(
-                refused.is_err(),
-                "a schema that does not exist holds no store"
-            );
-
-            // A login role with an empty search_path, as the hosted service's
-            // is, finds no tables and takes no write lock until a transaction
-            // switches. Each is tried in a transaction of its own, since a
-            // failed statement ends the one it runs in.
-            let unswitched = || async {
-                let mut transaction = admin.pool().begin().await.unwrap();
-                sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                    "SET LOCAL ROLE {}; SET LOCAL search_path = ''",
-                    acme.role
-                )))
-                .execute(&mut *transaction)
+                .unwrap()
+                .record(&theirs)
                 .await
                 .unwrap();
-                transaction
+
+            // The hosted service's login: no rights of its own, an empty
+            // search_path, and each organization's role granted to it only to
+            // switch to, as Postgres 16 and later grant it.
+            let login = format!("{}_login", acme.schema);
+            let password = Id::new().0.simple().to_string();
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "CREATE ROLE {login} LOGIN NOINHERIT PASSWORD '{password}';
+                 GRANT {role} TO {login} WITH INHERIT FALSE, SET TRUE;
+                 ALTER ROLE {login} SET search_path = ''",
+                role = acme.role
+            )))
+            .execute(admin.pool())
+            .await
+            .unwrap();
+            let Ok(storage::Location::Postgres(location)) =
+                storage::Location::parse(&std::env::var(TEST_DATABASE).unwrap())
+            else {
+                unreachable!()
             };
-            let mut transaction = unswitched().await;
-            let locked = lock(&admin, &mut transaction).await;
+            let pool = sqlx::postgres::PgPoolOptions::new()
+                .max_connections(2)
+                .connect_with(as_user(&location, &login, &password))
+                .await
+                .expect("the service's login");
+            let service = Database::new(pool, location.pooled);
+
+            let unswitched = Postgres::opened(service.clone(), false).await.err();
             assert!(
-                matches!(&locked, Err(Error::Storage(why)) if why.contains("names no schema")),
-                "no schema, no write lock: {locked:?}"
+                matches!(&unswitched, Some(Error::Storage(why)) if why.contains("no schema")),
+                "without the switch there is nowhere to write: {unswitched:?}"
             );
-            transaction.rollback().await.unwrap();
-            let mut transaction = unswitched().await;
-            let read = sqlx::raw_sql("SELECT count(*) FROM episodes")
-                .execute(&mut *transaction)
-                .await;
-            assert!(read.is_err(), "no schema, no episodes table");
+            let mut transaction = service.begin().await.unwrap();
+            let read = sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "SELECT count(*) FROM {}.episodes",
+                acme.schema
+            )))
+            .execute(&mut *transaction)
+            .await
+            .err()
+            .map(|error| error.to_string());
+            assert!(
+                read.as_deref()
+                    .is_some_and(|why| why.contains("permission denied")),
+                "and nothing to read, even by the schema's name: {read:?}"
+            );
+            drop(transaction);
+
+            let switched =
+                Postgres::opened(service.within(&acme.schema, &acme.role).unwrap(), false)
+                    .await
+                    .expect("the switch, by the right WITH SET TRUE gives");
+            assert_eq!(ids(&switched.episodes().await.unwrap()), vec![theirs.id]);
+            service.pool().close().await;
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_store_held_to_a_schema_never_creates_pgvector() {
+        with_organizations(0, |admin, _| async move {
+            let available: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector')",
+            )
+            .fetch_one(admin.pool())
+            .await
+            .unwrap();
+            if !available {
+                eprintln!("skipped: the server has no pgvector to refuse to create");
+                return;
+            }
+            // A database of its own, where the extension is not installed,
+            // and a role that could create it, so only the guard stops it.
+            let name = format!("cortex_bare_{}", Id::new().0.simple());
+            let role = format!("{name}_rw");
+            for sql in [
+                format!("CREATE DATABASE {name}"),
+                format!("CREATE ROLE {role} NOLOGIN SUPERUSER"),
+            ] {
+                sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+                    .execute(admin.pool())
+                    .await
+                    .unwrap();
+            }
+            let Ok(storage::Location::Postgres(location)) =
+                storage::Location::parse(&std::env::var(TEST_DATABASE).unwrap())
+            else {
+                unreachable!()
+            };
+            let options = location
+                .url
+                .parse::<PgConnectOptions>()
+                .unwrap()
+                .database(&name);
+            let pool = sqlx::postgres::PgPoolOptions::new()
+                .max_connections(2)
+                .connect_with(options)
+                .await
+                .unwrap();
+            let bare = Database::new(pool, location.pooled);
+            let outcome = tokio::spawn({
+                let bare = bare.clone();
+                let role = role.clone();
+                async move {
+                    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                        "CREATE SCHEMA org_bare AUTHORIZATION {role}"
+                    )))
+                    .execute(bare.pool())
+                    .await
+                    .unwrap();
+                    let installed = || async {
+                        sqlx::query_scalar::<_, bool>(
+                            "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')",
+                        )
+                        .fetch_one(bare.pool())
+                        .await
+                        .unwrap()
+                    };
+                    assert!(!installed().await, "a new database starts without it");
+                    let store = Postgres::opened(bare.within("org_bare", &role).unwrap(), true)
+                        .await
+                        .unwrap();
+                    assert_eq!(store.vectors(), &Vectors::Rust, "it scores in Rust instead");
+                    assert!(!installed().await, "and the extension was never created");
+                }
+            })
+            .await;
+            bare.pool().close().await;
+            for sql in [
+                format!("DROP DATABASE {name} WITH (FORCE)"),
+                format!("DROP ROLE {role}"),
+            ] {
+                sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+                    .execute(admin.pool())
+                    .await
+                    .expect("the bare database dropped");
+            }
+            if let Err(error) = outcome {
+                std::panic::resume_unwind(error.into_panic());
+            }
         })
         .await;
     }
@@ -1729,7 +1869,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_store_held_to_a_schema_uses_pgvector_where_it_is_and_never_creates_it() {
+    async fn a_store_held_to_a_schema_uses_pgvector_where_it_is() {
         with_organizations(1, |admin, organizations| async move {
             let acme = &organizations[0];
             let mut transaction = admin.pool().begin().await.unwrap();
@@ -1770,7 +1910,6 @@ mod tests {
             let mut connection = admin.pool().acquire().await.unwrap();
             let (still, _) = extension(&admin, &mut connection).await.unwrap().unwrap();
             assert_eq!(still, home, "the extension stays where it was");
-            assert_ne!(still, acme.schema, "and never moves into an organization");
         })
         .await;
     }
