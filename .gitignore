@@ -75,7 +75,7 @@ helix/*/types/words.d.ts
 # because `biome ci` lints what it can see, and a generated page failing lint
 # fails the push.
 fusion/site/public/*.md
-fusion/site/public/agents/
+fusion/site/public/cortex/
 fusion/site/public/.probe/
 fusion/site/public/_lab/
 fusion/site/public/check
