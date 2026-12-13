@@ -50,10 +50,10 @@ export default function SiteError({
           it is for: a control this library does not render. */}
       <div className={`${styles.troubleWays} siteActions`}>
         <helix-button emphasis="solid" onClick={() => retry()} tone="primary">
-          Try again
+          Try Again
         </helix-button>
         <Link data-button="subtle" href="/">
-          Go to the front page
+          Go to the Front Page
         </Link>
       </div>
 

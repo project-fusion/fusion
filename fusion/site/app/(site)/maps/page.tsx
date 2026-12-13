@@ -315,7 +315,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
             </div>
             <helix-flex class="siteActions" data-density="lg">
               <Link data-button="solid" data-button-tone="primary" href="/design/docs/maps">
-                Read the Maps guide
+                Read the Maps Guide
               </Link>
             </helix-flex>
           </helix-flex>

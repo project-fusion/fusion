@@ -215,7 +215,7 @@ export function SiteMenu({
           data-density="lg"
           href={MAILTO}
         >
-          Get in touch
+          Get in Touch
         </a>
         {/* The app, which the site reaches and never markets (launch plan
             D8): a workspace's owner signs in to it from here. */}

@@ -234,7 +234,7 @@ export function Showcase(): React.ReactElement {
               is the one control in the panel a reader would expect to work. */}
           <helix-flex>
             <a data-button="solid" href="/design/docs/tiers">
-              Read about the tiers
+              Read About the Tiers
             </a>
           </helix-flex>
         </helix-flex>

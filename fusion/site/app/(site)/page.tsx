@@ -148,7 +148,7 @@ export default async function Home() {
                 gap="md"
               >
                 <Link data-button="subtle" href="/helix">
-                  Explore components
+                  Explore Components
                 </Link>
 
                 {/*
@@ -319,7 +319,7 @@ export default async function Home() {
             ))}
             <helix-flex class={`${styles.termsAction} siteActions`} data-density="lg">
               <Link data-button="subtle" href="/company/services">
-                Compare the services
+                Compare the Services
               </Link>
             </helix-flex>
           </div>
@@ -339,7 +339,7 @@ export default async function Home() {
                 <SectionTitle>How We Decide, and Why</SectionTitle>
               </helix-flex>
               <Link className="siteActions" data-button="subtle" href="/insights">
-                Read all articles
+                Read All Articles
               </Link>
             </helix-flex>
           </helix-flex>
@@ -383,7 +383,7 @@ export default async function Home() {
               data-density="lg"
               href="/contact"
             >
-              Start a conversation
+              Start a Conversation
             </a>
           </helix-flex>
         </section>
