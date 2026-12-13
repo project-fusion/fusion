@@ -54,7 +54,7 @@ export function GraphHero() {
           <Link data-button="solid" data-button-tone="primary" href="#get-started">
             Get Started
           </Link>
-          <Link data-button="subtle" href="/design/theme">
+          <Link data-button="outlined" href="/design/theme">
             Build Your Theme
           </Link>
         </helix-flex>

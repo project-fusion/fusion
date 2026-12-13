@@ -27,7 +27,7 @@ export function Hero() {
             <Link data-button="solid" data-button-tone="primary" href="/helix">
               Open Fusion Helix
             </Link>
-            <Link data-button="subtle" href="/company/services">
+            <Link data-button="outlined" href="/company/services">
               Work With Us
             </Link>
           </div>

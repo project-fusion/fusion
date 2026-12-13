@@ -3,18 +3,9 @@
    cards rather than as a grid that happens to start somewhere. */
 .gridBand {
   /* Lines up with the masthead, not with the prose column. `--site-chrome-inset`
-     and not `space-2xl` directly: the masthead is 16 on a phone and 48 on a wide
+     and not `space-2xl` directly: the masthead is 24 on a phone and 48 on a wide
      screen, so a literal token here puts the wordmark and the first card on
      different edges. */
   --site-inset: var(--site-chrome-inset);
   padding-block: var(--helix-space-2xl);
-}
-
-/* **On a phone, the page's 24px line.** The masthead holds 16 there, and this
-   followed it, so the cards and the text under it sat 8px left of every other
-   page's content. Wide, it still lines up with the masthead. */
-@media (width < 48rem) {
-  .gridBand {
-    --site-inset: var(--helix-space-lg);
-  }
 }

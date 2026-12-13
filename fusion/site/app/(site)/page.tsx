@@ -142,7 +142,7 @@ export default async function Home() {
                 direction="column"
                 gap="md"
               >
-                <Link data-button="subtle" href="/helix">
+                <Link data-button="outlined" href="/helix">
                   Explore Components
                 </Link>
 
@@ -201,7 +201,7 @@ export default async function Home() {
               <SectionTitle>{FOLIO_BAND.title}</SectionTitle>
               <Lede>{FOLIO_BAND.lede}</Lede>
               <helix-flex align-items="center" class="siteActions" data-density="lg" gap="md" wrap>
-                <Link data-button="subtle" href="/folio">
+                <Link data-button="outlined" href="/folio">
                   Explore Folio
                 </Link>
                 <a className={styles.onward} data-link="quiet" href={START.href}>
@@ -240,7 +240,7 @@ export default async function Home() {
               <SectionTitle>{HARTLEY_BAND.title}</SectionTitle>
               <Lede>{HARTLEY_BAND.lede}</Lede>
               <helix-flex align-items="center" class="siteActions" data-density="lg" gap="md" wrap>
-                <Link data-button="subtle" href="/hartley">
+                <Link data-button="outlined" href="/hartley">
                   Explore Hartley
                 </Link>
                 <a className={styles.onward} data-link="quiet" href={JOIN}>
@@ -313,7 +313,7 @@ export default async function Home() {
               </helix-flex>
             ))}
             <helix-flex class={`${styles.termsAction} siteActions`} data-density="lg">
-              <Link data-button="subtle" href="/company/services">
+              <Link data-button="outlined" href="/company/services">
                 Compare the Services
               </Link>
             </helix-flex>
@@ -333,7 +333,7 @@ export default async function Home() {
                 <Eyebrow>Insights</Eyebrow>
                 <SectionTitle>How We Decide, and Why</SectionTitle>
               </helix-flex>
-              <Link className="siteActions" data-button="subtle" href="/insights">
+              <Link className="siteActions" data-button="outlined" href="/insights">
                 Read All Articles
               </Link>
             </helix-flex>
