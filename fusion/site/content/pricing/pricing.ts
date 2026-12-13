@@ -78,6 +78,8 @@ export interface PricedPlan {
   /** The plan the page leads with, which takes the one solid action. */
   lead: boolean
   name: string
+  /** A condition of the plan, shown under its list without a check. */
+  note?: string
   points: string[]
   price: string
   /** `a month`, or nothing for a plan with no price. */
@@ -101,8 +103,8 @@ export const PLANS: PricedPlan[] = TABLE.plans.map((plan) => ({
     `${gigabytes(plan.mediaBytesPerSite)} of media${each(plan)}`,
     `${gigabytes(plan.bandwidthBytesPerSiteMonthly)} of bandwidth a month${each(plan)}`,
     ...(plan.approvalSteps ? ['Approvals with several steps'] : []),
-    ...(plan.badge ? ['A small "Made with Fusion" badge'] : []),
   ],
+  ...(plan.badge ? { note: 'Your site shows a small "Made with Fusion" badge.' } : {}),
   price: price(plan),
 }))
 
@@ -210,7 +212,7 @@ const named = (href: string) => {
 /** The Folio section's heading, state and line. */
 export const FOLIO_PLANS = {
   ...named('/folio'),
-  lede: 'Plans are for each workspace. Each includes its AI usage, which every Fusion product spends from.',
+  lede: 'Each plan includes AI usage, which every Fusion product spends from.',
 }
 
 /**
@@ -226,8 +228,12 @@ export const FOLIO_PLANS = {
 export interface ProductOffer {
   action: { href: string; label: string }
   href: string
-  /** What it costs, each line under a label where the card holds more than one thing. */
-  lines: { label?: string; value: string; soon?: boolean }[]
+  /** What it costs today, at the size of a plan's price. */
+  price: string
+  /** One line under the price: the terms the price holds on. */
+  terms: string
+  /** A paid part that is not open yet, with what it will cost. */
+  later?: { label: string; value: string }
   name: string
   state: ProductState
 }
@@ -237,35 +243,34 @@ export const OFFERS: ProductOffer[] = [
     ...named('/hartley'),
     action: { href: JOIN, label: 'Join the Alpha' },
     href: '/hartley',
-    lines: [
-      { value: 'Free during the alpha, on macOS' },
-      { label: 'Hartley Pro', soon: true, value: '$20 a month, with hosted Hartley' },
-    ],
+    later: { label: 'Hartley Pro', value: '$20 a month, with hosted Hartley' },
+    price: 'Free',
+    terms: 'During the alpha, on macOS',
   },
   {
     ...named('/helix'),
     action: { href: '/design/docs/installation', label: 'Install Helix' },
     href: '/helix',
-    lines: [{ value: 'Free and open source, under the MIT license' }],
+    price: 'Free',
+    terms: 'Open source, under the MIT license',
   },
   {
     ...named('/maps'),
     action: { href: '/maps', label: 'Read About Maps' },
     href: '/maps',
-    lines: [{ value: 'Free during the beta, tiles included' }],
+    price: 'Free',
+    terms: 'During the beta, tiles included',
   },
   {
     ...named('/cortex'),
     action: { href: '/cortex', label: 'Read About Cortex' },
     href: '/cortex',
-    lines: [
-      { label: 'Local memory', value: 'Free' },
-      {
-        label: 'Hosted team memory',
-        soon: true,
-        value: 'Free during its beta. Per-person pricing comes before the beta ends.',
-      },
-    ],
+    later: {
+      label: 'Hosted team memory',
+      value: 'Free during its beta. Per-person pricing comes before the beta ends.',
+    },
+    price: 'Free',
+    terms: 'Local memory',
   },
 ]
 
@@ -273,16 +278,23 @@ export const PRICING: PageCopy = {
   blocks: [
     {
       items: PLANS.map((plan) => ({
-        body: `${plan.price}${plan.per ? ` ${plan.per}` : ''}. ${plan.about} ${plan.points.join('. ')}.`,
+        body: `${plan.price}${plan.per ? ` ${plan.per}` : ''}. ${plan.about} ${plan.points.join('. ')}.${plan.note ? ` ${plan.note}` : ''}`,
         name: plan.name,
       })),
       title: 'Folio',
     },
     ...OFFERS.map((offer) => ({
-      items: offer.lines.map((line) => ({
-        body: `${line.value}${line.soon ? '. Coming soon' : ''}.`,
-        name: line.label ?? offer.name,
-      })),
+      items: [
+        { body: `${offer.price}. ${offer.terms}.`, name: offer.name },
+        ...(offer.later
+          ? [
+              {
+                body: `${offer.later.value.replace(/\.$/, '')}. Coming soon.`,
+                name: offer.later.label,
+              },
+            ]
+          : []),
+      ],
       title: offer.state === 'Released' ? offer.name : `${offer.name}, ${offer.state}`,
     })),
     {
@@ -295,7 +307,7 @@ export const PRICING: PageCopy = {
         body: limit.values.map((value, index) => `${COLUMNS[index]}: ${value}`).join('. '),
         name: limit.name,
       })),
-      title: 'Compare Every Limit',
+      title: 'Compare Every Folio Limit',
     },
     { items: QUESTIONS, title: 'Questions' },
     { body: [`${SIGN_UP.body} ${FOLIO}`], title: SIGN_UP.title },
