@@ -3,11 +3,12 @@ description: The terms for using this website, including the sandbox and the the
 kicker: Legal
 path: /legal/terms
 title: Terms of Use
+updated: 2026-12-12
 ---
 
-Last updated December 12, 2026. These terms cover this website. They do not
-cover the software. Every package Fusion publishes is MIT licensed, and the
-`LICENSE` file in the repository is the complete agreement for the software.
+These terms cover this website. They do not cover the software. Every package
+Fusion publishes is MIT licensed, and the `LICENSE` file in the repository is
+the complete agreement for the software.
 
 ## The Site Is Provided as Is
 
