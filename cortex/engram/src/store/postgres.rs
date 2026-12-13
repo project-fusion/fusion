@@ -1672,6 +1672,10 @@ mod tests {
                 free
             };
 
+            // Opened first, since opening takes the write lock itself.
+            let third = Postgres::opened(acme.store_on(&admin), false)
+                .await
+                .unwrap();
             let held = first.write().await.unwrap();
             assert!(!free(acme.store_on(&admin)).await, "its own lock is held");
             assert!(free(globex.store_on(&admin)).await, "another's is not");
@@ -1680,14 +1684,46 @@ mod tests {
                 .await
                 .expect("another organization does not wait")
                 .unwrap();
+            // A record in the same organization waits on the held lock: its
+            // backend shows an advisory lock it has not been granted.
+            let waiting = Episode::new("written after the lock", Id::new());
+            let writer = {
+                let waiting = waiting.clone();
+                tokio::spawn(async move { third.record(&waiting).await })
+            };
+            let mut blocked = false;
+            for _ in 0..100 {
+                let mut transaction = admin.pool().begin().await.unwrap();
+                blocked = sqlx::query_scalar(
+                    "SELECT EXISTS (
+                         SELECT 1 FROM pg_locks
+                         WHERE locktype = 'advisory' AND NOT granted
+                           AND ((classid::bigint << 32) | objid::bigint) = (
+                               SELECT ($1::bigint << 32) | oid::bigint
+                               FROM pg_namespace WHERE nspname = $2
+                           )
+                     )",
+                )
+                .bind(WRITE_LOCK)
+                .bind(&acme.schema)
+                .fetch_one(&mut *transaction)
+                .await
+                .unwrap();
+                transaction.rollback().await.unwrap();
+                if blocked {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            assert!(blocked, "a record waits for its own organization's lock");
+            assert!(!writer.is_finished());
             held.rollback().await.unwrap();
+            writer.await.unwrap().unwrap();
             assert!(
                 free(acme.store_on(&admin)).await,
                 "and it ends with the transaction"
             );
-            let after = Episode::new("written after the lock", Id::new());
-            first.record(&after).await.unwrap();
-            assert_eq!(ids(&first.episodes().await.unwrap()), vec![after.id]);
+            assert_eq!(ids(&first.episodes().await.unwrap()), vec![waiting.id]);
         })
         .await;
     }
