@@ -45,14 +45,17 @@ pub trait Models: Send + Sync {
 ///
 /// **What the service promises.** It calls `settle` or `cancel` for a
 /// reservation only after closing it in the organization's store by a
-/// compare-and-set, so for each reservation it makes at most one terminal
-/// call, from whichever worker held it last, even across a lapsed lease or a
-/// restart. A `settle` that fails is tried again by the next pass.
+/// compare-and-set, by whichever worker held it last, even across a lapsed
+/// lease or a restart. So a reservation is never both settled and
+/// cancelled. A `settle` may be made again for the same reservation: the
+/// next pass retries one the ledger did not answer, or answered after a
+/// minute. It cancels only a reservation that its own pass opened and under
+/// which no model was called, or one it opened and could not store.
 ///
-/// **What it asks of the host.** Treat `settle` and `cancel` as idempotent
-/// for a reservation id, the first terminal call winning; and let a
-/// reservation neither settled nor cancelled expire, since a service that
-/// stops for good leaves one open.
+/// **What it asks of the host.** Give each reservation an id never given
+/// before; treat `settle` as idempotent for an id; and let a reservation
+/// neither settled nor cancelled expire, since a service that stops for good
+/// between reserving and storing leaves one open.
 #[async_trait]
 pub trait Ledger: Send + Sync {
     /// A reservation for consolidating `episodes` episodes of
@@ -234,18 +237,28 @@ impl Worker {
             self.charge(&store, organization, &adopted.reservation, adopted.episodes)
                 .await?;
         }
-        if store.reserved_this_hour().await? + 1 > self.hourly {
+        // The claim takes no more than the hour has room for, so a pass
+        // cannot go past the limit by a batch.
+        let room = self
+            .hourly
+            .saturating_sub(store.reserved_this_hour().await?);
+        if room == 0 {
             return Ok(Pass::Waiting("the organization's hourly limit"));
         }
         let Some(provider) = self.models.provider(&settings) else {
             return Ok(Pass::Waiting("no model"));
         };
         let embedder = self.models.embedder(&settings);
-        let claim = store.claim(&self.id, self.batch, self.lease).await?;
+        let claim = store
+            .claim(&self.id, self.batch.min(room), self.lease)
+            .await?;
         let episodes: Vec<Id> = claim.episodes.iter().map(|episode| episode.id).collect();
         if episodes.is_empty() {
             return Ok(Pass::Idle);
         }
+        // Whether this pass opened the reservation, rather than taking over
+        // one a lapsed worker may have called a model under.
+        let opened = claim.reservation.is_none();
         let reservation = if let Some(reservation) = claim.reservation {
             reservation
         } else {
@@ -253,14 +266,14 @@ impl Worker {
                 store.release(&self.id, &episodes, FAILED_WAIT).await?;
                 return Ok(Pass::Waiting("the organization's balance"));
             };
-            match store.reserve(&self.id, &episodes, &fresh).await {
-                Ok(true) => fresh,
-                outcome => {
-                    // Never stored: no one else can hold it, so it goes back.
-                    let _ = self.ledger.cancel(organization, &fresh).await;
-                    return outcome.map(|_| Pass::Dropped);
-                }
+            if !store.reserve(&self.id, &episodes, &fresh).await? {
+                // Not stored: no one else can hold it, so it goes back.
+                // (Where storing failed with an error, it may have been
+                // stored all the same; it is left to adoption or expiry.)
+                let _ = self.ledger.cancel(organization, &fresh).await;
+                return Ok(Pass::Dropped);
             }
+            fresh
         };
         let fenced = store.clone().fenced(&self.id);
         let options = Options {
@@ -305,7 +318,7 @@ impl Worker {
                 Err(error)
             }
         };
-        if !read {
+        if !read && opened {
             // Nothing was read, so no model was called: the reservation goes
             // back, if this worker still holds it.
             if store.close(&self.id, &reservation, false).await? {
