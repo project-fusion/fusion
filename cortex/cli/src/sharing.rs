@@ -25,6 +25,37 @@ pub const TEXT: usize = 500;
 /// The most items one request may hold, as the service takes it.
 pub const ITEMS: usize = 20;
 
+/// The most facts the service is asked about at once, whether it still
+/// holds them.
+pub const KNOWN: usize = 500;
+
+/// Drops this computer's copies of the shared facts the organization no
+/// longer holds, its newest [`KNOWN`] asked about: what was forgotten there
+/// goes here too. Answers how many trace nodes went.
+///
+/// # Errors
+///
+/// [`Failure`] where the service or the trace store fails.
+pub async fn prune(memory: &crate::memory::Memory, shared: &Shared) -> Outcome<usize> {
+    let copies: Vec<fusion_cortex_core::Id> = memory
+        .shared_copies()
+        .await?
+        .into_iter()
+        .take(KNOWN)
+        .collect();
+    if copies.is_empty() {
+        return Ok(0);
+    }
+    let gone = shared
+        .gone(&copies)
+        .await
+        .map_err(|error| refused("cannot ask what shared memory forgot", &error))?;
+    if gone.is_empty() {
+        return Ok(0);
+    }
+    memory.forget_shared(Some(&gone)).await
+}
+
 /// The most requests a person may have waiting, as the service takes it.
 pub const OPEN: usize = 20;
 

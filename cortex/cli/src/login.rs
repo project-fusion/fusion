@@ -149,6 +149,9 @@ pub struct Left {
     /// Whether the platform ended the session too. Where it did not, the
     /// refresh token lives on there until it is revoked.
     pub ended: bool,
+    /// How many trace nodes held copies of shared facts, or were built on
+    /// them, and were deleted: a computer signed out keeps none.
+    pub copies_forgotten: usize,
 }
 
 /// The folder the credentials file is kept in, in `data`.
@@ -361,7 +364,11 @@ pub async fn logout(data: &Path) -> Outcome<Left> {
             }
         }
     }
-    Ok(Left { forgotten, ended })
+    Ok(Left {
+        forgotten,
+        ended,
+        copies_forgotten: 0,
+    })
 }
 
 fn not_signed_in() -> Failure {

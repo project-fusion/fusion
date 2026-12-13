@@ -372,6 +372,27 @@ impl Shared {
             .collect()
     }
 
+    /// Which of `facts`, at most 500, the organization no longer holds: each
+    /// forgotten with its episodes. A reader that copied them drops its
+    /// copies. A fact replaced by another is still held.
+    ///
+    /// # Errors
+    ///
+    /// What the service answers.
+    pub async fn gone(&self, facts: &[Id]) -> Result<Vec<Id>> {
+        let ids: Vec<Uuid> = facts.iter().map(|fact| fact.0).collect();
+        let answer = self
+            .organization_call(
+                reqwest::Method::POST,
+                "facts/known",
+                Some(json!({ "ids": ids })),
+            )
+            .await?;
+        serde_json::from_value::<Vec<Uuid>>(answer["gone"].clone())
+            .map(|ids| ids.into_iter().map(Id).collect())
+            .map_err(|_| Error::Storage("the service's answer did not read".to_owned()))
+    }
+
     /// Forgets this person's episode `episode`, and every fact resting on it
     /// alone, returning what went.
     ///

@@ -2986,6 +2986,27 @@ impl Postgres {
         })
     }
 
+    /// Which of `facts` this store still holds, current or superseded: a
+    /// fact forgotten with its episodes is held no longer. A reader that
+    /// copied shared facts asks, to drop its copies of the rest.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the read fails.
+    pub async fn held_facts(&self, facts: &[Id]) -> Result<Vec<Id>> {
+        let ids: Vec<uuid::Uuid> = facts.iter().map(|fact| fact.0).collect();
+        let mut transaction = self.database.begin().await?;
+        let held: Vec<uuid::Uuid> = self
+            .database
+            .scalar("SELECT id FROM facts WHERE id = ANY($1::uuid[])")
+            .bind(&ids)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(held.into_iter().map(Id).collect())
+    }
+
     /// Every current or superseded fact `author` owns: what forgetting a
     /// person forgets along with their episodes, since a fact holds their
     /// words even where others' confirmations still support it.

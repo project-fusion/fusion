@@ -26,6 +26,9 @@ use crate::{
     Refusal, CONFIRM_WITHIN,
 };
 
+/// The most facts one `POST facts/known` asks about.
+pub const KNOWN: usize = 500;
+
 /// An organization's route, as its method and path name it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Route {
@@ -56,6 +59,9 @@ pub(crate) enum Route {
     Changes,
     /// `POST nearest`: the current facts nearest a question.
     Nearest,
+    /// `POST facts/known`: which of some facts the organization no longer
+    /// holds, so a reader drops its copies of them.
+    Known,
 }
 
 impl Route {
@@ -76,6 +82,7 @@ impl Route {
             (&Method::GET, ["usage"]) => Self::Usage,
             (&Method::GET, ["changes"]) => Self::Changes,
             (&Method::POST, ["nearest"]) => Self::Nearest,
+            (&Method::POST, ["facts", "known"]) => Self::Known,
             _ => return None,
         })
     }
@@ -98,7 +105,8 @@ impl Route {
             | Self::Facts
             | Self::Why(_)
             | Self::Usage
-            | Self::Changes => &[Kind::Member, Kind::View],
+            | Self::Changes
+            | Self::Known => &[Kind::Member, Kind::View],
         }
     }
 }
@@ -268,6 +276,7 @@ impl Server {
             Route::Usage => self.usage(&on).await,
             Route::Changes => self.changes(on).await,
             Route::Nearest => self.nearest(&on).await,
+            Route::Known => Self::known(&on).await,
         }
     }
 
@@ -612,6 +621,29 @@ impl Server {
     /// organization's alone where none are), embedded with the model the
     /// organization pinned. Held facts come labeled, for the client's recall
     /// to hold. The question is neither logged nor kept.
+    /// `POST facts/known`: of the facts `ids` names, at most [`KNOWN`],
+    /// those the organization no longer holds, current or superseded. A
+    /// fact forgotten with its episodes is gone; one replaced is still held.
+    async fn known(on: &On<'_>) -> Answered {
+        #[derive(Deserialize)]
+        struct Asked {
+            ids: Vec<Uuid>,
+        }
+        let asked: Asked =
+            serde_json::from_slice(on.request.body()).map_err(|_| bad("Name the facts as ids."))?;
+        if asked.ids.len() > KNOWN {
+            return Err(bad(format!("Ask about at most {KNOWN} facts at once.")));
+        }
+        let ids: Vec<Id> = asked.ids.iter().copied().map(Id).collect();
+        let held = on.store.held_facts(&ids).await.map_err(stored)?;
+        let gone: Vec<Uuid> = asked
+            .ids
+            .into_iter()
+            .filter(|id| !held.contains(&Id(*id)))
+            .collect();
+        Ok(answer(StatusCode::OK, json!({ "gone": gone })))
+    }
+
     async fn nearest(&self, on: &On<'_>) -> Answered {
         #[derive(Deserialize)]
         struct Asked {
