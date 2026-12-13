@@ -630,7 +630,7 @@ export const radialDriver = (
       const pad = 3 / view.scale
       marks.push(
         `<rect x="${left - pad}" y="${y - font * 0.92}" width="${wide + pad * 2}" height="${font * 1.24}" rx="${3 / view.scale}" fill="${current.ground}" stroke="none"/>`,
-        `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${font}" font-weight="${strong ? 600 : 500}" fill="${strong ? current.ink : current.quiet}" fill-opacity="${faint ? 0.4 : 1}" stroke="${current.ground}" stroke-width="${halo * 2}">${escaped(text)}</text>`,
+        `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${font}" font-weight="${strong ? 600 : 500}" fill="${strong ? current.ink : current.quiet}" fill-opacity="${faint ? 0.55 : 1}" stroke="${current.ground}" stroke-width="${halo * 2}">${escaped(text)}</text>`,
       )
     }
     /* Each hub's pill is taken space: a name never covers one. */
@@ -735,13 +735,8 @@ export const radialDriver = (
         .sort((one, other) => {
           const rank = (id: string): number => {
             const look = current.node(id)
-            return look.selected || id === hovered
-              ? 2
-              : look.label === 'always' || look.raised
-                ? 1
-                : look.label === 'never'
-                  ? -1
-                  : 0
+            /* The resting order, whatever is selected, so a selection only changes how names are drawn, never where. */
+            return id === hovered ? 2 : look.label === 'always' && !look.selected ? 1 : 0
           }
           return rank(other.id) - rank(one.id) || other.size - one.size
         })
@@ -749,7 +744,7 @@ export const radialDriver = (
         const look = current.node(node.id)
         const hub = hubOf(node.id)
         /* Clear of the ring a selected note wears, so the ring never touches its name. */
-        const gap = (radiusOf(node.size) + (look.selected ? 10 : 5)) / view.scale
+        const gap = (radiusOf(node.size) + 9) / view.scale
         const edges = toDrawing({ bottom: height - 4, left: 4, right: width - 4, top: 4 })
         const roomRight = (edges.right - node.x - gap) * view.scale
         const roomLeft = (node.x - gap - edges.left) * view.scale
@@ -778,13 +773,10 @@ export const radialDriver = (
           continue
         }
         /* A name that must show, where nothing is clear, takes its first place over whatever is there. */
-        /* A faint name takes only a place beside its dot, never one a leader reaches. */
         const faint = look.label === 'never' && node.id !== hovered
-        const plan = faint
-          ? tries.filter((one) => one.dy === 0 && one.shift === 0)
-          : forced
-            ? [...tries, { ...(tries[0] as (typeof tries)[number]), over: true }]
-            : tries
+        const plan = forced
+          ? [...tries, { ...(tries[0] as (typeof tries)[number]), over: true }]
+          : tries
         for (const attempt of plan) {
           const room = width < 2 ? Infinity : (attempt.right ? roomRight : roomLeft) - attempt.shift
           const across = Math.min(limit, room) * attempt.cut
@@ -878,15 +870,21 @@ export const radialDriver = (
             reach - 40 / view.scale,
           )
       const wrapped = new Map(side.map((node) => [node.id, rowsOf(node.label, wide * view.scale)]))
-      /* Each name aims where its dot is seen from the column's edge, so the leaders fan out and never cross. */
-      const middle = side.reduce((sum, node) => sum + node.y, 0) / side.length
-      const away = (node: Point): number => Math.max(Math.abs(node.x - edge), 1 / view.scale)
-      const spread = side.reduce((sum, node) => sum + away(node), 0) / side.length
+      /* **Each leader leaves its dot along its spoke**, a short way out from
+         the hub, and only then turns for the column: the names stack in the
+         order of those turns, so no leader passes another note's dot. */
+      const stubOf = (node: Point): Point => {
+        const dx = node.x - hub.x
+        const dy = node.y - hub.y
+        const length = Math.hypot(dx, dy) || 1
+        const reach = 22 / view.scale
+        return { x: node.x + (dx / length) * reach, y: node.y + (dy / length) * reach }
+      }
       const at = stack(
         side.map((node) => ({
           height: (wrapped.get(node.id)?.length ?? 1) * line,
           id: node.id,
-          y: middle + ((node.y - middle) * spread) / away(node),
+          y: stubOf(node).y,
         })),
         top,
         bottom,
@@ -898,7 +896,7 @@ export const radialDriver = (
         const end = right ? edge - 6 / view.scale : edge + 6 / view.scale
         const strong = look.selected || look.raised || node.id === hovered
         marks.push(
-          `<path d="M${node.x} ${node.y}L${end + (right ? -10 : 10) / view.scale} ${y - size * 0.35}L${end} ${y - size * 0.35}" fill="none" stroke="${current.quiet}" stroke-opacity="${strong ? 0.6 : 0.3}" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
+          `<path d="M${node.x} ${node.y}L${stubOf(node).x} ${stubOf(node).y}L${end + (right ? -10 : 10) / view.scale} ${y - size * 0.35}L${end} ${y - size * 0.35}" fill="none" stroke="${current.quiet}" stroke-opacity="${strong ? 0.6 : 0.3}" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
         )
         ;(wrapped.get(node.id) ?? []).forEach((row, index) => {
           marks.push(

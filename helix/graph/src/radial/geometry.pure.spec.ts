@@ -27,8 +27,8 @@ describe('radialLayout', () => {
   test('fans a small group’s notes out from its hub on one arc, the middle one straight out', () => {
     const { places } = radialLayout(notes, ['Cortex', 'Helix'])
     const [a, b, c] = ['a', 'b', 'c'].map((id) => places.get(id) ?? { x: 0, y: 0 })
-    expect(distance(a as never)).toBeCloseTo(((INNER + OUTER) / 2) * RING)
-    expect(distance(b as never)).toBeCloseTo(((INNER + OUTER) / 2) * RING)
+    expect(distance(a as never)).toBeCloseTo(OUTER * RING)
+    expect(distance(b as never)).toBeCloseTo(OUTER * RING)
     expect(b?.x).toBeCloseTo(0)
     /* The outer two sit either side of the hub's bearing. */
     expect(Math.sign(a?.x ?? 0)).toBe(-Math.sign(c?.x ?? 0))

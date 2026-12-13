@@ -114,7 +114,7 @@ export const radialLayout = (
       const spread = Math.min(WIDEST, PER_NOTE * list.length)
       const step = list.length > 1 ? index / (list.length - 1) - 0.5 : 0
       /* A small fan stands on one arc, so its dots and their names keep one order; a large one alternates two rows for room. */
-      const row = list.length <= ONE_ARC ? (INNER + OUTER) / 2 : index % 2 ? OUTER : INNER
+      const row = list.length <= ONE_ARC ? OUTER : index % 2 ? OUTER : INNER
       places.set(note.id, polar(hub.angle + step * spread, row))
     })
   }
