@@ -48,6 +48,8 @@ const SMALLEST = 2
 
 /** How large a name is drawn, in pixels, a hub's name, and a hub's count. */
 const NAME = 12
+/** A name's size in a group opened on a wide drawing. */
+const OPENED_NAME = 15
 const HUB_NAME = 13
 const COUNT = 11
 
@@ -311,6 +313,7 @@ export const radialDriver = (
       shrink() < 1 ? 1 : OUTER,
       sizeOfBox().width >= 900 ? 0.13 : PER_NOTE,
       stretch(),
+      !isNarrow(),
     )
     hubAt = laid.hubs
     routes.clear()
@@ -325,12 +328,12 @@ export const radialDriver = (
 
   /** How far apart a focused group's column sets its notes, in pixels, and so how many pixels a unit is there. */
   const rowOf = (count: number): number => {
-    const { height } = sizeOfBox()
+    const { height, width } = sizeOfBox()
     const room = clearing()
     const tall = height - 36 - room.top - room.bottom
     /* On a phone the hub takes a row of its own above the outline. */
     const rows = isNarrow() ? count + 1 : count
-    return Math.max(28, Math.min(tall / Math.max(rows, 1), 52))
+    return Math.max(28, Math.min(tall / Math.max(rows, 1), width >= 900 ? 72 : 52))
   }
 
   /**
@@ -346,11 +349,10 @@ export const radialDriver = (
       return
     }
     const hub = hubAt.get(focus)
-    /* The group's own order, the one its fan keeps, top to bottom. */
-    const place = groups.find((group) => group.name === focus)?.ids ?? []
+    /* By name, the order the frame's list holds them in beside it. */
     const members = [...nodes.values()]
       .filter((node) => groupOf(node.id) === focus)
-      .sort((one, other) => place.indexOf(one.id) - place.indexOf(other.id))
+      .sort((one, other) => one.label.localeCompare(other.label))
     if (!hub || members.length === 0) {
       return
     }
@@ -897,7 +899,10 @@ export const radialDriver = (
     const focused = focus !== undefined && hubAt.has(focus)
     if (focused) {
       /* The opened column: each name after its dot, in up to three rows of the width left before the frame's edge or its controls. */
-      const line = size * 1.25
+      /* **On a wide drawing the opened group is set larger**, so moving in reads as moving in, not only as the ring going (radial review, December 13, 2026). */
+      const font = width >= 900 ? OPENED_NAME : NAME
+      const big = font / view.scale
+      const line = big * 1.25
       const controls = chromeOver(container)
       for (const node of nodes.values()) {
         const look = current.node(node.id)
@@ -917,11 +922,11 @@ export const radialDriver = (
             .map((one) => one.left - 10),
         )
         /* A box with no layout yet gives each name the widest column. */
-        const rows = rowsOf(node.label, width < 2 ? COLUMN : stop - screenX, NAME, 3)
+        const rows = rowsOf(node.label, width < 2 ? COLUMN : stop - screenX, font, 3)
         const top = node.y - ((rows.length - 1) * line) / 2
         const strong = look.selected || look.raised || node.id === hovered
         rows.forEach((row, index) => {
-          name(row, x, top + index * line + size * 0.35, 'start', strong)
+          name(row, x, top + index * line + big * 0.35, 'start', strong, big)
         })
       }
     } else {
@@ -1166,7 +1171,10 @@ export const radialDriver = (
     const pill = pillOf(group, countOf(group), false, shrink()).width
     const named = Math.min(
       COLUMN,
-      Math.max(0, ...ids.map((id) => widthOf(nodes.get(id)?.label ?? '', NAME))),
+      Math.max(
+        0,
+        ...ids.map((id) => widthOf(nodes.get(id)?.label ?? '', width >= 900 ? OPENED_NAME : NAME)),
+      ),
     )
     const room = height - clear.top - clear.bottom
     if (isNarrow()) {

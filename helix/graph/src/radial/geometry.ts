@@ -75,6 +75,8 @@ export const radialLayout = (
   per = PER_NOTE,
   /* How much wider than tall the ring is drawn: more than 1 where the drawing is much wider than tall, so the fans use its width. */
   stretch = 1,
+  /* Whether an upright hub's notes split either side of its spoke: not on a phone, where its pill is as tall as a row and the pairs' spokes crossed. */
+  split = true,
 ): Radial => {
   const outer = order.filter((name) => name !== center)
   const hubs = new Map<string, Point & { angle: number }>()
@@ -128,7 +130,7 @@ export const radialLayout = (
          pairs either side of its spoke, a row apiece going outward, with an
          odd last note on the spoke itself: fanned, their level names ran into
          one another above the pill (radial review, December 13, 2026). */
-      if (Math.abs(Math.sin(hub.angle)) > UPRIGHT && list.length <= ONE_ARC) {
+      if (split && Math.abs(Math.sin(hub.angle)) > UPRIGHT && list.length <= ONE_ARC) {
         const out = Math.sign(Math.sin(hub.angle))
         const pairs = Math.floor(list.length / 2)
         const rows = Math.ceil(list.length / 2)
