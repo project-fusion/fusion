@@ -147,6 +147,29 @@
   color: var(--helix-color-foreground-muted);
 }
 
+/* **On a phone the cards hold what tells the plans apart**: sites, editors,
+   and AI usage, and a plan's condition. Every other limit is in the plan
+   picker under the cards, so a phone does not scroll through them twice. The
+   plan the page leads with comes first. */
+@media (width < 48rem) {
+  .plan[data-lead] {
+    order: -1;
+  }
+
+  .points li:nth-child(n + 4):not(.note) {
+    display: none;
+  }
+}
+
+/* Light mode casts a softer shadow than the landing page's dark one, here
+   where cards sit in rows; a phone keeps the site's own none. Three deep to
+   sit over the glass rule's two. */
+@media (width >= 40rem) {
+  :is(.plan, .contact, .offers)[data-substrate][data-material="glass"] {
+    --card-cast: light-dark(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.55));
+  }
+}
+
 /* The list under the action, set off by a hairline. */
 .included {
   border-block-start: var(--helix-border-thin) solid
@@ -167,13 +190,6 @@
   padding: 0;
 }
 
-/* A condition of the plan, under the list and without a check. */
-.note {
-  color: var(--helix-color-foreground-muted);
-  font-size: var(--helix-text-sm);
-  margin: 0;
-}
-
 .points li {
   display: grid;
   gap: var(--helix-space-sm);
@@ -191,6 +207,15 @@
   display: inline-flex;
 }
 
+/* A condition of the plan, the last row, marked by its own icon. */
+.note {
+  color: var(--helix-color-foreground-muted);
+}
+
+.note .check {
+  color: var(--helix-color-foreground-muted);
+}
+
 /* Agency and Enterprise, two halves of one panel under the cards. */
 .contact {
   display: grid;
@@ -203,7 +228,7 @@
   display: flex;
   gap: var(--helix-space-lg);
   justify-content: space-between;
-  padding: var(--helix-space-lg) var(--helix-space-xl);
+  padding: var(--helix-space-xl);
 }
 
 .contactPlan + .contactPlan {
@@ -212,7 +237,7 @@
 }
 
 .contactName {
-  font-size: var(--helix-text-md);
+  font-size: var(--helix-text-lg);
   font-weight: var(--helix-weight-semibold);
 }
 
@@ -260,15 +285,19 @@
 .table {
   border-collapse: collapse;
   inline-size: 100%;
-  min-inline-size: 56rem;
+  min-inline-size: 54rem;
   table-layout: fixed;
 }
 
 .table :is(th, td) {
   border-block-end: var(--helix-border-thin) solid
     color-mix(in oklab, var(--helix-color-border) 70%, transparent);
-  padding: var(--helix-space-md) var(--helix-space-lg);
+  padding: var(--helix-space-md);
   text-align: start;
+}
+
+.table :is(th, td):first-child {
+  padding-inline-start: var(--helix-space-lg);
   vertical-align: top;
 }
 
@@ -277,9 +306,19 @@
 }
 
 /* Wide enough that every limit's name holds one line. */
-.table thead td,
-.table tbody th {
-  inline-size: 15rem;
+/* **The columns are set by what they hold.** The priced plans take the most
+   room, so "$0.20 a day, up to $3 a month" holds one line, and the plans sold
+   by conversation, which read "Set for you", take the least. */
+.labelColumn {
+  inline-size: 19%;
+}
+
+.pricedColumn {
+  inline-size: 18.5%;
+}
+
+.contactColumn {
+  inline-size: 12.75%;
 }
 
 .table thead :is(th, td) {
@@ -309,7 +348,10 @@
 
 /* The lead column, tinted with the accent its card is ringed with. */
 .table [data-lead] {
-  background-color: color-mix(in oklab, var(--helix-color-accent) 7%, transparent);
+  background-color: light-dark(
+    color-mix(in oklab, var(--helix-color-accent) 7%, transparent),
+    color-mix(in oklab, var(--helix-color-accent) 14%, transparent)
+  );
 }
 
 .table thead [data-lead] {
@@ -433,40 +475,36 @@
 
 /* ====================================================== products ========= */
 
-/* Hartley, Helix, Maps and Cortex: four across on a wide screen, two by two
-   where four do not fit, and one column on a phone. Never three and one, for
-   the reason the plan cards give. Subgrid rows, so each price and each action
-   sits on one line across the row. */
+/* **Hartley, Helix, Maps and Cortex, as rows of one panel.** Each product has
+   one price and at most one part still to come, so a row reads across and the
+   cards no longer stand half empty beside the ones with a second part. The
+   columns are shared, so the prices and the actions line up down the panel. */
 .offers {
-  display: grid;
-  gap: var(--helix-space-md);
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-@media (width < 72rem) {
-  .offers {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (width < 40rem) {
-  .offers {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  display: flex;
+  flex-direction: column;
+  padding: 0;
 }
 
 .offer {
+  align-items: center;
+  column-gap: var(--helix-space-xl);
   display: grid;
-  gap: var(--helix-space-lg);
-  grid-row: span 4;
-  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) minmax(0, 1.25fr) 12rem;
+  padding: var(--helix-space-lg) var(--helix-space-xl);
+  row-gap: var(--helix-space-md);
   scroll-margin-block-start: var(--helix-size-header);
 }
 
-@media (width < 40rem) {
+.offer + .offer {
+  border-block-start: var(--helix-border-thin) solid
+    color-mix(in oklab, var(--helix-color-border) 70%, transparent);
+}
+
+@media (width < 60rem) {
   .offer {
-    grid-row: auto;
-    grid-template-rows: auto;
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: var(--helix-space-lg);
   }
 
   .later:empty {
@@ -474,8 +512,10 @@
   }
 }
 
-.offer > :last-child {
-  align-self: end;
+@media (width < 40rem) {
+  .offer {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .offerPrice {
@@ -485,24 +525,17 @@
 }
 
 .offerAmount {
-  font-size: var(--site-text-section);
+  font-size: var(--helix-text-xl);
   font-weight: var(--helix-weight-semibold);
-  letter-spacing: -0.02em;
-  line-height: 1;
+  letter-spacing: var(--helix-tracking-tight);
+  line-height: var(--helix-leading-tight);
   margin: 0;
 }
 
 .later {
-  border-block-start: var(--helix-border-thin) solid
-    color-mix(in oklab, var(--helix-color-border) 70%, transparent);
   display: flex;
   flex-direction: column;
   gap: var(--helix-space-2xs);
-  padding-block-start: var(--helix-space-md);
-}
-
-.later:empty {
-  border-block-start-color: transparent;
 }
 
 .laterLabel {
@@ -536,6 +569,10 @@
   }
 }
 
+.question > p {
+  max-inline-size: 60ch;
+}
+
 .questionName {
   font-size: var(--helix-text-lg);
   font-weight: var(--helix-weight-semibold);
@@ -546,15 +583,15 @@
 /* ======================================================= closing ========= */
 
 .closing {
-  padding-block: clamp(var(--helix-space-2xl), 6vw, 5rem) var(--site-band);
+  padding-block: clamp(var(--helix-space-3xl), 8vw, 7.5rem) var(--site-band);
 }
 
+/* The page's last ask, on the page itself: a heading, a line, the action. */
 .signUp {
   align-items: center;
   display: flex;
   flex-direction: column;
   gap: var(--helix-space-md);
-  padding: clamp(var(--helix-space-xl), 4vw, 3.5rem) var(--helix-space-lg);
   text-align: center;
 }
 
