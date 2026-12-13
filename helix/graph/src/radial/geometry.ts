@@ -45,7 +45,9 @@ export const ONE_ARC = 5
 export const UPRIGHT = 0.9
 
 /** How far either side of an upright hub's spoke its notes stand, and how far apart its rows are, as shares of the ring. */
-const SPLIT_X = 0.1
+const SPLIT_X = 0.17
+const SPLIT_NEAR = 0.3
+const SPLIT_ONE = 0.22
 const SPLIT_ROW = 0.11
 
 /** How many middle notes flank the middle hub before they go round in rows. */
@@ -138,7 +140,8 @@ export const radialLayout = (
         const alone = index === list.length - 1 && list.length % 2 === 1
         const reach = arc * RING - (rows - 1 - row) * SPLIT_ROW * RING
         const side = alone ? 0 : index % 2 ? 1 : -1
-        const wide = (SPLIT_X + (pairs > 1 ? row * SPLIT_X * 0.6 : 0)) * RING
+        /* The pair nearest the hub stands widest, out past the ends of its pill, so a line can leave a dot there without crossing the pill (radial review, December 13, 2026). */
+        const wide = (pairs > 1 ? (row === 0 ? SPLIT_NEAR : SPLIT_X) : SPLIT_ONE) * RING
         places.set(note.id, { x: hub.x + side * wide, y: out * reach })
         return
       }

@@ -73,7 +73,7 @@ const CAPTION = 24
 const DETOUR = 6
 
 /** How far clear of a pill a link keeps, in pixels. */
-const CLEAR = 18
+const CLEAR = 8
 
 /** A box grown by `by` on every side. */
 const grown = (box: Box, by: number): Box => ({
@@ -747,8 +747,21 @@ export const radialDriver = (
           x: to.x + (inward.x / inwardReach) * share * length,
           y: to.y + (inward.y / inwardReach) * share * length,
         }
+        /* Leaving straight down, up or across, which drops a line between two pills. */
+        const straight = [
+          { x: 0, y: 1 },
+          { x: 0, y: -1 },
+          { x: 1, y: 0 },
+          { x: -1, y: 0 },
+        ].flatMap((way) =>
+          [0.3, 0.55].map((out) => ({
+            x: from.x + way.x * out * length,
+            y: from.y + way.y * out * length,
+          })),
+        )
         return [0.3, 0.5].flatMap((out) => [
           ...grid.map((first): Bend => ({ first, second })),
+          ...straight.map((first): Bend => ({ first, second })),
           {
             first: {
               x: from.x + (away.x / reach) * out * length,
@@ -860,7 +873,8 @@ export const radialDriver = (
       if ((!groups.some((group) => group.name === name) && name !== options.center) || away(name)) {
         continue
       }
-      const size = pillOf(name, countOf(name), name === options.center, shrink())
+      /* On a phone the middle pill is the size of the rest, so it does not crowd its neighbors. */
+      const size = pillOf(name, countOf(name), name === options.center && !isNarrow(), shrink())
       const half = { x: size.width / 2 / view.scale, y: size.height / 2 / view.scale }
       out.push({
         box: {
@@ -884,7 +898,7 @@ export const radialDriver = (
     const marks: string[] = []
     for (const { box, name } of pills()) {
       const group = groups.find((one) => one.name === name)
-      const middle = name === options.center
+      const middle = name === options.center && !isNarrow()
       const on = focus === name
       const color = group?.color ?? current.ink
       const small = shrink()
@@ -1101,10 +1115,22 @@ export const radialDriver = (
             const row = chromeOver(container).find(
               (box) => box.left > width / 2 && box.top > height / 2 && box.top < height,
             )
-            const text = fitted(node.label, row ? row.left - 28 : width - 32, NAME)
+            /* In up to two lines beside the controls, so it is whole more often than cut. */
+            const lines = row
+              ? rowsOf(node.label, row.left - 28, NAME, 2)
+              : [fitted(node.label, width - 32, NAME)]
             const y = row ? (row.top + row.bottom) / 2 : height - room.bottom - CAPTION / 2
-            const at = toDrawing({ bottom: y, left: row ? 16 : width / 2, right: 0, top: y })
-            name(text, at.left, at.top + size * 0.35, row ? 'start' : 'middle', true)
+            const step = NAME * 1.25
+            lines.forEach((line, index) => {
+              const middle = y + (index - (lines.length - 1) / 2) * step
+              const at = toDrawing({
+                bottom: middle,
+                left: row ? 16 : width / 2,
+                right: 0,
+                top: middle,
+              })
+              name(line, at.left, at.top + size * 0.35, row ? 'start' : 'middle', true)
+            })
           }
           continue
         }
