@@ -15,7 +15,12 @@ import { Showcase } from '@/components/showcase/showcase'
 import { ThemeScope } from '@/components/theme-context/theme-context'
 import { ThemeFab } from '@/components/theme-fab/theme-fab'
 import { XRay } from '@/components/x-ray/x-ray'
-import { FOLIO_BAND, PROOFS as FOLIO_PROOFS, START } from '@/content/folio/folio'
+import {
+  FOLIO_BAND,
+  HOME as FOLIO_HOME,
+  PROOFS as FOLIO_PROOFS,
+  START,
+} from '@/content/folio/folio'
 import { CONVERSATION, HARTLEY_BAND, JOIN, PROOFS } from '@/content/hartley/hartley'
 import { INSIGHTS } from '@/content/insights'
 import { DELIVERY, ENGAGEMENT, HERO, MECHANISMS, PROBLEM } from '@/content/landing/helix-landing'
@@ -192,23 +197,33 @@ export default async function Home() {
         {/* **Folio, then Hartley, after Helix and before the services.**
             The bands above are Helix's argument; these are the two products a
             reader uses without writing code, and Services after them is how a
-            reader gets all of it. Folio's band has its words and claims; its
-            picture waits for a demo workspace the preview robot can open. */}
+            reader gets all of it. Folio's picture is the demo workspace's, never
+            a client's. */}
         <Band cardId="folio-card" id="folio">
-          <helix-flex class={band.bandSection} direction="column" gap="md">
-            <Eyebrow>Folio</Eyebrow>
-            <SectionTitle>{FOLIO_BAND.title}</SectionTitle>
-            <Lede>{FOLIO_BAND.lede}</Lede>
-            <helix-flex align-items="center" class="siteActions" data-density="lg" gap="md" wrap>
-              <Link data-button="subtle" href="/folio">
-                Explore Folio
-              </Link>
-              <a className={styles.onward} data-link="quiet" href={START.href}>
-                {START.label}
-                <helix-icon name="arrow-right"></helix-icon>
-              </a>
+          <div className={band.bandSplit}>
+            <helix-flex class={band.bandSection} direction="column" gap="md">
+              <Eyebrow>Folio</Eyebrow>
+              <SectionTitle>{FOLIO_BAND.title}</SectionTitle>
+              <Lede>{FOLIO_BAND.lede}</Lede>
+              <helix-flex align-items="center" class="siteActions" data-density="lg" gap="md" wrap>
+                <Link data-button="subtle" href="/folio">
+                  Explore Folio
+                </Link>
+                <a className={styles.onward} data-link="quiet" href={START.href}>
+                  {START.label}
+                  <helix-icon name="arrow-right"></helix-icon>
+                </a>
+              </helix-flex>
             </helix-flex>
-          </helix-flex>
+            <div className={band.bandSection}>
+              <AppShot
+                chrome
+                folder="folio"
+                shot={FOLIO_HOME}
+                sizes="(min-width: 60rem) 45rem, 100vw"
+              />
+            </div>
+          </div>
 
           <div className={band.bandRow}>
             {FOLIO_PROOFS.map((proof) => (
