@@ -489,6 +489,17 @@ mod sqlite {
         CREATE INDEX IF NOT EXISTS facts_by_successor ON facts (superseded_by);
     ";
 
+    /// The indexes on columns the later steps add, so they run after them:
+    /// the facts that contest one fact, the current facts of one embedding
+    /// model, and the episodes no pass has read.
+    const INDEXES: &str = "
+        CREATE INDEX IF NOT EXISTS facts_by_contest ON facts (contests);
+        CREATE INDEX IF NOT EXISTS current_facts_by_model ON facts (embedding_model)
+            WHERE superseded_by IS NULL;
+        CREATE INDEX IF NOT EXISTS pending_episodes ON episodes (id)
+            WHERE consolidated_at IS NULL;
+    ";
+
     /// The columns scopes and consolidation added on October 25, 2026, which a
     /// file from before gains when it is opened. Its episodes and facts are
     /// personal, the narrowest scope, and an episode a fact rests on is
@@ -546,6 +557,7 @@ mod sqlite {
                 sqlx::raw_sql(sql).execute(&mut *transaction).await?;
             }
         }
+        sqlx::raw_sql(INDEXES).execute(&mut *transaction).await?;
         transaction.commit().await
     }
 
@@ -3041,6 +3053,18 @@ mod tests {
             plan.iter().any(|step| step.contains("facts_by_successor")),
             "{plan:?}"
         );
+        let indexes: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'index' ORDER BY name")
+                .fetch_all(&store.pool)
+                .await
+                .unwrap();
+        for name in [
+            "current_facts_by_model",
+            "facts_by_contest",
+            "pending_episodes",
+        ] {
+            assert!(indexes.iter().any(|index| index == name), "{indexes:?}");
+        }
     }
 
     #[cfg(feature = "sqlite")]
