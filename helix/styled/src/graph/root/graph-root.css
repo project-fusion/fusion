@@ -366,15 +366,15 @@
   }
 }
 
-/* Drawn on the floating surface the controls take, with its edge and no
-   shadow: the drawing lies on the page's own ground, so the edge sets the
-   items off it, and a shadow cut by the narrow row's scroll drew a pale box
-   around them (radial review, December 13, 2026). */
+/* Drawn on the surface the controls take, with a thin edge and no shadow:
+   a flat item, since the drawing lies on the page's own ground and the edge
+   sets the items off it. A floating shadow, cut by the narrow row's scroll,
+   drew a pale box around them (radial review, December 13, 2026). */
 [part~="legend-item"] {
   align-items: center;
   background-color: var(--viewport-control-background-color, var(--helix-color-surface-overlay));
   block-size: var(--helix-size-control-tight);
-  border: var(--helix-border-floating) solid var(--helix-color-border);
+  border: var(--helix-border-thin) solid var(--helix-color-border);
   border-radius: var(--helix-radii-sm);
   color: var(--helix-color-foreground);
   cursor: pointer;
