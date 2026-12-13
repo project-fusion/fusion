@@ -154,6 +154,14 @@ async fn each_organization_is_provisioned_kept_apart_and_removed() {
     }
 }
 
+/// An episode `author` shared with the organization.
+fn said(text: &str, author: &str) -> Episode {
+    Episode::new(text, Id::new())
+        .within(Scope::Organization)
+        .trusted(Trust::Workspace)
+        .by(author)
+}
+
 /// Writes a request by `author` in each of `states`, as the service would.
 async fn ask_as(held: &Database, author: &str, states: &[&str]) {
     let mut transaction = held.begin().await.unwrap();
@@ -205,12 +213,6 @@ async fn a_deleted_account_is_relabeled_and_its_organizations_are_listed() {
                 .all(|one| listed.contains(one)),
             "{listed:?}"
         );
-        let said = |text: &str, author: &str| {
-            Episode::new(text, Id::new())
-                .within(Scope::Organization)
-                .trusted(Trust::Workspace)
-                .by(author)
-        };
         let store = stores.store(acme).await.unwrap();
         let hers = said("acme ships on Fridays", "account:alice");
         store.record(&hers).await.unwrap();
