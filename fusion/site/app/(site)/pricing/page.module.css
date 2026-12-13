@@ -30,8 +30,8 @@
    to win over the shared rule whichever sheet the bundler emits last. */
 .hero.hero {
   min-block-size: 0;
-  padding-block: calc(var(--helix-space-2xl) + var(--helix-size-header))
-    clamp(var(--helix-space-2xl), 6vw, 5.5rem);
+  padding-block: calc(var(--helix-space-xl) + var(--helix-size-header))
+    clamp(var(--helix-space-2xl), 5vw, 4.5rem);
 }
 
 .lede {
@@ -105,10 +105,9 @@
    Four deep, to sit over the glass rule and the page's own edge below. */
 .plan.plan[data-lead][data-substrate] {
   background:
-    radial-gradient(
-      120% 60% at 50% 0%,
-      color-mix(in oklab, var(--helix-color-accent) 16%, transparent),
-      transparent 72%
+    linear-gradient(
+      color-mix(in oklab, var(--helix-color-accent) 5%, transparent),
+      color-mix(in oklab, var(--helix-color-accent) 5%, transparent)
     ),
     var(--site-glass);
   box-shadow:
@@ -247,9 +246,15 @@
   font-weight: var(--helix-weight-semibold);
 }
 
-.contactPlan > a {
+.contactAction {
   flex: none;
   min-inline-size: 10rem;
+}
+
+@media (width < 40rem) {
+  .contactAction {
+    align-self: stretch;
+  }
 }
 
 @media (width < 60rem) {
@@ -299,7 +304,7 @@
 .table :is(th, td) {
   border-block-end: var(--helix-border-thin) solid
     color-mix(in oklab, var(--helix-color-border) 70%, transparent);
-  padding: var(--helix-space-md);
+  padding: var(--helix-space-md) var(--helix-space-sm);
   text-align: start;
 }
 
@@ -313,19 +318,19 @@
 }
 
 /* Wide enough that every limit's name holds one line. */
-/* **The columns are set by what they hold.** The priced plans take the most
-   room, so "$0.20 a day, up to $3 a month" holds one line, and the plans sold
-   by conversation, which read "Set for you", take the least. */
+/* **Every plan takes an equal column**, each wide enough at 1440 that "$0.20
+   a day, up to $3 a month" holds one line, and the limits' names take a
+   little more. */
 .labelColumn {
-  inline-size: 18%;
+  inline-size: 17%;
 }
 
 .pricedColumn {
-  inline-size: 17.5%;
+  inline-size: 16.6%;
 }
 
 .contactColumn {
-  inline-size: 14.75%;
+  inline-size: 16.6%;
 }
 
 .table thead :is(th, td) {
@@ -343,8 +348,9 @@
 
 .columnName {
   display: block;
-  font-size: var(--helix-text-md);
+  font-size: var(--helix-text-lg);
   font-weight: var(--helix-weight-semibold);
+  letter-spacing: var(--helix-tracking-tight);
 }
 
 .columnPrice {
@@ -458,7 +464,7 @@
 }
 
 .pickerList dt {
-  color: var(--helix-color-foreground-muted);
+  color: color-mix(in oklab, var(--helix-color-foreground) 78%, var(--helix-color-background));
 }
 
 .pickerList dd {
@@ -467,25 +473,23 @@
   text-align: end;
 }
 
-.pickerList .pickerPrice dd {
+.pickerPrice .pickerValue {
   font-weight: var(--helix-weight-semibold);
 }
 
 /* Only the chosen plan's values. */
-.picker:has(input[value="0"]:checked) dd:not([data-plan="0"]),
-.picker:has(input[value="1"]:checked) dd:not([data-plan="1"]),
-.picker:has(input[value="2"]:checked) dd:not([data-plan="2"]),
-.picker:has(input[value="3"]:checked) dd:not([data-plan="3"]),
-.picker:has(input[value="4"]:checked) dd:not([data-plan="4"]) {
+.picker:has(input[value="0"]:checked) .pickerValue:not([data-plan="0"]),
+.picker:has(input[value="1"]:checked) .pickerValue:not([data-plan="1"]),
+.picker:has(input[value="2"]:checked) .pickerValue:not([data-plan="2"]),
+.picker:has(input[value="3"]:checked) .pickerValue:not([data-plan="3"]),
+.picker:has(input[value="4"]:checked) .pickerValue:not([data-plan="4"]) {
   display: none;
 }
 
 /* ====================================================== products ========= */
 
-/* **Hartley, Helix, Maps and Cortex, as rows of one panel.** Each product has
-   one price and at most one part still to come, so a row reads across and the
-   cards no longer stand half empty beside the ones with a second part. The
-   columns are shared, so the prices and the actions line up down the panel. */
+/* **Hartley, Helix, Maps and Cortex, as rows of one panel**: the product, what
+   it costs with any part still to come under it, and where to go next. */
 .offers {
   display: flex;
   flex-direction: column;
@@ -493,12 +497,12 @@
 }
 
 .offer {
-  align-items: center;
+  align-items: start;
   column-gap: var(--helix-space-xl);
   display: grid;
-  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) minmax(0, 1.25fr) 11rem;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) auto;
   padding: var(--helix-space-lg) var(--helix-space-xl);
-  row-gap: var(--helix-space-md);
+  row-gap: var(--helix-space-sm);
   scroll-margin-block-start: var(--helix-size-header);
 }
 
@@ -507,46 +511,33 @@
     color-mix(in oklab, var(--helix-color-border) 70%, transparent);
 }
 
-@media (width < 60rem) {
-  .offer {
-    align-items: start;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    padding: var(--helix-space-lg);
-  }
-
-  .later:empty {
-    display: none;
-  }
-}
-
-@media (width < 40rem) {
+@media (width < 48rem) {
   .offer {
     grid-template-columns: minmax(0, 1fr);
+    padding: var(--helix-space-lg);
   }
 }
 
-.offerPrice {
+.offerTerms {
   display: flex;
   flex-direction: column;
-  gap: var(--helix-space-2xs);
-}
-
-.offerAmount {
-  font-size: var(--helix-text-xl);
-  font-weight: var(--helix-weight-semibold);
-  letter-spacing: var(--helix-tracking-tight);
-  line-height: var(--helix-leading-tight);
+  gap: var(--helix-space-sm);
   margin: 0;
 }
 
-.later {
+.offerTerms > div {
+  align-items: baseline;
+  column-gap: var(--helix-space-sm);
   display: flex;
-  flex-direction: column;
-  gap: var(--helix-space-2xs);
+  flex-wrap: wrap;
 }
 
-.laterLabel {
-  font-weight: var(--helix-weight-medium);
+.offerTerms > div > dt {
+  font-weight: var(--helix-weight-semibold);
+}
+
+.offerTerms > div > dd {
+  color: var(--helix-color-foreground-muted);
   margin: 0;
 }
 
@@ -578,6 +569,7 @@
 
 /* The answers start where the table's Site column does. */
 .question > p {
+  color: color-mix(in oklab, var(--helix-color-foreground) 78%, var(--helix-color-background));
   max-inline-size: 60ch;
   padding-inline-start: var(--helix-space-md);
 }
@@ -617,6 +609,7 @@
 
 .signUp > a {
   margin-block-start: var(--helix-space-sm);
+  min-inline-size: 14rem;
 }
 
 /* ======================================================= products ======== */
@@ -630,17 +623,41 @@
 }
 
 .jump a {
+  align-items: center;
   border-radius: var(--helix-radii-full);
   box-shadow: inset 0 0 0 var(--helix-border-thin)
     color-mix(in oklab, var(--helix-color-foreground) 14%, transparent);
   color: var(--helix-color-foreground-muted);
+  display: inline-flex;
   font-size: var(--helix-text-sm);
   font-weight: var(--helix-weight-medium);
+  gap: var(--helix-space-2xs);
   padding: var(--helix-space-xs) var(--helix-space-md);
   text-decoration: none;
   transition:
     background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
     color var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
+/* On a phone, one row that scrolls sideways, edge to edge. */
+@media (width < 40rem) {
+  .jump {
+    flex-wrap: nowrap;
+    inline-size: 100vw;
+    justify-content: start;
+    margin-inline: calc(var(--site-inset) * -1);
+    overflow-x: auto;
+    padding-inline: var(--site-inset);
+    scrollbar-width: none;
+  }
+
+  .jump a {
+    flex: none;
+  }
+}
+
+.jump helix-icon {
+  --icon-size: 0.875rem;
 }
 
 .jump a:hover {
@@ -692,7 +709,7 @@
   outline-offset: 2px;
 }
 
-@media (width < 60rem) {
+@media (width < 48rem) {
   .offerAction {
     justify-self: start;
   }
