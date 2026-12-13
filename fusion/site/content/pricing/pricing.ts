@@ -44,15 +44,18 @@ const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eig
 /** The plan's price, without the interval: `$0`, `$19`. */
 const price = (plan: Plan) => `$${count(plan.monthlyCents / 100)}`
 
-/** What the plan's AI usage is, in a sentence's words. */
-const usage = (plan: Plan) => {
+/**
+ * What the plan's AI usage is, with `noun` after the first amount: "$0.20 of AI
+ * usage a day, up to $3 a month", where the noun belongs with the first figure.
+ */
+const usage = (plan: Plan, noun = '') => {
   const ai: Usage = plan.ai
   if (ai.dailyMicros !== undefined) {
     const most =
       ai.monthlyMostMicros === undefined ? '' : `, up to ${dollars(ai.monthlyMostMicros)} a month`
-    return `${dollars(ai.dailyMicros)} a day${most}`
+    return `${dollars(ai.dailyMicros)}${noun} a day${most}`
   }
-  return `${dollars(ai.monthlyMicros ?? 0)} a month`
+  return `${dollars(ai.monthlyMicros ?? 0)}${noun} a month`
 }
 
 /** "for each site" where a plan has more than one, and nothing where it has one. */
@@ -91,7 +94,7 @@ export const PLANS: PricedPlan[] = TABLE.plans.map((plan) => ({
   points: [
     `${plural(plan.sites, 'site', 'sites')} ${where(plan)}`,
     plural(plan.editors, 'editor', 'editors'),
-    `${usage(plan)} of AI usage`,
+    usage(plan, ' of AI usage'),
     `${count(plan.pagesPerSite)} pages${each(plan)}`,
     `${gigabytes(plan.mediaBytesPerSite)} of media${each(plan)}`,
     `${gigabytes(plan.bandwidthBytesPerSiteMonthly)} of bandwidth a month${each(plan)}`,
@@ -143,7 +146,7 @@ export const LIMITS: LimitRow[] = [
   ),
   row('Editors', (plan) => count(plan.editors), [SET, SET]),
   row('Viewers and approvers', () => 'Free', ['Free', 'Free']),
-  row('AI usage', usage, [SET, SET]),
+  row('AI usage', (plan) => usage(plan), [SET, SET]),
   row('Pages for each site', (plan) => count(plan.pagesPerSite), [SET, SET]),
   row('Media for each site', (plan) => gigabytes(plan.mediaBytesPerSite), [SET, SET]),
   row(
