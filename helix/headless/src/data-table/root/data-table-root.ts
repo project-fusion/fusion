@@ -3565,6 +3565,14 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
         /* A cell of this grid, and its one tab stop when the stop is on it. */
         column.gridCell = true
         column.tabStop = shown.indexOf(column) + offset === stop
+        /* The ends of the row, for the reach the styled tier draws past them:
+           the first heading only where no checkbox or grip leads it. */
+        column.edge = [
+          offset === 0 && shown[0] === column ? 'start' : '',
+          shown.at(-1) === column ? 'end' : '',
+        ]
+          .filter(Boolean)
+          .join(' ') as typeof column.edge
         column.sorted =
           current && column.canSort && column.field === current.field
             ? current.direction === 'asc'
@@ -3861,9 +3869,14 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * bidirectional algorithm drew it "MB 4.8" (round 25); `unicode-bidi:
    * plaintext` on the cell put the words right and moved every value to the
    * wrong edge. A cell a column draws itself is the column's to mark.
+   *
+   * A number is text on the page too, so it is isolated the same way, and the
+   * styled tier fits every value written as text in one box.
    */
   private isolated(value: unknown): unknown {
-    return typeof value === 'string' ? html`<bdi>${value}</bdi>` : value
+    return typeof value === 'string' || typeof value === 'number' || typeof value === 'bigint'
+      ? html`<bdi>${value}</bdi>`
+      : value
   }
 
   /**

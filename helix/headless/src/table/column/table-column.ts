@@ -530,6 +530,17 @@ export class HelixHeadlessTableColumn extends HelixElement {
   tabStop = false
 
   /**
+   * @internal Which end of the row the heading is drawn at, written by a
+   * `DataTable`: `start` for the first, `end` for the last, `start end` for
+   * a heading that is both, and empty between them. A table that puts its
+   * columns in order by assigning them has no selector that finds its first
+   * heading, so it says so here, and the styled tier draws the row's reach
+   * past that heading. Not a consumer's to set.
+   */
+  @state()
+  edge: '' | 'end' | 'start' | 'start end' = ''
+
+  /**
    * @internal The sort said in words on the sort button, written by the table
    * on Android, where TalkBack reads no `aria-sort`. Empty elsewhere. Not a
    * consumer's to set: the table's `sorted-label` holds the words.
@@ -856,6 +867,7 @@ export class HelixHeadlessTableColumn extends HelixElement {
       part="column"
       style=${this.pinned ? `--table-column-pin-offset: ${this.pinOffset}px` : nothing}
       role=${grid ? 'columnheader' : nothing}
+      data-edge=${this.edge || nothing}
       tabindex=${grid ? (this.tabStop ? '0' : '-1') : nothing}
       aria-sort=${grid && this.canSort ? (this.sorted ?? 'none') : nothing}
       aria-label=${grid && (this.movable || this.resizable || hasMenu) && name ? name : nothing}
