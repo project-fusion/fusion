@@ -146,20 +146,3 @@ export const dataTableRoot = {
   rows: 'rows',
   waiting: 'waiting',
 }
-
-/** The parts of the Pagination a table draws in its footer, exported under its own names. */
-export const paginationExports = {
-  first: true,
-  gap: true,
-  indicator: true,
-  item: true,
-  last: true,
-  list: true,
-  live: true,
-  mark: true,
-  next: true,
-  page: true,
-  'page-current': true,
-  previous: true,
-  status: true,
-}
