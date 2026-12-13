@@ -576,6 +576,14 @@ export const TOKENS: Token[] = [
      weakest pair under deuteranopia is 1 and 8 of the balanced eight in light,
      and they are closer than is comfortable.
 
+     **Series 5 and 6 are darker in light, at L 0.5 and chroma 0.12**, so
+     each stands apart from the series 45 degrees from it, 2 and 3: in a
+     graph of seven groups, Design and Sites read as one teal and Company and
+     Releases as one brown. Of the first seven, the closest pair moved from
+     0.085 to 0.149, and under deuteranopia from 0.014 to 0.058. Darker only
+     raises their contrast, and the worst of the eight is unchanged. December
+     13, 2026.
+
      **The two that could hold the most are held to 0.23**, series 4, the
      magenta, at 0.295 and series 7 at 0.277, so neither reads as louder than the
      rest of the bright eight. Lightness is unchanged, so contrast is too.
@@ -605,11 +613,11 @@ export const TOKENS: Token[] = [
   ],
   [
     'color-series-5',
-    'light-dark( oklch( from var(--_helix-series-origin) 0.64 calc(0.133 * var(--_helix-seed-chroma-scale)) calc(h + var(--_helix-series-hue-5)) ), oklch( from var(--_helix-series-origin) 0.815 calc(0.17 * var(--_helix-seed-chroma-scale)) calc(h + var(--_helix-series-hue-5)) ) )',
+    'light-dark( oklch( from var(--_helix-series-origin) 0.5 calc(0.12 * var(--_helix-seed-chroma-scale)) calc(h + var(--_helix-series-hue-5)) ), oklch( from var(--_helix-series-origin) 0.815 calc(0.17 * var(--_helix-seed-chroma-scale)) calc(h + var(--_helix-series-hue-5)) ) )',
   ],
   [
     'color-series-6',
-    'light-dark( oklch( from var(--_helix-series-origin) 0.63 calc(0.11 * var(--_helix-seed-chroma-scale)) calc(h + var(--_helix-series-hue-6)) ), oklch( from var(--_helix-series-origin) 0.825 calc(0.144 * var(--_helix-seed-chroma-scale)) calc(h + var(--_helix-series-hue-6)) ) )',
+    'light-dark( oklch( from var(--_helix-series-origin) 0.5 calc(0.12 * var(--_helix-seed-chroma-scale)) calc(h + var(--_helix-series-hue-6)) ), oklch( from var(--_helix-series-origin) 0.825 calc(0.144 * var(--_helix-seed-chroma-scale)) calc(h + var(--_helix-series-hue-6)) ) )',
   ],
   [
     'color-series-7',
