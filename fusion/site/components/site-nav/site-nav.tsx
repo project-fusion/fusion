@@ -39,7 +39,7 @@ export const DESTINATIONS = [
  * the drawer alike. Each is a link to its page with its mark, its state where
  * it is not released, and its line; its places sit under it as quiet links.
  *
- * **Each side is a list labelled by its name**, so a screen reader announces
+ * **Each side is a list labeled by its name**, so a screen reader announces
  * "Build With, list, 2 items", and a place link such as "Docs" has its product
  * as context in the same list item.
  *
