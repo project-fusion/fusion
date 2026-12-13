@@ -9,7 +9,7 @@ import {
   View,
   Wrap,
 } from '../../../render.js'
-import { dataTableRoot, events, paginationExports, props } from './api.js'
+import { dataTableRoot, events, props } from './api.js'
 
 /**
  * A table drawn from an array, in its headless tier: columns written as
@@ -24,9 +24,8 @@ import { dataTableRoot, events, paginationExports, props } from './api.js'
  * preview, a column moved by its grip, `row-parts`, the saved view, the export,
  * the `selection` region, the cells a reader edits in place, with their rules,
  * saves, and `batch-edits`, the wash `flash-changes` lights a changed row with,
- * the skeleton rows a loading table keeps room for, the highlight that
- * glides along a column's menu, and grouped rows, each group led by a band
- * under the one row of headings.
+ * the skeleton rows a loading table keeps room for, the highlight that glides
+ * along a column's menu, and grouped rows, each led by a band.
  *
  * **Held to `helix-data-table`.** `helix system check` compares the props, the
  * events, the states, the regions, and the parts with what the manifest says.
@@ -208,21 +207,12 @@ export default headless('data-table', {
             />
           </View>
         </View>
-        {/* A group of rows, which the web element draws as a `rowgroup` its
-            band names: the band is one header cell across every column, with
-            the group's name and its count. */}
         <View
           part="group"
           platform="web"
         >
-          <View
-            part="band"
-            role="row"
-          >
-            <View
-              part="band-cell"
-              role="rowheader"
-            >
+          <View part="band">
+            <View part="band-cell">
               <View part="band-name" />
               <View part="band-count" />
             </View>
@@ -315,7 +305,21 @@ export default headless('data-table', {
         {dataTableRoot.pagination && (
           <Wrap
             draws="pagination"
-            exports={paginationExports}
+            exports={{
+              first: true,
+              gap: true,
+              indicator: true,
+              item: true,
+              last: true,
+              list: true,
+              live: true,
+              mark: true,
+              next: true,
+              page: true,
+              'page-current': true,
+              previous: true,
+              status: true,
+            }}
             part="pagination"
           />
         )}
