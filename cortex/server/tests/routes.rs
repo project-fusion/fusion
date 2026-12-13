@@ -97,6 +97,50 @@ impl Authorizer for Platform {
     }
 }
 
+/// Models whose embedder is refused by the host that pays for it, as a
+/// workspace with no AI usage left is, and with no model to consolidate.
+struct Unpaid;
+
+impl fusion_cortex_server::Models for Unpaid {
+    fn provider(
+        &self,
+        _: &Organization,
+    ) -> Option<Arc<dyn fusion_cortex_core::provider::Provider>> {
+        None
+    }
+
+    fn embedder(&self, _: &Organization) -> Option<Arc<dyn fusion_cortex_core::embed::Embedder>> {
+        Some(Arc::new(Refused))
+    }
+}
+
+struct Refused;
+
+#[async_trait]
+impl fusion_cortex_core::embed::Embedder for Refused {
+    fn model(&self) -> &str {
+        "test/refused"
+    }
+
+    fn dimensions(&self) -> Option<usize> {
+        Some(2)
+    }
+
+    fn is_local(&self) -> bool {
+        false
+    }
+
+    async fn embed(
+        &self,
+        _: &[&str],
+        _: fusion_cortex_core::embed::Purpose,
+    ) -> fusion_cortex_core::Result<Vec<fusion_cortex_core::embed::Embedding>> {
+        Err(fusion_cortex_core::Error::Exhausted(
+            "no AI usage left".to_owned(),
+        ))
+    }
+}
+
 /// An organization made for one test, its server, and every sign-in's token.
 struct World {
     server: Server,
@@ -139,7 +183,8 @@ async fn world() -> Option<World> {
         Arc::clone(&stores),
         Keys::generate("k1").unwrap().0,
         CORTEX,
-    );
+    )
+    .with_models(Arc::new(Unpaid));
     let mut tokens = HashMap::new();
     for sign_in in SIGN_INS {
         let route = if sign_in.starts_with("page") || sign_in.starts_with("old") {
@@ -754,6 +799,23 @@ async fn facts_are_read_a_page_at_a_time_by_their_seq() {
             )
             .await;
         assert_eq!(length(&none, "facts"), 0);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_question_the_workspace_cannot_pay_for_is_refused_as_that() {
+    within(|world| async move {
+        let (status, answer) = world
+            .call(
+                "cli-alice",
+                Method::POST,
+                "nearest",
+                json!({ "question": "who owns the release notes?" }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::PAYMENT_REQUIRED, "{answer}");
+        assert_eq!(answer["error"]["code"], "out_of_ai");
     })
     .await;
 }

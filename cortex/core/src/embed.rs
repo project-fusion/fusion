@@ -141,11 +141,21 @@ pub fn cosine(a: &[f32], b: &[f32]) -> Option<f32> {
 /// The vectors of one call, and the tokens the model counted for its input,
 /// where it reported them.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Embedded {
     /// One vector for each text, in order.
     pub vectors: Vec<Embedding>,
     /// The input tokens the model counted, or `None` where it reported none.
     pub tokens: Option<u64>,
+}
+
+impl Embedded {
+    /// The vectors of a call that counted `tokens` input tokens, where it
+    /// said.
+    #[must_use]
+    pub fn new(vectors: Vec<Embedding>, tokens: Option<u64>) -> Self {
+        Self { vectors, tokens }
+    }
 }
 
 /// Implemented by every embedding backend, local or remote.

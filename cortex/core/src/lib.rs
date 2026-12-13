@@ -63,6 +63,12 @@ pub enum Error {
     #[error("provider: {0}")]
     Provider(String),
 
+    /// Whoever pays for the call cannot cover it now: a host that bills
+    /// each call refused it before any model was asked. Not a provider's
+    /// failure, and not worth sending again until the balance changes.
+    #[error("not covered: {0}")]
+    Exhausted(String),
+
     /// A model provider returned an error status.
     #[error("provider returned {status}: {message}")]
     Status {
@@ -107,6 +113,7 @@ impl Error {
             Self::Status { status, .. } => matches!(status, 408 | 409 | 429) || *status >= 500,
             Self::Transport(_) | Self::Busy(_) => true,
             Self::InvalidOutput(_)
+            | Self::Exhausted(_)
             | Self::NotFound(_)
             | Self::Provider(_)
             | Self::Storage(_)
