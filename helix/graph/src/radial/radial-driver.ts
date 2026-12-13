@@ -4,7 +4,7 @@ import { type DrawnLink, type DrawnNode, linkKey } from '../connect-graph/diff.j
 import type { GraphLooks } from '../connect-graph/looks.js'
 import type { GraphPoint } from '../connect-graph/seed.js'
 import { type Box, chromeOver, clearOf, ease, gesturesHeld } from '../overlay/overlay.js'
-import { bowFrom, HUB, OUTER, type Point, RING, radialLayout } from './geometry.js'
+import { bowFrom, HUB, OUTER, PER_NOTE, type Point, RING, radialLayout } from './geometry.js'
 
 /** How the radial drawing is laid out where a note does not say. */
 export interface RadialDriverOptions {
@@ -53,6 +53,9 @@ const COUNT = 11
 
 /** How far a drag goes before it is a pan rather than a press, in pixels. */
 const DRAG = 4
+
+/** How wide a drawing is, in pixels, before it draws the selection's links. */
+const LINKS_FROM = 480
 
 /** How wide a focused group's names run at most, in pixels. */
 const COLUMN = 300
@@ -224,6 +227,16 @@ export const radialDriver = (
     return width > 1 && width < 480 ? 0.76 : 1
   }
 
+  /** Tells the frame which group is in view, which its legend marks. */
+  const tellFrame = (): void => {
+    const frame = container.closest('helix-graph, helix-headless-graph') as
+      | (Element & { focusedGroup?: string | undefined })
+      | null
+    if (frame) {
+      frame.focusedGroup = focus
+    }
+  }
+
   /** A note's group, as the frame last named the groups. */
   const groupOf = (id: string): string | undefined =>
     groups.find((group) => group.ids.includes(id))?.name
@@ -240,6 +253,7 @@ export const radialDriver = (
       order,
       options.center,
       shrink() < 1 ? 1 : OUTER,
+      sizeOfBox().width >= 900 ? 0.13 : PER_NOTE,
     )
     hubAt = laid.hubs
     for (const [id, place] of laid.places) {
@@ -412,7 +426,11 @@ export const radialDriver = (
   }
 
   const drawLinks = (): void => {
-    if (!looks) {
+    /* **Links draw only where the drawing is wide enough to route them**: on
+       a phone a link had no clear way between the pills and swung past the
+       controls, and the list names the selection's links beside it. */
+    const { width: across } = sizeOfBox()
+    if (!looks || (across >= 2 && across < LINKS_FROM)) {
       lines.innerHTML = ''
       return
     }
@@ -1157,6 +1175,7 @@ export const radialDriver = (
       const next =
         group !== undefined && hubAt.has(group) && group !== options.center ? group : undefined
       focus = next
+      tellFrame()
       layout()
       render()
       if (next === undefined) {
@@ -1179,6 +1198,7 @@ export const radialDriver = (
       layout()
       if (focus !== undefined && !hubAt.has(focus)) {
         focus = undefined
+        tellFrame()
       }
       if (framed) {
         fitAll(false)
@@ -1224,6 +1244,8 @@ export const radialDriver = (
       return () => clearTimeout(told)
     },
     stop: () => {
+      focus = undefined
+      tellFrame()
       cancelAnimationFrame(gliding)
       cancelAnimationFrame(resizing)
       sized?.disconnect()

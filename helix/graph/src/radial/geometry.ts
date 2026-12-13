@@ -14,9 +14,9 @@ export const HUB = 0.56
 export const INNER = 0.74
 export const OUTER = 0.84
 
-/** The widest a group's fan opens, in radians, and how much each note widens it. */
+/** The widest a group's fan opens, in radians, and how much each note widens it unless asked otherwise. */
 const WIDEST = 0.56
-const PER_NOTE = 0.09
+export const PER_NOTE = 0.09
 
 /** A note as the layout reads it: its `id` and its group, where it has one. */
 export interface Placed {
@@ -64,6 +64,8 @@ export const radialLayout = (
   center?: string,
   /* The share of the ring a small fan stands on: further out where pills are large beside the ring, as on a phone. */
   arc = OUTER,
+  /* How much each note widens its fan, in radians: more where the drawing is wide enough to spread four dots apart. */
+  per = PER_NOTE,
 ): Radial => {
   const outer = order.filter((name) => name !== center)
   const hubs = new Map<string, Point & { angle: number }>()
@@ -113,7 +115,7 @@ export const radialLayout = (
         places.set(note.id, polar(angle, 0.15 + (index % 3) * 0.055))
         return
       }
-      const spread = Math.min(WIDEST, PER_NOTE * list.length)
+      const spread = Math.min(WIDEST, per * list.length)
       const step = list.length > 1 ? index / (list.length - 1) - 0.5 : 0
       /* A small fan stands on one arc, so its dots and their names keep one order; a large one alternates two rows for room. */
       const row = list.length <= ONE_ARC ? arc : index % 2 ? OUTER : INNER
