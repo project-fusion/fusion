@@ -186,7 +186,7 @@ async fn a_deleted_account_is_relabeled_and_its_organizations_are_listed() {
         }
         stores.relabel(acme, "alice").await.unwrap();
         stores.relabel(acme, "alice").await.unwrap();
-        assert!(store.authored("account:alice").await.unwrap().is_empty());
+        assert_eq!(store.authored("account:alice").await.unwrap(), Vec::new());
         assert_eq!(store.authored(DELETED_ACCOUNT).await.unwrap().len(), 1);
         assert_eq!(
             store.authored("account:bob").await.unwrap().len(),
