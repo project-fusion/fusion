@@ -16,6 +16,7 @@ use std::{
 };
 
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use fusion_cortex_core::{embed::Embedding, postgres::Database, storage, Error, Id, Result};
 use sqlx::{postgres::PgRow, PgConnection, Row};
 
@@ -192,6 +193,9 @@ pub struct Postgres {
     /// wait here, holding nothing, and never take every connection of a pool
     /// other schemas share.
     turns: Arc<tokio::sync::Semaphore>,
+    /// Whether the store holds an organization's shared memory: see
+    /// [`Postgres::shared`].
+    shared: bool,
 }
 
 /// How many of one store's writers may hold a connection at once, unless
@@ -518,6 +522,7 @@ impl Postgres {
             iterative,
             vectors,
             turns: Arc::new(tokio::sync::Semaphore::new(WRITERS)),
+            shared: false,
         })
     }
 
@@ -681,6 +686,41 @@ impl Postgres {
         self
     }
 
+    /// What a new fact `fact` at `trust` does to the head of `old`'s
+    /// lineage: supersedes it, where it is trusted as much and, in shared
+    /// mode, has the same one author, or contests it otherwise. Returns the
+    /// fact it contests, or the head it superseded.
+    async fn replacing(
+        &self,
+        connection: &mut PgConnection,
+        fact: &Fact,
+        trust: Trust,
+        old: Id,
+    ) -> Result<(Option<Id>, Option<uuid::Uuid>)> {
+        let links = self.chain(connection, old).await?;
+        let Some(head) = super::head(&links, old) else {
+            return Ok((fact.contests, None));
+        };
+        let standing = self.fact_trust(connection, head).await?.unwrap_or_default();
+        let owner = self
+            .owner_of_sources(connection, &uuids(&fact.derived_from))
+            .await?;
+        let allowed = self
+            .may_supersede(connection, head, owner.as_deref())
+            .await?;
+        if standing > trust || !allowed {
+            return Ok((Some(head), None));
+        }
+        self.database
+            .query("UPDATE facts SET superseded_by = $1 WHERE id = $2")
+            .bind(fact.id.0)
+            .bind(head.0)
+            .execute(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        Ok((fact.contests, Some(head.0)))
+    }
+
     /// The narrowest scope of the episodes in `sources` the store holds.
     async fn scope_of(
         &self,
@@ -813,11 +853,16 @@ impl Postgres {
 
     /// Marks the episodes `ids` as consolidated, where they are not already.
     async fn consolidate(&self, connection: &mut PgConnection, ids: &[uuid::Uuid]) -> Result<()> {
+        // A shared store's consolidated episodes leave their lease too.
+        let sql = if self.shared {
+            "UPDATE episodes SET consolidated_at = $1, claimed_by = NULL, claimed_until = NULL
+             WHERE consolidated_at IS NULL AND id = ANY($2::uuid[])"
+        } else {
+            "UPDATE episodes SET consolidated_at = $1
+             WHERE consolidated_at IS NULL AND id = ANY($2::uuid[])"
+        };
         self.database
-            .query(
-                "UPDATE episodes SET consolidated_at = $1
-                 WHERE consolidated_at IS NULL AND id = ANY($2::uuid[])",
-            )
+            .query(sql)
             .bind(crate::now())
             .bind(ids)
             .execute(&mut *connection)
@@ -966,6 +1011,10 @@ impl Postgres {
         }
         let lost: Vec<uuid::Uuid> = lost.into_iter().filter(|id| !doomed.contains(id)).collect();
         self.retrust(&mut transaction, &lost).await?;
+        self.log_forgotten(&mut transaction, &doomed, &episodes)
+            .await?;
+        self.log_facts(&mut transaction, "fact.retrusted", &lost)
+            .await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(episodes
             .iter()
@@ -1089,6 +1138,11 @@ impl Postgres {
 #[async_trait]
 impl Store for Postgres {
     async fn record(&self, episode: &Episode) -> Result<()> {
+        if self.shared && episode.scope == Scope::Personal {
+            return Err(Error::Storage(
+                "a shared store keeps no personal episode".to_owned(),
+            ));
+        }
         let mut transaction = self.write().await?;
         self.database
             .query(
@@ -1113,41 +1167,34 @@ impl Store for Postgres {
                 }
                 other => storage_error(other),
             })?;
+        self.log_episode(&mut transaction, episode.id).await?;
         transaction.commit().await.map_err(storage_error)
     }
 
     async fn assert_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<()> {
         super::checked(fact)?;
         let mut transaction = self.write().await?;
-        let trust = self
-            .trust_of(&mut transaction, &fact.derived_from)
-            .await?
-            .unwrap_or(fact.trust);
-        let mut contests = fact.contests;
-        if let Some(old) = supersedes {
-            let links = self.chain(&mut transaction, old).await?;
-            if let Some(head) = super::head(&links, old) {
-                let held = self
-                    .fact_trust(&mut transaction, head)
-                    .await?
-                    .unwrap_or_default();
-                if held > trust {
-                    contests = Some(head);
-                } else {
-                    self.database
-                        .query("UPDATE facts SET superseded_by = $1 WHERE id = $2")
-                        .bind(fact.id.0)
-                        .bind(head.0)
-                        .execute(&mut *transaction)
-                        .await
-                        .map_err(storage_error)?;
-                }
-            }
+        let sourced = self.trust_of(&mut transaction, &fact.derived_from).await?;
+        if self.shared && sourced.is_none() {
+            return Err(Error::Storage(
+                "a shared store takes a fact's trust from its sources, and this one has none"
+                    .to_owned(),
+            ));
         }
+        let trust = sourced.unwrap_or(fact.trust);
+        let (contests, replaced) = match supersedes {
+            Some(old) => self.replacing(&mut transaction, fact, trust, old).await?,
+            None => (fact.contests, None),
+        };
         let scope = self
             .scope_of(&mut transaction, &fact.derived_from)
             .await?
             .unwrap_or_else(|| fact.scope.clone());
+        if self.shared && scope == Scope::Personal {
+            return Err(Error::Storage(
+                "a shared store keeps no personal fact, and these sources make one".to_owned(),
+            ));
+        }
         self.database
             .query(
                 "INSERT INTO facts
@@ -1202,6 +1249,16 @@ impl Store for Postgres {
             Some(embedding) => self.index(&mut transaction, embedding).await?,
             None => None,
         };
+        let kind = if contests.is_some() {
+            "fact.contested"
+        } else {
+            "fact.asserted"
+        };
+        self.log_facts(&mut transaction, kind, &[fact.id.0]).await?;
+        if let Some(head) = replaced {
+            self.log_facts(&mut transaction, "fact.superseded", &[head])
+                .await?;
+        }
         transaction.commit().await.map_err(storage_error)?;
         self.made(index)
     }
@@ -1270,7 +1327,11 @@ impl Store for Postgres {
         }
         let old = self.fact_trust(&mut transaction, head).await?;
         let new = self.fact_trust(&mut transaction, target).await?;
-        if old > new {
+        let owner = self.owner_of_fact(&mut transaction, target).await?;
+        let allowed = self
+            .may_supersede(&mut transaction, head, owner.as_deref())
+            .await?;
+        if old > new || !allowed {
             self.database
                 .query("UPDATE facts SET contests = $1 WHERE id = $2")
                 .bind(head.0)
@@ -1278,6 +1339,8 @@ impl Store for Postgres {
                 .execute(&mut *transaction)
                 .await
                 .map_err(storage_error)?;
+            self.log_facts(&mut transaction, "fact.contested", &[target.0])
+                .await?;
             transaction.commit().await.map_err(storage_error)?;
             return Ok(false);
         }
@@ -1288,6 +1351,8 @@ impl Store for Postgres {
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?;
+        self.log_facts(&mut transaction, "fact.superseded", &[head.0])
+            .await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(true)
     }
@@ -1358,6 +1423,8 @@ impl Store for Postgres {
                 .await
                 .map_err(storage_error)?;
         }
+        self.log_facts(&mut transaction, "fact.reinforced", &[head.0])
+            .await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(true)
     }
@@ -1407,6 +1474,11 @@ impl Store for Postgres {
         let narrowed = added
             .and_then(|added| Scope::narrowest([&before, &added]))
             .unwrap_or(before);
+        if self.shared && narrowed == Scope::Personal {
+            return Err(Error::Storage(
+                "a shared store keeps no personal fact, and this source would make one".to_owned(),
+            ));
+        }
         let source = self
             .trust_of(&mut transaction, &[episode])
             .await?
@@ -1428,6 +1500,12 @@ impl Store for Postgres {
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?;
+        let kind = if source == Trust::Person {
+            "fact.confirmed"
+        } else {
+            "fact.reinforced"
+        };
+        self.log_facts(&mut transaction, kind, &[head.0]).await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(true)
     }
@@ -1523,6 +1601,7 @@ impl Store for Postgres {
             .await
             .map_err(storage_error)?;
         self.consolidate(&mut transaction, &sources).await?;
+        self.log_forgotten(&mut transaction, &[fact.0], &[]).await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(true)
     }
@@ -1548,6 +1627,8 @@ impl Store for Postgres {
             .await
             .map_err(storage_error)?;
         self.retrust(&mut transaction, &facts).await?;
+        self.log_facts(&mut transaction, "fact.retrusted", &facts)
+            .await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(true)
     }
@@ -1555,6 +1636,505 @@ impl Store for Postgres {
     async fn unassessed(&self) -> Result<Vec<Episode>> {
         self.episodes_where("SELECT * FROM episodes WHERE trust IS NULL ORDER BY seq")
             .await
+    }
+}
+
+/// What a store in shared mode adds to its schema: the change log, and the
+/// lease columns a consolidation worker claims episodes with. Made where
+/// missing when [`Postgres::shared`] opens the store, not as a migration step,
+/// so a store that is not shared never has them.
+const SHARED: &str = "
+    CREATE TABLE IF NOT EXISTS changes (
+        seq BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        kind TEXT NOT NULL,
+        fact UUID,
+        episode UUID,
+        author TEXT,
+        summary TEXT,
+        scope TEXT,
+        scope_name TEXT,
+        trust TEXT,
+        state TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS changes_by_fact ON changes (fact);
+    CREATE INDEX IF NOT EXISTS changes_by_episode ON changes (episode);
+    ALTER TABLE episodes ADD COLUMN IF NOT EXISTS claimed_by TEXT;
+    ALTER TABLE episodes ADD COLUMN IF NOT EXISTS claimed_until TIMESTAMPTZ;
+    ALTER TABLE episodes ADD COLUMN IF NOT EXISTS reservation TEXT;
+";
+
+/// The most characters of a fact's or an episode's text the change log keeps.
+const SUMMARY: i32 = 200;
+
+/// A fact's state as the change log writes it: superseded, contesting
+/// another, held (untrusted, which a shared scope holds until a person
+/// confirms it), or current.
+const FACT_STATE: &str = "CASE
+    WHEN facts.superseded_by IS NOT NULL THEN 'superseded'
+    WHEN facts.contests IS NOT NULL THEN 'contested'
+    WHEN facts.trust = 'untrusted' THEN 'held'
+    ELSE 'current'
+END";
+
+/// The one author of a fact's sources, where they have one.
+const FACT_OWNER: &str = "(
+    SELECT CASE WHEN count(*) > 0 AND count(DISTINCT episodes.author) = 1
+                     AND count(episodes.author) = count(*)
+                THEN min(episodes.author) END
+    FROM sources JOIN episodes ON episodes.id = sources.episode
+    WHERE sources.fact = facts.id
+)";
+
+/// One change to a shared store, as its change log holds it: what changed,
+/// which fact or episode, and enough to place and color it without reading
+/// the fact itself. A forgotten item's rows keep no text.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Change {
+    /// Its place in the log, which is the order changes committed in.
+    pub seq: i64,
+    pub at: DateTime<Utc>,
+    /// Such as `episode.recorded`, `fact.asserted`, `fact.superseded`,
+    /// `fact.contested`, `fact.reinforced`, `fact.confirmed`,
+    /// `fact.retrusted`, `fact.forgotten` or `episode.forgotten`.
+    pub kind: String,
+    pub fact: Option<Id>,
+    pub episode: Option<Id>,
+    /// The episode's author, or the one author of a fact's sources.
+    pub author: Option<String>,
+    /// The first characters of the text, or `None` once it is forgotten.
+    pub summary: Option<String>,
+    pub scope: Option<Scope>,
+    pub trust: Option<Trust>,
+    /// `recorded` for an episode; `current`, `held`, `contested` or
+    /// `superseded` for a fact; `forgotten` for either.
+    pub state: String,
+}
+
+/// Episodes a consolidation worker claimed, all by one author in one scope
+/// at one trust, and the AI reservation an earlier claim of them stored.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Claim {
+    pub episodes: Vec<Episode>,
+    pub reservation: Option<String>,
+}
+
+impl Postgres {
+    /// The same store, holding an organization's shared memory. In shared
+    /// mode the store:
+    ///
+    /// - refuses a personal episode, and a fact whose sources make it
+    ///   personal, so nothing personal is kept;
+    /// - takes a fact's trust from its sources alone, and refuses a fact with
+    ///   none;
+    /// - lets a fact supersede another only where both have the same one
+    ///   author of their sources, and makes it contest the other otherwise
+    ///   ([`Postgres::resolve`] ends a contest);
+    /// - writes each change to a log in the same transaction, under the
+    ///   schema's write lock, so the log's order is the order of commits,
+    ///   and tells listeners on `cortex_changes` (with the schema's oid) at
+    ///   commit;
+    /// - lets a consolidation worker claim episodes with a lease
+    ///   ([`Postgres::claim`]).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the log or the lease columns cannot be made.
+    pub async fn shared(mut self) -> Result<Self> {
+        let mut transaction = self.database.begin().await?;
+        let made: bool = self
+            .database
+            .scalar(
+                "SELECT to_regclass('changes') IS NOT NULL AND EXISTS (
+                     SELECT 1 FROM information_schema.columns
+                     WHERE table_schema = current_schema()
+                       AND table_name = 'episodes' AND column_name = 'reservation'
+                 )",
+            )
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        if !made {
+            lock(&self.database, &mut transaction).await?;
+            sqlx::raw_sql(SHARED)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+        }
+        transaction.commit().await.map_err(storage_error)?;
+        self.shared = true;
+        Ok(self)
+    }
+
+    /// Whether the store is in shared mode.
+    #[must_use]
+    pub fn is_shared(&self) -> bool {
+        self.shared
+    }
+
+    /// Writes one row per fact in `facts` to the change log, as each now is.
+    async fn log_facts(
+        &self,
+        connection: &mut PgConnection,
+        kind: &str,
+        facts: &[uuid::Uuid],
+    ) -> Result<()> {
+        if !self.shared || facts.is_empty() {
+            return Ok(());
+        }
+        let sql = format!(
+            "INSERT INTO changes (kind, fact, author, summary, scope, scope_name, trust, state)
+             SELECT $1, facts.id, {FACT_OWNER}, left(facts.content, {SUMMARY}), facts.scope,
+                    facts.scope_name, facts.trust, {FACT_STATE}
+             FROM facts JOIN unnest($2::uuid[]) WITH ORDINALITY AS listed (id, place)
+                  ON listed.id = facts.id
+             ORDER BY listed.place"
+        );
+        self.database
+            .query(sqlx::AssertSqlSafe(sql))
+            .bind(kind)
+            .bind(facts)
+            .execute(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        self.notify(connection).await
+    }
+
+    /// Writes an `episode.recorded` row for `episode` to the change log.
+    async fn log_episode(&self, connection: &mut PgConnection, episode: Id) -> Result<()> {
+        if !self.shared {
+            return Ok(());
+        }
+        self.database
+            .query(
+                "INSERT INTO changes (kind, episode, author, summary, scope, scope_name, trust, state)
+                 SELECT 'episode.recorded', id, author, left(content, $2), scope, scope_name,
+                        trust, 'recorded'
+                 FROM episodes WHERE id = $1",
+            )
+            .bind(episode.0)
+            .bind(SUMMARY)
+            .execute(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        self.notify(connection).await
+    }
+
+    /// Blanks the text of every earlier row about `facts` and `episodes`,
+    /// and writes a row for each that carries only its id.
+    async fn log_forgotten(
+        &self,
+        connection: &mut PgConnection,
+        facts: &[uuid::Uuid],
+        episodes: &[uuid::Uuid],
+    ) -> Result<()> {
+        if !self.shared || (facts.is_empty() && episodes.is_empty()) {
+            return Ok(());
+        }
+        for sql in [
+            "UPDATE changes SET summary = NULL
+             WHERE fact = ANY($1::uuid[]) OR episode = ANY($2::uuid[])",
+            "INSERT INTO changes (kind, fact, state)
+             SELECT 'fact.forgotten', id, 'forgotten' FROM unnest($1::uuid[]) AS forgotten (id)",
+            "INSERT INTO changes (kind, episode, state)
+             SELECT 'episode.forgotten', id, 'forgotten'
+             FROM unnest($2::uuid[]) AS forgotten (id)",
+        ] {
+            self.database
+                .query(sql)
+                .bind(facts)
+                .bind(episodes)
+                .execute(&mut *connection)
+                .await
+                .map_err(storage_error)?;
+        }
+        self.notify(connection).await
+    }
+
+    /// Tells listeners on `cortex_changes` that this schema's log grew, when
+    /// the transaction commits.
+    async fn notify(&self, connection: &mut PgConnection) -> Result<()> {
+        self.database
+            .query(
+                "SELECT pg_notify('cortex_changes', oid::text)
+                 FROM pg_namespace WHERE nspname = current_schema()",
+            )
+            .execute(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        Ok(())
+    }
+
+    /// The one author of the episodes `sources`, where they have one.
+    async fn owner_of_sources(
+        &self,
+        connection: &mut PgConnection,
+        sources: &[uuid::Uuid],
+    ) -> Result<Option<String>> {
+        self.database
+            .scalar(
+                "SELECT CASE WHEN count(*) > 0 AND count(DISTINCT author) = 1
+                                  AND count(author) = count(*)
+                             THEN min(author) END
+                 FROM episodes WHERE id = ANY($1::uuid[])",
+            )
+            .bind(sources)
+            .fetch_one(&mut *connection)
+            .await
+            .map_err(storage_error)
+    }
+
+    /// The one author of the fact `fact`'s sources, where it has one.
+    async fn owner_of_fact(
+        &self,
+        connection: &mut PgConnection,
+        fact: Id,
+    ) -> Result<Option<String>> {
+        let sql = format!("SELECT {FACT_OWNER} FROM facts WHERE id = $1");
+        let owner: Option<Option<String>> = self
+            .database
+            .scalar(sqlx::AssertSqlSafe(sql))
+            .bind(fact.0)
+            .fetch_optional(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        Ok(owner.flatten())
+    }
+
+    /// Whether `old` may be superseded by a fact owned by `owner`: in shared
+    /// mode, only by the same one author.
+    async fn may_supersede(
+        &self,
+        connection: &mut PgConnection,
+        old: Id,
+        owner: Option<&str>,
+    ) -> Result<bool> {
+        if !self.shared {
+            return Ok(true);
+        }
+        let held = self.owner_of_fact(connection, old).await?;
+        Ok(owner.is_some() && held.as_deref() == owner)
+    }
+
+    /// The change log after `after`, at most `most` rows, in commit order.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store is not shared, or the log cannot be
+    /// read.
+    pub async fn changes(&self, after: i64, most: usize) -> Result<Vec<Change>> {
+        if !self.shared {
+            return Err(Error::Storage(
+                "only a shared store keeps a change log".to_owned(),
+            ));
+        }
+        let mut transaction = self.database.begin().await?;
+        let rows = self
+            .database
+            .query("SELECT * FROM changes WHERE seq > $1 ORDER BY seq LIMIT $2")
+            .bind(after)
+            .bind(i64::try_from(most).unwrap_or(i64::MAX))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        rows.iter()
+            .map(|row| {
+                let kind: Option<String> = row.try_get("scope").map_err(storage_error)?;
+                let name: Option<String> = row.try_get("scope_name").map_err(storage_error)?;
+                let fact: Option<uuid::Uuid> = row.try_get("fact").map_err(storage_error)?;
+                let episode: Option<uuid::Uuid> = row.try_get("episode").map_err(storage_error)?;
+                Ok(Change {
+                    seq: row.try_get("seq").map_err(storage_error)?,
+                    at: row.try_get("at").map_err(storage_error)?,
+                    kind: row.try_get("kind").map_err(storage_error)?,
+                    fact: fact.map(Id),
+                    episode: episode.map(Id),
+                    author: row.try_get("author").map_err(storage_error)?,
+                    summary: row.try_get("summary").map_err(storage_error)?,
+                    scope: kind.and_then(|kind| Scope::parts(&kind, name.as_deref())),
+                    trust: trust(row)?,
+                    state: row.try_get("state").map_err(storage_error)?,
+                })
+            })
+            .collect()
+    }
+
+    /// Claims at most `most` unconsolidated episodes for `worker` until
+    /// `lease` has passed: the oldest episode no live lease holds, and others
+    /// by the same author in the same scope at the same trust, so a fact
+    /// drawn from them rests on one person's episodes. An expired lease's
+    /// episodes are claimed again, with the reservation it stored.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store is not shared, or the claim cannot
+    /// be written.
+    pub async fn claim(
+        &self,
+        worker: &str,
+        most: usize,
+        lease: std::time::Duration,
+    ) -> Result<Claim> {
+        if !self.shared {
+            return Err(Error::Storage(
+                "only a shared store leases episodes".to_owned(),
+            ));
+        }
+        let until = crate::now()
+            + chrono::Duration::from_std(lease)
+                .map_err(|error| Error::Storage(error.to_string()))?;
+        let mut transaction = self.write().await?;
+        let rows = self
+            .database
+            .query(
+                "WITH free AS (
+                     SELECT * FROM episodes
+                     WHERE consolidated_at IS NULL
+                       AND (claimed_until IS NULL OR claimed_until < now())
+                       AND NOT EXISTS (SELECT 1 FROM sources WHERE sources.episode = episodes.id)
+                       AND NOT EXISTS (
+                           SELECT 1 FROM reinforcements
+                           WHERE reinforcements.episode = episodes.id
+                       )
+                 ), first AS (
+                     SELECT author, scope, scope_name, trust FROM free ORDER BY seq LIMIT 1
+                 ), chosen AS (
+                     SELECT free.id FROM free, first
+                     WHERE free.author IS NOT DISTINCT FROM first.author
+                       AND free.scope = first.scope
+                       AND free.scope_name IS NOT DISTINCT FROM first.scope_name
+                       AND free.trust IS NOT DISTINCT FROM first.trust
+                     ORDER BY free.seq LIMIT $3
+                 )
+                 UPDATE episodes SET claimed_by = $1, claimed_until = $2
+                 FROM chosen WHERE episodes.id = chosen.id
+                 RETURNING episodes.*",
+            )
+            .bind(worker)
+            .bind(until)
+            .bind(i64::try_from(most).unwrap_or(i64::MAX))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        let mut rows = rows;
+        rows.sort_by_key(|row| row.try_get::<i64, _>("seq").unwrap_or_default());
+        let reservation = rows.iter().find_map(|row| {
+            row.try_get::<Option<String>, _>("reservation")
+                .ok()
+                .flatten()
+        });
+        Ok(Claim {
+            episodes: rows.iter().map(episode).collect::<Result<_>>()?,
+            reservation,
+        })
+    }
+
+    /// Stores the AI reservation `reservation` with the episodes `worker`
+    /// claimed, so a claim of them after a crash reuses it. Returns whether
+    /// every episode was still `worker`'s.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store is not shared, or the write fails.
+    pub async fn reserve(&self, worker: &str, episodes: &[Id], reservation: &str) -> Result<bool> {
+        if !self.shared {
+            return Err(Error::Storage(
+                "only a shared store leases episodes".to_owned(),
+            ));
+        }
+        let mut transaction = self.write().await?;
+        let set = self
+            .database
+            .query(
+                "UPDATE episodes SET reservation = $1
+                 WHERE id = ANY($2::uuid[]) AND claimed_by = $3 AND claimed_until >= now()",
+            )
+            .bind(reservation)
+            .bind(uuids(episodes))
+            .bind(worker)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(usize::try_from(set.rows_affected()).unwrap_or(usize::MAX) == episodes.len())
+    }
+
+    /// Releases `worker`'s claim on `episodes` without consolidating them.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store is not shared, or the write fails.
+    pub async fn release(&self, worker: &str, episodes: &[Id]) -> Result<()> {
+        if !self.shared {
+            return Err(Error::Storage(
+                "only a shared store leases episodes".to_owned(),
+            ));
+        }
+        let mut transaction = self.write().await?;
+        self.database
+            .query(
+                "UPDATE episodes SET claimed_by = NULL, claimed_until = NULL
+                 WHERE id = ANY($1::uuid[]) AND claimed_by = $2",
+            )
+            .bind(uuids(episodes))
+            .bind(worker)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)
+    }
+
+    /// Ends a contest: `standing` stays, and `other`, which contested it or
+    /// which it contested, is superseded by it, whoever owns either. An owner
+    /// or admin of the organization decides; the store does not check who.
+    /// Returns false where either fact is not current.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the write fails.
+    pub async fn resolve(&self, standing: Id, other: Id) -> Result<bool> {
+        let mut transaction = self.write().await?;
+        let current: i64 = self
+            .database
+            .scalar(
+                "SELECT count(*) FROM facts
+                 WHERE id = ANY($1::uuid[]) AND superseded_by IS NULL",
+            )
+            .bind(vec![standing.0, other.0])
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        if current != 2 || standing == other {
+            return Ok(false);
+        }
+        for (sql, first, second) in [
+            (
+                "UPDATE facts SET superseded_by = $1 WHERE id = $2",
+                standing,
+                other,
+            ),
+            (
+                "UPDATE facts SET contests = NULL WHERE id = $1 AND contests = $2",
+                standing,
+                other,
+            ),
+        ] {
+            self.database
+                .query(sql)
+                .bind(first.0)
+                .bind(second.0)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+        }
+        self.log_facts(&mut transaction, "fact.superseded", &[other.0])
+            .await?;
+        self.log_facts(&mut transaction, "fact.resolved", &[standing.0])
+            .await?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(true)
     }
 }
 
@@ -2028,6 +2608,245 @@ mod tests {
             let after = Episode::new("written once the turn is free", Id::new());
             single.record(&after).await.unwrap();
             assert_eq!(ids(&single.episodes().await.unwrap()), vec![after.id]);
+        })
+        .await;
+    }
+
+    /// An episode by `author` in project `project`, at workspace trust.
+    fn by(author: &str, project: &str, content: &str) -> Episode {
+        Episode::new(content, Id::new())
+            .within(Scope::Project(project.to_owned()))
+            .trusted(Trust::Workspace)
+            .by(author)
+    }
+
+    async fn shared(admin: &Database, organization: &Organization) -> Postgres {
+        Postgres::opened(organization.store_on(admin), false)
+            .await
+            .unwrap()
+            .shared()
+            .await
+            .unwrap()
+    }
+
+    fn refused(outcome: &Result<()>, because: &str) {
+        assert!(
+            matches!(outcome, Err(Error::Storage(why)) if why.contains(because)),
+            "{because}: {outcome:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_shared_store_keeps_nothing_personal_and_no_fact_without_sources() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let personal = Episode::new("my own note", Id::new()).by("alice");
+            refused(&store.record(&personal).await, "no personal episode");
+
+            let web = by("alice", "web", "the web app deploys on Fridays");
+            let api = by("alice", "api", "the API deploys on Fridays");
+            store.record(&web).await.unwrap();
+            store.record(&api).await.unwrap();
+            let spanning = Fact::new("everything deploys on Fridays", vec![web.id, api.id], 0.8);
+            refused(
+                &store.assert_fact(&spanning, None).await,
+                "no personal fact",
+            );
+            let unsourced = Fact::new("nobody said this", vec![], 0.8).trusted(Trust::Person);
+            refused(&store.assert_fact(&unsourced, None).await, "has none");
+
+            let fact = Fact::new("the web app deploys on Fridays", vec![web.id], 0.8);
+            store.assert_fact(&fact, None).await.unwrap();
+            assert!(
+                store.add_source(fact.id, api.id, None).await.is_err(),
+                "a second project's source would make the fact personal"
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn only_a_facts_owner_supersedes_it_and_a_contest_ends_when_resolved() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let first = by("alice", "web", "deploys are on Fridays");
+            store.record(&first).await.unwrap();
+            let original = Fact::new("deploys are on Fridays", vec![first.id], 0.8);
+            store.assert_fact(&original, None).await.unwrap();
+
+            let theirs = by("bob", "web", "deploys are on Thursdays");
+            store.record(&theirs).await.unwrap();
+            let challenge = Fact::new("deploys are on Thursdays", vec![theirs.id], 0.8);
+            store
+                .assert_fact(&challenge, Some(original.id))
+                .await
+                .unwrap();
+            let held = store.fact(original.id).await.unwrap().unwrap();
+            assert_eq!(
+                held.superseded_by, None,
+                "another person cannot supersede it"
+            );
+            let contesting = store.fact(challenge.id).await.unwrap().unwrap();
+            assert_eq!(contesting.contests, Some(original.id), "they contest it");
+            assert!(!store.supersede(original.id, challenge.id).await.unwrap());
+
+            let again = by("alice", "web", "deploys are on Mondays now");
+            store.record(&again).await.unwrap();
+            let correction = Fact::new("deploys are on Mondays", vec![again.id], 0.8);
+            store
+                .assert_fact(&correction, Some(original.id))
+                .await
+                .unwrap();
+            let replaced = store.fact(original.id).await.unwrap().unwrap();
+            assert_eq!(replaced.superseded_by, Some(correction.id), "its owner can");
+
+            assert!(store.resolve(correction.id, challenge.id).await.unwrap());
+            let ended = store.fact(challenge.id).await.unwrap().unwrap();
+            assert_eq!(ended.superseded_by, Some(correction.id));
+            assert!(!store.resolve(correction.id, challenge.id).await.unwrap());
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn the_change_log_follows_commits_places_each_item_and_forgets_text() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            assert!(
+                Postgres::opened(organizations[0].store_on(&admin), false)
+                    .await
+                    .unwrap()
+                    .changes(0, 10)
+                    .await
+                    .is_err(),
+                "only a shared store reads its log"
+            );
+            let mut listener = sqlx::postgres::PgListener::connect_with(admin.pool())
+                .await
+                .unwrap();
+            listener.listen("cortex_changes").await.unwrap();
+            let said = by("alice", "web", "deploys are on Fridays");
+            store.record(&said).await.unwrap();
+            let oid: String =
+                sqlx::query_scalar("SELECT oid::text FROM pg_namespace WHERE nspname = $1")
+                    .bind(&organizations[0].schema)
+                    .fetch_one(admin.pool())
+                    .await
+                    .unwrap();
+            let heard_of = tokio::time::timeout(Duration::from_secs(10), listener.recv())
+                .await
+                .expect("a commit tells listeners")
+                .unwrap();
+            assert_eq!(heard_of.payload(), oid, "naming the organization's schema");
+            drop(listener);
+            let heard = Episode::new("a page said deploys are on Sundays", Id::new())
+                .within(Scope::Organization)
+                .trusted(Trust::Untrusted)
+                .by("bob");
+            store.record(&heard).await.unwrap();
+            let fact = Fact::new("deploys are on Fridays", vec![said.id], 0.8);
+            store.assert_fact(&fact, None).await.unwrap();
+            let rumor = Fact::new("deploys are on Sundays", vec![heard.id], 0.5);
+            store.assert_fact(&rumor, None).await.unwrap();
+
+            let log = store.changes(0, 100).await.unwrap();
+            let kinds: Vec<&str> = log.iter().map(|change| change.kind.as_str()).collect();
+            assert_eq!(
+                kinds,
+                [
+                    "episode.recorded",
+                    "episode.recorded",
+                    "fact.asserted",
+                    "fact.asserted"
+                ]
+            );
+            assert!(log.windows(2).all(|pair| pair[0].seq < pair[1].seq));
+            assert_eq!(log[0].episode, Some(said.id));
+            assert_eq!(log[0].scope, Some(Scope::Project("web".to_owned())));
+            assert_eq!(log[0].trust, Some(Trust::Workspace));
+            assert_eq!(log[0].state, "recorded");
+            assert_eq!(log[2].fact, Some(fact.id));
+            assert_eq!(log[2].author.as_deref(), Some("alice"));
+            assert_eq!(log[2].state, "current");
+            assert_eq!(
+                log[3].state, "held",
+                "an untrusted shared fact waits for a yes"
+            );
+            assert_eq!(
+                store.changes(log[1].seq, 1).await.unwrap(),
+                vec![log[2].clone()]
+            );
+
+            store.forget_episode(said.id).await.unwrap();
+            let after = store.changes(0, 100).await.unwrap();
+            for change in &after {
+                if change.fact == Some(fact.id) || change.episode == Some(said.id) {
+                    assert_eq!(change.summary, None, "forgotten text leaves the log");
+                }
+            }
+            let tail: Vec<(&str, &str)> = after[4..]
+                .iter()
+                .map(|change| (change.kind.as_str(), change.state.as_str()))
+                .collect();
+            assert_eq!(
+                tail,
+                [
+                    ("fact.forgotten", "forgotten"),
+                    ("episode.forgotten", "forgotten")
+                ]
+            );
+            assert!(after[0..4].iter().any(|change| change.summary.is_some()));
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_worker_claims_one_authors_episodes_and_a_lapsed_lease_keeps_its_reservation() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let alice = [by("alice", "web", "one"), by("alice", "web", "two")];
+            let bob = by("bob", "web", "three");
+            store.record(&alice[0]).await.unwrap();
+            store.record(&bob).await.unwrap();
+            store.record(&alice[1]).await.unwrap();
+            let ids = |claim: &Claim| ids(&claim.episodes);
+            let long = Duration::from_secs(60);
+
+            let brief = Duration::from_millis(300);
+            let first = store.claim("w1", 10, brief).await.unwrap();
+            assert_eq!(ids(&first), vec![alice[0].id, alice[1].id], "one author's");
+            assert!(store.reserve("w1", &ids(&first), "r-1").await.unwrap());
+            let second = store.claim("w2", 10, long).await.unwrap();
+            assert_eq!(
+                ids(&second),
+                vec![bob.id],
+                "a live lease is not claimed again"
+            );
+            let nothing = store.claim("w3", 10, long).await.unwrap();
+            assert_eq!(ids(&nothing), Vec::<Id>::new(), "nothing is left to claim");
+
+            tokio::time::sleep(Duration::from_millis(450)).await;
+            let lapsed = store.claim("w4", 10, long).await.unwrap();
+            assert_eq!(
+                ids(&lapsed),
+                ids(&first),
+                "a lapsed lease frees its episodes"
+            );
+            assert_eq!(
+                lapsed.reservation.as_deref(),
+                Some("r-1"),
+                "with its reservation"
+            );
+            assert!(
+                !store.reserve("w1", &ids(&first), "r-2").await.unwrap(),
+                "the lapsed worker no longer holds them"
+            );
+
+            store.mark_consolidated(&ids(&lapsed)).await.unwrap();
+            store.release("w2", &ids(&second)).await.unwrap();
+            let again = store.claim("w5", 10, long).await.unwrap();
+            assert_eq!(ids(&again), vec![bob.id], "consolidated episodes are done");
+            assert_eq!(again.reservation, None);
         })
         .await;
     }
