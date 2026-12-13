@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { PageHero } from '@/components/page-hero/page-hero'
 import {
   COLUMNS,
+  COMPARE_NOTE,
   CONTACT_PLANS,
   FOLIO,
   FOLIO_PLANS,
@@ -57,11 +58,9 @@ export default function Page() {
                 {FOLIO_PLANS.name}
               </helix-text>
               <helix-tag tone={stateAppearance(FOLIO_PLANS.state)}>{FOLIO_PLANS.state}</helix-tag>
-              {FOLIO_PLANS.stateNote && (
-                <helix-text emphasis="muted">{FOLIO_PLANS.stateNote}</helix-text>
-              )}
             </helix-flex>
             <helix-text as="p" emphasis="muted">
+              {FOLIO_PLANS.stateNote && `${FOLIO_PLANS.stateNote}. `}
               {FOLIO_PLANS.lede}
             </helix-text>
           </header>
@@ -106,8 +105,13 @@ export default function Page() {
                         <span>{point}</span>
                       </li>
                     ))}
+                    {plan.note && (
+                      <li className={styles.note}>
+                        <helix-icon class={styles.check} name="info" />
+                        <span>{plan.note}</span>
+                      </li>
+                    )}
                   </ul>
-                  {plan.note && <p className={styles.note}>{plan.note}</p>}
                 </div>
               </article>
             ))}
@@ -143,13 +147,22 @@ export default function Page() {
               Compare Every Folio Limit
             </helix-text>
             <helix-text as="p" emphasis="muted">
-              Prices are monthly. Nonprofits and camps get a discount on every paid plan.
+              {COMPARE_NOTE}
             </helix-text>
           </div>
 
           {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls sideways takes focus, so a keyboard can scroll it. */}
           <section aria-label="Every limit" className={styles.tableScroll} tabIndex={0}>
             <table className={styles.table}>
+              <colgroup>
+                <col className={styles.labelColumn} />
+                {COLUMNS.map((name, index) => (
+                  <col
+                    className={index < PLANS.length ? styles.pricedColumn : styles.contactColumn}
+                    key={name}
+                  />
+                ))}
+              </colgroup>
               <thead>
                 <tr>
                   <td />
@@ -230,13 +243,11 @@ export default function Page() {
           <helix-text as="h2" data-section-title id="products">
             Hartley, Helix, Maps, and Cortex
           </helix-text>
-          <div className={styles.offers}>
+          <div className={styles.offers} data-material="glass" data-substrate>
             {OFFERS.map((offer) => (
               <section
                 aria-labelledby={offer.href.slice(1)}
                 className={styles.offer}
-                data-material="glass"
-                data-substrate
                 key={offer.href}
               >
                 <helix-flex align-items="center" gap="sm" wrap>
@@ -310,7 +321,7 @@ export default function Page() {
 
       <section aria-labelledby="sign-up" className={styles.closing}>
         <div data-shell>
-          <div className={styles.signUp} data-material="glass" data-substrate>
+          <div className={styles.signUp}>
             <helix-text as="h2" data-section-title id="sign-up">
               {SIGN_UP.title}
             </helix-text>

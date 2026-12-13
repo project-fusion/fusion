@@ -78,7 +78,7 @@ export interface PricedPlan {
   /** The plan the page leads with, which takes the one solid action. */
   lead: boolean
   name: string
-  /** A condition of the plan, shown under its list without a check. */
+  /** A condition of the plan, the last row of its list, marked as one. */
   note?: string
   points: string[]
   price: string
@@ -90,7 +90,7 @@ export const PLANS: PricedPlan[] = TABLE.plans.map((plan) => ({
   about: `${WORDS[plan.sites] ?? count(plan.sites)} ${plan.sites === 1 ? 'site' : 'sites'} ${where(
     plan,
     'on a Fusion address',
-  )}${plan.approvalSteps ? ', and approvals' : ''}.`,
+  )}${plan.approvalSteps ? ', and approvals with several steps' : ''}.`,
   lead: plan.plan === 'site',
   name: plan.name,
   per:
@@ -102,9 +102,10 @@ export const PLANS: PricedPlan[] = TABLE.plans.map((plan) => ({
     `${count(plan.pagesPerSite)} pages${each(plan)}`,
     `${gigabytes(plan.mediaBytesPerSite)} of media${each(plan)}`,
     `${gigabytes(plan.bandwidthBytesPerSiteMonthly)} of bandwidth a month${each(plan)}`,
-    ...(plan.approvalSteps ? ['Approvals with several steps'] : []),
+    // Team's line under its name already says it has approvals.
+    ...(plan.badge ? [] : ['No "Made with Fusion" badge']),
   ],
-  ...(plan.badge ? { note: 'Your site shows a small "Made with Fusion" badge.' } : {}),
+  ...(plan.badge ? { note: 'A small "Made with Fusion" badge' } : {}),
   price: price(plan),
 }))
 
@@ -149,7 +150,6 @@ export const LIMITS: LimitRow[] = [
     ['Many workspaces', SET],
   ),
   row('Editors', (plan) => count(plan.editors), [SET, SET]),
-  row('Viewers and approvers', () => 'Free', ['Free', 'Free']),
   row('AI usage', (plan) => usage(plan), [SET, SET]),
   row('Pages for each site', (plan) => count(plan.pagesPerSite), [SET, SET]),
   row('Media for each site', (plan) => gigabytes(plan.mediaBytesPerSite), [SET, SET]),
@@ -163,6 +163,10 @@ export const LIMITS: LimitRow[] = [
     'Yes',
   ]),
 ]
+
+/** The line under the comparison's heading. */
+export const COMPARE_NOTE =
+  'Prices are monthly. Viewers and approvers are free on every plan. Nonprofits and camps get a discount on every paid plan.'
 
 /** Every plan's name, in the table's column order. */
 export const COLUMNS = [
@@ -278,7 +282,7 @@ export const PRICING: PageCopy = {
   blocks: [
     {
       items: PLANS.map((plan) => ({
-        body: `${plan.price}${plan.per ? ` ${plan.per}` : ''}. ${plan.about} ${plan.points.join('. ')}.${plan.note ? ` ${plan.note}` : ''}`,
+        body: `${plan.price}${plan.per ? ` ${plan.per}` : ''}. ${plan.about} ${[...plan.points, ...(plan.note ? [plan.note] : [])].join('. ')}.`,
         name: plan.name,
       })),
       title: 'Folio',
@@ -302,7 +306,7 @@ export const PRICING: PageCopy = {
       title: 'For Agencies and Larger Teams',
     },
     {
-      body: ['Prices are monthly. Nonprofits and camps get a discount on every paid plan.'],
+      body: [COMPARE_NOTE],
       items: LIMITS.map((limit) => ({
         body: limit.values.map((value, index) => `${COLUMNS[index]}: ${value}`).join('. '),
         name: limit.name,
