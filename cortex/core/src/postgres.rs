@@ -59,7 +59,15 @@ pub struct Database {
 struct Within {
     schema: String,
     role: String,
+    /// The longest a statement waits for a lock, as `lock_timeout`.
+    lock_wait: std::time::Duration,
 }
+
+/// The longest a switched transaction waits for any lock, unless
+/// [`Database::waiting`] sets another: long enough for a write to finish,
+/// short enough that writers queued behind a slow one give their
+/// connections back.
+pub const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Whether `name` may be switched to: a plain lowercase identifier (a letter
 /// or underscore, then letters, digits and underscores, 63 bytes at most, as
@@ -123,12 +131,14 @@ impl Database {
     /// with an empty `search_path` of its own, the login reaches no
     /// organization's tables without the switch.
     ///
-    /// **What it does not bound.** Every handle shares one pool, and a write
-    /// waiting on its schema's lock holds a connection while it waits, so one
-    /// schema's queue of writers can take every connection. A service over
-    /// many schemas bounds that wait itself. Migrations take one lock for the
-    /// whole database, so schemas opening after a release migrate one at a
-    /// time.
+    /// **How long it waits.** Every handle shares one pool, and a statement
+    /// waiting on a lock holds its connection while it waits. So a switched
+    /// transaction sets `lock_timeout` ([`LOCK_WAIT`] unless
+    /// [`Database::waiting`] says otherwise), and a statement that would
+    /// wait longer fails and gives its connection back. Engram's store also
+    /// queues its own writers before they take a connection. Migrations take
+    /// one lock for the whole database, so schemas opening after a release
+    /// migrate one at a time.
     ///
     /// ```
     /// # async fn run(database: fusion_cortex_core::postgres::Database) -> fusion_cortex_core::Result<()> {
@@ -154,9 +164,29 @@ impl Database {
             within: Some(Within {
                 schema: schema.to_owned(),
                 role: role.to_owned(),
+                lock_wait: LOCK_WAIT,
             }),
             ..self.clone()
         })
+    }
+
+    /// The same handle, waiting at most `wait` for a lock in each switched
+    /// transaction. A handle not held to a schema waits as long as the
+    /// server's own `lock_timeout` says, and this changes nothing.
+    #[must_use]
+    pub fn waiting(&self, wait: std::time::Duration) -> Self {
+        let mut held = self.clone();
+        if let Some(within) = &mut held.within {
+            within.lock_wait = wait;
+        }
+        held
+    }
+
+    /// How long a switched transaction waits for a lock, where this handle
+    /// is held to a schema.
+    #[must_use]
+    pub fn lock_wait(&self) -> Option<std::time::Duration> {
+        self.within.as_ref().map(|within| within.lock_wait)
     }
 
     /// The schema this handle switches to, where it is held to one.
@@ -206,10 +236,18 @@ impl Database {
     /// taken, or the schema does not exist or the role may not use it.
     pub async fn begin(&self) -> Result<sqlx::Transaction<'static, sqlx::Postgres>> {
         let mut transaction = self.pool.begin().await.map_err(storage_error)?;
-        if let Some(Within { schema, role }) = &self.within {
-            // `plain` admits no quote, so quoting a name cannot be escaped.
+        if let Some(Within {
+            schema,
+            role,
+            lock_wait,
+        }) = &self.within
+        {
+            // `plain` admits no quote, so quoting a name cannot be escaped,
+            // and the wait is a number of milliseconds.
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                "SET LOCAL ROLE \"{role}\"; SET LOCAL search_path = \"{schema}\", pg_temp"
+                "SET LOCAL ROLE \"{role}\"; SET LOCAL search_path = \"{schema}\", pg_temp; \
+                 SET LOCAL lock_timeout = {}",
+                lock_wait.as_millis().max(1)
             )))
             .execute(&mut *transaction)
             .await

@@ -13,7 +13,7 @@ default = ["consolidate", "postgres", "sqlite"]
 # and records each step in Trace.
 consolidate = ["dep:fusion-cortex-extract", "dep:fusion-cortex-trace", "dep:schemars"]
 # The Postgres store, for a local database or a hosted one by its URL.
-postgres = ["dep:sqlx", "fusion-cortex-core/postgres", "sqlx/postgres"]
+postgres = ["dep:sqlx", "dep:tokio", "fusion-cortex-core/postgres", "sqlx/postgres"]
 # The SQLite store, and the database it bundles.
 sqlite = ["dep:sqlx", "dep:tokio", "sqlx/sqlite-bundled"]
 
@@ -27,7 +27,7 @@ serde.workspace = true
 serde_json.workspace = true
 sqlx = { workspace = true, optional = true }
 # The wait before a store that lost the race to create its file tries again.
-tokio = { workspace = true, optional = true, features = ["time"] }
+tokio = { workspace = true, optional = true, features = ["sync", "time"] }
 thiserror.workspace = true
 uuid.workspace = true
 fusion-cortex-core.workspace = true
