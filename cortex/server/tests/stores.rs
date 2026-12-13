@@ -25,6 +25,10 @@ impl Authorizer for Nobody {
         Err(Refusal::signed_out("No one is signed in."))
     }
 
+    async fn viewer(&self, _: &str, _: Uuid) -> Result<Member, Refusal> {
+        Err(Refusal::signed_out("No one is signed in."))
+    }
+
     async fn still(&self, _: &str, _: Uuid) -> Result<Role, Refusal> {
         Err(Refusal::forbidden("No one is a member."))
     }
@@ -56,7 +60,8 @@ async fn body(response: hyper::Response<http_body_util::Full<Bytes>>) -> serde_j
 
 #[tokio::test]
 async fn every_answer_carries_the_schema_version_and_an_unknown_route_is_not_found() {
-    let server = Server::new(Arc::new(Nobody), Arc::new(Stores::new(lazy())));
+    let keys = fusion_cortex_server::Keys::generate("k1").unwrap().0;
+    let server = Server::new(Arc::new(Nobody), Arc::new(Stores::new(lazy())), keys);
     let health = server
         .respond(Request::get("/health").body(Bytes::new()).unwrap())
         .await;

@@ -34,6 +34,9 @@ members = [
 # them with `dep.workspace = true` and layer per-crate feature sets on top.
 [workspace.dependencies]
 async-trait = "0.1"
+# **Ed25519 for the hosted server's own tokens.** Already built for rustls.
+aws-lc-rs = "1"
+base64 = "0.23"
 chrono = { version = "0.4", features = ["serde"] }
 futures-util = "0.3"
 http-body-util = "0.1"
