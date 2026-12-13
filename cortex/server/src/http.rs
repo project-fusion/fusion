@@ -5,7 +5,7 @@ use std::{convert::Infallible, sync::Arc};
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::{
     body::{Bytes, Incoming},
-    header::{HeaderValue, CONTENT_TYPE},
+    header::{HeaderValue, AUTHORIZATION, CONTENT_TYPE},
     Method, Request, Response, StatusCode,
 };
 use hyper_util::rt::TokioIo;
@@ -17,7 +17,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::{
-    tokens::{Caller, Claims, Keys, Kind, LIFETIME},
+    tokens::{Caller, Claims, Keys, Kind, LIFETIME, SKEW},
     Authorizer, Refusal, Stores, SCHEMA,
 };
 
@@ -25,12 +25,13 @@ use crate::{
 /// pending request holds at most a few of them.
 const LARGEST_BODY: usize = 256 * 1024;
 
-/// The service: an authorizer the host supplies, and the organizations'
-/// stores.
+/// The service: an authorizer the host supplies, the organizations' stores,
+/// the keys of its own tokens, and the platform client id Cortex signs in as.
 pub struct Server {
     authorizer: Arc<dyn Authorizer>,
     stores: Arc<Stores>,
     keys: Keys,
+    client: String,
 }
 
 /// What `POST /v1/token` and `POST /v1/view-token` read: the organization
@@ -40,29 +41,81 @@ struct Exchange {
     organization: Uuid,
 }
 
-/// The token in `request`'s `Authorization: Bearer` header, where it has one.
-fn bearer(request: &Request<Bytes>) -> Option<&str> {
-    let value = request
-        .headers()
-        .get(hyper::header::AUTHORIZATION)?
-        .to_str()
-        .ok()?;
-    let token = value
-        .strip_prefix("Bearer ")
-        .or_else(|| value.strip_prefix("bearer "))?
-        .trim();
-    (!token.is_empty()).then_some(token)
+/// The one route an organization's path names, and the kinds of token it
+/// takes. Every route under `/v1/{organization}/` is listed here, so none is
+/// served without a caller checked for its kind.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Route {
+    Me,
+}
+
+impl Route {
+    fn of(method: &Method, rest: &[&str]) -> Option<Self> {
+        match (method, rest) {
+            (&Method::GET, ["me"]) => Some(Self::Me),
+            _ => None,
+        }
+    }
+
+    /// The kinds of token the route takes.
+    fn takes(self) -> &'static [Kind] {
+        match self {
+            Self::Me => &[Kind::Member, Kind::View],
+        }
+    }
+}
+
+/// The token in `request`'s one `Authorization` header, whose scheme is
+/// `Bearer` in any case.
+///
+/// # Errors
+///
+/// `401 signed_out` for no header, more than one, another scheme, or an
+/// empty token.
+fn bearer(request: &Request<Bytes>) -> Result<&str, Refusal> {
+    let refused = || Refusal::signed_out("Sign in to Fusion first.");
+    let mut headers = request.headers().get_all(AUTHORIZATION).iter();
+    let (Some(value), None) = (headers.next(), headers.next()) else {
+        return Err(refused());
+    };
+    let value = value.to_str().map_err(|_| refused())?.trim();
+    let (scheme, token) = value
+        .split_once(|character: char| character.is_ascii_whitespace())
+        .ok_or_else(refused)?;
+    let token = token.trim();
+    if scheme.eq_ignore_ascii_case("bearer") && !token.is_empty() {
+        Ok(token)
+    } else {
+        Err(refused())
+    }
+}
+
+/// Whether `account` may be written as an author: 1 to 128 letters,
+/// digits, dots, hyphens, underscores and at signs.
+fn plain_account(account: &str) -> bool {
+    (1..=128).contains(&account.len())
+        && account
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_' | b'@'))
 }
 
 impl Server {
     /// The service: `authorizer` says who is asking, `stores` holds the
-    /// organizations' memory, and `keys` sign and check its own tokens.
+    /// organizations' memory, `keys` sign and check its own tokens, and
+    /// `client` is the platform's id for the Cortex client, the only one
+    /// whose sign-in becomes a member token.
     #[must_use]
-    pub fn new(authorizer: Arc<dyn Authorizer>, stores: Arc<Stores>, keys: Keys) -> Self {
+    pub fn new(
+        authorizer: Arc<dyn Authorizer>,
+        stores: Arc<Stores>,
+        keys: Keys,
+        client: impl Into<String>,
+    ) -> Self {
         Self {
             authorizer,
             stores,
             keys,
+            client: client.into(),
         }
     }
 
@@ -85,26 +138,53 @@ impl Server {
             (&Method::GET, ["health"]) => Ok(answer(StatusCode::OK, json!({ "ok": true }))),
             (&Method::POST, ["v1", "token"]) => self.exchange(&request, Kind::Member).await,
             (&Method::POST, ["v1", "view-token"]) => self.exchange(&request, Kind::View).await,
-            (&Method::GET, ["v1", organization, "me"]) => match organization.parse() {
-                Ok(organization) => self.me(&request, organization).await,
-                Err(_) => Err(Refusal::not_found("No such organization.")),
-            },
+            (method, ["v1", organization, rest @ ..]) => {
+                match (organization.parse::<Uuid>(), Route::of(method, rest)) {
+                    (Ok(organization), Some(route)) => {
+                        match self.caller(&request, organization, route.takes()).await {
+                            Ok(caller) => Self::route(route, &caller),
+                            Err(refusal) => Err(refusal),
+                        }
+                    }
+                    _ => Err(Refusal::not_found("No such route.")),
+                }
+            }
             _ => Err(Refusal::not_found("No such route.")),
         };
         answered.unwrap_or_else(|refusal| refused(&refusal))
     }
 
+    /// An organization's route, for a caller already checked for it.
+    #[allow(clippy::unnecessary_wraps, reason = "the routes to come refuse too")]
+    fn route(route: Route, caller: &Caller) -> Result<Response<Full<Bytes>>, Refusal> {
+        match route {
+            Route::Me => Ok(answer(
+                StatusCode::OK,
+                json!({
+                    "kind": caller.kind,
+                    "organization": caller.organization,
+                    "account": caller.account,
+                    "role": format!("{:?}", caller.role).to_lowercase(),
+                    "signed_in_at": caller.signed_in_at,
+                }),
+            )),
+        }
+    }
+
     /// `POST /v1/token` and `POST /v1/view-token`: a platform sign-in, in
     /// the `Authorization` header, exchanged for the service's own token for
-    /// one organization. A member token comes from a Cortex client's
-    /// sign-in, a view token only from a person's own session.
+    /// one organization.
+    ///
+    /// The service checks the platform token's client itself, whatever the
+    /// authorizer answers: a member token comes only from the Cortex
+    /// client's sign-in, a view token only from a person's own session, which
+    /// names no client.
     async fn exchange(
         &self,
         request: &Request<Bytes>,
         kind: Kind,
     ) -> Result<Response<Full<Bytes>>, Refusal> {
-        let token =
-            bearer(request).ok_or_else(|| Refusal::signed_out("Sign in to Fusion first."))?;
+        let token = bearer(request)?;
         let wanted: Exchange = serde_json::from_slice(request.body()).map_err(|_| {
             Refusal::new(
                 400,
@@ -112,16 +192,45 @@ impl Server {
                 "Name the organization the token is for.",
             )
         })?;
-        let member = match kind {
-            Kind::Member => self.authorizer.member(token, wanted.organization).await?,
-            Kind::View => self.authorizer.viewer(token, wanted.organization).await?,
+        // One answer for an organization that does not exist and one the
+        // person is not in, so a signed-in person cannot probe for ids.
+        let hidden = |refusal: Refusal| match refusal.code {
+            "not_found" | "forbidden" => {
+                Refusal::forbidden("No such organization, or you are not a member of it.")
+            }
+            _ => refusal,
         };
+        let member = match kind {
+            Kind::Member => self.authorizer.member(token, wanted.organization).await,
+            Kind::View => self.authorizer.viewer(token, wanted.organization).await,
+        }
+        .map_err(hidden)?;
+        let client_holds = match kind {
+            Kind::Member => member.client.as_deref() == Some(self.client.as_str()),
+            Kind::View => member.client.is_none(),
+        };
+        if !client_holds {
+            return Err(Refusal::signed_out(match kind {
+                Kind::Member => "Only the Cortex client's sign-in makes a member token.",
+                Kind::View => "Only a person's own session makes a view token.",
+            }));
+        }
         if member.organization != wanted.organization {
             return Err(Refusal::forbidden(
                 "The sign-in is for another organization.",
             ));
         }
+        if !plain_account(&member.account) {
+            return Err(Refusal::unavailable(
+                "The platform named an account Cortex cannot write.",
+            ));
+        }
         let now = Utc::now();
+        if member.signed_in_at > now + SKEW {
+            return Err(Refusal::signed_out(
+                "The sign-in time is in the future: sign in again.",
+            ));
+        }
         let claims = Claims {
             kind,
             organization: member.organization,
@@ -142,44 +251,31 @@ impl Server {
         ))
     }
 
-    /// `GET /v1/{organization}/me`: who the token says is asking, as the
-    /// authorizer says they are now.
-    async fn me(
-        &self,
-        request: &Request<Bytes>,
-        organization: Uuid,
-    ) -> Result<Response<Full<Bytes>>, Refusal> {
-        let caller = self.caller(request, organization).await?;
-        Ok(answer(
-            StatusCode::OK,
-            json!({
-                "kind": caller.kind,
-                "organization": caller.organization,
-                "account": caller.account,
-                "role": format!("{:?}", caller.role).to_lowercase(),
-                "signed_in_at": caller.signed_in_at,
-            }),
-        ))
-    }
-
     /// Who is asking at `organization`'s routes: a token the service signed,
-    /// in date, for this organization and no other, from a person the
-    /// authorizer says is a member now.
+    /// in date, for this organization and no other, of a kind the route
+    /// takes, from a person the authorizer says is a member now.
     ///
     /// # Errors
     ///
     /// `401` for no token or one that does not hold, `403` for a token for
-    /// another organization or a person no longer a member.
+    /// another organization, of a kind the route does not take, or of a
+    /// person no longer a member.
     pub(crate) async fn caller(
         &self,
         request: &Request<Bytes>,
         organization: Uuid,
+        takes: &[Kind],
     ) -> Result<Caller, Refusal> {
-        let token =
-            bearer(request).ok_or_else(|| Refusal::signed_out("Sign in to Fusion first."))?;
-        let claims = self.keys.check(token, Utc::now())?;
+        let claims = self.keys.check(bearer(request)?, Utc::now())?;
         if claims.organization != organization {
             return Err(Refusal::forbidden("The token is for another organization."));
+        }
+        if !takes.contains(&claims.kind) {
+            return Err(Refusal::new(
+                403,
+                "wrong_kind",
+                format!("This route does not take a {:?} token.", claims.kind).to_lowercase(),
+            ));
         }
         let role = self.authorizer.still(&claims.account, organization).await?;
         Ok(Caller {
@@ -250,5 +346,86 @@ async fn read_then_respond(server: &Server, request: Request<Incoming>) -> Respo
             "too_large",
             format!("A request body holds at most {LARGEST_BODY} bytes."),
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use async_trait::async_trait;
+    use chrono::{Duration, Utc};
+
+    use super::*;
+    use crate::{Member, Organization, Role};
+
+    /// An authorizer for whom everyone is still a member.
+    struct Everyone;
+
+    #[async_trait]
+    impl Authorizer for Everyone {
+        async fn member(&self, _: &str, _: Uuid) -> Result<Member, Refusal> {
+            Err(Refusal::signed_out("unused"))
+        }
+
+        async fn viewer(&self, _: &str, _: Uuid) -> Result<Member, Refusal> {
+            Err(Refusal::signed_out("unused"))
+        }
+
+        async fn still(&self, _: &str, _: Uuid) -> Result<Role, Refusal> {
+            Ok(Role::Member)
+        }
+
+        async fn organization(&self, _: Uuid) -> Result<Organization, Refusal> {
+            Err(Refusal::not_found("unused"))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_route_takes_only_the_kinds_of_token_it_names() {
+        let (keys, pkcs8) = Keys::generate("k1").unwrap();
+        let signer = Keys::from_pkcs8("k1", &pkcs8).unwrap();
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://nobody@127.0.0.1:1/nothing")
+            .unwrap();
+        let stores = Arc::new(Stores::new(fusion_cortex_core::postgres::Database::new(
+            pool, false,
+        )));
+        let server = Server::new(Arc::new(Everyone), stores, keys, "cortex");
+        let organization = Uuid::now_v7();
+        let token = |kind| {
+            signer.sign(&Claims {
+                kind,
+                organization,
+                account: "alice".to_owned(),
+                signed_in_at: Utc::now(),
+                issued_at: Utc::now(),
+                expires_at: Utc::now() + Duration::minutes(5),
+            })
+        };
+        let request = |kind| {
+            Request::get("/")
+                .header(AUTHORIZATION, format!("Bearer {}", token(kind)))
+                .body(Bytes::new())
+                .unwrap()
+        };
+        let member = server
+            .caller(&request(Kind::Member), organization, &[Kind::View])
+            .await;
+        assert_eq!(
+            member.unwrap_err().code,
+            "wrong_kind",
+            "a member token cannot approve"
+        );
+        let view = server
+            .caller(&request(Kind::View), organization, &[Kind::Member])
+            .await;
+        assert_eq!(
+            view.unwrap_err().code,
+            "wrong_kind",
+            "a view token cannot write"
+        );
+        assert!(server
+            .caller(&request(Kind::View), organization, &[Kind::View])
+            .await
+            .is_ok());
     }
 }

@@ -17,6 +17,14 @@ use crate::{Refusal, Role};
 /// if the membership check were missed.
 pub const LIFETIME: Duration = Duration::minutes(15);
 
+/// How far the service's clock and another's may differ: a sign-in time or
+/// an issue time this far ahead of now still holds, and no further.
+pub const SKEW: Duration = Duration::minutes(1);
+
+/// What every token the service signs says it is for, inside the signed
+/// text, so a signature this key makes for anything else never holds here.
+const AUDIENCE: &str = "cortex-hosted.v1";
+
 /// What a token lets its holder do.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -45,7 +53,11 @@ pub struct Claims {
 ///
 /// **One key signs; every key it lists checks.** To rotate, start the
 /// service with the new key signing and the old one's public half still
-/// listed for [`LIFETIME`], then drop it.
+/// listed for [`LIFETIME`] and [`SKEW`] together, then drop it.
+///
+/// **The private key is the caller's to keep.** [`Keys::generate`] hands back
+/// its PKCS#8 document once, to store as a secret; nothing here writes it
+/// anywhere, and `Debug` never prints it.
 pub struct Keys {
     id: String,
     pair: Ed25519KeyPair,
@@ -121,6 +133,9 @@ impl Keys {
                 public.len()
             ));
         }
+        if self.checks.iter().any(|(listed, _)| listed == id) {
+            return Err(format!("the key id {id} is already listed"));
+        }
         self.checks.push((id.to_owned(), public.to_vec()));
         Ok(self)
     }
@@ -138,7 +153,7 @@ impl Keys {
         // Claims of plain fields always serialize.
         let body = serde_json::to_vec(claims).unwrap_or_default();
         let signed = format!("{}.{}", self.id, URL_SAFE_NO_PAD.encode(body));
-        let signature = self.pair.sign(signed.as_bytes());
+        let signature = self.pair.sign(format!("{AUDIENCE}.{signed}").as_bytes());
         format!("{signed}.{}", URL_SAFE_NO_PAD.encode(signature.as_ref()))
     }
 
@@ -163,11 +178,16 @@ impl Keys {
             .ok_or_else(refused)?;
         let signature = URL_SAFE_NO_PAD.decode(signature).map_err(|_| refused())?;
         UnparsedPublicKey::new(&signature::ED25519, public)
-            .verify(format!("{id}.{body}").as_bytes(), &signature)
+            .verify(format!("{AUDIENCE}.{id}.{body}").as_bytes(), &signature)
             .map_err(|_| refused())?;
         let body = URL_SAFE_NO_PAD.decode(body).map_err(|_| refused())?;
         let claims: Claims = serde_json::from_slice(&body).map_err(|_| refused())?;
-        if claims.expires_at <= now || claims.issued_at > now + Duration::minutes(1) {
+        // A token signed with a longer life than this service gives, or
+        // issued in the future, was not made by `sign` as it is.
+        if claims.issued_at > now + SKEW || claims.expires_at - claims.issued_at > LIFETIME {
+            return Err(refused());
+        }
+        if claims.expires_at <= now {
             return Err(Refusal::new(
                 401,
                 "expired",
