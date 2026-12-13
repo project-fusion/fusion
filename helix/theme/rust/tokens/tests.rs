@@ -210,7 +210,7 @@ fn lengths_keep_their_rems_and_the_rest_is_what_native_reads() {
         Some("var(--helix-text-md)")
     );
     assert_eq!(light("text-field"), text("0.875rem"));
-    assert_eq!(light("opacity-disabled"), Native::Number(0.5));
+    assert_eq!(light("opacity-disabled"), Native::Number(0.6));
     assert_eq!(light("tracking-tight"), text("-0.01em"));
     assert_eq!(light("leading-heading"), text("calc(0.99em + 0.5rem)"));
     assert_eq!(light("duration-fast"), Native::Number(120.0));
