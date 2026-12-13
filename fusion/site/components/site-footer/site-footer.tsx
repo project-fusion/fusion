@@ -19,6 +19,8 @@ const FOOTER_GROUPS = [
       { href: '/company/services', label: 'Services' },
       { href: '/insights', label: 'Insights' },
       { href: '/company/thesis', label: 'Thesis' },
+      { href: '/company/security', label: 'Security' },
+      { href: '/status', label: 'Status' },
       { href: '/contact', label: 'Contact' },
     ],
   },

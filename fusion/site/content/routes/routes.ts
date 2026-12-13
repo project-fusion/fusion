@@ -87,6 +87,22 @@ const PROSE: Route[] = [
     section: 'Fusion',
     title: 'Contact',
   },
+  {
+    description: findSitePage('/company/security')?.description ?? '',
+    kind: 'page',
+    path: '/company/security',
+    priority: 0.4,
+    section: 'Fusion',
+    title: 'Security',
+  },
+  {
+    description: 'Whether each Fusion service is answering now, and its last 30 days.',
+    kind: 'page',
+    path: '/status',
+    priority: 0.4,
+    section: 'Fusion',
+    title: 'Status',
+  },
   /* The two legal pages, at a lower priority than anything a reader came for.
      Listed rather than omitted because `turbo run routes -- --check` holds every address the
      site serves, and an unlisted page is one a sitemap never names and nothing
