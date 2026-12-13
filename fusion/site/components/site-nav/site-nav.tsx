@@ -3,13 +3,13 @@
 import type { HelixAppHeader, HelixMegamenu } from '@fusion.dev/helix'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { AppShot } from '@/components/app-shot/app-shot'
 import { PreferencesDrawer } from '@/components/preferences/preferences'
 import { hasMark, ProductMark } from '@/components/product-mark/product-mark'
 import { type Findable, SiteFind } from '@/components/site-find/site-find'
 import { Wordmark } from '@/components/wordmark/wordmark'
-import { CONVERSATION, JOIN } from '@/content/hartley/hartley'
+import { CONVERSATION } from '@/content/hartley/hartley'
 import { GROUPS, PRODUCTS, showsState, stateAppearance } from '@/content/products/products'
 import { APP, MAILTO } from '@/utils/site/site'
 import styles from './site-nav.module.css'
@@ -38,84 +38,106 @@ export const DESTINATIONS = [
  * The products on their two sides, Build With and Use, for the bar's panel and
  * the drawer alike. Each is a link to its page with its mark, its state where
  * it is not released, and its line; its places sit under it as quiet links.
+ *
+ * **Each side is a list labelled by its name**, so a screen reader announces
+ * "Build With, list, 2 items", and a place link such as "Docs" has its product
+ * as context in the same list item.
+ *
+ * **Built for a second column later.** The places are data on each product
+ * (`places` in `products.ts`), read here in one spot. A panel that shows the
+ * pointed-at product's places in a column of their own beside these lists
+ * reads the same array and adds a component; nothing here is rewritten.
  */
-function ProductGroups({ pathname, size }: { pathname: string; size: number }) {
+function ProductGroups({
+  compact = false,
+  pathname,
+  size,
+}: {
+  /** The drawer's form: no line under the name, so the sections below arrive within a screen. */
+  compact?: boolean
+  pathname: string
+  size: number
+}) {
   return (
     <>
-      {GROUPS.map((group) => (
-        <div className={styles.group} key={group.id}>
-          {/* A label, and not a heading: the panel sits ahead of every page's
-              `h1` (round 19). */}
-          <p className={styles.groupName}>{group.title}</p>
-          {PRODUCTS.filter((product) => product.group === group.id).map((product) => (
-            <div className={styles.product} key={product.href}>
-              <Link
-                aria-current={pathname === product.href ? 'page' : undefined}
-                className={styles.productLink}
-                href={product.href}
-              >
-                {hasMark(product.mark) && <ProductMark id={product.mark} size={size} />}
-                <strong>
-                  {product.name}
-                  {showsState(product.state) && (
-                    <helix-tag data-density="sm" tone={stateAppearance(product.state)}>
-                      {product.state}
-                    </helix-tag>
+      {GROUPS.map((group) => {
+        const label = `${compact ? 'drawer' : 'panel'}-${group.id}`
+        return (
+          <div className={styles.group} key={group.id}>
+            {/* A label, and not a heading: the panel sits ahead of every
+                page's `h1` (round 19). */}
+            <p className={styles.groupName} id={label}>
+              {group.title}
+            </p>
+            <ul aria-labelledby={label} className={styles.list}>
+              {PRODUCTS.filter((product) => product.group === group.id).map((product) => (
+                <li
+                  className={styles.product}
+                  key={product.href}
+                  style={{ '--mark-size': `${size}px` } as CSSProperties}
+                >
+                  <Link
+                    aria-current={pathname === product.href ? 'page' : undefined}
+                    className={styles.productLink}
+                    href={product.href}
+                  >
+                    {hasMark(product.mark) && <ProductMark id={product.mark} size={size} />}
+                    <strong>
+                      {product.name}
+                      {showsState(product.state) && (
+                        <helix-tag data-density="sm" tone={stateAppearance(product.state)}>
+                          {product.state}
+                        </helix-tag>
+                      )}
+                    </strong>
+                    {!compact && (
+                      <span>
+                        {product.summary}
+                        {product.stateNote && ` ${product.stateNote}.`}
+                      </span>
+                    )}
+                  </Link>
+                  {product.places.length > 0 && (
+                    <div className={styles.places}>
+                      {product.places.map((place) => (
+                        <Link
+                          aria-current={pathname === place.href ? 'page' : undefined}
+                          href={place.href}
+                          key={place.href}
+                        >
+                          {place.title}
+                        </Link>
+                      ))}
+                    </div>
                   )}
-                </strong>
-                <span>
-                  {product.summary}
-                  {product.stateNote && ` ${product.stateNote}.`}
-                </span>
-              </Link>
-              {product.places.length > 0 && (
-                <div className={styles.places}>
-                  {product.places.map((place) => (
-                    <Link
-                      aria-current={pathname === place.href ? 'page' : undefined}
-                      href={place.href}
-                      key={place.href}
-                    >
-                      {place.title}
-                    </Link>
-                  ))}
-                </div>
-              )}
-              {product.soon && (
-                <p className={styles.soon}>
-                  {product.soon}
-                  <helix-tag data-density="sm" tone="neutral">
-                    Coming Soon
-                  </helix-tag>
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-      ))}
+                  {/* Plain text, not a chip: it qualifies the product above
+                      and must not outweigh it. */}
+                  {product.soon && <p className={styles.soon}>{product.soon}, coming soon</p>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      })}
     </>
   )
 }
 
 /**
- * The featured card at the panel's end: the newest thing a reader can join,
- * Hartley's alpha, with a picture of the app.
+ * The featured card at the panel's end: one link, to Hartley's page, with a
+ * picture of the app. **It does not repeat Hartley's row**: no second name and
+ * tag, and it opens the product's page, never an email. The picture is
+ * decoration at this size, so it is hidden from screen readers.
  */
 function Featured() {
   return (
-    <div className={styles.featured}>
-      <AppShot folder="hartley" shot={CONVERSATION} sizes="18rem" />
-      <strong>
-        Hartley
-        <helix-tag data-density="sm" tone={stateAppearance('Alpha')}>
-          Alpha
-        </helix-tag>
-      </strong>
+    <Link className={styles.featured} href="/hartley">
+      <span aria-hidden="true" className={styles.featuredShot}>
+        <AppShot folder="hartley" shot={{ ...CONVERSATION, alt: '' }} sizes="16rem" />
+      </span>
+      <strong>See Hartley at Work</strong>
       <span>Answers, researches, and works in your files, by text or voice.</span>
-      <a className={styles.featuredAction} href={JOIN}>
-        Join the Alpha
-      </a>
-    </div>
+    </Link>
   )
 }
 
@@ -165,35 +187,27 @@ export function SiteMenu({
     >
       <span slot="header">Menu</span>
       <div className={styles.navMenu}>
-        {/*
-         *  A tree, because the depth is real. A flat list of four destinations
-         *             leaves everything a reader actually goes to inside Helix, the docs,
-         *             the component reference, the sandbox, the theme builder, reachable
-         *             only by landing on `/design` first and looking for it.
-         *
-         *             **Every row at one size, the product rows included.** Under
-         *             `subordinate` Docs and Sandbox came out smaller than Services and
-         *             Insights while all four are pages a reader can open. Under
-         *             `heading` the product names became 12px muted labels, which reads
-         *             as a label over its list while the branch is open, and as two
-         *             smaller, grayer rows beside Services and Insights while it is
-         *             closed, which is how the drawer opens on most pages. At the
-         *             default `peer`, the four products are rows like the rest, and
-         *             the chevron says each one holds more. A product row still
-         *             carries no `href`: its own page sits under it as Overview.
-         */}
         {/* **Products, as the bar's panel has them**: the two sides, each
             product a link to its page with its mark, its state where it is
             not released, and its places under it. A list and not the tree's
             branches, so a product and its places read as one, as in the panel. */}
-        <ProductGroups pathname={pathname} size={32} />
-        <helix-tree active={pathname} label="Site navigation">
+        <ProductGroups compact pathname={pathname} size={32} />
+        {/* The sections, as plain links on the products' edge. A tree of
+            three flat rows announced itself as a tree, kept Services and
+            Insights behind arrow keys, and started on an edge nothing above
+            it used. */}
+        <ul className={styles.sections}>
           {SECTIONS.map((section) => (
-            <helix-tree-item href={section.href} key={section.href} value={section.href}>
-              {section.label}
-            </helix-tree-item>
+            <li key={section.href}>
+              <Link
+                aria-current={pathname === section.href ? 'page' : undefined}
+                href={section.href}
+              >
+                {section.label}
+              </Link>
+            </li>
           ))}
-        </helix-tree>
+        </ul>
         <a
           className={styles.navAction}
           data-button="solid"
