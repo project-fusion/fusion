@@ -130,7 +130,7 @@ export const radialLayout = (
       }
       /* **A hub straight above or below the middle splits its notes** into
          pairs either side of its spoke, a row apiece going outward, with an
-         odd last note on the spoke itself: fanned, their level names ran into
+         odd last note further out on the end side: fanned, their level names ran into
          one another above the pill (radial review, December 13, 2026). */
       if (split && Math.abs(Math.sin(hub.angle)) > UPRIGHT && list.length <= ONE_ARC) {
         const out = Math.sign(Math.sin(hub.angle))
@@ -139,7 +139,8 @@ export const radialLayout = (
         const row = Math.floor(index / 2)
         const alone = index === list.length - 1 && list.length % 2 === 1
         const reach = arc * RING - (rows - 1 - row) * SPLIT_ROW * RING
-        const side = alone ? 0 : index % 2 ? 1 : -1
+        /* An odd last note stands to the end side of the spoke, named beside its dot like the rest. */
+        const side = alone ? 1 : index % 2 ? 1 : -1
         /* The pair nearest the hub stands widest, out past the ends of its pill, so a line can leave a dot there without crossing the pill (radial review, December 13, 2026). */
         const wide = (pairs > 1 ? (row === 0 ? SPLIT_NEAR : SPLIT_X) : SPLIT_ONE) * RING
         places.set(note.id, { x: hub.x + side * wide, y: out * reach })

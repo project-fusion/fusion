@@ -403,7 +403,8 @@ export const connectGraph = (
           /* A group's color is its notes' own, read from the first without a
              tone, since a tone colors a note over its group. */
           color: looks.colorOf(ids.find((id) => notes.get(id)?.tone === undefined) ?? ids[0] ?? ''),
-          faded: selected !== undefined && own !== name,
+          /* Not a group that holds a note the selection reaches: its hub stays as clear as the note. */
+          faded: selected !== undefined && own !== name && !ids.some((id) => looks.node(id).raised),
           ids,
           name,
         })),

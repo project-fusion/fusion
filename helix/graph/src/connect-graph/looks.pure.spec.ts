@@ -87,8 +87,19 @@ describe('looksOf', () => {
       raised: true,
       selected: false,
     })
-    expect(drawn.node('d').color).toBe(mixRgb(GREEN, colors.ground, 0.6))
+    /* On this black ground a faded note moves less of the way, so it stays in the drawing. */
+    expect(drawn.node('d').color).toBe(mixRgb(GREEN, colors.ground, 0.42))
     expect(drawn.node('d').label).toBe('never')
+    /* On a light ground, the usual 0.6. */
+    const light = looksOf({
+      colors: { ...colors, ground: 'rgb(255, 255, 255)' },
+      groups: ['work', 'home', 'work'],
+      near: new Set(['b']),
+      noteOf: (id: string) => ({ group: groups[id] }),
+      selected: 'a',
+      shown: undefined,
+    })
+    expect(light.node('d').color).toBe(mixRgb(GREEN, 'rgb(255, 255, 255)', 0.6))
   })
 
   test('steps a link at rest back further the more links the graph draws', () => {
