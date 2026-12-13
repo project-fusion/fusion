@@ -139,8 +139,8 @@
 .products {
   display: grid;
   gap: var(--helix-space-lg);
-  grid-template-columns: minmax(16rem, 1fr) minmax(16rem, 1fr) 18rem;
-  inline-size: min(68rem, calc(100vw - 2 * var(--helix-space-2xl)));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 16rem;
+  inline-size: min(60rem, calc(100vw - 2 * var(--helix-space-2xl)));
 }
 
 .products > * + * {
@@ -270,7 +270,11 @@
 /* In the drawer, the same list, one column, the places starting under the
    name at the drawer's smaller mark. */
 .navMenu .group {
-  gap: var(--helix-space-2xs);
+  gap: 0;
+}
+
+.navMenu .product {
+  padding-block: var(--helix-space-xs);
 }
 
 .navMenu .places,

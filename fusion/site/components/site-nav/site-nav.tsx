@@ -366,6 +366,10 @@ export function SiteNav({
             label="Products"
             onhelix-before-close={() => setOpenPanel(null)}
             onhelix-before-open={(event) => setOpenPanel(event.currentTarget as HelixMegamenu)}
+            /* Centered under the word, so the panel's width spreads either
+               side of it and fits the window: from the word's start it ran out
+               of room and lost its featured card. */
+            placement="bottom"
             suppressHydrationWarning
           >
             {/* **A floating panel, not a band** (the owner's lead, H, December
