@@ -108,9 +108,8 @@ const along = (from: Point, bend: Bend, to: Point, at: number): Point => {
   }
 }
 
-/** How far in from a phone outline's start its trunk runs and its dots sit, in pixels. */
-const OUTLINE_TRUNK = 14
-const OUTLINE_DOT = 30
+/** The most a phone's focused fan is enlarged, in pixels a unit. */
+const FAN_LARGEST = 48
 
 /** A note's dot, in pixels across its radius, from its size: a leaf about three, a hub about seven. */
 const radiusOf = (size: number): number => 2.6 + Math.min(Math.max(size, 0), 10) * 0.45
@@ -327,7 +326,7 @@ export const radialDriver = (
       : Math.min(1.4, Math.max(1, ratio / 1.8))
   }
 
-  /** Whether the drawing is a phone's: the list names its notes, and a focused group opens as an outline under its hub. */
+  /** Whether the drawing is a phone's: the list names its notes, and a focused group keeps its fan, unnamed. */
   const isNarrow = (): boolean => {
     const { width } = sizeOfBox()
     return width >= 2 && width < LINKS_FROM
@@ -379,9 +378,7 @@ export const radialDriver = (
     const { height, width } = sizeOfBox()
     const room = clearing()
     const tall = height - 36 - room.top - room.bottom
-    /* On a phone the hub takes a row of its own above the outline. */
-    const rows = isNarrow() ? count + 1 : count
-    return Math.max(28, Math.min(tall / Math.max(rows, 1), width >= 900 ? 72 : 52))
+    return Math.max(28, Math.min(tall / Math.max(count, 1), width >= 900 ? 72 : 52))
   }
 
   /**
@@ -406,15 +403,10 @@ export const radialDriver = (
     }
     const scale = rowOf(members.length)
     if (isNarrow()) {
-      /* **On a phone the group opens as an outline under its hub**: a row
-         apiece below the pill, each dot just in from the pill's start, so
-         each name has nearly the drawing's width. Beside the hub, the names
-         wrapped to three rows against the zoom controls (radial review,
-         December 13, 2026). */
-      const start = hub.x - outlineIndent(members.length) / scale
-      members.forEach((node, index) => {
-        nodes.set(node.id, { ...node, x: start + OUTLINE_DOT / scale, y: hub.y + index + 1 })
-      })
+      /* **On a phone a focused group keeps its fan**, its dots unnamed as at
+         rest, and the frame's list, narrowed to the group, names them: an
+         outline of names repeated the list under it row for row (radial
+         review, December 13, 2026). */
       return
     }
     const across = 84 / scale
@@ -425,11 +417,6 @@ export const radialDriver = (
         y: hub.y + index - (members.length - 1) / 2,
       })
     })
-  }
-
-  /** How far a phone outline's start sits left of its hub's middle, in pixels: half the hub's pill. */
-  function outlineIndent(count: number): number {
-    return pillOf(focus ?? '', count, false, shrink()).width / 2
   }
 
   /** Whether a note or a hub is outside the group the view is in, which fades it away. */
@@ -566,25 +553,6 @@ export const radialDriver = (
       }
     }
     const selecting = [...nodes.keys()].some((id) => current.node(id).selected)
-    const outline = focus !== undefined && hubAt.has(focus) && isNarrow()
-    if (outline) {
-      /* The phone outline: one trunk down from the pill's underside, and a short branch to each dot. */
-      const hub = hubAt.get(focus as string) as Point
-      const members = [...nodes.values()].filter(
-        (node) => groupOf(node.id) === focus && !current.node(node.id).hidden,
-      )
-      if (members.length > 0) {
-        const trunk = hub.x - (outlineIndent(members.length) - OUTLINE_TRUNK) / view.scale
-        const last = Math.max(...members.map((node) => node.y))
-        const ink = `stroke="${current.quiet}" stroke-opacity="0.45" stroke-width="1" vector-effect="non-scaling-stroke"`
-        marks.push(`<line x1="${trunk}" y1="${hub.y}" x2="${trunk}" y2="${last}" ${ink}/>`)
-        for (const node of members) {
-          marks.push(`<line x1="${trunk}" y1="${node.y}" x2="${node.x}" y2="${node.y}" ${ink}/>`)
-        }
-      }
-      spokes.innerHTML = marks.join('')
-      return
-    }
     for (const node of nodes.values()) {
       const look = current.node(node.id)
       if (look.hidden) {
@@ -1023,7 +991,7 @@ export const radialDriver = (
       return true
     }
     const focused = focus !== undefined && hubAt.has(focus)
-    if (focused) {
+    if (focused && !narrow) {
       /* The opened column: each name after its dot, in up to three rows of the width left before the frame's edge or its controls. */
       /* **On a wide drawing the opened group is set larger**, so moving in reads as moving in, not only as the ring going (radial review, December 13, 2026). */
       const font = width >= 900 ? OPENED_NAME : NAME
@@ -1108,7 +1076,7 @@ export const radialDriver = (
         /* **On a phone the drawing names only the selected note**, in one line
            under the ring, where the ring on its dot says which it is: beside
            its dot it had a few words' room (radial review, December 13, 2026). */
-        if (narrow && !focused) {
+        if (narrow) {
           if (look.selected) {
             const room = clearing()
             /* Beside controls in a row at the bottom, from the start; under the ring, centered, where they keep a column. */
@@ -1342,12 +1310,19 @@ export const radialDriver = (
     )
     const room = height - clear.top - clear.bottom
     if (isNarrow()) {
-      /* The phone outline: the pill at the start, the hub's row and the notes' centered down the room. */
-      return {
-        scale,
-        x: hub.x - (18 + pill / 2 - width / 2) / scale,
-        y: hub.y + ids.length / 2 - (clear.top + room / 2 - height / 2) / scale,
+      /* The phone's fan, framed large in the room the legend and controls leave. */
+      const box = boundsOf([...ids])
+      if (!box) {
+        return undefined
       }
+      const fan = {
+        bottom: Math.max(box.bottom, hub.y),
+        left: Math.min(box.left, hub.x),
+        right: Math.max(box.right, hub.x),
+        top: Math.min(box.top, hub.y),
+      }
+      const view = framing(fan)
+      return { ...view, scale: Math.min(view.scale, FAN_LARGEST) }
     }
     const block = pill / 2 + 84 + 14 + named
     const atX = Math.max(18 + pill / 2, (width - block) / 2 + pill / 2)
