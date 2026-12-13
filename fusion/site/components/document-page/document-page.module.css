@@ -238,7 +238,7 @@
 /* Reading type: a long article is read, not scanned, so its body is larger than
    an interface's 14. */
 .documentBody :is(helix-text[as="p"], helix-list-item, [data-item-text]) {
-  font-size: var(--document-text, 1rem);
+  font-size: var(--document-text);
   line-height: var(--helix-leading-normal);
 }
 
