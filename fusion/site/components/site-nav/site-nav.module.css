@@ -137,6 +137,11 @@
 
 /* ------------------------------------------------------------ the band ---- */
 
+/* Sign In on the bar, at the size of the bar's other words. */
+.signIn {
+  font-size: var(--helix-text-sm);
+}
+
 /* **One region: a column for each product** (launch plan D9, December 11,
    2026). Four side by side where the bar has room for four, two by two where
    it has room for two. The panel's own grid is `auto-fit` columns of one size,

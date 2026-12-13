@@ -45,7 +45,7 @@ export interface Proof {
 }
 
 /**
- * Where "Join the alpha" goes: the contact address, with a subject that says
+ * Where "Join the Alpha" goes: the contact address, with a subject that says
  * what the message is for. The contact page takes no topic, and the app's
  * updates are not signed yet, so there is nothing to download.
  */
@@ -73,7 +73,7 @@ export const PROOFS: readonly Proof[] = [
         width: 1440,
       },
     ],
-    title: 'Any model, local or hosted',
+    title: 'Any Model, Local or Hosted',
   },
   {
     body: 'Cortex keeps each model call, tool call, and edit. Search opens the step that matched.',
@@ -88,7 +88,7 @@ export const PROOFS: readonly Proof[] = [
         width: 1280,
       },
     ],
-    title: 'Every step, recorded and searchable',
+    title: 'Every Step, Recorded and Searchable',
   },
   {
     body: 'Talk to Hartley and hear its replies. In Ask, a call that cannot be undone waits for you, and everything it runs is sandboxed.',
@@ -109,7 +109,7 @@ export const PROOFS: readonly Proof[] = [
         width: 1440,
       },
     ],
-    title: 'Voice, approvals, and a sandbox',
+    title: 'Voice, Approvals, and a Sandbox',
   },
 ]
 
@@ -126,20 +126,20 @@ export const HARTLEY_HERO = {
 export const HARTLEY_BAND = {
   lede: 'Every step it takes is recorded in Cortex.',
   proofs: PROOFS.map((proof) => ({ body: proof.claim, name: proof.name })),
-  title: 'An agent that works with any model',
+  title: 'An Agent That Works With Any Model',
 }
 
 /** The close: how to take part while there is nothing to download. */
 export const ALPHA = {
   lede: 'Write to us to take part.',
-  title: 'Hartley is in alpha on macOS',
+  title: 'Hartley Is in Alpha on macOS',
 }
 
 export const HARTLEY: PageCopy = {
   blocks: [
     {
       items: PROOFS.map((proof) => ({ body: proof.claim, name: proof.name })),
-      title: 'What Hartley does',
+      title: 'What Hartley Does',
     },
     ...PROOFS.map((proof) => ({ body: [proof.body], kicker: proof.name, title: proof.title })),
     { body: [`${ALPHA.lede} The address is ${EMAIL}.`], title: ALPHA.title },

@@ -1,7 +1,9 @@
 import { navigation } from '@fusion.dev/helix-docs'
 import { CONTACT } from '@/content/contact/contact'
 import type { CopyBlock, PageCopy } from '@/content/copy/copy'
+import { FOLIO_PAGE } from '@/content/folio/folio'
 import { GRAPH } from '@/content/graph/graph'
+import { HARTLEY } from '@/content/hartley/hartley'
 import { LANDING } from '@/content/landing/landing'
 import { MAPS } from '@/content/maps/maps'
 import { PRICING } from '@/content/pricing/pricing'
@@ -63,6 +65,8 @@ const COPY: Record<string, PageCopy> = {
   '/design/maps': MAPS,
   '/design/sandbox': SANDBOX,
   '/design/theme': THEME_BUILDER,
+  '/folio': FOLIO_PAGE,
+  '/hartley': HARTLEY,
   '/pricing': PRICING,
 }
 

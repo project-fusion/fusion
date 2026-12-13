@@ -9,7 +9,7 @@ import { type Findable, SiteFind } from '@/components/site-find/site-find'
 import { Wordmark } from '@/components/wordmark/wordmark'
 import { PRODUCTS, type Product } from '@/content/products/products'
 import { stageAppearance } from '@/content/verticals/verticals'
-import { MAILTO } from '@/utils/site/site'
+import { APP, MAILTO } from '@/utils/site/site'
 import styles from './site-nav.module.css'
 
 /** The id of the box under the bar that each page's strands go quiet behind. */
@@ -171,6 +171,17 @@ export function SiteMenu({
           href={MAILTO}
         >
           Get in touch
+        </a>
+        {/* The app, which the site reaches and never markets (launch plan
+            D8): a workspace's owner signs in to it from here. */}
+        <a
+          className={styles.navAction}
+          data-button="outlined"
+          data-button-tone="primary"
+          data-density="lg"
+          href={APP}
+        >
+          Sign In
         </a>
         {/*
          * *What the bar drops on a narrow screen, picked up here.**
@@ -444,6 +455,19 @@ export function SiteNav({
             <helix-icon name="gear"></helix-icon>
           </helix-icon-button>
         </helix-tooltip>
+
+        {/* **Sign In, as the last thing on the bar** before the menu: the app
+            is reached from here and never marketed (launch plan D8). A quiet
+            link, since the bar's one ask is to read on. On a phone it is in
+            the drawer. */}
+        <a
+          className={`${styles.wideOnly} ${styles.signIn}`}
+          data-button="ghost"
+          href={APP}
+          slot="end"
+        >
+          Sign In
+        </a>
 
         <helix-button
           class={styles.narrowOnly}

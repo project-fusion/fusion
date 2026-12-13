@@ -72,6 +72,22 @@ const PROSE: Route[] = [
     title: 'Thesis',
   },
   {
+    description: 'A smart, easy CMS for your website.',
+    kind: 'page',
+    path: '/folio',
+    priority: 0.9,
+    section: 'Fusion Folio',
+    title: 'Fusion Folio',
+  },
+  {
+    description: 'An agent that works with any model and records every step.',
+    kind: 'page',
+    path: '/hartley',
+    priority: 0.9,
+    section: 'Hartley',
+    title: 'Hartley',
+  },
+  {
     description: 'Free, Site, and Team plans, and what each one includes.',
     kind: 'page',
     path: '/pricing',
