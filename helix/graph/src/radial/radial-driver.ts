@@ -246,6 +246,45 @@ export const radialDriver = (
         nodes.set(id, { ...node, x: place.x, y: place.y })
       }
     }
+    opened()
+  }
+
+  /** How far apart a narrow drawing's opened column sets its notes, in pixels, and so how many pixels a unit is there. */
+  const rowOf = (count: number): number => {
+    const { height } = sizeOfBox()
+    const room = clearing()
+    const tall = height - 36 - room.top - room.bottom
+    return Math.max(28, Math.min(tall / Math.max(count, 1), 72))
+  }
+
+  /**
+   * **On a narrow drawing a focused group opens as a column**: its hub at the
+   * start and its notes one under another beside it, a row apiece, so each
+   * name has the width after its dot and none crowds another. A fan's names
+   * crowded one another and the zoom controls at 390 (radial review, December
+   * 13, 2026). The ring's own places come back when the focus goes.
+   */
+  function opened(): void {
+    const { width } = sizeOfBox()
+    if (focus === undefined || width < 2 || width >= 600) {
+      return
+    }
+    const hub = hubAt.get(focus)
+    const members = [...nodes.values()]
+      .filter((node) => groupOf(node.id) === focus)
+      .sort((one, other) => one.y - other.y || one.x - other.x)
+    if (!hub || members.length === 0) {
+      return
+    }
+    const scale = rowOf(members.length)
+    const across = 84 / scale
+    members.forEach((node, index) => {
+      nodes.set(node.id, {
+        ...node,
+        x: hub.x + across,
+        y: hub.y + index - (members.length - 1) / 2,
+      })
+    })
   }
 
   /** Whether a note or a hub is outside the group the view is in, which fades it away. */
@@ -275,11 +314,9 @@ export const radialDriver = (
   }
 
   /** The view that holds `box` in the drawing's box, with `side` pixels kept clear at the left and right. */
-  const framing = (box: Box, side = 0, end = 0, start = 0): View => {
+  const framing = (box: Box, side = 0): View => {
     const { height, width } = sizeOfBox()
     const room = clearing()
-    room.right += end
-    room.left += start
     const pad = width < 600 ? 18 : PADDING
     const across = Math.max(box.right - box.left, 0.001)
     const down = Math.max(box.bottom - box.top, 0.001)
@@ -638,6 +675,34 @@ export const radialDriver = (
     const focused = focus !== undefined && hubAt.has(focus)
     if (focused && (width >= 600 || width < 2)) {
       columns(current, marks, size, halo)
+    } else if (focused) {
+      /* The opened column: each name after its dot, in up to three rows of the width left before the frame's edge or its controls. */
+      const line = size * 1.25
+      const controls = chromeOver(container)
+      for (const node of nodes.values()) {
+        const look = current.node(node.id)
+        if (groupOf(node.id) !== focus || look.hidden) {
+          continue
+        }
+        const gap = (radiusOf(node.size) + 6) / view.scale
+        const x = node.x + gap
+        const screenX = (x - view.x) * view.scale + width / 2
+        const screenY = (node.y - view.y) * view.scale + height / 2
+        const stop = Math.min(
+          width - 12,
+          ...controls
+            .filter(
+              (one) => one.top < screenY + 30 && one.bottom > screenY - 30 && one.left > screenX,
+            )
+            .map((one) => one.left - 10),
+        )
+        const rows = rowsOf(node.label, stop - screenX, NAME, 3)
+        const top = node.y - ((rows.length - 1) * line) / 2
+        const strong = look.selected || look.raised || node.id === hovered
+        rows.forEach((row, index) => {
+          name(row, x, top + index * line + size * 0.35, 'start', strong)
+        })
+      }
     } else {
       /* At rest, and in focus on a narrow drawing, where the fan is drawn large and each name sits by its dot. */
       const order = [...nodes.values()]
@@ -893,14 +958,23 @@ export const radialDriver = (
     if (!box || !hub) {
       return undefined
     }
-    const { width } = sizeOfBox()
+    const { height, width } = sizeOfBox()
     const wide = width >= 600
-    /* Room each side for the names: columns on a wide drawing, names beside their dots on a narrow one. */
-    const room = wide ? Math.min(COLUMN, width / 2 - 120) + 48 : width > 1 ? width * 0.2 : 0
-    /* On a narrow drawing the controls' column is kept clear too, so names on that side have room. */
-    const controls = chromeOver(container).filter((one) => one.left > width / 2)
-    const end =
-      !wide && controls.length > 0 ? width - Math.min(...controls.map((one) => one.left)) + 8 : 0
+    if (!wide && width > 1) {
+      /* The opened column: a unit a row, the hub's pill clear of the start, the column centered down the room the legend leaves. */
+      const scale = rowOf(ids.length)
+      const clear = clearing()
+      const pill = pillOf(group, countOf(group), false, shrink()).width
+      const atX = 18 + pill / 2
+      const atY = clear.top + (height - clear.top - clear.bottom) / 2
+      return {
+        scale,
+        x: hub.x - (atX - width / 2) / scale,
+        y: hub.y - (atY - height / 2) / scale,
+      }
+    }
+    /* Room each side for the column of names. */
+    const room = Math.min(COLUMN, width / 2 - 120) + 48
     const fit = framing(
       {
         bottom: Math.max(box.bottom, hub.y),
@@ -909,13 +983,11 @@ export const radialDriver = (
         top: Math.min(box.top, hub.y),
       },
       room,
-      end,
     )
     /* **No closer than a few times the whole ring**, so a small group's fan
        still reads as part of the ring rather than filling the box. */
     const whole = boundsOf()
-    /* A narrow drawing's fan may fill its half, so its dots spread as far as the column of names does. */
-    const most = whole && wide ? framing(whole).scale * 2.4 : fit.scale
+    const most = whole ? framing(whole).scale * 2.4 : fit.scale
     return { ...fit, scale: Math.min(fit.scale, most) }
   }
 
@@ -1089,6 +1161,7 @@ export const radialDriver = (
       const next =
         group !== undefined && hubAt.has(group) && group !== options.center ? group : undefined
       focus = next
+      layout()
       render()
       if (next === undefined) {
         fitAll(animate)
