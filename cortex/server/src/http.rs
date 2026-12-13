@@ -17,6 +17,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::{
+    routes::Route,
     tokens::{Caller, Claims, Keys, Kind, LIFETIME, SKEW},
     Authorizer, Refusal, Stores, SCHEMA,
 };
@@ -39,30 +40,6 @@ pub struct Server {
 #[derive(Deserialize)]
 struct Exchange {
     organization: Uuid,
-}
-
-/// The one route an organization's path names, and the kinds of token it
-/// takes. Every route under `/v1/{organization}/` is listed here, so none is
-/// served without a caller checked for its kind.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Route {
-    Me,
-}
-
-impl Route {
-    fn of(method: &Method, rest: &[&str]) -> Option<Self> {
-        match (method, rest) {
-            (&Method::GET, ["me"]) => Some(Self::Me),
-            _ => None,
-        }
-    }
-
-    /// The kinds of token the route takes.
-    fn takes(self) -> &'static [Kind] {
-        match self {
-            Self::Me => &[Kind::Member, Kind::View],
-        }
-    }
 }
 
 /// The token in `request`'s one `Authorization` header, whose scheme is
@@ -142,7 +119,7 @@ impl Server {
                 match (organization.parse::<Uuid>(), Route::of(method, rest)) {
                     (Ok(organization), Some(route)) => {
                         match self.caller(&request, organization, route.takes()).await {
-                            Ok(caller) => Self::route(route, &caller),
+                            Ok(caller) => self.route(route, &caller, &request).await,
                             Err(refusal) => Err(refusal),
                         }
                     }
@@ -152,23 +129,6 @@ impl Server {
             _ => Err(Refusal::not_found("No such route.")),
         };
         answered.unwrap_or_else(|refusal| refused(&refusal))
-    }
-
-    /// An organization's route, for a caller already checked for it.
-    #[allow(clippy::unnecessary_wraps, reason = "the routes to come refuse too")]
-    fn route(route: Route, caller: &Caller) -> Result<Response<Full<Bytes>>, Refusal> {
-        match route {
-            Route::Me => Ok(answer(
-                StatusCode::OK,
-                json!({
-                    "kind": caller.kind,
-                    "organization": caller.organization,
-                    "account": caller.account,
-                    "role": format!("{:?}", caller.role).to_lowercase(),
-                    "signed_in_at": caller.signed_in_at,
-                }),
-            )),
-        }
     }
 
     /// `POST /v1/token` and `POST /v1/view-token`: a platform sign-in, in

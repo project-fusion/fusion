@@ -2454,6 +2454,80 @@ impl Postgres {
         Ok(reservations)
     }
 
+    /// A person's confirmation of the fact `fact`: an episode of `Person`
+    /// trust by `author`, in the fact's scope, holding its text, added as one
+    /// of its sources, so the fact is as trusted as a person's word. The
+    /// episode is marked consolidated, since it is already a source. Returns
+    /// the episode's id, or `None` where no fact has the id. The service
+    /// decides who may confirm and how recently they signed in; this is the
+    /// one path that writes a person-trust episode in shared mode.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store is not shared, or a write fails.
+    pub async fn confirm(&self, fact: Id, author: &str) -> Result<Option<Id>> {
+        if !self.shared {
+            return Err(Error::Storage(
+                "only a shared store confirms through this path".to_owned(),
+            ));
+        }
+        let mut transaction = self.write().await?;
+        let links = self.chain(&mut transaction, fact).await?;
+        let Some(head) = super::head(&links, fact) else {
+            return Ok(None);
+        };
+        let row = self
+            .database
+            .query("SELECT content, scope, scope_name FROM facts WHERE id = $1")
+            .bind(head.0)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let content: String = row.try_get("content").map_err(storage_error)?;
+        let within = scope(&row)?;
+        let episode = Id::new();
+        self.database
+            .query(
+                "INSERT INTO episodes
+                     (id, trace, occurred_at, content, scope, scope_name, trust, author,
+                      consolidated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, 'person', $7, $3)",
+            )
+            .bind(episode.0)
+            .bind(Id::new().0)
+            .bind(crate::now())
+            .bind(&content)
+            .bind(within.kind())
+            .bind(within.name())
+            .bind(author)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        self.log_episode(&mut transaction, episode).await?;
+        transaction.commit().await.map_err(storage_error)?;
+        self.add_source(head, episode, None).await?;
+        Ok(Some(episode))
+    }
+
+    /// Every episode `author` wrote, oldest first: what forgetting a person's
+    /// shared memory forgets.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the read fails.
+    pub async fn authored(&self, author: &str) -> Result<Vec<Id>> {
+        let mut transaction = self.database.begin().await?;
+        let ids: Vec<uuid::Uuid> = self
+            .database
+            .scalar("SELECT id FROM episodes WHERE author = $1 ORDER BY seq")
+            .bind(author)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(ids.into_iter().map(Id).collect())
+    }
+
     /// Ends a contest: `standing` stays, and `other`, which contested it or
     /// which it contested (or a later fact in that one's lineage), is
     /// superseded by it, whoever owns either, and neither contests anything

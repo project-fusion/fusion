@@ -57,14 +57,26 @@ impl Stores {
         if let Some(store) = self.open.lock().await.get(&organization) {
             return Ok(store.clone());
         }
-        let held = self
-            .database
-            .within(&Self::schema(organization), &Self::role(organization))?;
-        let opened = Postgres::over(held).await?.shared().await?;
+        let held = self.held(organization)?;
+        let opened = Postgres::over(held.clone()).await?.shared().await?;
+        held.migrate(crate::requests::COMPONENT, crate::requests::STEPS)
+            .await?;
         // Another request may have opened it meanwhile: the first one kept
         // stays, so the organization keeps one set of turns.
         let mut open = self.open.lock().await;
         Ok(open.entry(organization).or_insert(opened).clone())
+    }
+
+    /// A handle on the database held to `organization`'s schema and role,
+    /// for the server's own tables there.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] for a name that cannot be switched to, which an
+    /// id's hex digits never make.
+    pub fn held(&self, organization: Uuid) -> Result<Database> {
+        self.database
+            .within(&Self::schema(organization), &Self::role(organization))
     }
 
     /// Makes `organization`'s role and schema where they are missing, and

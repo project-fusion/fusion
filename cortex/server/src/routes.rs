@@ -1,0 +1,494 @@
+//! An organization's routes, under `/v1/{organization}/`.
+//!
+//! **Each route names the kinds of token it takes**, in [`Route::takes`],
+//! which the dispatcher checks before any handler runs: a member token from a
+//! Cortex client asks, reads, confirms and forgets its own; a view token from
+//! a person's own session reads and approves. Nothing takes both for a write.
+
+use std::collections::HashMap;
+
+use chrono::Utc;
+use fusion_cortex_core::{postgres::Database, Error, Id};
+use fusion_cortex_engram::{
+    store::{Postgres, Store},
+    Episode, Fact, Trust,
+};
+use http_body_util::Full;
+use hyper::{body::Bytes, Method, Request, Response, StatusCode};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use uuid::Uuid;
+
+use crate::{
+    http::{answer, Server},
+    requests::{self, marks, Asked, Pending},
+    tokens::{Caller, Kind},
+    Refusal, CONFIRM_WITHIN,
+};
+
+/// An organization's route, as its method and path name it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum Route {
+    Me,
+    /// `POST requests`: ask to share or ingest.
+    Ask,
+    /// `GET requests`: what waits for a yes.
+    Waiting,
+    /// `POST requests/{id}/approve`: the person's own yes.
+    Approve(Uuid),
+    /// `DELETE requests/{id}`.
+    Withdraw(Uuid),
+    /// `GET facts`.
+    Facts,
+    /// `GET facts/{id}/why`.
+    Why(Uuid),
+    /// `POST facts/{id}/confirm`.
+    Confirm(Uuid),
+    /// `POST facts/{id}/resolve`, with the fact it stands over.
+    Resolve(Uuid),
+    /// `DELETE episodes/{id}`.
+    ForgetEpisode(Uuid),
+    /// `DELETE authors/{account}`.
+    ForgetAuthor(String),
+    /// `GET usage`.
+    Usage,
+}
+
+impl Route {
+    pub(crate) fn of(method: &Method, rest: &[&str]) -> Option<Self> {
+        let id = |text: &str| text.parse::<Uuid>().ok();
+        Some(match (method, rest) {
+            (&Method::GET, ["me"]) => Self::Me,
+            (&Method::POST, ["requests"]) => Self::Ask,
+            (&Method::GET, ["requests"]) => Self::Waiting,
+            (&Method::POST, ["requests", request, "approve"]) => Self::Approve(id(request)?),
+            (&Method::DELETE, ["requests", request]) => Self::Withdraw(id(request)?),
+            (&Method::GET, ["facts"]) => Self::Facts,
+            (&Method::GET, ["facts", fact, "why"]) => Self::Why(id(fact)?),
+            (&Method::POST, ["facts", fact, "confirm"]) => Self::Confirm(id(fact)?),
+            (&Method::POST, ["facts", fact, "resolve"]) => Self::Resolve(id(fact)?),
+            (&Method::DELETE, ["episodes", episode]) => Self::ForgetEpisode(id(episode)?),
+            (&Method::DELETE, ["authors", account]) => Self::ForgetAuthor((*account).to_owned()),
+            (&Method::GET, ["usage"]) => Self::Usage,
+            _ => return None,
+        })
+    }
+
+    /// The kinds of token the route takes.
+    pub(crate) fn takes(&self) -> &'static [Kind] {
+        match self {
+            Self::Approve(_) => &[Kind::View],
+            Self::Ask
+            | Self::Confirm(_)
+            | Self::Resolve(_)
+            | Self::ForgetEpisode(_)
+            | Self::ForgetAuthor(_) => &[Kind::Member],
+            Self::Me
+            | Self::Waiting
+            | Self::Withdraw(_)
+            | Self::Facts
+            | Self::Why(_)
+            | Self::Usage => &[Kind::Member, Kind::View],
+        }
+    }
+}
+
+/// A store's error as a refusal: busy is worth retrying, a conflict is not,
+/// and an organization never provisioned has no hosted memory.
+fn refusal(error: &Error) -> Refusal {
+    match error {
+        Error::Busy(why) => Refusal::new(503, "busy", why.clone()),
+        Error::Conflict(why) => Refusal::new(409, "conflict", why.clone()),
+        Error::Storage(why) if why.contains("does not exist") => {
+            Refusal::not_found("Hosted memory is not set up for this organization.")
+        }
+        other => Refusal::new(500, "storage", other.to_string()),
+    }
+}
+
+#[allow(clippy::needless_pass_by_value, reason = "it is passed to map_err")]
+fn stored(error: Error) -> Refusal {
+    refusal(&error)
+}
+
+fn bad(message: impl Into<String>) -> Refusal {
+    Refusal::new(400, "bad_request", message)
+}
+
+/// `fact` as an answer gives it.
+fn fact_json(fact: &Fact) -> Value {
+    json!({
+        "id": fact.id.0,
+        "content": fact.content,
+        "scope": fact.scope,
+        "trust": fact.trust,
+        "confidence": fact.confidence,
+        "held": fact.trust < Trust::Tool,
+        "contests": fact.contests.map(|id| id.0),
+        "superseded_by": fact.superseded_by.map(|id| id.0),
+        "updated_at": fact.updated_at,
+    })
+}
+
+fn episode_json(episode: &Episode) -> Value {
+    json!({
+        "id": episode.id.0,
+        "content": episode.content,
+        "author": episode.author,
+        "scope": episode.scope,
+        "trust": episode.trust,
+        "occurred_at": episode.occurred_at,
+    })
+}
+
+fn request_json(pending: &Pending) -> Value {
+    let items: Vec<Value> = pending
+        .items
+        .iter()
+        .map(|item| {
+            json!({
+                "episode": item.episode,
+                "text": item.text,
+                "scope": item.scope,
+                "marks": marks(&item.text),
+            })
+        })
+        .collect();
+    json!({
+        "id": pending.id,
+        "author": pending.author,
+        "purpose": pending.purpose,
+        "via": pending.via,
+        "model": pending.model,
+        "state": pending.state,
+        "created_at": pending.created_at,
+        "expires_at": pending.expires_at,
+        "items": items,
+    })
+}
+
+/// The query string of `request` as pairs.
+fn query(request: &Request<Bytes>) -> HashMap<String, String> {
+    request
+        .uri()
+        .query()
+        .unwrap_or_default()
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .map(|(key, value)| (key.to_owned(), value.to_owned()))
+        .collect()
+}
+
+#[derive(Deserialize)]
+struct Over {
+    over: Uuid,
+}
+
+type Answered = Result<Response<Full<Bytes>>, Refusal>;
+
+/// What every route of an organization works with: who asks, what they
+/// sent, and the organization's store and its own tables.
+struct On<'a> {
+    caller: &'a Caller,
+    request: &'a Request<Bytes>,
+    store: Postgres,
+    held: Database,
+}
+
+impl Server {
+    /// An organization's route, for a caller the dispatcher has checked.
+    pub(crate) async fn route(
+        &self,
+        route: Route,
+        caller: &Caller,
+        request: &Request<Bytes>,
+    ) -> Answered {
+        // Who is asking needs no store, so it answers for an organization
+        // whose memory is not set up too.
+        if route == Route::Me {
+            return Ok(answer(
+                StatusCode::OK,
+                json!({
+                    "kind": caller.kind,
+                    "organization": caller.organization,
+                    "account": caller.account,
+                    "role": format!("{:?}", caller.role).to_lowercase(),
+                    "signed_in_at": caller.signed_in_at,
+                }),
+            ));
+        }
+        let on = On {
+            caller,
+            request,
+            store: self
+                .stores()
+                .store(caller.organization)
+                .await
+                .map_err(stored)?,
+            held: self.stores().held(caller.organization).map_err(stored)?,
+        };
+        match route {
+            Route::Me => unreachable!("answered before the store opens"),
+            Route::Ask => Self::ask(&on).await,
+            Route::Waiting => Self::waiting(&on).await,
+            Route::Approve(id) => Self::approve(&on, id).await,
+            Route::Withdraw(id) => Self::withdraw(&on, id).await,
+            Route::Facts => Self::facts(&on).await,
+            Route::Why(id) => Self::why(&on, id).await,
+            Route::Confirm(id) => Self::confirm(&on, id).await,
+            Route::Resolve(id) => Self::resolve(&on, id).await,
+            Route::ForgetEpisode(id) => Self::forget_episode(&on, id).await,
+            Route::ForgetAuthor(account) => Self::forget_author(&on, &account).await,
+            Route::Usage => self.usage(&on).await,
+        }
+    }
+
+    /// `POST requests`: a member asks to share or ingest.
+    async fn ask(on: &On<'_>) -> Answered {
+        let asked: Asked = serde_json::from_slice(on.request.body())
+            .map_err(|error| bad(format!("The request does not read: {error}")))?;
+        let made = requests::make(&on.held, &on.caller.author(), asked).await?;
+        Ok(answer(
+            StatusCode::CREATED,
+            json!({ "request": request_json(&made) }),
+        ))
+    }
+
+    /// `GET requests`: what waits for a yes. A member sees their own; an
+    /// owner or admin sees everyone's with `all=true`.
+    async fn waiting(on: &On<'_>) -> Answered {
+        let everyone = query(on.request).get("all").map(String::as_str) == Some("true")
+            && on.caller.role.decides();
+        let author = on.caller.author();
+        let listed = requests::waiting(&on.held, (!everyone).then_some(author.as_str())).await?;
+        let listed: Vec<Value> = listed.iter().map(request_json).collect();
+        Ok(answer(StatusCode::OK, json!({ "requests": listed })))
+    }
+
+    /// `POST requests/{id}/approve`: the person who asked says yes, from
+    /// their own session. The request's episodes are written with the ids it
+    /// chose when it was made, so an approval tried again writes each once.
+    async fn approve(on: &On<'_>, id: Uuid) -> Answered {
+        let found = requests::one(&on.held, id)
+            .await?
+            .ok_or_else(|| Refusal::not_found("No such request."))?;
+        if found.author != on.caller.author() {
+            return Err(Refusal::forbidden(
+                "Only the person who asked approves a request.",
+            ));
+        }
+        let started = requests::shift(&on.held, id, "pending", "approving").await?;
+        if !started && found.state != "approving" {
+            return Err(Refusal::new(
+                409,
+                "conflict",
+                "The request no longer waits.",
+            ));
+        }
+        let mut written = Vec::new();
+        for item in &found.items {
+            let episode = Episode {
+                id: Id(item.episode),
+                ..Episode::new(item.text.clone(), Id(found.id))
+            }
+            .within(item.scope.clone())
+            .trusted(found.purpose.trust())
+            .by(found.author.clone());
+            match on.store.record(&episode).await {
+                Ok(()) => {}
+                Err(Error::Storage(why)) if why.contains("already held") => {}
+                Err(error) => return Err(refusal(&error)),
+            }
+            written.push(item.episode);
+        }
+        requests::shift(&on.held, id, "approving", "approved").await?;
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "approved": id, "episodes": written }),
+        ))
+    }
+
+    /// `DELETE requests/{id}`: its person, an owner or an admin withdraws a
+    /// request still waiting.
+    async fn withdraw(on: &On<'_>, id: Uuid) -> Answered {
+        let found = requests::one(&on.held, id)
+            .await?
+            .ok_or_else(|| Refusal::not_found("No such request."))?;
+        if found.author != on.caller.author() && !on.caller.role.decides() {
+            return Err(Refusal::forbidden("Only its person withdraws a request."));
+        }
+        if !requests::shift(&on.held, id, "pending", "withdrawn").await? {
+            return Err(Refusal::new(
+                409,
+                "conflict",
+                "The request no longer waits.",
+            ));
+        }
+        Ok(answer(StatusCode::OK, json!({ "withdrawn": id })))
+    }
+
+    /// `GET facts?after=&most=&held=`: current facts, a page at a time.
+    async fn facts(on: &On<'_>) -> Answered {
+        let asked = query(on.request);
+        let after: usize = asked
+            .get("after")
+            .and_then(|at| at.parse().ok())
+            .unwrap_or(0);
+        let most: usize = asked
+            .get("most")
+            .and_then(|most| most.parse().ok())
+            .unwrap_or(100)
+            .clamp(1, 500);
+        let held_only = asked.get("held").map(String::as_str) == Some("true");
+        let facts: Vec<Fact> = on
+            .store
+            .current_facts()
+            .await
+            .map_err(stored)?
+            .into_iter()
+            .filter(|fact| !held_only || fact.trust < Trust::Tool)
+            .collect();
+        let page: Vec<Value> = facts.iter().skip(after).take(most).map(fact_json).collect();
+        let next = (after + page.len() < facts.len()).then_some(after + page.len());
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "facts": page, "next": next }),
+        ))
+    }
+
+    /// `GET facts/{id}/why`: a fact, its sources and its reinforcements,
+    /// each with its author and time.
+    async fn why(on: &On<'_>, id: Uuid) -> Answered {
+        let fact = on
+            .store
+            .fact(Id(id))
+            .await
+            .map_err(stored)?
+            .ok_or_else(|| Refusal::not_found("No such fact."))?;
+        let mut sources = Vec::new();
+        for episode in &fact.derived_from {
+            if let Some(found) = on.store.episode(*episode).await.map_err(stored)? {
+                sources.push(episode_json(&found));
+            }
+        }
+        let mut reinforcements = Vec::new();
+        for episode in &fact.reinforced_by {
+            if let Some(found) = on.store.episode(*episode).await.map_err(stored)? {
+                reinforcements.push(episode_json(&found));
+            }
+        }
+        Ok(answer(
+            StatusCode::OK,
+            json!({
+                "fact": fact_json(&fact),
+                "sources": sources,
+                "reinforcements": reinforcements,
+            }),
+        ))
+    }
+
+    /// `POST facts/{id}/confirm`: a member vouches for a fact, with a sign-in
+    /// no older than [`CONFIRM_WITHIN`].
+    async fn confirm(on: &On<'_>, id: Uuid) -> Answered {
+        if Utc::now() - on.caller.signed_in_at > CONFIRM_WITHIN {
+            return Err(Refusal::new(
+                403,
+                "step_up",
+                "Confirming needs a sign-in in the last ten minutes: sign in again.",
+            ));
+        }
+        let episode = on
+            .store
+            .confirm(Id(id), &on.caller.author())
+            .await
+            .map_err(stored)?
+            .ok_or_else(|| Refusal::not_found("No such fact."))?;
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "confirmed": id, "episode": episode.0 }),
+        ))
+    }
+
+    /// `POST facts/{id}/resolve` with `{"over": id}`: an owner or admin ends
+    /// a contest, the fact `id` standing.
+    async fn resolve(on: &On<'_>, id: Uuid) -> Answered {
+        if !on.caller.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin resolves a contest.",
+            ));
+        }
+        let over: Over = serde_json::from_slice(on.request.body())
+            .map_err(|_| bad("Name the fact this one stands over."))?;
+        let resolved = on
+            .store
+            .resolve(Id(id), Id(over.over))
+            .await
+            .map_err(stored)?;
+        if !resolved {
+            return Err(Refusal::new(
+                409,
+                "conflict",
+                "The two facts are not in contest.",
+            ));
+        }
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "standing": id, "superseded": over.over }),
+        ))
+    }
+
+    /// `DELETE episodes/{id}`: its author, an owner or an admin forgets an
+    /// episode, and every fact resting on it alone.
+    async fn forget_episode(on: &On<'_>, id: Uuid) -> Answered {
+        let episode = on
+            .store
+            .episode(Id(id))
+            .await
+            .map_err(stored)?
+            .ok_or_else(|| Refusal::not_found("No such episode."))?;
+        let own = episode.author.as_deref() == Some(on.caller.author().as_str());
+        if !own && !on.caller.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only its author, an owner or an admin forgets an episode.",
+            ));
+        }
+        let gone = on.store.forget_episode(Id(id)).await.map_err(stored)?;
+        let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
+        Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))
+    }
+
+    /// `DELETE authors/{account}`: an owner or admin forgets everything one
+    /// person shared.
+    async fn forget_author(on: &On<'_>, account: &str) -> Answered {
+        if !on.caller.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin forgets one person's memory.",
+            ));
+        }
+        let author = format!("account:{account}");
+        let mut gone = Vec::new();
+        for episode in on.store.authored(&author).await.map_err(stored)? {
+            gone.extend(on.store.forget_episode(episode).await.map_err(stored)?);
+        }
+        let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
+        Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))
+    }
+
+    /// `GET usage`: an owner or admin reads the facts kept against the cap.
+    async fn usage(&self, on: &On<'_>) -> Answered {
+        if !on.caller.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin reads the usage.",
+            ));
+        }
+        let limits = self
+            .authorizer()
+            .organization(on.caller.organization)
+            .await?;
+        let facts = on.store.current_facts().await.map_err(stored)?.len();
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "facts": facts, "cap": limits.facts }),
+        ))
+    }
+}
