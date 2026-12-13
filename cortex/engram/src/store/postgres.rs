@@ -3011,6 +3011,47 @@ impl Postgres {
         Ok(ids.into_iter().map(Id).collect())
     }
 
+    /// Writes `to` in place of `author` wherever a shared store names them:
+    /// as the author of their episodes, the owner of their facts, and in the
+    /// change log. What a person whose account was deleted shared stays the
+    /// organization's, under a name that is no longer theirs. Returns how
+    /// many episodes it relabeled.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store is not shared, or the write fails.
+    pub async fn relabel(&self, author: &str, to: &str) -> Result<u64> {
+        if !self.shared {
+            return Err(Error::Storage(
+                "only a shared store keeps authors".to_owned(),
+            ));
+        }
+        let mut transaction = self.write().await?;
+        let episodes = self
+            .database
+            .query("UPDATE episodes SET author = $2 WHERE author = $1")
+            .bind(author)
+            .bind(to)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?
+            .rows_affected();
+        for sql in [
+            "UPDATE facts SET owner = $2 WHERE owner = $1",
+            "UPDATE changes SET author = $2 WHERE author = $1",
+        ] {
+            self.database
+                .query(sql)
+                .bind(author)
+                .bind(to)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+        }
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(episodes)
+    }
+
     /// Every episode `author` wrote, oldest first: what forgetting a person's
     /// shared memory forgets.
     ///

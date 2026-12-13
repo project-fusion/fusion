@@ -11,7 +11,7 @@ use fusion_cortex_core::{
 };
 use fusion_cortex_engram::{store::Store, Episode, Scope, Trust};
 use fusion_cortex_server::{
-    Authorizer, Member, Organization, Refusal, Role, Server, Stores, SCHEMA,
+    Authorizer, Member, Organization, Refusal, Role, Server, Stores, DELETED_ACCOUNT, SCHEMA,
 };
 use hyper::{body::Bytes, Request, StatusCode};
 use uuid::Uuid;
@@ -149,6 +149,68 @@ async fn each_organization_is_provisioned_kept_apart_and_removed() {
             .await
             .unwrap();
     assert_eq!(left, 0, "removing drops the schema");
+    if let Err(error) = result {
+        std::panic::resume_unwind(error.into_panic());
+    }
+}
+
+#[tokio::test]
+async fn a_deleted_account_is_relabeled_and_its_organizations_are_listed() {
+    let database = lazy();
+    if !superuser(&database).await {
+        return;
+    }
+    let stores = Arc::new(Stores::new(database.clone()));
+    let (acme, globex) = (Uuid::now_v7(), Uuid::now_v7());
+    for organization in [acme, globex] {
+        stores.provision(organization).await.unwrap();
+    }
+    let kept = Arc::clone(&stores);
+    let outcome = async move {
+        let stores = kept;
+        let listed = stores.organizations().await.unwrap();
+        assert!(
+            listed.contains(&acme) && listed.contains(&globex),
+            "{listed:?}"
+        );
+        let store = stores.store(acme).await.unwrap();
+        for (text, author) in [
+            ("acme ships on Fridays", "account:alice"),
+            ("acme is in Leeds", "account:bob"),
+        ] {
+            let said = Episode::new(text, Id::new())
+                .within(Scope::Organization)
+                .trusted(Trust::Workspace)
+                .by(author);
+            store.record(&said).await.unwrap();
+        }
+        stores.relabel(acme, "alice").await.unwrap();
+        stores.relabel(acme, "alice").await.unwrap();
+        assert!(store.authored("account:alice").await.unwrap().is_empty());
+        assert_eq!(store.authored(DELETED_ACCOUNT).await.unwrap().len(), 1);
+        assert_eq!(
+            store.authored("account:bob").await.unwrap().len(),
+            1,
+            "only theirs"
+        );
+        let logged: Vec<String> = store
+            .changes(0, 100)
+            .await
+            .unwrap()
+            .into_iter()
+            .filter_map(|change| change.author)
+            .collect();
+        assert!(
+            !logged.iter().any(|author| author == "account:alice"),
+            "{logged:?}"
+        );
+        assert!(stores.relabel(acme, "not an account").await.is_err());
+    };
+    let result = tokio::spawn(outcome).await;
+    for organization in [acme, globex] {
+        stores.remove(organization).await.unwrap();
+    }
+    assert!(!stores.organizations().await.unwrap().contains(&acme));
     if let Err(error) = result {
         std::panic::resume_unwind(error.into_panic());
     }
