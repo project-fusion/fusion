@@ -86,9 +86,9 @@ import '../../select/index.js'
  * @csspart live - A copy of the empty and loading messages, which screen readers announce when they change. Visually hidden in the styled tier.
  * @csspart table - The grid.
  *
- * @cssproperty --data-table-bleed - How far a row's fill reaches past its words with `bleed`. Defaults to `--helix-space-row-bleed`, which follows the density.
  * @cssproperty --data-table-band-background-color - The fill of the band that leads a group of rows. The faintest wash of the text color by default.
  * @cssproperty --data-table-band-count-color - The color of the count after a group's name in its band.
+ * @cssproperty --data-table-bleed - How far a row's fill reaches past its words with `bleed`. Defaults to `--helix-space-row-bleed`, which follows the density.
  * @cssproperty --data-table-block-size - The height of the scrolling box while `windowed`.
  * Ignored otherwise, where the grid is as tall as its rows. It is a fixed height, so a
  * short result keeps the full box with space below it.
