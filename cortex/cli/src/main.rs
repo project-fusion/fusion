@@ -641,18 +641,19 @@ async fn ask(
 ) -> Outcome<Code> {
     let provider = models::provider(&settings.provider, settings)?;
     let embedder = models::embedder(settings)?;
-    let (found, approvals) = if question.shared {
+    let (found, approvals, copier) = if question.shared {
         let (shared, place) = reach(settings).await?;
+        let copier = login::copier(place, &data()?)?;
         // What the organization forgot goes from this computer before more
         // is placed. Where the service cannot say, the question goes on.
-        if let Err(failure) = sharing::prune(memory, &shared).await {
+        if let Err(failure) = sharing::prune(memory, place.organization, &shared).await {
             warn(&[format!("{}: {}", failure.what, failure.why)], json);
         }
         let found =
             sharing::nearest(&shared, &question.text, &settings.read, question.most).await?;
-        (found, Some(place.approvals.as_str()))
+        (found, Some(place.approvals.as_str()), Some(copier))
     } else {
-        (Vec::new(), None)
+        (Vec::new(), None, None)
     };
     let asking = Asking {
         read: &settings.read,
@@ -661,6 +662,7 @@ async fn ask(
         quarantine: settings.quarantine,
         shared: &found,
         approvals,
+        copier,
     };
     let report = memory
         .ask(
@@ -841,20 +843,37 @@ async fn sign_in(place: &login::Place, json: bool) -> Outcome<Code> {
 
 async fn sign_out(settings: &Settings, json: bool) -> Outcome<Code> {
     let mut left = login::logout(&data()?).await?;
-    // A computer signed out of the organization keeps none of its words.
-    match Memory::open(&settings.store).await {
-        Ok(memory) => left.copies_forgotten = memory.forget_shared(None).await?,
-        Err(failure) => warn(&[format!("{}: {}", failure.what, failure.why)], json),
+    // A computer signed out of the organization keeps none of the words this
+    // sign-in copied, in the store this command opens. A store that does not
+    // exist holds none, and is not made.
+    let exists =
+        settings.store.starts_with("postgres") || std::path::Path::new(&settings.store).exists();
+    if left.forgotten && exists {
+        let forgotten = match Memory::open(&settings.store).await {
+            Ok(memory) => sharing::forget_sign_in(&memory, left.copier).await,
+            Err(failure) => Err(failure),
+        };
+        match forgotten {
+            Ok(count) => left.copies_forgotten = count,
+            Err(failure) => warn(&[format!("{}: {}", failure.what, failure.why)], json),
+        }
     }
     emit(&left, json, |left| {
-        match (left.forgotten, left.ended) {
+        let line = match (left.forgotten, left.ended) {
             (false, _) => "There was no sign-in to forget.",
             (true, true) => "Signed out here and at the platform.",
             (true, false) => {
                 "Signed out here. The platform did not end its session, which lasts until it is revoked."
             }
+        };
+        if left.copies_forgotten > 0 {
+            format!(
+                "{line}\nDeleted {} trace records holding shared memory from {}. Another store keeps its own until you sign out with it.",
+                left.copies_forgotten, settings.store
+            )
+        } else {
+            line.to_owned()
         }
-        .to_owned()
     });
     Ok(Code::Ok)
 }

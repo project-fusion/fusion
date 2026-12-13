@@ -276,6 +276,28 @@ pub struct Asking<'a> {
     /// The page a person confirms a shared fact on, where there is one: a
     /// fact's page is `facts/<id>` under it.
     pub approvals: Option<&'a str>,
+    /// Who copies the shared facts placed into this computer's traces.
+    pub copier: Option<Copier>,
+}
+
+/// Who copied a shared fact into this computer's traces: the organization
+/// it came from, and the sign-in that asked. A copy's address carries both,
+/// so the organization is asked only about its own facts, and signing out
+/// deletes the copies of that sign-in alone.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Copier {
+    pub organization: uuid::Uuid,
+    pub sign_in: uuid::Uuid,
+}
+
+/// A copy of a shared fact in this computer's traces: its source node, the
+/// fact, and who copied it, where its address says; an address from before
+/// copies said says neither.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SharedCopy {
+    pub node: Id,
+    pub fact: Id,
+    pub copier: Option<Copier>,
 }
 
 impl Asking<'_> {
@@ -969,7 +991,7 @@ impl Memory {
         let (chosen, origins, held) = self
             .choose(local, &withheld, asking, selection, &mine, &age)
             .await?;
-        let shared_nodes = shared_sources(&chosen, &mine);
+        let shared_nodes = shared_sources(&chosen, &mine, asking.copier);
         let contested = contested(&facts, asking.shared);
 
         let (items, given) = placed(
@@ -1034,61 +1056,50 @@ impl Memory {
         })
     }
 
-    /// The facts of shared memory this computer's traces hold copies of,
-    /// the newest first, each once: what `ask --shared` placed.
+    /// Every copy of a shared fact this computer's traces hold, the newest
+    /// first: what `ask --shared` placed.
     ///
     /// # Errors
     ///
     /// [`Failure`] if the trace store fails.
-    pub async fn shared_copies(&self) -> Outcome<Vec<Id>> {
+    pub async fn copies(&self) -> Outcome<Vec<SharedCopy>> {
         let nodes = self
             .trace
             .nodes_of(&[NodeKind::Source], None)
             .await
             .map_err(|error| storage("cannot read the traces", &error))?;
-        let mut facts: Vec<Id> = Vec::new();
-        for (_, node) in nodes.iter().rev() {
-            if let Detail::Source { uri: Some(uri), .. } = &node.detail {
-                if let Some(fact) = shared_fact_of(uri) {
-                    if !facts.contains(&fact) {
-                        facts.push(fact);
-                    }
+        Ok(nodes
+            .iter()
+            .rev()
+            .filter_map(|(_, node)| match &node.detail {
+                Detail::Source { uri: Some(uri), .. } => {
+                    copy_of(uri).map(|(fact, copier)| SharedCopy {
+                        node: node.id,
+                        fact,
+                        copier,
+                    })
                 }
-            }
-        }
-        Ok(facts)
+                _ => None,
+            })
+            .collect())
     }
 
-    /// Deletes this computer's copies of the shared facts `facts`, or of
-    /// every shared fact where `facts` is `None`: each copy's source node,
-    /// with the contexts and answers built on it, as forgetting a local
-    /// episode deletes what was built on it. Answers how many nodes went.
+    /// Deletes the copies `copies`: each source node, with the contexts and
+    /// answers built on it, as forgetting a local episode deletes what was
+    /// built on it. Answers how many nodes went.
     ///
     /// # Errors
     ///
     /// [`Failure`] if the trace store fails.
-    pub async fn forget_shared(&self, facts: Option<&[Id]>) -> Outcome<usize> {
-        let nodes = self
-            .trace
-            .nodes_of(&[NodeKind::Source], None)
-            .await
-            .map_err(|error| storage("cannot read the traces", &error))?;
+    pub async fn forget_copies(&self, copies: &[SharedCopy]) -> Outcome<usize> {
         let mut removed = 0;
-        for (_, node) in nodes {
-            let Detail::Source { uri: Some(uri), .. } = &node.detail else {
-                continue;
-            };
-            let Some(fact) = shared_fact_of(uri) else {
-                continue;
-            };
-            if facts.is_none_or(|facts| facts.contains(&fact)) {
-                removed += self
-                    .trace
-                    .delete_cascade(node.id)
-                    .await
-                    .map_err(|error| storage("cannot write the traces", &error))?
-                    .len();
-            }
+        for copy in copies {
+            removed += self
+                .trace
+                .delete_cascade(copy.node)
+                .await
+                .map_err(|error| storage("cannot write the traces", &error))?
+                .len();
         }
         Ok(removed)
     }
@@ -1863,7 +1874,11 @@ async fn question_vector(
 /// A source node for each fact of `chosen` that is not one of this
 /// computer's (`mine`), by the fact's id: shared memory's facts, recorded so
 /// `why` names them, under an address that says where each came from.
-fn shared_sources(chosen: &[(&Fact, f32)], mine: &HashSet<Id>) -> HashMap<Id, Node> {
+fn shared_sources(
+    chosen: &[(&Fact, f32)],
+    mine: &HashSet<Id>,
+    copier: Option<Copier>,
+) -> HashMap<Id, Node> {
     chosen
         .iter()
         .filter(|(fact, _)| !mine.contains(&fact.id))
@@ -1872,11 +1887,7 @@ fn shared_sources(chosen: &[(&Fact, f32)], mine: &HashSet<Id>) -> HashMap<Id, No
                 fact.id,
                 source_node(
                     fact.content.clone(),
-                    Some(format!(
-                        "{SHARED_URI}{}#{}",
-                        crate::settings::scope_text(&fact.scope),
-                        fact.id
-                    )),
+                    Some(copy_address(copier, &fact.scope, fact.id)),
                 ),
             )
         })
@@ -1909,12 +1920,39 @@ fn ages(now: DateTime<Utc>) -> impl Fn(&Fact) -> f32 + Copy {
     }
 }
 
-/// The fact a trace's source node at `uri` copied from shared memory, where
-/// it is one.
-fn shared_fact_of(uri: &str) -> Option<Id> {
+/// The address a copy of the shared fact `fact` in `scope` is recorded
+/// under: `cortex-shared:<organization>/<sign-in>/<scope>#<fact>`.
+fn copy_address(copier: Option<Copier>, scope: &Scope, fact: Id) -> String {
+    let scope = crate::settings::scope_text(scope);
+    match copier {
+        Some(copier) => format!(
+            "{SHARED_URI}{}/{}/{scope}#{fact}",
+            copier.organization, copier.sign_in
+        ),
+        None => format!("{SHARED_URI}{scope}#{fact}"),
+    }
+}
+
+/// The fact a trace's source node at `uri` copied from shared memory, and
+/// who copied it where the address says, where it is a copy.
+fn copy_of(uri: &str) -> Option<(Id, Option<Copier>)> {
     let rest = uri.strip_prefix(SHARED_URI)?;
-    let (_, id) = rest.rsplit_once('#')?;
-    id.parse::<uuid::Uuid>().ok().map(Id)
+    let (before, id) = rest.rsplit_once('#')?;
+    let fact = Id(id.parse::<uuid::Uuid>().ok()?);
+    let mut parts = before.splitn(3, '/');
+    let copier = match (parts.next(), parts.next(), parts.next()) {
+        (Some(organization), Some(sign_in), Some(_)) => {
+            match (organization.parse(), sign_in.parse()) {
+                (Ok(organization), Ok(sign_in)) => Some(Copier {
+                    organization,
+                    sign_in,
+                }),
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    Some((fact, copier))
 }
 
 /// The address a fact of shared memory is recorded under in a trace.
@@ -1984,9 +2022,7 @@ fn placed(
         let reason = scorer.explain(question, fact);
         let source = origins.get(&fact.id).cloned().unwrap_or_default();
         let is_contested = contested.contains(&fact.id);
-        let node = fact
-            .node
-            .or_else(|| shared.get(&fact.id).map(|node| node.id));
+        let node = shared.get(&fact.id).map(|node| node.id).or(fact.node);
         let from_shared = shared.contains_key(&fact.id);
         let mut message = label::fact(fact, &source, is_contested);
         if from_shared {
@@ -2244,6 +2280,7 @@ fn view(node: &Node) -> NodeView {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
     use std::sync::{Arc, Mutex};
 
     use async_trait::async_trait;
@@ -2477,6 +2514,7 @@ mod tests {
                     quarantine: false,
                     shared: &shared,
                     approvals: Some("https://app.example.com/memory/"),
+                    copier: None,
                 },
             )
             .await
@@ -2525,7 +2563,6 @@ mod tests {
             .iter()
             .filter(|given| !given.shared)
             .all(|given| !given.message.contains("shared memory")));
-
         let Why::Answer { derivation, .. } = memory.why(None).await.unwrap() else {
             panic!("an answer");
         };
@@ -2541,78 +2578,161 @@ mod tests {
         );
     }
 
+    /// An organization's service that no longer holds `forgotten`, and the
+    /// batches it was asked about.
+    struct Service {
+        forgotten: HashSet<Id>,
+        asked: Mutex<Vec<Vec<Id>>>,
+    }
+
+    #[async_trait]
+    impl crate::sharing::Forgotten for Service {
+        async fn gone(&self, facts: &[Id]) -> fusion_rules::error::Outcome<Vec<Id>> {
+            self.asked.lock().unwrap().push(facts.to_vec());
+            Ok(facts
+                .iter()
+                .copied()
+                .filter(|fact| self.forgotten.contains(fact))
+                .collect())
+        }
+    }
+
+    /// `count` facts of an organization's, found near a question.
+    fn shared_facts(count: usize) -> Vec<fusion_cortex_recall::Found> {
+        (0..count)
+            .map(|number| fusion_cortex_recall::Found {
+                fact: Fact::new(format!("The site fact number {number}."), vec![], 0.9)
+                    .within(Scope::Organization)
+                    .trusted(Trust::Person),
+                held: false,
+                similarity: 0.9,
+            })
+            .collect()
+    }
+
+    /// Asks about the site with `shared` placed, as `copier` copies.
+    async fn ask_with(
+        memory: &Memory,
+        shared: &[fusion_cortex_recall::Found],
+        copier: Option<super::Copier>,
+    ) {
+        let script: Script =
+            serde_json::from_str(r#"{"replies":[{"when":[],"reply":"It is."}]}"#).unwrap();
+        let provider = script.provider("scripted");
+        let asking = super::Asking {
+            read: &[Scope::Personal],
+            most: shared.len(),
+            floor: Some(0.0),
+            quarantine: false,
+            shared,
+            approvals: None,
+            copier,
+        };
+        memory
+            .ask("Tell me about the site.", &provider, None, &asking)
+            .await
+            .unwrap();
+    }
+
     #[tokio::test]
-    async fn copies_of_shared_facts_go_once_the_organization_forgot_them_or_on_sign_out() {
+    async fn every_copy_the_organization_forgot_goes_and_signing_out_takes_only_its_own() {
         let memory = Memory {
             engram: Box::new(InMemory::new()),
             trace: Box::new(fusion_cortex_trace::store::InMemory::new()),
         };
-        let found = |content: &str| fusion_cortex_recall::Found {
-            fact: Fact::new(content, vec![], 0.9)
-                .within(Scope::Organization)
-                .trusted(Trust::Person),
-            held: false,
-            similarity: 0.9,
+        let (acme, globex) = (uuid::Uuid::from_u128(1), uuid::Uuid::from_u128(2));
+        let mine = super::Copier {
+            organization: acme,
+            sign_in: uuid::Uuid::from_u128(10),
         };
-        let shared = [
-            found("The site deploys on Fridays."),
-            found("The site is in Leeds."),
-        ];
-        let script: Script =
-            serde_json::from_str(r#"{"replies":[{"when":[],"reply":"Fridays, in Leeds."}]}"#)
-                .unwrap();
-        let provider = script.provider("scripted");
-        let asking = super::Asking {
-            read: &[Scope::Personal],
-            most: 10,
-            floor: None,
-            quarantine: false,
-            shared: &shared,
-            approvals: None,
+        let teammate = super::Copier {
+            organization: acme,
+            sign_in: uuid::Uuid::from_u128(11),
         };
-        let asked = memory
-            .ask(
-                "Where and when does the site deploy?",
-                &provider,
-                None,
-                &asking,
-            )
-            .await
-            .unwrap();
-        assert_eq!(asked.facts.len(), 2);
-        let mut copies = memory.shared_copies().await.unwrap();
-        copies.sort_by_key(|id| id.0);
-        let mut expected = vec![shared[0].fact.id, shared[1].fact.id];
-        expected.sort_by_key(|id| id.0);
-        assert_eq!(copies, expected);
+        let elsewhere = super::Copier {
+            organization: globex,
+            sign_in: uuid::Uuid::from_u128(12),
+        };
+        // More copies than one question asks about, so they go in batches.
+        let many = shared_facts(crate::sharing::KNOWN + 20);
+        ask_with(&memory, &many, Some(mine)).await;
+        let theirs = shared_facts(1);
+        ask_with(&memory, &theirs, Some(teammate)).await;
+        let globex_fact = shared_facts(1);
+        ask_with(&memory, &globex_fact, Some(elsewhere)).await;
 
-        let removed = memory
-            .forget_shared(Some(&[shared[0].fact.id]))
+        let oldest = many[0].fact.id;
+        let service = Service {
+            forgotten: HashSet::from([oldest, globex_fact[0].fact.id]),
+            asked: Mutex::new(Vec::new()),
+        };
+        let removed = crate::sharing::prune(&memory, acme, &service)
             .await
             .unwrap();
         assert!(
             removed >= 3,
-            "its source, and the context and answer built on it: {removed}"
+            "the forgotten copy, and the context and answer built on it: {removed}"
         );
-        assert_eq!(
-            memory.shared_copies().await.unwrap(),
-            vec![shared[1].fact.id]
-        );
+        let asked = service.asked.lock().unwrap().clone();
+        assert_eq!(asked.len(), 2, "every copy, a batch at a time");
+        assert!(asked
+            .iter()
+            .all(|batch| batch.len() <= crate::sharing::KNOWN));
+        let all: HashSet<Id> = asked.into_iter().flatten().collect();
+        assert!(all.contains(&oldest), "the oldest copy is asked about too");
         assert!(
-            memory.why(None).await.is_err(),
-            "the answer that held its words went too"
+            !all.contains(&globex_fact[0].fact.id),
+            "another organization's ids never go to this one"
+        );
+        let left: HashSet<Id> = memory
+            .copies()
+            .await
+            .unwrap()
+            .iter()
+            .map(|copy| copy.fact)
+            .collect();
+        assert!(!left.contains(&oldest));
+        assert!(
+            left.contains(&globex_fact[0].fact.id),
+            "kept: this organization cannot say it forgot it"
         );
 
-        memory
-            .ask("Where is the site?", &provider, None, &asking)
+        let signed_out = crate::sharing::forget_sign_in(&memory, Some(mine))
             .await
             .unwrap();
-        assert!(memory.forget_shared(None).await.unwrap() > 0);
-        assert_eq!(
-            memory.shared_copies().await.unwrap(),
-            Vec::new(),
-            "signed out, none is kept"
+        assert!(signed_out > 0);
+        let left: Vec<Option<super::Copier>> = memory
+            .copies()
+            .await
+            .unwrap()
+            .iter()
+            .map(|copy| copy.copier)
+            .collect();
+        assert_eq!(left.len(), 2, "{left:?}");
+        assert!(
+            left.contains(&Some(teammate)),
+            "a teammate's copy in a shared store stays"
         );
+        assert!(left.contains(&Some(elsewhere)));
+    }
+
+    #[test]
+    fn a_copy_s_address_names_its_organization_and_sign_in() {
+        let copier = super::Copier {
+            organization: uuid::Uuid::from_u128(1),
+            sign_in: uuid::Uuid::from_u128(2),
+        };
+        let fact = Id::new();
+        let project = Scope::Project("site/web".into());
+        let address = super::copy_address(Some(copier), &project, fact);
+        assert_eq!(super::copy_of(&address), Some((fact, Some(copier))));
+        let before = super::copy_address(None, &project, fact);
+        assert_eq!(
+            super::copy_of(&before),
+            Some((fact, None)),
+            "an address from before names no copier"
+        );
+        assert_eq!(super::copy_of("https://example.com/notes#1"), None);
     }
 
     /// How many reads `why("deploy window")` makes with `later` answers
@@ -2641,6 +2761,7 @@ mod tests {
                     quarantine: false,
                     shared: &[],
                     approvals: None,
+                    copier: None,
                 },
             )
             .await
@@ -2658,6 +2779,7 @@ mod tests {
                         quarantine: false,
                         shared: &[],
                         approvals: None,
+                        copier: None,
                     },
                 )
                 .await
@@ -2720,6 +2842,7 @@ mod tests {
             quarantine,
             shared: &[],
             approvals: None,
+            copier: None,
         }
     }
 
@@ -3107,6 +3230,7 @@ mod tests {
                     quarantine: false,
                     shared: &[],
                     approvals: None,
+                    copier: None,
                 },
             )
             .await

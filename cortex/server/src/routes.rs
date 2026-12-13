@@ -616,11 +616,6 @@ impl Server {
         ))
     }
 
-    /// `POST nearest` with `{"question": …, "scopes": [...], "most": n}`:
-    /// the current facts nearest a question, in the scopes named (the
-    /// organization's alone where none are), embedded with the model the
-    /// organization pinned. Held facts come labeled, for the client's recall
-    /// to hold. The question is neither logged nor kept.
     /// `POST facts/known`: of the facts `ids` names, at most [`KNOWN`],
     /// those the organization no longer holds, current or superseded. A
     /// fact forgotten with its episodes is gone; one replaced is still held.
@@ -644,6 +639,11 @@ impl Server {
         Ok(answer(StatusCode::OK, json!({ "gone": gone })))
     }
 
+    /// `POST nearest` with `{"question": …, "scopes": [...], "most": n}`:
+    /// the current facts nearest a question, in the scopes named (the
+    /// organization's alone where none are), embedded with the model the
+    /// organization pinned. Held facts come labeled, for the client's recall
+    /// to hold. The question is neither logged nor kept.
     async fn nearest(&self, on: &On<'_>) -> Answered {
         #[derive(Deserialize)]
         struct Asked {

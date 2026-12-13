@@ -29,31 +29,82 @@ pub const ITEMS: usize = 20;
 /// holds them.
 pub const KNOWN: usize = 500;
 
-/// Drops this computer's copies of the shared facts the organization no
-/// longer holds, its newest [`KNOWN`] asked about: what was forgotten there
-/// goes here too. Answers how many trace nodes went.
+/// What an organization's service answers about facts a reader copied:
+/// which it no longer holds.
+#[async_trait::async_trait]
+pub trait Forgotten {
+    /// Which of `facts`, at most [`KNOWN`], the organization no longer holds.
+    async fn gone(&self, facts: &[fusion_cortex_core::Id]) -> Outcome<Vec<fusion_cortex_core::Id>>;
+}
+
+#[async_trait::async_trait]
+impl Forgotten for Shared {
+    async fn gone(&self, facts: &[fusion_cortex_core::Id]) -> Outcome<Vec<fusion_cortex_core::Id>> {
+        Shared::gone(self, facts)
+            .await
+            .map_err(|error| refused("cannot ask what shared memory forgot", &error))
+    }
+}
+
+/// Drops this computer's copies of the shared facts `organization` no
+/// longer holds, asking about every copy of its own, [`KNOWN`] at a time:
+/// what was forgotten there goes here too. A copy from before copies named
+/// their organization is asked about as this organization's. Answers how
+/// many trace nodes went.
 ///
 /// # Errors
 ///
 /// [`Failure`] where the service or the trace store fails.
-pub async fn prune(memory: &crate::memory::Memory, shared: &Shared) -> Outcome<usize> {
-    let copies: Vec<fusion_cortex_core::Id> = memory
-        .shared_copies()
+pub async fn prune(
+    memory: &crate::memory::Memory,
+    organization: Uuid,
+    service: &(dyn Forgotten + Sync),
+) -> Outcome<usize> {
+    let copies: Vec<crate::memory::SharedCopy> = memory
+        .copies()
         .await?
         .into_iter()
-        .take(KNOWN)
+        .filter(|copy| {
+            copy.copier
+                .is_none_or(|copier| copier.organization == organization)
+        })
         .collect();
-    if copies.is_empty() {
-        return Ok(0);
+    let mut asked = std::collections::HashSet::new();
+    let facts: Vec<fusion_cortex_core::Id> = copies
+        .iter()
+        .map(|copy| copy.fact)
+        .filter(|fact| asked.insert(*fact))
+        .collect();
+    let mut gone = std::collections::HashSet::new();
+    for batch in facts.chunks(KNOWN) {
+        gone.extend(service.gone(batch).await?);
     }
-    let gone = shared
-        .gone(&copies)
-        .await
-        .map_err(|error| refused("cannot ask what shared memory forgot", &error))?;
-    if gone.is_empty() {
-        return Ok(0);
-    }
-    memory.forget_shared(Some(&gone)).await
+    let going: Vec<crate::memory::SharedCopy> = copies
+        .into_iter()
+        .filter(|copy| gone.contains(&copy.fact))
+        .collect();
+    memory.forget_copies(&going).await
+}
+
+/// Deletes the copies the sign-in `copier` placed in this computer's
+/// traces, and those from before copies named their sign-in: what signing
+/// out leaves behind of the organization's words. A teammate's copies in a
+/// store they share stay. Answers how many trace nodes went.
+///
+/// # Errors
+///
+/// [`Failure`] where the trace store fails.
+pub async fn forget_sign_in(
+    memory: &crate::memory::Memory,
+    copier: Option<crate::memory::Copier>,
+) -> Outcome<usize> {
+    let going: Vec<crate::memory::SharedCopy> = memory
+        .copies()
+        .await?
+        .into_iter()
+        .filter(|copy| copy.copier.is_none() || copy.copier == copier)
+        .collect();
+    memory.forget_copies(&going).await
 }
 
 /// The most requests a person may have waiting, as the service takes it.

@@ -968,14 +968,42 @@ async fn a_reader_learns_which_facts_it_copied_were_forgotten() {
             .call("cli-alice", Method::DELETE, &path, json!({}))
             .await;
         let never = Uuid::now_v7();
-        let ids = json!({ "ids": [kept.id.0, forgotten.id.0, never] });
+        // A fact replaced by another is still held: it keeps its text for why.
+        let store = world.stores.store(world.organization).await.unwrap();
+        let replacement = Fact::new("Deploys are on Thursdays.", kept.derived_from.clone(), 0.9);
+        store
+            .assert_fact(&replacement, Some(kept.id))
+            .await
+            .unwrap();
+        assert!(
+            !store.fact(kept.id).await.unwrap().unwrap().is_current(),
+            "replaced"
+        );
+        // Another organization's fact is not this one's to speak of.
+        let other = Uuid::now_v7();
+        world.stores.provision(other).await.unwrap();
+        let theirs = world.stores.store(other).await.unwrap();
+        let said = fusion_cortex_engram::Episode::new("Their words.", Id::new())
+            .within(fusion_cortex_engram::Scope::Organization)
+            .trusted(Trust::Workspace)
+            .by("account:zed");
+        theirs.record(&said).await.unwrap();
+        let their_fact = Fact::new("Their words.", vec![said.id], 0.9)
+            .within(fusion_cortex_engram::Scope::Organization);
+        theirs.assert_fact(&their_fact, None).await.unwrap();
+        let ids = json!({ "ids": [kept.id.0, forgotten.id.0, never, their_fact.id.0] });
         for who in ["cli-bob", "page-bob"] {
             let (status, answer) = world
                 .call(who, Method::POST, "facts/known", ids.clone())
                 .await;
             assert_eq!(status, StatusCode::OK, "{who}: {answer}");
-            assert_eq!(answer["gone"], json!([forgotten.id.0, never]), "{who}");
+            assert_eq!(
+                answer["gone"],
+                json!([forgotten.id.0, never, their_fact.id.0]),
+                "{who}"
+            );
         }
+        world.stores.remove(other).await.unwrap();
         let many: Vec<Uuid> = (0..=fusion_cortex_server::KNOWN)
             .map(|_| Uuid::now_v7())
             .collect();
