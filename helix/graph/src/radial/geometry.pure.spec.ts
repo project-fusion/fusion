@@ -25,13 +25,26 @@ describe('radialLayout', () => {
   })
 
   test('fans a small group’s notes out from its hub on one arc, the middle one straight out', () => {
-    const { places } = radialLayout(notes, ['Cortex', 'Helix'])
+    /* Cortex second of four, so its hub sits level, to the right. */
+    const { places } = radialLayout(notes, ['Helix', 'Cortex', 'Docs', 'Site'])
     const [a, b, c] = ['a', 'b', 'c'].map((id) => places.get(id) ?? { x: 0, y: 0 })
     expect(distance(a as never)).toBeCloseTo(OUTER * RING)
     expect(distance(b as never)).toBeCloseTo(OUTER * RING)
-    expect(b?.x).toBeCloseTo(0)
+    expect(b?.y).toBeCloseTo(0)
     /* The outer two sit either side of the hub's bearing. */
-    expect(Math.sign(a?.x ?? 0)).toBe(-Math.sign(c?.x ?? 0))
+    expect(Math.sign(a?.y ?? 0)).toBe(-Math.sign(c?.y ?? 0))
+  })
+
+  test('splits an upright hub’s notes either side of its spoke, with an odd last one on it', () => {
+    const { hubs, places } = radialLayout(notes, ['Cortex', 'Helix'])
+    const hub = hubs.get('Cortex') ?? { x: 0, y: 0 }
+    const [a, b, c] = ['a', 'b', 'c'].map((id) => places.get(id) ?? { x: 0, y: 0 })
+    /* A pair, level, either side; the third further out, straight above the hub. */
+    expect(a?.y).toBeCloseTo(b?.y ?? 0)
+    expect(Math.sign((a?.x ?? 0) - hub.x)).toBe(-Math.sign((b?.x ?? 0) - hub.x))
+    expect(c?.x).toBeCloseTo(hub.x)
+    expect(c?.y).toBeCloseTo(-OUTER * RING)
+    expect(a?.y ?? 0).toBeGreaterThan(c?.y ?? 0)
   })
 
   test('puts the center group in the middle, with every note that has no group', () => {
