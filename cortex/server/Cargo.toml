@@ -13,7 +13,7 @@ aws-lc-rs.workspace = true
 base64.workspace = true
 chrono.workspace = true
 fusion-cortex-core = { workspace = true, features = ["postgres"] }
-fusion-cortex-engram = { workspace = true, features = ["postgres"] }
+fusion-cortex-engram = { workspace = true, features = ["consolidate", "postgres"] }
 futures-util.workspace = true
 http-body-util.workspace = true
 hyper.workspace = true

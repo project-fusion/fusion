@@ -20,6 +20,7 @@ use crate::{
     routes::Route,
     stream::Notifier,
     tokens::{Caller, Claims, Keys, Kind, LIFETIME, SKEW},
+    worker::Models,
     Authorizer, Refusal, Stores, SCHEMA,
 };
 
@@ -45,6 +46,8 @@ pub struct Server {
     notifier: std::sync::OnceLock<Arc<Notifier>>,
     /// How often an open stream asks the authorizer again.
     recheck: Duration,
+    /// The models the host chooses for each organization, for `nearest`.
+    models: Option<Arc<dyn Models>>,
 }
 
 /// What `POST /v1/token` and `POST /v1/view-token` read: the organization
@@ -107,7 +110,21 @@ impl Server {
             client: client.into(),
             notifier: std::sync::OnceLock::new(),
             recheck: RECHECK,
+            models: None,
         }
+    }
+
+    /// The same service, embedding questions to `nearest` with the model
+    /// each organization pinned, as `models` gives it.
+    #[must_use]
+    pub fn with_models(mut self, models: Arc<dyn Models>) -> Self {
+        self.models = Some(models);
+        self
+    }
+
+    /// The models the host gave, where it gave any.
+    pub(crate) fn models(&self) -> Option<&Arc<dyn Models>> {
+        self.models.as_ref()
     }
 
     /// The same service, asking about an open stream's person every

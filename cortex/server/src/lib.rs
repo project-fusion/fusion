@@ -24,6 +24,7 @@ mod routes;
 mod stores;
 mod stream;
 mod tokens;
+mod worker;
 
 pub use authorize::{Authorizer, Member, Organization, Refusal, Role, CONFIRM_WITHIN};
 pub use http::{serve, Body, Server, RECHECK};
@@ -31,6 +32,7 @@ pub use requests::{marks, Purpose, APPROVALS, EXPIRY, ITEMS, OPEN, TEXT};
 pub use stores::Stores;
 pub use stream::KEEPALIVE;
 pub use tokens::{Caller, Claims, Keys, Kind, LIFETIME, SKEW};
+pub use worker::{Ledger, Models, Pass, Unmetered, Worker};
 
 /// The version of `/v1` responses this release writes. It rises when a
 /// response gains a field a client may want to know is there.
