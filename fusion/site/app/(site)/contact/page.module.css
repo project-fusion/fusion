@@ -41,3 +41,14 @@
   font-variant-numeric: tabular-nums;
   inline-size: 2.5ch;
 }
+
+/* **Stacked on a phone, the number, the name and the paragraph are one step.**
+   The row's `lg` gap applied between the lines once they wrapped, so at 390 a
+   step was three blocks 24px apart. Columns keep `lg`. */
+.step {
+  row-gap: var(--helix-space-sm);
+}
+
+.stepBody {
+  row-gap: var(--helix-space-sm);
+}

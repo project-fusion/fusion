@@ -93,7 +93,14 @@ export default function Page() {
           </helix-text>
           <helix-flex direction="column">
             {NEXT.map((item, index) => (
-              <helix-flex align-items="baseline" data-row gap="lg" key={item.name} wrap>
+              <helix-flex
+                align-items="baseline"
+                class={styles.step}
+                data-row
+                gap="lg"
+                key={item.name}
+                wrap
+              >
                 <helix-text class={styles.stepNumber} emphasis="muted" scale="label">
                   {String(index + 1).padStart(2, '0')}
                 </helix-text>
