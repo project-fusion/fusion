@@ -528,17 +528,16 @@ impl Postgres {
             shared: false,
             worker: None,
         };
-        // A schema that was opened shared once is shared for every handle,
-        // so a deletion job or an admin tool keeps its rules and its log.
+        // A schema that was opened shared once is shared for every handle
+        // held to it, so a deletion job or an admin tool keeps its rules and
+        // its log. Only Cortex's own record says so, never a table's name.
+        if store.database.schema().is_none() {
+            return Ok(store);
+        }
         let mut transaction = store.database.begin().await?;
-        let logged: bool = store
-            .database
-            .scalar("SELECT to_regclass('changes') IS NOT NULL")
-            .fetch_one(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
+        let marked = shared_marked(&store.database, &mut transaction).await?;
         transaction.commit().await.map_err(storage_error)?;
-        if logged {
+        if marked {
             store.shared().await
         } else {
             Ok(store)
@@ -1643,6 +1642,11 @@ impl Store for Postgres {
                     "SELECT * FROM episodes
                      WHERE consolidated_at IS NULL AND claimed_by = $1
                        AND claimed_until >= clock_timestamp()
+                       AND NOT EXISTS (SELECT 1 FROM sources WHERE sources.episode = episodes.id)
+                       AND NOT EXISTS (
+                           SELECT 1 FROM reinforcements
+                           WHERE reinforcements.episode = episodes.id
+                       )
                      ORDER BY seq",
                 )
                 .bind(worker)
@@ -1779,6 +1783,21 @@ const SHARED: &str = "
     ALTER TABLE facts ADD COLUMN IF NOT EXISTS owner TEXT;
 ";
 
+/// The name Cortex records a shared store under in `cortex_migrations`, the
+/// one mark of shared mode it trusts.
+const SHARED_COMPONENT: &str = "engram-shared";
+
+/// Whether Cortex recorded the schema `connection` writes in as a shared
+/// store.
+async fn shared_marked(database: &Database, connection: &mut PgConnection) -> Result<bool> {
+    database
+        .scalar("SELECT EXISTS (SELECT 1 FROM cortex_migrations WHERE component = $1)")
+        .bind(SHARED_COMPONENT)
+        .fetch_one(&mut *connection)
+        .await
+        .map_err(storage_error)
+}
+
 /// The most characters of a fact's or an episode's text the change log keeps.
 const SUMMARY: i32 = 200;
 
@@ -1856,21 +1875,31 @@ impl Postgres {
     /// [`Error::Storage`] where the log or the lease columns cannot be made.
     pub async fn shared(mut self) -> Result<Self> {
         let mut transaction = self.database.begin().await?;
-        let made: bool = self
-            .database
-            .scalar(
-                "SELECT to_regclass('changes') IS NOT NULL AND EXISTS (
-                     SELECT 1 FROM information_schema.columns
-                     WHERE table_schema = current_schema()
-                       AND table_name = 'facts' AND column_name = 'owner'
-                 )",
-            )
-            .fetch_one(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        if !made {
+        if !shared_marked(&self.database, &mut transaction).await? {
             lock(&self.database, &mut transaction).await?;
+            let foreign: bool = self
+                .database
+                .scalar("SELECT to_regclass('changes') IS NOT NULL")
+                .fetch_one(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+            if foreign {
+                return Err(Error::Storage(
+                    "this schema already has a table named changes that Cortex did not make, \
+                     so it cannot hold a shared store"
+                        .to_owned(),
+                ));
+            }
             sqlx::raw_sql(SHARED)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+            self.database
+                .query(
+                    "INSERT INTO cortex_migrations (component, version) VALUES ($1, 1)
+                     ON CONFLICT (component) DO NOTHING",
+                )
+                .bind(SHARED_COMPONENT)
                 .execute(&mut *transaction)
                 .await
                 .map_err(storage_error)?;
@@ -2053,7 +2082,12 @@ impl Postgres {
     /// under the write lock, that `worker` still holds a live lease on every
     /// episode it uses, and fails otherwise, so a worker whose lease lapsed
     /// cannot write what the next claimant is writing. `unconsolidated`
-    /// returns only its own claim.
+    /// returns only its own claim, less what already became a fact, so a
+    /// retry after [`Error::Busy`] does not consolidate an episode twice.
+    ///
+    /// A handle that is not fenced passes every lease check: it is for the
+    /// service's own requests (a confirmation, an owner's or admin's
+    /// decision), never for a consolidation worker.
     #[must_use]
     pub fn fenced(mut self, worker: impl Into<String>) -> Self {
         self.worker = Some(worker.into());
@@ -3338,6 +3372,60 @@ mod tests {
                 "a commit tells listeners"
             );
             drop(listener);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_table_named_changes_that_cortex_did_not_make_never_makes_a_store_shared() {
+        with_organizations(1, |admin, organizations| async move {
+            let acme = &organizations[0];
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "CREATE TABLE {schema}.changes (id INTEGER);
+                 ALTER TABLE {schema}.changes OWNER TO {role}",
+                schema = acme.schema,
+                role = acme.role
+            )))
+            .execute(admin.pool())
+            .await
+            .unwrap();
+            let store = Postgres::opened(acme.store_on(&admin), false)
+                .await
+                .unwrap();
+            assert!(
+                !store.is_shared(),
+                "an application's own table is not Cortex's mark"
+            );
+            let personal = Episode::new("mine", Id::new()).by("alice");
+            store.record(&personal).await.unwrap();
+            refused(
+                &store.shared().await.map(drop),
+                "a table named changes that Cortex did not make",
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_fenced_retry_skips_episodes_that_already_became_facts() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let first = by("alice", "web", "deploys are on Fridays");
+            let second = by("alice", "web", "the release train leaves at noon");
+            store.record(&first).await.unwrap();
+            store.record(&second).await.unwrap();
+            let claim = store
+                .claim("w1", 10, Duration::from_secs(600))
+                .await
+                .unwrap();
+            assert_eq!(ids(&claim.episodes), vec![first.id, second.id]);
+            let worker = store.clone().fenced("w1");
+            let fact = Fact::new("deploys are on Fridays", vec![first.id], 0.8);
+            worker.assert_fact(&fact, None).await.unwrap();
+
+            // The pass stops here (a Busy error, say) and runs again.
+            let left = worker.unconsolidated().await.unwrap();
+            assert_eq!(ids(&left), vec![second.id], "only what is not yet a fact");
         })
         .await;
     }
