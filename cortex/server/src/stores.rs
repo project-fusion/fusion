@@ -13,6 +13,10 @@ use uuid::Uuid;
 /// together would make.
 const GRANTS: i64 = 0x636f_7274_6578_6163;
 
+/// The author a deleted account's episodes, facts and changes are left
+/// under.
+pub const DELETED_ACCOUNT: &str = "deleted account";
+
 /// The organizations' stores in one database, opened once each and kept.
 ///
 /// **Each organization is a schema owned by a role of its own**, named from
@@ -155,6 +159,53 @@ impl Stores {
     /// Another instance of the service keeps its handle until a request
     /// there fails on the missing schema, and opens it again after; so
     /// provisioning an organization again needs no restart.
+    /// The organizations this database holds memory for: each schema
+    /// [`Stores::provision`] made, by its organization's id.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the read fails.
+    pub async fn organizations(&self) -> Result<Vec<Uuid>> {
+        let schemas: Vec<String> = sqlx::query_scalar(
+            "SELECT nspname FROM pg_namespace WHERE nspname ~ '^org_[0-9a-f]{32}$' ORDER BY nspname",
+        )
+        .fetch_all(self.database.pool())
+        .await
+        .map_err(|error| Error::Storage(error.to_string()))?;
+        Ok(schemas
+            .iter()
+            .filter_map(|schema| Uuid::parse_str(schema.trim_start_matches("org_")).ok())
+            .collect())
+    }
+
+    /// Relabels the account `account` as [`DELETED_ACCOUNT`] in
+    /// `organization`'s memory, once the platform deleted it: its requests
+    /// are withdrawn and lose their text, and what it shared stays the
+    /// organization's under that name. Relabeling again changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] for an account that cannot be one, or where a
+    /// write fails.
+    pub async fn relabel(&self, organization: Uuid, account: &str) -> Result<()> {
+        if !crate::http::plain_account(account) {
+            return Err(Error::Storage(format!("`{account}` is not an account")));
+        }
+        let author = format!("account:{account}");
+        let held = self.held(organization)?;
+        crate::requests::withdraw_all(&held, &author)
+            .await
+            .map_err(|refusal| Error::Storage(refusal.message))?;
+        crate::requests::relabel(&held, &author, DELETED_ACCOUNT)
+            .await
+            .map_err(|refusal| Error::Storage(refusal.message))?;
+        self.store(organization)
+            .await?
+            .relabel(&author, DELETED_ACCOUNT)
+            .await
+            .map(drop)
+    }
+
     pub async fn remove(&self, organization: Uuid) -> Result<()> {
         let mut open = self.open.lock().await;
         open.remove(&organization);

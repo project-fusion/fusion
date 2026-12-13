@@ -349,6 +349,19 @@ pub(crate) async fn withdraw_all(database: &Database, author: &str) -> Result<u6
     Ok(withdrawn.rows_affected())
 }
 
+/// Writes `to` as the author of every request `author` made, once their
+/// account is deleted.
+pub(crate) async fn relabel(database: &Database, author: &str, to: &str) -> Result<(), Refusal> {
+    let mut transaction = database.begin().await.map_err(failed)?;
+    sqlx::query("UPDATE requests SET author = $2 WHERE author = $1")
+        .bind(author)
+        .bind(to)
+        .execute(&mut *transaction)
+        .await
+        .map_err(failed)?;
+    transaction.commit().await.map_err(failed)
+}
+
 /// Takes the text of the episode `episode` out of the request that wrote
 /// it: what forgetting one episode forgets here.
 pub(crate) async fn forget_text(database: &Database, episode: Uuid) -> Result<(), Refusal> {
