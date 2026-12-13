@@ -221,7 +221,8 @@ export const PRODUCTS: Product[] = [
     href: '/folio',
     mark: 'folio',
     name: 'Folio',
-    places: [{ href: '/pricing', title: 'Pricing' }],
+    /* No places: its one was Pricing, which the bar already holds. */
+    places: [],
     role: 'The CMS',
     /* Invitation-only from mid-January (launch plan D4); no later date is
        promised here. */

@@ -53,8 +53,13 @@
 
 .navPanel::part(surface) {
   backdrop-filter: var(--site-glass-backdrop);
-  background: var(--site-glass);
+  /* Dense, as the bar's own glass is: the panel hangs over every page's hero,
+     and at the site's 30% glass a bright band under it took muted text below
+     its contrast and showed the headline through as a smudge. */
+  background: color-mix(in oklab, var(--helix-color-surface) 90%, transparent);
   border: var(--helix-border-thin) solid var(--helix-color-border);
+  /* Hung below the bar with a gap, not laid over its lower edge. */
+  margin-block-start: var(--helix-space-lg);
   border-radius: var(--helix-radii-lg);
   box-shadow:
     0 1px 0 0 color-mix(in oklab, var(--helix-color-foreground) 6%, transparent) inset,
@@ -141,7 +146,8 @@
 }
 
 /* **Build With, Use, and the featured card**, side by side. The two sides
-   share the width the card leaves, and a rule stands between each. */
+   share the width the card leaves, and a rule stands between each. Where the
+   bar is narrow, the card goes and the two sides keep the room. */
 .products {
   display: grid;
   gap: var(--helix-space-lg);
@@ -154,10 +160,19 @@
   padding-inline-start: var(--helix-space-lg);
 }
 
+@media (width < 64rem) {
+  .products {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .products > .featured {
+    display: none;
+  }
+}
+
 .group {
   display: flex;
   flex-direction: column;
-  gap: var(--helix-space-2xs);
 }
 
 .groupName {
@@ -167,22 +182,34 @@
   margin: 0 0 var(--helix-space-xs);
 }
 
+.list,
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--helix-space-2xs);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 /* A product, and what sits under it, lit as one where the pointer is. */
 .product {
+  --mark-size: 36px;
+
   border-radius: var(--helix-radii-md);
   margin-inline: calc(var(--helix-space-sm) * -1);
   padding: var(--helix-space-sm);
   transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
-.product:hover,
-.product:focus-within {
+.product:hover {
   background-color: color-mix(in oklab, var(--helix-color-foreground) 5%, transparent);
 }
 
 /* The mark, then the name over the line. **These anchors sit inside the nav,
    so they match `helix-navigation a`**, which fills the bar's height, centers
-   one word and refuses to wrap it: each is undone here. */
+   one word, refuses to wrap it, and draws its focus ring inward: each is
+   undone here. */
 .productLink {
   align-items: start;
   block-size: auto;
@@ -205,10 +232,13 @@
   grid-row: span 2;
 }
 
+/* The name a step above its line, its row held to one line's height so a
+   state tag beside it does not push the rows out of line across columns. */
 .productLink > strong {
   align-items: center;
+  block-size: 1lh;
   display: flex;
-  font-size: var(--helix-text-sm);
+  font-size: var(--helix-text-md);
   font-weight: var(--helix-weight-semibold);
   gap: var(--helix-space-sm);
 }
@@ -218,7 +248,9 @@
   font-size: var(--helix-text-sm);
 }
 
-/* The places, as quiet text under the line, starting where the line does. */
+/* The places, as quiet links under the line, starting where the line does.
+   In the page's own ink, so they read as links and the prose beside them
+   does not. */
 .places,
 .soon {
   align-items: center;
@@ -227,12 +259,12 @@
   font-size: var(--helix-text-sm);
   gap: var(--helix-space-2xs) var(--helix-space-md);
   margin: var(--helix-space-xs) 0 0;
-  padding-inline-start: calc(36px + var(--helix-space-md));
+  padding-inline-start: calc(var(--mark-size) + var(--helix-space-md));
 }
 
 .places a {
   block-size: auto;
-  color: var(--helix-color-foreground-muted);
+  color: var(--helix-color-foreground);
   padding: 0;
   text-decoration: none;
 }
@@ -240,52 +272,91 @@
 .places a:hover,
 .places a[aria-current="page"] {
   background-color: transparent;
-  color: var(--helix-color-foreground);
+  text-decoration: underline;
+  text-underline-offset: var(--helix-space-2xs);
 }
 
 .soon {
   color: var(--helix-color-foreground-muted);
 }
 
+/* **The focus ring outside the text.** The nav's rule draws it inward, which
+   on these unpadded links cut the first and last letters. */
+.productLink:focus-visible,
+.places a:focus-visible,
+.featured:focus-visible,
+.sections a:focus-visible {
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: var(--helix-size-focus-offset);
+}
+
+/* **A finger's reach on a touch screen**: each place a full target tall,
+   with no gap between rows that it would only add to. */
+@media (pointer: coarse) {
+  .places {
+    row-gap: 0;
+  }
+
+  .places a {
+    align-items: center;
+    display: inline-flex;
+    min-block-size: var(--helix-size-target);
+  }
+}
+
+/* One link: a picture of the app, a name, and a line, quieter than a row. */
 .featured {
+  align-self: start;
+  block-size: auto;
+  border-radius: var(--helix-radii-md);
+  color: var(--helix-color-foreground);
   display: flex;
   flex-direction: column;
   font-size: var(--helix-text-sm);
+  font-weight: var(--helix-weight-regular);
   gap: var(--helix-space-xs);
+  justify-content: start;
+  padding: 0;
+  text-decoration: none;
+  white-space: normal;
+}
+
+.featured:hover {
+  background-color: transparent;
 }
 
 .featured > strong {
-  align-items: center;
-  display: flex;
-  gap: var(--helix-space-sm);
+  font-weight: var(--helix-weight-semibold);
   margin-block-start: var(--helix-space-xs);
 }
 
-.featured > span {
+.featured > span:last-child {
   color: var(--helix-color-foreground-muted);
 }
 
-.featuredAction {
-  align-self: start;
-  block-size: auto;
-  justify-content: start;
-  color: var(--helix-color-accent);
-  font-weight: var(--helix-weight-medium);
-  padding: 0;
-  text-decoration: none;
-}
-
-/* In the drawer, the same list, one column, the places starting under the
-   name at the drawer's smaller mark. */
-.navMenu .group {
-  gap: 0;
-}
-
+/* In the drawer: one column, the products as name and places, and the
+   sections after them as plain rows on the same edge. */
 .navMenu .product {
   padding-block: var(--helix-space-xs);
 }
 
-.navMenu .places,
-.navMenu .soon {
-  padding-inline-start: calc(32px + var(--helix-space-md));
+.sections {
+  border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
+  gap: 0;
+  padding-block-start: var(--helix-space-sm);
+}
+
+.sections a {
+  align-items: center;
+  border-radius: var(--helix-radii-sm);
+  color: var(--helix-color-foreground);
+  display: flex;
+  font-size: var(--helix-text-md);
+  font-weight: var(--helix-weight-semibold);
+  min-block-size: var(--helix-size-target);
+  text-decoration: none;
+}
+
+.sections a[aria-current="page"] {
+  color: var(--helix-color-accent);
 }
