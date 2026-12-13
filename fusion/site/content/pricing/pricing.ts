@@ -1,4 +1,5 @@
 import type { PageCopy } from '@/content/copy/copy'
+import { APP } from '@/utils/site/site'
 import TABLE from './pricing.json'
 
 /*
@@ -10,8 +11,7 @@ import TABLE from './pricing.json'
  * into this module, so the page cannot quote a price the bill does not charge.
  */
 
-/** Where a reader signs in, and where the waitlist is joined. */
-export const APP = 'https://app.fusion.dev'
+export { APP }
 
 /** One plan from the table, as the file holds it. */
 type Plan = (typeof TABLE.plans)[number]
