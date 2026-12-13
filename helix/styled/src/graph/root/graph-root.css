@@ -281,6 +281,38 @@
   }
 }
 
+/* **On a narrow frame the controls float at the bottom end, in a row**,
+   just above the legend where there is one, so the drawing keeps its whole
+   width: a column in the top corner took a sixth of a phone's width from the
+   whole height of the drawing (radial review, December 13, 2026). A frame
+   that names its own corner keeps it, and pan buttons keep their cross. */
+@container (inline-size < 40rem) {
+  :host(:not([controls-placement])) [part="controls"]:not(:has([part="pan-up"])) {
+    grid-template-areas: "zoomin zoomout full";
+    inset-block: auto var(--helix-space-sm);
+    inset-inline: auto var(--helix-space-sm);
+  }
+
+  :host(:not([controls-placement]))
+    [part="controls"]:has([part="notes-toggle"]):not(:has([part="pan-up"])) {
+    grid-template-areas: "zoomin zoomout notes full";
+  }
+
+  :host(:not([controls-placement]))
+    [part="controls"]:not(:has([part="pan-up"])):has(~ [part="legend"]) {
+    inset-block-end: calc(
+      var(--helix-space-sm) +
+      var(--helix-size-control-sm) +
+      var(--helix-space-xs)
+    );
+  }
+
+  /* With the controls above it, the legend takes the whole width. */
+  :host(:not([controls-placement])) [part="controls"]:not(:has([part="pan-up"])) ~ [part="legend"] {
+    max-inline-size: calc(100% - var(--helix-space-sm) * 2 + var(--helix-space-2xs) * 2);
+  }
+}
+
 @property --_legend-fade {
   inherits: false;
   initial-value: 0px;
