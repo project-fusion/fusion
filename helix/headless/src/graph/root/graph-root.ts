@@ -893,6 +893,23 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     /* After every render, because a change of notes or a search changes how
        many rows there are, and the window is the list's to settle. */
     this.virtualize.measure()
+    /* **The group a renderer has moved in on scrolls into the legend's view**,
+       where the legend is one row that scrolls, so the mark that says what is
+       open is never under its fade (radial review, December 13, 2026). */
+    if (changed.has('focusedGroup') && this.focusedGroup !== undefined) {
+      const legend = this.renderRoot.querySelector<HTMLElement>('[part="legend"]')
+      const item = legend?.querySelector<HTMLElement>('[part~="legend-item-focused"]')
+      if (legend && item && legend.scrollWidth > legend.clientWidth) {
+        const start =
+          item.getBoundingClientRect().left -
+          legend.getBoundingClientRect().left +
+          legend.scrollLeft
+        const end = start + item.offsetWidth
+        if (start < legend.scrollLeft || end > legend.scrollLeft + legend.clientWidth) {
+          legend.scrollLeft = Math.max(0, start - (legend.clientWidth - item.offsetWidth) / 2)
+        }
+      }
+    }
     /* What the renderer has to hear, which `connectGraph` listens for. */
     /* The note the keys are on, which the drawing marks, travels with the
        selection's own news where both changed. */

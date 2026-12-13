@@ -64,7 +64,7 @@ const COLUMN = 300
 const DETOUR = 6
 
 /** How much a curve's turning past a quarter turn weighs, a radian at a time. */
-const TURN = 16
+const TURN = 30
 
 /** How many control points a side the search for a link's route tries across the drawing. */
 const GRID = 8
@@ -261,6 +261,22 @@ export const radialDriver = (
     return width > 1 && width < 480 ? 0.76 : 1
   }
 
+  /**
+   * How much wider than tall the ring is drawn. **A wide drawing stretches
+   * the ring across**, so the fans and their names use the width instead of
+   * leaving a band empty either side: a round ring fitted to the height used
+   * under half of a 1440 frame (radial review, December 13, 2026).
+   */
+  const stretch = (): number => {
+    const { height, width } = sizeOfBox()
+    if (width < 900 || height < 2) {
+      return 1
+    }
+    const room = clearing()
+    const ratio = (width - room.left - room.right) / Math.max(height - room.top - room.bottom, 1)
+    return Math.min(1.4, Math.max(1, ratio / 1.8))
+  }
+
   /** Whether the drawing is a phone's: the list names its notes, and a focused group opens as an outline under its hub. */
   const isNarrow = (): boolean => {
     const { width } = sizeOfBox()
@@ -294,6 +310,7 @@ export const radialDriver = (
       options.center,
       shrink() < 1 ? 1 : OUTER,
       sizeOfBox().width >= 900 ? 0.13 : PER_NOTE,
+      stretch(),
     )
     hubAt = laid.hubs
     routes.clear()
@@ -442,10 +459,11 @@ export const radialDriver = (
     const ink = looks?.quiet ?? 'currentColor'
     const opacity = focus === undefined ? 0.22 : 0
     /* Two guides, the middle's and the hubs'; one round the fans ran through their names. */
+    const across = stretch()
     rings.innerHTML = [0.3, HUB]
       .map(
         (share) =>
-          `<circle cx="0" cy="0" r="${share * RING}" fill="none" stroke="${ink}" stroke-opacity="${opacity}" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
+          `<ellipse cx="0" cy="0" rx="${share * RING * across}" ry="${share * RING}" fill="none" stroke="${ink}" stroke-opacity="${opacity}" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
       )
       .join('')
   }
@@ -532,9 +550,9 @@ export const radialDriver = (
     const hits = (from: Point, bend: Bend, to: Point, ends: readonly string[]): number => {
       /* A pill weighs most: a line through one reads as a link to its group. A name or a dot only crowds. */
       const blocks: [Box, number][] = [
-        ...walls.map((box): [Box, number] => [box, 10]),
+        ...walls.map((box): [Box, number] => [box, 16]),
         ...nameBoxes.map((box): [Box, number] => [box, 8]),
-        ...dots.filter((dot) => !ends.includes(dot.id)).map((dot): [Box, number] => [dot.box, 3]),
+        ...dots.filter((dot) => !ends.includes(dot.id)).map((dot): [Box, number] => [dot.box, 1]),
       ]
       let count = 0
       /* A long way round costs too, so of two clear curves the plainer one wins. */
@@ -662,7 +680,17 @@ export const radialDriver = (
         bend ??= bends[0] as Bend
         routes.set(key, bend)
       }
-      const d = `M${from.x} ${from.y}C${bend.first.x} ${bend.first.y} ${bend.second.x} ${bend.second.y} ${to.x} ${to.y}`
+      /* The line starts and ends at the dots' edges, outside the ring a selected note wears, never across it. */
+      const trim = (end: DrawnNode, toward: Point): Point => {
+        const r = (radiusOf(end.size) + 4) / view.scale
+        const dx = toward.x - end.x
+        const dy = toward.y - end.y
+        const reach = Math.hypot(dx, dy) || 1
+        return { x: end.x + (dx / reach) * r, y: end.y + (dy / reach) * r }
+      }
+      const start = trim(from, bend.first)
+      const stop = trim(to, bend.second)
+      const d = `M${start.x} ${start.y}C${bend.first.x} ${bend.first.y} ${bend.second.x} ${bend.second.y} ${stop.x} ${stop.y}`
       /* A halo of the ground under the line, so where it passes a spoke or a pill's edge it reads as its own. */
       marks.push(
         `<path d="${d}" fill="none" stroke="${looks.ground}" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/>`,

@@ -73,6 +73,8 @@ export const radialLayout = (
   arc = OUTER,
   /* How much each note widens its fan, in radians: more where the drawing is wide enough to spread four dots apart. */
   per = PER_NOTE,
+  /* How much wider than tall the ring is drawn: more than 1 where the drawing is much wider than tall, so the fans use its width. */
+  stretch = 1,
 ): Radial => {
   const outer = order.filter((name) => name !== center)
   const hubs = new Map<string, Point & { angle: number }>()
@@ -147,6 +149,14 @@ export const radialLayout = (
   }
   if (!members.has(middle) && center === undefined) {
     hubs.delete(middle)
+  }
+  if (stretch !== 1) {
+    for (const hub of hubs.values()) {
+      hub.x *= stretch
+    }
+    for (const place of places.values()) {
+      place.x *= stretch
+    }
   }
   return { hubs, places }
 }
