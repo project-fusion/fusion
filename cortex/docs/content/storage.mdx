@@ -72,16 +72,20 @@ each one by its URL. Copy the connection string your provider shows.
 
 | Provider | Connection string |
 |---|---|
-| Supabase, direct | `postgres://postgres:PASSWORD@db.PROJECT.supabase.co:5432/postgres` |
-| Supabase, transaction pooler | `postgres://postgres.PROJECT:PASSWORD@aws-0-REGION.pooler.supabase.com:6543/postgres` |
-| Neon | `postgres://USER:PASSWORD@ENDPOINT.REGION.aws.neon.tech/neondb?sslmode=require` |
-| Neon, pooled | `postgres://USER:PASSWORD@ENDPOINT-pooler.REGION.aws.neon.tech/neondb?sslmode=require&pooler=transaction` |
-| Amazon RDS | `postgres://USER:PASSWORD@INSTANCE.ID.REGION.rds.amazonaws.com:5432/DATABASE?sslmode=require` |
+| Supabase, direct | `postgres://postgres:PASSWORD@db.PROJECT.supabase.co:5432/postgres?sslrootcert=/path/to/prod-ca-2021.crt` |
+| Supabase, transaction pooler | `postgres://postgres.PROJECT:PASSWORD@aws-0-REGION.pooler.supabase.com:6543/postgres?sslrootcert=/path/to/prod-ca-2021.crt&pooler=transaction` |
+| Neon | `postgres://USER:PASSWORD@ENDPOINT.REGION.aws.neon.tech/neondb` |
+| Neon, pooled | `postgres://USER:PASSWORD@ENDPOINT-pooler.REGION.aws.neon.tech/neondb?pooler=transaction` |
+| Amazon RDS | `postgres://USER:PASSWORD@INSTANCE.ID.REGION.rds.amazonaws.com:5432/DATABASE?sslrootcert=/path/to/global-bundle.pem` |
 
-The `postgres` feature includes TLS. `sslmode=require` encrypts the
-connection. To check the server's certificate as well, use
-`sslmode=verify-full` and set `sslrootcert` to your provider's certificate
-bundle.
+The `postgres` feature includes TLS. **A database off this computer has its
+certificate checked** (`sslmode=verify-full`) unless the URL names an
+`sslmode`. Neon's certificate is signed by a public authority, so its URL needs
+nothing more. Supabase and Amazon RDS sign theirs with their own: download the
+certificate from the project's database settings (Supabase) or the RDS
+documentation, and set `sslrootcert` to its path. `sslmode=require` encrypts
+without checking the certificate. A database on this computer uses TLS where
+the server offers it, without the check.
 
 ## Connect Through a Transaction-Mode Pooler
 

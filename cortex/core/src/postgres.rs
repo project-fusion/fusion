@@ -86,8 +86,35 @@ fn plain(name: &str) -> bool {
         && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
 }
 
+/// Whether `url`'s query names an `sslmode`.
+fn names_ssl_mode(url: &str) -> bool {
+    url.split_once('?').is_some_and(|(_, query)| {
+        query
+            .split('&')
+            .any(|pair| pair.split('=').next() == Some("sslmode"))
+    })
+}
+
+/// Whether `host` is this computer: a loopback name or address, or a socket
+/// directory.
+fn loopback(host: &str) -> bool {
+    let bare = host.trim_start_matches('[').trim_end_matches(']');
+    bare == "localhost"
+        || bare.starts_with('/')
+        || bare
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|address| address.is_loopback())
+}
+
 impl Database {
     /// Connects to the database `location` names.
+    ///
+    /// **A database off this computer has its certificate checked**
+    /// (`sslmode=verify-full`) unless the URL names an `sslmode` of its own.
+    /// A provider whose certificate is signed by its own authority, as
+    /// Supabase's and Amazon RDS's are, needs `sslrootcert` set to that
+    /// authority's certificate, or `sslmode=require` to encrypt without the
+    /// check.
     ///
     /// # Errors
     ///
@@ -95,6 +122,10 @@ impl Database {
     /// the connection.
     pub async fn connect(location: &storage::Postgres) -> Result<Self> {
         let mut options: PgConnectOptions = location.url.parse().map_err(storage_error)?;
+        let checked = !names_ssl_mode(&location.url) && !loopback(options.get_host());
+        if checked {
+            options = options.ssl_mode(sqlx::postgres::PgSslMode::VerifyFull);
+        }
         if location.pooled {
             // A pooler passes on only the settings it keeps for each client,
             // and PgBouncer refuses a connection that sends any other.
@@ -103,7 +134,19 @@ impl Database {
         let pool = PgPoolOptions::new()
             .connect_with(options)
             .await
-            .map_err(storage_error)?;
+            .map_err(|error| {
+                let tls = matches!(error, sqlx::Error::Tls(_))
+                    || error.to_string().to_lowercase().contains("certificate");
+                if checked && tls {
+                    Error::Storage(format!(
+                        "{error}. Cortex checks a hosted database's certificate: set \
+                         sslrootcert to your provider's certificate, or sslmode=require to \
+                         encrypt without the check"
+                    ))
+                } else {
+                    storage_error(error)
+                }
+            })?;
         Ok(Self::new(pool, location.pooled))
     }
 
@@ -399,7 +442,34 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::plain;
+    use super::{loopback, names_ssl_mode, plain};
+
+    #[test]
+    fn only_a_database_off_this_computer_is_checked_by_default() {
+        for host in [
+            "localhost",
+            "127.0.0.1",
+            "127.8.0.1",
+            "::1",
+            "[::1]",
+            "/tmp",
+        ] {
+            assert!(loopback(host), "{host}");
+        }
+        for host in [
+            "db.example.supabase.co",
+            "10.0.0.4",
+            "localhost.example.com",
+        ] {
+            assert!(!loopback(host), "{host}");
+        }
+        assert!(names_ssl_mode("postgres://h/d?sslmode=require"));
+        assert!(names_ssl_mode(
+            "postgres://h/d?pooler=transaction&sslmode=disable"
+        ));
+        assert!(!names_ssl_mode("postgres://h/d?sslrootcert=/ca.pem"));
+        assert!(!names_ssl_mode("postgres://h/sslmode"));
+    }
 
     #[test]
     fn only_a_plain_lowercase_name_is_switched_to() {
