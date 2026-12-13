@@ -3,7 +3,9 @@ import { SITE } from './utils/site/site'
 
 /**
  * The content security policy, sent report-only until a crawl shows that it
- * blocks nothing (see `headers` below). One directive to a line.
+ * blocks nothing (see `headers` below). One directive to a line. A browser
+ * posts what it would block to `/csp-report`, which forwards it to the
+ * console's error sink.
  */
 const CONTENT_POLICY = [
   "default-src 'self'",
@@ -18,6 +20,8 @@ const CONTENT_POLICY = [
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
+  'report-uri /csp-report',
+  'report-to csp',
 ].join('; ')
 
 /** The browser features no page here uses, turned off. */
@@ -103,8 +107,9 @@ const config: NextConfig = {
        * the terrain tiles on `s3.amazonaws.com`, and Maps runs its workers
        * from `blob:`. Next writes its payload as inline scripts and Helix sets
        * inline styles, so both allow `'unsafe-inline'` until the pages carry a
-       * nonce. A browser reports what this policy would have blocked in its
-       * console; once a crawl shows none, it becomes the enforced policy.
+       * nonce. A browser reports what this policy would have blocked to
+       * `/csp-report`, which records it in the console's error sink; once the
+       * sink shows none for a while, the owner can choose to enforce it.
        *
        * **And the features no page uses are off.** The camera, location,
        * payment, and device APIs. The microphone, the clipboard, and
@@ -115,6 +120,9 @@ const config: NextConfig = {
         headers: [
           { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
           { key: 'Content-Security-Policy-Report-Only', value: CONTENT_POLICY },
+          /* Where `report-to csp` sends: the Reporting API, which current
+             browsers use in place of `report-uri`. */
+          { key: 'Reporting-Endpoints', value: 'csp="/csp-report"' },
           { key: 'Permissions-Policy', value: PERMISSIONS_POLICY },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
