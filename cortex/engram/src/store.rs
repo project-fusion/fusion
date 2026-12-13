@@ -1006,24 +1006,64 @@ mod sqlite {
             Ok(links)
         }
 
-        /// The facts `rows` hold, each with its sources.
-        async fn read(&self, rows: Vec<SqliteRow>) -> Result<Vec<Fact>> {
+        /// The facts `sql` selects, read in one transaction so the facts and
+        /// their sources agree.
+        async fn facts_where(&self, sql: &'static str) -> Result<Vec<Fact>> {
+            let mut transaction = self.pool.begin().await.map_err(storage)?;
+            let rows = sqlx::query(sql)
+                .fetch_all(&mut *transaction)
+                .await
+                .map_err(storage)?;
+            let facts = Self::read(&mut transaction, rows).await?;
+            transaction.commit().await.map_err(storage)?;
+            Ok(facts)
+        }
+
+        /// The facts `rows` hold, each with its sources, read on
+        /// `connection` with one query for every fact's sources and one for
+        /// its reinforcements.
+        async fn read(
+            connection: &mut sqlx::SqliteConnection,
+            rows: Vec<SqliteRow>,
+        ) -> Result<Vec<Fact>> {
+            let ids: Vec<String> = rows
+                .iter()
+                .map(|row| row.try_get("id").map_err(storage))
+                .collect::<Result<_>>()?;
+            let set = serde_json::to_string(&ids).map_err(storage)?;
+            let mut sources: HashMap<String, Vec<Id>> = HashMap::new();
+            for row in sqlx::query(
+                "SELECT fact, episode FROM sources
+                 WHERE fact IN (SELECT value FROM json_each(?))
+                 ORDER BY fact, position",
+            )
+            .bind(&set)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(storage)?
+            {
+                let fact: String = row.try_get("fact").map_err(storage)?;
+                let episode: String = row.try_get("episode").map_err(storage)?;
+                sources.entry(fact).or_default().push(parse(&episode)?);
+            }
+            let mut reinforced: HashMap<String, Vec<Id>> = HashMap::new();
+            for row in sqlx::query(
+                "SELECT fact, episode FROM reinforcements
+                 WHERE fact IN (SELECT value FROM json_each(?))
+                 ORDER BY rowid",
+            )
+            .bind(&set)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(storage)?
+            {
+                let fact: String = row.try_get("fact").map_err(storage)?;
+                let episode: String = row.try_get("episode").map_err(storage)?;
+                reinforced.entry(fact).or_default().push(parse(&episode)?);
+            }
             let mut facts = Vec::new();
             for row in rows {
                 let id: String = row.try_get("id").map_err(storage)?;
-                let sources =
-                    sqlx::query("SELECT episode FROM sources WHERE fact = ? ORDER BY position")
-                        .bind(&id)
-                        .fetch_all(&self.pool)
-                        .await
-                        .map_err(storage)?;
-                let reinforced: Vec<String> = sqlx::query_scalar(
-                    "SELECT episode FROM reinforcements WHERE fact = ? ORDER BY rowid",
-                )
-                .bind(&id)
-                .fetch_all(&self.pool)
-                .await
-                .map_err(storage)?;
                 let embedding: Option<Vec<u8>> = row.try_get("embedding").map_err(storage)?;
                 let model: Option<String> = row.try_get("embedding_model").map_err(storage)?;
                 let superseded_by: Option<String> =
@@ -1039,21 +1079,13 @@ mod sqlite {
                     confidence,
                     content: row.try_get("content").map_err(storage)?,
                     contests: contests.as_deref().map(parse).transpose()?,
-                    derived_from: sources
-                        .iter()
-                        .map(|source| {
-                            parse(&source.try_get::<String, _>("episode").map_err(storage)?)
-                        })
-                        .collect::<Result<_>>()?,
+                    derived_from: sources.remove(&id).unwrap_or_default(),
                     embedding: embedding
                         .zip(model)
                         .map(|(values, model)| Embedding::new(model, floats(&values))),
                     id: parse(&id)?,
                     node: node.as_deref().map(parse).transpose()?,
-                    reinforced_by: reinforced
-                        .iter()
-                        .map(|episode| parse(episode))
-                        .collect::<Result<_>>()?,
+                    reinforced_by: reinforced.remove(&id).unwrap_or_default(),
                     scope: scope(&row)?,
                     superseded_by: superseded_by.as_deref().map(parse).transpose()?,
                     trust: trust(&row)?.unwrap_or_default(),
@@ -1233,44 +1265,51 @@ mod sqlite {
             scopes: &[Scope],
             most: usize,
         ) -> Result<Vec<(Fact, f32)>> {
+            let held: Vec<[Option<&str>; 2]> = scopes
+                .iter()
+                .map(|scope| [Some(scope.kind()), scope.name()])
+                .collect();
+            let mut transaction = self.pool.begin().await.map_err(storage)?;
             let rows = sqlx::query(
                 "SELECT * FROM facts
                  WHERE superseded_by IS NULL AND embedding_model = ? AND length(embedding) = ?
+                   AND EXISTS (SELECT 1 FROM json_each(?) AS held
+                               WHERE json_extract(held.value, '$[0]') = facts.scope
+                                 AND json_extract(held.value, '$[1]') IS facts.scope_name)
                  ORDER BY rowid",
             )
             .bind(&query.model)
             .bind(i64::try_from(query.values.len() * 4).map_err(storage)?)
-            .fetch_all(&self.pool)
+            .bind(serde_json::to_string(&held).map_err(storage)?)
+            .fetch_all(&mut *transaction)
             .await
             .map_err(storage)?;
-            Ok(crate::nearest(self.read(rows).await?, query, scopes, most))
+            let facts = Self::read(&mut transaction, rows).await?;
+            transaction.commit().await.map_err(storage)?;
+            Ok(crate::nearest(facts, query, scopes, most))
         }
 
         async fn current_facts(&self) -> Result<Vec<Fact>> {
-            let rows = sqlx::query(
+            self.facts_where(
                 "SELECT * FROM facts WHERE superseded_by IS NULL ORDER BY confidence DESC, rowid",
             )
-            .fetch_all(&self.pool)
             .await
-            .map_err(storage)?;
-            self.read(rows).await
         }
 
         async fn facts(&self) -> Result<Vec<Fact>> {
-            let rows = sqlx::query("SELECT * FROM facts ORDER BY rowid")
-                .fetch_all(&self.pool)
-                .await
-                .map_err(storage)?;
-            self.read(rows).await
+            self.facts_where("SELECT * FROM facts ORDER BY rowid").await
         }
 
         async fn fact(&self, id: Id) -> Result<Option<Fact>> {
+            let mut transaction = self.pool.begin().await.map_err(storage)?;
             let rows = sqlx::query("SELECT * FROM facts WHERE id = ?")
                 .bind(id.to_string())
-                .fetch_all(&self.pool)
+                .fetch_all(&mut *transaction)
                 .await
                 .map_err(storage)?;
-            Ok(self.read(rows).await?.pop())
+            let fact = Self::read(&mut transaction, rows).await?.pop();
+            transaction.commit().await.map_err(storage)?;
+            Ok(fact)
         }
 
         async fn supersede(&self, old: Id, new: Id) -> Result<bool> {
