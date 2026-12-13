@@ -275,7 +275,7 @@ export const radialDriver = (
     const room = clearing()
     room.right += end
     room.left += start
-    const pad = width < 600 ? 12 : PADDING
+    const pad = width < 600 ? 18 : PADDING
     const across = Math.max(box.right - box.left, 0.001)
     const down = Math.max(box.bottom - box.top, 0.001)
     const wide = width - pad * 2 - side * 2 - room.left - room.right
@@ -412,7 +412,7 @@ export const radialDriver = (
       const normal = { x: -(to.y - from.y) / length, y: (to.x - from.x) / length }
       const tries = [
         bowFrom(from, to, hubOf(link.source), (HUB_RADIUS * 3) / view.scale),
-        ...[0.2, -0.2, 0.4, -0.4, 0.6, -0.6].map((share) => ({
+        ...[0.2, -0.2, 0.4, -0.4, 0.6, -0.6, 0.85, -0.85, 1.1, -1.1].map((share) => ({
           x: middle.x + normal.x * share * length,
           y: middle.y + normal.y * share * length,
         })),
@@ -646,6 +646,8 @@ export const radialDriver = (
               ? outward
               : roomRight >= roomLeft
         const forced = look.selected || look.label === 'always' || node.id === hovered
+        /* On a narrow drawing only the selection and its links are named, so they always are. */
+        const linked = look.raised && !look.selected
         const limit = look.selected ? COLUMN * 1.6 : COLUMN
         /* Tried in order until one is clear: beside the dot on its better side, then the other side, then a line above or below, then each cut shorter. A name is dropped only when none is clear. */
         const tries: { right: boolean; dy: number; cut: number; shift: number }[] = []
@@ -658,10 +660,14 @@ export const radialDriver = (
             }
           }
         }
-        if (!forced && narrow && !focused) {
+        if (!forced && !linked && narrow && !focused) {
           continue
         }
-        for (const attempt of forced ? tries.slice(0, 1) : tries) {
+        /* A name that must show, where nothing is clear, takes its first place over whatever is there. */
+        const plan = forced
+          ? [...tries, { ...(tries[0] as (typeof tries)[number]), over: true }]
+          : tries
+        for (const attempt of plan) {
           const room = width < 2 ? Infinity : (attempt.right ? roomRight : roomLeft) - attempt.shift
           const across = Math.min(limit, room) * attempt.cut
           /* Whole where it fits, else in two rows broken between words, and only then cut. */
@@ -686,7 +692,8 @@ export const radialDriver = (
             right: attempt.right ? x + wide : x,
             top: y - size * 0.8,
           }
-          if (!clearOf(box, chrome) || (!forced && (!clearOf(box, taken) || !inside(box)))) {
+          const over = 'over' in attempt
+          if (!clearOf(box, chrome) || (!over && (!clearOf(box, taken) || !inside(box)))) {
             continue
           }
           const moved = attempt.dy !== 0 || attempt.shift > 0

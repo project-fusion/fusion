@@ -828,15 +828,19 @@ slot[name="filter-icon"]::slotted(*) {
   white-space: nowrap;
 }
 
-/* **The relation takes its own width, to at most 40% of the row**, at the
-   row's end, and the name the rest: a short relation such as "Selected" no
-   longer holds back room the name needed, and a long one is cut first. */
+/* **Beside a relation, the name is never shrunk for it**: it keeps its whole
+   width up to the row less the room the shortest relation reads in. */
+[part="note-name"]:has(+ [part="note-relation"]) {
+  flex-shrink: 0;
+  max-inline-size: calc(100% - 4.5rem - var(--helix-space-sm));
+}
+
+/* **The relation takes what the name leaves**, at the row's end, and is cut
+   first: a reader finds a note by its name. */
 [part="note-relation"] {
   color: var(--graph-note-relation-color, var(--helix-color-foreground-muted));
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   font-size: var(--helix-text-xs);
-  margin-inline-start: auto;
-  max-inline-size: 40%;
   min-inline-size: 0;
   overflow: hidden;
   text-align: end;
