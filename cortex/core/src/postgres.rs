@@ -40,8 +40,16 @@ use crate::{storage, Error, Result};
 /// in a database, so migrations run one at a time.
 const MIGRATION_LOCK: i64 = 0x636f_7274_6578;
 
-fn storage_error(error: impl std::fmt::Display) -> Error {
-    Error::Storage(error.to_string())
+/// `error` as Cortex's, [`Error::Busy`] where Postgres stopped waiting for a
+/// lock (SQLSTATE `55P03`, "lock timeout"), [`Error::Storage`] otherwise.
+#[doc(hidden)]
+pub fn storage_error(error: impl std::fmt::Display) -> Error {
+    let text = error.to_string();
+    if text.contains("lock timeout") || text.contains("55P03") {
+        Error::Busy(text)
+    } else {
+        Error::Storage(text)
+    }
 }
 
 /// A pool of connections to a Postgres database, and whether a statement may
@@ -86,12 +94,29 @@ fn plain(name: &str) -> bool {
         && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
 }
 
-/// Whether `url`'s query names an `sslmode`.
+/// The options `location` connects with, and whether they check the
+/// certificate because Cortex chose to: a database off this computer whose
+/// URL names no `sslmode` (or `ssl-mode`) gets `verify-full`.
+fn options(location: &storage::Postgres) -> Result<(PgConnectOptions, bool)> {
+    let mut options: PgConnectOptions = location.url.parse().map_err(storage_error)?;
+    let checked = !names_ssl_mode(&location.url) && !loopback(options.get_host());
+    if checked {
+        options = options.ssl_mode(sqlx::postgres::PgSslMode::VerifyFull);
+    }
+    if location.pooled {
+        // A pooler passes on only the settings it keeps for each client,
+        // and PgBouncer refuses a connection that sends any other.
+        options = options.extra_float_digits(None).statement_cache_capacity(0);
+    }
+    Ok((options, checked))
+}
+
+/// Whether `url`'s query names an SSL mode, as `sslmode` or `ssl-mode`.
 fn names_ssl_mode(url: &str) -> bool {
     url.split_once('?').is_some_and(|(_, query)| {
         query
             .split('&')
-            .any(|pair| pair.split('=').next() == Some("sslmode"))
+            .any(|pair| matches!(pair.split('=').next(), Some("sslmode" | "ssl-mode")))
     })
 }
 
@@ -121,16 +146,7 @@ impl Database {
     /// [`Error::Storage`] if the URL cannot be read or the database refuses
     /// the connection.
     pub async fn connect(location: &storage::Postgres) -> Result<Self> {
-        let mut options: PgConnectOptions = location.url.parse().map_err(storage_error)?;
-        let checked = !names_ssl_mode(&location.url) && !loopback(options.get_host());
-        if checked {
-            options = options.ssl_mode(sqlx::postgres::PgSslMode::VerifyFull);
-        }
-        if location.pooled {
-            // A pooler passes on only the settings it keeps for each client,
-            // and PgBouncer refuses a connection that sends any other.
-            options = options.extra_float_digits(None).statement_cache_capacity(0);
-        }
+        let (options, checked) = options(location)?;
         let pool = PgPoolOptions::new()
             .connect_with(options)
             .await
@@ -323,7 +339,34 @@ impl Database {
     /// or the database records a version past the steps given, as a newer
     /// release leaves it.
     pub async fn migrate(&self, component: &str, steps: &[&str]) -> Result<()> {
+        // A schema already at this release's version opens without waiting on
+        // the database-wide lock, so many schemas opening at once after a
+        // restart do not queue behind each other.
         let mut transaction = self.begin().await?;
+        let recorded: bool = self
+            .scalar("SELECT to_regclass('cortex_migrations') IS NOT NULL")
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        if recorded {
+            let held: Option<i32> = self
+                .scalar("SELECT version FROM cortex_migrations WHERE component = $1")
+                .bind(component)
+                .fetch_optional(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+            if held.and_then(|held| usize::try_from(held).ok()) == Some(steps.len()) {
+                return transaction.commit().await.map_err(storage_error);
+            }
+        }
+        transaction.commit().await.map_err(storage_error)?;
+        let mut transaction = self.begin().await?;
+        // A migration waits its turn however long it takes: a switched
+        // transaction's lock_timeout bounds a write, not a release's steps.
+        sqlx::raw_sql("SET LOCAL lock_timeout = 0")
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
         self.query("SELECT pg_advisory_xact_lock($1)")
             .bind(MIGRATION_LOCK)
             .execute(&mut *transaction)
@@ -442,7 +485,36 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{loopback, names_ssl_mode, plain};
+    use super::{loopback, names_ssl_mode, options, plain};
+    use crate::storage;
+
+    #[test]
+    fn a_remote_url_without_an_ssl_mode_connects_checking_the_certificate() {
+        let mode = |url: &str| {
+            let location = storage::Postgres {
+                url: url.to_owned(),
+                pooled: false,
+            };
+            let (options, checked) = options(&location).unwrap();
+            (format!("{:?}", options.get_ssl_mode()), checked)
+        };
+        assert_eq!(
+            mode("postgres://u@db.example.com/cortex"),
+            ("VerifyFull".to_owned(), true)
+        );
+        assert_eq!(
+            mode("postgres://u@db.example.com/cortex?sslmode=require"),
+            ("Require".to_owned(), false)
+        );
+        assert_eq!(
+            mode("postgres://u@db.example.com/cortex?ssl-mode=disable"),
+            ("Disable".to_owned(), false)
+        );
+        assert_eq!(
+            mode("postgres://u@localhost/cortex"),
+            ("Prefer".to_owned(), false)
+        );
+    }
 
     #[test]
     fn only_a_database_off_this_computer_is_checked_by_default() {
@@ -467,6 +539,7 @@ mod tests {
         assert!(names_ssl_mode(
             "postgres://h/d?pooler=transaction&sslmode=disable"
         ));
+        assert!(names_ssl_mode("postgres://h/d?ssl-mode=require"));
         assert!(!names_ssl_mode("postgres://h/d?sslrootcert=/ca.pem"));
         assert!(!names_ssl_mode("postgres://h/sslmode"));
     }

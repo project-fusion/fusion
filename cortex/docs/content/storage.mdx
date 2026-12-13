@@ -85,7 +85,10 @@ nothing more. Supabase and Amazon RDS sign theirs with their own: download the
 certificate from the project's database settings (Supabase) or the RDS
 documentation, and set `sslrootcert` to its path. `sslmode=require` encrypts
 without checking the certificate. A database on this computer uses TLS where
-the server offers it, without the check.
+the server offers it, without the check. A container's or a private network's host name,
+such as `db` in Docker Compose or a Fly `.internal` address, counts as off
+this computer: add `sslmode=disable` where that server has no TLS, or
+`sslmode=require` where its certificate is its own.
 
 ## Connect Through a Transaction-Mode Pooler
 
