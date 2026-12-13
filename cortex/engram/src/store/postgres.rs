@@ -2537,7 +2537,7 @@ impl Postgres {
     }
 
     /// Closes the open reservation `reservation`, held by `worker`, as
-    /// `settling` (the ledger is about to charge it) or `cancelled`, and
+    /// `settling` (the ledger is about to charge it) or `canceled`, and
     /// takes it off its episodes. Returns whether this call closed it: only
     /// then may the caller tell the ledger, so a reservation is charged or
     /// given back once, whoever else held it.
@@ -2560,7 +2560,7 @@ impl Postgres {
             )
             .bind(reservation)
             .bind(worker)
-            .bind(if settling { "settling" } else { "cancelled" })
+            .bind(if settling { "settling" } else { "canceled" })
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?
@@ -2673,7 +2673,7 @@ impl Postgres {
     }
 
     /// How many episodes reservations opened in the last hour cover,
-    /// cancelled ones aside: every paid model call, whichever worker made
+    /// canceled ones aside: every paid model call, whichever worker made
     /// it, for the organization's hourly limit.
     ///
     /// # Errors
@@ -2685,7 +2685,7 @@ impl Postgres {
             .database
             .scalar(
                 "SELECT COALESCE(sum(episodes), 0)::bigint FROM reservations
-                 WHERE created_at > now() - interval '1 hour' AND state <> 'cancelled'",
+                 WHERE created_at > now() - interval '1 hour' AND state <> 'canceled'",
             )
             .fetch_one(&mut *transaction)
             .await

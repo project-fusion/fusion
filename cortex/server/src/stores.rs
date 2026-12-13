@@ -171,6 +171,22 @@ impl Stores {
         .await
         .map_err(failed)?;
         transaction.commit().await.map_err(failed)?;
+        // The grant on pgvector's schema, which provisioning made, would
+        // keep the role from being dropped.
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "DO $$ DECLARE home TEXT; BEGIN
+                 SELECT namespace.nspname INTO home
+                 FROM pg_extension extension
+                 JOIN pg_namespace namespace ON namespace.oid = extension.extnamespace
+                 WHERE extension.extname = 'vector';
+                 IF home IS NOT NULL THEN
+                     EXECUTE format('REVOKE USAGE ON SCHEMA %I FROM {role}', home);
+                 END IF;
+             END $$"
+        )))
+        .execute(self.database.pool())
+        .await
+        .map_err(failed)?;
         sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP ROLE {role}")))
             .execute(self.database.pool())
             .await
