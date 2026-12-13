@@ -7,7 +7,7 @@ import styles from './page.module.css'
 
 export const metadata = pageMetadata({
   description: 'Install Cortex, record notes, and trace each answer to where it came from.',
-  path: '/agents/docs',
+  path: '/cortex/docs',
   title: 'Cortex docs',
 })
 
@@ -35,7 +35,7 @@ export default function CortexDocsIndex() {
           </helix-text>
           <div className={styles.pages}>
             {section.pages.map((page) => (
-              <Link className={styles.page} href={`/agents/docs/${page.slug}`} key={page.slug}>
+              <Link className={styles.page} href={`/cortex/docs/${page.slug}`} key={page.slug}>
                 <helix-text class={styles.title} scale="body-strong">
                   {page.title}
                 </helix-text>

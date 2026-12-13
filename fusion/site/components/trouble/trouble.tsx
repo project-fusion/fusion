@@ -33,7 +33,7 @@ export function NotFoundBody() {
 
       <div className={styles.troubleWays}>
         <Way path="/">Front page</Way>
-        <Way path="/design">Helix</Way>
+        <Way path="/helix">Helix</Way>
         <Way path="/insights">Writing</Way>
       </div>
     </div>

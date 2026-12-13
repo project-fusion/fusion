@@ -16,15 +16,15 @@ import { CORTEX_MODULES } from './modules'
 import styles from './page.module.css'
 import { TraceGraph } from './trace-graph'
 
-const vertical = findVertical('/agents')
-const product = PRODUCTS.find((entry) => entry.href === '/agents')
+const vertical = findVertical('/cortex')
+const product = PRODUCTS.find((entry) => entry.href === '/cortex')
 
 /**
  * Cortex, which is what this route is now named for.
  */
 export const metadata = pageMetadata({
   description: product?.body ?? vertical?.summary ?? '',
-  path: '/agents',
+  path: '/cortex',
   title: product?.name ?? vertical?.name ?? 'Cortex',
 })
 
@@ -106,7 +106,7 @@ export default function Page() {
                 {/* The docs, where the thesis was: a developer who has read
                     the claim looks for how to use it, and the kicker above
                     still leads to where the work stands. */}
-                <Link data-button="subtle" href="/agents/docs">
+                <Link data-button="subtle" href="/cortex/docs">
                   Read the docs
                 </Link>
               </helix-flex>

@@ -1,0 +1,128 @@
+/*
+ * A picture of an app in a window's frame: a hairline edge with a highlight
+ * along its top, the large radius, two shadows for depth, and the brand's
+ * light behind it, so the window sits on the page's glass and is lit by it.
+ */
+.shot {
+  isolation: isolate;
+  margin: 0;
+  position: relative;
+}
+
+/* The light behind the window: the brand's own color, soft and wide, under
+   the frame. Stronger in dark, where it is the only light on the page. */
+.shot::before {
+  background: radial-gradient(
+    60% 60% at 50% 55%,
+    color-mix(in oklab, var(--helix-color-primary) light-dark(22%, 38%), transparent),
+    transparent 72%
+  );
+  content: "";
+  filter: blur(var(--helix-space-2xl));
+  inset: -6% -4%;
+  pointer-events: none;
+  position: absolute;
+  z-index: var(--helix-layer-beneath);
+}
+
+.frame {
+  background: var(--helix-color-surface);
+  border: var(--helix-border-thin) solid var(--helix-material-border);
+  border-radius: var(--helix-radii-lg);
+  box-shadow:
+    0 1px 0 0 color-mix(in oklab, white light-dark(70%, 12%), transparent) inset,
+    0 2px 6px -2px rgb(0 0 0 / 0.12),
+    0 32px 64px -32px rgb(0 0 0 / light-dark(0.35, 0.7));
+  overflow: hidden;
+}
+
+.frame img {
+  block-size: auto;
+  display: block;
+  inline-size: 100%;
+}
+
+/* The window's controls, for a picture of the whole window. The app leaves
+   their place empty at the start of its header, as the desktop window does,
+   so they are drawn there: three dots in the frame's ink, as a window that is
+   not in front draws them. Sized against the picture's own width, which is
+   1,280 pixels of window, so they keep their place at every size. */
+.frame {
+  container-type: inline-size;
+  position: relative;
+}
+
+.bar {
+  display: flex;
+  gap: calc(100cqi * 8 / 1280);
+  inset-block-start: calc(100cqi * 14 / 1280);
+  inset-inline-start: calc(100cqi * 14 / 1280);
+  pointer-events: none;
+  position: absolute;
+}
+
+.bar span {
+  background: color-mix(in oklab, var(--helix-color-foreground) 22%, transparent);
+  block-size: calc(100cqi * 12 / 1280);
+  border-radius: 50%;
+  inline-size: calc(100cqi * 12 / 1280);
+}
+
+/* Light unless the site, or the system where the site was given no mode, is
+   dark. The same rules as the Graph page's posters, each naming the frame so
+   it outweighs the `display: block` above. */
+.frame .dark {
+  display: none;
+}
+
+[data-color-mode="dark"] .frame .dark {
+  display: block;
+}
+
+[data-color-mode="dark"] .frame .light {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-color-mode]) .frame .dark {
+    display: block;
+  }
+
+  :root:not([data-color-mode]) .frame .light {
+    display: none;
+  }
+}
+
+/* **Arriving as it scrolls in**, on its own scroll timeline, so it costs a
+   transform and no script. Behind both guards and the site's own switch: a
+   browser without scroll-driven animation, a reader who asked for less
+   motion, and one who turned it off on the site all get the still picture. */
+@keyframes app-shot-rise {
+  from {
+    opacity: 0.01;
+    transform: translateY(var(--helix-space-xl)) scale(0.98);
+  }
+}
+
+@keyframes app-shot-tilt {
+  from {
+    transform: perspective(1600px) rotateX(14deg) scale(0.94);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="off"]) .shot[data-motion="rise"] {
+      animation: app-shot-rise linear both;
+      animation-range: entry 0% entry 60%;
+      animation-timeline: view();
+    }
+
+    :root:not([data-motion="off"]) .shot[data-motion="tilt"] {
+      animation: app-shot-tilt linear both;
+      animation-range: entry 0% cover 45%;
+      animation-timeline: view();
+      transform-origin: 50% 100%;
+    }
+  }
+}

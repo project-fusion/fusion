@@ -202,6 +202,13 @@ const config: NextConfig = {
         permanent: true,
         source: '/:path*',
       },
+      /* **The product pages moved to the products' names** (launch plan D9,
+         December 11, 2026): Helix from `/design` to `/helix`, and Cortex with
+         its docs from `/agents` to `/cortex`. The pages under `/design` stay
+         where they are. */
+      { destination: '/helix', permanent: true, source: '/design' },
+      { destination: '/cortex', permanent: true, source: '/agents' },
+      { destination: '/cortex/:path*', permanent: true, source: '/agents/:path*' },
     ]
   },
 

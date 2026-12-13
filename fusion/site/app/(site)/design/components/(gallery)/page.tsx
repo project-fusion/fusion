@@ -9,10 +9,10 @@ import { ComponentBrowser } from './component-browser'
 import styles from './gallery.module.css'
 import { SORTS } from './sorts'
 
-const vertical = findVertical('/design')
-const product = PRODUCTS.find((entry) => entry.href === '/design')
+const vertical = findVertical('/helix')
+const product = PRODUCTS.find((entry) => entry.href === '/helix')
 
-/* `Components`, because this is the index and not the product page. `/design`
+/* `Components`, because this is the index and not the product page. `/helix`
    is the product page; `/design/components` is the URL a reader guesses for the
    list, so it needs an index of its own above the `[family]` segment.
  */

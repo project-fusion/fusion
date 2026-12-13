@@ -15,15 +15,15 @@ import { getFamilies } from '../../../content/catalog/catalog'
 import { HelixStrands } from './helix-strands'
 import styles from './page.module.css'
 
-const vertical = findVertical('/design')
-const product = PRODUCTS.find((entry) => entry.href === '/design')
+const vertical = findVertical('/helix')
+const product = PRODUCTS.find((entry) => entry.href === '/helix')
 
 /**
  * Helix, which is what this route is about rather than what it lists.
  */
 export const metadata = pageMetadata({
   description: product?.body ?? vertical?.summary ?? '',
-  path: '/design',
+  path: '/helix',
   title: product?.name ?? vertical?.name ?? 'Helix',
 })
 

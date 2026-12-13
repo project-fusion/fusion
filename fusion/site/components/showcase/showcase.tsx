@@ -792,12 +792,12 @@ export function Showcase(): React.ReactElement {
             <helix-flex direction="column" gap="md">
               <helix-breadcrumbs aria-label="Breadcrumb">
                 <helix-breadcrumb>
-                  <a data-link="quiet" href="/design">
+                  <a data-link="quiet" href="/helix">
                     Helix
                   </a>
                 </helix-breadcrumb>
                 <helix-breadcrumb>
-                  <a data-link="quiet" href="/design">
+                  <a data-link="quiet" href="/helix">
                     Components
                   </a>
                 </helix-breadcrumb>

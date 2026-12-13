@@ -54,12 +54,20 @@ export interface Destination {
    * The name on the row.
    */
   title: string
+  /**
+   * Whether the Products panel and the drawer list it under its product.
+   *
+   * The panel holds four products side by side, so each column keeps the
+   * few places a reader goes to by name and leaves the rest to the product's
+   * page and its sidebar.
+   */
+  menu?: boolean
 }
 
 /**
  * A product: the evocative half of the naming rule.
  *
- * Two of them, and there will not be many. `AGENTS.md` reserves an evocative
+ * Four of them, and there will not be many more. `AGENTS.md` reserves an evocative
  * name for a module carrying a differentiated idea, so this list grows only
  * when something earns one, and everything else stays descriptive and stays
  * out of here.
@@ -151,7 +159,7 @@ export interface Product {
 }
 
 /**
- * The two substrates, which are the only two products.
+ * The products, in the order the Products menu lists them.
  *
  * **The masthead names each product's vertical, and the panel names what is
  * in it.** Design and Agents say what kind of thing is there to a reader who
@@ -167,6 +175,34 @@ export interface Product {
  * go takes no `href`, and keeps its stage until it is finished.
  */
 export const PRODUCTS: Product[] = [
+  /* **Folio and Hartley lead**, because they are what a reader can use or join
+     without writing code: the order of the Products menu, the drawer and the
+     footer (launch plan D9, December 11, 2026). Folio is "Fusion Folio" until
+     the trademark search clears the bare name (D12). Its actions go to
+     folio.fusion.dev, and the app a workspace lives in is reached by Sign In
+     and never marketed (D8). */
+  {
+    body: 'A smart, easy CMS. Edit your site in forms or by clicking the page itself, ask the assistant for a change and approve it, and every published change is a commit in your site’s own repository.',
+    destinations: [],
+    href: '/folio',
+    mark: 'folio',
+    name: 'Fusion Folio',
+    role: 'The CMS',
+    stage: 'Active',
+    summary: 'A smart, easy CMS for your website.',
+  },
+  {
+    body: 'An agent that works with any model and records every step. Hartley answers, researches, and works in your files, by text or voice.',
+    destinations: [],
+    href: '/hartley',
+    mark: 'hartley',
+    name: 'Hartley',
+    role: 'The agent',
+    /* In alpha on macOS, with nothing to download until signed builds exist,
+       so its page asks a reader to join the alpha. */
+    stage: 'Building',
+    summary: 'An agent that works with any model and records every step.',
+  },
   {
     body: 'A design system of web components. Helix computes a full color palette from your brand color, and every component uses the same tokens, so your interface stays consistent.',
     destinations: [
@@ -178,6 +214,7 @@ export const PRODUCTS: Product[] = [
          it, under a heading that says what they are. */
       {
         href: '/design/components',
+        menu: true,
         picture: 'components',
         summary: 'Helix: every component and its API.',
         title: 'Design System',
@@ -187,6 +224,7 @@ export const PRODUCTS: Product[] = [
          Helix it is MapLibre and somebody's tiles. */
       {
         href: '/design/maps',
+        menu: true,
         picture: 'map',
         summary: 'Maps in your brand’s colors.',
         title: 'Maps',
@@ -196,6 +234,7 @@ export const PRODUCTS: Product[] = [
          Helix it is Sigma.js, cosmos.gl, or three.js and somebody's data. */
       {
         href: '/design/graph',
+        menu: true,
         picture: 'graph',
         summary: 'Graphs in 2D and 3D.',
         title: 'Graph',
@@ -215,6 +254,7 @@ export const PRODUCTS: Product[] = [
       {
         column: 'Docs',
         href: '/design/docs',
+        menu: true,
         summary: 'How to install and use Helix.',
         title: 'Introduction',
       },
@@ -233,12 +273,14 @@ export const PRODUCTS: Product[] = [
       {
         column: 'Tools',
         href: '/design/sandbox',
+        menu: true,
         summary: 'Edit code, see the result.',
         title: 'Sandbox',
       },
       {
         column: 'Tools',
         href: '/design/theme',
+        menu: true,
         summary: 'A palette from your brand.',
         title: 'Theme Builder',
       },
@@ -251,7 +293,7 @@ export const PRODUCTS: Product[] = [
         title: 'Visual Testing',
       },
     ],
-    href: '/design',
+    href: '/helix',
     install: 'bun add @fusion.dev/helix',
     license: 'MIT',
     mark: 'helix',
@@ -268,35 +310,41 @@ export const PRODUCTS: Product[] = [
        Cortex page, which carries the name. */
     destinations: [
       {
-        href: '/agents',
+        href: '/cortex',
         summary: 'Memory and provenance for AI systems.',
         title: 'Cortex',
       },
       {
-        href: '/agents#engram',
+        href: '/cortex#engram',
+        menu: true,
         stage: 'Active',
         summary: 'What a system keeps, and for how long.',
         title: 'Memory',
       },
       {
-        href: '/agents#trace',
+        href: '/cortex#trace',
+        menu: true,
         stage: 'Active',
         summary: 'Where each fact came from.',
         title: 'Provenance',
       },
       {
-        href: '/agents#recall',
+        href: '/cortex#recall',
+        menu: true,
         stage: 'Active',
         summary: 'What to give a model, and why.',
         title: 'Context',
       },
     ],
-    href: '/agents',
+    href: '/cortex',
     install: 'npm install --global @fusion.dev/cortex-cli',
     mark: 'cortex',
     name: 'Cortex',
     role: 'The mind',
-    stage: 'Active',
+    /* Building until hosted team memory exists (launch plan D10, December 11,
+       2026). The command line ships today, and its modules keep their own
+       stages below; the product as a reader would buy it is not there yet. */
+    stage: 'Building',
     summary: 'Memory and provenance for AI systems, kept when you change models.',
   },
 ]
