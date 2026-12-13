@@ -3116,6 +3116,11 @@ mod tests {
 
     use super::*;
 
+    /// The lock the hosted server takes around grants on a schema
+    /// organizations share, taken here too: tests beside its tests change
+    /// the same schema's privileges.
+    const SHARED_GRANTS: i64 = 0x636f_7274_6578_6163;
+
     /// One organization's schema and the role that owns it.
     struct Organization {
         schema: String,
@@ -3175,7 +3180,8 @@ mod tests {
         let outcome = tokio::spawn(run(admin.clone(), made)).await;
         for (schema, role) in names {
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                "DROP SCHEMA {schema} CASCADE; DROP OWNED BY {role}; DROP ROLE {role};
+                "SELECT pg_advisory_xact_lock({SHARED_GRANTS});
+                 DROP SCHEMA {schema} CASCADE; DROP OWNED BY {role}; DROP ROLE {role};
                  DROP ROLE IF EXISTS {schema}_login"
             )))
             .execute(admin.pool())
@@ -3508,7 +3514,7 @@ mod tests {
                 .expect("pgvector installed");
             drop(connection);
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                "GRANT USAGE ON SCHEMA {} TO {}",
+                "SELECT pg_advisory_xact_lock({SHARED_GRANTS}); GRANT USAGE ON SCHEMA {} TO {}",
                 identifier(&home),
                 acme.role
             )))
