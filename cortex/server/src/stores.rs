@@ -170,29 +170,35 @@ impl Stores {
     /// Relabels the account `account` as [`DELETED_ACCOUNT`] in
     /// `organization`'s memory, once the platform deleted it: its requests
     /// are withdrawn and lose their text, and what it shared stays the
-    /// organization's under that name. Relabeling again changes nothing.
+    /// organization's under that name. An account that never wrote here
+    /// changes nothing, and so does relabeling again.
+    ///
+    /// **Run it again once the person can no longer write.** The service
+    /// asks the authorizer whether a person is still a member at most every
+    /// [`crate::RECHECK`], so a request, a confirmation or an approval may
+    /// still land under their name just after a relabel. A host runs it a
+    /// second time after that window has passed, which catches what landed.
+    ///
+    /// Every deleted account takes the same name, so their words are no
+    /// longer told apart: an owner forgets them episode by episode.
     ///
     /// # Errors
     ///
     /// [`Error::Storage`] for an account that cannot be one, or where a
-    /// write fails.
+    /// write fails. Each step matches on the account, so a failed relabel
+    /// is safe to run again.
     pub async fn relabel(&self, organization: Uuid, account: &str) -> Result<()> {
         if !crate::http::plain_account(account) {
             return Err(Error::Storage(format!("`{account}` is not an account")));
         }
         let author = format!("account:{account}");
-        let held = self.held(organization)?;
-        crate::requests::withdraw_all(&held, &author)
+        // Opening the store migrates the service's own tables, which an
+        // organization provisioned and never used does not have yet.
+        let store = self.store(organization).await?;
+        crate::requests::relabel(&self.held(organization)?, &author, DELETED_ACCOUNT)
             .await
             .map_err(|refusal| Error::Storage(refusal.message))?;
-        crate::requests::relabel(&held, &author, DELETED_ACCOUNT)
-            .await
-            .map_err(|refusal| Error::Storage(refusal.message))?;
-        self.store(organization)
-            .await?
-            .relabel(&author, DELETED_ACCOUNT)
-            .await
-            .map(drop)
+        store.relabel(&author, DELETED_ACCOUNT).await.map(drop)
     }
 
     /// Drops `organization`'s schema, with everything its store held, and
