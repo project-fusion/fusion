@@ -15,13 +15,14 @@
 - link "Sign In":
   - /url: https://app.fusion.dev
 - main:
-  - text: Beta
+  - paragraph: Maps Beta
   - heading "Interactive maps in your brand’s colors." [level=1]
   - paragraph: Add places, routes, and live positions to a map drawn by MapLibre or Leaflet, styled with your theme.
   - link "Get Started":
     - /url: "#get-started"
   - link "Build Your Theme":
     - /url: /design/theme?layout=map
+  - paragraph: Free during the beta.
   - group "Map of Austin":
     - region "Map"
     - img "Walker":
@@ -262,10 +263,10 @@
       - /url: /hartley
     - link "Helix":
       - /url: /helix
-    - link "Maps":
-      - /url: /maps
     - link "Cortex":
       - /url: /cortex
+    - link "Maps":
+      - /url: /maps
     - text: Company
     - link "Pricing":
       - /url: /pricing
