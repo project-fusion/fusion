@@ -81,7 +81,7 @@ export default function Page() {
                 has to. */}
             <NewsKicker
               href="/company/thesis#where-the-work-stands"
-              label={product.stage}
+              label={product.state}
               text="Engram, Trace, and Recall are in the command line"
             />
 

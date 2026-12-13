@@ -31,7 +31,7 @@ export default function Page() {
       proofsTitle="Any Model, a Full Record, and Your Approval"
       secondary={{ href: '/cortex', label: 'Read About Cortex' }}
       shot={CONVERSATION}
-      stage={product.stage}
+      stage={product.state}
     />
   )
 }
