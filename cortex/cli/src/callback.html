@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{HEADING}}</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0 0 0);
+    --muted: oklch(0.5 0 0);
+    --border: oklch(0.93 0 0);
+    --accent: #1068da;
+    --danger: oklch(0.5 0.19 27);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: oklch(0 0 0);
+      --foreground: oklch(1 0 0);
+      --muted: oklch(0.71 0 0);
+      --border: oklch(0.25 0 0);
+      --accent: oklch(0.68 0.16 256);
+      --danger: oklch(0.69 0.19 27);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    align-items: center;
+    background: var(--background);
+    color: var(--foreground);
+    display: flex;
+    font: 400 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    justify-content: center;
+    padding: 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+  main {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 440px;
+    text-align: center;
+  }
+  .tile { display: block; margin-bottom: 8px; }
+  .ground { fill: var(--background); }
+  .edge { stroke: var(--border); }
+  .ink { stroke: var(--foreground); }
+  .hub { fill: var(--accent); }
+  h1 {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    margin: 0;
+  }
+  p { color: var(--muted); margin: 0; text-wrap: balance; }
+  code {
+    background: color-mix(in oklab, var(--border) 70%, transparent);
+    border-radius: 6px;
+    color: var(--foreground);
+    font: 500 0.875em/1 ui-monospace, "SF Mono", Menlo, monospace;
+    padding: 0.2em 0.4em;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<main>
+  <svg aria-hidden="true" class="tile" height="56" viewBox="0 0 100 100" width="56">
+    <rect class="ground" height="100" rx="22.5" width="100"/>
+    <rect class="edge" fill="none" height="98.5" rx="21.75" stroke-width="1.5" width="98.5" x="0.75" y="0.75"/>
+    <g transform="translate(50 50) scale(0.62) translate(-50 -50)">
+      <g transform="translate(50 50) scale(0.878) translate(-45.208 -49.958)">
+        <path class="ink" d="M72.6 27.4A32 32 0 1 0 72.6 72.6" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="11.617"/>
+        <path class="ink" d="M50 50m-17 0a17 17 0 1 0 34 0a17 17 0 1 0 -34 0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="11.617"/>
+        <circle class="hub" cx="50" cy="50" r="8.884"/>
+      </g>
+    </g>
+  </svg>
+  <h1>{{HEADING}}</h1>
+  <p>{{LINE}}</p>
+</main>
+</body>
+</html>

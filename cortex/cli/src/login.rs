@@ -683,19 +683,14 @@ async fn callback(listener: &TcpListener, state: &str) -> Outcome<String> {
                 .map(|(_, value)| value.clone())
         };
         if path != "/callback" || get("state").as_deref() != Some(state) {
-            answer(&mut stream, 404, "Not found.").await;
+            answer(&mut stream, 404, "text/plain", "Not found.").await;
             continue;
         }
         if let Some(code) = get("code").filter(|code| !code.is_empty()) {
-            answer(
-                &mut stream,
-                200,
-                "Signed in to Cortex. You can close this tab and return to the terminal.",
-            )
-            .await;
+            answer(&mut stream, 200, "text/html", &SIGNED_IN.page()).await;
             return Ok(code);
         }
-        answer(&mut stream, 200, "Not signed in. Return to the terminal.").await;
+        answer(&mut stream, 200, "text/html", &NOT_SIGNED_IN.page()).await;
         let why = get("error").unwrap_or_else(|| "no code came back".to_owned());
         return Err(Failure::input(
             "not signed in",
@@ -705,10 +700,36 @@ async fn callback(listener: &TcpListener, state: &str) -> Outcome<String> {
     }
 }
 
-async fn answer(stream: &mut tokio::net::TcpStream, status: u16, text: &str) {
+/// A page the browser shows when it comes back: the Cortex mark, a heading
+/// and one line of fixed text, never anything from the address, in the system's light or dark. It is one file with its
+/// style inside, and its policy lets it load nothing from anywhere.
+struct Page {
+    heading: &'static str,
+    line: &'static str,
+}
+
+impl Page {
+    fn page(&self) -> String {
+        include_str!("callback.html")
+            .replace("{{HEADING}}", self.heading)
+            .replace("{{LINE}}", self.line)
+    }
+}
+
+const SIGNED_IN: Page = Page {
+    heading: "Signed In to Cortex",
+    line: "You can close this tab and go back to the terminal.",
+};
+
+const NOT_SIGNED_IN: Page = Page {
+    heading: "Not Signed In",
+    line: "The terminal says why. Run <code>cortex login</code> to try again.",
+};
+
+async fn answer(stream: &mut tokio::net::TcpStream, status: u16, kind: &str, text: &str) {
     let reason = if status == 200 { "OK" } else { "Not Found" };
     let response = format!(
-        "HTTP/1.1 {status} {reason}\r\ncontent-type: text/plain; charset=utf-8\r\ncontent-length: {}\r\ncache-control: no-store\r\nconnection: close\r\n\r\n{text}",
+        "HTTP/1.1 {status} {reason}\r\ncontent-type: {kind}; charset=utf-8\r\ncontent-length: {}\r\ncontent-security-policy: default-src 'none'; style-src 'unsafe-inline'\r\nx-content-type-options: nosniff\r\ncache-control: no-store\r\nconnection: close\r\n\r\n{text}",
         text.len()
     );
     let _ = stream.write_all(response.as_bytes()).await;
@@ -1097,7 +1118,13 @@ mod tests {
             forged.starts_with("HTTP/1.1 404"),
             "a guessed state hands in nothing"
         );
-        assert!(real.contains("Signed in to Cortex"));
+        assert!(real.contains("<h1>Signed In to Cortex</h1>"));
+        assert!(real.contains("content-type: text/html"));
+        assert!(
+            real.contains("content-security-policy: default-src 'none'"),
+            "the page loads nothing"
+        );
+        assert!(!real.contains("{{"), "every placeholder is filled");
 
         let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let port = listener.local_addr().unwrap().port();
