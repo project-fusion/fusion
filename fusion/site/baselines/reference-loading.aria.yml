@@ -196,6 +196,10 @@
       - /url: /insights
     - link "Thesis":
       - /url: /company/thesis
+    - link "Security":
+      - /url: /company/security
+    - link "Status":
+      - /url: /status
     - link "Contact":
       - /url: /contact
     - text: Legal
