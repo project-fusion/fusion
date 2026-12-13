@@ -9,7 +9,7 @@ export interface GraphColors {
   accent: string
   /** A signal meaning something went wrong: `danger`. */
   danger: string
-  /** What the drawing is laid on, which faded notes are mixed toward: `surface-sunken`. */
+  /** What the drawing is laid on, which faded notes are mixed toward: `background`. */
   ground: string
   /** The links: `border`. */
   line: string
@@ -38,7 +38,7 @@ const SERIES = 24
 const TOKENS = {
   accent: '--helix-color-accent',
   danger: '--helix-color-danger',
-  ground: '--helix-color-surface-sunken',
+  ground: '--helix-color-background',
   info: '--helix-color-info',
   ink: '--helix-color-foreground',
   line: '--helix-color-border',

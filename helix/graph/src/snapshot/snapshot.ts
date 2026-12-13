@@ -204,7 +204,7 @@ export const graphSnapshot = (
     node.tone
       ? toneOf(node.tone)
       : ((node.group && series.get(node.group)) ?? token('foreground-muted'))
-  const ground = token('surface-sunken')
+  const ground = token('background')
   const faded = (node: SnapshotNode): boolean =>
     selected !== undefined && node.id !== selected && !near.has(node.id)
 

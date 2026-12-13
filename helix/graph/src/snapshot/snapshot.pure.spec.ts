@@ -92,7 +92,7 @@ describe('graphSnapshot', () => {
     expect(svg).toContain('>Gamma &lt;&amp;&gt;</text>')
     expect(svg).toContain('>Beta</text>')
     expect(svg).not.toContain('>Alpha</text>')
-    expect(svg).toContain('color-mix(in srgb, var(--helix-color-surface-sunken) 75%')
+    expect(svg).toContain('color-mix(in srgb, var(--helix-color-background) 75%')
     /* Upstream reaches the far note along both links. */
     const up = graphSnapshot(nodes, links, { active: 'c', groupLabels: false, reach: 'upstream' })
     expect(up).toContain('>Alpha</text>')

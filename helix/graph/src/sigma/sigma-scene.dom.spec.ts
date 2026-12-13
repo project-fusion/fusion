@@ -47,7 +47,7 @@ afterEach(() => {
 const TOKENS = [
   '--helix-color-accent: rgb(120, 60, 200)',
   '--helix-color-danger: rgb(200, 40, 40)',
-  '--helix-color-surface-sunken: rgb(242, 242, 242)',
+  '--helix-color-background: rgb(242, 242, 242)',
   '--helix-color-info: rgb(40, 120, 200)',
   '--helix-color-foreground: rgb(20, 20, 20)',
   '--helix-color-border: rgb(200, 200, 200)',

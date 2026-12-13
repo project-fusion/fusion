@@ -6,8 +6,11 @@
 /* A size container, so the list can move below the drawing where the frame
    is narrow, whatever the page is: a graph in a sidebar is narrow on a wide
    screen. */
+/* **One surface for the drawing and its list**, the page's own ground: white
+   in light and true black in dark. A sunken canvas beside a lighter list read
+   as two products side by side (radial driver review, December 13, 2026). */
 [part="region"] {
-  background-color: var(--graph-background-color, var(--helix-color-surface-sunken));
+  background-color: var(--graph-background-color, var(--helix-color-background));
   block-size: var(--graph-block-size, 32rem);
   border: var(--helix-border-thin) solid var(--graph-border-color, var(--helix-color-border));
   /* `md`, the container corner every framed region takes. */
@@ -75,7 +78,7 @@
 }
 
 [part="panel"] {
-  background-color: var(--graph-panel-background-color, var(--helix-color-surface));
+  background-color: var(--graph-panel-background-color, transparent);
   border-inline-start: var(--helix-border-thin) solid var(--helix-color-border);
   color: var(--graph-panel-color, var(--helix-color-foreground));
   display: grid;
@@ -298,6 +301,13 @@
       #000 calc(100% - var(--_legend-fade)),
       transparent
     );
+  }
+
+  /* **Flat in the scrolling row**: the mask cuts a floating shadow at the
+     row's padding, and the cut edge drew a pale box around the items. The
+     border alone sets them off the drawing. */
+  [part~="legend-item"] {
+    box-shadow: none;
   }
 }
 
@@ -742,6 +752,41 @@ slot[name="filter-icon"]::slotted(*) {
   padding-block: var(--helix-space-2xs);
 }
 
+/* **The last row fades out while there is more below**, so a row the panel's
+   foot cuts reads as more to come. Driven by the list's own scroll, as the
+   legend's fade is: a list that fits has no scroll timeline and no fade, and
+   at the end the fade goes. */
+@supports (animation-timeline: scroll()) {
+  [part="list"] {
+    animation: helix-graph-list-fade linear both;
+    animation-timeline: scroll(self block);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--_list-fade)), transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [part="list"] {
+      animation-duration: auto;
+    }
+  }
+}
+
+@property --_list-fade {
+  inherits: false;
+  initial-value: 0px;
+  syntax: "<length>";
+}
+
+@keyframes helix-graph-list-fade {
+  0%,
+  95% {
+    --_list-fade: var(--helix-space-xl);
+  }
+
+  100% {
+    --_list-fade: 0px;
+  }
+}
+
 /* An option's row: its height, its inset and its type, so a graph's list
    reads as the library's other lists. One line, so ten thousand notes
    measure as they are drawn. */
@@ -776,11 +821,15 @@ slot[name="filter-icon"]::slotted(*) {
    whatever is cut here. */
 [part="note-name"] {
   flex: 0 1 auto;
-  max-inline-size: 70%;
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Held to 70% only beside a relation: alone, the name takes the row. */
+[part="note-name"]:has(+ [part="note-relation"]) {
+  max-inline-size: 70%;
 }
 
 [part="note-relation"] {
