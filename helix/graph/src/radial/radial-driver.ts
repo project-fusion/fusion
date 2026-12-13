@@ -419,7 +419,8 @@ export const radialDriver = (
     /* How many of the curve's points fall on a pill, so a line can bend around one instead of through it. */
     const hits = (from: Point, bend: Point, to: Point): number => {
       let count = 0
-      for (let step = 1; step < 24; step += 1) {
+      /* The ends are left out: a line leaves a dot that may sit beside a pill. */
+      for (let step = 3; step < 22; step += 1) {
         const at = step / 24
         const x = (1 - at) ** 2 * from.x + 2 * (1 - at) * at * bend.x + at ** 2 * to.x
         const y = (1 - at) ** 2 * from.y + 2 * (1 - at) * at * bend.y + at ** 2 * to.y
@@ -596,8 +597,8 @@ export const radialDriver = (
         box.bottom <= edge.bottom
       )
     }
-    /* On a narrow screen the frame's list carries the notes' names, and the ring keeps its hubs'. */
-    const narrow = width < 480
+    /* On a narrow screen the frame's list carries the notes' names, the selection's and its links' included, and the ring keeps its hubs'. */
+    const narrow = width >= 2 && width < 480
     const taken: Box[] = [...chrome]
     const marks: string[] = []
     const name = (
@@ -724,7 +725,8 @@ export const radialDriver = (
       for (const node of order) {
         const look = current.node(node.id)
         const hub = hubOf(node.id)
-        const gap = (radiusOf(node.size) + 5) / view.scale
+        /* Clear of the ring a selected note wears, so the ring never touches its name. */
+        const gap = (radiusOf(node.size) + (look.selected ? 10 : 5)) / view.scale
         const edges = toDrawing({ bottom: height - 4, left: 4, right: width - 4, top: 4 })
         const roomRight = (edges.right - node.x - gap) * view.scale
         const roomLeft = (node.x - gap - edges.left) * view.scale
@@ -737,8 +739,6 @@ export const radialDriver = (
               ? outward
               : roomRight >= roomLeft
         const forced = look.selected || look.label === 'always' || node.id === hovered
-        /* On a narrow drawing only the selection and its links are named, so they always are. */
-        const linked = look.raised && !look.selected
         const limit = look.selected ? COLUMN * 1.6 : COLUMN
         /* Tried in order until one is clear: beside the dot on its better side, then the other side, then a line above or below, then each cut shorter. A name is dropped only when none is clear. */
         const tries: { right: boolean; dy: number; cut: number; shift: number }[] = []
@@ -751,14 +751,13 @@ export const radialDriver = (
             }
           }
         }
-        if (!forced && !linked && narrow && !focused) {
+        if (narrow && !focused) {
           continue
         }
         /* A name that must show, where nothing is clear, takes its first place over whatever is there. */
-        const plan =
-          forced || (linked && narrow)
-            ? [...tries, { ...(tries[0] as (typeof tries)[number]), over: true }]
-            : tries
+        const plan = forced
+          ? [...tries, { ...(tries[0] as (typeof tries)[number]), over: true }]
+          : tries
         for (const attempt of plan) {
           const room = width < 2 ? Infinity : (attempt.right ? roomRight : roomLeft) - attempt.shift
           const across = Math.min(limit, room) * attempt.cut
@@ -984,11 +983,9 @@ export const radialDriver = (
       },
       room,
     )
-    /* **No closer than a few times the whole ring**, so a small group's fan
-       still reads as part of the ring rather than filling the box. */
+    /* **No closer than a few times the whole ring**, so a group of a few notes is not stretched across the box. */
     const whole = boundsOf()
-    const most = whole ? framing(whole).scale * 2.4 : fit.scale
-    return { ...fit, scale: Math.min(fit.scale, most) }
+    return whole ? { ...fit, scale: Math.min(fit.scale, framing(whole).scale * 3.2) } : fit
   }
 
   /* Drag to pan and the wheel to zoom, as far as the frame's gestures allow.

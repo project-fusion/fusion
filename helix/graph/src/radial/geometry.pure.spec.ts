@@ -37,8 +37,13 @@ describe('radialLayout', () => {
   test('puts the center group in the middle, with every note that has no group', () => {
     const { hubs, places } = radialLayout(notes, ['Company', 'Cortex', 'Helix'], 'Company')
     expect(hubs.get('Company')).toEqual({ angle: 0, x: 0, y: 0 })
-    expect(distance(places.get('e') ?? { x: 99, y: 0 })).toBeLessThan(0.3 * RING)
-    expect(distance(places.get('f') ?? { x: 99, y: 0 })).toBeLessThan(0.3 * RING)
+    /* A few flank the middle hub, one each side, level with it. */
+    const e = places.get('e') ?? { x: 99, y: 99 }
+    const f = places.get('f') ?? { x: 99, y: 99 }
+    expect(distance(e)).toBeLessThan(0.5 * RING)
+    expect(distance(f)).toBeLessThan(0.5 * RING)
+    expect(Math.sign(e.x)).toBe(-Math.sign(f.x))
+    expect(Math.abs(e.y)).toBeLessThan(0.1 * RING)
     /* The center group takes no place on the ring, so the other two still face each other. */
     expect(hubs.get('Helix')?.y).toBeCloseTo(HUB * RING)
   })

@@ -302,14 +302,6 @@
       transparent
     );
   }
-
-  /* **Flat in the scrolling row**: the mask cuts a floating shadow at the
-     row's padding, and the cut edge drew a pale box around the items. The
-     border alone sets them off the drawing. Scoped under the legend so it
-     outweighs the items' own rule, which comes later. */
-  [part="legend"] [part~="legend-item"] {
-    box-shadow: none;
-  }
 }
 
 /* **On a narrow frame the controls float at the bottom end, in a row**,
@@ -374,15 +366,16 @@
   }
 }
 
-/* Drawn as the controls are, on the floating surface, so the legend reads as
-   one of the frame's own controls over the drawing. */
+/* Drawn on the floating surface the controls take, with its edge and no
+   shadow: the drawing lies on the page's own ground, so the edge sets the
+   items off it, and a shadow cut by the narrow row's scroll drew a pale box
+   around them (radial review, December 13, 2026). */
 [part~="legend-item"] {
   align-items: center;
   background-color: var(--viewport-control-background-color, var(--helix-color-surface-overlay));
   block-size: var(--helix-size-control-tight);
   border: var(--helix-border-floating) solid var(--helix-color-border);
   border-radius: var(--helix-radii-sm);
-  box-shadow: var(--helix-shadow-floating);
   color: var(--helix-color-foreground);
   cursor: pointer;
   display: inline-flex;
