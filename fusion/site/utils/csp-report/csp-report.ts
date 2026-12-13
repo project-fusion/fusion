@@ -34,18 +34,30 @@ interface Violation {
 
 const MAX_EVENTS = 50
 
+/** The most one event counts, the sink's own cap for a browser key. */
+const MAX_COUNT = 100
+
+/** The only host whose pages are recorded. */
+const SITE_HOST = 'fusion.dev'
+
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 
 /**
- * Where a page is, as a path with no query or fragment.
+ * Where a page is, as a path with no query or fragment, or null for a page
+ * that is not on fusion.dev over HTTP(S). A report names any page its sender
+ * likes, so one from elsewhere is not ours to record.
  *
  * @param address - The document's address
  */
-export function pagePath(address: string): string {
+export function pagePath(address: string): string | null {
   try {
-    return new URL(address).pathname.slice(0, 200) || '/'
+    const url = new URL(address)
+    if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.hostname !== SITE_HOST) {
+      return null
+    }
+    return url.pathname.slice(0, 200) || '/'
   } catch {
-    return 'unknown'
+    return null
   }
 }
 
@@ -63,9 +75,12 @@ export function blockedSource(address: string): string {
     return value.replace(/:.*$/, '')
   }
   try {
-    return new URL(value).origin
+    const url = new URL(value)
+    return url.protocol === 'https:' || url.protocol === 'http:' || url.protocol === 'wss:'
+      ? url.origin.slice(0, 100)
+      : 'other'
   } catch {
-    return value.slice(0, 40)
+    return 'other'
   }
 }
 
@@ -111,13 +126,16 @@ export function toEvents(body: unknown, at: string, release?: string): SinkEvent
   const events = new Map<string, SinkEvent>()
   for (const violation of violations(body)) {
     const directive = violation.directive.replace(/[^a-z-]/g, '').slice(0, 40) || 'unknown'
-    const blocked = blockedSource(violation.blocked)
     const location = pagePath(violation.document)
+    if (!location) {
+      continue
+    }
+    const blocked = blockedSource(violation.blocked)
     const mode = violation.disposition === 'enforce' ? 'Blocked' : 'Would block'
     const key = `${directive}|${blocked}|${location}|${mode}`
     const seen = events.get(key)
     if (seen) {
-      seen.count += 1
+      seen.count = Math.min(seen.count + 1, MAX_COUNT)
       continue
     }
     if (events.size >= MAX_EVENTS) {
