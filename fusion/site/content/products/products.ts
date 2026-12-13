@@ -1,4 +1,20 @@
-import type { Stage } from '@/content/verticals/verticals'
+/**
+ * Where a product stands for a reader deciding whether to use it, said plainly
+ * (the owner, December 13, 2026: "if we need to say 'coming soon' or 'alpha'
+ * anywhere, do so"). One word and one badge style everywhere the product is
+ * named: the Products menu, the drawer, and its page.
+ */
+export type ProductState = 'Released' | 'Beta' | 'Alpha' | 'Building'
+
+/** The tag tone for a state: released is the one that is done. */
+export const stateAppearance = (state: ProductState) =>
+  state === 'Released'
+    ? 'success'
+    : state === 'Building'
+      ? 'neutral'
+      : state === 'Beta'
+        ? 'info'
+        : 'warning'
 
 /**
  * A place inside a product worth putting in the masthead.
@@ -149,9 +165,11 @@ export interface Product {
   /**
    * What is true of it today, carried into the panel rather than left at the
    * door. A megamenu is the first thing a reader sees, so it is the first
-   * place the stage has to be legible.
+   * place the state has to be legible.
    */
-  stage: Stage
+  state: ProductState
+  /** A line beside the state where the owner set one, such as a date. */
+  stateNote?: string
   /**
    * One line, for the panel's column head and the landing page's card.
    */
@@ -188,7 +206,10 @@ export const PRODUCTS: Product[] = [
     mark: 'folio',
     name: 'Fusion Folio',
     role: 'The CMS',
-    stage: 'Active',
+    /* Invitation-only from mid-January (launch plan D4); no later date is
+       promised here. */
+    state: 'Beta',
+    stateNote: 'Invitation-only from mid-January',
     summary: 'A smart, easy CMS for your website.',
   },
   {
@@ -200,7 +221,7 @@ export const PRODUCTS: Product[] = [
     role: 'The agent',
     /* In alpha on macOS, with nothing to download until signed builds exist,
        so its page asks a reader to join the alpha. */
-    stage: 'Building',
+    state: 'Alpha',
     summary: 'An agent that works with any model and records every step.',
   },
   {
@@ -299,7 +320,7 @@ export const PRODUCTS: Product[] = [
     mark: 'helix',
     name: 'Helix',
     role: 'The DNA',
-    stage: 'Active',
+    state: 'Released',
     summary: 'A design system of web components, themed from your brand color.',
   },
   {
@@ -344,7 +365,7 @@ export const PRODUCTS: Product[] = [
     /* Building until hosted team memory exists (launch plan D10, December 11,
        2026). The command line ships today, and its modules keep their own
        stages below; the product as a reader would buy it is not there yet. */
-    stage: 'Building',
+    state: 'Building',
     summary: 'Memory and provenance for AI systems, kept when you change models.',
   },
 ]

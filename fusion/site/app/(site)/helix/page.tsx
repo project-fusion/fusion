@@ -61,7 +61,7 @@ export default function Page() {
                 way to the thesis's account of where the work stands. */}
             <NewsKicker
               href="/company/thesis#where-the-work-stands"
-              label={product.stage}
+              label={product.state}
               text={`${families} component families are published`}
             />
 

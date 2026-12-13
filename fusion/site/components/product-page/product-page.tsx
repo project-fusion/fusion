@@ -52,8 +52,11 @@ export function ProductPage({
   proofsTitle: string
   /** A quieter action beside the main one in the hero. */
   secondary?: Action | undefined
-  /** The picture under the hero's words. */
-  shot: Shot
+  /**
+   * The picture under the hero's words, where the product has one to show.
+   * A page with none keeps its words and the row of claims.
+   */
+  shot?: Shot | undefined
   /** The product's stage, in the kicker over the headline. */
   stage: string
 }) {
@@ -106,14 +109,16 @@ export function ProductPage({
             </helix-flex>
 
             {/* The app, under the words, as wide as the shell allows. */}
-            <AppShot
-              chrome
-              className={styles.heroShot}
-              folder={folder}
-              motion="tilt"
-              shot={shot}
-              sizes="(min-width: 75rem) 70rem, 100vw"
-            />
+            {shot && (
+              <AppShot
+                chrome
+                className={styles.heroShot}
+                folder={folder}
+                motion="tilt"
+                shot={shot}
+                sizes="(min-width: 75rem) 70rem, 100vw"
+              />
+            )}
           </helix-flex>
         </section>
 
@@ -140,39 +145,45 @@ export function ProductPage({
             and the picture follows, the picture leads in the second, and a
             claim with two pictures sets them side by side under the words, so
             the page reads as a sequence rather than as one block repeated. */}
-        {proofs.map((proof, index) => {
-          const pair = proof.shots.length > 1
-          return (
-            <Band cardId={`${proof.id}-card`} id={proof.id} key={proof.id}>
-              <div
-                className={`${band.bandSplit} ${pair ? styles.proofPair : styles.proofSplit}`}
-                data-flip={!pair && index % 2 === 1 ? '' : undefined}
-              >
-                <helix-flex
-                  class={`${band.bandSection} ${styles.proofWords}`}
-                  direction="column"
-                  gap="md"
+        {/* A claim with no picture yet stays in the row above, and takes no
+            section of its own words alone. */}
+        {proofs
+          .filter((proof) => proof.shots.length > 0)
+          .map((proof, index) => {
+            const pair = proof.shots.length > 1
+            return (
+              <Band cardId={`${proof.id}-card`} id={proof.id} key={proof.id}>
+                <div
+                  className={`${band.bandSplit} ${pair ? styles.proofPair : styles.proofSplit}`}
+                  data-flip={!pair && index % 2 === 1 ? '' : undefined}
                 >
-                  <Eyebrow>{proof.name}</Eyebrow>
-                  <SectionTitle>{proof.title}</SectionTitle>
-                  <Lede>{proof.body}</Lede>
-                </helix-flex>
-                <div className={`${band.bandSection} ${styles.shots}`}>
-                  {proof.shots.map((one) => (
-                    <AppShot
-                      folder={folder}
-                      key={one.name}
-                      shot={one}
-                      sizes={
-                        pair ? '(min-width: 60rem) 34rem, 100vw' : '(min-width: 60rem) 44rem, 100vw'
-                      }
-                    />
-                  ))}
+                  <helix-flex
+                    class={`${band.bandSection} ${styles.proofWords}`}
+                    direction="column"
+                    gap="md"
+                  >
+                    <Eyebrow>{proof.name}</Eyebrow>
+                    <SectionTitle>{proof.title}</SectionTitle>
+                    <Lede>{proof.body}</Lede>
+                  </helix-flex>
+                  <div className={`${band.bandSection} ${styles.shots}`}>
+                    {proof.shots.map((one) => (
+                      <AppShot
+                        folder={folder}
+                        key={one.name}
+                        shot={one}
+                        sizes={
+                          pair
+                            ? '(min-width: 60rem) 34rem, 100vw'
+                            : '(min-width: 60rem) 44rem, 100vw'
+                        }
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
-            </Band>
-          )
-        })}
+              </Band>
+            )
+          })}
 
         <section className={styles.closingCard} data-band data-closing id="start">
           <helix-flex align-items="center" data-shell direction="column" gap="lg">

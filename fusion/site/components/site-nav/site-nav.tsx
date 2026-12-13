@@ -7,8 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { PreferencesDrawer } from '@/components/preferences/preferences'
 import { type Findable, SiteFind } from '@/components/site-find/site-find'
 import { Wordmark } from '@/components/wordmark/wordmark'
-import { PRODUCTS, type Product } from '@/content/products/products'
-import { stageAppearance } from '@/content/verticals/verticals'
+import { PRODUCTS, type Product, stateAppearance } from '@/content/products/products'
 import { APP, MAILTO } from '@/utils/site/site'
 import styles from './site-nav.module.css'
 
@@ -114,9 +113,14 @@ export function SiteMenu({
             Products
             {PRODUCTS.map((product) => {
               const rows = product.destinations.filter((destination) => destination.menu)
-              const stage = product.stage !== 'Active' && (
-                <helix-tag data-density="sm" slot="end" tone={stageAppearance(product.stage)}>
-                  {product.stage}
+              const stage = (
+                <helix-tag
+                  data-density="sm"
+                  key="state"
+                  slot="end"
+                  tone={stateAppearance(product.state)}
+                >
+                  {product.state}
                 </helix-tag>
               )
               /* A product with places under it is a branch, and a branch row
@@ -384,13 +388,14 @@ export function SiteNav({
                   >
                     <strong>
                       {product.name}
-                      {product.stage !== 'Active' && (
-                        <helix-tag data-density="sm" tone={stageAppearance(product.stage)}>
-                          {product.stage}
-                        </helix-tag>
-                      )}
+                      <helix-tag data-density="sm" tone={stateAppearance(product.state)}>
+                        {product.state}
+                      </helix-tag>
                     </strong>
-                    <span>{product.summary}</span>
+                    <span>
+                      {product.summary}
+                      {product.stateNote && ` ${product.stateNote}.`}
+                    </span>
                   </Link>
                   {product.destinations
                     .filter((destination) => destination.menu && destination.href)

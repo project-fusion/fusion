@@ -1,5 +1,5 @@
 import { ProductPage } from '@/components/product-page/product-page'
-import { FOLIO_CLOSE, FOLIO_HERO, HOME, PROOFS, START } from '@/content/folio/folio'
+import { FOLIO_CLOSE, FOLIO_HERO, PROOFS, START } from '@/content/folio/folio'
 import { PRODUCTS } from '@/content/products/products'
 import { pageMetadata } from '@/utils/metadata/metadata'
 
@@ -12,8 +12,8 @@ export const metadata = pageMetadata({
 })
 
 /**
- * Fusion Folio: Home in the app under the words, and a section for each of the
- * three things a reader does in it. Its actions go to folio.fusion.dev.
+ * Fusion Folio: what a reader does in it, and its actions to folio.fusion.dev.
+ * Its pictures wait for a demo workspace the preview robot can open.
  */
 export default function Page() {
   if (!product) {
@@ -29,8 +29,7 @@ export default function Page() {
       proofs={PROOFS}
       proofsTitle="Edit, Then Publish When It Is Ready"
       secondary={{ href: '/pricing', label: 'See Pricing' }}
-      shot={HOME}
-      stage={product.stage}
+      stage={product.state}
     />
   )
 }
