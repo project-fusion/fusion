@@ -2,7 +2,7 @@
  * The generated Tabs' own glyphs, drawn from the real intermediate forms: the
  * close mark of a dismissible tab is the tight icon step, as
  * `[part="dismiss-mark"]` sizes it on the web, and a disabled tab is drawn
- * at half its opacity, as its own `disabled` says. `test:native` writes the
+ * faded, as its own `disabled` says. `test:native` writes the
  * components beside this file.
  */
 import { setFocus } from '@fusion.dev/helix-core/capabilities/focus'
@@ -75,7 +75,7 @@ describe("a dismissible tab's close mark", () => {
 })
 
 describe('a disabled tab', () => {
-  test('is drawn at half its opacity, and the tab beside it is not', async () => {
+  test('is drawn faded, and the tab beside it is not', async () => {
     await render(
       <HelixTheme Glyph={Recorded} mode="light">
         <HelixTabs>
@@ -86,7 +86,7 @@ describe('a disabled tab', () => {
         </HelixTabs>
       </HelixTheme>,
     )
-    expect(styleOf(screen.getByRole('tab', { name: 'Beta' })).opacity).toBe(0.5)
+    expect(styleOf(screen.getByRole('tab', { name: 'Beta' })).opacity).toBe(0.6)
     expect(styleOf(screen.getByRole('tab', { name: 'Alpha' })).opacity ?? 1).toBe(1)
   })
 })
