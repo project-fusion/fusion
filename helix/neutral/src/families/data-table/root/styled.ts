@@ -80,8 +80,13 @@ export default styles(
       collectionInsetInline: null,
       dataTableFade: null,
       dataTableFadeSize: null,
+      tableBleedFill: null,
       tableHeadingBackgroundColor: null,
+      tableHeadingBleed: null,
       tableHeadingColor: null,
+      tableHeadingLabelDisplay: null,
+      tableHeadingLabelOverflow: null,
+      tableHeadingLabelWhiteSpace: null,
       tableHeadingLayer: null,
       tableHeadingPaddingBlock: null,
       tableHeadingPaddingInline: null,
@@ -89,7 +94,7 @@ export default styles(
       tableHeadingRuleColor: null,
       tableHeadingText: null,
     },
-    props: { bleed: oneOf([true, 'inset'], false) },
+    props: { bleed: oneOf(['inset', 'none']) },
     stylesheet: 'data-table/root/data-table-root.generated.css',
   },
   ({ hook, include, keyframes, on, own, rule }) => {
@@ -330,6 +335,12 @@ export default styles(
           rule({
             own: {
               tableHeadingColor: hook.headingColor,
+              /* **A heading ends in an ellipsis too**, as a value does,
+                 relayed to the column, whose own heading wraps inside a
+                 `Table`. */
+              tableHeadingLabelDisplay: 'block',
+              tableHeadingLabelOverflow: 'hidden',
+              tableHeadingLabelWhiteSpace: 'nowrap',
               tableHeadingPaddingBlock: measured('data-table-padding-block'),
               tableHeadingPaddingInline: hook.paddingInline,
               tableHeadingRuleColor: measured('data-table-rule-color'),
