@@ -280,7 +280,7 @@
 }
 
 .compareTitle {
-  font-size: var(--helix-text-xl);
+  font-size: clamp(var(--helix-text-xl), 2.2vw, var(--helix-text-2xl));
   font-weight: var(--helix-weight-semibold);
   letter-spacing: var(--helix-tracking-tight);
   line-height: var(--helix-leading-tight);
@@ -335,14 +335,17 @@
 
 /* **The header stays in view under the masthead**, on the page's own ground so
    the rows pass under it, with each plan's action in its column. */
+.table thead {
+  inset-block-start: var(--helix-size-header);
+  position: sticky;
+  z-index: var(--helix-layer-raised);
+}
+
 .table thead :is(th, td) {
   background-color: var(--helix-color-background);
   border-block-end-color: var(--helix-color-border);
-  inset-block-start: var(--helix-size-header);
   padding-block: var(--helix-space-md);
-  position: sticky;
   vertical-align: bottom;
-  z-index: var(--helix-layer-raised);
 }
 
 .columnName {
@@ -363,12 +366,19 @@
   margin-block-start: var(--helix-space-sm);
 }
 
+/* The corner holds the comparison's one line, under the limits' names. */
+.cornerNote {
+  color: var(--helix-color-foreground-muted);
+  font-size: var(--helix-text-sm);
+  text-wrap: balance;
+}
+
 /* The lead column, tinted with the accent its card is ringed with. The header
    cell lays the tint over the page's ground, so it stays opaque. */
 .table [data-lead] {
   --lead-tint: light-dark(
     color-mix(in oklab, var(--helix-color-accent) 5%, transparent),
-    color-mix(in oklab, var(--helix-color-accent) 10%, transparent)
+    color-mix(in oklab, var(--helix-color-accent) 14%, transparent)
   );
 
   background-color: var(--lead-tint);
@@ -532,19 +542,22 @@
   padding: 0;
 }
 
+/* **On the table's grid**: the name in the limits' column, the terms from the
+   Free column, and each term's value from the Site column. */
 .offer {
   align-items: start;
-  column-gap: var(--helix-space-xl);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  padding: var(--helix-space-lg) var(--helix-space-xl);
+  grid-template-columns: 20% minmax(0, 1fr);
+  padding: var(--helix-space-lg) var(--helix-space-md) var(--helix-space-lg) 0;
   row-gap: var(--helix-space-sm);
   scroll-margin-block-start: var(--helix-size-header);
 }
 
-/* The name, and under it the way in; the terms beside them. */
+/* The name, and under it the way in. The table's first column insets its
+   names by the same step. */
 .offer > :first-child {
   grid-row: 1;
+  padding-inline-start: var(--helix-space-lg);
 }
 
 .offer + .offer {
@@ -561,6 +574,7 @@
 
 .offerTerms {
   display: flex;
+  padding-inline-start: var(--helix-space-md);
   grid-column: 2;
   grid-row: 1 / span 2;
   flex-direction: column;
@@ -571,9 +585,8 @@
 /* A label column, so every term's value starts on one line down the panel. */
 .term {
   align-items: baseline;
-  column-gap: var(--helix-space-md);
   display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr);
+  grid-template-columns: 25% minmax(0, 1fr);
 }
 
 @media (width < 40rem) {
@@ -587,6 +600,7 @@
 }
 
 .term > dd {
+  padding-inline-start: var(--helix-space-md);
   color: var(--helix-color-foreground-muted);
   margin: 0;
 }
@@ -773,6 +787,7 @@
 /* A product's action, as a link: the plan buttons are the page's asks, and
    four more buttons under them would ask as loudly. */
 .offerAction {
+  margin-inline-start: var(--helix-space-lg);
   align-items: center;
   grid-column: 1;
   grid-row: 2;
@@ -829,5 +844,26 @@
   .offerAction {
     grid-column: 1;
     grid-row: auto;
+  }
+}
+
+@media (width < 48rem) {
+  .offer {
+    padding-inline-start: var(--helix-space-lg);
+  }
+
+  .offer > :first-child,
+  .offerTerms {
+    padding-inline-start: 0;
+  }
+
+  .offerAction {
+    margin-inline-start: 0;
+  }
+}
+
+@media (width < 40rem) {
+  .term > dd {
+    padding-inline-start: 0;
   }
 }

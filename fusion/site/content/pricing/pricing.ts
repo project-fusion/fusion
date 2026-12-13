@@ -77,6 +77,8 @@ export interface PricedPlan {
   name: string
   /** A condition of the plan, the last row of its list, marked as one. */
   note?: string
+  /** Whether the plan's sites show the "Made with Fusion" badge, as a line. */
+  badgeLine: string
   points: string[]
   price: string
   /** `a month`, or nothing for a plan with no price. */
@@ -102,6 +104,7 @@ export const PLANS: PricedPlan[] = TABLE.plans.map((plan) => ({
     ...(plan.badge ? [] : ['No "Made with Fusion" badge']),
   ],
   ...(plan.badge ? { note: 'A small "Made with Fusion" badge' } : {}),
+  badgeLine: plan.badge ? 'A small "Made with Fusion" badge' : 'No "Made with Fusion" badge',
   price: price(plan),
 }))
 
@@ -129,7 +132,7 @@ export interface LimitRow {
 }
 
 /** What a plan sold by conversation holds, in the table's cells. */
-const SET = 'Set for you'
+export const SET_FOR_YOU = 'Set for you'
 
 /** A feature a plan does not have. */
 const NONE = 'No'
@@ -143,16 +146,19 @@ export const LIMITS: LimitRow[] = [
   row(
     'Sites',
     (plan) => `${count(plan.sites)}${plan.customDomains ? '' : ', on fusionsites.app'}`,
-    ['Many workspaces', SET],
+    ['Many workspaces', SET_FOR_YOU],
   ),
-  row('Editors', (plan) => count(plan.editors), [SET, SET]),
-  row('AI usage', (plan) => usage(plan), [SET, SET]),
-  row('Pages for each site', (plan) => count(plan.pagesPerSite), [SET, SET]),
-  row('Media for each site', (plan) => gigabytes(plan.mediaBytesPerSite), [SET, SET]),
+  row('Editors', (plan) => count(plan.editors), [SET_FOR_YOU, SET_FOR_YOU]),
+  row('AI usage', (plan) => usage(plan), [SET_FOR_YOU, SET_FOR_YOU]),
+  row('Pages for each site', (plan) => count(plan.pagesPerSite), [SET_FOR_YOU, SET_FOR_YOU]),
+  row('Media for each site', (plan) => gigabytes(plan.mediaBytesPerSite), [
+    SET_FOR_YOU,
+    SET_FOR_YOU,
+  ]),
   row(
     'Bandwidth for each site',
     (plan) => `${gigabytes(plan.bandwidthBytesPerSiteMonthly)} a month`,
-    [SET, SET],
+    [SET_FOR_YOU, SET_FOR_YOU],
   ),
   row('Approvals with several steps', (plan) => (plan.approvalSteps ? 'Yes' : NONE), [
     'Yes',
