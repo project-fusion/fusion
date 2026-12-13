@@ -231,23 +231,51 @@ fn index_name(model: &str, dimensions: usize) -> String {
 }
 
 /// Adds [`SUCCESSORS`] and [`INDEXES`] where the schema lacks them, under
-/// the write lock.
+/// the write lock. It reads which exist first, so an open that finds them all
+/// runs no DDL: `CREATE INDEX` locks its table against writes and needs the
+/// role to own it, even when the index exists.
 async fn successors(database: &Database) -> Result<()> {
+    let wanted: Vec<(&str, &str)> = std::iter::once(SUCCESSORS)
+        .chain(INDEXES.iter().copied())
+        .map(|sql| (created_index(sql), sql))
+        .collect();
+    let names: Vec<&str> = wanted.iter().map(|(name, _)| *name).collect();
     let mut transaction = database.begin().await?;
-    database
-        .query("SELECT pg_advisory_xact_lock($1)")
-        .bind(WRITE_LOCK)
-        .execute(&mut *transaction)
+    let held: Vec<String> = database
+        .scalar(
+            "SELECT indexname::text FROM pg_indexes
+             WHERE schemaname = current_schema() AND indexname = ANY($1::text[])",
+        )
+        .bind(&names)
+        .fetch_all(&mut *transaction)
         .await
         .map_err(storage_error)?;
-    for sql in std::iter::once(SUCCESSORS).chain(INDEXES.iter().copied()) {
+    let missing: Vec<&str> = wanted
+        .iter()
+        .filter(|(name, _)| !held.iter().any(|held| held == name))
+        .map(|(_, sql)| *sql)
+        .collect();
+    if !missing.is_empty() {
         database
-            .query(sql)
+            .query("SELECT pg_advisory_xact_lock($1)")
+            .bind(WRITE_LOCK)
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?;
+        for sql in missing {
+            database
+                .query(sql)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+        }
     }
     transaction.commit().await.map_err(storage_error)
+}
+
+/// The name a `CREATE INDEX IF NOT EXISTS <name> ON ...` statement gives.
+fn created_index(sql: &str) -> &str {
+    sql.split_whitespace().nth(5).unwrap_or_default()
 }
 
 /// Decides how the store at `database` scores vectors, under the write lock:
