@@ -65,13 +65,6 @@
   gap: var(--helix-space-xs);
 }
 
-.folioName {
-  font-size: var(--site-text-section);
-  font-weight: var(--helix-weight-semibold);
-  letter-spacing: var(--helix-tracking-tight);
-  line-height: var(--helix-leading-tight);
-}
-
 /* Three across while each card has room, and one column on a phone. Never
    two and one: three plans that wrap leave Team alone on a row, which reads
    as a fourth kind of thing. */
@@ -233,24 +226,26 @@
   color: var(--helix-color-foreground-muted);
 }
 
-/* Agency and Enterprise, two halves of one panel under the cards. */
+/* **Agency and Enterprise, one panel on the cards' own columns**: each plan in
+   a column and their one action in the third, under Team's, so every edge in
+   the band meets a gutter above it. */
 .contact {
+  column-gap: var(--helix-space-md);
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 0;
 }
 
-.contactPlan {
-  align-items: center;
+.contactPlan,
+.contactAction {
   display: flex;
-  gap: var(--helix-space-lg);
-  justify-content: space-between;
-  padding: var(--helix-space-xl);
+  flex-direction: column;
+  gap: var(--helix-space-2xs);
+  padding: var(--helix-space-lg) var(--helix-space-xl);
 }
 
-.contactPlan + .contactPlan {
-  border-inline-start: var(--helix-border-thin) solid
-    color-mix(in oklab, var(--helix-color-border) 70%, transparent);
+.contactAction {
+  justify-content: center;
 }
 
 .contactName {
@@ -258,31 +253,18 @@
   font-weight: var(--helix-weight-semibold);
 }
 
-.contactAction {
-  flex: none;
-  min-inline-size: 10rem;
-}
-
 @media (width < 60rem) {
   .contact {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .contactPlan {
-    padding: var(--helix-space-lg);
+  .contactPlan,
+  .contactAction {
+    padding: var(--helix-space-lg) var(--helix-space-lg) 0;
   }
 
-  .contactPlan + .contactPlan {
-    border-block-start: var(--helix-border-thin) solid
-      color-mix(in oklab, var(--helix-color-border) 70%, transparent);
-    border-inline-start: none;
-  }
-}
-
-@media (width < 40rem) {
-  .contactPlan {
-    align-items: start;
-    flex-direction: column;
+  .contactAction {
+    padding-block-end: var(--helix-space-lg);
   }
 }
 
@@ -554,10 +536,15 @@
   align-items: start;
   column-gap: var(--helix-space-xl);
   display: grid;
-  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   padding: var(--helix-space-lg) var(--helix-space-xl);
   row-gap: var(--helix-space-sm);
   scroll-margin-block-start: var(--helix-size-header);
+}
+
+/* The name, and under it the way in; the terms beside them. */
+.offer > :first-child {
+  grid-row: 1;
 }
 
 .offer + .offer {
@@ -574,16 +561,25 @@
 
 .offerTerms {
   display: flex;
+  grid-column: 2;
+  grid-row: 1 / span 2;
   flex-direction: column;
   gap: var(--helix-space-sm);
   margin: 0;
 }
 
+/* A label column, so every term's value starts on one line down the panel. */
 .term {
   align-items: baseline;
-  column-gap: var(--helix-space-sm);
-  display: flex;
-  flex-wrap: wrap;
+  column-gap: var(--helix-space-md);
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+}
+
+@media (width < 40rem) {
+  .term {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .term > dt {
@@ -648,7 +644,6 @@
    in. */
 .closing {
   isolation: isolate;
-  margin-block-start: clamp(var(--helix-space-3xl), 8vw, 7.5rem);
   padding-block: clamp(var(--helix-space-3xl), 8vw, 7.5rem);
   position: relative;
 }
@@ -739,7 +734,7 @@
 @media (width < 40rem) {
   .jump {
     flex-wrap: nowrap;
-    mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 5rem), transparent);
     inline-size: 100vw;
     justify-content: start;
     margin-inline: calc(var(--site-inset) * -1);
@@ -779,11 +774,13 @@
    four more buttons under them would ask as loudly. */
 .offerAction {
   align-items: center;
+  grid-column: 1;
+  grid-row: 2;
   color: var(--helix-color-foreground);
   display: inline-flex;
   font-weight: var(--helix-weight-medium);
   gap: var(--helix-space-xs);
-  justify-self: end;
+  justify-self: start;
   text-decoration: none;
   text-underline-offset: 0.2em;
 }
@@ -808,8 +805,29 @@
   outline-offset: 2px;
 }
 
+/* On a phone the chosen card is the only one, so it wears the page's plain
+   edge: the ring marked it out from two others. */
+@media (width < 60rem) {
+  .plan.plan[data-lead][data-substrate] {
+    background: var(--site-glass);
+    box-shadow:
+      inset 0 0 0 var(--helix-border-thin)
+      light-dark(
+        color-mix(in oklab, var(--helix-color-foreground) 7%, transparent),
+        color-mix(in oklab, var(--helix-color-foreground) 12%, transparent)
+      ),
+      0 1px 0 0 color-mix(in oklab, var(--helix-color-foreground) 6%, transparent) inset;
+  }
+
+  .plan[data-lead]::before {
+    content: none;
+  }
+}
+
 @media (width < 48rem) {
+  .offerTerms,
   .offerAction {
-    justify-self: start;
+    grid-column: 1;
+    grid-row: auto;
   }
 }

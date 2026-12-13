@@ -83,7 +83,7 @@ export default function Page() {
         <div className={styles.folioInner} data-shell>
           <header className={styles.folioHead}>
             <helix-flex align-items="center" gap="sm" wrap>
-              <helix-text as="h2" class={styles.folioName} id="folio">
+              <helix-text as="h2" data-section-title id="folio">
                 {FOLIO_PLANS.name}
               </helix-text>
               <helix-tag tone={stateAppearance(FOLIO_PLANS.state)}>{FOLIO_PLANS.state}</helix-tag>
@@ -112,6 +112,9 @@ export default function Page() {
               </label>
             ))}
           </fieldset>
+          <helix-text as="p" class={`${styles.caption} ${styles.phoneNote}`} emphasis="muted">
+            {COMPARE_NOTE}
+          </helix-text>
 
           <div className={styles.plans}>
             {PLANS.map((plan, index) => (
@@ -183,29 +186,26 @@ export default function Page() {
           <div className={styles.contact} data-material="glass" data-substrate>
             {CONTACT_PLANS.map((plan) => (
               <div className={styles.contactPlan} key={plan.name}>
-                <div>
-                  <helix-text as="h3" class={styles.contactName}>
-                    {plan.name}
-                  </helix-text>
-                  <helix-text as="p" emphasis="muted">
-                    {plan.about}
-                  </helix-text>
-                </div>
-                <Link
-                  className={styles.contactAction}
-                  data-button="outlined"
-                  data-button-tone="primary"
-                  href="/contact"
-                >
-                  Contact Us
-                </Link>
+                <helix-text as="h3" class={styles.contactName}>
+                  {plan.name}
+                </helix-text>
+                <helix-text as="p" class={styles.caption} emphasis="muted">
+                  {plan.about}
+                </helix-text>
               </div>
             ))}
+            {/* One action for both, in the third column, under Team's. */}
+            <div className={styles.contactAction}>
+              <Link
+                data-button="outlined"
+                data-button-tone="primary"
+                data-button-width="full"
+                href="/contact"
+              >
+                Contact Us
+              </Link>
+            </div>
           </div>
-
-          <helix-text as="p" class={`${styles.caption} ${styles.phoneNote}`} emphasis="muted">
-            {COMPARE_NOTE}
-          </helix-text>
 
           {/* **The comparison is Folio's**, so it sits in Folio's section under
               a heading a step below Folio's own. On a phone the cards above
