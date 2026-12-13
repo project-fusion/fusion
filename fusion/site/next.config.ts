@@ -125,6 +125,13 @@ const config: NextConfig = {
           { key: 'Reporting-Endpoints', value: 'csp="/csp-report"' },
           { key: 'Permissions-Policy', value: PERMISSIONS_POLICY },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          /* **Every subdomain is HTTPS-only too, with no preload**, the owner's
+             call of December 13, 2026. Vercel's own header named the apex only.
+             Checked that day: every fusion.dev host a browser can reach serves
+             HTTPS and redirects HTTP to it; `bounces` and `send` are mail
+             records no browser visits. Preload is left out because a listing
+             in the browsers' own list takes months to undo. */
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
         ],
         source: '/:path*',

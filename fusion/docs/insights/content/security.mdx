@@ -45,6 +45,26 @@ The same address is in our [security.txt](https://fusion.dev/.well-known/securit
 - Each database is backed up every day, and each backup is kept for seven days.
 - Our servers run in the United States.
 
+## Keeping and Deleting Data
+
+These periods and the notice below come from our draft privacy policy and data
+processing terms. They are drafts, subject to our lawyer's review, and may
+change before they are final.
+
+| What | How long |
+|---|---|
+| Your account | Until you delete it in Account Settings, or ask us to |
+| A workspace and its content | Until it is deleted, then 30 days, so that its owners can take a copy, then deleted |
+| A Site that is removed | Its owners are emailed an archive of its content and media. Its data is deleted 30 days later |
+| A workspace's history of changes | For the life of the workspace |
+| A record that an account was deleted | For as long as we need to show the deletion happened. It holds a coded form of the account's ID, when the deletion was asked for, and when each step finished, and nothing else about you |
+
+## If Your Data Is Affected
+
+If we confirm a Security Incident, we will tell your workspace's owners without
+undue delay after we discover it, and in any case within 72 hours, or sooner if
+the law requires.
+
 ## Our Software
 
 - Changes to our code go through pull requests and automated tests before
