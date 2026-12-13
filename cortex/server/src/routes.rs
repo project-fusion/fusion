@@ -53,6 +53,8 @@ pub(crate) enum Route {
     Usage,
     /// `GET changes?after=`: the change stream.
     Changes,
+    /// `POST nearest`: the current facts nearest a question.
+    Nearest,
 }
 
 impl Route {
@@ -72,6 +74,7 @@ impl Route {
             (&Method::DELETE, ["authors", account]) => Self::ForgetAuthor((*account).to_owned()),
             (&Method::GET, ["usage"]) => Self::Usage,
             (&Method::GET, ["changes"]) => Self::Changes,
+            (&Method::POST, ["nearest"]) => Self::Nearest,
             _ => return None,
         })
     }
@@ -82,7 +85,9 @@ impl Route {
             // A decision for the whole organization, or a yes, is made in a
             // person's own session, never from a terminal a model can drive.
             Self::Approve(_) | Self::Resolve(_) | Self::ForgetAuthor(_) => &[Kind::View],
-            Self::Ask | Self::Confirm(_) | Self::ForgetEpisode(_) => &[Kind::Member],
+            Self::Ask | Self::Confirm(_) | Self::ForgetEpisode(_) | Self::Nearest => {
+                &[Kind::Member]
+            }
             Self::Me
             | Self::Waiting
             | Self::Withdraw(_)
@@ -254,6 +259,7 @@ impl Server {
             Route::ForgetAuthor(account) => Self::forget_author(&on, &account).await,
             Route::Usage => self.usage(&on).await,
             Route::Changes => self.changes(on).await,
+            Route::Nearest => self.nearest(&on).await,
         }
     }
 
@@ -568,5 +574,66 @@ impl Server {
             wake,
             self.recheck(),
         ))
+    }
+
+    /// `POST nearest` with `{"question": …, "scopes": [...], "most": n}`:
+    /// the current facts nearest a question, in the scopes named (the
+    /// organization's alone where none are), embedded with the model the
+    /// organization pinned. Held facts come labeled, for the client's recall
+    /// to hold. The question is neither logged nor kept.
+    async fn nearest(&self, on: &On<'_>) -> Answered {
+        #[derive(Deserialize)]
+        struct Asked {
+            question: String,
+            #[serde(default)]
+            scopes: Vec<Scope>,
+            most: Option<usize>,
+        }
+        let asked: Asked =
+            serde_json::from_slice(on.request.body()).map_err(|_| bad("Ask a question."))?;
+        if asked.question.trim().is_empty() || asked.question.chars().count() > 2_000 {
+            return Err(bad("A question is 1 to 2000 characters."));
+        }
+        let scopes = if asked.scopes.is_empty() {
+            vec![Scope::Organization]
+        } else {
+            asked.scopes
+        };
+        if scopes
+            .iter()
+            .any(|scope| !matches!(scope, Scope::Organization | Scope::Project(_)))
+        {
+            return Err(bad(
+                "Shared memory holds organization and project scopes only.",
+            ));
+        }
+        let settings = self
+            .authorizer()
+            .organization(on.caller.organization)
+            .await?;
+        let embedder = self
+            .models()
+            .and_then(|models| models.embedder(&settings))
+            .ok_or_else(|| {
+                Refusal::new(
+                    409,
+                    "no_model",
+                    "The organization has pinned no embedding model.",
+                )
+            })?;
+        let query = embedder
+            .embed_one(&asked.question, fusion_cortex_core::embed::Purpose::Query)
+            .await
+            .map_err(|_| Refusal::unavailable("The embedding model did not answer."))?;
+        let found = on
+            .store
+            .nearest(&query, &scopes, asked.most.unwrap_or(10).clamp(1, 50))
+            .await
+            .map_err(stored)?;
+        let facts: Vec<Value> = found
+            .iter()
+            .map(|(fact, score)| json!({ "fact": fact_json(fact), "score": score }))
+            .collect();
+        Ok(answer(StatusCode::OK, json!({ "facts": facts })))
     }
 }
