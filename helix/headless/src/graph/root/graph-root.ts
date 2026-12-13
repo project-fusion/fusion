@@ -169,8 +169,8 @@ const LONG_LAYOUT = 5000
  * @csspart header - The strip above the graph.
  * @csspart legend - The groups over the drawing, with `legend`: a toolbar of buttons, each showing or hiding its notes, which is one tab stop.
  * @csspart legend-item - One group in the legend, pressed while its notes are shown. Carries `data-tone` where every note in the group has the same tone, which colors the notes over the group's own color.
- * @csspart legend-item-hidden - A group in the legend whose notes are hidden.
  * @csspart legend-item-focused - The group in the legend that `focusedGroup` names, the one a renderer has moved in on.
+ * @csspart legend-item-hidden - A group in the legend whose notes are hidden.
  * @csspart legend-swatch - The mark in a group's color, before its name.
  * @csspart list - The list of notes, which draws only the rows in view.
  * @csspart live - What screen readers hear: how many notes there are when a search or the legend changes it, and which way the drawing went after a key or a control moved it. Visually hidden in the styled tier.

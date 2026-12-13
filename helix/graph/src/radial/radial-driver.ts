@@ -804,7 +804,7 @@ export const radialDriver = (
         if (narrow && !focused) {
           continue
         }
-        /* **A dot straight above or below its hub is named over or under it**, centered, where that is clear: beside it, its name crowded its neighbours'. */
+        /* **A dot straight above or below its hub is named over or under it**, centered, where that is clear: beside it, its name crowded its neighbors'. */
         const out = { x: node.x - hub.x, y: node.y - hub.y }
         if (Math.abs(out.y) > Math.abs(out.x) * 3) {
           const text = fitted(node.label, Math.min(limit, width < 2 ? Infinity : width - 24), NAME)
