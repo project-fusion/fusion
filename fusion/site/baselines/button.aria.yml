@@ -176,7 +176,7 @@
     - status
   - article:
     - heading "Button" [level=1]
-    - link "View source":
+    - link "View Source":
       - /url: https://github.com/project-fusion/fusion/tree/main/helix/styled/src/button
     - button "More"
     - status

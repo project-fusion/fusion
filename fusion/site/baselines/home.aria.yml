@@ -19,7 +19,7 @@
   - paragraph: Ship faster because the system does the checking.
   - link "Open Fusion Helix":
     - /url: /helix
-  - link "Work with us":
+  - link "Work With Us":
     - /url: /company/services
   - code: bun add @fusion.dev/helix
   - button "Copy the install command"
@@ -51,7 +51,7 @@
     - img "How a palette is derived from one color A brand color, a saturation, a density and a radius feed a derivation engine, which emits 47 color tokens in both schemes with 145 foreground and ground pairs measured.": What you choose brand saturation density radius AA Aa 4.9:1 measured contrast What comes out 47 color tokens both schemes 145 pairs measured
   - paragraph: Components
   - heading "The Panel Runs in Your Browser" [level=2]
-  - link "Explore components":
+  - link "Explore Components":
     - /url: /helix
   - link "Open the sandbox":
     - /url: /design/sandbox
@@ -63,7 +63,7 @@
   - text: Helix
   - heading "Use the Behavior With Your Own Design" [level=3]
   - text: The headless tier holds structure, state, and form behavior. You write the styling.
-  - link "Read about the tiers":
+  - link "Read About the Tiers":
     - /url: /design/docs/tiers
   - text: Showing
   - radio "Controls" [checked]
@@ -143,7 +143,7 @@
     - listitem: Ships an element
     - listitem: Ships it as experimental
   - paragraph: A typical extra component, compressed.
-  - link "Compare the systems":
+  - link "Compare the Systems":
     - /url: /design/docs/metrics#what-each-system-ships
   - table "Jobs each design system publishes an element for, from each system's manifest":
     - caption: Jobs each design system publishes an element for, from each system's manifest
@@ -351,11 +351,11 @@
   - paragraph: The work lands in your repository under your license.
   - heading "We tell you what is not done" [level=3]
   - paragraph: Every product shows whether it ships, is underway, or is planned.
-  - link "Compare the services":
+  - link "Compare the Services":
     - /url: /company/services
   - paragraph: Insights
   - heading "How We Decide, and Why" [level=2]
-  - link "Read all articles":
+  - link "Read All Articles":
     - /url: /insights
   - link "Agents Essay Who a Machine Should Believe":
     - /url: /insights/who-a-machine-should-believe
@@ -375,7 +375,7 @@
     - heading "Helix Ships as One Open Tier" [level=3]
   - heading "Work With Us" [level=2]
   - paragraph: Tell us what you need built. If we are not the right team for it, we will tell you.
-  - link "Start a conversation":
+  - link "Start a Conversation":
     - /url: /contact
   - button "Make it yours"
   - 'button "Brand color, currently #3b82f6"'
