@@ -42,6 +42,7 @@ const DESTINATIONS: Findable[] = [
   {
     group: 'Services',
     items: [
+      { description: 'Plans, and what each one includes', href: '/pricing', label: 'Pricing' },
       { description: 'What you can buy today', href: '/company/services', label: 'Services' },
       { description: 'What to put in the first message', href: '/contact', label: 'Contact' },
     ],

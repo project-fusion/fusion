@@ -4,6 +4,7 @@ import type { CopyBlock, PageCopy } from '@/content/copy/copy'
 import { GRAPH } from '@/content/graph/graph'
 import { LANDING } from '@/content/landing/landing'
 import { MAPS } from '@/content/maps/maps'
+import { PRICING } from '@/content/pricing/pricing'
 import { PRODUCTS } from '@/content/products/products'
 import { SERVICES } from '@/content/services/services'
 import { AURA, SANDBOX, THEME_BUILDER } from '@/content/tools/tools'
@@ -62,6 +63,7 @@ const COPY: Record<string, PageCopy> = {
   '/design/maps': MAPS,
   '/design/sandbox': SANDBOX,
   '/design/theme': THEME_BUILDER,
+  '/pricing': PRICING,
 }
 
 /**
