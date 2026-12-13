@@ -4,6 +4,7 @@
 .lede {
   font-size: var(--helix-text-lg);
   text-align: center;
+  text-wrap: balance;
 }
 
 /* The cards sit close under the hero, as the hero's own answer, so the band
