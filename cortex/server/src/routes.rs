@@ -84,10 +84,10 @@ impl Route {
         match self {
             // A decision for the whole organization, or a yes, is made in a
             // person's own session, never from a terminal a model can drive.
-            Self::Approve(_) | Self::Resolve(_) | Self::ForgetAuthor(_) => &[Kind::View],
-            Self::Ask | Self::Confirm(_) | Self::ForgetEpisode(_) | Self::Nearest => {
-                &[Kind::Member]
+            Self::Approve(_) | Self::Confirm(_) | Self::Resolve(_) | Self::ForgetAuthor(_) => {
+                &[Kind::View]
             }
+            Self::Ask | Self::ForgetEpisode(_) | Self::Nearest => &[Kind::Member],
             Self::Me
             | Self::Waiting
             | Self::Withdraw(_)
@@ -437,8 +437,9 @@ impl Server {
         ))
     }
 
-    /// `POST facts/{id}/confirm`: a member vouches for a fact, with a sign-in
-    /// no older than [`CONFIRM_WITHIN`].
+    /// `POST facts/{id}/confirm`: a person vouches for a fact from their own
+    /// session, never from a terminal, with a sign-in no older than
+    /// [`CONFIRM_WITHIN`]. Confirming one side of a contest ends it.
     async fn confirm(on: &On<'_>, id: Uuid) -> Answered {
         if Utc::now() - on.caller.signed_in_at > CONFIRM_WITHIN {
             return Err(Refusal::new(

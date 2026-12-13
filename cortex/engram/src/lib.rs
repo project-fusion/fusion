@@ -878,6 +878,8 @@ pub(crate) fn past(mut next: Option<Id>, doomed: &HashMap<Id, Option<Id>>) -> Op
 pub mod consolidate;
 pub mod embed;
 mod scope;
+#[cfg(feature = "shared")]
+pub mod shared;
 pub mod store;
 mod trust;
 
