@@ -2558,11 +2558,11 @@ mod tests {
             "the model is told whose it is: {}",
             ours.message
         );
+        let theirs = |given: &super::Given| given.message.contains("shared memory");
         assert!(asked
             .facts
             .iter()
-            .filter(|given| !given.shared)
-            .all(|given| !given.message.contains("shared memory")));
+            .all(|given| given.shared == theirs(given)));
         let Why::Answer { derivation, .. } = memory.why(None).await.unwrap() else {
             panic!("an answer");
         };
