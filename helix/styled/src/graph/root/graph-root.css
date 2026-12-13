@@ -650,6 +650,18 @@
   color: var(--helix-color-foreground-muted);
 }
 
+/* **The group a renderer has moved in on reads as current**: its edge in
+   its own color and a wash of it, so the legend says which group the
+   drawing shows. */
+[part~="legend-item-focused"] {
+  background-color: color-mix(
+    in oklab,
+    var(--_graph-swatch, var(--helix-color-foreground-muted)) 14%,
+    var(--viewport-control-background-color, var(--helix-color-surface-overlay))
+  );
+  border-color: var(--_graph-swatch, var(--helix-color-foreground-muted));
+}
+
 [part~="legend-item-hidden"] [part="legend-swatch"] {
   background-color: transparent;
 }
@@ -821,22 +833,25 @@ slot[name="filter-icon"]::slotted(*) {
   white-space: nowrap;
 }
 
-/* **Beside a relation, the name is never shrunk for it**: it keeps its whole
-   width up to the row less the room the shortest relation reads in. */
-[part="note-name"]:has(+ [part="note-relation"]) {
-  flex-shrink: 0;
-  max-inline-size: calc(100% - 4.5rem - var(--helix-space-sm));
+/* **A row with a relation takes two lines**: the name the whole first, and
+   how it stands to the selected note under it. Side by side in a list 18rem
+   wide, both were cut until neither said anything (radial review, December
+   13, 2026). The list measures each row, so a taller one is placed as drawn. */
+[part~="note"]:has([part="note-relation"]) {
+  flex-wrap: wrap;
+  row-gap: 0;
 }
 
-/* **The relation takes what the name leaves**, at the row's end, and is cut
-   first: a reader finds a note by its name. */
+[part="note-name"]:has(+ [part="note-relation"]),
+[part="note-relation"] {
+  flex: 1 0 100%;
+}
+
 [part="note-relation"] {
   color: var(--graph-note-relation-color, var(--helix-color-foreground-muted));
-  flex: 1 1 auto;
   font-size: var(--helix-text-xs);
   min-inline-size: 0;
   overflow: hidden;
-  text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -859,6 +874,11 @@ slot[name="filter-icon"]::slotted(*) {
 @media (forced-colors: active) {
   [part~="legend-item-hidden"] {
     color: GrayText;
+  }
+
+  /* The wash is dropped, so the current group takes the system's highlight edge. */
+  [part~="legend-item-focused"] {
+    border-color: Highlight;
   }
 
   /* The notes are drawn on a canvas, which forced colors leave alone, so the

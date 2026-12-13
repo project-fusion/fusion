@@ -477,6 +477,27 @@ describe('graph frame', () => {
     expect(items.map((item) => item.dataset.tone)).toEqual(['danger', undefined, undefined])
   })
 
+  test('the legend marks the group a renderer has moved in on as current', async () => {
+    const grouped: GraphNode[] = [
+      { group: 'work', id: 'a', label: 'Alpha' },
+      { group: 'home', id: 'b', label: 'Bravo' },
+    ]
+    const host = (await graph('legend', grouped)) as Graph & { focusedGroup?: string | undefined }
+    const item = (name: string) =>
+      [...(part(host, 'legend')?.querySelectorAll('button') ?? [])].find(
+        (button) => button.textContent?.trim() === name,
+      )
+    expect(item('work')?.hasAttribute('aria-current')).toBe(false)
+    host.focusedGroup = 'work'
+    await settle(host)
+    expect(item('work')?.getAttribute('aria-current')).toBe('true')
+    expect(item('work')?.getAttribute('part')).toBe('legend-item legend-item-focused')
+    expect(item('home')?.hasAttribute('aria-current')).toBe(false)
+    host.focusedGroup = undefined
+    await settle(host)
+    expect(item('work')?.hasAttribute('aria-current')).toBe(false)
+  })
+
   test('a press on a group hides its notes from the list and the drawing, and says so first', async () => {
     const grouped: GraphNode[] = [
       { group: 'work', id: 'a', label: 'Alpha' },

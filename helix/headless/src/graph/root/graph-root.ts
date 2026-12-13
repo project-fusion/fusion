@@ -98,7 +98,8 @@ const LONG_LAYOUT = 5000
  *
  * Set `legend` to name the groups over the drawing, each a button that shows
  * or hides its notes. `hiddenGroups` holds the groups turned off, and the
- * list holds only what the drawing shows. The legend is a toolbar and one tab
+ * list holds only what the drawing shows. `focusedGroup` names a group a
+ * renderer has moved in on, which the legend marks. The legend is a toolbar and one tab
  * stop: the arrow keys, Home, End and a group's first letters move between
  * its buttons, and Space or Enter presses one. The pan and zoom buttons are
  * a toolbar and one tab stop too, the arrow keys moving between them by where
@@ -169,6 +170,7 @@ const LONG_LAYOUT = 5000
  * @csspart legend - The groups over the drawing, with `legend`: a toolbar of buttons, each showing or hiding its notes, which is one tab stop.
  * @csspart legend-item - One group in the legend, pressed while its notes are shown. Carries `data-tone` where every note in the group has the same tone, which colors the notes over the group's own color.
  * @csspart legend-item-hidden - A group in the legend whose notes are hidden.
+ * @csspart legend-item-focused - The group in the legend that `focusedGroup` names, the one a renderer has moved in on.
  * @csspart legend-swatch - The mark in a group's color, before its name.
  * @csspart list - The list of notes, which draws only the rows in view.
  * @csspart live - What screen readers hear: how many notes there are when a search or the legend changes it, and which way the drawing went after a key or a control moved it. Visually hidden in the styled tier.
@@ -311,6 +313,10 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
   @words
   @property({ attribute: 'fallback-label' })
   fallbackLabel = 'Graph'
+
+  /** The group a renderer has moved in on, by name, which the legend marks as current. A renderer that focuses one group, as the radial driver does, sets it; unset, no group is marked. */
+  @property({ attribute: 'focused-group' })
+  focusedGroup?: string | undefined
 
   /** The groups turned off in the legend, by name, whose notes neither the drawing nor the list shows. A property, never an attribute. */
   @property({ attribute: false })
@@ -985,10 +991,12 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     return html`<div part="legend" role="toolbar" aria-label=${this.legendLabel}>
       ${this.groups.map(({ name, tone }) => {
         const shown = !hidden.has(name)
+        const focused = name === this.focusedGroup
         return html`<button
-          part="legend-item${shown ? '' : ' legend-item-hidden'}"
+          part="legend-item${shown ? '' : ' legend-item-hidden'}${focused ? ' legend-item-focused' : ''}"
           type="button"
           aria-pressed=${shown ? 'true' : 'false'}
+          aria-current=${focused ? 'true' : nothing}
           data-tone=${tone ?? nothing}
           @click=${() => this.toggleGroup(name)}
         >
