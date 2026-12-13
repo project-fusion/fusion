@@ -275,22 +275,14 @@ export default function Page() {
                   )}
                 </div>
                 {offer.action.href.startsWith('/') ? (
-                  <Link
-                    data-button="outlined"
-                    data-button-tone="primary"
-                    data-button-width="full"
-                    href={offer.action.href}
-                  >
+                  <Link className={styles.offerAction} href={offer.action.href}>
                     {offer.action.label}
+                    <helix-icon name="arrow-right" />
                   </Link>
                 ) : (
-                  <a
-                    data-button="outlined"
-                    data-button-tone="primary"
-                    data-button-width="full"
-                    href={offer.action.href}
-                  >
+                  <a className={styles.offerAction} href={offer.action.href}>
                     {offer.action.label}
+                    <helix-icon name="arrow-right" />
                   </a>
                 )}
               </section>

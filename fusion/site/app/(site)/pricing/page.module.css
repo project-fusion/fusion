@@ -30,7 +30,8 @@
    to win over the shared rule whichever sheet the bundler emits last. */
 .hero.hero {
   min-block-size: 0;
-  padding-block: calc(var(--helix-space-2xl) + var(--helix-size-header)) var(--helix-space-lg);
+  padding-block: calc(var(--helix-space-2xl) + var(--helix-size-header))
+    clamp(var(--helix-space-2xl), 6vw, 5.5rem);
 }
 
 .lede {
@@ -101,8 +102,8 @@
 /* **The plan the page leads with stands forward.** A hairline of the accent
    round its edge and the accent faintly lit across its top, over the same
    glass, so it is the same card chosen rather than a different kind of one.
-   Three attributes deep to sit over the glass rule's two. */
-.plan[data-lead][data-substrate] {
+   Four deep, to sit over the glass rule and the page's own edge below. */
+.plan.plan[data-lead][data-substrate] {
   background:
     radial-gradient(
       120% 60% at 50% 0%,
@@ -121,6 +122,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--helix-space-2xs);
+  padding-block-end: var(--helix-space-sm);
 }
 
 .planName {
@@ -147,23 +149,27 @@
   color: var(--helix-color-foreground-muted);
 }
 
-/* **On a phone the cards hold what tells the plans apart**: sites, editors,
-   and AI usage, and a plan's condition. Every other limit is in the plan
-   picker under the cards, so a phone does not scroll through them twice. The
-   plan the page leads with comes first. */
-@media (width < 48rem) {
-  .plan[data-lead] {
-    order: -1;
-  }
-
-  .points li:nth-child(n + 4):not(.note) {
-    display: none;
-  }
-}
-
 /* Light mode casts a softer shadow than the landing page's dark one, here
    where cards sit in rows; a phone keeps the site's own none. Three deep to
    sit over the glass rule's two. */
+/* **One edge for every card**: a hairline that holds on true black, and the
+   site's moving lit ring on the plan the page leads with only. On every card
+   at once the ring was a stray light on a different side of each. */
+:is(.plan, .contact, .offers)[data-substrate][data-material="glass"] {
+  box-shadow:
+    inset 0 0 0 var(--helix-border-thin)
+    light-dark(
+      color-mix(in oklab, var(--helix-color-foreground) 7%, transparent),
+      color-mix(in oklab, var(--helix-color-foreground) 12%, transparent)
+    ),
+    0 1px 0 0 color-mix(in oklab, var(--helix-color-foreground) 6%, transparent) inset,
+    0 18px 40px -24px var(--card-cast);
+}
+
+:is(.plan:not([data-lead]), .contact, .offers)::before {
+  content: none;
+}
+
 @media (width >= 40rem) {
   :is(.plan, .contact, .offers)[data-substrate][data-material="glass"] {
     --card-cast: light-dark(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.55));
@@ -243,6 +249,7 @@
 
 .contactPlan > a {
   flex: none;
+  min-inline-size: 10rem;
 }
 
 @media (width < 60rem) {
@@ -310,15 +317,15 @@
    room, so "$0.20 a day, up to $3 a month" holds one line, and the plans sold
    by conversation, which read "Set for you", take the least. */
 .labelColumn {
-  inline-size: 19%;
+  inline-size: 18%;
 }
 
 .pricedColumn {
-  inline-size: 18.5%;
+  inline-size: 17.5%;
 }
 
 .contactColumn {
-  inline-size: 12.75%;
+  inline-size: 14.75%;
 }
 
 .table thead :is(th, td) {
@@ -489,7 +496,7 @@
   align-items: center;
   column-gap: var(--helix-space-xl);
   display: grid;
-  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) minmax(0, 1.25fr) 12rem;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) minmax(0, 1.25fr) 11rem;
   padding: var(--helix-space-lg) var(--helix-space-xl);
   row-gap: var(--helix-space-md);
   scroll-margin-block-start: var(--helix-size-header);
@@ -558,8 +565,8 @@
   border-block-start: var(--helix-border-thin) solid
     color-mix(in oklab, var(--helix-color-border) 70%, transparent);
   display: grid;
-  gap: var(--helix-space-xs) var(--helix-space-2xl);
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--helix-space-xs) 0;
+  grid-template-columns: 35.5% minmax(0, 1fr);
   padding-block: var(--helix-space-lg);
 }
 
@@ -569,8 +576,16 @@
   }
 }
 
+/* The answers start where the table's Site column does. */
 .question > p {
   max-inline-size: 60ch;
+  padding-inline-start: var(--helix-space-md);
+}
+
+@media (width < 48rem) {
+  .question > p {
+    padding-inline-start: 0;
+  }
 }
 
 .questionName {
@@ -641,5 +656,44 @@
 @media (width < 40rem) {
   .jump a {
     padding-inline: var(--helix-space-sm);
+  }
+}
+
+/* A product's action, as a link: the plan buttons are the page's asks, and
+   four more buttons under them would ask as loudly. */
+.offerAction {
+  align-items: center;
+  color: var(--helix-color-foreground);
+  display: inline-flex;
+  font-weight: var(--helix-weight-medium);
+  gap: var(--helix-space-xs);
+  justify-self: end;
+  text-decoration: none;
+  text-underline-offset: 0.2em;
+}
+
+.offerAction helix-icon {
+  --icon-size: 1rem;
+
+  transition: translate var(--helix-duration-feedback) var(--helix-easing-feedback);
+}
+
+.offerAction:hover {
+  text-decoration: underline;
+}
+
+.offerAction:hover helix-icon {
+  translate: 2px 0;
+}
+
+.offerAction:focus-visible {
+  border-radius: var(--helix-radii-sm);
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (width < 60rem) {
+  .offerAction {
+    justify-self: start;
   }
 }

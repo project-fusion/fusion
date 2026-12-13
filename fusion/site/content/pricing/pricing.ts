@@ -60,9 +60,6 @@ const usage = (plan: Plan, noun = '') => {
   return `${dollars(ai.monthlyMicros ?? 0)}${noun} a month`
 }
 
-/** "for each site" where a plan has more than one, and nothing where it has one. */
-const each = (plan: Plan) => (plan.sites > 1 ? ' for each site' : '')
-
 /** Where a plan's sites are served, with the free address named or described. */
 const where = (plan: Plan, free = 'on fusionsites.app') => {
   if (!plan.customDomains) {
@@ -99,10 +96,9 @@ export const PLANS: PricedPlan[] = TABLE.plans.map((plan) => ({
     `${plural(plan.sites, 'site', 'sites')} ${where(plan)}`,
     plural(plan.editors, 'editor', 'editors'),
     usage(plan, ' of AI usage'),
-    `${count(plan.pagesPerSite)} pages${each(plan)}`,
-    `${gigabytes(plan.mediaBytesPerSite)} of media${each(plan)}`,
-    `${gigabytes(plan.bandwidthBytesPerSiteMonthly)} of bandwidth a month${each(plan)}`,
-    // Team's line under its name already says it has approvals.
+    // Pages, media, bandwidth and approvals are in the comparison under the
+    // cards, and Team's line under its name says it has approvals, so a card
+    // holds the limits that tell the plans apart.
     ...(plan.badge ? [] : ['No "Made with Fusion" badge']),
   ],
   ...(plan.badge ? { note: 'A small "Made with Fusion" badge' } : {}),
