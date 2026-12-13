@@ -753,8 +753,8 @@ async fn reach(
 async fn share(verb: Verb, settings: &Settings, json: bool) -> Outcome<Code> {
     match verb {
         Verb::Share { text } => {
+            let scope = sharing::scope(&settings.scope, settings.scope_named)?;
             let (shared, place) = reach(settings).await?;
-            let scope = sharing::scope(&settings.scope)?;
             let report = sharing::ask(
                 &shared,
                 place,
@@ -765,7 +765,11 @@ async fn share(verb: Verb, settings: &Settings, json: bool) -> Outcome<Code> {
             )
             .await?;
             emit(&report, json, sharing::requested);
-            Ok(Code::Ok)
+            Ok(if report.stopped.is_some() {
+                Code::Input
+            } else {
+                Code::Ok
+            })
         }
         Verb::Ingest {
             files,
@@ -775,26 +779,28 @@ async fn share(verb: Verb, settings: &Settings, json: bool) -> Outcome<Code> {
             ..
         } => {
             let notes = notes(&files, whole, source.as_deref())?;
-            let texts: Vec<String> = notes.into_iter().map(|note| note.text).collect();
-            if texts.is_empty() {
+            if notes.is_empty() {
                 return Err(Failure::input(
                     "nothing to record",
                     "the text holds no paragraph",
                 ));
             }
+            // What the text came from, for the approval page: the files, not
+            // their paragraphs.
+            let mut from: Vec<&str> = notes.iter().map(|note| note.author.as_str()).collect();
+            from.dedup();
+            let via = format!("cortex ingest {}", from.join(", "));
+            let texts: Vec<String> = notes.iter().map(|note| note.text.clone()).collect();
+            let scope = sharing::scope(&settings.scope, settings.scope_named)?;
             let (shared, place) = reach(settings).await?;
-            let scope = sharing::scope(&settings.scope)?;
-            let report = sharing::ask(
-                &shared,
-                place,
-                Purpose::Ingest,
-                &texts,
-                &scope,
-                "cortex ingest",
-            )
-            .await?;
+            let report =
+                sharing::ask(&shared, place, Purpose::Ingest, &texts, &scope, &via).await?;
             emit(&report, json, sharing::requested);
-            Ok(Code::Ok)
+            Ok(if report.stopped.is_some() {
+                Code::Input
+            } else {
+                Code::Ok
+            })
         }
         Verb::Requests => {
             let (shared, place) = reach(settings).await?;
