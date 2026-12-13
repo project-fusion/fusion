@@ -142,6 +142,13 @@
   max-inline-size: var(--site-band-measure);
 }
 
+/* **The closing panels' prose at the site's 14px body.** They borrow the
+   document body's rules, which set an essay's 18px reading size, so the panels
+   read larger than the offers above them, whose lines are 14. */
+.closingRow [data-prose] :is(helix-text[as="p"], helix-list-item, [data-item-text]) {
+  font-size: var(--helix-text-md);
+}
+
 @media (min-width: 60rem) {
   .closingRow {
     grid-template-columns: repeat(2, minmax(0, 1fr));
