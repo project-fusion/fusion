@@ -55,14 +55,19 @@ export default styles(
         color: hook.iconColor,
       }),
     ]),
-    /* A heading passed in is set as the one `heading` draws. */
+    /* A heading passed in is set as the one `heading` draws.
+
+       **It sits as close to its message as to its icon.** One gap separates all
+       three, and the message's half leading added to it below the heading, so the
+       words stood further from their heading than the picture did (December 11,
+       2026). The heading gives back a step under it. */
     on({ region: 'heading', slotted: '*' }, [
       rule({
         color: hook.headingColor,
         fontSize: hook.headingSize,
         fontWeight: token('weight-semibold'),
         letterSpacing: token('tracking-tight'),
-        margin: token('space-none'),
+        margin: [token('space-none'), token('space-none'), product(token('space-2xs'), '-1')],
       }),
     ]),
     on('heading', [
@@ -71,7 +76,7 @@ export default styles(
         fontSize: hook.headingSize,
         fontWeight: token('weight-semibold'),
         letterSpacing: token('tracking-tight'),
-        margin: token('space-none'),
+        margin: [token('space-none'), token('space-none'), product(token('space-2xs'), '-1')],
       }),
     ]),
     /* The inherited half on the region, the rest on what is passed in. */

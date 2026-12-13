@@ -198,10 +198,7 @@ export default styles(
         web([rule({ textOverflow: 'ellipsis' })]),
       ]),
       on('field', [
-        rule(
-          { formDisabled: true },
-          { cursor: web('not-allowed'), opacity: token('opacity-disabled') },
-        ),
+        rule({ formDisabled: true }, { cursor: web('not-allowed') }),
         /* A list that could not load says so while the panel is shut, with
            the danger edge, after the frame's hover and ring. */
         rule(

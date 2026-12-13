@@ -161,11 +161,30 @@ export default styles(
         rule({ readonly: true }, { backgroundColor: 'transparent', cursor: web('default') }),
       ]),
       on('trigger', [native([rule({ invalid: true }, { borderColor: token('color-danger') })])]),
+      /* **Drawn by its color rather than faded whole**, as every field is in
+         `field-frame`: the value in `foreground-muted` on the hover wash, with
+         no edge. */
       on({ part: 'trigger', selector: ':host(:disabled) [part="trigger"]' }, [
-        web([rule({ cursor: 'not-allowed', opacity: token('opacity-disabled') })]),
+        web([
+          rule({
+            backgroundColor: token('color-hover'),
+            borderColor: 'transparent',
+            color: token('color-foreground-muted'),
+            cursor: 'not-allowed',
+          }),
+        ]),
       ]),
       on('trigger', [
-        native([rule({ formDisabled: true }, { opacity: token('opacity-disabled') })]),
+        native([
+          rule(
+            { formDisabled: true },
+            {
+              backgroundColor: token('color-hover'),
+              borderColor: 'transparent',
+              color: token('color-foreground-muted'),
+            },
+          ),
+        ]),
       ]),
       on('host', [variants('emphasis', { ghost: { inlineSize: 'fit-content' } })]),
       on('trigger', [

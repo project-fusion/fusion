@@ -1,4 +1,4 @@
-import { difference, fn, list, mix, quotient, token, web } from '../../../style.js'
+import { difference, fn, list, mix, product, quotient, token, web } from '../../../style.js'
 import { styles } from '../../../table.js'
 import root from './headless.js'
 
@@ -151,6 +151,40 @@ export default styles(
             'caret-color, color, column-rule-color, outline-color, text-decoration-color',
         }),
         web([rule({ maskComposite: 'intersect', maskImage: own.strandsMask })]),
+        /* **Clear until the first frame is drawn, then faded in.** The gradient is
+           hidden as soon as the context is ready, and the first frame lands up to
+           half a second later, so the ribbon went from nothing to full strength in
+           one frame. The web's: a phone's ribbon sets no `opened`.
+
+           A second transition list on its own rule, so the five colors above keep
+           theirs. Twice the slow step, the length of a hero's entrance. */
+        web([
+          rule({ opacity: 0 }),
+          rule(
+            { opened: true },
+            {
+              opacity: 1,
+              transitionDuration: list(
+                token('duration-fast'),
+                token('duration-fast'),
+                token('duration-fast'),
+                token('duration-fast'),
+                token('duration-fast'),
+                product(token('duration-slow'), 2),
+              ),
+              transitionProperty:
+                'caret-color, color, column-rule-color, outline-color, text-decoration-color, opacity',
+              transitionTimingFunction: list(
+                'ease',
+                'ease',
+                'ease',
+                'ease',
+                'ease',
+                token('easing-decelerate'),
+              ),
+            },
+          ),
+        ]),
         /* While the browser holds the context, because a lost canvas is not
            reliably transparent. */
         rule({ part: { hidden: true } }, { display: 'none' }),

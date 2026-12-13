@@ -39,6 +39,10 @@ export default headless('command', {
     controls: web(false),
     controlsLabel: web('On this screen'),
     defaultOpen: false,
+    /* A control that closes the palette, in the dialog's corner. Escape and a
+       press on the scrim close it either way; a phone has neither key nor much
+       scrim, so a palette that fills a narrow screen needs a way out it can see. */
+    dismissible: false,
     emptyText: 'No commands',
     errorText: '',
     fallbackLabel: 'Commands',
@@ -102,7 +106,11 @@ export default headless('command', {
         header: true,
         surface: true,
       }}
-      gives={{ fallbackLabel: props.fallbackLabel, label: props.label }}
+      gives={{
+        dismissible: props.dismissible,
+        fallbackLabel: props.fallbackLabel,
+        label: props.label,
+      }}
       part="dialog"
       when={commandRoot.modal}
     >

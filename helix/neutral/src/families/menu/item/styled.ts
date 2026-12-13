@@ -172,7 +172,10 @@ export default styles(
           '--icon-size': token('size-icon'),
           alignItems: 'center',
           boxSizing: 'border-box',
-          color: own.menuItemInk(token('color-foreground-subtle')),
+          /* `foreground-muted`, a step under the label: at `foreground-subtle` an
+           outline icon of one and a half pixels read as faint beside its words
+           (December 11, 2026). */
+          color: own.menuItemInk(token('color-foreground-muted')),
           display: 'flex',
           justifyContent: 'center',
           paddingInlineEnd: token('space-xs'),
@@ -238,6 +241,22 @@ export default styles(
         rule({ part: { 'data-empty': true } }, { display: 'none' }),
         native([rule({ hidden: true }, { display: 'none' })]),
       ]),
+      /* **An icon after the label ends where a caret ends.** On a row that can be
+         neither ticked nor opened, what is in `end` reaches through the mark's column
+         to the row's edge, so an external link's arrow and a submenu's caret share
+         one trailing edge: in the column before the mark it stood 24 pixels in from
+         the caret above it (December 11, 2026). A shortcut stays in its own column,
+         where the shortcuts of the rows that can be ticked line up with it. */
+      /* Written out: the vocabulary names no slot that is drawn, and no part
+         directly inside another. */
+      on(
+        {
+          part: 'end',
+          selector:
+            ':host(:not([checkable])) [part="item"]:not(:has(> slot[name="chevron"])) > [part="end"]:not(:has(> [part="shortcut"]))',
+        },
+        [web([rule({ gridColumn: '3 / -1', justifyContent: 'end' })])],
+      ),
       /* A row with nothing before its label draws no box there, and the
          column the menu keeps still lines its label up with its neighbors'. */
       on('start', [web([rule({ part: { 'data-empty': true } }, { display: 'none' })])]),

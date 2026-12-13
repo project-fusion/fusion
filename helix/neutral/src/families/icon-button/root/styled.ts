@@ -342,10 +342,23 @@ export default styles(
             },
           ),
         ]),
-        /* `:disabled` on the host, which a form's disabled fieldset sets too. */
+        /* `:disabled` on the host, which a form's disabled fieldset sets too.
+
+         **Drawn by its color rather than faded whole.** A glyph is a mark, held to
+         3:1 rather than text's 4.5, and a resting glyph is already
+         `foreground-muted`, so the disabled one takes `foreground-subtle`, the
+         quieter ink for marks, and a filled emphasis gives up its tone for the
+         hover wash. Faded, a disabled trash glyph measured 2.78:1 on the light
+         page; the muted ink the label of a disabled `Button` takes drew a
+         disabled arrow in Edit Overlay's tools the same as the live arrow beside
+         it. */
         rule(
           { formDisabled: true },
-          { web: { cursor: 'not-allowed' }, opacity: token('opacity-disabled') },
+          { color: token('color-foreground-subtle'), web: { cursor: 'not-allowed' } },
+        ),
+        rule(
+          { emphasis: ['solid', 'subtle'], formDisabled: true },
+          { backgroundColor: token('color-hover'), borderColor: 'transparent' },
         ),
         /* **Pending: the icon stays where it is, unseen, and a ring turns over
          it**, as on Button. The ring is the `spinner` part, drawn only while

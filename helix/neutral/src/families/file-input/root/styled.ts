@@ -103,7 +103,7 @@ export default styles(
         { invalid: true },
         { borderColor: token('color-danger'), outlineColor: token('color-danger') },
       ),
-      rule({ formDisabled: true }, { borderStyle: 'solid', opacity: token('opacity-disabled') }),
+      rule({ formDisabled: true }, { borderStyle: 'solid' }),
       /* Forced colors paint a danger edge the system color, so it thickens as well. */
       rule({ forcedColors: true, invalid: true }, { borderWidth: token('border-thick') }),
     ]),

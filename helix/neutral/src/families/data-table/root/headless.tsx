@@ -24,8 +24,9 @@ import { events, props } from './api.js'
  * preview, a column moved by its grip, `row-parts`, the saved view, the export,
  * the `selection` region, the cells a reader edits in place, with their rules,
  * saves, and `batch-edits`, the wash `flash-changes` lights a changed row with,
- * the skeleton rows a loading table keeps room for, and the highlight that
- * glides along a column's menu.
+ * the skeleton rows a loading table keeps room for, the highlight that
+ * glides along a column's menu, and grouped rows, each group led by a band
+ * under the one row of headings.
  *
  * **Held to `helix-data-table`.** `helix system check` compares the props, the
  * events, the states, the regions, and the parts with what the manifest says.
@@ -33,7 +34,7 @@ import { events, props } from './api.js'
 export default headless('data-table', {
   props,
   events,
-  states: ['empty', 'error', 'loading', 'settled'],
+  states: ['empty', 'error', 'grouped', 'loading', 'settled'],
   dataTableRoot: {
     data: 'rows',
     empty: 'empty',
@@ -215,6 +216,26 @@ export default headless('data-table', {
               part="cell-message"
               role="alert"
             />
+          </View>
+        </View>
+        {/* A group of rows, which the web element draws as a `rowgroup` its
+            band names: the band is one header cell across every column, with
+            the group's name and its count. */}
+        <View
+          part="group"
+          platform="web"
+        >
+          <View
+            part="band"
+            role="row"
+          >
+            <View
+              part="band-cell"
+              role="rowheader"
+            >
+              <Text part="band-name" />
+              <Text part="band-count" />
+            </View>
           </View>
         </View>
         <Slot platform="web" />

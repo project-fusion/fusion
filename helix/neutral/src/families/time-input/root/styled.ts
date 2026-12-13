@@ -288,12 +288,7 @@ export default styles(
         marginInline: token('space-sm'),
       }),
     ]),
-    on('field', [
-      rule(
-        { formDisabled: true },
-        { cursor: web('not-allowed'), opacity: token('opacity-disabled') },
-      ),
-    ]),
+    on('field', [rule({ formDisabled: true }, { cursor: web('not-allowed') })]),
     on('trigger', [rule({ formDisabled: true }, { cursor: web('not-allowed') })]),
     on(['clear', 'field', 'trigger'], [rule({ reducedMotion: true }, { transition: 'none' })]),
     /* The held times, and the text keeps somewhere to type beside them. */

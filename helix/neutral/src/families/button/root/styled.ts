@@ -23,9 +23,10 @@ import button from './headless.js'
  * them. Written out, `outlined` and `neutral` select nothing and land on the
  * base rule, which is the resting state.
  *
- * **Every hover is gated on the control being live.** A disabled button is
- * half the opacity and nothing else, so an ungated fill would still deepen
- * under the pointer. **A press is one step past each hover**: a touch screen
+ * **Every hover is gated on the control being live.** Disabled sets no fill
+ * of its own on an outlined or a ghost Button, so an ungated fill would still
+ * deepen under the pointer: a button that refuses the press and lights up as
+ * though it took it. **A press is one step past each hover**: a touch screen
  * has no hover, and a tap showed nothing until the button acted.
  *
  * **Every emphasis names its own hover, including the ones whose fill does
@@ -523,10 +524,22 @@ export default styles(
             scale: token('material-inner-press-scale'),
           },
         ),
-        /* `:disabled` on the host, which a form's disabled fieldset sets too. */
+        /* `:disabled` on the host, which a form's disabled fieldset sets too.
+
+         **Drawn by its color rather than faded whole.** At `opacity-disabled` the
+         label faded with its fill, so a disabled danger Button measured 2.97:1 in
+         light and a primary one on a brand fill in dark less again. The label takes
+         `foreground-muted`, and a filled emphasis gives up its tone for the hover
+         wash, the pair the muted ink is solved against. An outlined Button keeps
+         its edge and a ghost its lack of one, so each still reads as the control
+         it is. Last, so it wins over every emphasis and tone. */
         rule(
           { formDisabled: true },
-          { web: { cursor: 'not-allowed' }, opacity: token('opacity-disabled') },
+          { color: token('color-foreground-muted'), web: { cursor: 'not-allowed' } },
+        ),
+        rule(
+          { emphasis: ['solid', 'subtle'], formDisabled: true },
+          { backgroundColor: token('color-hover'), borderColor: 'transparent' },
         ),
         /* **Pending: the words stay where they are, unseen, and a ring turns
          over them**, so the button keeps its width and nothing beside it
