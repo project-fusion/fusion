@@ -189,19 +189,19 @@ export default async function Home() {
 
         <CoverageBand />
 
-        {/* **Fusion Folio, then Hartley, after Helix and before the services.**
+        {/* **Folio, then Hartley, after Helix and before the services.**
             The bands above are Helix's argument; these are the two products a
             reader uses without writing code, and Services after them is how a
             reader gets all of it. Folio's band has its words and claims; its
             picture waits for a demo workspace the preview robot can open. */}
         <Band cardId="folio-card" id="folio">
           <helix-flex class={band.bandSection} direction="column" gap="md">
-            <Eyebrow>Fusion Folio</Eyebrow>
+            <Eyebrow>Folio</Eyebrow>
             <SectionTitle>{FOLIO_BAND.title}</SectionTitle>
             <Lede>{FOLIO_BAND.lede}</Lede>
             <helix-flex align-items="center" class="siteActions" data-density="lg" gap="md" wrap>
               <Link data-button="subtle" href="/folio">
-                Explore Fusion Folio
+                Explore Folio
               </Link>
               <a className={styles.onward} data-link="quiet" href={START.href}>
                 {START.label}

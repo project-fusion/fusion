@@ -393,8 +393,10 @@ export function MapsHero({
           glass did not. First in the reading order, before the map it is
           about; the camera frames the places beside it. */}
       <div className={styles.mapsIntro} ref={panel}>
+        {/* Maps is a product of its own, in beta (the owner, December 13,
+            2026): its tiles at tiles.fusion.dev work today and are free. */}
         <helix-flex align-items="center" data-density="sm" gap="xs">
-          <helix-tag>Helix</helix-tag>
+          <helix-tag tone="info">Beta</helix-tag>
         </helix-flex>
         <helix-text as="h1" class={styles.mapsTitle}>
           {intro?.title}
@@ -404,10 +406,10 @@ export function MapsHero({
         </helix-text>
         <helix-flex class={`siteActions ${styles.mapsActions}`} data-density="lg" gap="sm" wrap>
           <Link data-button="solid" data-button-tone="primary" href="#get-started">
-            Get started
+            Get Started
           </Link>
           <Link data-button="subtle" href="/design/theme?layout=map">
-            Build your theme
+            Build Your Theme
           </Link>
         </helix-flex>
         {/* What the first swatch is, in words: a color alone does not say it is

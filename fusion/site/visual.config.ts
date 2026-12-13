@@ -155,7 +155,7 @@ export default defineConfig({
         { name: 'button', path: '/design/components/button' },
         { name: 'sandbox', path: '/design/sandbox' },
         { name: 'theme', path: '/design/theme', selector: '[data-preview-drawn]' },
-        { name: 'maps', path: '/design/maps' },
+        { name: 'maps', path: '/maps' },
         { name: 'components-loading', path: '/stand-ins/components' },
         { name: 'insights-loading', path: '/stand-ins/insights' },
         { name: 'reference-loading', path: '/stand-ins/reference' },

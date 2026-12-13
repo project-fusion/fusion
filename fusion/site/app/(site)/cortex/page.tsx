@@ -8,7 +8,7 @@ import { NewsKicker } from '@/components/news-kicker/news-kicker'
 import { SectionTitle } from '@/components/section-title/section-title'
 import { Picture } from '@/components/site-nav/tiles'
 import { ThemeScope } from '@/components/theme-context/theme-context'
-import { PRODUCTS } from '@/content/products/products'
+import { PRODUCTS, showsState } from '@/content/products/products'
 import { findVertical, stageAppearance } from '@/content/verticals/verticals'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { CortexAura } from './cortex-aura'
@@ -81,7 +81,7 @@ export default function Page() {
                 has to. */}
             <NewsKicker
               href="/company/thesis#where-the-work-stands"
-              label={product.state}
+              label={showsState(product.state) ? product.state : undefined}
               text="Engram, Trace, and Recall are in the command line"
             />
 

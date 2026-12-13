@@ -121,7 +121,7 @@ const HERO_VIEWS = {
 
 export const metadata = pageMetadata({
   description: MAPS.lede,
-  path: '/design/maps',
+  path: '/maps',
   title: MAPS.title,
 })
 

@@ -57,8 +57,8 @@ export function ProductPage({
    * A page with none keeps its words and the row of claims.
    */
   shot?: Shot | undefined
-  /** The product's stage, in the kicker over the headline. */
-  stage: string
+  /** The product's state, in the kicker over the headline, where it shows one. */
+  stage?: string | undefined
 }) {
   const external = (href: string) => href.startsWith('http') || href.startsWith('mailto:')
   const link = (one: Action, props: Record<string, string>) =>

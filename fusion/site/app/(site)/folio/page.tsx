@@ -8,11 +8,11 @@ const product = PRODUCTS.find((entry) => entry.href === '/folio')
 export const metadata = pageMetadata({
   description: product?.body ?? '',
   path: '/folio',
-  title: product?.name ?? 'Fusion Folio',
+  title: product?.name ?? 'Folio',
 })
 
 /**
- * Fusion Folio: what a reader does in it, and its actions to folio.fusion.dev.
+ * Folio: what a reader does in it, and its actions to folio.fusion.dev.
  * Its pictures wait for a demo workspace the preview robot can open.
  */
 export default function Page() {
