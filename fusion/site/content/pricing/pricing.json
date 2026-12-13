@@ -1,0 +1,68 @@
+{
+  "contactUs": [
+    {
+      "name": "Agency",
+      "plan": "agency"
+    },
+    {
+      "name": "Enterprise",
+      "plan": "enterprise"
+    }
+  ],
+  "currency": "usd",
+  "interval": "month",
+  "plans": [
+    {
+      "ai": {
+        "dailyMicros": 200000,
+        "monthlyMostMicros": 3000000
+      },
+      "approvalSteps": false,
+      "badge": true,
+      "bandwidthBytesPerSiteMonthly": 10737418240,
+      "customDomains": false,
+      "editors": 1,
+      "mediaBytesPerSite": 1073741824,
+      "monthlyCents": 0,
+      "name": "Free",
+      "pagesPerSite": 50,
+      "plan": "free",
+      "sites": 1
+    },
+    {
+      "ai": {
+        "endsWithPeriod": true,
+        "monthlyMicros": 5000000
+      },
+      "approvalSteps": false,
+      "badge": false,
+      "bandwidthBytesPerSiteMonthly": 107374182400,
+      "customDomains": true,
+      "editors": 3,
+      "mediaBytesPerSite": 10737418240,
+      "monthlyCents": 1900,
+      "name": "Site",
+      "pagesPerSite": 250,
+      "plan": "site",
+      "sites": 1
+    },
+    {
+      "ai": {
+        "endsWithPeriod": true,
+        "monthlyMicros": 20000000
+      },
+      "approvalSteps": true,
+      "badge": false,
+      "bandwidthBytesPerSiteMonthly": 536870912000,
+      "customDomains": true,
+      "editors": 10,
+      "mediaBytesPerSite": 53687091200,
+      "monthlyCents": 4900,
+      "name": "Team",
+      "pagesPerSite": 1000,
+      "plan": "team",
+      "sites": 3
+    }
+  ],
+  "signUp": "waitlist"
+}

@@ -16,6 +16,7 @@ const FOOTER_GROUPS = [
   {
     heading: 'Company',
     items: [
+      { href: '/pricing', label: 'Pricing' },
       { href: '/company/services', label: 'Services' },
       { href: '/insights', label: 'Insights' },
       { href: '/company/thesis', label: 'Thesis' },

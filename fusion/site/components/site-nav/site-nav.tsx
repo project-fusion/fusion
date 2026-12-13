@@ -17,9 +17,10 @@ import styles from './site-nav.module.css'
 export const MASTHEAD_QUIET = 'masthead-quiet'
 
 /**
- * The other two sections of the site, beside the Products panel.
+ * The site's other sections, beside the Products panel.
  */
 const SECTIONS = [
+  { href: '/pricing', label: 'Pricing' },
   { href: '/company/services', label: 'Services' },
   { href: '/insights', label: 'Insights' },
 ]

@@ -72,6 +72,14 @@ const PROSE: Route[] = [
     title: 'Thesis',
   },
   {
+    description: 'Free, Site, and Team plans, and what each one includes.',
+    kind: 'page',
+    path: '/pricing',
+    priority: 0.7,
+    section: 'Fusion',
+    title: 'Pricing',
+  },
+  {
     description: 'The services we offer, and what you have at the end of each.',
     kind: 'page',
     path: '/company/services',

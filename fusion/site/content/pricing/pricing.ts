@@ -1,0 +1,224 @@
+import type { PageCopy } from '@/content/copy/copy'
+import TABLE from './pricing.json'
+
+/*
+ * The pricing page, as data.
+ *
+ * **Every number comes from `pricing.json`**, the copy of the table the
+ * control plane bills with, which `scripts/fetch-pricing.mjs` refreshes. The
+ * words around the numbers live here. A plan's price or limit is never typed
+ * into this module, so the page cannot quote a price the bill does not charge.
+ */
+
+/** Where a reader signs in, and where the waitlist is joined. */
+export const APP = 'https://app.fusion.dev'
+
+/** One plan from the table, as the file holds it. */
+type Plan = (typeof TABLE.plans)[number]
+
+/** A plan's AI usage, in either shape the table writes. */
+interface Usage {
+  dailyMicros?: number
+  monthlyMicros?: number
+  monthlyMostMicros?: number
+}
+
+const GIB = 1024 ** 3
+
+/** Dollars from millionths of a dollar: `$5`, or `$0.20` where there are cents. */
+const dollars = (micros: number) => {
+  const value = micros / 1_000_000
+  return Number.isInteger(value) ? `$${value}` : `$${value.toFixed(2)}`
+}
+
+/** Gigabytes from bytes, as the billing doc counts them, 1,024 megabytes each. */
+const gigabytes = (bytes: number) => `${(bytes / GIB).toLocaleString('en-US')} GB`
+
+const count = (value: number) => value.toLocaleString('en-US')
+
+const plural = (value: number, one: string, many: string) =>
+  `${count(value)} ${value === 1 ? one : many}`
+
+const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
+
+/** The plan's price, without the interval: `$0`, `$19`. */
+const price = (plan: Plan) => `$${count(plan.monthlyCents / 100)}`
+
+/** What the plan's AI usage is, in a sentence's words. */
+const usage = (plan: Plan) => {
+  const ai: Usage = plan.ai
+  if (ai.dailyMicros !== undefined) {
+    const most =
+      ai.monthlyMostMicros === undefined ? '' : `, up to ${dollars(ai.monthlyMostMicros)} a month`
+    return `${dollars(ai.dailyMicros)} a day${most}`
+  }
+  return `${dollars(ai.monthlyMicros ?? 0)} a month`
+}
+
+/** "for each site" where a plan has more than one, and nothing where it has one. */
+const each = (plan: Plan) => (plan.sites > 1 ? ' for each site' : '')
+
+const where = (plan: Plan) =>
+  plan.customDomains
+    ? plan.sites > 1
+      ? 'on your own domains'
+      : 'on your own domain'
+    : 'on fusionsites.app'
+
+/** A plan with a price, as its card draws it. */
+export interface PricedPlan {
+  /** One line under the name. */
+  about: string
+  /** The plan the page leads with, which takes the one solid action. */
+  lead: boolean
+  name: string
+  points: string[]
+  price: string
+  /** `a month`, or nothing for a plan with no price. */
+  per: string
+}
+
+export const PLANS: PricedPlan[] = TABLE.plans.map((plan) => ({
+  about: `${WORDS[plan.sites] ?? count(plan.sites)} ${plan.sites === 1 ? 'site' : 'sites'} ${
+    plan.customDomains
+      ? plan.sites > 1
+        ? 'on your own domains'
+        : 'on your own domain'
+      : 'on a Fusion address'
+  }${plan.approvalSteps ? ', and approvals' : ''}.`,
+  lead: plan.plan === 'site',
+  name: plan.name,
+  per:
+    plan.monthlyCents === 0 ? '' : TABLE.interval === 'month' ? 'a month' : `a ${TABLE.interval}`,
+  points: [
+    `${plural(plan.sites, 'site', 'sites')} ${where(plan)}`,
+    plural(plan.editors, 'editor', 'editors'),
+    `${usage(plan)} of AI usage`,
+    `${count(plan.pagesPerSite)} pages${each(plan)}`,
+    `${gigabytes(plan.mediaBytesPerSite)} of media${each(plan)}`,
+    `${gigabytes(plan.bandwidthBytesPerSiteMonthly)} of bandwidth a month${each(plan)}`,
+    ...(plan.approvalSteps ? ['Approvals with several steps'] : []),
+    ...(plan.badge ? ['A small "Made with Fusion" badge'] : []),
+  ],
+  price: price(plan),
+}))
+
+/** What each plan sold by conversation is for. */
+const CONTACT_ABOUT: Record<string, string> = {
+  agency: 'Your clients’ workspaces on one bill, at wholesale prices.',
+  enterprise: 'Limits set for you, and a contract with an agreed spend.',
+}
+
+/** A plan with no listed price, as the band under the cards draws it. */
+export interface ContactPlan {
+  about: string
+  name: string
+}
+
+export const CONTACT_PLANS: ContactPlan[] = TABLE.contactUs.map((plan) => ({
+  about: CONTACT_ABOUT[plan.plan] ?? '',
+  name: plan.name,
+}))
+
+/** One row of the comparison: a limit, and its value on each plan in order. */
+export interface LimitRow {
+  name: string
+  values: string[]
+}
+
+/** What a plan sold by conversation holds, in the table's cells. */
+const SET = 'Set for you'
+
+/** A feature a plan does not have. */
+const NONE = 'No'
+
+const row = (name: string, priced: (plan: Plan) => string, contact: string[]): LimitRow => ({
+  name,
+  values: [...TABLE.plans.map(priced), ...contact],
+})
+
+export const LIMITS: LimitRow[] = [
+  row(
+    'Sites',
+    (plan) => `${count(plan.sites)}${plan.customDomains ? '' : ', on fusionsites.app'}`,
+    ['Many workspaces', SET],
+  ),
+  row('Editors', (plan) => count(plan.editors), [SET, SET]),
+  row('Viewers and approvers', () => 'Free', ['Free', 'Free']),
+  row('AI usage', usage, [SET, SET]),
+  row('Pages for each site', (plan) => count(plan.pagesPerSite), [SET, SET]),
+  row('Media for each site', (plan) => gigabytes(plan.mediaBytesPerSite), [SET, SET]),
+  row(
+    'Bandwidth for each site',
+    (plan) => `${gigabytes(plan.bandwidthBytesPerSiteMonthly)} a month`,
+    [SET, SET],
+  ),
+  row('Approvals with several steps', (plan) => (plan.approvalSteps ? 'Yes' : NONE), [
+    'Yes',
+    'Yes',
+  ]),
+]
+
+/** Every plan's name, in the table's column order. */
+export const COLUMNS = [
+  ...PLANS.map((plan) => plan.name),
+  ...CONTACT_PLANS.map((plan) => plan.name),
+]
+
+export const QUESTIONS = [
+  {
+    body: 'No. You add a card when you first need one: when free AI usage runs out, when a site goes live on your own domain, or when you pass a plan’s limit.',
+    name: 'Do I Need a Card to Start?',
+  },
+  {
+    body: 'Someone who changes a site. Viewers and approvers are free on every plan.',
+    name: 'Who Counts as an Editor?',
+  },
+  {
+    body: 'It is priced in dollars, from one balance for every Fusion product. A plan’s included AI usage resets each month.',
+    name: 'How Does AI Usage Work?',
+  },
+  {
+    body: 'Past its monthly bandwidth, a site shows a temporarily unavailable page until the 1st, and the studio keeps working. Past its pages or media, a site takes no more until you change plans.',
+    name: 'What Happens at a Limit?',
+  },
+  {
+    body: 'Nonprofits and camps get a discount on every paid plan. Contact us to set it up.',
+    name: 'Do Nonprofits Get a Discount?',
+  },
+]
+
+export const SIGN_UP = {
+  action: 'Join the Waitlist',
+  body: 'New workspaces open a few at a time. Join the waitlist, and we email you when yours is ready.',
+  title: 'Start at app.fusion.dev',
+}
+
+export const PRICING: PageCopy = {
+  blocks: [
+    {
+      items: PLANS.map((plan) => ({
+        body: `${plan.price}${plan.per ? ` ${plan.per}` : ''}. ${plan.about} ${plan.points.join('. ')}.`,
+        name: plan.name,
+      })),
+      title: 'Plans',
+    },
+    {
+      items: CONTACT_PLANS.map((plan) => ({ body: `${plan.about} Contact us.`, name: plan.name })),
+      title: 'Agency and Enterprise',
+    },
+    {
+      body: ['Prices are monthly. Nonprofits and camps get a discount on every paid plan.'],
+      items: LIMITS.map((limit) => ({
+        body: limit.values.map((value, index) => `${COLUMNS[index]}: ${value}`).join('. '),
+        name: limit.name,
+      })),
+      title: 'Compare Every Limit',
+    },
+    { items: QUESTIONS, title: 'Questions' },
+    { body: [`${SIGN_UP.body} ${APP}`], title: SIGN_UP.title },
+  ],
+  lede: 'Start free, with no card. Pay for sites and editors. Viewers and approvers are free.',
+  source: 'pricing.json, the price table the page also renders from',
+  title: 'Pricing',
+}

@@ -1,0 +1,193 @@
+/* The pricing page. One route applies these and no other.
+ */
+
+.lede {
+  font-size: var(--helix-text-lg);
+  text-align: center;
+}
+
+/* The cards sit close under the hero, as the hero's own answer, so the band
+   keeps the page's bottom padding and drops its top. */
+.plansBand {
+  padding-block-end: var(--site-band);
+}
+
+/* Three across while each card has 18rem, and one column on a phone. Never
+   two and one: three plans that wrap leave Team alone on a row, which reads
+   as a fourth kind of thing. */
+.plans {
+  display: grid;
+  gap: var(--helix-space-md);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (width < 60rem) {
+  .plans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.plan {
+  border-radius: var(--helix-radii-lg);
+  padding: var(--helix-space-xl);
+}
+
+/* The plan the page leads with stands on the raised surface. */
+.plan[data-lead] {
+  background-color: var(--helix-color-surface-raised);
+}
+
+.planName {
+  font-size: var(--helix-text-lg);
+  font-weight: var(--helix-weight-semibold);
+}
+
+.price {
+  align-items: baseline;
+  display: flex;
+  gap: var(--helix-space-xs);
+  margin: 0;
+}
+
+.amount {
+  font-size: var(--site-text-section);
+  font-weight: var(--helix-weight-semibold);
+  letter-spacing: var(--helix-tracking-tight);
+  line-height: 1;
+}
+
+.per {
+  color: var(--helix-color-foreground-muted);
+}
+
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--helix-space-sm);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.points li {
+  align-items: start;
+  display: flex;
+  gap: var(--helix-space-sm);
+}
+
+/* The accent, the site's one color for a signal, on a mark beside text that
+   already says the same thing. */
+.check {
+  color: var(--helix-color-accent);
+  flex: none;
+  margin-block-start: 0.2em;
+}
+
+/* Agency and Enterprise, two halves of one band under the cards. */
+.contact {
+  border-radius: var(--helix-radii-lg);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}
+
+.contactPlan {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--helix-space-lg);
+  justify-content: space-between;
+  padding: var(--helix-space-xl);
+}
+
+.contactPlan + .contactPlan {
+  border-inline-start: var(--helix-border-thin) solid var(--helix-color-border);
+}
+
+@media (width < 60rem) {
+  .contactPlan + .contactPlan {
+    border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
+    border-inline-start: none;
+  }
+}
+
+/* ======================================================== table ========== */
+
+.tableScroll {
+  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-lg);
+  overflow-x: auto;
+}
+
+.tableScroll:focus-visible {
+  outline: 2px solid var(--helix-color-accent);
+  outline-offset: 2px;
+}
+
+.table {
+  border-collapse: collapse;
+  inline-size: 100%;
+  min-inline-size: 52rem;
+}
+
+.table :is(th, td) {
+  border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
+  padding: var(--helix-space-md) var(--helix-space-lg);
+  text-align: start;
+  vertical-align: top;
+}
+
+.table tbody tr:last-child :is(th, td) {
+  border-block-end: none;
+}
+
+.table thead th {
+  font-size: var(--helix-text-md);
+  font-weight: var(--helix-weight-semibold);
+}
+
+.table tbody th {
+  font-weight: var(--helix-weight-medium);
+}
+
+/* The limit's name stays in view while the plans scroll under it on a phone. */
+.table tbody th,
+.table thead td {
+  background-color: var(--helix-color-background);
+  inset-inline-start: 0;
+  position: sticky;
+}
+
+.columnPrice {
+  color: var(--helix-color-foreground-muted);
+  display: block;
+  font-weight: var(--helix-weight-regular);
+}
+
+.table [data-lead] {
+  background-color: var(--helix-color-surface-raised);
+}
+
+.table [data-muted] {
+  color: var(--helix-color-foreground-muted);
+}
+
+/* ===================================================== questions ========= */
+
+/* The heading beside the questions on a wide screen, over them on a narrow
+   one. */
+.questions {
+  display: grid;
+  gap: var(--helix-space-xl);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+
+@media (width < 60rem) {
+  .questions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.signUp {
+  border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
+  padding-block-start: var(--site-band);
+}
