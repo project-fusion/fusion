@@ -69,7 +69,7 @@ fn bearer(request: &Request<Bytes>) -> Result<&str, Refusal> {
 
 /// Whether `account` may be written as an author: 1 to 128 letters,
 /// digits, dots, hyphens, underscores and at signs.
-fn plain_account(account: &str) -> bool {
+pub(crate) fn plain_account(account: &str) -> bool {
     (1..=128).contains(&account.len())
         && account
             .bytes()

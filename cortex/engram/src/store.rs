@@ -416,7 +416,7 @@ fn head(links: &std::collections::HashMap<Id, Option<Id>>, from: Id) -> Option<I
 #[cfg(feature = "postgres")]
 mod postgres;
 #[cfg(feature = "postgres")]
-pub use postgres::{Change, Claim, Postgres, Vectors};
+pub use postgres::{Change, Claim, Page, Postgres, Vectors};
 
 #[cfg(feature = "sqlite")]
 pub use sqlite::Sqlite;

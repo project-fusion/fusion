@@ -1859,6 +1859,18 @@ pub struct Change {
     pub state: String,
 }
 
+/// A page of a shared store's current facts, and where the change log stood
+/// when it was read.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Page {
+    pub facts: Vec<Fact>,
+    /// The `seq` to ask for the next page after, where there is one.
+    pub next: Option<i64>,
+    /// The newest change in the log as the page was read: a view follows
+    /// the stream from here.
+    pub changes: i64,
+}
+
 /// Episodes a consolidation worker claimed, all by one author in one scope
 /// at one trust, and every AI reservation earlier claims of them stored and
 /// never settled, for the worker to reuse or settle.
@@ -2455,37 +2467,64 @@ impl Postgres {
     }
 
     /// A person's confirmation of the fact `fact`: an episode of `Person`
-    /// trust by `author`, in the fact's scope, holding its text, added as one
-    /// of its sources, so the fact is as trusted as a person's word. The
-    /// episode is marked consolidated, since it is already a source. Returns
-    /// the episode's id, or `None` where no fact has the id. The service
-    /// decides who may confirm and how recently they signed in; this is the
-    /// one path that writes a person-trust episode in shared mode.
+    /// trust by `author`, in the fact's scope, holding its text, made one of
+    /// its sources in the same transaction, so the fact is as trusted as a
+    /// person's word. The episode is marked consolidated, since it is already
+    /// a source. The service decides who may confirm and how recently they
+    /// signed in; this is the one path that writes a person-trust episode in
+    /// shared mode.
     ///
     /// # Errors
     ///
-    /// [`Error::Storage`] where the store is not shared, or a write fails.
-    pub async fn confirm(&self, fact: Id, author: &str) -> Result<Option<Id>> {
+    /// - [`Error::NotFound`] where no fact has the id;
+    /// - [`Error::Conflict`] where the fact is no longer current (another
+    ///   replaced it, and its text is not what the person saw), or `author`
+    ///   already confirmed it;
+    /// - [`Error::Storage`] where the store is not shared, or a write fails.
+    pub async fn confirm(&self, fact: Id, author: &str) -> Result<Id> {
         if !self.shared {
             return Err(Error::Storage(
                 "only a shared store confirms through this path".to_owned(),
             ));
         }
         let mut transaction = self.write().await?;
-        let links = self.chain(&mut transaction, fact).await?;
-        let Some(head) = super::head(&links, fact) else {
-            return Ok(None);
-        };
         let row = self
             .database
-            .query("SELECT content, scope, scope_name FROM facts WHERE id = $1")
-            .bind(head.0)
+            .query("SELECT content, scope, scope_name, superseded_by FROM facts WHERE id = $1")
+            .bind(fact.0)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(storage_error)?
+            .ok_or(Error::NotFound(fact))?;
+        let replaced: Option<uuid::Uuid> = row.try_get("superseded_by").map_err(storage_error)?;
+        if replaced.is_some() {
+            return Err(Error::Conflict(
+                "another fact replaced this one, so it is no longer the one to confirm".to_owned(),
+            ));
+        }
+        let already: bool = self
+            .database
+            .scalar(
+                "SELECT EXISTS (
+                     SELECT 1 FROM sources JOIN episodes ON episodes.id = sources.episode
+                     WHERE sources.fact = $1 AND episodes.author = $2
+                       AND episodes.trust = 'person'
+                 )",
+            )
+            .bind(fact.0)
+            .bind(author)
             .fetch_one(&mut *transaction)
             .await
             .map_err(storage_error)?;
+        if already {
+            return Err(Error::Conflict(format!(
+                "{author} already confirmed this fact"
+            )));
+        }
         let content: String = row.try_get("content").map_err(storage_error)?;
         let within = scope(&row)?;
         let episode = Id::new();
+        let now = crate::now();
         self.database
             .query(
                 "INSERT INTO episodes
@@ -2495,7 +2534,7 @@ impl Postgres {
             )
             .bind(episode.0)
             .bind(Id::new().0)
-            .bind(crate::now())
+            .bind(now)
             .bind(&content)
             .bind(within.kind())
             .bind(within.name())
@@ -2503,10 +2542,95 @@ impl Postgres {
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?;
+        self.database
+            .query(
+                "INSERT INTO sources (fact, position, episode)
+                 SELECT $1, COALESCE(MAX(position) + 1, 0), $2 FROM sources WHERE fact = $1",
+            )
+            .bind(fact.0)
+            .bind(episode.0)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        self.database
+            .query("UPDATE facts SET trust = 'person', updated_at = $2 WHERE id = $1")
+            .bind(fact.0)
+            .bind(now)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
         self.log_episode(&mut transaction, episode).await?;
+        self.log_facts(&mut transaction, "fact.confirmed", &[fact.0])
+            .await?;
         transaction.commit().await.map_err(storage_error)?;
-        self.add_source(head, episode, None).await?;
-        Ok(Some(episode))
+        Ok(episode)
+    }
+
+    /// A page of the current facts, in the order they were asserted, after
+    /// `after` (a fact's `seq`, 0 for the first page): `held` alone, or none
+    /// held, and in `scope` where one is named. With the page comes the
+    /// newest change in the log, read just before it, so a view that draws
+    /// the page and follows the stream from there misses nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store is not shared, or the read fails.
+    pub async fn page(
+        &self,
+        after: i64,
+        most: usize,
+        held: bool,
+        scope: Option<&Scope>,
+    ) -> Result<Page> {
+        if !self.shared {
+            return Err(Error::Storage(
+                "only a shared store pages its facts".to_owned(),
+            ));
+        }
+        let mut transaction = self.database.begin().await?;
+        // The log is read before the facts: a change committed between the
+        // two is then both in the page and after `changes`, and a view
+        // applies it twice, which is harmless, rather than never.
+        let newest: i64 = self
+            .database
+            .scalar("SELECT COALESCE(max(seq), 0) FROM changes")
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let rows = self
+            .database
+            .query(sqlx::AssertSqlSafe(concat!(
+                "SELECT ",
+                fact_columns!(),
+                " FROM facts
+                 WHERE superseded_by IS NULL AND seq > $1
+                   AND (trust = 'untrusted') = $2
+                   AND ($3::text IS NULL OR (scope = $3 AND scope_name IS NOT DISTINCT FROM $4))
+                 ORDER BY seq LIMIT $5"
+            )))
+            .bind(after)
+            .bind(held)
+            .bind(scope.map(Scope::kind))
+            .bind(scope.and_then(Scope::name))
+            .bind(i64::try_from(most).unwrap_or(i64::MAX) + 1)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let mut seqs: Vec<i64> = rows
+            .iter()
+            .map(|row| row.try_get("seq").map_err(storage_error))
+            .collect::<Result<_>>()?;
+        let more = seqs.len() > most;
+        let mut rows = rows;
+        rows.truncate(most);
+        seqs.truncate(most);
+        let facts = self.read(&mut transaction, rows).await?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(Page {
+            next: if more { seqs.last().copied() } else { None },
+            facts,
+            changes: newest,
+        })
     }
 
     /// Every episode `author` wrote, oldest first: what forgetting a person's
