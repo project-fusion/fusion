@@ -1,10 +1,7 @@
 - link "Fusion":
   - /url: /
 - navigation "Sections":
-  - link "Design":
-    - /url: /design
-  - link "Agents":
-    - /url: /agents
+  - button "Products"
   - link "Pricing":
     - /url: /pricing
   - link "Services":
@@ -15,13 +12,15 @@
 - link "Fusion source on GitHub":
   - /url: https://github.com/project-fusion
 - button "Preferences"
+- link "Sign In":
+  - /url: https://app.fusion.dev
 - main:
-  - text: Helix
+  - text: Beta
   - heading "Interactive Maps in Your Brand’s Colors" [level=1]
   - paragraph: Add places, routes, and live positions to a map drawn by MapLibre or Leaflet, styled with your theme.
-  - link "Get started":
+  - link "Get Started":
     - /url: "#get-started"
-  - link "Build your theme":
+  - link "Build Your Theme":
     - /url: /design/theme?layout=map
   - group "Map of Austin":
     - region "Map"
@@ -257,10 +256,16 @@
     - /url: https://x.com/fusiondotdev
   - navigation "Footer":
     - text: Products
+    - link "Folio":
+      - /url: /folio
+    - link "Hartley":
+      - /url: /hartley
     - link "Helix":
-      - /url: /design
+      - /url: /helix
+    - link "Maps":
+      - /url: /maps
     - link "Cortex":
-      - /url: /agents
+      - /url: /cortex
     - text: Company
     - link "Pricing":
       - /url: /pricing

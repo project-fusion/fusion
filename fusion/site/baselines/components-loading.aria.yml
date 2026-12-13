@@ -1,10 +1,7 @@
 - link "Fusion":
   - /url: /
 - navigation "Sections":
-  - link "Design":
-    - /url: /design
-  - link "Agents":
-    - /url: /agents
+  - button "Products"
   - link "Pricing":
     - /url: /pricing
   - link "Services":
@@ -15,6 +12,8 @@
 - link "Fusion source on GitHub":
   - /url: https://github.com/project-fusion
 - button "Preferences"
+- link "Sign In":
+  - /url: https://app.fusion.dev
 - main:
   - status: Loading components
 - contentinfo:
@@ -28,10 +27,16 @@
     - /url: https://x.com/fusiondotdev
   - navigation "Footer":
     - text: Products
+    - link "Folio":
+      - /url: /folio
+    - link "Hartley":
+      - /url: /hartley
     - link "Helix":
-      - /url: /design
+      - /url: /helix
+    - link "Maps":
+      - /url: /maps
     - link "Cortex":
-      - /url: /agents
+      - /url: /cortex
     - text: Company
     - link "Pricing":
       - /url: /pricing

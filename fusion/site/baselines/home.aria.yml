@@ -1,10 +1,7 @@
 - link "Fusion":
   - /url: /
 - navigation "Sections":
-  - link "Design":
-    - /url: /design
-  - link "Agents":
-    - /url: /agents
+  - button "Products"
   - link "Pricing":
     - /url: /pricing
   - link "Services":
@@ -15,11 +12,13 @@
 - link "Fusion source on GitHub":
   - /url: https://github.com/project-fusion
 - button "Preferences"
+- link "Sign In":
+  - /url: https://app.fusion.dev
 - main:
   - heading "The Foundation for Building Software With AI Agents" [level=1]
   - paragraph: Ship faster because the system does the checking.
   - link "Open Fusion Helix":
-    - /url: /design
+    - /url: /helix
   - link "Work with us":
     - /url: /company/services
   - code: bun add @fusion.dev/helix
@@ -53,7 +52,7 @@
   - paragraph: Components
   - heading "The Panel Runs in Your Browser" [level=2]
   - link "Explore components":
-    - /url: /design
+    - /url: /helix
   - link "Open the sandbox":
     - /url: /design/sandbox
   - link "Build a theme":
@@ -311,6 +310,34 @@
         - cell "wa-carousel (experimental)":
           - button "wa-carousel (experimental)"
   - paragraph: Read from each system's manifest on December 8, 2026.
+  - paragraph: Folio
+  - heading "A Smart, Easy CMS for Your Website" [level=2]
+  - paragraph: Edit your site in forms, and publish when it is ready.
+  - link "Explore Folio":
+    - /url: /folio
+  - link "Join the Waitlist":
+    - /url: https://folio.fusion.dev
+  - figure:
+    - 'img "Home in Folio for the Fusion Demo workspace: a Live Site card, cards for what is waiting on you and the recent changes, and the site’s health, which says everything is working."'
+  - paragraph: Content
+  - paragraph: A list and a form for each kind of content.
+  - paragraph: Changes
+  - paragraph: Drafts, and a record of every change.
+  - paragraph: Hartley
+  - heading "An Agent That Works With Any Model" [level=2]
+  - paragraph: Every step it takes is recorded in Cortex.
+  - link "Explore Hartley":
+    - /url: /hartley
+  - link "Join the Alpha":
+    - /url: mailto:hello@fusion.dev?subject=Hartley%20alpha
+  - figure:
+    - img "A session in the Hartley desktop app. The person asks why the cart total is wrong when a discount code is applied twice. Hartley searches the code, reads src/cart/total.ts, edits it and its test, and replies with the cause and the fix."
+  - paragraph: Any model
+  - paragraph: An API key, a local model, or your subscription.
+  - paragraph: Every step recorded
+  - paragraph: Every step kept in Cortex, and searchable.
+  - paragraph: Voice and approvals
+  - paragraph: Voice, approvals, and a sandbox.
   - paragraph: Services
   - heading "Hire Our Engineers" [level=2]
   - paragraph: Every service runs two days a week, alongside your team.
@@ -371,10 +398,16 @@
     - /url: https://x.com/fusiondotdev
   - navigation "Footer":
     - text: Products
+    - link "Folio":
+      - /url: /folio
+    - link "Hartley":
+      - /url: /hartley
     - link "Helix":
-      - /url: /design
+      - /url: /helix
+    - link "Maps":
+      - /url: /maps
     - link "Cortex":
-      - /url: /agents
+      - /url: /cortex
     - text: Company
     - link "Pricing":
       - /url: /pricing
