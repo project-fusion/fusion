@@ -62,6 +62,13 @@ const LINKS_FROM = 480
 /** How wide a focused group's names run at most, in pixels. */
 const COLUMN = 300
 
+/** The way back from a focused group: its height and its inset from the drawing's corner, in pixels. */
+const BACK_HEIGHT = 32
+const BACK_INSET = 12
+
+/** The band a phone keeps under the ring for the selected note's name, in pixels. */
+const CAPTION = 24
+
 /** How much a curve's extra length weighs against what it crosses, in the cost a link's route is chosen by. */
 const DETOUR = 6
 
@@ -243,6 +250,33 @@ export const radialDriver = (
   names.setAttribute('stroke-linejoin', 'round')
   names.setAttribute('pointer-events', 'none')
   container.append(svg)
+  /* **A way back from a focused group on the canvas itself**, beside where
+     the reader is looking: the legend's chip was the only one, and a reader
+     who had not pressed it did not find it (radial review, December 13,
+     2026). */
+  const back = document.createElement('button')
+  back.type = 'button'
+  back.textContent = 'Back to All Groups'
+  back.hidden = true
+  back.dataset.radialBack = ''
+  Object.assign(back.style, {
+    blockSize: `${BACK_HEIGHT}px`,
+    borderRadius: '999px',
+    borderStyle: 'solid',
+    borderWidth: '1px',
+    cursor: 'pointer',
+    fontSize: '13px',
+    fontWeight: '500',
+    insetBlockStart: `${BACK_INSET}px`,
+    insetInlineStart: `${BACK_INSET}px`,
+    paddingInline: '12px',
+    position: 'absolute',
+  })
+  back.addEventListener('click', () => driver.focus(undefined))
+  if (getComputedStyle(container).position === 'static') {
+    container.style.position = 'relative'
+  }
+  container.append(back)
 
   const nodes = new Map<string, DrawnNode>()
   /* Each drawn link's chosen curve, kept until the layout or the scale moves. */
@@ -453,6 +487,10 @@ export const radialDriver = (
    */
   const clearing = (): { bottom: number; left: number; right: number; top: number } => {
     const room = { bottom: 0, left: 0, right: 0, top: 0 }
+    /* The way back from a focused group takes the top corner. */
+    if (focus !== undefined) {
+      room.top = BACK_INSET + BACK_HEIGHT + 8
+    }
     const frame = container.closest('helix-graph, helix-headless-graph')
     const origin = container.getBoundingClientRect()
     const legend = frame?.shadowRoot?.querySelector('[part="legend"]')
@@ -466,13 +504,15 @@ export const radialDriver = (
     if (at.top - origin.top > origin.height / 2) {
       room.bottom = origin.bottom - at.top + 8
     } else {
-      room.top = at.bottom - origin.top + 8
+      room.top = Math.max(room.top, at.bottom - origin.top + 8)
     }
     /* **On a phone the zoom controls keep a column**, so the ring is framed
        in the width beside them and its dots never sit under a button: in a
        corner they left the ring 60% of the width (radial review, December
        13, 2026). */
     if (origin.width < LINKS_FROM) {
+      /* A phone keeps a band under the ring for the selected note's name. */
+      room.bottom += CAPTION
       const controls = chromeOver(container).filter((box) => box.left > origin.width / 2)
       if (controls.length > 0) {
         room.right = origin.width - Math.min(...controls.map((box) => box.left)) + 4
@@ -1019,7 +1059,21 @@ export const radialDriver = (
             }
           }
         }
+        /* **On a phone the drawing names only the selected note**, in one line
+           under the ring, where the ring on its dot says which it is: beside
+           its dot it had a few words' room (radial review, December 13, 2026). */
         if (narrow && !focused) {
+          if (look.selected) {
+            const room = clearing()
+            const text = fitted(node.label, width - 32, NAME)
+            const at = toDrawing({
+              bottom: height - room.bottom - CAPTION / 2,
+              left: width / 2,
+              right: width / 2,
+              top: height - room.bottom - CAPTION / 2,
+            })
+            name(text, at.left, at.top + size * 0.35, 'middle', true)
+          }
           continue
         }
         /* **A dot straight above or below its hub is named over or under it**, centered, where that is clear: beside it, its name crowded its neighbors'. */
@@ -1120,7 +1174,19 @@ export const radialDriver = (
     nameBoxes = drawn
   }
 
+  /** Shows the way back while a group is focused, in the drawing's own ink. */
+  const drawBack = (): void => {
+    back.hidden = focus === undefined
+    if (looks) {
+      back.style.background = looks.ground
+      back.style.borderColor = looks.quiet
+      back.style.color = looks.ink
+      back.style.fontFamily = looks.font
+    }
+  }
+
   const render = (): void => {
+    drawBack()
     drawRings()
     drawSpokes()
     drawLinks()
@@ -1486,6 +1552,7 @@ export const radialDriver = (
       svg.removeEventListener('pointerleave', onLeave)
       svg.removeEventListener('wheel', onWheel)
       svg.remove()
+      back.remove()
     },
     update: (changes) => {
       for (const id of changes.removeNodes) {
