@@ -3,7 +3,7 @@
 import type { HelixAppHeader, HelixMegamenu } from '@fusion.dev/helix'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { PreferencesDrawer } from '@/components/preferences/preferences'
 import { hasMark, ProductMark } from '@/components/product-mark/product-mark'
 import { type Findable, SiteFind } from '@/components/site-find/site-find'
@@ -38,7 +38,7 @@ export const DESTINATIONS = [
  * it is not released, and its line; its places sit under it as quiet links.
  *
  * **Each side is a list labeled by its name**, so a screen reader announces
- * "Build With, list, 2 items", and a place link such as "Docs" has its product
+ * "Build With, list, 3 items", and a place link such as "Docs" has its product
  * as context in the same list item.
  *
  * **Built for a second column later.** The places are data on each product
@@ -48,14 +48,11 @@ export const DESTINATIONS = [
  */
 function ProductGroups({
   compact = false,
-  featured,
   pathname,
   size,
 }: {
   /** The drawer's form: no line under the name, so the sections below arrive within a screen. */
   compact?: boolean
-  /** The card under the Use side, in the panel, which fills the room its two products leave. */
-  featured?: ReactNode
   pathname: string
   size: number
 }) {
@@ -94,11 +91,11 @@ function ProductGroups({
                     {!compact && (
                       <span>
                         {product.summary}
-                        {product.stateNote && ` ${product.stateNote}.`}
+                        {product.stateNote && ` ${product.stateNote.replaceAll('-', '\u2011')}.`}
                       </span>
                     )}
                   </Link>
-                  {(product.places.length > 0 || product.soon) && (
+                  {(product.places.length > 0 || product.part) && (
                     <div className={styles.places}>
                       {product.places.map((place) => (
                         <Link
@@ -109,22 +106,20 @@ function ProductGroups({
                           {place.title}
                         </Link>
                       ))}
-                      {/* In the row with the places, as text with a small
-                          state, since it is named and has no page yet. */}
-                      {product.soon && (
-                        <span className={styles.soon}>
-                          {product.soon}
-                          <helix-tag data-density="sm" tone="neutral">
-                            Coming Soon
+                      {/* In the row with the places, with its state. */}
+                      {product.part && (
+                        <Link className={styles.part} href={product.part.href}>
+                          {product.part.title}
+                          <helix-tag data-density="sm" tone={stateAppearance(product.part.state)}>
+                            {product.part.state}
                           </helix-tag>
-                        </span>
+                        </Link>
                       )}
                     </div>
                   )}
                 </li>
               ))}
             </ul>
-            {group.id === 'use' && featured}
           </div>
         )
       })}
@@ -132,42 +127,22 @@ function ProductGroups({
   )
 }
 
-/** The request and the first steps in the session Hartley's page shows. */
-const SCENE = {
-  ask: 'The cart total is wrong when someone applies the same discount code twice.',
-  steps: [
-    { target: 'applyDiscount', verb: 'Search' },
-    { target: 'src/cart/total.ts', verb: 'Read' },
-  ],
-}
-
 /**
- * The featured card under the Use side: one link, to Hartley's page, with a
- * moment of a session over its name. **It does not repeat Hartley's row**: no
- * second name, tag or line, and it opens the product's page, never an email.
- * The moment is decoration, so it is hidden from screen readers.
+ * The featured card, in the slot the Use row leaves beside Hartley: one link,
+ * to Hartley's page, and the one thing that page shows. **It does not repeat
+ * Hartley's row**: no mark, tag or line of its own, and it opens the product's
+ * page, never an email.
  */
 function Featured() {
   return (
     <Link className={styles.featured} href="/hartley">
-      {/* **One moment of the session on Hartley's page, set in type**: the
-          request and the first two steps, which a picture of the whole
-          window shrank to noise at a card's width. */}
       <strong>
         See Hartley at Work{' '}
         <span aria-hidden="true" className={styles.featuredArrow}>
           →
         </span>
       </strong>
-      <span aria-hidden="true" className={styles.featuredScene}>
-        <span className={styles.featuredAsk}>{SCENE.ask}</span>
-        {SCENE.steps.map((step) => (
-          <span className={styles.featuredStep} key={step.target}>
-            <span className={styles.featuredDone} />
-            {step.verb} <code>{step.target}</code>
-          </span>
-        ))}
-      </span>
+      <span>It finds and fixes a bug in a cart total.</span>
     </Link>
   )
 }
@@ -217,7 +192,9 @@ export function SiteMenu({
       open={open}
       placement={placement}
     >
-      <span slot="header">Menu</span>
+      <span slot="header">
+        <Wordmark />
+      </span>
       <div className={styles.navMenu}>
         {/* **Products, as the bar's panel has them**: the two sides, each
             product a link to its page with its mark, its state where it is
@@ -418,16 +395,19 @@ export function SiteNav({
             onhelix-before-open={(event) => setOpenPanel(event.currentTarget as HelixMegamenu)}
             /* Centered under the word, so the panel's width spreads either
                side of it and fits the window: from the word's start it ran out
-               of room and lost its featured card. */
+               of room. */
             placement="bottom"
             suppressHydrationWarning
           >
-            {/* **A floating panel, not a band** (the owner's lead, H, December
-                13, 2026): Build With beside Use, then the featured card. Each
-                product is its mark, name, state and line, with its places as
-                quiet links under it; everything else is on its page. */}
+            {/* **A floating panel in three columns, a row for each side**
+                (the owner's three columns, December 13, 2026): Build With's
+                three products across the first row, Use's two and the
+                featured card across the second. Each product is its mark,
+                name, state and line, with its places as quiet links under it;
+                everything else is on its page. */}
             <div className={styles.products}>
-              <ProductGroups featured={<Featured />} pathname={pathname} size={36} />
+              <ProductGroups pathname={pathname} size={32} />
+              <Featured />
             </div>
           </helix-megamenu>
           {SECTIONS.map((section) => (

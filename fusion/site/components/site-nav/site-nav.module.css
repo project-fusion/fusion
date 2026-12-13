@@ -45,9 +45,9 @@
 /* **The Products panel floats under the bar, a card of its own glass**, not a
    band joined to the bar (the owner's lead, H, December 13, 2026): the site's
    glass and blur, a hairline, the landing page's lit top edge and a cast. */
-/* Room for the two sides, the featured card under Use. */
+/* Room for three columns. */
 .navPanel {
-  --megamenu-size: 51rem;
+  --megamenu-size: 64rem;
 }
 
 .navPanel::part(surface) {
@@ -55,11 +55,11 @@
   /* Dense, as the bar's own glass is: the panel hangs over every page's hero,
      and at the site's 30% glass a bright band under it took muted text below
      its contrast and showed the headline through as a smudge. */
-  background: color-mix(in oklab, var(--helix-color-surface) 96%, transparent);
+  background: var(--helix-color-surface);
   /* A step stronger in dark, where the hairline went into the black. */
   border: var(--helix-border-thin) solid
     light-dark(
-      var(--helix-color-border),
+      color-mix(in oklab, var(--helix-color-foreground) 12%, transparent),
       color-mix(in oklab, var(--helix-color-foreground) 18%, transparent)
     );
   /* Hung below the bar with a gap, not laid over its lower edge. */
@@ -83,7 +83,10 @@
 }
 
 .navActions {
+  /* An edge where the list scrolls under the pinned actions. */
+  border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
   inline-size: 100%;
+  padding-block-start: var(--helix-space-md);
 }
 
 .navAction {
@@ -156,21 +159,6 @@
   margin-inline-end: calc(var(--helix-space-sm) * -1);
 }
 
-/* **Build With beside Use**, with a rule between them. Build With has three
-   products and Use two, so the featured card sits under Use and the two
-   columns end together. */
-.products {
-  display: grid;
-  gap: var(--helix-space-lg);
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  inline-size: min(48rem, calc(100vw - 2 * var(--helix-space-2xl) - 2 * var(--helix-space-lg)));
-}
-
-.products > * + * {
-  border-inline-start: var(--helix-border-thin) solid var(--helix-color-border);
-  padding-inline-start: var(--helix-space-lg);
-}
-
 .group {
   display: flex;
   flex-direction: column;
@@ -187,7 +175,7 @@
 .sections {
   display: flex;
   flex-direction: column;
-  gap: var(--helix-space-2xs);
+  gap: var(--helix-space-sm);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -199,7 +187,7 @@
 
   border-radius: var(--helix-radii-md);
   margin-inline: calc(var(--helix-space-sm) * -1);
-  padding: var(--helix-space-sm);
+  padding: var(--helix-space-xs) var(--helix-space-sm);
   transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
@@ -224,7 +212,7 @@
   font-weight: var(--helix-weight-regular);
   grid-template-columns: auto minmax(0, 1fr);
   padding: 0;
-  row-gap: var(--helix-space-2xs);
+  row-gap: 0;
   text-decoration: none;
   white-space: normal;
 }
@@ -252,6 +240,8 @@
   color: var(--helix-color-foreground-muted);
   font-size: var(--helix-text-sm);
   line-height: 1.45;
+  max-inline-size: 34ch;
+  text-wrap: pretty;
 }
 
 /* The places, as quiet links under the line, starting where the line does.
@@ -262,7 +252,7 @@
   display: flex;
   flex-wrap: wrap;
   font-size: var(--helix-text-sm);
-  gap: var(--helix-space-2xs) var(--helix-space-md);
+  gap: 0 var(--helix-space-md);
   margin: var(--helix-space-2xs) 0 0;
   padding-inline-start: calc(var(--mark-size) + var(--helix-space-md));
 }
@@ -271,8 +261,11 @@
    the product's semibold name stays the one heading in its row, and the
    page's ink with an underline where the pointer is. */
 .places a {
+  align-items: center;
   block-size: auto;
-  color: var(--helix-color-foreground-muted);
+  color: color-mix(in oklab, var(--helix-color-foreground) 82%, var(--helix-color-surface));
+  display: inline-flex;
+  gap: var(--helix-space-xs);
   font-weight: var(--helix-weight-regular);
   padding: 0;
   text-decoration: none;
@@ -288,13 +281,16 @@
   text-underline-offset: 0.2em;
 }
 
-/* A part that is named and has no page yet: text in the places' ink, then
-   its state, smaller than the Beta and Alpha tags beside a product's name. */
-.soon {
-  align-items: center;
-  color: var(--helix-color-foreground-muted);
-  display: inline-flex;
-  gap: var(--helix-space-xs);
+/* **The state tags, quiet** (queue row 788): a faint fill and the muted
+   word, a step smaller than the name, so a tag says where a product stands
+   without being read ahead of its name or taken for a link. */
+.productLink helix-tag,
+.places helix-tag {
+  --helix-size-tag: 1.125rem;
+  --helix-text-xs: 0.6875rem;
+  --tag-background-color: color-mix(in oklab, var(--helix-color-foreground) 7%, transparent);
+  --tag-border-color: transparent;
+  --tag-foreground-color: var(--helix-color-foreground-muted);
 }
 
 /* **The focus ring outside the text.** The nav's rule draws it inward, which
@@ -321,14 +317,66 @@
   }
 }
 
-/* **The featured card**, under the Use side: a tint, one moment of a
-   session set in type, and a name. */
+/* **Three columns, a row for each side** (the owner's three columns,
+   December 13, 2026). Build With's three products fill the first row; Use's
+   two and the featured card fill the second, so no column ends early. */
+.products {
+  column-gap: var(--helix-space-xl);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  inline-size: min(60rem, calc(100vw - 2 * var(--helix-space-2xl) - 2 * var(--helix-space-lg)));
+  row-gap: var(--helix-space-sm);
+}
+
+.products > .group {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.products > .group:first-child {
+  grid-row: 1;
+}
+
+.products > .group:nth-child(2) {
+  border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
+  grid-row: 2;
+  padding-block-start: var(--helix-space-sm);
+}
+
+.products .groupName {
+  grid-column: 1 / -1;
+}
+
+.products .list {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  grid-template-rows: auto auto;
+}
+
+/* Each product's places on one line across its row, however many lines its
+   description takes. */
+.products .product {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+
+.products .productLink {
+  align-content: start;
+}
+
+/* **The featured card**, in the slot the Use row leaves: a surface step, its
+   name and one line, its top level with the products beside it. */
 .featured {
-  /* Stretched, against the nav's rule for its links, which centers a link's
-     children: in a column that shrank the picture to nothing. */
-  align-items: stretch;
-  /* A blue tint, so the card is never the gray of a lit row above it. */
-  background-color: color-mix(in oklab, var(--helix-color-accent) light-dark(6%, 12%), transparent);
+  align-items: flex-start;
+  align-self: start;
+  background-color: light-dark(
+    color-mix(in oklab, var(--helix-color-foreground) 3%, var(--helix-color-surface)),
+    color-mix(in oklab, var(--helix-color-foreground) 6%, var(--helix-color-surface))
+  );
   block-size: auto;
   border-radius: var(--helix-radii-md);
   color: var(--helix-color-foreground);
@@ -336,12 +384,13 @@
   flex-direction: column;
   font-size: var(--helix-text-sm);
   font-weight: var(--helix-weight-regular);
+  gap: var(--helix-space-2xs);
+  grid-column: 3;
+  grid-row: 2;
   justify-content: start;
-  /* Out to the rows' lit edge, so a lit row and the card share both sides. */
-  gap: var(--helix-space-sm);
-  margin-block-start: var(--helix-space-md);
-  margin-inline: calc(var(--helix-space-sm) * -1);
-  padding: var(--helix-space-md) var(--helix-space-sm);
+  /* Below the Use label, level with the products beside it. */
+  margin-block-start: calc(var(--helix-space-sm) + 1lh + var(--helix-space-sm));
+  padding: var(--helix-space-md) var(--helix-space-lg);
   text-align: start;
   text-decoration: none;
   transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
@@ -349,60 +398,19 @@
 }
 
 .featured:hover {
-  background-color: color-mix(
-    in oklab,
-    var(--helix-color-accent) light-dark(10%, 18%),
-    transparent
+  background-color: light-dark(
+    color-mix(in oklab, var(--helix-color-foreground) 6%, var(--helix-color-surface)),
+    color-mix(in oklab, var(--helix-color-foreground) 10%, var(--helix-color-surface))
   );
-}
-
-/* **One moment of the session, set in type**: the request as the app draws
-   it, a bubble at the end, and two finished steps under it. */
-.featuredScene {
-  display: flex;
-  flex-direction: column;
-  font-size: var(--helix-text-xs);
-  gap: var(--helix-space-xs);
-}
-
-.featuredAsk {
-  align-self: end;
-  background: color-mix(
-    in oklab,
-    var(--helix-color-accent) light-dark(16%, 40%),
-    var(--helix-color-surface)
-  );
-  color: var(--helix-color-foreground);
-  border-radius: var(--helix-radii-md);
-  line-height: 1.45;
-  margin-block-end: var(--helix-space-2xs);
-  max-inline-size: 85%;
-  padding: var(--helix-space-xs) var(--helix-space-sm);
-}
-
-.featuredStep {
-  align-items: center;
-  color: var(--helix-color-foreground-muted);
-  display: flex;
-  gap: var(--helix-space-xs);
-}
-
-.featuredStep code {
-  color: var(--helix-color-foreground);
-  font-family: var(--helix-font-mono);
-}
-
-/* A finished step's dot, in the color the app gives one. */
-.featuredDone {
-  background: var(--helix-color-success, #1a9a4b);
-  border-radius: 50%;
-  block-size: 0.5rem;
-  flex: none;
-  inline-size: 0.5rem;
 }
 
 .featured > strong {
   font-weight: var(--helix-weight-semibold);
+}
+
+.featured > span {
+  color: var(--helix-color-foreground-muted);
+  text-wrap: balance;
 }
 
 .featuredArrow {
@@ -433,6 +441,23 @@
 
 .navMenu .places {
   margin-block-start: 0;
+  row-gap: 0;
+}
+
+/* A finger's reach in the drawer, wherever it is: each place a full target
+   tall. */
+.navMenu .places a {
+  min-block-size: var(--helix-size-target);
+}
+
+/* The places' targets reach up into the name's row, so the links sit under
+   the name as they do in the panel. */
+.navMenu .places {
+  margin-block-start: calc((var(--helix-size-target) - 1lh) / -2);
+}
+
+.navMenu .list {
+  gap: 0;
 }
 
 .sections {
@@ -447,7 +472,7 @@
   color: var(--helix-color-foreground);
   display: flex;
   font-size: var(--helix-text-md);
-  font-weight: var(--helix-weight-semibold);
+  font-weight: var(--helix-weight-regular);
   min-block-size: var(--helix-size-target);
   text-decoration: none;
 }
@@ -459,5 +484,6 @@
 /* The drawer is the whole screen on a phone: a strip of the page beside it
    is a second thing to read. */
 .siteDrawer {
+  --drawer-background-color: var(--helix-color-surface);
   --drawer-size: 26rem;
 }

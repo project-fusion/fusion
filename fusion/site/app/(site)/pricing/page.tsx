@@ -310,7 +310,10 @@ export default function Page() {
                   {offer.later && (
                     <div className={styles.term}>
                       <dt>{offer.later.label}</dt>
-                      <dd>{offer.later.value.replace(/\.$/, '')}. Coming soon.</dd>
+                      <dd>
+                        {offer.later.value.replace(/\.$/, '')}.
+                        {offer.later.state === 'Coming Soon' && ' Coming soon.'}
+                      </dd>
                     </div>
                   )}
                 </dl>
