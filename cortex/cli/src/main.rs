@@ -623,7 +623,6 @@ async fn consolidate(
     })
 }
 
-/// Runs `cortex ask` and prints its answer.
 /// A question, and how `ask` answers it.
 struct Question {
     text: String,
@@ -632,6 +631,7 @@ struct Question {
     shared: bool,
 }
 
+/// Runs `cortex ask` and prints its answer.
 async fn ask(
     memory: &Memory,
     question: &Question,

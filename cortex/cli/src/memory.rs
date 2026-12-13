@@ -240,6 +240,8 @@ pub struct Given {
     /// Where it came from: the addresses of its sources.
     pub source: String,
     pub trust: Trust,
+    /// Whether it came from the organization's shared memory.
+    pub shared: bool,
 }
 
 /// A fact the selection held for its trust, which `cortex confirm` places.
@@ -325,8 +327,19 @@ pub struct Placement {
     pub episodes: Vec<EpisodeView>,
     /// The fact as Engram holds it now, where it still does.
     pub fact: Option<FactView>,
+    /// A fact of the organization's shared memory, as the answer placed it:
+    /// its text and its address, `cortex-shared:<scope>#<id>`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shared: Option<SharedPlacement>,
     pub node: Option<Id>,
     pub reason: String,
+}
+
+/// A fact of shared memory an answer placed, as its trace recorded it.
+#[derive(Debug, Serialize)]
+pub struct SharedPlacement {
+    pub content: String,
+    pub uri: String,
 }
 
 /// An answer and the output node that holds it.
@@ -939,15 +952,7 @@ impl Memory {
             Some(weighted) => weighted,
             None => &Overlap,
         };
-        let now = Utc::now();
-        let age = |fact: &Fact| {
-            #[expect(
-                clippy::cast_precision_loss,
-                reason = "an age in seconds, far below where a float loses a day"
-            )]
-            let days = (now - fact.updated_at).num_seconds() as f32 / 86_400.0;
-            days
-        };
+        let age = ages(Utc::now());
         let floor = asking.floor.unwrap_or(if vector.is_some() {
             FLOOR_WITH_VECTORS
         } else {
@@ -960,23 +965,26 @@ impl Memory {
             .map(|(fact, _)| fact)
             .filter(|fact| selection.holds(fact))
             .collect();
-        let (chosen, origins, held) = self.choose(local, &withheld, asking, selection).await?;
-        let contested: HashSet<Id> = facts
-            .iter()
-            .chain(asking.shared.iter().map(|found| &found.fact))
-            .filter_map(|fact| fact.contests)
-            .collect();
+        let mine: HashSet<Id> = facts.iter().map(|fact| fact.id).collect();
+        let (chosen, origins, held) = self
+            .choose(local, &withheld, asking, selection, &mine, &age)
+            .await?;
+        let shared_nodes = shared_sources(&chosen, &mine);
+        let contested = contested(&facts, asking.shared);
 
-        let (items, given) = placed(question, &chosen, scorer, &origins, &contested);
+        let (items, given) = placed(
+            question,
+            &chosen,
+            scorer,
+            &Placing {
+                origins: &origins,
+                contested: &contested,
+                shared: &shared_nodes,
+            },
+        );
         let context = assemble(&items, Window::unbounded(), None);
 
-        let asked = Node::new(
-            Detail::Source {
-                content: question.to_owned(),
-                uri: None,
-            },
-            vec![],
-        );
+        let asked = source_node(question.to_owned(), None);
         let mut parents = vec![asked.id];
         parents.extend(given.iter().filter_map(|fact| fact.node));
         let shown = Node::new(
@@ -1003,7 +1011,10 @@ impl Memory {
         let output = output(&response, provider, &answer, started, shown.id);
         let trace = Id::new();
         let id = output.id;
-        self.append(trace, &[asked, shown, output]).await?;
+        let mut nodes = vec![asked];
+        nodes.extend(shared_nodes.into_values());
+        nodes.extend([shown, output]);
+        self.append(trace, &nodes).await?;
         self.trace
             .title(trace, Some(question))
             .await
@@ -1152,9 +1163,23 @@ impl Memory {
         withheld: &[&Fact],
         asking: &'a Asking<'_>,
         selection: Selection,
+        mine: &HashSet<Id>,
+        age: &dyn Fn(&Fact) -> f32,
     ) -> Outcome<(Vec<(&'a Fact, f32)>, HashMap<Id, String>, Vec<Withheld>)> {
+        // Shared facts are scored by similarity alone, so they meet the floor
+        // a vector meets, whatever this computer's facts are scored by.
+        let selection = Selection {
+            floor: asking.floor.unwrap_or(FLOOR_WITH_VECTORS),
+            ..selection
+        };
         let (mut origins, mut held) = self.withheld(&local, withheld).await?;
-        let together = alongside(local, shared(asking.shared, selection), selection.most);
+        // A shared fact with the id of one of this computer's, placed or not,
+        // is this computer's.
+        let found: Vec<(&Fact, f32)> = shared(asking.shared, selection, age)
+            .into_iter()
+            .filter(|(fact, _)| !mine.contains(&fact.id))
+            .collect();
+        let together = alongside(local, found, selection.most);
         let chosen: Vec<(&Fact, f32)> = together
             .iter()
             .map(|(fact, rank, _)| (*fact, *rank))
@@ -1164,17 +1189,19 @@ impl Memory {
                 origins.insert(fact.id, shared_source(fact));
             }
         }
-        held.extend(shared_held(asking, selection).map(|found| {
-            Withheld {
-                confirm_at: asking
-                    .approvals
-                    .map(|page| format!("{}/facts/{}", page.trim_end_matches('/'), found.fact.id)),
-                content: found.fact.content.clone(),
-                id: found.fact.id,
-                source: shared_source(&found.fact),
-                trust: found.fact.trust,
-            }
-        }));
+        held.extend(
+            shared_held(asking, selection)
+                .filter(|found| !mine.contains(&found.fact.id))
+                .map(|found| Withheld {
+                    confirm_at: asking.approvals.map(|page| {
+                        format!("{}/facts/{}", page.trim_end_matches('/'), found.fact.id)
+                    }),
+                    content: found.fact.content.clone(),
+                    id: found.fact.id,
+                    source: shared_source(&found.fact),
+                    trust: found.fact.trust,
+                }),
+        );
         Ok((chosen, origins, held))
     }
 
@@ -1774,11 +1801,58 @@ async fn question_vector(
     }
 }
 
-/// The context's parts: the instruction, each fact with why it was placed,
-/// and the question last.
-/// The context's items for `chosen`, each fact labeled by its trust as
-/// [`label::fact`] labels it, with `origins` naming its source, and what each
-/// fact was given.
+/// A source node for each fact of `chosen` that is not one of this
+/// computer's (`mine`), by the fact's id: shared memory's facts, recorded so
+/// `why` names them, under an address that says where each came from.
+fn shared_sources(chosen: &[(&Fact, f32)], mine: &HashSet<Id>) -> HashMap<Id, Node> {
+    chosen
+        .iter()
+        .filter(|(fact, _)| !mine.contains(&fact.id))
+        .map(|(fact, _)| {
+            (
+                fact.id,
+                source_node(
+                    fact.content.clone(),
+                    Some(format!(
+                        "{SHARED_URI}{}#{}",
+                        crate::settings::scope_text(&fact.scope),
+                        fact.id
+                    )),
+                ),
+            )
+        })
+        .collect()
+}
+
+/// The facts a less trusted fact of `facts` or `shared` contradicts.
+fn contested(facts: &[Fact], shared: &[Found]) -> HashSet<Id> {
+    facts
+        .iter()
+        .chain(shared.iter().map(|found| &found.fact))
+        .filter_map(|fact| fact.contests)
+        .collect()
+}
+
+/// A source node of `content`, from `uri` where it has an address.
+fn source_node(content: String, uri: Option<String>) -> Node {
+    Node::new(Detail::Source { content, uri }, vec![])
+}
+
+/// A fact's age in days at `now`, which its confidence decays by.
+fn ages(now: DateTime<Utc>) -> impl Fn(&Fact) -> f32 + Copy {
+    move |fact: &Fact| {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "an age in seconds, far below where a float loses a day"
+        )]
+        let days = (now - fact.updated_at).num_seconds() as f32 / 86_400.0;
+        days
+    }
+}
+
+/// The address a fact of shared memory is recorded under in a trace.
+const SHARED_URI: &str = "cortex-shared:";
+
 /// Where a fact of shared memory came from, as the context names it.
 fn shared_source(fact: &Fact) -> String {
     format!(
@@ -1795,18 +1869,36 @@ fn shared_held<'a>(
 ) -> impl Iterator<Item = &'a Found> + 'a {
     asking.shared.iter().filter(move |found| {
         found.fact.is_current()
-            && found.similarity.max(0.0) >= selection.floor
+            && fusion_cortex_recall::similarity(found) >= selection.floor
             && selection.holds_shared(found)
     })
 }
 
+/// What `placed` labels each fact by.
+struct Placing<'a> {
+    /// Each fact's source, by its id.
+    origins: &'a HashMap<Id, String>,
+    /// The facts a less trusted fact contradicts.
+    contested: &'a HashSet<Id>,
+    /// The source node of each fact of shared memory, by the fact's id.
+    shared: &'a HashMap<Id, Node>,
+}
+
+/// The context's parts: the instruction, each fact with why it was placed,
+/// and the question last. Each fact is labeled by its trust as
+/// [`label::fact`] labels it, a fact of shared memory says so, and what each
+/// fact was given comes back beside the parts.
 fn placed(
     question: &str,
     chosen: &[(&Fact, f32)],
     scorer: &dyn Scorer,
-    origins: &HashMap<Id, String>,
-    contested: &HashSet<Id>,
+    placing: &Placing<'_>,
 ) -> (Vec<Item>, Vec<Given>) {
+    let Placing {
+        origins,
+        contested,
+        shared,
+    } = placing;
     let untrusted = chosen
         .iter()
         .any(|(fact, _)| fact.trust == Trust::Untrusted);
@@ -1825,23 +1917,32 @@ fn placed(
         let reason = scorer.explain(question, fact);
         let source = origins.get(&fact.id).cloned().unwrap_or_default();
         let is_contested = contested.contains(&fact.id);
-        let message = label::fact(fact, &source, is_contested);
+        let node = fact
+            .node
+            .or_else(|| shared.get(&fact.id).map(|node| node.id));
+        let from_shared = shared.contains_key(&fact.id);
+        let mut message = label::fact(fact, &source, is_contested);
+        if from_shared {
+            // Another person's fact reads as theirs, never as this person's.
+            message = message.replacen("Fact: ", &format!("Fact from {source}: "), 1);
+        }
         items.push(
             Item::new(
                 Part::Facts,
                 Message::text(Role::User, message.clone()),
                 reason.clone(),
             )
-            .from(fact.node.into_iter().collect()),
+            .from(node.into_iter().collect()),
         );
         given.push(Given {
             content: fact.content.clone(),
             contested: is_contested,
             id: fact.id,
             message,
-            node: fact.node,
+            node,
             reason,
             rank: *rank,
+            shared: from_shared,
             source,
             trust: fact.trust,
         });
@@ -1978,9 +2079,20 @@ fn derivation(graph: &Graph, held: &Held, answer: &Node) -> Derived {
                 .into_iter()
                 .filter_map(|source| held.episode(*episodes.get(&source)?))
                 .collect();
+            let shared = node.and_then(|node| match &graph.get(node)?.detail {
+                Detail::Source {
+                    content,
+                    uri: Some(uri),
+                } if uri.starts_with(SHARED_URI) => Some(SharedPlacement {
+                    content: content.clone(),
+                    uri: uri.clone(),
+                }),
+                _ => None,
+            });
             Placement {
                 episodes: rests_on,
                 fact,
+                shared,
                 node,
                 reason: placed.reason.clone(),
             }
@@ -2329,6 +2441,36 @@ mod tests {
         assert_eq!(
             held[0].1.unwrap(),
             format!("https://app.example.com/memory/facts/{}", shared[1].fact.id)
+        );
+        assert_eq!(
+            held[1].1.unwrap(),
+            format!("https://app.example.com/memory/facts/{}", shared[2].fact.id),
+        );
+        let ours = asked.facts.iter().find(|given| given.shared).unwrap();
+        assert!(
+            ours.message
+                .starts_with("Fact from shared memory, organization: "),
+            "the model is told whose it is: {}",
+            ours.message
+        );
+        assert!(asked
+            .facts
+            .iter()
+            .filter(|given| !given.shared)
+            .all(|given| !given.message.contains("shared memory")));
+
+        let Why::Answer { derivation, .. } = memory.why(None).await.unwrap() else {
+            panic!("an answer");
+        };
+        let traced: Vec<&str> = derivation
+            .facts
+            .iter()
+            .filter_map(|placed| placed.shared.as_ref().map(|shared| shared.uri.as_str()))
+            .collect();
+        assert_eq!(
+            traced,
+            [format!("cortex-shared:organization#{}", shared[0].fact.id).as_str()],
+            "why names the shared fact and where it came from"
         );
     }
 

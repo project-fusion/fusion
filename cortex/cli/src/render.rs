@@ -3,6 +3,7 @@
 use std::fmt::Write as _;
 
 use chrono::{DateTime, Local, Utc};
+use fusion_cortex_recall::label;
 use fusion_rules::style::Paint;
 
 use crate::{
@@ -178,6 +179,19 @@ pub fn asked(report: &Asked, paint: Paint) -> String {
             report.floor
         ))
     );
+    for given in report.facts.iter().filter(|given| given.shared) {
+        let _ = write!(
+            out,
+            "\n{} {}\n  {}\n",
+            paint.bold("from shared memory"),
+            label::printable(&given.content),
+            paint.dim(&format!(
+                "{}, {}",
+                label::printable(&given.source),
+                given.trust
+            ))
+        );
+    }
     for held in &report.held {
         let confirm = match &held.confirm_at {
             Some(page) => format!("Confirm it in your browser: {page}"),
@@ -200,10 +214,14 @@ pub fn asked(report: &Asked, paint: Paint) -> String {
             out,
             "\n{} {content}\n  {}\n",
             paint.bold("held for its trust"),
-            paint.dim(&format!("{}, from {}. {confirm}", held.trust, held.source))
+            paint.dim(&format!(
+                "{}, from {}. {confirm}",
+                held.trust,
+                label::printable(&held.source)
+            ))
         );
     }
-    if !report.held.is_empty() {
+    if !report.held.is_empty() || report.facts.iter().any(|given| given.shared) {
         out.push('\n');
     }
     let _ = write!(
@@ -271,6 +289,17 @@ pub fn why(report: &Why, paint: Paint) -> String {
                 );
             }
             for placed in &derivation.facts {
+                if let Some(shared) = &placed.shared {
+                    let _ = writeln!(
+                        out,
+                        "    {} {}\n      {}",
+                        paint.bold("shared fact"),
+                        label::printable(&shared.content),
+                        paint.dim(&label::printable(&shared.uri))
+                    );
+                    let _ = writeln!(out, "      {} {}", paint.dim("placed:"), placed.reason);
+                    continue;
+                }
                 let content = placed
                     .fact
                     .as_ref()

@@ -1088,23 +1088,40 @@ impl Selection {
     }
 }
 
+/// `found`'s similarity as a score from zero to one: below zero is zero, and
+/// anything not a number, or above one, is held to the range, so a service
+/// cannot rank its facts above every other.
+#[must_use]
+pub fn similarity(found: &Found) -> f32 {
+    if found.similarity.is_finite() {
+        found.similarity.clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
 /// The facts of a shared store that `selection` places, best first.
 ///
-/// A fact's score is its confidence times half again its similarity above
-/// zero, as [`relevant`] scores a fact by [`Vector`] alone, and the floor
-/// applies to that similarity. Held facts, and facts no longer current, are
-/// left out.
+/// A fact's score is its confidence, decayed by its age as [`relevant`]
+/// decays it, times half again its [`similarity`], as [`relevant`] scores a
+/// fact by [`Vector`] alone; the floor applies to that similarity. Held
+/// facts, and facts no longer current, are left out.
 #[must_use]
-pub fn shared(found: &[Found], selection: Selection) -> Vec<(&Fact, f32)> {
+pub fn shared(
+    found: &[Found],
+    selection: Selection,
+    age_days: impl Fn(&Fact) -> f32,
+) -> Vec<(&Fact, f32)> {
     let mut ranked: Vec<(&Fact, f32)> = found
         .iter()
         .filter(|found| found.fact.is_current() && !selection.holds_shared(found))
         .filter_map(|found| {
-            let similarity = found.similarity.max(0.0);
-            (similarity >= selection.floor && found.fact.confidence >= 0.1).then_some((
-                &found.fact,
-                found.fact.confidence * (0.5 + 0.5 * similarity),
-            ))
+            let similarity = similarity(found);
+            let confidence = found
+                .fact
+                .decayed_confidence(age_days(&found.fact), selection.half_life_days);
+            (similarity >= selection.floor && confidence >= 0.1)
+                .then_some((&found.fact, confidence * (0.5 + 0.5 * similarity)))
         })
         .collect();
     ranked.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -1116,7 +1133,8 @@ pub fn shared(found: &[Found], selection: Selection) -> Vec<(&Fact, f32)> {
 /// with its score and where it came from.
 ///
 /// Each list is ranked on its own first, by [`relevant`] and [`shared`]; a
-/// fact both hold, by id, is placed once, from this computer.
+/// fact both hold, by id, is placed once, from this computer, and a shared
+/// fact listed twice is placed once.
 ///
 /// ```
 /// use fusion_cortex_engram::{Fact, Scope, Trust};
@@ -1143,7 +1161,7 @@ pub fn alongside<'a>(
         .map(|(fact, score)| (fact, score, Origin::Local))
         .collect();
     for (fact, score) in shared {
-        if !placed.iter().any(|(mine, _, _)| mine.id == fact.id) {
+        if !placed.iter().any(|(placed, _, _)| placed.id == fact.id) {
             placed.push((fact, score, Origin::Shared));
         }
     }
@@ -1198,14 +1216,14 @@ mod tests {
             found("held", Trust::Person, true, 0.95),
             found("opposite", Trust::Tool, false, -0.5),
         ];
-        let placed = shared(&found, Selection::top(8).floor(0.3));
+        let placed = shared(&found, Selection::top(8).floor(0.3), |_| 0.0);
         let contents: Vec<&str> = placed
             .iter()
             .map(|(fact, _)| fact.content.as_str())
             .collect();
         assert_eq!(contents, ["near"]);
 
-        let all = shared(&found, Selection::top(8));
+        let all = shared(&found, Selection::top(8), |_| 0.0);
         let contents: Vec<&str> = all.iter().map(|(fact, _)| fact.content.as_str()).collect();
         assert_eq!(
             contents,
@@ -1213,12 +1231,38 @@ mod tests {
             "below zero is zero, not negative"
         );
 
-        let open = shared(&found, Selection::top(8).open());
+        let open = shared(&found, Selection::top(8).open(), |_| 0.0);
         assert_eq!(
             open.len(),
             4,
             "open places what is held for trust, but not what the service holds"
         );
+    }
+
+    #[test]
+    fn a_shared_score_out_of_range_ranks_no_higher_than_one_and_old_facts_fade() {
+        let found = vec![
+            found("inflated", Trust::Tool, false, 5.0),
+            found("infinite", Trust::Tool, false, f32::INFINITY),
+            found("exact", Trust::Tool, false, 1.0),
+        ];
+        let placed = shared(&found, Selection::top(8), |_| 0.0);
+        let ranks: Vec<f32> = placed.iter().map(|(_, rank)| *rank).collect();
+        assert!(
+            ranks.iter().all(|rank| *rank <= 0.9 + f32::EPSILON),
+            "{ranks:?}"
+        );
+
+        let fresh = shared(&found[2..], Selection::top(8), |_| 0.0)[0].1;
+        let old = shared(&found[2..], Selection::top(8), |_| 90.0)[0].1;
+        assert!(old < fresh / 4.0, "three half-lives: {old} against {fresh}");
+    }
+
+    #[test]
+    fn a_shared_fact_listed_twice_is_placed_once() {
+        let ours = Fact::new("ours", vec![], 0.9).within(Scope::Organization);
+        let placed = alongside(vec![], vec![(&ours, 0.7), (&ours, 0.6)], 8);
+        assert_eq!(placed.len(), 1);
     }
 
     #[test]
