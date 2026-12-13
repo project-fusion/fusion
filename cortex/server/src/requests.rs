@@ -6,6 +6,12 @@
 //! request; only an approval from the same person's own session (a view
 //! token) records its episodes. A model that drives a terminal can make a
 //! request, never the yes.
+//!
+//! **A request keeps its words only while it waits.** Approved, its text is
+//! the episodes'; withdrawn, it was never shared: either way its items,
+//! `via` and `model` go at once. The worker's pass deletes each request that
+//! expired waiting, each withdrawn, and each approved more than
+//! [`DECIDED_KEPT`] ago.
 
 use chrono::{DateTime, Duration, Utc};
 use fusion_cortex_core::postgres::Database;
@@ -422,7 +428,8 @@ pub(crate) async fn one(database: &Database, id: Uuid) -> Result<Option<Pending>
 
 /// Moves the request `id` from `from` to `to`, returning whether it was in
 /// `from`. Taking a request to `approving` also counts its person's
-/// approvals of the day, and refuses past [`APPROVALS`].
+/// approvals of the day, and refuses past [`APPROVALS`]. Taking it to
+/// `approved` or `withdrawn` takes its text, `via` and `model` out.
 pub(crate) async fn shift(
     database: &Database,
     id: Uuid,
@@ -465,8 +472,13 @@ pub(crate) async fn shift(
             ));
         }
     }
+    // A request decided keeps none of the words it carried: approved, they
+    // are the episodes now; withdrawn, they were never shared.
     let moved = sqlx::query(
-        "UPDATE requests SET state = $3, decided_at = $4
+        "UPDATE requests SET state = $3, decided_at = $4,
+             items = CASE WHEN $3 IN ('approved', 'withdrawn') THEN '[]'::jsonb ELSE items END,
+             via = CASE WHEN $3 IN ('approved', 'withdrawn') THEN NULL ELSE via END,
+             model = CASE WHEN $3 IN ('approved', 'withdrawn') THEN NULL ELSE model END
          WHERE id = $1 AND state = $2
            AND ($2 <> 'pending' OR $3 = 'withdrawn' OR expires_at > $4)",
     )
@@ -479,4 +491,29 @@ pub(crate) async fn shift(
     .map_err(failed)?;
     transaction.commit().await.map_err(failed)?;
     Ok(moved.rows_affected() == 1)
+}
+
+/// How long an approved request's empty row is kept: as long as it counts
+/// against its person's approvals of the day.
+pub const DECIDED_KEPT: Duration = Duration::days(1);
+
+/// Deletes the requests nothing needs any more, returning how many: each
+/// that expired waiting, with the words its person never approved; each
+/// withdrawn; and each approved more than [`DECIDED_KEPT`] ago. A request
+/// half approved stays, for its approval to finish.
+pub(crate) async fn sweep(database: &Database, now: DateTime<Utc>) -> Result<u64, Refusal> {
+    let mut transaction = database.begin().await.map_err(failed)?;
+    let swept = sqlx::query(
+        "DELETE FROM requests
+         WHERE (state = 'pending' AND expires_at <= $1)
+            OR state = 'withdrawn'
+            OR (state = 'approved' AND decided_at <= $2)",
+    )
+    .bind(now)
+    .bind(now - DECIDED_KEPT)
+    .execute(&mut *transaction)
+    .await
+    .map_err(failed)?;
+    transaction.commit().await.map_err(failed)?;
+    Ok(swept.rows_affected())
 }

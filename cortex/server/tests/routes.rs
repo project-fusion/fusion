@@ -13,7 +13,8 @@ use fusion_cortex_core::{
 };
 use fusion_cortex_engram::{store::Store, Fact, Trust};
 use fusion_cortex_server::{
-    Authorizer, Keys, Member, Organization, Refusal, Role, Server, Stores, APPROVALS,
+    Authorizer, Keys, Member, Organization, Pass, Refusal, Role, Server, Stores, Unmetered, Worker,
+    APPROVALS,
 };
 use http_body_util::BodyExt;
 use hyper::{body::Bytes, Method, Request, StatusCode};
@@ -1016,6 +1017,140 @@ async fn a_reader_learns_which_facts_it_copied_were_forgotten() {
             )
             .await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
+    })
+    .await;
+}
+
+/// Each of the organization's requests: its state, and whether it still
+/// holds any text, `via` or `model`.
+async fn kept(world: &World) -> HashMap<Uuid, (String, bool)> {
+    let held = world.stores.held(world.organization).unwrap();
+    let mut transaction = held.begin().await.unwrap();
+    let rows: Vec<(Uuid, String, bool)> = sqlx::query_as(
+        "SELECT id, state, (items <> '[]'::jsonb OR via IS NOT NULL OR model IS NOT NULL)
+         FROM requests",
+    )
+    .fetch_all(&mut *transaction)
+    .await
+    .unwrap();
+    transaction.commit().await.unwrap();
+    rows.into_iter()
+        .map(|(id, state, words)| (id, (state, words)))
+        .collect()
+}
+
+/// One worker pass over the world's organization, with no model.
+async fn sweep(world: &World) -> Pass {
+    let platform = Arc::new(Platform {
+        organization: world.organization,
+        roles: HashMap::new(),
+    });
+    Worker::new(
+        "sweeper",
+        Arc::clone(&world.stores),
+        platform,
+        Arc::new(Unpaid),
+        Arc::new(Unmetered),
+    )
+    .pass(world.organization)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_decided_request_keeps_no_words_and_the_worker_sweeps_what_nothing_needs() {
+    within(|world| async move {
+        let approved = world.ask("cli-alice", "Deploys are on Fridays.").await;
+        assert_eq!(
+            world.approve("page-alice", approved).await.0,
+            StatusCode::OK
+        );
+        let withdrawn = world.ask("cli-alice", "never mind").await;
+        assert_eq!(
+            world
+                .call(
+                    "cli-alice",
+                    Method::DELETE,
+                    &format!("requests/{withdrawn}"),
+                    json!({})
+                )
+                .await
+                .0,
+            StatusCode::OK
+        );
+        let now = kept(&world).await;
+        assert_eq!(
+            now[&approved],
+            ("approved".to_owned(), false),
+            "approved, its words are the episode's alone"
+        );
+        assert_eq!(
+            now[&withdrawn],
+            ("withdrawn".to_owned(), false),
+            "withdrawn, its words go at once"
+        );
+
+        let expired = world.ask("cli-alice", "The train leaves at noon.").await;
+        world
+            .sql(
+                "UPDATE requests SET expires_at = now() - interval '1 minute' WHERE id = $1",
+                expired,
+            )
+            .await;
+        let old = world.ask("cli-alice", "The API is in Go.").await;
+        assert_eq!(world.approve("page-alice", old).await.0, StatusCode::OK);
+        world
+            .sql(
+                "UPDATE requests SET decided_at = now() - interval '25 hours' WHERE id = $1",
+                old,
+            )
+            .await;
+        let halfway = world.ask("cli-alice", "Lunch is at one.").await;
+        world
+            .sql(
+                "UPDATE requests SET state = 'approving' WHERE id = $1",
+                halfway,
+            )
+            .await;
+        let waiting = world.ask("cli-alice", "The office closes at six.").await;
+        assert_eq!(
+            kept(&world).await[&expired],
+            ("pending".to_owned(), true),
+            "an expired request holds its words until the sweep"
+        );
+
+        assert_eq!(
+            sweep(&world).await,
+            Pass::Waiting("no model"),
+            "the sweep runs without a model"
+        );
+        let after = kept(&world).await;
+        assert!(
+            !after.contains_key(&expired),
+            "expired: gone with its words"
+        );
+        assert!(!after.contains_key(&withdrawn), "withdrawn: gone");
+        assert!(!after.contains_key(&old), "approved a day ago: gone");
+        assert_eq!(
+            after[&approved],
+            ("approved".to_owned(), false),
+            "approved today: kept, empty, for the day's count"
+        );
+        assert_eq!(
+            after[&halfway].0, "approving",
+            "half approved: kept to finish"
+        );
+        assert_eq!(
+            after[&waiting],
+            ("pending".to_owned(), true),
+            "waiting: kept"
+        );
+        assert_eq!(after.len(), 3);
+        assert_eq!(
+            world.approve("page-alice", halfway).await.0,
+            StatusCode::OK,
+            "the half-approved request still finishes"
+        );
     })
     .await;
 }
