@@ -81,10 +81,11 @@ export default styles(
       collectionInsetBlock: null,
       collectionInsetInline: null,
       tableHeadingBackgroundColor: null,
+      tableHeadingBleedRadius: null,
       tableHeadingLayer: null,
       tableHeadingPosition: null,
     },
-    props: { bleed: oneOf([true, 'inset'], false) },
+    props: { bleed: oneOf(['inset', 'none']) },
     stylesheet: 'table/root/table-root.generated.css',
   },
   ({ hook, include, keyframes, on, own, rule }) => {
@@ -328,6 +329,7 @@ export default styles(
             {
               own: {
                 tableHeadingBackgroundColor: hook.headingBackgroundColor,
+                tableHeadingBleedRadius: token('radii-none'),
                 tableHeadingLayer: token('layer-sticky'),
                 tableHeadingPosition: 'sticky',
               },
@@ -360,9 +362,11 @@ export default styles(
           }),
         ]),
       ]),
-      /* **`bleed`: the words stay on the table's edge, and the headings' fill and a
-         row's fill reach past both ends of them**, rounded where they reach out, as
-         Data Table's do. The rules stay on the words' column.
+      /* **The headings' fill and a row's fill reach past both ends of the words,
+         unless `bleed="none"`**, rounded where they reach out, as Data Table's do.
+         The words stay on the table's edge, and the rules on the words' column.
+         Ending at the words, a fill put a row's first word flush on its edge
+         (reported for Data Table on December 12, 2026).
 
          The host is the box that scrolls sideways, so it takes the room: pulled out
          by a negative margin and given back as padding, inside the box that clips.
@@ -374,8 +378,8 @@ export default styles(
          headings, and every one of them reads it from the private values set here.
          Each is reset on every table, so a table inside a cell of a table that
          bleeds draws nothing it did not ask for: `table-bleed` is the reach,
-         `table-bleed-fill` the content of the boxes that draw it, so a table that
-         does not bleed draws none, `table-bleed-position` makes a cell the box its
+         `table-bleed-fill` the content of the boxes that draw it, so a table with
+         `bleed="none"` draws none, `table-bleed-position` makes a cell the box its
          reach is placed against, `table-bleed-start` and `table-bleed-end` the reach
          on the first and the last box of a row, set by the row and, for the
          headings, here, and the rest the inset form's, below. */
@@ -395,7 +399,7 @@ export default styles(
             },
           }),
           rule(
-            { bleed: true },
+            { bleed: { not: 'none' } },
             {
               marginInline: product(own.tableBleed, '-1'),
               own: { tableBleed: hook.bleed, tableBleedFill: '""', tableBleedPosition: 'relative' },
@@ -424,7 +428,7 @@ export default styles(
       on('table', [
         web([
           rule(
-            { bleed: true },
+            { bleed: { not: 'none' } },
             {
               boxSizing: 'content-box',
               marginInline: product(own.tableBleed, '-1'),
@@ -440,18 +444,22 @@ export default styles(
         {
           part: 'head',
           selector:
-            ':host([bleed]) [part="head"] > slot:first-child::slotted(helix-table-column:first-of-type)',
+            ':host(:not([bleed="none"])) [part="head"] > slot:first-child::slotted(helix-table-column:first-of-type)',
         },
         [web([rule({ own: { tableBleedStart: own.tableBleed } })])],
       ),
-      on({ part: 'head', selector: ':host([bleed]) ::slotted(helix-table-column:last-of-type)' }, [
-        web([rule({ own: { tableBleedEnd: own.tableBleed } })]),
-      ]),
+      on(
+        {
+          part: 'head',
+          selector: ':host(:not([bleed="none"])) ::slotted(helix-table-column:last-of-type)',
+        },
+        [web([rule({ own: { tableBleedEnd: own.tableBleed } })])],
+      ),
       on(
         {
           part: 'head',
           selector:
-            ':host([bleed]:not([windowed])) [part="head"] > :is([part="expand-head"], [part="grip-head"], [part="select-all"]):first-child',
+            ':host(:not([bleed="none"]):not([windowed])) [part="head"] > :is([part="expand-head"], [part="grip-head"], [part="select-all"]):first-child',
         },
         [web([rule({ position: 'relative' })])],
       ),
@@ -459,7 +467,7 @@ export default styles(
         {
           part: 'head',
           selector:
-            ':host([bleed]) [part="head"] > :is([part="expand-head"], [part="grip-head"], [part="select-all"]):first-child::before',
+            ':host(:not([bleed="none"])) [part="head"] > :is([part="expand-head"], [part="grip-head"], [part="select-all"]):first-child::before',
         },
         [
           web([
@@ -476,6 +484,17 @@ export default styles(
             }),
           ]),
         ],
+      ),
+      /* **Square while the headings stick**, as a column's reach is then, since
+         the rows scroll under them and a rounded corner showed a row passing
+         beneath. */
+      on(
+        {
+          part: 'head',
+          selector:
+            ':host([windowed]) [part="head"] > :is([part="expand-head"], [part="grip-head"], [part="select-all"]):first-child::before',
+        },
+        [web([rule({ borderRadius: token('radii-none') })])],
       ),
       keyframes('table-edges', {
         '0%': { '--_table-fade-end': own.tableFadeSize, '--_table-fade-start': '0rem' },

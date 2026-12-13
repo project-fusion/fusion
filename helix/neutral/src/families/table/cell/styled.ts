@@ -168,7 +168,7 @@ export default styles(
     ]),
     /* **A table's `bleed`, on the first and last cell of a row.** The row says
        which cell is which through the reach at its start and its end, and the
-       table sets the rest of what this reads. In a table that does not bleed,
+       table sets the rest of what this reads. In a table with `bleed="none"`,
        every one of them is unset and nothing here draws.
 
        Written out: `::before` is the reach before the cell, and in the inset
