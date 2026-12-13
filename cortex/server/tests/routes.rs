@@ -455,6 +455,14 @@ async fn its_person_or_an_admin_withdraws_a_request() {
                 .call("cli-carol", Method::DELETE, &path, json!({}))
                 .await
                 .0,
+            StatusCode::FORBIDDEN,
+            "an admin decides about others only in their own session"
+        );
+        assert_eq!(
+            world
+                .call("page-carol", Method::DELETE, &path, json!({}))
+                .await
+                .0,
             StatusCode::OK
         );
     })
@@ -640,8 +648,16 @@ async fn a_member_forgets_their_own_and_an_admin_anyones_from_a_session() {
                 .call("cli-carol", Method::DELETE, &path, json!({}))
                 .await
                 .0,
+            StatusCode::FORBIDDEN,
+            "not from a terminal"
+        );
+        assert_eq!(
+            world
+                .call("page-carol", Method::DELETE, &path, json!({}))
+                .await
+                .0,
             StatusCode::OK,
-            "an admin forgets anyone's episode"
+            "an admin forgets anyone's episode from their own session"
         );
 
         a_fact(&world, "alice", "share", "Standup is at nine.").await;
@@ -788,6 +804,94 @@ async fn confirming_one_side_of_a_contest_ends_it() {
         let stands = store.fact(original.id).await.unwrap().unwrap();
         assert_eq!((stands.superseded_by, stands.contests), (None, None));
         assert_eq!(stands.trust, Trust::Person);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn forgetting_a_person_takes_their_words_from_confirmed_facts_and_requests() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let fact = a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let path = format!("facts/{}/confirm", fact.id.0);
+        assert_eq!(
+            world
+                .call("page-bob", Method::POST, &path, json!({}))
+                .await
+                .0,
+            StatusCode::OK
+        );
+        world.ask("cli-alice", "still waiting").await;
+
+        let (_, mine) = world
+            .call("cli-carol", Method::GET, "requests?all=true", json!({}))
+            .await;
+        assert_eq!(
+            length(&mine, "requests"),
+            0,
+            "all=true from a terminal is one's own"
+        );
+
+        let (status, answer) = world
+            .call("page-carol", Method::DELETE, "authors/alice", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(
+            store.fact(fact.id).await.unwrap(),
+            None,
+            "bob's yes does not keep her words"
+        );
+        assert_eq!(
+            store.episodes().await.unwrap().len(),
+            0,
+            "nor his copy of them"
+        );
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        let left: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM requests WHERE author = 'account:alice' AND items <> '[]'::jsonb",
+        )
+        .fetch_one(&mut *transaction)
+        .await
+        .unwrap();
+        transaction.commit().await.unwrap();
+        assert_eq!(left, 0, "nor her requests' text");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn confirming_ones_own_fact_raises_it_and_leaves_its_contest_open() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let original = a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let request = world.ask("cli-bob", "Deploys are on Thursdays.").await;
+        let (_, approved) = world.approve("page-bob", request).await;
+        let episode: Uuid = approved["episodes"][0].as_str().unwrap().parse().unwrap();
+        let challenge = Fact::new("Deploys are on Thursdays.", vec![Id(episode)], 0.8);
+        store
+            .assert_fact(&challenge, Some(original.id))
+            .await
+            .unwrap();
+
+        let path = format!("facts/{}/confirm", original.id.0);
+        assert_eq!(
+            world
+                .call("page-alice", Method::POST, &path, json!({}))
+                .await
+                .0,
+            StatusCode::OK
+        );
+        let contesting = store.fact(challenge.id).await.unwrap().unwrap();
+        assert_eq!(
+            contesting.superseded_by, None,
+            "her own yes does not win her contest"
+        );
+        assert_eq!(contesting.contests, Some(original.id));
+        assert_eq!(
+            store.fact(original.id).await.unwrap().unwrap().trust,
+            Trust::Person
+        );
     })
     .await;
 }

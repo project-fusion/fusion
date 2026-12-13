@@ -266,7 +266,7 @@ pub(crate) async fn make(
     };
     let mut transaction = database.begin().await.map_err(failed)?;
     // One person's requests are counted and made one at a time.
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1 || current_schema(), 0))")
         .bind(format!("cortex-requests:{author}"))
         .execute(&mut *transaction)
         .await
@@ -332,9 +332,13 @@ pub(crate) async fn waiting(
 /// written after.
 pub(crate) async fn withdraw_all(database: &Database, author: &str) -> Result<u64, Refusal> {
     let mut transaction = database.begin().await.map_err(failed)?;
+    // Their words go from every request of theirs, decided or not.
     let withdrawn = sqlx::query(
-        "UPDATE requests SET state = 'withdrawn', decided_at = $2
-         WHERE author = $1 AND state IN ('pending', 'approving')",
+        "UPDATE requests
+         SET state = CASE WHEN state IN ('pending', 'approving') THEN 'withdrawn' ELSE state END,
+             decided_at = COALESCE(decided_at, $2),
+             items = '[]'::jsonb, via = NULL, model = NULL
+         WHERE author = $1",
     )
     .bind(author)
     .bind(Utc::now())
@@ -343,6 +347,26 @@ pub(crate) async fn withdraw_all(database: &Database, author: &str) -> Result<u6
     .map_err(failed)?;
     transaction.commit().await.map_err(failed)?;
     Ok(withdrawn.rows_affected())
+}
+
+/// Takes the text of the episode `episode` out of the request that wrote
+/// it: what forgetting one episode forgets here.
+pub(crate) async fn forget_text(database: &Database, episode: Uuid) -> Result<(), Refusal> {
+    let mut transaction = database.begin().await.map_err(failed)?;
+    sqlx::query(
+        "UPDATE requests
+         SET items = (
+             SELECT COALESCE(jsonb_agg(item), '[]'::jsonb)
+             FROM jsonb_array_elements(items) AS item
+             WHERE item->>'episode' <> $1::text
+         )
+         WHERE items @> jsonb_build_array(jsonb_build_object('episode', $1::text))",
+    )
+    .bind(episode.to_string())
+    .execute(&mut *transaction)
+    .await
+    .map_err(failed)?;
+    transaction.commit().await.map_err(failed)
 }
 
 /// Whether the request `id` is still in `state`.
@@ -391,7 +415,7 @@ pub(crate) async fn shift(
         let Some(author) = author else {
             return Ok(false);
         };
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1 || current_schema(), 0))")
             .bind(format!("cortex-requests:{author}"))
             .execute(&mut *transaction)
             .await

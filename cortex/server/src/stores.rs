@@ -54,17 +54,25 @@ impl Stores {
     /// [`Error::Storage`] where the organization was never provisioned, or its
     /// store cannot be opened.
     pub async fn store(&self, organization: Uuid) -> Result<Postgres> {
-        if let Some(store) = self.open.lock().await.get(&organization) {
+        // Held while opening, so a removal cannot slip between the open and
+        // the keeping and leave a handle on a schema that is gone.
+        let mut open = self.open.lock().await;
+        if let Some(store) = open.get(&organization) {
             return Ok(store.clone());
         }
         let held = self.held(organization)?;
         let opened = Postgres::over(held.clone()).await?.shared().await?;
         held.migrate(crate::requests::COMPONENT, crate::requests::STEPS)
             .await?;
-        // Another request may have opened it meanwhile: the first one kept
-        // stays, so the organization keeps one set of turns.
-        let mut open = self.open.lock().await;
-        Ok(open.entry(organization).or_insert(opened).clone())
+        open.insert(organization, opened.clone());
+        Ok(opened)
+    }
+
+    /// Forgets the handle kept for `organization`, so the next request opens
+    /// it again: after an error that says its schema is gone, which another
+    /// instance's removal leaves behind.
+    pub async fn forget(&self, organization: Uuid) {
+        self.open.lock().await.remove(&organization);
     }
 
     /// The login's own pool, for the one connection that listens for every
@@ -134,8 +142,13 @@ impl Stores {
     /// # Errors
     ///
     /// [`Error::Storage`] where the drop fails.
+    ///
+    /// Another instance of the service keeps its handle until a request
+    /// there fails on the missing schema, and opens it again after; so
+    /// provisioning an organization again needs no restart.
     pub async fn remove(&self, organization: Uuid) -> Result<()> {
-        self.open.lock().await.remove(&organization);
+        let mut open = self.open.lock().await;
+        open.remove(&organization);
         let schema = Self::schema(organization);
         let role = Self::role(organization);
         let held: bool =

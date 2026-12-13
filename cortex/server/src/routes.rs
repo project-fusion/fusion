@@ -2,8 +2,9 @@
 //!
 //! **Each route names the kinds of token it takes**, in [`Route::takes`],
 //! which the dispatcher checks before any handler runs: a member token from a
-//! Cortex client asks, reads, confirms and forgets its own; a view token from
-//! a person's own session reads and approves. Nothing takes both for a write.
+//! Cortex client asks, reads, asks for the nearest, and forgets or withdraws
+//! its own; a view token from a person's own session reads, approves,
+//! confirms, and makes every decision about someone else's memory.
 
 use std::collections::HashMap;
 
@@ -87,8 +88,11 @@ impl Route {
             Self::Approve(_) | Self::Confirm(_) | Self::Resolve(_) | Self::ForgetAuthor(_) => {
                 &[Kind::View]
             }
-            Self::Ask | Self::ForgetEpisode(_) | Self::Nearest => &[Kind::Member],
+            Self::Ask | Self::Nearest => &[Kind::Member],
+            // Forgetting an episode: its own author from either, anyone
+            // else's only from a session, as the handler checks.
             Self::Me
+            | Self::ForgetEpisode(_)
             | Self::Waiting
             | Self::Withdraw(_)
             | Self::Facts
@@ -238,11 +242,15 @@ impl Server {
         let on = On {
             caller,
             request,
-            store: self
-                .stores()
-                .store(caller.organization)
-                .await
-                .map_err(stored)?,
+            store: match self.stores().store(caller.organization).await {
+                Ok(store) => store,
+                Err(error) => {
+                    // A schema another instance removed is opened afresh next
+                    // time, as is a store whose opening failed.
+                    self.stores().forget(caller.organization).await;
+                    return Err(refusal(&error));
+                }
+            },
             held: self.stores().held(caller.organization).map_err(stored)?,
         };
         match route {
@@ -278,7 +286,8 @@ impl Server {
     /// owner or admin sees everyone's with `all=true`.
     async fn waiting(on: &On<'_>) -> Answered {
         let everyone = query(on.request).get("all").map(String::as_str) == Some("true")
-            && on.caller.role.decides();
+            && on.caller.role.decides()
+            && on.caller.kind == Kind::View;
         let author = on.caller.author();
         let listed = requests::waiting(&on.held, (!everyone).then_some(author.as_str())).await?;
         let listed: Vec<Value> = listed.iter().map(request_json).collect();
@@ -323,7 +332,19 @@ impl Server {
             match on.store.record(&episode).await {
                 Ok(()) => {}
                 Err(Error::Storage(why)) if why.contains("already held") => {}
-                Err(error) => return Err(refusal(&error)),
+                Err(error) => {
+                    // Withdrawn meanwhile, as forgetting its person does: what
+                    // this approval wrote is forgotten before it answers.
+                    if !requests::still(&on.held, id, "approving").await? {
+                        for episode in &written {
+                            on.store
+                                .forget_episode(Id(*episode))
+                                .await
+                                .map_err(stored)?;
+                        }
+                    }
+                    return Err(refusal(&error));
+                }
             }
             written.push(item.episode);
         }
@@ -355,8 +376,10 @@ impl Server {
         let found = requests::one(&on.held, id)
             .await?
             .ok_or_else(|| Refusal::not_found("No such request."))?;
-        if found.author != on.caller.author() && !on.caller.role.decides() {
-            return Err(Refusal::forbidden("Only its person withdraws a request."));
+        if found.author != on.caller.author() && !on.caller.decides_from_a_session() {
+            return Err(Refusal::forbidden(
+                "Only its person, or an owner or admin in their own session, withdraws a request.",
+            ));
         }
         if !requests::shift(&on.held, id, "pending", "withdrawn").await? {
             return Err(Refusal::new(
@@ -497,12 +520,13 @@ impl Server {
             .map_err(stored)?
             .ok_or_else(|| Refusal::not_found("No such episode."))?;
         let own = episode.author.as_deref() == Some(on.caller.author().as_str());
-        if !own && !on.caller.role.decides() {
+        if !own && !on.caller.decides_from_a_session() {
             return Err(Refusal::forbidden(
-                "Only its author, an owner or an admin forgets an episode.",
+                "Only its author, or an owner or admin in their own session, forgets an episode.",
             ));
         }
         let gone = on.store.forget_episode(Id(id)).await.map_err(stored)?;
+        requests::forget_text(&on.held, id).await?;
         let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
         Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))
     }
@@ -524,6 +548,12 @@ impl Server {
         let mut gone = Vec::new();
         for episode in on.store.authored(&author).await.map_err(stored)? {
             gone.extend(on.store.forget_episode(episode).await.map_err(stored)?);
+        }
+        // Facts drawn from their words that others' confirmations kept.
+        for fact in on.store.owned(&author).await.map_err(stored)? {
+            if on.store.delete_fact(fact).await.map_err(stored)? {
+                gone.push(fact);
+            }
         }
         let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
         Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))

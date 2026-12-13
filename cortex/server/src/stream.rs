@@ -96,8 +96,17 @@ async fn listening(
     mut asked: mpsc::UnboundedReceiver<String>,
     notifier: Weak<Notifier>,
 ) {
-    let Ok(mut listener) = sqlx::postgres::PgListener::connect_with(&pool).await else {
-        return;
+    // Until the database answers, streams read the log every KEEPALIVE.
+    let mut wait = Duration::from_secs(1);
+    let mut listener = loop {
+        if let Ok(listener) = sqlx::postgres::PgListener::connect_with(&pool).await {
+            break listener;
+        }
+        if notifier.strong_count() == 0 {
+            return;
+        }
+        tokio::time::sleep(wait).await;
+        wait = (wait * 2).min(Duration::from_secs(60));
     };
     loop {
         tokio::select! {

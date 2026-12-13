@@ -1005,22 +1005,69 @@ impl Postgres {
         Ok(reinstated)
     }
 
+    /// The confirmation episodes (person trust, in shared mode) that are
+    /// sources of `facts` alone: they hold those facts' text, so they go with
+    /// them.
+    async fn confirmations_of(
+        &self,
+        connection: &mut PgConnection,
+        facts: &[uuid::Uuid],
+    ) -> Result<Vec<uuid::Uuid>> {
+        if !self.shared || facts.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.database
+            .scalar(
+                "SELECT DISTINCT sources.episode FROM sources
+                 JOIN episodes ON episodes.id = sources.episode
+                 WHERE sources.fact = ANY($1::uuid[]) AND episodes.trust = 'person'
+                   AND NOT EXISTS (
+                       SELECT 1 FROM sources AS elsewhere
+                       WHERE elsewhere.episode = sources.episode
+                         AND NOT (elsewhere.fact = ANY($1::uuid[]))
+                   )",
+            )
+            .bind(facts)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(storage_error)
+    }
+
     /// Forgets `episodes`, every fact that rests on them alone, and their
     /// edges, and returns the ids removed, episodes first.
     async fn forget_all(&self, episodes: Vec<uuid::Uuid>) -> Result<Vec<Id>> {
+        let mut episodes = episodes;
         let mut transaction = self.write().await?;
+        // In shared mode a confirmation is support, not origin: it holds the
+        // fact's text, so a fact goes when the episodes it was drawn from go,
+        // and its confirmations with it.
+        let sql = if self.shared {
+            "SELECT id FROM facts
+             WHERE id IN (SELECT fact FROM sources WHERE episode = ANY($1::uuid[]))
+               AND id NOT IN (
+                   SELECT sources.fact FROM sources
+                   JOIN episodes ON episodes.id = sources.episode
+                   WHERE NOT (sources.episode = ANY($1::uuid[])) AND episodes.trust <> 'person'
+               )
+             ORDER BY seq"
+        } else {
+            "SELECT id FROM facts
+             WHERE id IN (SELECT fact FROM sources WHERE episode = ANY($1::uuid[]))
+               AND id NOT IN (SELECT fact FROM sources WHERE NOT (episode = ANY($1::uuid[])))
+             ORDER BY seq"
+        };
         let doomed: Vec<uuid::Uuid> = self
             .database
-            .scalar(
-                "SELECT id FROM facts
-                 WHERE id IN (SELECT fact FROM sources WHERE episode = ANY($1::uuid[]))
-                   AND id NOT IN (SELECT fact FROM sources WHERE NOT (episode = ANY($1::uuid[])))
-                 ORDER BY seq",
-            )
+            .scalar(sql)
             .bind(&episodes)
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
+        for confirmation in self.confirmations_of(&mut transaction, &doomed).await? {
+            if !episodes.contains(&confirmation) {
+                episodes.push(confirmation);
+            }
+        }
         let lost: Vec<uuid::Uuid> = self
             .database
             .scalar("SELECT DISTINCT fact FROM sources WHERE episode = ANY($1::uuid[])")
@@ -2245,7 +2292,7 @@ impl Postgres {
         self.fence(connection, &sources).await?;
         let owner = self.owner_of_sources(connection, &sources).await?;
         if owner.is_none() {
-            return Err(Error::Storage(
+            return Err(Error::Conflict(
                 "a shared fact rests on one author's episodes, and these have none or several"
                     .to_owned(),
             ));
@@ -2704,9 +2751,11 @@ impl Postgres {
     /// signed in; this is the one path that writes a person-trust episode in
     /// shared mode.
     ///
-    /// **Confirming one side of a contest ends it**, as an owner's or
-    /// admin's [`Postgres::resolve`] would: the confirmed fact stands, and the
-    /// fact it contested and every fact contesting it are superseded by it.
+    /// **Someone else confirming one side of a contest ends it**, as an
+    /// owner's or admin's [`Postgres::resolve`] would: the confirmed fact
+    /// stands, and the fact it contested and every fact contesting it are
+    /// superseded by it. A person confirming their own fact only raises its
+    /// trust.
     ///
     /// # Errors
     ///
@@ -2793,7 +2842,20 @@ impl Postgres {
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?;
-        let rivals = self.end_contests(&mut transaction, fact).await?;
+        // A person confirming their own fact raises its trust; only someone
+        // else's yes, or an owner's or admin's resolve, ends its contest.
+        let owner: Option<String> = self
+            .database
+            .scalar("SELECT owner FROM facts WHERE id = $1")
+            .bind(fact.0)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let rivals = if owner.as_deref() == Some(author) {
+            Vec::new()
+        } else {
+            self.end_contests(&mut transaction, fact).await?
+        };
         self.log_episode(&mut transaction, episode).await?;
         self.log_facts(&mut transaction, "fact.superseded", &rivals)
             .await?;
@@ -2922,6 +2984,31 @@ impl Postgres {
             facts,
             changes: newest,
         })
+    }
+
+    /// Every current or superseded fact `author` owns: what forgetting a
+    /// person forgets along with their episodes, since a fact holds their
+    /// words even where others' confirmations still support it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store is not shared, or the read fails.
+    pub async fn owned(&self, author: &str) -> Result<Vec<Id>> {
+        if !self.shared {
+            return Err(Error::Storage(
+                "only a shared store keeps owners".to_owned(),
+            ));
+        }
+        let mut transaction = self.database.begin().await?;
+        let ids: Vec<uuid::Uuid> = self
+            .database
+            .scalar("SELECT id FROM facts WHERE owner = $1 ORDER BY seq")
+            .bind(author)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(ids.into_iter().map(Id).collect())
     }
 
     /// Every episode `author` wrote, oldest first: what forgetting a person's
