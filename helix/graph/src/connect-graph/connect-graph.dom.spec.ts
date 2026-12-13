@@ -599,7 +599,7 @@ describe('the names in the drawing', () => {
       'primary',
       'success',
       'surface-overlay',
-      'surface-sunken',
+      'background',
       'warning',
     ]) {
       host.style.setProperty(`--helix-color-${token}`, 'rgb(20, 20, 20)')
