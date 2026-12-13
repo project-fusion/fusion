@@ -1,6 +1,6 @@
 ---
 description: This site keeps three preferences in your browser, and uses no cookies and no analytics.
-kicker: Privacy
+kicker: Legal
 path: /legal/privacy
 title: Privacy Policy
 ---

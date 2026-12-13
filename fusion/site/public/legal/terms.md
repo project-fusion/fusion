@@ -1,6 +1,6 @@
 ---
 description: The terms for using this website, including the sandbox and the theme builder.
-kicker: Terms
+kicker: Legal
 path: /legal/terms
 title: Terms of Use
 ---

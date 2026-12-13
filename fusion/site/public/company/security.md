@@ -1,6 +1,6 @@
 ---
 description: How we protect your account and your data, and how to report a security problem to us.
-kicker: Security
+kicker: Company
 path: /company/security
 title: Security
 ---
@@ -12,9 +12,9 @@ app.fusion.dev, Folio, and the services they use.
 
 Write to [security@fusion.dev](mailto:security@fusion.dev). Include:
 
-- what you found, and where;
-- the steps that show it;
-- what someone could do with it.
+- What you found, and where.
+- The steps that show it.
+- What someone could do with it.
 
 Please test only with an account and data of your own. If you reach data that
 is not yours, stop there and tell us what you saw. Do not publish the problem
