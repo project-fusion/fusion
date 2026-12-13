@@ -13,7 +13,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::http::{self, Post, Transport};
-use fusion_cortex_core::embed::{Embedder, Embedding, Purpose};
+use fusion_cortex_core::embed::{Embedded, Embedder, Embedding, Purpose};
 use fusion_cortex_core::{Error, Result};
 
 /// An embedding model behind an OpenAI-compatible `/embeddings` endpoint.
@@ -138,6 +138,16 @@ impl Embeddings {
 #[derive(Deserialize)]
 struct Reply {
     data: Vec<Datum>,
+    #[serde(default)]
+    usage: Option<Usage>,
+}
+
+/// What the call counted: OpenAI names the input `prompt_tokens`, and
+/// Voyage reports only `total_tokens`, which for embedding is the same.
+#[derive(Deserialize)]
+struct Usage {
+    prompt_tokens: Option<u64>,
+    total_tokens: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -161,8 +171,15 @@ impl Embedder for Embeddings {
     }
 
     async fn embed(&self, texts: &[&str], purpose: Purpose) -> Result<Vec<Embedding>> {
+        Ok(self.embed_counted(texts, purpose).await?.vectors)
+    }
+
+    async fn embed_counted(&self, texts: &[&str], purpose: Purpose) -> Result<Embedded> {
         if texts.is_empty() {
-            return Ok(Vec::new());
+            return Ok(Embedded {
+                vectors: Vec::new(),
+                tokens: None,
+            });
         }
         let post = Post {
             body: self.body(texts, purpose).to_string().into_bytes(),
@@ -189,12 +206,18 @@ impl Embedder for Embeddings {
                 self.id
             )));
         }
+        let tokens = reply
+            .usage
+            .and_then(|usage| usage.prompt_tokens.or(usage.total_tokens));
         let vectors = reply
             .data
             .into_iter()
             .map(|datum| datum.embedding)
             .collect();
-        crate::embedded(self, &self.known, texts.len(), vectors)
+        Ok(Embedded {
+            vectors: crate::embedded(self, &self.known, texts.len(), vectors)?,
+            tokens,
+        })
     }
 }
 
@@ -221,6 +244,38 @@ mod tests {
             "text-embedding-3-small",
             transport.clone(),
         )
+    }
+
+    #[tokio::test]
+    async fn a_call_says_the_tokens_its_input_cost_in_either_reply() {
+        let transport = Arc::new(Canned::new(EMBEDDED, 11));
+        let counted = embedder(&transport)
+            .embed_counted(
+                &["Dana owns the release notes", "the suite runs nightly"],
+                Purpose::Document,
+            )
+            .await
+            .unwrap();
+        assert_eq!(counted.tokens, Some(9));
+        assert_eq!(counted.vectors.len(), 2);
+
+        // Voyage reports only the total.
+        let voyage = r#"{"object":"list","data":[{"object":"embedding","index":0,"embedding":[0.6,0.8]}],"model":"voyage-3.5-lite","usage":{"total_tokens":4}}"#;
+        let transport = Arc::new(Canned::new(voyage, 11));
+        let counted = embedder(&transport)
+            .embed_counted(&["the suite runs nightly"], Purpose::Query)
+            .await
+            .unwrap();
+        assert_eq!(counted.tokens, Some(4));
+
+        // A server that reports nothing says so.
+        let bare = r#"{"data":[{"index":0,"embedding":[0.6,0.8]}]}"#;
+        let transport = Arc::new(Canned::new(bare, 11));
+        let counted = embedder(&transport)
+            .embed_counted(&["the suite runs nightly"], Purpose::Query)
+            .await
+            .unwrap();
+        assert_eq!(counted.tokens, None);
     }
 
     #[tokio::test]
