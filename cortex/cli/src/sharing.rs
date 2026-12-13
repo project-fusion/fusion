@@ -28,6 +28,9 @@ pub const ITEMS: usize = 20;
 /// The most requests a person may have waiting, as the service takes it.
 pub const OPEN: usize = 20;
 
+/// The longest question the service searches by, in characters.
+pub const QUESTION: usize = 2000;
+
 /// What `share` and `ingest --shared` report.
 #[derive(Debug, Serialize)]
 pub struct Requested {
@@ -209,18 +212,26 @@ pub async fn nearest(
             .filter(|scope| matches!(scope, Scope::Project(_)))
             .cloned(),
     );
+    // The service takes a question of at most this many characters; the
+    // start of a longer one finds the same facts.
+    let question: String = question.chars().take(QUESTION).collect();
     let found = shared
-        .nearest(question, &scopes, most)
+        .nearest(&question, &scopes, most)
         .await
         .map_err(|error| refused("cannot read shared memory", &error))?;
     Ok(found
         .into_iter()
+        // A fact outside the scopes asked for is not this reader's to place.
+        .filter(|(fact, _)| scopes.contains(&fact.scope))
         .map(|(fact, similarity)| {
             let mut placed = Fact::new(fact.content, vec![], fact.confidence)
                 .within(fact.scope)
                 .trusted(fact.trust);
             placed.id = fact.id;
             placed.contests = fact.contests;
+            if let Some(updated_at) = fact.updated_at {
+                placed.updated_at = updated_at;
+            }
             Found {
                 fact: placed,
                 held: fact.held,

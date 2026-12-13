@@ -60,6 +60,9 @@ pub struct SharedFact {
     /// it apart.
     pub held: bool,
     pub contests: Option<Id>,
+    /// When it last changed, which recall decays it by.
+    #[serde(default)]
+    pub updated_at: Option<DateTime<Utc>>,
 }
 
 /// A page of facts, and where the change stream stood when it was read.
