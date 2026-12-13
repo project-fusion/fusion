@@ -2474,6 +2474,10 @@ impl Postgres {
     /// signed in; this is the one path that writes a person-trust episode in
     /// shared mode.
     ///
+    /// **Confirming one side of a contest ends it**, as an owner's or
+    /// admin's [`Postgres::resolve`] would: the confirmed fact stands, and the
+    /// fact it contested and every fact contesting it are superseded by it.
+    ///
     /// # Errors
     ///
     /// - [`Error::NotFound`] where no fact has the id;
@@ -2559,11 +2563,68 @@ impl Postgres {
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?;
+        let rivals = self.end_contests(&mut transaction, fact).await?;
         self.log_episode(&mut transaction, episode).await?;
+        self.log_facts(&mut transaction, "fact.superseded", &rivals)
+            .await?;
         self.log_facts(&mut transaction, "fact.confirmed", &[fact.0])
             .await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(episode)
+    }
+
+    /// Ends every contest `fact` is in: the fact it contests and each fact
+    /// contesting it are superseded by it, and none of them contests after.
+    /// Returns the facts superseded.
+    async fn end_contests(
+        &self,
+        transaction: &mut PgConnection,
+        fact: Id,
+    ) -> Result<Vec<uuid::Uuid>> {
+        // Confirming one side of a contest ends it: the confirmed fact stands,
+        // and the one it contested, and every one that contested it, are
+        // superseded by it.
+        let contested: Option<uuid::Uuid> = self
+            .database
+            .scalar("SELECT contests FROM facts WHERE id = $1")
+            .bind(fact.0)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let mut rivals: Vec<uuid::Uuid> = self
+            .database
+            .scalar("SELECT id FROM facts WHERE contests = $1 AND superseded_by IS NULL")
+            .bind(fact.0)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        if let Some(contested) = contested {
+            let links = self.chain(&mut *transaction, Id(contested)).await?;
+            if let Some(head) = super::head(&links, Id(contested)) {
+                if head != fact {
+                    rivals.push(head.0);
+                }
+            }
+        }
+        if !rivals.is_empty() || contested.is_some() {
+            self.database
+                .query(
+                    "UPDATE facts SET superseded_by = $1, contests = NULL
+                     WHERE id = ANY($2::uuid[]) AND superseded_by IS NULL",
+                )
+                .bind(fact.0)
+                .bind(&rivals)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+            self.database
+                .query("UPDATE facts SET contests = NULL WHERE id = $1")
+                .bind(fact.0)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+        }
+        Ok(rivals)
     }
 
     /// A page of the current facts, in the order they were asserted, after

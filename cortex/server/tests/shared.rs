@@ -1,0 +1,213 @@
+//! The client of hosted team memory, end to end: `Shared` over HTTP against
+//! this server, on a port of this computer. It needs `CORTEX_POSTGRES_URL`
+//! to name a database whose login is a superuser, as CI's is, and skips
+//! without.
+
+use std::{net::SocketAddr, sync::Arc};
+
+use async_trait::async_trait;
+use chrono::Utc;
+use fusion_cortex_core::{
+    postgres::{Database, TEST_DATABASE},
+    storage, Error, Id,
+};
+use fusion_cortex_engram::{
+    shared::{Purpose, Shared},
+    store::Store,
+    Fact, Scope, Trust,
+};
+use fusion_cortex_server::{
+    serve, Authorizer, Member, Organization, Refusal, Role, Server, Stores,
+};
+use hyper::{body::Bytes, Request, StatusCode};
+use serde_json::json;
+use uuid::Uuid;
+
+const CORTEX: &str = "cortex-client";
+
+struct Platform {
+    organization: Uuid,
+}
+
+impl Platform {
+    fn sign_in(&self, token: &str, organization: Uuid) -> Result<Member, Refusal> {
+        let (kind, name) = token
+            .split_once('-')
+            .ok_or_else(|| Refusal::signed_out("No such sign-in."))?;
+        if organization != self.organization {
+            return Err(Refusal::forbidden("Not a member."));
+        }
+        Ok(Member {
+            account: name.to_owned(),
+            organization,
+            role: Role::Member,
+            signed_in_at: Utc::now(),
+            client: (kind == "cli").then(|| CORTEX.to_owned()),
+        })
+    }
+}
+
+#[async_trait]
+impl Authorizer for Platform {
+    async fn member(&self, token: &str, organization: Uuid) -> Result<Member, Refusal> {
+        self.sign_in(token, organization)
+    }
+
+    async fn viewer(&self, token: &str, organization: Uuid) -> Result<Member, Refusal> {
+        self.sign_in(token, organization)
+    }
+
+    async fn still(&self, _: &str, organization: Uuid) -> Result<Role, Refusal> {
+        if organization == self.organization {
+            Ok(Role::Member)
+        } else {
+            Err(Refusal::forbidden("Not a member."))
+        }
+    }
+
+    async fn organization(&self, organization: Uuid) -> Result<Organization, Refusal> {
+        Ok(Organization {
+            id: organization,
+            embedding_model: None,
+            facts: 10_000,
+        })
+    }
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one journey, end to end")]
+async fn a_member_shares_reads_and_forgets_through_the_client() {
+    let Ok(url) = std::env::var(TEST_DATABASE) else {
+        eprintln!("skipped: set {TEST_DATABASE} to a Postgres database");
+        return;
+    };
+    let Ok(storage::Location::Postgres(location)) = storage::Location::parse(&url) else {
+        panic!("{TEST_DATABASE} is not a postgres:// URL");
+    };
+    let database = Database::connect(&location).await.unwrap();
+    let superuser: bool =
+        sqlx::query_scalar("SELECT rolsuper FROM pg_roles WHERE rolname = current_user")
+            .fetch_one(database.pool())
+            .await
+            .unwrap();
+    if !superuser {
+        eprintln!("skipped: {TEST_DATABASE} must log in as a superuser to make roles");
+        return;
+    }
+    let organization = Uuid::now_v7();
+    let stores = Arc::new(Stores::new(database));
+    stores.provision(organization).await.unwrap();
+    let server = Arc::new(Server::new(
+        Arc::new(Platform { organization }),
+        Arc::clone(&stores),
+        fusion_cortex_server::Keys::generate("k1").unwrap().0,
+        CORTEX,
+    ));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address: SocketAddr = listener.local_addr().unwrap();
+    let serving = tokio::spawn(serve(listener, Arc::clone(&server)));
+    let base = format!("http://{address}");
+
+    let outcome = tokio::spawn({
+        let stores = Arc::clone(&stores);
+        let server = Arc::clone(&server);
+        async move {
+            assert!(
+                Shared::exchange(&base, "page-alice", organization)
+                    .await
+                    .is_err(),
+                "a session's sign-in makes no client token"
+            );
+            let alice = Shared::exchange(&base, "cli-alice", organization)
+                .await
+                .unwrap();
+            let refused = alice
+                .ask(Purpose::Share, &[("mine", Scope::Personal)], None, None)
+                .await;
+            assert!(
+                matches!(refused, Err(Error::Storage(_))),
+                "personal never leaves"
+            );
+
+            let request = alice
+                .ask(
+                    Purpose::Share,
+                    &[("Deploys are on Fridays.", Scope::Organization)],
+                    Some("session:test"),
+                    None,
+                )
+                .await
+                .unwrap();
+            let waiting = alice.waiting().await.unwrap();
+            assert_eq!(waiting[0].id, request);
+
+            // The approval is the person's own, in their session's page.
+            let view = server
+                .respond(
+                    Request::post("/v1/view-token")
+                        .header("authorization", "Bearer page-alice")
+                        .body(Bytes::from(
+                            json!({ "organization": organization }).to_string(),
+                        ))
+                        .unwrap(),
+                )
+                .await;
+            let view: serde_json::Value = serde_json::from_slice(
+                &http_body_util::BodyExt::collect(view.into_body())
+                    .await
+                    .unwrap()
+                    .to_bytes(),
+            )
+            .unwrap();
+            let approved = server
+                .respond(
+                    Request::post(format!("/v1/{organization}/requests/{request}/approve"))
+                        .header(
+                            "authorization",
+                            format!("Bearer {}", view["token"].as_str().unwrap()),
+                        )
+                        .body(Bytes::new())
+                        .unwrap(),
+                )
+                .await;
+            assert_eq!(approved.status(), StatusCode::OK);
+
+            // A fact from it, as the worker would assert.
+            let store = stores.store(organization).await.unwrap();
+            let episode = store.episodes().await.unwrap()[0].id;
+            let fact = Fact::new("Deploys are on Fridays.", vec![episode], 0.8);
+            store.assert_fact(&fact, None).await.unwrap();
+
+            let page = alice.facts(0, 10, false).await.unwrap();
+            assert_eq!(page.facts.len(), 1);
+            assert_eq!(page.facts[0].trust, Trust::Workspace);
+            assert!(!page.facts[0].held);
+            assert!(page.changes > 0);
+
+            let bob = Shared::exchange(&base, "cli-bob", organization)
+                .await
+                .unwrap();
+            assert!(
+                matches!(
+                    alice.nearest("when?", &[], 5).await,
+                    Err(Error::Conflict(_))
+                ),
+                "no embedding model pinned"
+            );
+
+            assert!(bob.forget(episode).await.is_err(), "not bob's to forget");
+            let gone = alice.forget(episode).await.unwrap();
+            assert!(gone.contains(&episode));
+            assert!(
+                gone.contains(&Id(fact.id.0)),
+                "the fact went with its one source"
+            );
+        }
+    })
+    .await;
+    serving.abort();
+    stores.remove(organization).await.unwrap();
+    if let Err(error) = outcome {
+        std::panic::resume_unwind(error.into_panic());
+    }
+}

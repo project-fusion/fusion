@@ -1,0 +1,324 @@
+//! The client of hosted team memory: an organization's shared memory, as
+//! Hartley and `cortex` reach it, over HTTPS.
+//!
+//! **It is not a [`Store`](crate::store::Store).** A store would let any
+//! client read every episode, set trust, supersede, and mark what is
+//! consolidated. This client does only what a member may from a terminal: ask
+//! to share or ingest, read current facts and why they are held, ask for the
+//! nearest, and forget an episode of their own. Approving a request and
+//! confirming a fact happen in the person's own session, in the
+//! organization's page, never here. Personal memory never goes
+//! through it: it refuses a personal episode before sending anything.
+
+use chrono::{DateTime, Utc};
+use fusion_cortex_core::{Error, Id, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use uuid::Uuid;
+
+use crate::{Scope, Trust};
+
+/// What a request asks to write.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Purpose {
+    /// A person's own statement, written at workspace trust.
+    Share,
+    /// Text from a file, written untrusted, so its facts wait for a person.
+    Ingest,
+}
+
+/// A request waiting for its person's yes.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Waiting {
+    pub id: Uuid,
+    pub purpose: Purpose,
+    /// `pending`, or `approving` where an approval stopped midway.
+    pub state: String,
+    pub expires_at: DateTime<Utc>,
+    pub items: Vec<WaitingItem>,
+}
+
+/// One text a request asks to write, with the instruction-like words the
+/// approval screen marks in it.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct WaitingItem {
+    pub text: String,
+    pub scope: Scope,
+    pub marks: Vec<String>,
+}
+
+/// A fact of the organization's, as the service gives it.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct SharedFact {
+    pub id: Id,
+    pub content: String,
+    pub scope: Scope,
+    pub trust: Trust,
+    pub confidence: f32,
+    /// Whether it waits for a person to confirm it: a reader's recall holds
+    /// it apart.
+    pub held: bool,
+    pub contests: Option<Id>,
+}
+
+/// A page of facts, and where the change stream stood when it was read.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Page {
+    pub facts: Vec<SharedFact>,
+    pub next: Option<i64>,
+    pub changes: i64,
+}
+
+/// An organization's shared memory, through the service at `base`, with a
+/// token the service signed for that organization.
+#[derive(Clone, Debug)]
+pub struct Shared {
+    client: reqwest::Client,
+    base: String,
+    organization: Uuid,
+    token: String,
+}
+
+/// The service's answer to a refused request as Cortex's error: a busy
+/// store may succeed later, a conflict never will.
+fn refused(status: u16, body: &Value) -> Error {
+    let code = body["error"]["code"].as_str().unwrap_or("refused");
+    let message = body["error"]["message"].as_str().unwrap_or_default();
+    let said = format!("{code}: {message}");
+    match status {
+        409 => Error::Conflict(said),
+        503 if code == "busy" => Error::Busy(said),
+        _ => Error::Storage(format!("the service answered {status}, {said}")),
+    }
+}
+
+fn transport(error: &reqwest::Error) -> Error {
+    Error::Transport(error.to_string())
+}
+
+impl Shared {
+    /// The organization `organization`'s memory at the service `base` (such
+    /// as `https://memory.fusion.dev`), with the service's own `token`.
+    #[must_use]
+    pub fn new(base: impl Into<String>, organization: Uuid, token: impl Into<String>) -> Self {
+        Self {
+            client: reqwest::Client::new(),
+            base: base.into().trim_end_matches('/').to_owned(),
+            organization,
+            token: token.into(),
+        }
+    }
+
+    /// The organization's memory, with a token the service signs in
+    /// exchange for `platform`, a sign-in of the Cortex client.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Transport`] where the service cannot be reached, and
+    /// [`Error::Storage`] where it refuses the sign-in.
+    pub async fn exchange(
+        base: impl Into<String>,
+        platform: &str,
+        organization: Uuid,
+    ) -> Result<Self> {
+        let mut shared = Self::new(base, organization, platform);
+        let answer = shared
+            .send(
+                reqwest::Method::POST,
+                "/v1/token",
+                Some(json!({ "organization": organization })),
+            )
+            .await?;
+        shared.token = String::from(
+            answer["token"]
+                .as_str()
+                .ok_or_else(|| Error::Storage("the service gave no token".to_owned()))?,
+        );
+        Ok(shared)
+    }
+
+    /// The organization this client reaches.
+    #[must_use]
+    pub fn organization(&self) -> Uuid {
+        self.organization
+    }
+
+    async fn send(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        body: Option<Value>,
+    ) -> Result<Value> {
+        let mut request = self
+            .client
+            .request(method, format!("{}{path}", self.base))
+            .bearer_auth(&self.token);
+        if let Some(body) = body {
+            request = request
+                .header("content-type", "application/json")
+                .body(body.to_string());
+        }
+        let response = request.send().await.map_err(|error| transport(&error))?;
+        let status = response.status().as_u16();
+        let bytes = response.bytes().await.map_err(|error| transport(&error))?;
+        let answer: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        if (200..300).contains(&status) {
+            Ok(answer)
+        } else {
+            Err(refused(status, &answer))
+        }
+    }
+
+    async fn organization_call(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        body: Option<Value>,
+    ) -> Result<Value> {
+        self.send(method, &format!("/v1/{}/{path}", self.organization), body)
+            .await
+    }
+
+    /// Asks to write `items`, each a text and its scope, for this person's
+    /// approval in their own session. `via` says what asked (a session, a
+    /// command), and `model` the model that proposed it, where one did.
+    /// Returns the request's id, for the approval page's address.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] for a personal or team item, which never leaves
+    /// this computer and is refused before anything is sent; otherwise what
+    /// the service answers.
+    pub async fn ask(
+        &self,
+        purpose: Purpose,
+        items: &[(&str, Scope)],
+        via: Option<&str>,
+        model: Option<&str>,
+    ) -> Result<Uuid> {
+        if items
+            .iter()
+            .any(|(_, scope)| !matches!(scope, Scope::Organization | Scope::Project(_)))
+        {
+            return Err(Error::Storage(
+                "shared memory holds organization and project scopes only; personal memory stays here"
+                    .to_owned(),
+            ));
+        }
+        let items: Vec<Value> = items
+            .iter()
+            .map(|(text, scope)| json!({ "text": text, "scope": scope }))
+            .collect();
+        let answer = self
+            .organization_call(
+                reqwest::Method::POST,
+                "requests",
+                Some(json!({ "purpose": purpose, "via": via, "model": model, "items": items })),
+            )
+            .await?;
+        serde_json::from_value(answer["request"]["id"].clone())
+            .map_err(|_| Error::Storage("the service gave no request id".to_owned()))
+    }
+
+    /// This person's requests still waiting for their yes.
+    ///
+    /// # Errors
+    ///
+    /// What the service answers.
+    pub async fn waiting(&self) -> Result<Vec<Waiting>> {
+        let answer = self
+            .organization_call(reqwest::Method::GET, "requests", None)
+            .await?;
+        serde_json::from_value(answer["requests"].clone()).map_err(|error| {
+            Error::Storage(format!("the service's requests did not read: {error}"))
+        })
+    }
+
+    /// Withdraws the request `id`.
+    ///
+    /// # Errors
+    ///
+    /// What the service answers: a conflict where it no longer waits.
+    pub async fn withdraw(&self, id: Uuid) -> Result<()> {
+        self.organization_call(reqwest::Method::DELETE, &format!("requests/{id}"), None)
+            .await
+            .map(drop)
+    }
+
+    /// A page of the current facts after `after` (0 for the first), held
+    /// ones alone where `held` is set.
+    ///
+    /// # Errors
+    ///
+    /// What the service answers.
+    pub async fn facts(&self, after: i64, most: usize, held: bool) -> Result<Page> {
+        let answer = self
+            .organization_call(
+                reqwest::Method::GET,
+                &format!("facts?after={after}&most={most}&held={held}"),
+                None,
+            )
+            .await?;
+        Ok(Page {
+            facts: serde_json::from_value(answer["facts"].clone()).map_err(|error| {
+                Error::Storage(format!("the service's facts did not read: {error}"))
+            })?,
+            next: answer["next"].as_i64(),
+            changes: answer["changes"].as_i64().unwrap_or_default(),
+        })
+    }
+
+    /// The current facts nearest `question`, in `scopes` (the
+    /// organization's alone where empty), each with its score. The question
+    /// goes to the service, which embeds it and keeps nothing of it.
+    ///
+    /// # Errors
+    ///
+    /// What the service answers: a conflict where the organization pinned no
+    /// embedding model.
+    pub async fn nearest(
+        &self,
+        question: &str,
+        scopes: &[Scope],
+        most: usize,
+    ) -> Result<Vec<(SharedFact, f32)>> {
+        let answer = self
+            .organization_call(
+                reqwest::Method::POST,
+                "nearest",
+                Some(json!({ "question": question, "scopes": scopes, "most": most })),
+            )
+            .await?;
+        let found = answer["facts"].as_array().cloned().unwrap_or_default();
+        found
+            .into_iter()
+            .map(|entry| {
+                let fact: SharedFact = serde_json::from_value(entry["fact"].clone())
+                    .map_err(|error| Error::Storage(format!("a fact did not read: {error}")))?;
+                #[expect(clippy::cast_possible_truncation, reason = "a score from -1 to 1")]
+                let score = entry["score"].as_f64().unwrap_or_default() as f32;
+                Ok((fact, score))
+            })
+            .collect()
+    }
+
+    /// Forgets this person's episode `episode`, and every fact resting on it
+    /// alone, returning what went.
+    ///
+    /// # Errors
+    ///
+    /// What the service answers.
+    pub async fn forget(&self, episode: Id) -> Result<Vec<Id>> {
+        let answer = self
+            .organization_call(
+                reqwest::Method::DELETE,
+                &format!("episodes/{}", episode.0),
+                None,
+            )
+            .await?;
+        serde_json::from_value::<Vec<Uuid>>(answer["forgotten"].clone())
+            .map(|ids| ids.into_iter().map(Id).collect())
+            .map_err(|_| Error::Storage("the service's answer did not read".to_owned()))
+    }
+}

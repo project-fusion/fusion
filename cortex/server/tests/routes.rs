@@ -29,6 +29,7 @@ const SIGN_INS: &[&str] = &[
     "cli-alice",
     "page-alice",
     "stale-alice",
+    "old-alice",
     "cli-bob",
     "page-bob",
     "cli-carol",
@@ -50,6 +51,7 @@ impl Platform {
             "cli" => (Some(CORTEX.to_owned()), Utc::now() - Duration::minutes(1)),
             "stale" => (Some(CORTEX.to_owned()), Utc::now() - Duration::hours(1)),
             "page" => (None, Utc::now() - Duration::minutes(1)),
+            "old" => (None, Utc::now() - Duration::hours(1)),
             _ => return Err(Refusal::signed_out("No such sign-in.")),
         };
         Ok(Member {
@@ -140,7 +142,7 @@ async fn world() -> Option<World> {
     );
     let mut tokens = HashMap::new();
     for sign_in in SIGN_INS {
-        let route = if sign_in.starts_with("page") {
+        let route = if sign_in.starts_with("page") || sign_in.starts_with("old") {
             "/v1/view-token"
         } else {
             "/v1/token"
@@ -503,21 +505,21 @@ async fn an_ingested_fact_is_held_and_left_out_until_a_person_confirms_it() {
 
         let path = format!("facts/{}/confirm", ingested.id.0);
         let (status, answer) = world
-            .call("stale-alice", Method::POST, &path, json!({}))
+            .call("old-alice", Method::POST, &path, json!({}))
             .await;
         assert_eq!(status, StatusCode::FORBIDDEN);
-        assert_eq!(answer["error"]["code"], "step_up", "an hour-old sign-in");
-        let (status, _) = world
-            .call("page-alice", Method::POST, &path, json!({}))
+        assert_eq!(answer["error"]["code"], "step_up", "an hour-old session");
+        let (status, wrong) = world
+            .call("cli-alice", Method::POST, &path, json!({}))
             .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
         assert_eq!(
-            status,
-            StatusCode::FORBIDDEN,
-            "a view token does not confirm"
+            wrong["error"]["code"], "wrong_kind",
+            "a terminal does not confirm"
         );
-        let (status, answer) = world.call("cli-bob", Method::POST, &path, json!({})).await;
+        let (status, answer) = world.call("page-bob", Method::POST, &path, json!({})).await;
         assert_eq!(status, StatusCode::OK, "{answer}");
-        let (status, _) = world.call("cli-bob", Method::POST, &path, json!({})).await;
+        let (status, _) = world.call("page-bob", Method::POST, &path, json!({})).await;
         assert_eq!(status, StatusCode::CONFLICT, "once for each person");
 
         let (_, why) = world
@@ -563,7 +565,7 @@ async fn a_replaced_fact_is_not_confirmed_and_an_admin_resolves_from_a_session()
             .await
             .unwrap();
         let path = format!("facts/{}/confirm", original.id.0);
-        let (status, _) = world.call("cli-bob", Method::POST, &path, json!({})).await;
+        let (status, _) = world.call("page-bob", Method::POST, &path, json!({})).await;
         assert_eq!(
             status,
             StatusCode::CONFLICT,
@@ -749,6 +751,43 @@ async fn an_organization_without_hosted_memory_is_not_found() {
             .await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{answer}");
         world.stores.provision(world.organization).await.unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn confirming_one_side_of_a_contest_ends_it() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let original = a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let request = world.ask("cli-bob", "Deploys are on Thursdays.").await;
+        let (_, approved) = world.approve("page-bob", request).await;
+        let episode: Uuid = approved["episodes"][0].as_str().unwrap().parse().unwrap();
+        let challenge = Fact::new("Deploys are on Thursdays.", vec![Id(episode)], 0.8);
+        store
+            .assert_fact(&challenge, Some(original.id))
+            .await
+            .unwrap();
+        assert_eq!(
+            store.fact(challenge.id).await.unwrap().unwrap().contests,
+            Some(original.id)
+        );
+
+        let path = format!("facts/{}/confirm", original.id.0);
+        let (status, answer) = world
+            .call("page-carol", Method::POST, &path, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let lost = store.fact(challenge.id).await.unwrap().unwrap();
+        assert_eq!(
+            lost.superseded_by,
+            Some(original.id),
+            "the confirmed side stands"
+        );
+        assert_eq!(lost.contests, None);
+        let stands = store.fact(original.id).await.unwrap().unwrap();
+        assert_eq!((stands.superseded_by, stands.contests), (None, None));
+        assert_eq!(stands.trust, Trust::Person);
     })
     .await;
 }

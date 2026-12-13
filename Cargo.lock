@@ -1207,6 +1207,7 @@ dependencies = [
  "fusion-cortex-provider",
  "fusion-cortex-recall",
  "fusion-cortex-trace",
+ "reqwest",
  "schemars",
  "serde",
  "serde_json",
