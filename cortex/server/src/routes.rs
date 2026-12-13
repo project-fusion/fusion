@@ -11,7 +11,7 @@ use chrono::Utc;
 use fusion_cortex_core::{postgres::Database, Error, Id};
 use fusion_cortex_engram::{
     store::{Postgres, Store},
-    Episode, Fact, Trust,
+    Episode, Fact, Scope, Trust,
 };
 use http_body_util::Full;
 use hyper::{body::Bytes, Method, Request, Response, StatusCode};
@@ -77,12 +77,10 @@ impl Route {
     /// The kinds of token the route takes.
     pub(crate) fn takes(&self) -> &'static [Kind] {
         match self {
-            Self::Approve(_) => &[Kind::View],
-            Self::Ask
-            | Self::Confirm(_)
-            | Self::Resolve(_)
-            | Self::ForgetEpisode(_)
-            | Self::ForgetAuthor(_) => &[Kind::Member],
+            // A decision for the whole organization, or a yes, is made in a
+            // person's own session, never from a terminal a model can drive.
+            Self::Approve(_) | Self::Resolve(_) | Self::ForgetAuthor(_) => &[Kind::View],
+            Self::Ask | Self::Confirm(_) | Self::ForgetEpisode(_) => &[Kind::Member],
             Self::Me
             | Self::Waiting
             | Self::Withdraw(_)
@@ -97,12 +95,24 @@ impl Route {
 /// and an organization never provisioned has no hosted memory.
 fn refusal(error: &Error) -> Refusal {
     match error {
-        Error::Busy(why) => Refusal::new(503, "busy", why.clone()),
+        Error::Busy(_) => {
+            Refusal::new(503, "busy", "The organization's memory is busy: try again.")
+        }
         Error::Conflict(why) => Refusal::new(409, "conflict", why.clone()),
-        Error::Storage(why) if why.contains("does not exist") => {
+        Error::NotFound(_) => Refusal::not_found("No such fact."),
+        // The switch's own refusal, when the organization's schema is not there.
+        Error::Storage(why)
+            if why.contains(" does not exist")
+                && (why.starts_with("the schema ") || why.contains("role \"org_")) =>
+        {
             Refusal::not_found("Hosted memory is not set up for this organization.")
         }
-        other => Refusal::new(500, "storage", other.to_string()),
+        // The detail stays out of the answer: it names tables and columns.
+        _ => Refusal::new(
+            500,
+            "storage",
+            "The organization's memory could not be read.",
+        ),
     }
 }
 
@@ -277,8 +287,10 @@ impl Server {
                 "Only the person who asked approves a request.",
             ));
         }
-        let started = requests::shift(&on.held, id, "pending", "approving").await?;
-        if !started && found.state != "approving" {
+        // A request half approved before (the service stopped midway) is
+        // finished, and counts once against the day's approvals.
+        let resumed = found.state == "approving";
+        if !resumed && !requests::shift(&on.held, id, "pending", "approving").await? {
             return Err(Refusal::new(
                 409,
                 "conflict",
@@ -301,7 +313,14 @@ impl Server {
             }
             written.push(item.episode);
         }
-        requests::shift(&on.held, id, "approving", "approved").await?;
+        if !requests::shift(&on.held, id, "approving", "approved").await? {
+            // Withdrawn meanwhile, as forgetting its person does.
+            return Err(Refusal::new(
+                409,
+                "conflict",
+                "The request was withdrawn while it was approved.",
+            ));
+        }
         Ok(answer(
             StatusCode::OK,
             json!({ "approved": id, "episodes": written }),
@@ -327,10 +346,15 @@ impl Server {
         Ok(answer(StatusCode::OK, json!({ "withdrawn": id })))
     }
 
-    /// `GET facts?after=&most=&held=`: current facts, a page at a time.
+    /// `GET facts?after=&most=&held=&scope=`: current facts in the order
+    /// they were asserted, a page at a time, after the `seq` the last page
+    /// gave as `next`. Held facts are left out unless `held=true`, which
+    /// lists them alone; `scope` is `organization` or `project:<name>`. The
+    /// page also gives `changes`, the newest change in the log, for a view to
+    /// follow the stream from.
     async fn facts(on: &On<'_>) -> Answered {
         let asked = query(on.request);
-        let after: usize = asked
+        let after: i64 = asked
             .get("after")
             .and_then(|at| at.parse().ok())
             .unwrap_or(0);
@@ -339,20 +363,24 @@ impl Server {
             .and_then(|most| most.parse().ok())
             .unwrap_or(100)
             .clamp(1, 500);
-        let held_only = asked.get("held").map(String::as_str) == Some("true");
-        let facts: Vec<Fact> = on
+        let held = asked.get("held").map(String::as_str) == Some("true");
+        let scope = match asked.get("scope").map(String::as_str) {
+            None => None,
+            Some("organization") => Some(Scope::Organization),
+            Some(named) => match named.strip_prefix("project:") {
+                Some(project) if !project.is_empty() => Some(Scope::Project(project.to_owned())),
+                _ => return Err(bad("A scope is organization or project:<name>.")),
+            },
+        };
+        let page = on
             .store
-            .current_facts()
+            .page(after, most, held, scope.as_ref())
             .await
-            .map_err(stored)?
-            .into_iter()
-            .filter(|fact| !held_only || fact.trust < Trust::Tool)
-            .collect();
-        let page: Vec<Value> = facts.iter().skip(after).take(most).map(fact_json).collect();
-        let next = (after + page.len() < facts.len()).then_some(after + page.len());
+            .map_err(stored)?;
+        let facts: Vec<Value> = page.facts.iter().map(fact_json).collect();
         Ok(answer(
             StatusCode::OK,
-            json!({ "facts": page, "next": next }),
+            json!({ "facts": facts, "next": page.next, "changes": page.changes }),
         ))
     }
 
@@ -401,8 +429,7 @@ impl Server {
             .store
             .confirm(Id(id), &on.caller.author())
             .await
-            .map_err(stored)?
-            .ok_or_else(|| Refusal::not_found("No such fact."))?;
+            .map_err(stored)?;
         Ok(answer(
             StatusCode::OK,
             json!({ "confirmed": id, "episode": episode.0 }),
@@ -465,7 +492,12 @@ impl Server {
                 "Only an owner or admin forgets one person's memory.",
             ));
         }
+        if !crate::http::plain_account(account) {
+            return Err(Refusal::not_found("No such account."));
+        }
         let author = format!("account:{account}");
+        // Their waiting requests first, so nothing of theirs is written after.
+        requests::withdraw_all(&on.held, &author).await?;
         let mut gone = Vec::new();
         for episode in on.store.authored(&author).await.map_err(stored)? {
             gone.extend(on.store.forget_episode(episode).await.map_err(stored)?);

@@ -56,8 +56,8 @@ pub const EXPIRY: Duration = Duration::hours(24);
 pub enum Purpose {
     /// A person's own statement, shared: workspace trust.
     Share,
-    /// Text from a file: tool trust, so every fact drawn from it waits for a
-    /// person to confirm it.
+    /// Text from a file: untrusted, so every fact drawn from it is held for
+    /// every reader until a person confirms it.
     Ingest,
 }
 
@@ -67,7 +67,7 @@ impl Purpose {
     pub fn trust(self) -> Trust {
         match self {
             Self::Share => Trust::Workspace,
-            Self::Ingest => Trust::Tool,
+            Self::Ingest => Trust::Untrusted,
         }
     }
 
@@ -134,10 +134,36 @@ pub fn marks(text: &str) -> Vec<&'static str> {
         .collect()
 }
 
+#[allow(clippy::needless_pass_by_value, reason = "it is passed to map_err")]
 fn failed(error: impl std::fmt::Display) -> Refusal {
-    Refusal::unavailable(format!(
-        "The organization's memory could not be read: {error}"
-    ))
+    // The detail stays out of the answer: it names tables and columns.
+    let _ = error;
+    Refusal::new(
+        500,
+        "storage",
+        "The organization's requests could not be read.",
+    )
+}
+
+/// Whether `text` holds a control or formatting character other than a line
+/// break or a tab: zero-width and direction marks make what a person reads
+/// differ from what a model reads, and hide words from [`marks`].
+fn hidden_characters(text: &str) -> bool {
+    text.chars().any(|character| {
+        (character.is_control() && !matches!(character, '\n' | '\t'))
+            || matches!(character,
+                '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2064}'
+                | '\u{2066}'..='\u{2069}' | '\u{FEFF}' | '\u{00AD}' | '\u{180E}')
+    })
+}
+
+/// Whether `name` may name a project: 1 to 100 letters, digits, hyphens,
+/// underscores, dots and slashes, as a repository's name is.
+fn plain_project(name: &str) -> bool {
+    (1..=100).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'/'))
 }
 
 fn pending(row: &sqlx::postgres::PgRow) -> Result<Pending, Refusal> {
@@ -190,9 +216,31 @@ pub(crate) async fn make(
         if item.text.trim().is_empty() || item.text.chars().count() > TEXT {
             return Err(bad(format!("Each item holds 1 to {TEXT} characters.")));
         }
-        if !matches!(item.scope, Scope::Organization | Scope::Project(_)) {
+        match &item.scope {
+            Scope::Organization => {}
+            Scope::Project(name) if plain_project(name) => {}
+            Scope::Project(_) => {
+                return Err(bad(
+                    "A project's name is 1 to 100 letters, digits, and - _ . /".to_owned(),
+                ))
+            }
+            _ => {
+                return Err(bad(
+                    "Shared memory holds organization and project scopes only.".to_owned(),
+                ))
+            }
+        }
+    }
+    let texts = asked
+        .items
+        .iter()
+        .map(|item| item.text.as_str())
+        .chain(asked.via.as_deref())
+        .chain(asked.model.as_deref());
+    for text in texts {
+        if hidden_characters(text) {
             return Err(bad(
-                "Shared memory holds organization and project scopes only.".to_owned(),
+                "Text may not hold control or invisible formatting characters.".to_owned(),
             ));
         }
     }
@@ -266,7 +314,8 @@ pub(crate) async fn waiting(
     let mut transaction = database.begin().await.map_err(failed)?;
     let rows = sqlx::query(
         "SELECT * FROM requests
-         WHERE state = 'pending' AND expires_at > $1 AND ($2::text IS NULL OR author = $2)
+         WHERE ((state = 'pending' AND expires_at > $1) OR state = 'approving')
+           AND ($2::text IS NULL OR author = $2)
          ORDER BY created_at",
     )
     .bind(Utc::now())
@@ -276,6 +325,24 @@ pub(crate) async fn waiting(
     .map_err(failed)?;
     transaction.commit().await.map_err(failed)?;
     rows.iter().map(pending).collect()
+}
+
+/// Withdraws every request `author` has waiting or half approved: what
+/// forgetting a person's shared memory does first, so nothing of theirs is
+/// written after.
+pub(crate) async fn withdraw_all(database: &Database, author: &str) -> Result<u64, Refusal> {
+    let mut transaction = database.begin().await.map_err(failed)?;
+    let withdrawn = sqlx::query(
+        "UPDATE requests SET state = 'withdrawn', decided_at = $2
+         WHERE author = $1 AND state IN ('pending', 'approving')",
+    )
+    .bind(author)
+    .bind(Utc::now())
+    .execute(&mut *transaction)
+    .await
+    .map_err(failed)?;
+    transaction.commit().await.map_err(failed)?;
+    Ok(withdrawn.rows_affected())
 }
 
 /// The request `id`.
@@ -337,7 +404,8 @@ pub(crate) async fn shift(
     }
     let moved = sqlx::query(
         "UPDATE requests SET state = $3, decided_at = $4
-         WHERE id = $1 AND state = $2 AND ($3 = 'withdrawn' OR expires_at > $4)",
+         WHERE id = $1 AND state = $2
+           AND ($2 <> 'pending' OR $3 = 'withdrawn' OR expires_at > $4)",
     )
     .bind(id)
     .bind(from)
