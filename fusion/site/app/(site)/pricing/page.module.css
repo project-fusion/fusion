@@ -124,10 +124,12 @@
   outline-offset: 2px;
 }
 
+/* Fixed, so every plan takes an equal column whatever its longest value. */
 .table {
   border-collapse: collapse;
   inline-size: 100%;
   min-inline-size: 52rem;
+  table-layout: fixed;
 }
 
 .table :is(th, td) {
