@@ -202,7 +202,7 @@ const named = (href: string) => {
   const product = PRODUCTS.find((entry) => entry.href === href)
   return {
     name: product?.name ?? '',
-    state: (product?.state ?? 'Building') as ProductState,
+    state: (product?.state ?? 'Coming Soon') as ProductState,
     stateNote: product?.stateNote,
   }
 }
@@ -218,9 +218,10 @@ export const FOLIO_PLANS = {
  *
  * **Only the owner's recorded decisions**: Hartley is free at launch, and Pro
  * at $20 a month waits for hosted Hartley (launch plan D5); Helix is free under
- * MIT; Cortex's local memory is free, and hosted team memory is free during
- * its beta, with per-person pricing set before the beta ends (the owner,
- * December 13, 2026). No other price or date is given.
+ * MIT; Maps is free during its beta, its price set later; Cortex's local
+ * memory is free, and hosted team memory is free during its beta, which has
+ * not opened, with per-person pricing set before it ends (the owner, December
+ * 13, 2026). No other price or date is given.
  */
 export interface ProductOffer {
   action: { href: string; label: string }
@@ -248,6 +249,12 @@ export const OFFERS: ProductOffer[] = [
     lines: [{ value: 'Free and open source, under the MIT license' }],
   },
   {
+    ...named('/maps'),
+    action: { href: '/maps', label: 'Read About Maps' },
+    href: '/maps',
+    lines: [{ value: 'Free during the beta, tiles included' }],
+  },
+  {
     ...named('/cortex'),
     action: { href: '/cortex', label: 'Read About Cortex' },
     href: '/cortex',
@@ -255,7 +262,8 @@ export const OFFERS: ProductOffer[] = [
       { label: 'Local memory', value: 'Free' },
       {
         label: 'Hosted team memory',
-        value: 'Free during the beta. Per-person pricing comes before the beta ends.',
+        soon: true,
+        value: 'Free during its beta. Per-person pricing comes before the beta ends.',
       },
     ],
   },
@@ -268,14 +276,14 @@ export const PRICING: PageCopy = {
         body: `${plan.price}${plan.per ? ` ${plan.per}` : ''}. ${plan.about} ${plan.points.join('. ')}.`,
         name: plan.name,
       })),
-      title: 'Fusion Folio',
+      title: 'Folio',
     },
     ...OFFERS.map((offer) => ({
       items: offer.lines.map((line) => ({
         body: `${line.value}${line.soon ? '. Coming soon' : ''}.`,
         name: line.label ?? offer.name,
       })),
-      title: `${offer.name}, ${offer.state}`,
+      title: offer.state === 'Released' ? offer.name : `${offer.name}, ${offer.state}`,
     })),
     {
       items: CONTACT_PLANS.map((plan) => ({ body: `${plan.about} Contact us.`, name: plan.name })),
@@ -292,7 +300,7 @@ export const PRICING: PageCopy = {
     { items: QUESTIONS, title: 'Questions' },
     { body: [`${SIGN_UP.body} ${FOLIO}`], title: SIGN_UP.title },
   ],
-  lede: 'Every product starts free. Fusion Folio’s paid plans are for each workspace.',
+  lede: 'Every product starts free. Folio’s paid plans are for each workspace.',
   source: 'pricing.json, the price table the page also renders from',
   title: 'Pricing',
 }

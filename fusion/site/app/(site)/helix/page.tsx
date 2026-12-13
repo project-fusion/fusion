@@ -8,7 +8,7 @@ import { SectionTitle } from '@/components/section-title/section-title'
 import { Picture } from '@/components/site-nav/tiles'
 import { ThemeScope } from '@/components/theme-context/theme-context'
 import { HERO } from '@/content/landing/helix-landing'
-import { PRODUCTS } from '@/content/products/products'
+import { PRODUCTS, showsState } from '@/content/products/products'
 import { findVertical } from '@/content/verticals/verticals'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { getFamilies } from '../../../content/catalog/catalog'
@@ -61,7 +61,7 @@ export default function Page() {
                 way to the thesis's account of where the work stands. */}
             <NewsKicker
               href="/company/thesis#where-the-work-stands"
-              label={product.state}
+              label={showsState(product.state) ? product.state : undefined}
               text={`${families} component families are published`}
             />
 

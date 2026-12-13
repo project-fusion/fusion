@@ -25,7 +25,7 @@ const CORS = { 'access-control-allow-origin': '*' }
  * in every error (console `docs/plan/39-architecture-review.md`, F22).
  */
 export const SERVICE = 'fusion-tiles'
-export const DOCS = 'https://fusion.dev/design/maps'
+export const DOCS = 'https://fusion.dev/maps'
 
 /** The commit this build is from, as Vercel exposes it, or `dev` off Vercel. */
 export function release(env: Record<string, string | undefined> = processEnv): string {

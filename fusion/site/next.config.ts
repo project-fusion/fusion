@@ -208,6 +208,7 @@ const config: NextConfig = {
          where they are, and `/design` itself redirects from its own page, so
          the links that name it count as links to a page. */
       { destination: '/cortex', permanent: true, source: '/agents' },
+      { destination: '/maps', permanent: true, source: '/design/maps' },
       { destination: '/cortex/:path*', permanent: true, source: '/agents/:path*' },
     ]
   },

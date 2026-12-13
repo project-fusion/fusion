@@ -62,11 +62,11 @@ const COPY: Record<string, PageCopy> = {
   '/contact': CONTACT,
   '/design/aura': AURA,
   '/design/graph': GRAPH,
-  '/design/maps': MAPS,
   '/design/sandbox': SANDBOX,
   '/design/theme': THEME_BUILDER,
   '/folio': FOLIO_PAGE,
   '/hartley': HARTLEY,
+  '/maps': MAPS,
   '/pricing': PRICING,
 }
 

@@ -4,17 +4,18 @@
  * anywhere, do so"). One word and one badge style everywhere the product is
  * named: the Products menu, the drawer, and its page.
  */
-export type ProductState = 'Released' | 'Beta' | 'Alpha' | 'Building'
+export type ProductState = 'Released' | 'Beta' | 'Alpha' | 'Coming Soon'
 
-/** The tag tone for a state: released is the one that is done. */
+/**
+ * The tag tone for a state. A released product carries no tag at all: a tag
+ * says a product is not done yet (the owner, December 13, 2026, who also ruled
+ * out "Building" for the standard Coming Soon, Alpha and Beta).
+ */
 export const stateAppearance = (state: ProductState) =>
-  state === 'Released'
-    ? 'success'
-    : state === 'Building'
-      ? 'neutral'
-      : state === 'Beta'
-        ? 'info'
-        : 'warning'
+  state === 'Beta' ? 'info' : state === 'Alpha' ? 'warning' : 'neutral'
+
+/** Whether a product shows its state, which a released one does not. */
+export const showsState = (state: ProductState) => state !== 'Released'
 
 /**
  * A place inside a product worth putting in the masthead.
@@ -195,8 +196,8 @@ export interface Product {
 export const PRODUCTS: Product[] = [
   /* **Folio and Hartley lead**, because they are what a reader can use or join
      without writing code: the order of the Products menu, the drawer and the
-     footer (launch plan D9, December 11, 2026). Folio is "Fusion Folio" until
-     the trademark search clears the bare name (D12). Its actions go to
+     footer (launch plan D9, December 11, 2026). Folio is "Folio" (the owner,
+     December 13, 2026, in place of D12's interim name). Its actions go to
      folio.fusion.dev, and the app a workspace lives in is reached by Sign In
      and never marketed (D8). */
   {
@@ -204,7 +205,7 @@ export const PRODUCTS: Product[] = [
     destinations: [],
     href: '/folio',
     mark: 'folio',
-    name: 'Fusion Folio',
+    name: 'Folio',
     role: 'The CMS',
     /* Invitation-only from mid-January (launch plan D4); no later date is
        promised here. */
@@ -244,8 +245,7 @@ export const PRODUCTS: Product[] = [
          a map in the page's theme that a screen reader can find, and without
          Helix it is MapLibre and somebody's tiles. */
       {
-        href: '/design/maps',
-        menu: true,
+        href: '/maps',
         picture: 'map',
         summary: 'Maps in your brand’s colors.',
         title: 'Maps',
@@ -323,6 +323,19 @@ export const PRODUCTS: Product[] = [
     state: 'Released',
     summary: 'A design system of web components, themed from your brand color.',
   },
+  /* **Maps, a product of its own** under Design (the owner, December 13,
+     2026), in beta: its tiles at tiles.fusion.dev work today and are free,
+     and its price comes later. It has no mark yet. */
+  {
+    body: 'Maps in your brand’s colors, from Helix components, on tiles we host. Free during the beta.',
+    destinations: [],
+    href: '/maps',
+    mark: 'maps',
+    name: 'Maps',
+    role: 'The map',
+    state: 'Beta',
+    summary: 'Maps in your brand’s colors, on tiles we host.',
+  },
   {
     body: 'A memory and provenance layer for AI systems. Cortex records what a system knows, where each fact came from, and how far to trust it. The record stays when you replace the model.',
     /* Engram, Trace and Recall, the three modules that have earned an
@@ -362,10 +375,9 @@ export const PRODUCTS: Product[] = [
     mark: 'cortex',
     name: 'Cortex',
     role: 'The mind',
-    /* Building until hosted team memory exists (launch plan D10, December 11,
-       2026). The command line ships today, and its modules keep their own
-       stages below; the product as a reader would buy it is not there yet. */
-    state: 'Building',
+    /* Released: open source and published (the owner, December 13, 2026).
+       Only its hosted team memory is Coming Soon, until that beta opens. */
+    state: 'Released',
     summary: 'Memory and provenance for AI systems, kept when you change models.',
   },
 ]

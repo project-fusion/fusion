@@ -12,12 +12,12 @@ import {
   QUESTIONS,
   SIGN_UP,
 } from '@/content/pricing/pricing'
-import { stateAppearance } from '@/content/products/products'
+import { showsState, stateAppearance } from '@/content/products/products'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import styles from './page.module.css'
 
 export const metadata = pageMetadata({
-  description: 'What each Fusion product costs: Fusion Folio’s plans, Hartley, Helix, and Cortex.',
+  description: 'What each Fusion product costs: Folio’s plans, Hartley, Helix, Maps, and Cortex.',
   path: '/pricing',
   title: 'Pricing',
 })
@@ -66,9 +66,8 @@ export default function Page() {
           <div className={styles.plans}>
             {PLANS.map((plan) => (
               <helix-flex
-                class={styles.plan}
-                data-lead={plan.lead ? '' : undefined}
                 data-material="glass"
+                data-substrate
                 direction="column"
                 gap="lg"
                 key={plan.name}
@@ -113,7 +112,7 @@ export default function Page() {
       <section data-band>
         <helix-flex data-shell direction="column" gap="xl">
           <helix-text as="h2" data-section-title>
-            Compare Every Fusion Folio Limit
+            Compare Every Folio Limit
           </helix-text>
           {/* A table, because it is one: a limit for each row and a plan for
               each column. On a phone it scrolls sideways inside its own box
@@ -170,13 +169,16 @@ export default function Page() {
               aria-labelledby={offer.href.slice(1)}
               className={styles.offer}
               data-material="glass"
+              data-substrate
               key={offer.href}
             >
               <helix-flex align-items="center" gap="sm" wrap>
                 <helix-text as="h2" class={styles.offerName} id={offer.href.slice(1)}>
                   {offer.name}
                 </helix-text>
-                <helix-tag tone={stateAppearance(offer.state)}>{offer.state}</helix-tag>
+                {showsState(offer.state) && (
+                  <helix-tag tone={stateAppearance(offer.state)}>{offer.state}</helix-tag>
+                )}
               </helix-flex>
               <dl className={styles.offerLines}>
                 {offer.lines.map((line) => (
@@ -210,9 +212,14 @@ export default function Page() {
           <helix-text as="h2" data-section-title id="teams">
             For Agencies and Larger Teams
           </helix-text>
-          <div className={styles.contact} data-material="glass">
+          <div className={styles.contact}>
             {CONTACT_PLANS.map((plan) => (
-              <div className={styles.contactPlan} key={plan.name}>
+              <div
+                className={styles.contactPlan}
+                data-material="glass"
+                data-substrate
+                key={plan.name}
+              >
                 <helix-flex direction="column" gap="xs">
                   <helix-text as="h3" class={styles.planName}>
                     {plan.name}

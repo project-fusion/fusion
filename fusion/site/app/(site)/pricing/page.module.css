@@ -28,15 +28,10 @@
   }
 }
 
-.plan {
-  border-radius: var(--helix-radii-lg);
-  padding: var(--helix-space-xl);
-}
-
-/* The plan the page leads with stands on the raised surface. */
-.plan[data-lead] {
-  background-color: var(--helix-color-surface-raised);
-}
+/* The cards are the landing page's glass cards, from `site.css`'s one rule
+   for `[data-substrate][data-material="glass"]`, so pricing matches `/`
+   (the owner, December 13, 2026). The plan the page leads with is marked by
+   its one solid action, not by a fill of its own. */
 
 .planName {
   font-size: var(--helix-text-lg);
@@ -86,8 +81,8 @@
 
 /* Agency and Enterprise, two halves of one band under the cards. */
 .contact {
-  border-radius: var(--helix-radii-lg);
   display: grid;
+  gap: var(--helix-space-md);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
 }
 
@@ -97,18 +92,6 @@
   flex-wrap: wrap;
   gap: var(--helix-space-lg);
   justify-content: space-between;
-  padding: var(--helix-space-xl);
-}
-
-.contactPlan + .contactPlan {
-  border-inline-start: var(--helix-border-thin) solid var(--helix-color-border);
-}
-
-@media (width < 60rem) {
-  .contactPlan + .contactPlan {
-    border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
-    border-inline-start: none;
-  }
 }
 
 /* ======================================================== table ========== */
@@ -232,26 +215,31 @@
   color: var(--helix-color-foreground);
 }
 
-/* Hartley, Helix and Cortex side by side while each has 18rem, and one column
-   on a phone. Three, never two and one, for the reason the plan cards give. */
+/* Hartley, Helix, Maps and Cortex: four across on a wide screen, two by two
+   where four do not fit, and one column on a phone. Never three and one, for
+   the reason the plan cards give. */
 .offers {
   display: grid;
   gap: var(--helix-space-md);
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-@media (width < 60rem) {
+@media (width < 72rem) {
+  .offers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width < 40rem) {
   .offers {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 .offer {
-  border-radius: var(--helix-radii-lg);
   display: flex;
   flex-direction: column;
   gap: var(--helix-space-lg);
-  padding: var(--helix-space-xl);
 }
 
 /* The action sits at the foot of every card, whatever its lines take. */

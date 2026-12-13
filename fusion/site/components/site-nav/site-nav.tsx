@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { PreferencesDrawer } from '@/components/preferences/preferences'
 import { type Findable, SiteFind } from '@/components/site-find/site-find'
 import { Wordmark } from '@/components/wordmark/wordmark'
-import { PRODUCTS, type Product, stateAppearance } from '@/content/products/products'
+import { PRODUCTS, type Product, showsState, stateAppearance } from '@/content/products/products'
 import { APP, MAILTO } from '@/utils/site/site'
 import styles from './site-nav.module.css'
 
@@ -113,7 +113,7 @@ export function SiteMenu({
             Products
             {PRODUCTS.map((product) => {
               const rows = product.destinations.filter((destination) => destination.menu)
-              const stage = (
+              const stage = showsState(product.state) && (
                 <helix-tag
                   data-density="sm"
                   key="state"
@@ -388,9 +388,11 @@ export function SiteNav({
                   >
                     <strong>
                       {product.name}
-                      <helix-tag data-density="sm" tone={stateAppearance(product.state)}>
-                        {product.state}
-                      </helix-tag>
+                      {showsState(product.state) && (
+                        <helix-tag data-density="sm" tone={stateAppearance(product.state)}>
+                          {product.state}
+                        </helix-tag>
+                      )}
                     </strong>
                     <span>
                       {product.summary}

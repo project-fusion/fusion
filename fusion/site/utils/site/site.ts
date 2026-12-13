@@ -37,7 +37,7 @@ export const STATUS_SOURCE = 'https://console.fusion.dev/v1/status'
 export const APP = 'https://app.fusion.dev'
 
 /**
- * Fusion Folio's own address, where its actions lead (launch plan D8): it
+ * Folio's own address, where its actions lead (launch plan D8): it
  * opens the same app, at Folio.
  */
 export const FOLIO = 'https://folio.fusion.dev'

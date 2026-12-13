@@ -76,8 +76,8 @@ const PROSE: Route[] = [
     kind: 'page',
     path: '/folio',
     priority: 0.9,
-    section: 'Fusion Folio',
-    title: 'Fusion Folio',
+    section: 'Folio',
+    title: 'Folio',
   },
   {
     description: 'An agent that works with any model and records every step.',
@@ -207,7 +207,7 @@ const PROSE: Route[] = [
   {
     description: 'Interactive maps in your brand’s colors, drawn by MapLibre or Leaflet.',
     kind: 'page',
-    path: '/design/maps',
+    path: '/maps',
     priority: 0.5,
     section: 'Helix',
     title: 'Maps',
