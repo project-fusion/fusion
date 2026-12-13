@@ -267,12 +267,12 @@
   padding-inline-start: calc(var(--mark-size) + var(--helix-space-md));
 }
 
-/* **Quiet links**: the page's ink at a regular weight, so they read as
-   links against the muted line above, and the product's semibold name stays
-   the one heading in its row. Underlined where the pointer is. */
+/* **Quiet links**: the muted ink of the line above at a regular weight, so
+   the product's semibold name stays the one heading in its row, and the
+   page's ink with an underline where the pointer is. */
 .places a {
   block-size: auto;
-  color: var(--helix-color-foreground);
+  color: var(--helix-color-foreground-muted);
   font-weight: var(--helix-weight-regular);
   padding: 0;
   text-decoration: none;
