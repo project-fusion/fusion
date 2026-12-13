@@ -40,15 +40,21 @@ use crate::{storage, Error, Result};
 /// in a database, so migrations run one at a time.
 const MIGRATION_LOCK: i64 = 0x636f_7274_6578;
 
-/// `error` as Cortex's, [`Error::Busy`] where Postgres stopped waiting for a
-/// lock (SQLSTATE `55P03`, "lock timeout"), [`Error::Storage`] otherwise.
+/// `error` as Cortex's: [`Error::Busy`] where Postgres stopped waiting for a
+/// lock (SQLSTATE `55P03`, `lock_not_available`), [`Error::Storage`]
+/// otherwise. The code is read from the database's own error, never from
+/// its text.
 #[doc(hidden)]
-pub fn storage_error(error: impl std::fmt::Display) -> Error {
-    let text = error.to_string();
-    if text.contains("lock timeout") || text.contains("55P03") {
-        Error::Busy(text)
+pub fn storage_error<E: std::fmt::Display + 'static>(error: E) -> Error {
+    let waited = (&error as &dyn std::any::Any)
+        .downcast_ref::<sqlx::Error>()
+        .and_then(sqlx::Error::as_database_error)
+        .and_then(sqlx::error::DatabaseError::code)
+        .is_some_and(|code| code == "55P03");
+    if waited {
+        Error::Busy(error.to_string())
     } else {
-        Error::Storage(text)
+        Error::Storage(error.to_string())
     }
 }
 

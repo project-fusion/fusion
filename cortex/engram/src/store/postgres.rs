@@ -239,7 +239,7 @@ impl std::ops::DerefMut for Writing {
     }
 }
 
-fn storage_error(error: impl std::fmt::Display) -> Error {
+fn storage_error(error: impl std::fmt::Display + 'static) -> Error {
     fusion_cortex_core::postgres::storage_error(error)
 }
 
@@ -711,6 +711,7 @@ impl Postgres {
         &self,
         connection: &mut PgConnection,
         fact: &Fact,
+        scope: &Scope,
         trust: Trust,
         old: Id,
     ) -> Result<(Option<Id>, Option<uuid::Uuid>)> {
@@ -718,6 +719,7 @@ impl Postgres {
         let Some(head) = super::head(&links, old) else {
             return Ok((fact.contests, None));
         };
+        self.same_scope(connection, head, scope).await?;
         let standing = self.fact_trust(connection, head).await?.unwrap_or_default();
         let owner = self
             .owner_of_sources(connection, &uuids(&fact.derived_from))
@@ -1198,6 +1200,9 @@ impl Store for Postgres {
                 (Scope::Personal, _) => Some("no personal episode"),
                 (Scope::Team(_), _) => Some("no team episode until the platform has teams"),
                 (_, None) => Some("no episode without an author"),
+                _ if episode.trust == Trust::Person => {
+                    Some("no person-trust episode but a confirmation's")
+                }
                 _ => None,
             };
             if let Some(refused) = refused {
@@ -1238,10 +1243,6 @@ impl Store for Postgres {
         let owner = self.owner_to_keep(&mut transaction, fact).await?;
         let sourced = self.trust_of(&mut transaction, &fact.derived_from).await?;
         let trust = sourced.unwrap_or(fact.trust);
-        let (contests, replaced) = match supersedes {
-            Some(old) => self.replacing(&mut transaction, fact, trust, old).await?,
-            None => (fact.contests, None),
-        };
         let scope = self
             .scope_of(&mut transaction, &fact.derived_from)
             .await?
@@ -1251,6 +1252,13 @@ impl Store for Postgres {
                 "a shared store keeps no personal fact, and these sources make one".to_owned(),
             ));
         }
+        let (contests, replaced) = match supersedes {
+            Some(old) => {
+                self.replacing(&mut transaction, fact, &scope, trust, old)
+                    .await?
+            }
+            None => (fact.contests, None),
+        };
         self.database
             .query(
                 "INSERT INTO facts
@@ -1389,6 +1397,17 @@ impl Store for Postgres {
         };
         if head == target {
             return Ok(false);
+        }
+        if self.shared {
+            let row = self
+                .database
+                .query("SELECT scope, scope_name FROM facts WHERE id = $1")
+                .bind(target.0)
+                .fetch_one(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+            self.same_scope(&mut transaction, head, &scope(&row)?)
+                .await?;
         }
         let old = self.fact_trust(&mut transaction, head).await?;
         let new = self.fact_trust(&mut transaction, target).await?;
@@ -1862,7 +1881,7 @@ impl Postgres {
     ///   ([`Postgres::resolve`] ends a contest);
     /// - writes each change to a log in the same transaction, under the
     ///   schema's write lock, so the log's order is the order of commits,
-    ///   and tells listeners on `cortex_changes` (with the schema's oid) at
+    ///   and tells listeners on the schema's own channel ([`Postgres::channel`]) at
     ///   commit;
     /// - lets a consolidation worker claim episodes with a lease
     ///   ([`Postgres::claim`]).
@@ -1871,6 +1890,47 @@ impl Postgres {
     ///
     /// [`Error::Storage`] where the log or the lease columns cannot be made.
     pub async fn shared(mut self) -> Result<Self> {
+        // Making the log alters `episodes` and `facts`, which waits for every
+        // reader to finish and holds back new ones while it waits, so it
+        // waits a short while and tries again rather than queue behind a
+        // long read.
+        let mut tries = 0;
+        loop {
+            match self.mark_shared().await {
+                Err(Error::Busy(_)) if tries < 3 => {
+                    tries += 1;
+                    tokio::time::sleep(std::time::Duration::from_millis(200 * tries)).await;
+                }
+                Err(error) => return Err(error),
+                Ok(()) => break,
+            }
+        }
+        self.shared = true;
+        Ok(self)
+    }
+
+    /// The channel listeners on this schema's changes hear from:
+    /// `cortex_changes_<schema oid>`, one for each schema, so one schema's
+    /// role never hears of another's writes.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the schema cannot be read.
+    pub async fn channel(&self) -> Result<String> {
+        let mut transaction = self.database.begin().await?;
+        let oid: String = self
+            .database
+            .scalar("SELECT oid::text FROM pg_namespace WHERE nspname = current_schema()")
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(format!("cortex_changes_{oid}"))
+    }
+
+    /// Makes the change log and the lease columns where Cortex's mark says
+    /// they are missing, and sets the mark.
+    async fn mark_shared(&self) -> Result<()> {
         let mut transaction = self.database.begin().await?;
         if !shared_marked(&self.database, &mut transaction).await? {
             lock(&self.database, &mut transaction).await?;
@@ -1891,6 +1951,10 @@ impl Postgres {
                         .to_owned(),
                 ));
             }
+            sqlx::raw_sql("SET LOCAL lock_timeout = 2000")
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
             sqlx::raw_sql(SHARED)
                 .execute(&mut *transaction)
                 .await
@@ -1905,9 +1969,7 @@ impl Postgres {
                 .await
                 .map_err(storage_error)?;
         }
-        transaction.commit().await.map_err(storage_error)?;
-        self.shared = true;
-        Ok(self)
+        transaction.commit().await.map_err(storage_error)
     }
 
     /// Whether the store is in shared mode.
@@ -2013,12 +2075,12 @@ impl Postgres {
         self.notify(connection).await
     }
 
-    /// Tells listeners on `cortex_changes` that this schema's log grew, when
+    /// Tells listeners on this schema's channel that its log grew, when
     /// the transaction commits.
     async fn notify(&self, connection: &mut PgConnection) -> Result<()> {
         self.database
             .query(
-                "SELECT pg_notify('cortex_changes', oid::text)
+                "SELECT pg_notify('cortex_changes_' || oid::text, oid::text)
                  FROM pg_namespace WHERE nspname = current_schema()",
             )
             .execute(&mut *connection)
@@ -2118,7 +2180,7 @@ impl Postgres {
         if usize::try_from(held).unwrap_or(0) == wanted {
             Ok(())
         } else {
-            Err(Error::Storage(format!(
+            Err(Error::Conflict(format!(
                 "{worker}'s lease on these episodes lapsed or was never held"
             )))
         }
@@ -2148,6 +2210,34 @@ impl Postgres {
         Ok(owner)
     }
 
+    /// In shared mode, fails unless the fact `head` is in `scope`: a fact
+    /// neither replaces nor contests one in another scope, since no one
+    /// could then resolve the contest.
+    async fn same_scope(
+        &self,
+        connection: &mut PgConnection,
+        head: Id,
+        wanted: &Scope,
+    ) -> Result<()> {
+        if !self.shared {
+            return Ok(());
+        }
+        let row = self
+            .database
+            .query("SELECT scope, scope_name FROM facts WHERE id = $1")
+            .bind(head.0)
+            .fetch_one(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        if scope(&row)? == *wanted {
+            Ok(())
+        } else {
+            Err(Error::Conflict(format!(
+                "a {wanted} fact neither replaces nor contests one in another scope"
+            )))
+        }
+    }
+
     /// Fails unless the store holds every episode in `episodes`, so a fact
     /// never rests on a source the store cannot weigh or forget.
     async fn all_held(&self, connection: &mut PgConnection, episodes: &[uuid::Uuid]) -> Result<()> {
@@ -2162,7 +2252,7 @@ impl Postgres {
         if wanted > 0 && usize::try_from(held).unwrap_or(0) == wanted {
             Ok(())
         } else {
-            Err(Error::Storage(
+            Err(Error::Conflict(
                 "a shared store keeps no fact on a source it does not hold".to_owned(),
             ))
         }
@@ -2928,7 +3018,10 @@ mod tests {
 
     fn refused(outcome: &Result<()>, because: &str) {
         assert!(
-            matches!(outcome, Err(Error::Storage(why)) if why.contains(because)),
+            matches!(
+                outcome,
+                Err(Error::Storage(why) | Error::Conflict(why)) if why.contains(because)
+            ),
             "{because}: {outcome:?}"
         );
     }
@@ -3338,7 +3431,13 @@ mod tests {
             let mut listener = sqlx::postgres::PgListener::connect_with(admin.pool())
                 .await
                 .unwrap();
-            listener.listen("cortex_changes").await.unwrap();
+            let channel = store.channel().await.unwrap();
+            assert_eq!(
+                channel,
+                format!("cortex_changes_{oid}"),
+                "one channel per schema"
+            );
+            listener.listen(&channel).await.unwrap();
             // Whether this schema is heard of within `wait`. Other tests'
             // schemas notify the same channel, so their payloads are passed
             // over.
@@ -3449,7 +3548,17 @@ mod tests {
                 .await
                 .unwrap();
             assert!(!one.is_shared() && !other.is_shared());
-            let (one, other) = tokio::join!(one.shared(), other.shared());
+            // Hold the schema's write lock while both start, so both read the
+            // mark as missing before either can make the store.
+            let holder = Postgres::opened(acme.store_on(&admin), false)
+                .await
+                .unwrap();
+            let held = holder.write().await.unwrap();
+            let both = tokio::spawn(async move { tokio::join!(one.shared(), other.shared()) });
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            assert!(!both.is_finished(), "both wait on the lock");
+            held.rollback().await.unwrap();
+            let (one, other) = both.await.unwrap();
             assert!(one.unwrap().is_shared());
             assert!(other.unwrap().is_shared());
         })
@@ -3486,6 +3595,34 @@ mod tests {
             by_path.forget_episode(said.id).await.unwrap();
             let log = store.changes(0, 100).await.unwrap();
             assert!(log.iter().all(|change| change.summary.is_none()), "{log:?}");
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_shared_store_refuses_a_person_episode_and_a_contest_across_scopes() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let vouched = by("alice", "web", "I vouch for this").trusted(Trust::Person);
+            refused(&store.record(&vouched).await, "no person-trust episode");
+
+            let web = by("alice", "web", "the web app deploys on Fridays");
+            let api = by("alice", "api", "the API deploys on Mondays");
+            store.record(&web).await.unwrap();
+            store.record(&api).await.unwrap();
+            let first = Fact::new("the web app deploys on Fridays", vec![web.id], 0.8);
+            store.assert_fact(&first, None).await.unwrap();
+            let other = Fact::new("the API deploys on Mondays", vec![api.id], 0.8);
+            refused(
+                &store.assert_fact(&other, Some(first.id)).await,
+                "neither replaces nor contests one in another scope",
+            );
+            store.assert_fact(&other, None).await.unwrap();
+            let crossed = store.supersede(first.id, other.id).await.map(drop);
+            assert!(
+                matches!(&crossed, Err(Error::Conflict(_))),
+                "nor through supersede: {crossed:?}"
+            );
         })
         .await;
     }

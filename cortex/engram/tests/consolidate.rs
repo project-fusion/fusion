@@ -327,11 +327,40 @@ async fn each_scope_is_consolidated_apart_and_a_fact_keeps_its_scope() {
 }
 
 #[tokio::test]
+async fn by_author_one_extraction_reads_one_persons_episodes() {
+    for (name, store) in stores().await {
+        let alice = Episode::new("Deploys are on Fridays.", Id::new()).by("alice");
+        let bob = Episode::new("Deploys are on Thursdays.", Id::new()).by("bob");
+        store.record(&alice).await.unwrap();
+        store.record(&bob).await.unwrap();
+        let provider = scripted(&[
+            r#"{"facts": [{"statement": "Deploys are on Fridays.", "confidence": 0.9, "episodes": [1]}]}"#,
+            r#"{"facts": [{"statement": "Deploys are on Thursdays.", "confidence": 0.9, "episodes": [1]}]}"#,
+        ]);
+        let options = Options {
+            by_author: true,
+            ..Options::default()
+        };
+
+        consolidate(&provider, store.as_ref(), &options)
+            .await
+            .unwrap();
+
+        let requests = provider.requests();
+        assert_eq!(requests.len(), 2, "{name}: one extraction per author");
+        assert!(
+            !requests[0].messages[1].joined().contains("Thursdays"),
+            "{name}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_failed_batch_waits_for_the_next_pass_and_a_claim_without_an_episode_is_dropped() {
     for (name, store) in stores().await {
         let options = Options {
             batch: 1,
-            known: 50,
+            ..Options::default()
         };
         let first = Episode::new("bun runs the tests", Id::new());
         let second = Episode::new("the docs build with bun", Id::new());

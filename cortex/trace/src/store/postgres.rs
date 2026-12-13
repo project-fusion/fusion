@@ -57,8 +57,8 @@ pub struct Postgres {
     database: Database,
 }
 
-fn storage_error(error: impl std::fmt::Display) -> Error {
-    Error::Storage(error.to_string())
+fn storage_error(error: impl std::fmt::Display + 'static) -> Error {
+    fusion_cortex_core::postgres::storage_error(error)
 }
 
 /// `kind`'s name, as a node's detail tags it.
@@ -91,7 +91,9 @@ fn parents(edges: &[PgRow]) -> Result<HashMap<uuid::Uuid, Vec<Id>>> {
 }
 
 /// The advisory lock a trace's appends hold, so two writers of one trace do
-/// not both index a message as its first saying.
+/// not both index a message as its first saying. The append mixes in the
+/// schema's oid, so the same trace id in two schemas, as two organizations
+/// of one database might hold, takes two locks.
 fn lock(trace: Id) -> i64 {
     let (_, low) = trace.0.as_u64_pair();
     i64::from_ne_bytes(low.to_ne_bytes())
@@ -143,7 +145,12 @@ impl Store for Postgres {
         let database = &self.database;
         let mut transaction = database.begin().await?;
         database
-            .query("SELECT pg_advisory_xact_lock($1)")
+            .query(
+                "SELECT pg_advisory_xact_lock($1 # COALESCE(
+                     (SELECT oid::bigint << 32 FROM pg_namespace WHERE nspname = current_schema()),
+                     0
+                 ))",
+            )
             .bind(lock(trace))
             .execute(&mut *transaction)
             .await

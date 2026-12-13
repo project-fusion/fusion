@@ -109,6 +109,10 @@ pub struct Options {
     pub batch: usize,
     /// The most known facts one extraction is shown, most confident first.
     pub known: usize,
+    /// Whether one extraction reads one author's episodes only, so every
+    /// fact it draws rests on one person's word, as a shared store requires.
+    /// Off by default: a personal store has one person in it.
+    pub by_author: bool,
 }
 
 impl Default for Options {
@@ -116,6 +120,7 @@ impl Default for Options {
         Self {
             batch: 20,
             known: 50,
+            by_author: false,
         }
     }
 }
@@ -253,20 +258,24 @@ pub async fn consolidate_with(
         Schema::of::<Claims>("facts").map_err(|error| Error::InvalidOutput(error.to_string()))?;
     let prompt = prompt();
     let mut pass = Consolidation::default();
-    let mut groups: Vec<(Scope, Trust, Vec<Episode>)> = Vec::new();
+    let mut groups: Vec<(Scope, Trust, Option<String>, Vec<Episode>)> = Vec::new();
     for episode in store.unconsolidated().await? {
-        match groups
-            .iter_mut()
-            .find(|(scope, trust, _)| *scope == episode.scope && *trust == episode.trust)
-        {
-            Some((_, _, episodes)) => episodes.push(episode),
-            None => groups.push((episode.scope.clone(), episode.trust, vec![episode])),
+        let author = if options.by_author {
+            episode.author.clone()
+        } else {
+            None
+        };
+        match groups.iter_mut().find(|(scope, trust, by, _)| {
+            *scope == episode.scope && *trust == episode.trust && *by == author
+        }) {
+            Some((_, _, _, episodes)) => episodes.push(episode),
+            None => groups.push((episode.scope.clone(), episode.trust, author, vec![episode])),
         }
     }
     // The most trusted first, so a less trusted batch is shown what a more
     // trusted one asserted, and a contradiction of it contests it.
     groups.sort_by_key(|group| std::cmp::Reverse(group.1));
-    for (scope, trust, episodes) in groups {
+    for (scope, trust, _, episodes) in groups {
         for batch in episodes.chunks(options.batch.max(1)) {
             let known: Vec<Fact> = store
                 .current_facts()
