@@ -160,14 +160,61 @@ pub struct Left {
     /// placed, or were built on them, and were deleted from the store this
     /// command opened.
     pub copies_forgotten: usize,
-    /// The sign-in that was forgotten, whose copies go.
+    /// Every sign-in this computer made, whose copies go.
     #[serde(skip)]
-    pub copier: Option<Copier>,
+    pub copiers: Vec<Copier>,
 }
 
 /// The folder the credentials file is kept in, in `data`.
 fn folder(data: &Path) -> PathBuf {
     data.join("cortex")
+}
+
+/// The sign-in `old` was, where `new` signs in to the same organization,
+/// at the same platform, as the same client: signing in again is the same
+/// sign-in to the copies it placed.
+fn same_sign_in(old: Option<&Credentials>, new: &Credentials) -> Option<Uuid> {
+    old.filter(|old| {
+        old.organization == new.organization && old.issuer == new.issuer && old.client == new.client
+    })
+    .map(|old| old.sign_in)
+}
+
+/// The sign-ins this computer made, by organization, which logout deletes
+/// the copies of.
+fn sign_ins_path(data: &Path) -> PathBuf {
+    folder(data).join("sign-ins.json")
+}
+
+/// The sign-ins this computer made, or none where it keeps no list.
+fn remembered(data: &Path) -> Vec<Copier> {
+    fs::read_to_string(sign_ins_path(data))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Vec<(Uuid, Uuid)>>(&text).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(organization, sign_in)| Copier {
+            organization,
+            sign_in,
+        })
+        .collect()
+}
+
+/// Adds `copier` to the sign-ins this computer made. The caller holds the
+/// lock.
+fn remember(data: &Path, copier: Copier) -> Outcome<()> {
+    let mut known = remembered(data);
+    if known.contains(&copier) {
+        return Ok(());
+    }
+    known.push(copier);
+    let pairs: Vec<(Uuid, Uuid)> = known
+        .iter()
+        .map(|known| (known.organization, known.sign_in))
+        .collect();
+    let text = serde_json::to_string(&pairs)
+        .map_err(|error| Failure::input("cannot keep the sign-in", error.to_string()))?;
+    write_private(data, &sign_ins_path(data), &text)
 }
 
 fn credentials_path(data: &Path) -> PathBuf {
@@ -215,7 +262,7 @@ pub async fn login(place: &Place, data: &Path, show: impl FnOnce(&str)) -> Outco
         ],
     )
     .await?;
-    let kept = Credentials {
+    let mut kept = Credentials {
         access: tokens.access,
         client: place.client,
         expires_at: tokens.expires_at,
@@ -230,7 +277,19 @@ pub async fn login(place: &Place, data: &Path, show: impl FnOnce(&str)) -> Outco
         .map_err(|error| refused_by_service(&error))?;
     let lock = lock(data).await?;
     let old = read_loose(data);
+    // Signing in again to the same organization is the same sign-in to the
+    // copies it placed, so logout still finds them.
+    if let Some(sign_in) = same_sign_in(old.as_ref(), &kept) {
+        kept.sign_in = sign_in;
+    }
     write(data, &kept)?;
+    remember(
+        data,
+        Copier {
+            organization: kept.organization,
+            sign_in: kept.sign_in,
+        },
+    )?;
     drop(lock);
     // A sign-in this replaced would live on at the platform, unrevoked. It
     // is ended once the new one is kept, and outside the lock, which other
@@ -376,10 +435,18 @@ pub async fn logout(data: &Path) -> Outcome<Left> {
     let path = credentials_path(data);
     let forgotten = path.exists();
     let kept = read_loose(data);
-    let copier = kept.as_ref().map(|kept| Copier {
-        organization: kept.organization,
-        sign_in: kept.sign_in,
-    });
+    // Every sign-in this computer made, so their copies go too, whichever
+    // organization they were for.
+    let mut copiers = remembered(data);
+    if let Some(kept) = &kept {
+        let current = Copier {
+            organization: kept.organization,
+            sign_in: kept.sign_in,
+        };
+        if !copiers.contains(&current) {
+            copiers.push(current);
+        }
+    }
     let ended = match kept {
         Some(kept) => end(kept).await,
         None => false,
@@ -397,11 +464,12 @@ pub async fn logout(data: &Path) -> Outcome<Left> {
             }
         }
     }
+    let _ = fs::remove_file(sign_ins_path(data));
     Ok(Left {
         forgotten,
         ended,
         copies_forgotten: 0,
-        copier,
+        copiers,
     })
 }
 
@@ -776,9 +844,16 @@ fn read(data: &Path) -> Outcome<Option<Credentials>> {
 
 /// Writes `kept` whole, readable by you alone, in place of what was kept.
 fn write(data: &Path, kept: &Credentials) -> Outcome<()> {
+    let text = serde_json::to_string(kept)
+        .map_err(|error| Failure::input("cannot keep the sign-in", error.to_string()))?;
+    write_private(data, &credentials_path(data), &text)
+}
+
+/// Writes `text` whole to `path` in the credentials' folder, readable by
+/// you alone, in place of what was there.
+fn write_private(data: &Path, path: &Path, text: &str) -> Outcome<()> {
     let dir = folder(data);
     make_private_dir(&dir)?;
-    let path = credentials_path(data);
     let temporary = dir.join(format!("credentials.{}.tmp", Uuid::new_v4()));
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -787,15 +862,13 @@ fn write(data: &Path, kept: &Credentials) -> Outcome<()> {
         use std::os::unix::fs::OpenOptionsExt as _;
         options.mode(0o600);
     }
-    let text = serde_json::to_string(kept)
-        .map_err(|error| Failure::input("cannot keep the sign-in", error.to_string()))?;
     let written = options.open(&temporary).and_then(|mut file| {
         file.write_all(text.as_bytes())?;
         file.sync_all()
     });
-    if let Err(error) = written.and_then(|()| fs::rename(&temporary, &path)) {
+    if let Err(error) = written.and_then(|()| fs::rename(&temporary, path)) {
         let _ = fs::remove_file(&temporary);
-        return Err(cannot(&path, &error));
+        return Err(cannot(path, &error));
     }
     Ok(())
 }
@@ -1276,6 +1349,56 @@ mod tests {
                 "not signed in"
             );
         }
+        fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[test]
+    fn signing_in_again_to_the_same_organization_is_the_same_sign_in() {
+        let place = place("https://auth.example.com");
+        let old = kept(&place, Utc::now());
+        let mut again = kept(&place, Utc::now());
+        again.sign_in = Uuid::from_u128(99);
+        assert_eq!(same_sign_in(Some(&old), &again), Some(old.sign_in));
+        let mut elsewhere = again.clone();
+        elsewhere.organization = Uuid::from_u128(8);
+        assert_eq!(
+            same_sign_in(Some(&old), &elsewhere),
+            None,
+            "another organization is another sign-in"
+        );
+        assert_eq!(same_sign_in(None, &again), None);
+    }
+
+    #[tokio::test]
+    async fn logging_out_names_every_sign_in_this_computer_made() {
+        let data = scratch();
+        let place = place("https://auth.example.com");
+        let first = Copier {
+            organization: place.organization,
+            sign_in: Uuid::from_u128(5),
+        };
+        let second = Copier {
+            organization: Uuid::from_u128(8),
+            sign_in: Uuid::from_u128(6),
+        };
+        remember(&data, first).unwrap();
+        remember(&data, first).unwrap();
+        remember(&data, second).unwrap();
+        assert_eq!(remembered(&data), vec![first, second], "each once");
+        let mut now_in = kept(&place, Utc::now() + chrono::TimeDelta::minutes(30));
+        now_in.organization = second.organization;
+        now_in.sign_in = second.sign_in;
+        write(&data, &now_in).unwrap();
+        let left = logout(&data).await.unwrap();
+        assert_eq!(
+            left.copiers,
+            vec![first, second],
+            "an earlier organization's sign-in too"
+        );
+        assert!(
+            remembered(&data).is_empty(),
+            "the list goes with the sign-in"
+        );
         fs::remove_dir_all(&data).unwrap();
     }
 
