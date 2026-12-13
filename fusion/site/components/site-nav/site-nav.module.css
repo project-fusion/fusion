@@ -266,7 +266,9 @@
 }
 
 .featuredAction {
+  align-self: start;
   block-size: auto;
+  justify-content: start;
   color: var(--helix-color-accent);
   font-weight: var(--helix-weight-medium);
   padding: 0;
