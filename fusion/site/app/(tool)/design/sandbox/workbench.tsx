@@ -1586,7 +1586,7 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
               typed here is gone.
             </helix-text>
             <helix-flex gap="sm" slot="footer">
-              <helix-button onClick={() => setPendingSyntax(null)}>Keep editing</helix-button>
+              <helix-button onClick={() => setPendingSyntax(null)}>Keep Editing</helix-button>
               <helix-button
                 emphasis="solid"
                 onClick={() => {

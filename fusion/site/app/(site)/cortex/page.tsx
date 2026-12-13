@@ -225,7 +225,7 @@ export default function Page() {
               data-density="lg"
               href="/contact"
             >
-              Start a conversation
+              Start a Conversation
             </a>
           </helix-flex>
         </section>

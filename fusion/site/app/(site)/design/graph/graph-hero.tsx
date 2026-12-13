@@ -52,10 +52,10 @@ export function GraphHero() {
         </helix-text>
         <helix-flex class={`siteActions ${styles.graphActions}`} data-density="lg" gap="sm" wrap>
           <Link data-button="solid" data-button-tone="primary" href="#get-started">
-            Get started
+            Get Started
           </Link>
           <Link data-button="subtle" href="/design/theme">
-            Build your theme
+            Build Your Theme
           </Link>
         </helix-flex>
       </div>

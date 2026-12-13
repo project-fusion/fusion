@@ -219,7 +219,7 @@ export default function Page() {
             </div>
             <helix-flex class="siteActions" data-density="lg">
               <Link data-button="solid" data-button-tone="primary" href="/design/docs/graphs">
-                Read the Graphs guide
+                Read the Graphs Guide
               </Link>
             </helix-flex>
           </helix-flex>

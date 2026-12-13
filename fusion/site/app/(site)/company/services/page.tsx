@@ -207,7 +207,7 @@ export default async function Page() {
                   {index === sections.length - 1 && (
                     <helix-flex data-density="lg" gap="sm" wrap>
                       <Link data-button="solid" data-button-tone="primary" href="/contact">
-                        Start a conversation
+                        Start a Conversation
                       </Link>
                     </helix-flex>
                   )}

@@ -721,7 +721,7 @@ export default async function FamilyDocs({ params }: { params: Promise<{ family:
                     reference point at the source it documents instead of at
                     whatever `main` holds when it is read. */}
                 <a data-button="" href={source} rel="noreferrer" target="_blank">
-                  View source
+                  View Source
                 </a>
                 <DocumentActions family={family.slug} headline={headline?.slug} />
               </helix-flex>

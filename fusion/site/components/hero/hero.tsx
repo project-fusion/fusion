@@ -28,7 +28,7 @@ export function Hero() {
               Open Fusion Helix
             </Link>
             <Link data-button="subtle" href="/company/services">
-              Work with us
+              Work With Us
             </Link>
           </div>
           <div className={styles.heroInstall}>

@@ -136,7 +136,7 @@ export function MapsRadar() {
       </helix-map>
       <helix-flex>
         {stepping ? (
-          <helix-button onClick={step}>Show the next frame</helix-button>
+          <helix-button onClick={step}>Show the Next Frame</helix-button>
         ) : (
           <helix-button onClick={() => setPlaying(!playing)}>
             {playing ? 'Pause radar' : 'Play radar'}

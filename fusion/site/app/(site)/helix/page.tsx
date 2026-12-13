@@ -87,10 +87,10 @@ export default function Page() {
                 wrap
               >
                 <Link data-button="solid" data-button-tone="primary" href="/design/components">
-                  Browse the components
+                  Browse the Components
                 </Link>
                 <Link data-button="subtle" href="/design/docs">
-                  Read the docs
+                  Read the Docs
                 </Link>
               </helix-flex>
               {product.install && (
@@ -164,7 +164,7 @@ export default function Page() {
               data-density="lg"
               href="/contact"
             >
-              Start a conversation
+              Start a Conversation
             </a>
           </helix-flex>
         </section>
