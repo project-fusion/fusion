@@ -1797,7 +1797,20 @@ const SHARED: &str = "
     ALTER TABLE episodes ADD COLUMN IF NOT EXISTS claimed_until TIMESTAMPTZ;
     ALTER TABLE episodes ADD COLUMN IF NOT EXISTS reservation TEXT;
     ALTER TABLE facts ADD COLUMN IF NOT EXISTS owner TEXT;
+    CREATE TABLE IF NOT EXISTS reservations (
+        id TEXT PRIMARY KEY,
+        worker TEXT NOT NULL,
+        state TEXT NOT NULL DEFAULT 'open',
+        episodes INTEGER NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        decided_at TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS reservations_by_state ON reservations (state, created_at);
 ";
+
+/// The version of what [`SHARED`] makes, as `cortex_migrations` records it:
+/// a schema marked with an older one is brought up to it when it opens.
+const SHARED_VERSION: i32 = 2;
 
 /// The name Cortex records a shared store under in `cortex_migrations`, the
 /// one mark of shared mode it trusts.
@@ -1806,10 +1819,16 @@ const SHARED_COMPONENT: &str = "engram-shared";
 /// Whether Cortex recorded the schema `connection` writes in as a shared
 /// store.
 async fn shared_marked(database: &Database, connection: &mut PgConnection) -> Result<bool> {
+    Ok(shared_version(database, connection).await?.is_some())
+}
+
+/// The version of the shared store Cortex recorded for the schema
+/// `connection` writes in, where it recorded one.
+async fn shared_version(database: &Database, connection: &mut PgConnection) -> Result<Option<i32>> {
     database
-        .scalar("SELECT EXISTS (SELECT 1 FROM cortex_migrations WHERE component = $1)")
+        .scalar("SELECT version FROM cortex_migrations WHERE component = $1")
         .bind(SHARED_COMPONENT)
-        .fetch_one(&mut *connection)
+        .fetch_optional(&mut *connection)
         .await
         .map_err(storage_error)
 }
@@ -1872,12 +1891,20 @@ pub struct Page {
 }
 
 /// Episodes a consolidation worker claimed, all by one author in one scope
-/// at one trust, and every AI reservation earlier claims of them stored and
-/// never settled, for the worker to reuse or settle.
+/// at one trust, and the AI reservation an earlier claim of them left open,
+/// which this claim now holds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Claim {
     pub episodes: Vec<Episode>,
-    pub reservations: Vec<String>,
+    pub reservation: Option<String>,
+}
+
+/// A reservation a worker adopted from a holder whose lease lapsed with its
+/// work done, or whose ledger call failed: settle it, with its episodes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Adopted {
+    pub reservation: String,
+    pub episodes: usize,
 }
 
 impl Postgres {
@@ -1944,18 +1971,21 @@ impl Postgres {
     /// they are missing, and sets the mark.
     async fn mark_shared(&self) -> Result<()> {
         let mut transaction = self.database.begin().await?;
-        if !shared_marked(&self.database, &mut transaction).await? {
+        let current = |version: Option<i32>| version.is_some_and(|held| held >= SHARED_VERSION);
+        if !current(shared_version(&self.database, &mut transaction).await?) {
             lock(&self.database, &mut transaction).await?;
         }
         // Read again under the lock: another first open may have made it
         // while this one waited.
-        if !shared_marked(&self.database, &mut transaction).await? {
-            let foreign: bool = self
-                .database
-                .scalar("SELECT to_regclass('changes') IS NOT NULL")
-                .fetch_one(&mut *transaction)
-                .await
-                .map_err(storage_error)?;
+        let held = shared_version(&self.database, &mut transaction).await?;
+        if !current(held) {
+            let foreign: bool = held.is_none()
+                && self
+                    .database
+                    .scalar("SELECT to_regclass('changes') IS NOT NULL")
+                    .fetch_one(&mut *transaction)
+                    .await
+                    .map_err(storage_error)?;
             if foreign {
                 return Err(Error::Storage(
                     "this schema already has a table named changes that Cortex did not make, \
@@ -1973,10 +2003,11 @@ impl Postgres {
                 .map_err(storage_error)?;
             self.database
                 .query(
-                    "INSERT INTO cortex_migrations (component, version) VALUES ($1, 1)
-                     ON CONFLICT (component) DO NOTHING",
+                    "INSERT INTO cortex_migrations (component, version) VALUES ($1, $2)
+                     ON CONFLICT (component) DO UPDATE SET version = $2, migrated_at = now()",
                 )
                 .bind(SHARED_COMPONENT)
+                .bind(SHARED_VERSION)
                 .execute(&mut *transaction)
                 .await
                 .map_err(storage_error)?;
@@ -2314,11 +2345,14 @@ impl Postgres {
             .collect()
     }
 
-    /// Claims at most `most` unconsolidated episodes for `worker` until
-    /// `lease` has passed: the oldest episode no live lease holds, and others
-    /// by the same author in the same scope at the same trust, so a fact
-    /// drawn from them rests on one person's episodes. An expired lease's
-    /// episodes are claimed again, with the reservation it stored.
+    /// Claims unconsolidated episodes for `worker` until `lease` has passed:
+    /// the oldest episode no live lease holds, and with it either every free
+    /// episode holding the same open reservation (a reservation is never
+    /// split between claims, so it is settled once), or, where it holds
+    /// none, at most `most` others by the same author in the same scope at
+    /// the same trust, so a fact drawn from them rests on one person's
+    /// episodes. A reservation taken over this way is now `worker`'s, and
+    /// the worker whose lease lapsed can no longer settle it.
     ///
     /// # Errors
     ///
@@ -2349,14 +2383,19 @@ impl Postgres {
                            WHERE reinforcements.episode = episodes.id
                        )
                  ), first AS (
-                     SELECT author, scope, scope_name, trust FROM free ORDER BY seq LIMIT 1
+                     SELECT author, scope, scope_name, trust, reservation
+                     FROM free ORDER BY seq LIMIT 1
                  ), chosen AS (
                      SELECT free.id FROM free, first
-                     WHERE free.author IS NOT DISTINCT FROM first.author
-                       AND free.scope = first.scope
-                       AND free.scope_name IS NOT DISTINCT FROM first.scope_name
-                       AND free.trust IS NOT DISTINCT FROM first.trust
-                     ORDER BY free.seq LIMIT $3
+                     WHERE (first.reservation IS NOT NULL
+                            AND free.reservation = first.reservation)
+                        OR (first.reservation IS NULL AND free.reservation IS NULL
+                            AND free.author IS NOT DISTINCT FROM first.author
+                            AND free.scope = first.scope
+                            AND free.scope_name IS NOT DISTINCT FROM first.scope_name
+                            AND free.trust IS NOT DISTINCT FROM first.trust)
+                     ORDER BY free.seq
+                     LIMIT CASE WHEN (SELECT reservation FROM first) IS NULL THEN $3 END
                  )
                  UPDATE episodes
                  SET claimed_by = $1, claimed_until = clock_timestamp() + make_interval(secs => $2)
@@ -2369,27 +2408,48 @@ impl Postgres {
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
-        transaction.commit().await.map_err(storage_error)?;
         let mut rows = rows;
         rows.sort_by_key(|row| row.try_get::<i64, _>("seq").unwrap_or_default());
-        let mut reservations: Vec<String> = Vec::new();
-        for row in &rows {
-            let held: Option<String> = row.try_get("reservation").map_err(storage_error)?;
-            if let Some(held) = held {
-                if !reservations.contains(&held) {
-                    reservations.push(held);
-                }
+        let left: Option<String> = match rows.first() {
+            Some(row) => row.try_get("reservation").map_err(storage_error)?,
+            None => None,
+        };
+        let mut reservation = None;
+        if let Some(left) = left {
+            let taken = self
+                .database
+                .query(
+                    "UPDATE reservations SET worker = $2
+                     WHERE id = $1 AND state = 'open'",
+                )
+                .bind(&left)
+                .bind(worker)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+            if taken.rows_affected() == 1 {
+                reservation = Some(left);
+            } else {
+                // A reservation already closed is no one's to reuse.
+                self.database
+                    .query("UPDATE episodes SET reservation = NULL WHERE reservation = $1")
+                    .bind(&left)
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(storage_error)?;
             }
         }
+        transaction.commit().await.map_err(storage_error)?;
         Ok(Claim {
             episodes: rows.iter().map(episode).collect::<Result<_>>()?,
-            reservations,
+            reservation,
         })
     }
 
-    /// Stores the AI reservation `reservation` with the episodes `worker`
-    /// claimed, so a claim of them after a crash reuses it. Returns whether
-    /// every episode was still `worker`'s.
+    /// Opens the AI reservation `reservation`, for the `episodes` `worker`
+    /// claimed, and stores it with them, so a claim of them after a lapsed
+    /// lease takes it over. Writes nothing, and returns false, unless every
+    /// episode is still `worker`'s under a live lease.
     ///
     /// # Errors
     ///
@@ -2405,7 +2465,8 @@ impl Postgres {
             .database
             .query(
                 "UPDATE episodes SET reservation = $1
-                 WHERE id = ANY($2::uuid[]) AND claimed_by = $3 AND claimed_until >= now()",
+                 WHERE id = ANY($2::uuid[]) AND claimed_by = $3
+                   AND claimed_until >= clock_timestamp()",
             )
             .bind(reservation)
             .bind(uuids(episodes))
@@ -2413,13 +2474,184 @@ impl Postgres {
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?;
+        if usize::try_from(set.rows_affected()).unwrap_or(usize::MAX) != episodes.len() {
+            return Ok(false);
+        }
+        self.database
+            .query("INSERT INTO reservations (id, worker, episodes) VALUES ($1, $2, $3)")
+            .bind(reservation)
+            .bind(worker)
+            .bind(i32::try_from(episodes.len()).unwrap_or(i32::MAX))
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
         transaction.commit().await.map_err(storage_error)?;
-        Ok(usize::try_from(set.rows_affected()).unwrap_or(usize::MAX) == episodes.len())
+        Ok(true)
+    }
+
+    /// Closes the open reservation `reservation`, held by `worker`, as
+    /// `settling` (the ledger is about to charge it) or `cancelled`, and
+    /// takes it off its episodes. Returns whether this call closed it: only
+    /// then may the caller tell the ledger, so a reservation is charged or
+    /// given back once, whoever else held it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store is not shared, or the write fails.
+    pub async fn close(&self, worker: &str, reservation: &str, settling: bool) -> Result<bool> {
+        if !self.shared {
+            return Err(Error::Storage(
+                "only a shared store keeps reservations".to_owned(),
+            ));
+        }
+        let mut transaction = self.write().await?;
+        let closed = self
+            .database
+            .query(
+                "UPDATE reservations SET state = $3, decided_at = now()
+                 WHERE id = $1 AND worker = $2 AND state = 'open'",
+            )
+            .bind(reservation)
+            .bind(worker)
+            .bind(if settling { "settling" } else { "cancelled" })
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?
+            .rows_affected()
+            == 1;
+        if closed {
+            self.database
+                .query("UPDATE episodes SET reservation = NULL WHERE reservation = $1")
+                .bind(reservation)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+        }
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(closed)
+    }
+
+    /// Records that the ledger charged the reservation `reservation`, held
+    /// by `worker`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the write fails.
+    pub async fn settled(&self, worker: &str, reservation: &str) -> Result<()> {
+        let mut transaction = self.write().await?;
+        self.database
+            .query(
+                "UPDATE reservations SET state = 'settled', decided_at = now()
+                 WHERE id = $1 AND worker = $2 AND state = 'settling'",
+            )
+            .bind(reservation)
+            .bind(worker)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)
+    }
+
+    /// Reservations no one is working under any more, now `worker`'s to
+    /// settle: open ones whose every episode is done (consolidated, or a
+    /// fact's source, which this marks consolidated) and none under a live
+    /// lease, and ones left `settling` a minute ago, whose ledger call
+    /// failed. Each is `settling` and `worker`'s once returned.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store is not shared, or the write fails.
+    pub async fn adopt(&self, worker: &str) -> Result<Vec<Adopted>> {
+        if !self.shared {
+            return Err(Error::Storage(
+                "only a shared store keeps reservations".to_owned(),
+            ));
+        }
+        let mut transaction = self.write().await?;
+        // Episodes that became a fact's source or reinforcement under a lease
+        // that lapsed before they were marked are done.
+        self.database
+            .query(
+                "UPDATE episodes SET consolidated_at = now(), claimed_by = NULL,
+                     claimed_until = NULL
+                 WHERE consolidated_at IS NULL
+                   AND (claimed_until IS NULL OR claimed_until < clock_timestamp())
+                   AND (EXISTS (SELECT 1 FROM sources WHERE sources.episode = episodes.id)
+                        OR EXISTS (
+                            SELECT 1 FROM reinforcements
+                            WHERE reinforcements.episode = episodes.id
+                        ))",
+            )
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let rows = self
+            .database
+            .query(
+                "UPDATE reservations SET worker = $1, state = 'settling', decided_at = now()
+                 WHERE (state = 'settling' AND decided_at < now() - interval '1 minute')
+                    OR (state = 'open' AND created_at < now() - interval '1 minute'
+                        AND NOT EXISTS (
+                            SELECT 1 FROM episodes
+                            WHERE episodes.reservation = reservations.id
+                              AND (episodes.consolidated_at IS NULL
+                                   OR episodes.claimed_until >= clock_timestamp())
+                        ))
+                 RETURNING id, episodes",
+            )
+            .bind(worker)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let adopted: Vec<Adopted> = rows
+            .iter()
+            .map(|row| {
+                let episodes: i32 = row.try_get("episodes").map_err(storage_error)?;
+                Ok(Adopted {
+                    reservation: row.try_get("id").map_err(storage_error)?,
+                    episodes: usize::try_from(episodes).unwrap_or_default(),
+                })
+            })
+            .collect::<Result<_>>()?;
+        for found in &adopted {
+            self.database
+                .query("UPDATE episodes SET reservation = NULL WHERE reservation = $1")
+                .bind(&found.reservation)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+        }
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(adopted)
+    }
+
+    /// How many episodes reservations opened in the last hour cover,
+    /// cancelled ones aside: every paid model call, whichever worker made
+    /// it, for the organization's hourly limit.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the read fails.
+    pub async fn reserved_this_hour(&self) -> Result<usize> {
+        let mut transaction = self.database.begin().await?;
+        let count: i64 = self
+            .database
+            .scalar(
+                "SELECT COALESCE(sum(episodes), 0)::bigint FROM reservations
+                 WHERE created_at > now() - interval '1 hour' AND state <> 'cancelled'",
+            )
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(usize::try_from(count).unwrap_or_default())
     }
 
     /// Releases `worker`'s claim on `episodes` without consolidating them,
-    /// and takes their reservations off them, returning those for `worker` to
-    /// settle or cancel with the ledger. No worker claims them again until
+    /// and takes their reservation off them; closing the reservation is the
+    /// caller's, with [`Postgres::close`]. An episode that already became a
+    /// fact's source or reinforcement is marked consolidated instead, since
+    /// no claim would take it again. No worker claims the rest until
     /// `retry_after` has passed, so an episode a model keeps failing on does
     /// not hold the head of the queue.
     ///
@@ -2431,39 +2663,37 @@ impl Postgres {
         worker: &str,
         episodes: &[Id],
         retry_after: std::time::Duration,
-    ) -> Result<Vec<String>> {
+    ) -> Result<()> {
         if !self.shared {
             return Err(Error::Storage(
                 "only a shared store leases episodes".to_owned(),
             ));
         }
         let mut transaction = self.write().await?;
-        let released: Vec<Option<String>> = self
-            .database
-            .scalar(
-                "UPDATE episodes AS released
-                 SET claimed_by = NULL,
-                     claimed_until = clock_timestamp() + make_interval(secs => $3),
-                     reservation = NULL
-                 FROM episodes AS before
-                 WHERE before.id = released.id
-                   AND released.id = ANY($1::uuid[]) AND released.claimed_by = $2
-                 RETURNING before.reservation",
-            )
-            .bind(uuids(episodes))
-            .bind(worker)
-            .bind(retry_after.as_secs_f64())
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        transaction.commit().await.map_err(storage_error)?;
-        let mut reservations: Vec<String> = Vec::new();
-        for held in released.into_iter().flatten() {
-            if !reservations.contains(&held) {
-                reservations.push(held);
-            }
+        for sql in [
+            "UPDATE episodes SET consolidated_at = now(), claimed_by = NULL,
+                 claimed_until = NULL, reservation = NULL
+             WHERE id = ANY($1::uuid[]) AND claimed_by = $2
+               AND (EXISTS (SELECT 1 FROM sources WHERE sources.episode = episodes.id)
+                    OR EXISTS (
+                        SELECT 1 FROM reinforcements WHERE reinforcements.episode = episodes.id
+                    ))",
+            "UPDATE episodes
+             SET claimed_by = NULL,
+                 claimed_until = clock_timestamp() + make_interval(secs => $3),
+                 reservation = NULL
+             WHERE id = ANY($1::uuid[]) AND claimed_by = $2",
+        ] {
+            self.database
+                .query(sql)
+                .bind(uuids(episodes))
+                .bind(worker)
+                .bind(retry_after.as_secs_f64())
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
         }
-        Ok(reservations)
+        transaction.commit().await.map_err(storage_error)
     }
 
     /// A person's confirmation of the fact `fact`: an episode of `Person`
@@ -3480,9 +3710,13 @@ mod tests {
                 "a lapsed lease frees its episodes"
             );
             assert_eq!(
-                lapsed.reservations,
-                vec!["r-1".to_owned()],
-                "and its reservation"
+                lapsed.reservation.as_deref(),
+                Some("r-1"),
+                "and its reservation, now w4's"
+            );
+            assert!(
+                !store.close("w1", "r-1", true).await.unwrap(),
+                "the lapsed worker can no longer settle it"
             );
 
             // The worker whose lease lapsed writes nothing; the new one does.
@@ -3496,31 +3730,31 @@ mod tests {
             assert_eq!(
                 ids(&Claim {
                     episodes: current.unconsolidated().await.unwrap(),
-                    reservations: Vec::new(),
+                    reservation: None,
                 }),
                 ids(&lapsed)
             );
             current.assert_fact(&fact, None).await.unwrap();
             current.mark_consolidated(&ids(&lapsed)).await.unwrap();
+            assert!(
+                store.close("w4", "r-1", true).await.unwrap(),
+                "w4 settles it"
+            );
+            assert!(!store.close("w4", "r-1", true).await.unwrap(), "once");
 
             // Releasing hands back the reservation, and holds the episode
             // back a while, so one that keeps failing does not lead the queue.
             assert!(store.reserve("w2", &ids(&second), "r-2").await.unwrap());
-            let handed = store
+            store
                 .release("w2", &ids(&second), Duration::from_secs(600))
                 .await
                 .unwrap();
-            assert_eq!(handed, vec!["r-2".to_owned()]);
             let waiting = store.claim("w5", 10, long).await.unwrap();
             assert_eq!(ids(&waiting), Vec::<Id>::new(), "a released episode waits");
             lapse(&admin, organization, None).await;
             let again = store.claim("w6", 10, long).await.unwrap();
             assert_eq!(ids(&again), vec![bob.id], "consolidated episodes are done");
-            assert_eq!(
-                again.reservations,
-                Vec::<String>::new(),
-                "the reservation went back"
-            );
+            assert_eq!(again.reservation, None, "released, it holds no reservation");
         })
         .await;
     }
@@ -3882,6 +4116,83 @@ mod tests {
                 matches!(&crossed, Err(Error::Conflict(_))),
                 "nor through supersede: {crossed:?}"
             );
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_reservation_is_never_split_and_one_left_behind_is_adopted_once() {
+        with_organizations(1, |admin, organizations| async move {
+            let organization = &organizations[0];
+            let store = shared(&admin, organization).await;
+            let older = by("alice", "web", "zero");
+            let held = [by("alice", "web", "one"), by("alice", "web", "two")];
+            for episode in [&older, &held[0], &held[1]] {
+                store.record(episode).await.unwrap();
+            }
+            let long = Duration::from_secs(600);
+            // w1 claims the two newer ones, after the older is claimed apart.
+            let first = store.claim("w0", 1, long).await.unwrap();
+            assert_eq!(ids(&first.episodes), vec![older.id]);
+            let claimed = store.claim("w1", 2, long).await.unwrap();
+            assert_eq!(ids(&claimed.episodes), ids(&held));
+            assert!(store.reserve("w1", &ids(&held), "r-1").await.unwrap());
+            store
+                .release("w0", &ids(&first.episodes), Duration::ZERO)
+                .await
+                .unwrap();
+            lapse(&admin, organization, Some("w1")).await;
+
+            // A claim of one takes the older alone; the next takes both of
+            // r-1's, never one of them.
+            let one = store.claim("w2", 1, long).await.unwrap();
+            assert_eq!(ids(&one.episodes), vec![older.id]);
+            assert_eq!(one.reservation, None);
+            let whole = store.claim("w3", 1, long).await.unwrap();
+            assert_eq!(
+                ids(&whole.episodes),
+                ids(&held),
+                "a reservation's episodes go whole"
+            );
+            assert_eq!(whole.reservation.as_deref(), Some("r-1"));
+
+            // w3 makes one a fact's source, then its lease lapses: releasing
+            // and adopting mark that one done, and r-1 is adopted once, when
+            // nothing of it is left to do.
+            let fact = Fact::new("one", vec![held[0].id], 0.8);
+            store
+                .clone()
+                .fenced("w3")
+                .assert_fact(&fact, None)
+                .await
+                .unwrap();
+            store
+                .release("w3", &[held[1].id], Duration::ZERO)
+                .await
+                .unwrap();
+            lapse(&admin, organization, Some("w3")).await;
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE {}.reservations SET created_at = now() - interval '5 minutes'",
+                organization.schema
+            )))
+            .execute(admin.pool())
+            .await
+            .unwrap();
+            let adopted = store.adopt("w4").await.unwrap();
+            assert_eq!(
+                adopted,
+                vec![Adopted {
+                    reservation: "r-1".to_owned(),
+                    episodes: 2
+                }],
+                "its work done, r-1 is w4's to settle"
+            );
+            assert_eq!(store.adopt("w6").await.unwrap(), Vec::new(), "once");
+            assert!(!store.close("w3", "r-1", true).await.unwrap());
+            let rest = store.claim("w5", 10, long).await.unwrap();
+            assert_eq!(ids(&rest.episodes), vec![held[1].id], "the source is done");
+            assert_eq!(rest.reservation, None, "the released one holds none");
+            assert!(store.reserved_this_hour().await.unwrap() >= 2);
         })
         .await;
     }
