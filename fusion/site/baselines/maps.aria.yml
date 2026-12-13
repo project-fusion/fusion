@@ -187,7 +187,7 @@
       - button "Zoom out"
       - button "Face north"
     - status
-  - button "Show the next frame"
+  - button "Show the Next Frame"
   - paragraph: On every map
   - heading "Landmarks, Highway Signs, and Your Typeface" [level=2]
   - paragraph: The style Helix makes from your theme draws landmarks, highway signs, and a globe on every map. An option on the style or the frame adds each of the rest.
@@ -215,7 +215,7 @@
   - text: Install
   - button "Copy code, Install"
   - code: bun add @fusion.dev/helix @fusion.dev/helix-map maplibre-gl
-  - link "Read the Maps guide":
+  - link "Read the Maps Guide":
     - /url: /design/docs/maps
   - paragraph: Under the hood
   - heading "Six Parts, From Elements to Tiles" [level=2]
