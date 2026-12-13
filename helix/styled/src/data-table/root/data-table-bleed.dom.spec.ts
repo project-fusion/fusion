@@ -97,16 +97,55 @@ const served = async (attributes: string, selected: string): Promise<Table> => {
   return host
 }
 
-describe('a data table that bleeds', () => {
+describe('a data table, by default', () => {
+  test('carries no `bleed` attribute, and reflects `none` and `inset` as written', async () => {
+    const host = (await mount(
+      '<helix-data-table label="Services"></helix-data-table>',
+    )) as Table & {
+      bleed?: 'inset' | 'none'
+    }
+    await settle(host)
+    expect(host.bleed).toBeUndefined()
+    expect(host.hasAttribute('bleed')).toBe(false)
+    host.bleed = 'none'
+    await settle(host)
+    expect(host.getAttribute('bleed')).toBe('none')
+    host.bleed = 'inset'
+    await settle(host)
+    expect(host.getAttribute('bleed')).toBe('inset')
+    host.removeAttribute('bleed')
+    await settle(host)
+    expect(host.bleed).toBeNull()
+  })
+
+  geometry('reaches a chosen row past its words, with the words on the table’s edge', async () => {
+    const host = await served('', 'web')
+    const chosen = rows(host)[1] as HTMLElement
+    const first = chosen.firstElementChild as HTMLElement
+    const last = chosen.lastElementChild as HTMLElement
+    const reach = Number.parseFloat(getComputedStyle(first, '::before').inlineSize)
+    expect(reach).toBeGreaterThan(0)
+    expect(Number.parseFloat(getComputedStyle(last, '::after').inlineSize)).toBeCloseTo(reach, 0)
+    expect(getComputedStyle(first, '::before').backgroundColor).toBe(
+      getComputedStyle(first).backgroundColor,
+    )
+    /* The cells stay on the host's edge; the table's box takes the room. */
+    expect(first.getBoundingClientRect().left).toBeCloseTo(host.getBoundingClientRect().left, 0)
+    const box = host.shadowRoot?.querySelector('[part="table"]') as HTMLElement
+    expect(Number.parseFloat(getComputedStyle(box).paddingInlineStart)).toBeCloseTo(reach, 0)
+    expect(Number.parseFloat(getComputedStyle(box).marginInlineStart)).toBeCloseTo(-reach, 0)
+    expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth)
+  })
+
   geometry('puts a leading checkbox on the column the words of the table start on', async () => {
-    const host = await served('bleed', 'web')
+    const host = await served('', 'web')
     const lead = rows(host)[0]?.firstElementChild as HTMLElement
     const box = lead.querySelector('helix-checkbox, input') as HTMLElement
     expect(box.getBoundingClientRect().left).toBeCloseTo(host.getBoundingClientRect().left, 0)
   })
 
   geometry('draws chosen rows next to each other as one block', async () => {
-    const host = await served('bleed', 'api,web')
+    const host = await served('', 'api,web')
     const [first, second, third] = rows(host)
     const cell = (row: HTMLElement | undefined): HTMLElement =>
       row?.firstElementChild as HTMLElement
@@ -126,24 +165,21 @@ describe('a data table that bleeds', () => {
   })
 })
 
-describe('a data table with `bleed="inset"`', () => {
-  test('keeps `inset` as it was written, and turns off when the attribute goes', async () => {
-    const host = (await mount(
-      '<helix-data-table bleed="inset" label="Services"></helix-data-table>',
-    )) as Table & {
-      bleed: boolean | 'inset'
-    }
-    await settle(host)
-    expect(host.bleed).toBe('inset')
-    expect(host.getAttribute('bleed')).toBe('inset')
-    host.bleed = true
-    await settle(host)
-    expect(host.getAttribute('bleed')).toBe('')
-    host.bleed = false
-    await settle(host)
-    expect(host.hasAttribute('bleed')).toBe(false)
+describe('a data table with `bleed="none"`', () => {
+  geometry('ends a chosen row’s fill at its words, with no room taken around it', async () => {
+    const host = await served('bleed="none"', 'web')
+    const chosen = rows(host)[1] as HTMLElement
+    const first = chosen.firstElementChild as HTMLElement
+    const last = chosen.lastElementChild as HTMLElement
+    expect(getComputedStyle(first, '::before').content).toBe('none')
+    expect(getComputedStyle(last, '::after').content).toBe('none')
+    const box = host.shadowRoot?.querySelector('[part="table"]') as HTMLElement
+    expect(getComputedStyle(box).paddingInlineStart).toBe('0px')
+    expect(getComputedStyle(box).marginInlineStart).toBe('0px')
   })
+})
 
+describe('a data table with `bleed="inset"`', () => {
   geometry(
     'keeps a chosen row’s fill off the rules, rounded at both ends past the words',
     async () => {

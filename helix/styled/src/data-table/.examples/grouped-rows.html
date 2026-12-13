@@ -1,4 +1,4 @@
-<!-- @summary Tasks grouped by status, each group led by a band with its name and count, under one row of headings. -->
+<!-- @summary Tasks grouped by status, each group led by a band with its name and count, under one row of headings. A task too long for its column ends in an ellipsis. -->
 
 <helix-data-table
   group-by="status"
@@ -9,6 +9,7 @@
   <helix-table-column
     field="title"
     sortable
+    width="minmax(8rem, 1fr)"
   >Task</helix-table-column>
   <helix-table-column
     field="owner"

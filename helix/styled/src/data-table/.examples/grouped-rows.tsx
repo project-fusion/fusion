@@ -26,6 +26,7 @@ export function Example() {
       <helix-table-column
         field="title"
         sortable
+        width="minmax(8rem, 1fr)"
       >
         Task
       </helix-table-column>

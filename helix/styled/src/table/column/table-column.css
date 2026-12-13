@@ -93,6 +93,38 @@
   inset-inline: 100% calc(var(--_table-bleed-end, 0px) * -1);
 }
 
+/* **A data table's reach, on the heading at either end of its row.** The
+   table marks the first and the last heading it draws with `data-edge` and
+   relays its reach as `--_table-heading-bleed`, since it puts its columns in
+   order by assigning them, and no selector it can write knows which one is
+   first. The fill is drawn by the rule above. */
+[part="column"][data-edge~="start"] {
+  --_table-bleed-start: var(--_table-heading-bleed);
+}
+
+[part="column"][data-edge~="end"] {
+  --_table-bleed-end: var(--_table-heading-bleed);
+}
+
+/* Square, since a data table's rows scroll under its headings while they
+   stick, and a rounded corner showed the row passing beneath it. */
+[part="column"][data-edge]::before,
+[part="column"][data-edge]::after {
+  border-radius: var(--helix-radii-none);
+}
+
+/* **The heading's words**, as they stand unless a table asks for one line: a
+   data table's headings end in an ellipsis, as its values do, and keep the
+   row's height. A `Table` relays none of these, so its headings wrap. */
+[part="column"] > slot,
+[part="sort"] > slot {
+  display: var(--_table-heading-label-display, contents);
+  min-inline-size: 0;
+  overflow: var(--_table-heading-label-overflow, visible);
+  text-overflow: ellipsis;
+  white-space: var(--_table-heading-label-white-space, normal);
+}
+
 /* **The heading's words and chevrons are one button.** Unset rather than
    restyled: a button's own padding, border and font would make a sortable
    heading a different height from the plain one beside it. */

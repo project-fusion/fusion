@@ -1,5 +1,5 @@
-/* The room the fills reach into: a family with `bleed` draws its rows’ fills past
-   its own edge, so whatever holds it leaves that much inline padding. */
+/* The room the fills reach into: a data table draws its rows’ fills past its
+   own edge, so whatever holds it leaves that much inline padding. */
 .panel {
   display: flex;
   flex-direction: column;

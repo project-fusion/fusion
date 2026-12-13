@@ -285,6 +285,57 @@ describe('the grouped rows example', () => {
       ),
     )
   })
+
+  /* **The fills reach past the words, and the words stay on the headings'
+     column** (reported December 12, 2026): the band's fill started at the x of
+     its name, so the name sat flush on the fill's edge. */
+  run("reaches the band's fill past the first column's words", async () => {
+    await example(groupedRows)
+    await idle()
+    const tasks = document.getElementById('tasks') as HTMLElement
+    const root = tasks.shadowRoot as ShadowRoot
+    const textLeft = (node: Node): number => {
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      return range.getBoundingClientRect().left
+    }
+    const words = root.querySelector('[part~="row"] > [data-column="0"] > bdi') as HTMLElement
+    const heading = tasks.querySelector('helix-table-column[field="title"]') as HTMLElement
+    /* The words of a row and of their heading start at one x. */
+    expect(textLeft(words)).toBeCloseTo(textLeft(heading), 0)
+    /* The band's fill starts at least the reach before them. */
+    const band = root.querySelector('[part="band-cell"]') as HTMLElement
+    const reach = getComputedStyle(band, '::before')
+    const bleed = Number.parseFloat(reach.inlineSize)
+    expect(bleed).toBeGreaterThan(0)
+    const fillLeft = band.getBoundingClientRect().left + Number.parseFloat(reach.insetInlineStart)
+    expect(fillLeft).toBeLessThanOrEqual(textLeft(words) - bleed + 0.5)
+    /* The table fits its box, with no sideways scrolling for the reach. */
+    const box = root.querySelector('[part="table"]') as HTMLElement
+    expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth)
+  })
+
+  run('ends a task too long for its column in an ellipsis, on one line', async () => {
+    await example(groupedRows)
+    await idle()
+    const tasks = document.getElementById('tasks') as HTMLElement
+    /* The width a 390 pixel screen leaves inside the page's inset. */
+    tasks.style.inlineSize = '342px'
+    await idle()
+    const root = tasks.shadowRoot as ShadowRoot
+    const cells = [...root.querySelectorAll<HTMLElement>('[part~="row"] > [data-column="0"]')]
+    const long = cells.find((cell) => cell.textContent?.trim() === 'Move search to the server')
+    const words = long?.querySelector('bdi') as HTMLElement
+    expect(getComputedStyle(words).textOverflow).toBe('ellipsis')
+    expect(getComputedStyle(words).whiteSpace).toBe('nowrap')
+    expect(words.scrollWidth).toBeGreaterThan(words.clientWidth)
+    /* Its row keeps the height of the row beside it. */
+    const short = cells.find((cell) => cell.textContent?.trim() === 'Add grouped rows')
+    expect(long?.getBoundingClientRect().height).toBeCloseTo(
+      short?.getBoundingClientRect().height ?? 0,
+      0,
+    )
+  })
 })
 
 describe('the moving rows example', () => {
