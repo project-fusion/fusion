@@ -24,7 +24,7 @@ export function Hero() {
 
         <div className={styles.heroActions}>
           <div className={styles.heroButtons} data-density="lg">
-            <Link data-button="solid" data-button-tone="primary" href="/design">
+            <Link data-button="solid" data-button-tone="primary" href="/helix">
               Open Fusion Helix
             </Link>
             <Link data-button="subtle" href="/company/services">

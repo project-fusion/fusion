@@ -27,7 +27,7 @@ export async function generateMetadata({
   return page
     ? pageMetadata({
         description: page.description,
-        path: `/agents/docs/${page.slug}`,
+        path: `/cortex/docs/${page.slug}`,
         title: `${page.title} · Cortex docs`,
       })
     : {}

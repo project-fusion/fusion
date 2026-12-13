@@ -19,7 +19,7 @@ export default function DocsIndex() {
   return (
     /* **`docsMain`, not the vertical product shell.**
        `vertical-page.module.css` carries `padding-block: var(--site-band)`, the
-       marketing band inset that `/design` and `/agents` need because they have no
+       marketing band inset that `/helix` and `/cortex` need because they have no
        chrome above them. Inside the docs layout, which already pads 48px below
        the header, the two stack: the index's title sits at 249 where every page
        it links to starts at 134, and 108px below its own sidebar. An index that

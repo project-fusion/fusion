@@ -139,7 +139,7 @@ export default async function Home() {
                 direction="column"
                 gap="md"
               >
-                <Link data-button="subtle" href="/design">
+                <Link data-button="subtle" href="/helix">
                   Explore components
                 </Link>
 

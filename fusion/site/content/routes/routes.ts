@@ -142,7 +142,7 @@ const PROSE: Route[] = [
   {
     description: 'A design system of web components, themed from your brand color.',
     kind: 'page',
-    path: '/design',
+    path: '/helix',
     priority: 0.9,
     section: 'Helix',
     title: 'Helix',
@@ -166,7 +166,7 @@ const PROSE: Route[] = [
   {
     description: 'Memory, provenance, and context for AI systems.',
     kind: 'page',
-    path: '/agents',
+    path: '/cortex',
     priority: 0.9,
     section: 'Cortex',
     title: 'Cortex',
@@ -174,7 +174,7 @@ const PROSE: Route[] = [
   {
     description: 'Install Cortex, record notes, and trace each answer to where it came from.',
     kind: 'page',
-    path: '/agents/docs',
+    path: '/cortex/docs',
     priority: 0.8,
     section: 'Cortex',
     title: 'Cortex Docs',
@@ -261,7 +261,7 @@ const cortexDocs = (): Route[] =>
   cortexDocPages.map((page) => ({
     description: page.description,
     kind: 'doc' as const,
-    path: `/agents/docs/${page.slug}`,
+    path: `/cortex/docs/${page.slug}`,
     priority: page.section === 'Overview' ? 0.7 : 0.5,
     section: `Cortex docs: ${page.section}`,
     title: page.title,

@@ -6,10 +6,9 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { PreferencesDrawer } from '@/components/preferences/preferences'
 import { type Findable, SiteFind } from '@/components/site-find/site-find'
-import { Picture } from '@/components/site-nav/tiles'
 import { Wordmark } from '@/components/wordmark/wordmark'
 import { PRODUCTS, type Product } from '@/content/products/products'
-import { findVertical, stageAppearance } from '@/content/verticals/verticals'
+import { stageAppearance } from '@/content/verticals/verticals'
 import { MAILTO } from '@/utils/site/site'
 import styles from './site-nav.module.css'
 
@@ -25,18 +24,19 @@ const SECTIONS = [
   { href: '/insights', label: 'Insights' },
 ]
 
-/**
- * The word a product goes by in the bar and the menu: its vertical's, which says
- * what kind of thing is there. The product's own name is in the panel, on its
- * page and in the footer.
- */
-const barLabel = (product: Product) => findVertical(product.href)?.label ?? product.name
+/** Whether `path` is a product's page or a page under it. */
+const inProduct = (path: string, product: Product) =>
+  path === product.href ||
+  path.startsWith(`${product.href}/`) ||
+  product.destinations.some(
+    (destination) => destination.href !== undefined && path === destination.href,
+  )
 
 /**
  * The top level, with every destination in it exactly once.
  */
 export const DESTINATIONS = [
-  ...PRODUCTS.map((product) => ({ href: product.href, label: barLabel(product) })),
+  ...PRODUCTS.map((product) => ({ href: product.href, label: product.name })),
   ...SECTIONS,
 ]
 
@@ -104,75 +104,65 @@ export function SiteMenu({
          *             carries no `href`: its own page sits under it as Overview.
          */}
         <helix-tree active={pathname} label="Site navigation">
-          {PRODUCTS.map((product) => (
-            <helix-tree-item
-              /* Open where the reader already is. A tree that opens nothing
-                 hides the current page behind a chevron, and the rows under a
-                 product are the whole reason for the tree: a reader in the
-                 sandbox should see Sandbox marked without hunting for it.
-                 `default-open` and not `open`, because after that first paint
-                 the branch is the reader's to open and shut. */
-              default-open={pathname.startsWith(product.href)}
-              key={product.href}
-            >
-              {barLabel(product)}
-              {/*
-               *  The product's own page as a row of its own, because the row
-               *                   above it is not a link.
-               */}
-              {!product.destinations.some((destination) => destination.href === product.href) && (
-                <helix-tree-item href={product.href} slot="children" value={product.href}>
-                  Overview
+          {/* **Products, as the bar has it**: one branch holding the four
+              products, each a link to its page with the places its panel
+              column lists under it. Open where the reader already is, so a
+              reader on a product's page sees it marked without opening
+              anything. `default-open` and not `open`, because after that
+              first paint the branch is the reader's to open and shut. */}
+          <helix-tree-item default-open={PRODUCTS.some((product) => inProduct(pathname, product))}>
+            Products
+            {PRODUCTS.map((product) => {
+              const rows = product.destinations.filter((destination) => destination.menu)
+              const stage = product.stage !== 'Active' && (
+                <helix-tag data-density="sm" slot="end" tone={stageAppearance(product.stage)}>
+                  {product.stage}
+                </helix-tag>
+              )
+              /* A product with places under it is a branch, and a branch row
+                 carries no `href`: its own page sits under it as Overview. A
+                 product with none is a link. */
+              return rows.length === 0 ? (
+                <helix-tree-item
+                  href={product.href}
+                  key={product.href}
+                  slot="children"
+                  value={product.href}
+                >
+                  {product.name}
+                  {stage}
                 </helix-tree-item>
-              )}
-              {product.destinations.map((destination) =>
-                /* A module named and not yet built takes no `href`, so the row
-                   renders as a `div` and is not a link to nowhere. It keeps its
-                   place in the tree because the shape of the product is the
-                   point. One being built that has a page is a link and still
-                   says its stage. */
-                destination.href === undefined ? (
-                  <helix-tree-item key={destination.title} slot="children">
-                    {destination.title}
-                    {destination.stage && (
-                      <helix-tag
-                        data-density="sm"
-                        slot="end"
-                        tone={stageAppearance(destination.stage)}
-                      >
-                        {destination.stage}
-                      </helix-tag>
-                    )}
+              ) : (
+                <helix-tree-item
+                  default-open={inProduct(pathname, product)}
+                  key={product.href}
+                  slot="children"
+                >
+                  {product.name}
+                  {stage}
+                  <helix-tree-item href={product.href} slot="children" value={product.href}>
+                    Overview
                   </helix-tree-item>
-                ) : (
-                  <helix-tree-item
-                    href={destination.href}
-                    key={destination.title}
-                    slot="children"
-                    value={destination.href}
-                  >
-                    {destination.title}
-                    {destination.stage && (
-                      <helix-tag
-                        data-density="sm"
-                        slot="end"
-                        tone={stageAppearance(destination.stage)}
-                      >
-                        {destination.stage}
-                      </helix-tag>
-                    )}
-                  </helix-tree-item>
-                ),
-              )}
-            </helix-tree-item>
-          ))}
+                  {rows.map((destination) => (
+                    <helix-tree-item
+                      href={destination.href}
+                      key={destination.title}
+                      slot="children"
+                      value={destination.href}
+                    >
+                      {destination.title}
+                    </helix-tree-item>
+                  ))}
+                </helix-tree-item>
+              )
+            })}
+          </helix-tree-item>
           {SECTIONS.map((section) => (
             <helix-tree-item href={section.href} key={section.href} value={section.href}>
               {section.label}
             </helix-tree-item>
           ))}
         </helix-tree>
-
         <a
           className={styles.navAction}
           data-button="solid"
@@ -182,7 +172,6 @@ export function SiteMenu({
         >
           Get in touch
         </a>
-
         {/*
          * *What the bar drops on a narrow screen, picked up here.**
          *             The masthead had a wordmark, a repository mark, a preferences button
@@ -190,24 +179,23 @@ export function SiteMenu({
          *             usable pixels. The two that are not navigation move into the panel
          *             the Menu already opens, so the bar carries the wordmark and one way
          *             in.
-         */}
-        {onPreferences && (
-          <helix-flex class={styles.navExtras} direction="column" gap="2xs">
-            <button className={styles.navExtra} onClick={onPreferences} type="button">
-              <helix-icon name="gear"></helix-icon>
-              Preferences
-            </button>
-            <a
-              className={styles.navExtra}
-              href="https://github.com/project-fusion"
-              rel="noreferrer"
-              target="_blank"
-            >
-              <helix-icon name="github-logo"></helix-icon>
-              Source on GitHub
-            </a>
-          </helix-flex>
-        )}
+         */}onPreferences && (
+        <helix-flex class={styles.navExtras} direction="column" gap="2xs">
+          <button className={styles.navExtra} onClick={onPreferences} type="button">
+            <helix-icon name="gear"></helix-icon>
+            Preferences
+          </button>
+          <a
+            className={styles.navExtra}
+            href="https://github.com/project-fusion"
+            rel="noreferrer"
+            target="_blank"
+          >
+            <helix-icon name="github-logo"></helix-icon>
+            Source on GitHub
+          </a>
+        </helix-flex>
+        )
       </div>
     </helix-drawer>
   )
@@ -314,7 +302,7 @@ export function SiteNav({
      the light. `transparent` takes the fill back once anything scrolls under
      it, which is the state a hero is guaranteed not to still be in. */
   const onHero =
-    pathname === '/' || pathname === '/design' || pathname === '/agents' || pathname === '/insights'
+    pathname === '/' || pathname === '/helix' || pathname === '/cortex' || pathname === '/insights'
 
   return (
     <>
@@ -354,172 +342,61 @@ export function SiteNav({
         </a>
 
         <helix-navigation class={styles.wideOnly} label="Sections">
-          {PRODUCTS.map((product) => {
-            const tiles = product.destinations.filter((destination) => destination.picture)
-            /* A product with nothing to picture is a word in the bar that goes
-               to its page. A panel of one link and three stage rows is the
-               weakest version of the pattern, so Cortex earns its panel on the
-               day it has pages to tile. */
-            if (tiles.length === 0) {
-              return (
-                <Link
-                  aria-current={within(product.href) ? 'page' : undefined}
-                  href={product.href}
-                  key={product.href}
-                >
-                  {barLabel(product)}
-                </Link>
-              )
-            }
-            const column = product.destinations.filter((destination) => !destination.picture)
-            return (
-              /* `aria-current` on the host and not on the trigger inside it.
-                 `Navigation` measures its marker against the elements assigned
-                 to its slot and reads `aria-current` off each, so the
-                 attribute has to be on the element that is actually in the
-                 row. The trigger is rendered in the megamenu's own shadow
-                 root, where the marker cannot see it, and where we could not
-                 write an attribute without slotting a replacement, which would
-                 cost the `aria-expanded` the component manages on its own
-                 button. */
-              /* `suppressHydrationWarning`, for the same reason the gallery's
-                 options carry it: the element owns this node once it upgrades.
-                 It watches the viewport and writes `data-narrow` onto its own
-                 host to say the panel has become a band, which a custom
-                 element registering early does before React hydrates the
-                 subtree, so React finds an attribute on the server HTML that
-                 its own render never produced. The server cannot know the
-                 width, so this is expected and is not a symptom. */
-              <helix-megamenu
-                class={styles.navPanel}
-                key={product.href}
-                label={barLabel(product)}
-                layout="band"
-                onhelix-before-close={() => setOpenPanel(null)}
-                /* Both fire before the panel moves and both are cancelable, so
-                   the bar starts changing on the same frame the reveal starts
-                   and never a frame behind it. The panel says which one it is,
-                   so the sheet measures the panel that is actually down. */
-                onhelix-before-open={(event) => setOpenPanel(event.currentTarget as HelixMegamenu)}
-                suppressHydrationWarning
-              >
-                {/* **The word is the product, so it goes to the product's
-                    page.** The panel opens on hover and the press goes
-                    through, as a masthead with product pages does; a
-                    keyboard opens the panel with Down Arrow, and a tap on a
-                    touch screen wide enough for the bar lands on the page,
-                    which lists everything the panel holds.
-
-                    And it says it opens something, which only this markup
-                    can: the component has no shadow root of the link's to
-                    write `aria-expanded` into, and writing it onto the link
-                    after hydration would be a mismatch. `openPanel` is the
-                    panel's own state, heard from its events. */}
-                <Link
-                  aria-current={within(product.href) ? 'page' : undefined}
-                  aria-expanded={openPanel?.getAttribute('label') === barLabel(product)}
-                  data-navigation-item
-                  href={product.href}
-                  slot="trigger"
-                  suppressHydrationWarning
-                >
-                  {barLabel(product)}
-                </Link>
-
-                {/* The tiles: the things you open and use, each with a picture
-                    of itself. The anchor holds the drawing directly, because
-                    the gallery's motion keys on the element holding the
-                    `<svg>`, so pointing at a tile plays its picture the way
-                    pointing at a gallery card does. */}
-                <div className={styles.tiles}>
-                  {tiles.map((destination) => (
-                    <Link
-                      aria-current={pathname === destination.href ? 'page' : undefined}
-                      className={styles.tile}
-                      href={destination.href ?? product.href}
-                      key={destination.title}
-                    >
-                      {destination.picture && <Picture name={destination.picture} />}
-                      <strong className={styles.tileName}>
-                        {destination.title}
-                        {destination.stage && (
-                          <helix-tag data-density="sm" tone={stageAppearance(destination.stage)}>
-                            {destination.stage}
-                          </helix-tag>
-                        )}
-                      </strong>
-                      <span className={styles.tileSummary}>{destination.summary}</span>
-                    </Link>
-                  ))}
+          {/* **One Products panel, a column for each product** (launch plan
+              D9, December 11, 2026). The trigger is the megamenu's own
+              button, named by `label`, because "Products" has no page of its
+              own; it shows as current when a link in the panel is the page.
+              `suppressHydrationWarning`, because the element writes
+              `data-narrow` onto its own host as it watches the viewport,
+              which React would otherwise find on the server's HTML. */}
+          <helix-megamenu
+            class={styles.navPanel}
+            label="Products"
+            layout="band"
+            onhelix-before-close={() => setOpenPanel(null)}
+            /* Both fire before the panel moves, so the sheet starts on the
+               same frame the reveal does. */
+            onhelix-before-open={(event) => setOpenPanel(event.currentTarget as HelixMegamenu)}
+            suppressHydrationWarning
+          >
+            <div className={styles.products}>
+              {PRODUCTS.map((product) => (
+                /* A label for each column, and not a heading: the panel sits
+                   ahead of every page's `h1` (round 19). */
+                <div data-megamenu-group key={product.href}>
+                  <Link
+                    aria-current={pathname === product.href ? 'page' : undefined}
+                    className={styles.productLink}
+                    data-megamenu-item
+                    href={product.href}
+                  >
+                    <strong>
+                      {product.name}
+                      {product.stage !== 'Active' && (
+                        <helix-tag data-density="sm" tone={stageAppearance(product.stage)}>
+                          {product.stage}
+                        </helix-tag>
+                      )}
+                    </strong>
+                    <span>{product.summary}</span>
+                  </Link>
+                  {product.destinations
+                    .filter((destination) => destination.menu && destination.href)
+                    .map((destination) => (
+                      <Link
+                        aria-current={pathname === destination.href ? 'page' : undefined}
+                        className={styles.productRow}
+                        data-megamenu-item
+                        href={destination.href ?? product.href}
+                        key={destination.title}
+                      >
+                        <strong>{destination.title}</strong>
+                      </Link>
+                    ))}
                 </div>
-
-                {/* The column: the tools and the pages, as rows of text past a
-                    rule, each group under the heading the product list gives
-                    it. The base layer's megamenu recipe draws the headings and
-                    the rows, so the rows are the ones the panel has always
-                    had. */}
-                <div className={styles.column}>
-                  {[...new Set(column.map((destination) => destination.column))].map((heading) => (
-                    /* **A label, and not a heading.** The panel sits in the
-                       header, ahead of every page's `h1`, so an `h3` here put
-                       two small headings before the page's title on every page
-                       (round 19). A screen reader reads the label before the
-                       rows it names, which is the grouping the panel needs. */
-                    <div data-megamenu-group key={heading ?? ''}>
-                      {heading && <p data-megamenu-heading>{heading}</p>}
-                      {column
-                        .filter((destination) => destination.column === heading)
-                        .map((destination) =>
-                          /* A module named and not yet built is not a link,
-                               and is not a disabled link either. There is
-                               nowhere for it to go, so an anchor would be a
-                               promise the href cannot keep, and `aria-disabled`
-                               on a real link leaves it in the tab order
-                               announcing itself as somewhere you cannot follow.
-                               A row that is not interactive simply is not one. */
-                          destination.href === undefined ? (
-                            <div data-megamenu-item data-soon key={destination.title}>
-                              <strong>
-                                {destination.title}
-                                {destination.stage && (
-                                  <helix-tag
-                                    data-density="sm"
-                                    tone={stageAppearance(destination.stage)}
-                                  >
-                                    {destination.stage}
-                                  </helix-tag>
-                                )}
-                              </strong>
-                              <span>{destination.summary}</span>
-                            </div>
-                          ) : (
-                            <Link
-                              aria-current={pathname === destination.href ? 'page' : undefined}
-                              data-megamenu-item
-                              href={destination.href}
-                              key={destination.href}
-                            >
-                              <strong>
-                                {destination.title}
-                                {destination.stage && (
-                                  <helix-tag
-                                    data-density="sm"
-                                    tone={stageAppearance(destination.stage)}
-                                  >
-                                    {destination.stage}
-                                  </helix-tag>
-                                )}
-                              </strong>
-                              <span>{destination.summary}</span>
-                            </Link>
-                          ),
-                        )}
-                    </div>
-                  ))}
-                </div>
-              </helix-megamenu>
-            )
-          })}
+              ))}
+            </div>
+          </helix-megamenu>
           {SECTIONS.map((section) => (
             <Link
               aria-current={within(section.href) ? 'page' : undefined}

@@ -55,7 +55,7 @@ export interface Vertical {
  * **Design and Agents point at their product's route, and that is the collapse
  * rather than an oversight.** A vertical is how the company is organized and a
  * product is what a reader uses, and where exactly one product fills a
- * vertical, shipping two pages for it would be padding: `/design` titles itself
+ * vertical, shipping two pages for it would be padding: `/helix` titles itself
  * Helix and wears Fusion Design as an eyebrow. A vertical with no product would
  * need a page of its own.
  */
@@ -71,7 +71,7 @@ export const VERTICALS: Vertical[] = [
   },
   {
     body: 'Fusion Design builds Helix, a design system of web components. Helix computes its color tokens from your brand color.',
-    href: '/design',
+    href: '/helix',
     icon: 'palette',
     label: 'Design',
     name: 'Fusion Design',
@@ -80,7 +80,7 @@ export const VERTICALS: Vertical[] = [
   },
   {
     body: 'Fusion Agents builds Cortex, a memory and provenance layer for AI systems. Cortex records what a system knows, where it learned it, and how far to trust it.',
-    href: '/agents',
+    href: '/cortex',
     icon: 'pulse',
     label: 'Agents',
     name: 'Fusion Agents',
