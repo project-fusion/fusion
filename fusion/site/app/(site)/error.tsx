@@ -52,7 +52,7 @@ export default function SiteError({
         <helix-button emphasis="solid" onClick={() => retry()} tone="primary">
           Try Again
         </helix-button>
-        <Link data-button="subtle" href="/">
+        <Link data-button="outlined" href="/">
           Go to the Front Page
         </Link>
       </div>

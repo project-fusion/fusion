@@ -275,9 +275,12 @@ helix-megamenu::part(surface) {
   --site-chrome-inset: var(--helix-space-2xl);
 }
 
+/* **On a phone, the page's 24px line.** At 16 the header, the footer, and the
+   directory pages that follow the masthead sat 8px left of every page's
+   content, which holds 24. */
 @media (width < 48rem) {
   :root {
-    --site-chrome-inset: var(--helix-space-md);
+    --site-chrome-inset: var(--helix-space-lg);
   }
 }
 
@@ -294,7 +297,7 @@ helix-app-header {
    already carries at this width. */
 @media (width < 48rem) {
   helix-app-header {
-    --app-header-padding: var(--helix-space-md);
+    --app-header-padding: var(--helix-space-lg);
   }
 }
 

@@ -1,7 +1,7 @@
 /* The bar between the hero and the grid, running the full window. */
 .filterBar {
   /* Lines up with the masthead, not with the prose column. `--site-chrome-inset`
-     and not `space-2xl` directly: the masthead is 16 on a phone and 48 on a wide
+     and not `space-2xl` directly: the masthead is 24 on a phone and 48 on a wide
      screen, so a literal token here puts the wordmark and the first card on
      different edges. */
   --site-inset: var(--site-chrome-inset);
@@ -37,14 +37,5 @@
     flex: 1 1 0;
     inline-size: auto;
     min-inline-size: 0;
-  }
-}
-
-/* **On a phone, the page's 24px line.** The masthead holds 16 there, and this
-   followed it, so the cards and the text under it sat 8px left of every other
-   page's content. Wide, it still lines up with the masthead. */
-@media (width < 48rem) {
-  .filterBar {
-    --site-inset: var(--helix-space-lg);
   }
 }

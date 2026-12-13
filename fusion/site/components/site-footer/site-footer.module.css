@@ -5,7 +5,7 @@
   /* The chrome's inset, not the page's, which is what keeps the logo here on the
      same line down the left edge as the wordmark in the header. One variable and
      never `2xl` written in place: written in place the footer stays at 48 a side
-     while the header narrows to 16 below 48rem, and at 320 that leaves 224 for
+     while the header narrows to 24 below 48rem, and at 320 that leaves 224 for
      three link groups needing 231, so Legal wraps alone onto a second row. */
   --site-inset: var(--site-chrome-inset);
 
@@ -143,10 +143,18 @@
      nav as well left it ending 128 pixels short of the right edge at 375, so a
      footer that had wrapped onto two lines looked like it had wrapped rather
      than like a layout. */
+  /* At the 24px inset a 390 screen leaves 342 across, and three 12ch groups
+     with `space-lg` between them came to more: Legal wrapped onto a row of
+     its own. The groups shed their floor here and `space-between` spaces
+     them, with `space-sm` as the least gap. */
   .footerNav {
-    gap: var(--helix-space-lg);
+    gap: var(--helix-space-sm);
     inline-size: 100%;
     justify-content: space-between;
+  }
+
+  .footerGroup {
+    min-inline-size: 0;
   }
 }
 

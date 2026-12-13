@@ -152,7 +152,7 @@ export const CoverageBand = () => {
           </div>
 
           <helix-flex class="siteActions" data-density="lg">
-            <a data-button="subtle" href={METRICS_HREF}>
+            <a data-button="outlined" href={METRICS_HREF}>
               Compare the Systems
             </a>
           </helix-flex>
