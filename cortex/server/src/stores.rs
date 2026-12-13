@@ -148,17 +148,6 @@ impl Stores {
         Ok(())
     }
 
-    /// Drops `organization`'s schema, with everything its store held, and
-    /// its role. The schema is dropped as its role, which owns it, since the
-    /// login holds no rights of its own there.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Storage`] where the drop fails.
-    ///
-    /// Another instance of the service keeps its handle until a request
-    /// there fails on the missing schema, and opens it again after; so
-    /// provisioning an organization again needs no restart.
     /// The organizations this database holds memory for: each schema
     /// [`Stores::provision`] made, by its organization's id.
     ///
@@ -206,6 +195,17 @@ impl Stores {
             .map(drop)
     }
 
+    /// Drops `organization`'s schema, with everything its store held, and
+    /// its role. The schema is dropped as its role, which owns it, since the
+    /// login holds no rights of its own there.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the drop fails.
+    ///
+    /// Another instance of the service keeps its handle until a request
+    /// there fails on the missing schema, and opens it again after; so
+    /// provisioning an organization again needs no restart.
     pub async fn remove(&self, organization: Uuid) -> Result<()> {
         let mut open = self.open.lock().await;
         open.remove(&organization);
