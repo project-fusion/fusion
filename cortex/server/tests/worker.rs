@@ -111,9 +111,77 @@ impl Ledger for Broke {
         Err(Refusal::new(402, "balance", "No balance left."))
     }
 
-    async fn settle(&self, _: Uuid, _: &str) {}
+    async fn settle(&self, _: Uuid, _: &str, _: usize) -> Result<(), Refusal> {
+        Ok(())
+    }
 
-    async fn cancel(&self, _: Uuid, _: &str) {}
+    async fn cancel(&self, _: Uuid, _: &str) -> Result<(), Refusal> {
+        Ok(())
+    }
+}
+
+/// A ledger that records every call, and fails the first `failing`
+/// settlements as an unreachable ledger would.
+#[derive(Default)]
+struct Recording {
+    calls: Mutex<Vec<(String, &'static str)>>,
+    failing: Mutex<usize>,
+}
+
+impl Recording {
+    /// Each reservation's terminal calls that succeeded.
+    fn terminal(&self) -> std::collections::HashMap<String, Vec<&'static str>> {
+        let mut terminal: std::collections::HashMap<String, Vec<&'static str>> =
+            std::collections::HashMap::new();
+        for (reservation, call) in self.calls.lock().unwrap().iter() {
+            let entry = terminal.entry(reservation.clone()).or_default();
+            if *call != "reserve" && *call != "settle-failed" {
+                entry.push(call);
+            }
+        }
+        terminal
+    }
+
+    /// Every reservation reached exactly one terminal call.
+    fn each_once(&self) {
+        for (reservation, calls) in self.terminal() {
+            assert_eq!(calls.len(), 1, "{reservation}: {calls:?}");
+        }
+    }
+}
+
+#[async_trait]
+impl Ledger for Recording {
+    async fn reserve(&self, _: Uuid, _: usize) -> Result<String, Refusal> {
+        let id = format!("r-{}", Uuid::now_v7());
+        self.calls.lock().unwrap().push((id.clone(), "reserve"));
+        Ok(id)
+    }
+
+    async fn settle(&self, _: Uuid, reservation: &str, _: usize) -> Result<(), Refusal> {
+        let mut failing = self.failing.lock().unwrap();
+        if *failing > 0 {
+            *failing -= 1;
+            self.calls
+                .lock()
+                .unwrap()
+                .push((reservation.to_owned(), "settle-failed"));
+            return Err(Refusal::unavailable("The ledger is away."));
+        }
+        self.calls
+            .lock()
+            .unwrap()
+            .push((reservation.to_owned(), "settle"));
+        Ok(())
+    }
+
+    async fn cancel(&self, _: Uuid, reservation: &str) -> Result<(), Refusal> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push((reservation.to_owned(), "cancel"));
+        Ok(())
+    }
 }
 
 struct World {
@@ -354,6 +422,121 @@ async fn a_pass_waits_without_a_model_a_balance_or_room_in_the_hour() {
         assert_eq!(
             full.pass(world.organization).await.unwrap(),
             Pass::Waiting("the organization's hourly limit")
+        );
+    })
+    .await;
+}
+
+/// Runs `sql` in the organization's schema, as its owning role.
+async fn sql(world: &World, sql: &str) {
+    let held = world.stores.held(world.organization).unwrap();
+    let mut transaction = held.begin().await.unwrap();
+    sqlx::raw_sql(sqlx::AssertSqlSafe(sql.to_owned()))
+        .execute(&mut *transaction)
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_reservation_is_charged_once_by_whoever_holds_it_last() {
+    let models = scripts(&[FRIDAYS]);
+    within(Arc::clone(&models), |world| async move {
+        world.share("alice", "We ship on Fridays.").await;
+        world.share("alice", "Friday is release day.").await;
+        let ledger = Arc::new(Recording::default());
+        let store = world.stores.store(world.organization).await.unwrap();
+
+        // Worker a claims and reserves, then stops during its model call.
+        let a = store
+            .claim("a", 20, std::time::Duration::from_secs(600))
+            .await
+            .unwrap();
+        let held: Vec<_> = a.episodes.iter().map(|episode| episode.id).collect();
+        let reservation = ledger
+            .reserve(world.organization, held.len())
+            .await
+            .unwrap();
+        assert!(store.reserve("a", &held, &reservation).await.unwrap());
+        sql(
+            &world,
+            "UPDATE episodes SET claimed_until = clock_timestamp() - interval '1 second'",
+        )
+        .await;
+
+        // Worker b takes the episodes and the reservation over, and settles.
+        let b = world.worker(Arc::clone(&models), ledger.clone());
+        assert!(matches!(
+            b.pass(world.organization).await.unwrap(),
+            Pass::Consolidated { .. }
+        ));
+        assert!(
+            !store.close("a", &reservation, true).await.unwrap(),
+            "a, back from its call, cannot settle it too"
+        );
+        assert_eq!(ledger.terminal()[&reservation], ["settle"]);
+        ledger.each_once();
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_settlement_the_ledger_missed_is_made_by_the_next_pass_once() {
+    let models = scripts(&[FRIDAYS]);
+    within(Arc::clone(&models), |world| async move {
+        world.share("alice", "We ship on Fridays.").await;
+        world.share("alice", "Friday is release day.").await;
+        let ledger = Arc::new(Recording::default());
+        *ledger.failing.lock().unwrap() = 1;
+        let worker = world.worker(Arc::clone(&models), ledger.clone());
+        assert!(matches!(
+            worker.pass(world.organization).await.unwrap(),
+            Pass::Consolidated { .. }
+        ));
+        assert!(
+            ledger.terminal().values().all(Vec::is_empty),
+            "the ledger was away"
+        );
+
+        sql(
+            &world,
+            "UPDATE reservations SET decided_at = now() - interval '5 minutes'",
+        )
+        .await;
+        assert_eq!(worker.pass(world.organization).await.unwrap(), Pass::Idle);
+        let terminal = ledger.terminal();
+        assert_eq!(terminal.len(), 1);
+        assert_eq!(terminal.values().next().unwrap(), &["settle"]);
+        assert_eq!(worker.pass(world.organization).await.unwrap(), Pass::Idle);
+        ledger.each_once();
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn the_hourly_limit_is_the_organizations_across_every_worker() {
+    let models = scripts(&[FRIDAYS, GO]);
+    within(Arc::clone(&models), |world| async move {
+        world.share("alice", "We ship on Fridays.").await;
+        world.share("bob", "The API is written in Go.").await;
+        let mut one = world.worker(Arc::clone(&models), Arc::new(Unmetered));
+        one.hourly = 1;
+        assert!(matches!(
+            one.pass(world.organization).await.unwrap(),
+            Pass::Consolidated { .. }
+        ));
+        let mut other = Worker::new(
+            "w2",
+            Arc::clone(&world.stores),
+            world.platform.clone(),
+            Arc::clone(&models) as Arc<dyn Models>,
+            Arc::new(Unmetered),
+        );
+        other.hourly = 1;
+        assert_eq!(
+            other.pass(world.organization).await.unwrap(),
+            Pass::Waiting("the organization's hourly limit"),
+            "another instance counts the same hour"
         );
     })
     .await;

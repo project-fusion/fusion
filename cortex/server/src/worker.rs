@@ -16,11 +16,7 @@
 //! untrusted, so every fact drawn from them is held until a person confirms
 //! it; the model's own output never raises trust.
 
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex},
-    time::{Duration, Instant},
-};
+use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use fusion_cortex_core::{embed::Embedder, provider::Provider, Error, Id, Result};
@@ -45,7 +41,18 @@ pub trait Models: Send + Sync {
 }
 
 /// An organization's AI balance, as the host keeps it: each pass reserves
-/// before it calls a model and settles after.
+/// before it calls a model, then settles the reservation or cancels it.
+///
+/// **What the service promises.** It calls `settle` or `cancel` for a
+/// reservation only after closing it in the organization's store by a
+/// compare-and-set, so for each reservation it makes at most one terminal
+/// call, from whichever worker held it last, even across a lapsed lease or a
+/// restart. A `settle` that fails is tried again by the next pass.
+///
+/// **What it asks of the host.** Treat `settle` and `cancel` as idempotent
+/// for a reservation id, the first terminal call winning; and let a
+/// reservation neither settled nor cancelled expire, since a service that
+/// stops for good leaves one open.
 #[async_trait]
 pub trait Ledger: Send + Sync {
     /// A reservation for consolidating `episodes` episodes of
@@ -60,11 +67,32 @@ pub trait Ledger: Send + Sync {
         episodes: usize,
     ) -> std::result::Result<String, Refusal>;
 
-    /// Spends the reservation `reservation`.
-    async fn settle(&self, organization: Uuid, reservation: &str);
+    /// Charges the reservation `reservation`, which covered `episodes`
+    /// episodes.
+    ///
+    /// # Errors
+    ///
+    /// A [`Refusal`] where the ledger cannot record it now; the service tries
+    /// again.
+    async fn settle(
+        &self,
+        organization: Uuid,
+        reservation: &str,
+        episodes: usize,
+    ) -> std::result::Result<(), Refusal>;
 
-    /// Gives the reservation `reservation` back unspent.
-    async fn cancel(&self, organization: Uuid, reservation: &str);
+    /// Gives the reservation `reservation` back unspent: no model was called
+    /// under it.
+    ///
+    /// # Errors
+    ///
+    /// A [`Refusal`] where the ledger cannot record it now; the reservation
+    /// expires.
+    async fn cancel(
+        &self,
+        organization: Uuid,
+        reservation: &str,
+    ) -> std::result::Result<(), Refusal>;
 }
 
 /// A ledger that charges nothing: for a host that does not meter, and for
@@ -77,9 +105,13 @@ impl Ledger for Unmetered {
         Ok(format!("unmetered-{}", Uuid::now_v7()))
     }
 
-    async fn settle(&self, _: Uuid, _: &str) {}
+    async fn settle(&self, _: Uuid, _: &str, _: usize) -> std::result::Result<(), Refusal> {
+        Ok(())
+    }
 
-    async fn cancel(&self, _: Uuid, _: &str) {}
+    async fn cancel(&self, _: Uuid, _: &str) -> std::result::Result<(), Refusal> {
+        Ok(())
+    }
 }
 
 /// How one pass over an organization went.
@@ -111,9 +143,9 @@ pub struct Worker {
     pub batch: usize,
     /// How long a claim holds.
     pub lease: Duration,
-    /// The most episodes one organization has consolidated in an hour.
+    /// The most episodes one organization has reserved for in an hour, by
+    /// every worker together, failed passes too.
     pub hourly: usize,
-    spent: Mutex<HashMap<Uuid, (Instant, usize)>>,
 }
 
 /// How long a batch the model failed on, or the store was too busy for,
@@ -142,44 +174,43 @@ impl Worker {
             batch: 20,
             lease: Duration::from_secs(600),
             hourly: 2_000,
-            spent: Mutex::new(HashMap::new()),
         }
     }
 
-    /// Whether `organization` has room in this hour for `more` episodes.
-    fn room(&self, organization: Uuid, more: usize) -> bool {
-        let mut spent = self
-            .spent
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let (since, count) = spent.entry(organization).or_insert((Instant::now(), 0));
-        if since.elapsed() >= Duration::from_secs(3600) {
-            *since = Instant::now();
-            *count = 0;
-        }
-        *count + more <= self.hourly
-    }
-
-    fn spend(&self, organization: Uuid, episodes: usize) {
-        let mut spent = self
-            .spent
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let (_, count) = spent.entry(organization).or_insert((Instant::now(), 0));
-        *count += episodes;
-    }
-
-    /// Hands `episodes` back for `wait`, and cancels every reservation they
-    /// held.
-    async fn hand_back(
+    /// Settles `reservation`, which covered `episodes` episodes, if this
+    /// worker can close it: only one worker ever can.
+    async fn settle(
         &self,
         store: &Postgres,
         organization: Uuid,
-        episodes: &[Id],
-        wait: Duration,
+        reservation: &str,
+        episodes: usize,
+    ) -> Result<bool> {
+        if !store.close(&self.id, reservation, true).await? {
+            return Ok(false);
+        }
+        self.charge(store, organization, reservation, episodes)
+            .await?;
+        Ok(true)
+    }
+
+    /// Asks the ledger to charge a reservation this worker closed as
+    /// settling, and records it charged; a ledger that cannot answer now
+    /// leaves it settling, for the next pass to adopt.
+    async fn charge(
+        &self,
+        store: &Postgres,
+        organization: Uuid,
+        reservation: &str,
+        episodes: usize,
     ) -> Result<()> {
-        for reservation in store.release(&self.id, episodes, wait).await? {
-            self.ledger.cancel(organization, &reservation).await;
+        if self
+            .ledger
+            .settle(organization, reservation, episodes)
+            .await
+            .is_ok()
+        {
+            store.settled(&self.id, reservation).await?;
         }
         Ok(())
     }
@@ -191,41 +222,46 @@ impl Worker {
     /// [`Error::Storage`] where the organization's settings or store cannot
     /// be read, or the model fails in a way the pass cannot hand back.
     pub async fn pass(&self, organization: Uuid) -> Result<Pass> {
-        if !self.room(organization, 1) {
-            return Ok(Pass::Waiting("the organization's hourly limit"));
-        }
         let settings = self
             .authorizer
             .organization(organization)
             .await
             .map_err(|refusal| Error::Storage(refusal.message))?;
+        let store = self.stores.store(organization).await?;
+        // Reservations left behind, by a lapsed lease with its work done or
+        // a ledger that did not answer, are charged first.
+        for adopted in store.adopt(&self.id).await? {
+            self.charge(&store, organization, &adopted.reservation, adopted.episodes)
+                .await?;
+        }
+        if store.reserved_this_hour().await? + 1 > self.hourly {
+            return Ok(Pass::Waiting("the organization's hourly limit"));
+        }
         let Some(provider) = self.models.provider(&settings) else {
             return Ok(Pass::Waiting("no model"));
         };
         let embedder = self.models.embedder(&settings);
-        let store = self.stores.store(organization).await?;
         let claim = store.claim(&self.id, self.batch, self.lease).await?;
         let episodes: Vec<Id> = claim.episodes.iter().map(|episode| episode.id).collect();
         if episodes.is_empty() {
             return Ok(Pass::Idle);
         }
-        // A lapsed claim's reservation is reused; any more it left go back.
-        let mut kept = claim.reservations.into_iter();
-        let reservation = if let Some(reservation) = kept.next() {
-            reservation
-        } else if let Ok(reservation) = self.ledger.reserve(organization, episodes.len()).await {
+        let reservation = if let Some(reservation) = claim.reservation {
             reservation
         } else {
-            self.hand_back(&store, organization, &episodes, FAILED_WAIT)
-                .await?;
-            return Ok(Pass::Waiting("the organization's balance"));
+            let Ok(fresh) = self.ledger.reserve(organization, episodes.len()).await else {
+                store.release(&self.id, &episodes, FAILED_WAIT).await?;
+                return Ok(Pass::Waiting("the organization's balance"));
+            };
+            match store.reserve(&self.id, &episodes, &fresh).await {
+                Ok(true) => fresh,
+                outcome => {
+                    // Never stored: no one else can hold it, so it goes back.
+                    let _ = self.ledger.cancel(organization, &fresh).await;
+                    return outcome.map(|_| Pass::Dropped);
+                }
+            }
         };
-        for extra in kept {
-            self.ledger.cancel(organization, &extra).await;
-        }
-        if !store.reserve(&self.id, &episodes, &reservation).await? {
-            return Ok(Pass::Dropped);
-        }
         let fenced = store.clone().fenced(&self.id);
         let options = Options {
             batch: self.batch,
@@ -234,8 +270,13 @@ impl Worker {
         };
         let done =
             consolidate_with(provider.as_ref(), embedder.as_deref(), &fenced, &options).await;
-        match done {
+        // A model may have been called under the reservation whatever the
+        // outcome, so it is charged, once, by whoever closes it.
+        // Whether the pass read any episode, so a model may have been called.
+        let mut read = true;
+        let outcome = match done {
             Ok(done) => {
+                read = !(done.consolidated.is_empty() && done.failed.is_empty());
                 let failed: Vec<Id> = done
                     .failed
                     .iter()
@@ -244,26 +285,36 @@ impl Worker {
                 if !failed.is_empty() {
                     store.release(&self.id, &failed, FAILED_WAIT).await?;
                 }
-                self.ledger.settle(organization, &reservation).await;
-                self.spend(organization, done.consolidated.len());
                 Ok(Pass::Consolidated {
                     episodes: done.consolidated,
                     asserted: done.asserted,
                 })
             }
             Err(Error::Busy(_)) => {
-                self.hand_back(&store, organization, &episodes, BUSY_WAIT)
-                    .await?;
+                store.release(&self.id, &episodes, BUSY_WAIT).await?;
                 Ok(Pass::Waiting("a busy store"))
             }
-            // The lease lapsed: the next claimant finishes with the same
-            // reservation, which stays on the episodes.
-            Err(Error::Conflict(_)) => Ok(Pass::Dropped),
+            Err(Error::Conflict(_)) => {
+                // The lease lapsed, or an episode went: hand back whatever is
+                // still this worker's.
+                store.release(&self.id, &episodes, BUSY_WAIT).await?;
+                Ok(Pass::Dropped)
+            }
             Err(error) => {
-                self.hand_back(&store, organization, &episodes, FAILED_WAIT)
-                    .await?;
+                store.release(&self.id, &episodes, FAILED_WAIT).await?;
                 Err(error)
             }
+        };
+        if !read {
+            // Nothing was read, so no model was called: the reservation goes
+            // back, if this worker still holds it.
+            if store.close(&self.id, &reservation, false).await? {
+                let _ = self.ledger.cancel(organization, &reservation).await;
+            }
+            return outcome;
         }
+        self.settle(&store, organization, &reservation, episodes.len())
+            .await?;
+        outcome
     }
 }
