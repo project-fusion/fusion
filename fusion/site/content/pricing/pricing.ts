@@ -1,5 +1,7 @@
 import type { PageCopy } from '@/content/copy/copy'
-import { APP } from '@/utils/site/site'
+import { JOIN } from '@/content/hartley/hartley'
+import { PRODUCTS, type ProductState } from '@/content/products/products'
+import { APP, FOLIO } from '@/utils/site/site'
 import TABLE from './pricing.json'
 
 /*
@@ -11,7 +13,7 @@ import TABLE from './pricing.json'
  * into this module, so the page cannot quote a price the bill does not charge.
  */
 
-export { APP }
+export { APP, FOLIO }
 
 /** One plan from the table, as the file holds it. */
 type Plan = (typeof TABLE.plans)[number]
@@ -192,8 +194,71 @@ export const QUESTIONS = [
 export const SIGN_UP = {
   action: 'Join the Waitlist',
   body: 'New workspaces open a few at a time. Join the waitlist, and we email you when yours is ready.',
-  title: 'Start at app.fusion.dev',
+  title: 'Start at folio.fusion.dev',
 }
+
+/** A product's own name and state, from the products registry. */
+const named = (href: string) => {
+  const product = PRODUCTS.find((entry) => entry.href === href)
+  return {
+    name: product?.name ?? '',
+    state: (product?.state ?? 'Building') as ProductState,
+    stateNote: product?.stateNote,
+  }
+}
+
+/** The Folio section's heading, state and line. */
+export const FOLIO_PLANS = {
+  ...named('/folio'),
+  lede: 'Plans are for each workspace. Each includes its AI usage, which every Fusion product spends from.',
+}
+
+/**
+ * The other products, each with what it costs today and nothing more.
+ *
+ * **Only the owner's recorded decisions**: Hartley is free at launch, and Pro
+ * at $20 a month waits for hosted Hartley (launch plan D5); Helix is free under
+ * MIT; Cortex's local memory is free, and hosted team memory is free during
+ * its beta, with per-person pricing set before the beta ends (the owner,
+ * December 13, 2026). No other price or date is given.
+ */
+export interface ProductOffer {
+  action: { href: string; label: string }
+  href: string
+  lines: { label: string; value: string; soon?: boolean }[]
+  name: string
+  state: ProductState
+}
+
+export const OFFERS: ProductOffer[] = [
+  {
+    ...named('/hartley'),
+    action: { href: JOIN, label: 'Join the Alpha' },
+    href: '/hartley',
+    lines: [
+      { label: 'Hartley', value: 'Free during the alpha, on macOS' },
+      { label: 'Hartley Pro', soon: true, value: '$20 a month, with hosted Hartley' },
+    ],
+  },
+  {
+    ...named('/helix'),
+    action: { href: '/design/docs/installation', label: 'Install Helix' },
+    href: '/helix',
+    lines: [{ label: 'Helix', value: 'Free and open source, under the MIT license' }],
+  },
+  {
+    ...named('/cortex'),
+    action: { href: '/cortex', label: 'Read About Cortex' },
+    href: '/cortex',
+    lines: [
+      { label: 'Local memory', value: 'Free' },
+      {
+        label: 'Hosted team memory',
+        value: 'Free during the beta. Per-person pricing comes before the beta ends.',
+      },
+    ],
+  },
+]
 
 export const PRICING: PageCopy = {
   blocks: [
@@ -202,11 +267,18 @@ export const PRICING: PageCopy = {
         body: `${plan.price}${plan.per ? ` ${plan.per}` : ''}. ${plan.about} ${plan.points.join('. ')}.`,
         name: plan.name,
       })),
-      title: 'Plans',
+      title: 'Fusion Folio',
     },
+    ...OFFERS.map((offer) => ({
+      items: offer.lines.map((line) => ({
+        body: `${line.value}${line.soon ? '. Coming soon' : ''}.`,
+        name: line.label,
+      })),
+      title: `${offer.name}, ${offer.state}`,
+    })),
     {
       items: CONTACT_PLANS.map((plan) => ({ body: `${plan.about} Contact us.`, name: plan.name })),
-      title: 'Agency and Enterprise',
+      title: 'For Agencies and Larger Teams',
     },
     {
       body: ['Prices are monthly. Nonprofits and camps get a discount on every paid plan.'],
@@ -217,9 +289,9 @@ export const PRICING: PageCopy = {
       title: 'Compare Every Limit',
     },
     { items: QUESTIONS, title: 'Questions' },
-    { body: [`${SIGN_UP.body} ${APP}`], title: SIGN_UP.title },
+    { body: [`${SIGN_UP.body} ${FOLIO}`], title: SIGN_UP.title },
   ],
-  lede: 'Start free, with no card. Pay for sites and editors. Viewers and approvers are free.',
+  lede: 'Every product starts free. Fusion Folio’s paid plans are for each workspace.',
   source: 'pricing.json, the price table the page also renders from',
   title: 'Pricing',
 }

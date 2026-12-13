@@ -1,20 +1,23 @@
 import Link from 'next/link'
 import { PageHero } from '@/components/page-hero/page-hero'
 import {
-  APP,
   COLUMNS,
   CONTACT_PLANS,
+  FOLIO,
+  FOLIO_PLANS,
   LIMITS,
+  OFFERS,
   PLANS,
   PRICING,
   QUESTIONS,
   SIGN_UP,
 } from '@/content/pricing/pricing'
+import { stateAppearance } from '@/content/products/products'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import styles from './page.module.css'
 
 export const metadata = pageMetadata({
-  description: 'Free, Site, and Team plans for Fusion, and what each one includes.',
+  description: 'What each Fusion product costs: Fusion Folio’s plans, Hartley, Helix, and Cortex.',
   path: '/pricing',
   title: 'Pricing',
 })
@@ -32,10 +35,34 @@ export default function Page() {
         <helix-text as="p" class={styles.lede} data-measure emphasis="muted">
           {PRICING.lede}
         </helix-text>
+        {/* **Each product, one press away**: the page has a section for each,
+            Folio's first because it is the one with plans to choose from. */}
+        <nav aria-label="Products" className={styles.jump}>
+          <a href="#folio">{FOLIO_PLANS.name}</a>
+          {OFFERS.map((offer) => (
+            <a href={`#${offer.href.slice(1)}`} key={offer.href}>
+              {offer.name}
+            </a>
+          ))}
+        </nav>
       </PageHero>
 
-      <section aria-label="Plans" className={styles.plansBand}>
-        <helix-flex data-shell direction="column" gap="md">
+      <section aria-labelledby="folio" className={styles.plansBand}>
+        <helix-flex data-shell direction="column" gap="xl">
+          <helix-flex direction="column" gap="sm">
+            <helix-flex align-items="center" gap="sm" wrap>
+              <helix-text as="h2" data-section-title id="folio">
+                {FOLIO_PLANS.name}
+              </helix-text>
+              <helix-tag tone={stateAppearance(FOLIO_PLANS.state)}>{FOLIO_PLANS.state}</helix-tag>
+              {FOLIO_PLANS.stateNote && (
+                <helix-text emphasis="muted">{FOLIO_PLANS.stateNote}</helix-text>
+              )}
+            </helix-flex>
+            <helix-text as="p" data-measure emphasis="muted">
+              {FOLIO_PLANS.lede}
+            </helix-text>
+          </helix-flex>
           <div className={styles.plans}>
             {PLANS.map((plan) => (
               <helix-flex
@@ -47,7 +74,7 @@ export default function Page() {
                 key={plan.name}
               >
                 <helix-flex direction="column" gap="xs">
-                  <helix-text as="h2" class={styles.planName}>
+                  <helix-text as="h3" class={styles.planName}>
                     {plan.name}
                   </helix-text>
                   <helix-text as="p" emphasis="muted">
@@ -65,7 +92,7 @@ export default function Page() {
                   data-button={plan.lead ? 'solid' : 'outlined'}
                   data-button-tone="primary"
                   data-button-width="full"
-                  href={APP}
+                  href={FOLIO}
                 >
                   {SIGN_UP.action}
                 </a>
@@ -80,31 +107,13 @@ export default function Page() {
               </helix-flex>
             ))}
           </div>
-
-          <div className={styles.contact} data-material="glass">
-            {CONTACT_PLANS.map((plan) => (
-              <div className={styles.contactPlan} key={plan.name}>
-                <helix-flex direction="column" gap="xs">
-                  <helix-text as="h2" class={styles.planName}>
-                    {plan.name}
-                  </helix-text>
-                  <helix-text as="p" emphasis="muted">
-                    {plan.about}
-                  </helix-text>
-                </helix-flex>
-                <Link data-button="outlined" data-button-tone="primary" href="/contact">
-                  Contact Us
-                </Link>
-              </div>
-            ))}
-          </div>
         </helix-flex>
       </section>
 
       <section data-band>
         <helix-flex data-shell direction="column" gap="xl">
           <helix-text as="h2" data-section-title>
-            Compare Every Limit
+            Compare Every Fusion Folio Limit
           </helix-text>
           {/* A table, because it is one: a limit for each row and a plan for
               each column. On a phone it scrolls sideways inside its own box
@@ -152,6 +161,73 @@ export default function Page() {
         </helix-flex>
       </section>
 
+      {/* **The other products**, each a section with its state and what it
+          costs today. Only prices the owner has set: no other number or date. */}
+      <section aria-label="Other products" data-band>
+        <div className={styles.offers} data-shell>
+          {OFFERS.map((offer) => (
+            <section
+              aria-labelledby={offer.href.slice(1)}
+              className={styles.offer}
+              data-material="glass"
+              key={offer.href}
+            >
+              <helix-flex align-items="center" gap="sm" wrap>
+                <helix-text as="h2" class={styles.offerName} id={offer.href.slice(1)}>
+                  {offer.name}
+                </helix-text>
+                <helix-tag tone={stateAppearance(offer.state)}>{offer.state}</helix-tag>
+              </helix-flex>
+              <dl className={styles.offerLines}>
+                {offer.lines.map((line) => (
+                  <div key={line.label}>
+                    <dt>
+                      {line.label}
+                      {line.soon && <helix-tag tone="neutral">Coming Soon</helix-tag>}
+                    </dt>
+                    <dd>{line.value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {offer.action.href.startsWith('/') ? (
+                <Link data-button="outlined" data-button-tone="primary" href={offer.action.href}>
+                  {offer.action.label}
+                </Link>
+              ) : (
+                <a data-button="outlined" data-button-tone="primary" href={offer.action.href}>
+                  {offer.action.label}
+                </a>
+              )}
+            </section>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="teams" data-band>
+        <helix-flex data-shell direction="column" gap="xl">
+          <helix-text as="h2" data-section-title id="teams">
+            For Agencies and Larger Teams
+          </helix-text>
+          <div className={styles.contact} data-material="glass">
+            {CONTACT_PLANS.map((plan) => (
+              <div className={styles.contactPlan} key={plan.name}>
+                <helix-flex direction="column" gap="xs">
+                  <helix-text as="h3" class={styles.planName}>
+                    {plan.name}
+                  </helix-text>
+                  <helix-text as="p" emphasis="muted">
+                    {plan.about}
+                  </helix-text>
+                </helix-flex>
+                <Link data-button="outlined" data-button-tone="primary" href="/contact">
+                  Contact Us
+                </Link>
+              </div>
+            ))}
+          </div>
+        </helix-flex>
+      </section>
+
       <section data-band>
         <div className={styles.questions} data-shell>
           <helix-text as="h2" data-section-title>
@@ -189,7 +265,7 @@ export default function Page() {
               {SIGN_UP.body}
             </helix-text>
           </helix-flex>
-          <a data-button="solid" data-button-tone="primary" href={APP}>
+          <a data-button="solid" data-button-tone="primary" href={FOLIO}>
             {SIGN_UP.action}
           </a>
         </helix-flex>
