@@ -29,10 +29,23 @@ pub struct Member {
     pub account: String,
     pub organization: Uuid,
     pub role: Role,
-    /// When the person last signed in for real, not when a token was
-    /// refreshed: a confirmation needs a recent one.
+    /// When the person last signed in for real: for a client's sign-in, the
+    /// time of the platform's `amr` entry the authorization code was
+    /// exchanged with, which the platform's consent screen keeps within
+    /// [`CONFIRM_WITHIN`] of a password or a provider's sign-in; for a
+    /// person's own session, its `amr` time. Never a token's `iat`, which a
+    /// refresh moves. A confirmation needs one within [`CONFIRM_WITHIN`].
     pub signed_in_at: DateTime<Utc>,
+    /// The platform's id of the client the sign-in token was issued to
+    /// (`client_id`), or `None` for a person's own session. The service
+    /// itself checks it: only the Cortex client's sign-in becomes a member
+    /// token, and only a session with no client a view token.
+    pub client: Option<String>,
 }
+
+/// How recent a real sign-in a confirmation needs: confirming raises a fact
+/// for the whole organization.
+pub const CONFIRM_WITHIN: chrono::Duration = chrono::Duration::minutes(10);
 
 /// What the service needs to know of an organization.
 #[derive(Clone, Debug, PartialEq)]

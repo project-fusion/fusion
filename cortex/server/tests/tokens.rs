@@ -2,78 +2,87 @@
 //! organization, checked on every request with a fresh word on membership.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     sync::{Arc, Mutex},
 };
 
 use async_trait::async_trait;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
-use chrono::{Duration, Utc};
+use chrono::{DateTime, Duration, Utc};
 use fusion_cortex_core::postgres::Database;
 use fusion_cortex_server::{
-    Authorizer, Claims, Keys, Kind, Member, Organization, Refusal, Role, Server, Stores,
+    Authorizer, Claims, Keys, Kind, Member, Organization, Refusal, Role, Server, Stores, LIFETIME,
 };
 use http_body_util::BodyExt;
 use hyper::{body::Bytes, Request, StatusCode};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-/// A platform with fixed sign-ins: client tokens and session tokens, each
-/// naming a person, and the members of each organization, which a test can
-/// change.
+/// The Cortex client's id at the test platform.
+const CORTEX: &str = "cortex-client";
+
+/// A sign-in the test platform knows: who it is, the client it was issued
+/// to, and the organization it answers for, which a careless platform may
+/// get wrong.
+#[derive(Clone)]
+struct SignIn {
+    account: String,
+    client: Option<String>,
+    answers_for: Option<Uuid>,
+    signed_in_at: DateTime<Utc>,
+}
+
+/// A platform with fixed sign-ins and members a test can change. Like a
+/// careless authorizer, its `member` and `viewer` accept any sign-in it
+/// knows, client or session alike, so the service's own checks are what
+/// the tests see.
 struct Platform {
-    clients: HashMap<String, String>,
-    sessions: HashMap<String, String>,
-    members: Mutex<HashSet<(String, Uuid)>>,
+    sign_ins: HashMap<String, SignIn>,
+    members: Mutex<HashMap<(String, Uuid), Role>>,
 }
 
 impl Platform {
-    fn person(&self, account: &str, organization: Uuid) -> Result<Member, Refusal> {
-        if !self
-            .members
+    fn answer(&self, token: &str, organization: Uuid) -> Result<Member, Refusal> {
+        let sign_in = self
+            .sign_ins
+            .get(token)
+            .ok_or_else(|| Refusal::signed_out("No such sign-in."))?;
+        let role = self.still_of(&sign_in.account, organization)?;
+        Ok(Member {
+            account: sign_in.account.clone(),
+            organization: sign_in.answers_for.unwrap_or(organization),
+            role,
+            signed_in_at: sign_in.signed_in_at,
+            client: sign_in.client.clone(),
+        })
+    }
+
+    fn still_of(&self, account: &str, organization: Uuid) -> Result<Role, Refusal> {
+        self.members
             .lock()
             .unwrap()
-            .contains(&(account.to_owned(), organization))
-        {
-            return Err(Refusal::forbidden("Not a member."));
-        }
-        Ok(Member {
-            account: account.to_owned(),
-            organization,
-            role: Role::Member,
-            signed_in_at: Utc::now() - Duration::minutes(2),
-        })
+            .get(&(account.to_owned(), organization))
+            .copied()
+            .ok_or_else(|| Refusal::forbidden("Not a member."))
     }
 }
 
 #[async_trait]
 impl Authorizer for Platform {
     async fn member(&self, token: &str, organization: Uuid) -> Result<Member, Refusal> {
-        let account = self
-            .clients
-            .get(token)
-            .ok_or_else(|| Refusal::signed_out("Not a client token."))?;
-        self.person(account, organization)
+        self.answer(token, organization)
     }
 
     async fn viewer(&self, token: &str, organization: Uuid) -> Result<Member, Refusal> {
-        let account = self
-            .sessions
-            .get(token)
-            .ok_or_else(|| Refusal::signed_out("Not a person's own session."))?;
-        self.person(account, organization)
+        self.answer(token, organization)
     }
 
     async fn still(&self, account: &str, organization: Uuid) -> Result<Role, Refusal> {
-        self.person(account, organization).map(|member| member.role)
+        self.still_of(account, organization)
     }
 
     async fn organization(&self, organization: Uuid) -> Result<Organization, Refusal> {
-        Ok(Organization {
-            id: organization,
-            embedding_model: None,
-            facts: 10_000,
-        })
+        Err(Refusal::not_found(format!("{organization}")))
     }
 }
 
@@ -84,14 +93,33 @@ struct World {
     globex: Uuid,
 }
 
-fn world(keys: Keys) -> World {
+fn sign_in(account: &str, client: Option<&str>) -> SignIn {
+    SignIn {
+        account: account.to_owned(),
+        client: client.map(str::to_owned),
+        answers_for: None,
+        signed_in_at: Utc::now() - Duration::minutes(2),
+    }
+}
+
+fn world_with(keys: Keys, extra: &[(&str, SignIn)]) -> World {
     let (acme, globex) = (Uuid::now_v7(), Uuid::now_v7());
+    let mut sign_ins = HashMap::from([
+        ("cli-alice".to_owned(), sign_in("alice", Some(CORTEX))),
+        ("page-alice".to_owned(), sign_in("alice", None)),
+        (
+            "folio-alice".to_owned(),
+            sign_in("alice", Some("folio-mcp")),
+        ),
+    ]);
+    for (token, sign_in) in extra {
+        sign_ins.insert((*token).to_owned(), sign_in.clone());
+    }
     let platform = Arc::new(Platform {
-        clients: HashMap::from([("cli-alice".to_owned(), "alice".to_owned())]),
-        sessions: HashMap::from([("page-alice".to_owned(), "alice".to_owned())]),
-        members: Mutex::new(HashSet::from([
-            ("alice".to_owned(), acme),
-            ("alice".to_owned(), globex),
+        sign_ins,
+        members: Mutex::new(HashMap::from([
+            (("alice".to_owned(), acme), Role::Member),
+            (("alice".to_owned(), globex), Role::Member),
         ])),
     });
     let pool = sqlx::postgres::PgPoolOptions::new()
@@ -99,11 +127,15 @@ fn world(keys: Keys) -> World {
         .unwrap();
     let stores = Arc::new(Stores::new(Database::new(pool, false)));
     World {
-        server: Server::new(platform.clone(), stores, keys),
+        server: Server::new(platform.clone(), stores, keys, CORTEX),
         platform,
         acme,
         globex,
     }
+}
+
+fn world(keys: Keys) -> World {
+    world_with(keys, &[])
 }
 
 fn keys(id: &str) -> Keys {
@@ -143,8 +175,19 @@ fn token(answer: &Value) -> String {
     answer["token"].as_str().unwrap().to_owned()
 }
 
+fn claims(organization: Uuid, issued_at: DateTime<Utc>, expires_at: DateTime<Utc>) -> Claims {
+    Claims {
+        kind: Kind::Member,
+        organization,
+        account: "alice".to_owned(),
+        signed_in_at: issued_at,
+        issued_at,
+        expires_at,
+    }
+}
+
 #[tokio::test]
-async fn a_client_sign_in_becomes_a_member_token_for_one_organization() {
+async fn a_cortex_sign_in_becomes_a_member_token_for_one_organization() {
     let world = world(keys("k1"));
     let (status, answer) =
         exchange(&world.server, "/v1/token", Some("cli-alice"), world.acme).await;
@@ -161,14 +204,16 @@ async fn a_client_sign_in_becomes_a_member_token_for_one_organization() {
     assert_eq!(
         status,
         StatusCode::FORBIDDEN,
-        "a token is for its own organization only"
+        "a token is for its own organization"
     );
     assert_eq!(other["error"]["code"], "forbidden");
 }
 
 #[tokio::test]
-async fn a_view_token_comes_only_from_a_persons_own_session() {
+async fn the_service_itself_checks_which_client_a_sign_in_was_issued_to() {
     let world = world(keys("k1"));
+    // The platform answers for every sign-in it knows; the service refuses
+    // the wrong client for each kind.
     let (status, _) = exchange(
         &world.server,
         "/v1/view-token",
@@ -179,8 +224,29 @@ async fn a_view_token_comes_only_from_a_persons_own_session() {
     assert_eq!(
         status,
         StatusCode::UNAUTHORIZED,
-        "a client's token makes no view token"
+        "a client's sign-in makes no view token"
     );
+    let (status, _) = exchange(&world.server, "/v1/token", Some("page-alice"), world.acme).await;
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "a session makes no member token"
+    );
+    let (status, _) = exchange(&world.server, "/v1/token", Some("folio-alice"), world.acme).await;
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "another client's sign-in makes none"
+    );
+    let (status, _) = exchange(
+        &world.server,
+        "/v1/view-token",
+        Some("folio-alice"),
+        world.acme,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
     let (status, answer) = exchange(
         &world.server,
         "/v1/view-token",
@@ -189,100 +255,208 @@ async fn a_view_token_comes_only_from_a_persons_own_session() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{answer}");
-    assert_eq!(answer["kind"], "view");
     let (_, who) = me(&world.server, world.acme, &token(&answer)).await;
     assert_eq!(who["kind"], "view");
+}
 
-    let (status, _) = exchange(&world.server, "/v1/token", Some("page-alice"), world.acme).await;
+#[tokio::test]
+async fn a_platform_answering_for_another_organization_or_from_the_future_is_refused() {
+    let mut astray = sign_in("alice", Some(CORTEX));
+    let elsewhere = Uuid::now_v7();
+    astray.answers_for = Some(elsewhere);
+    let mut ahead = sign_in("alice", Some(CORTEX));
+    ahead.signed_in_at = Utc::now() + Duration::minutes(30);
+    let mut odd = sign_in("al:ice", Some(CORTEX));
+    odd.answers_for = None;
+    let world = world_with(
+        keys("k1"),
+        &[("astray", astray), ("ahead", ahead), ("odd", odd)],
+    );
+    world
+        .platform
+        .members
+        .lock()
+        .unwrap()
+        .insert(("al:ice".to_owned(), world.acme), Role::Member);
+
+    let (status, _) = exchange(&world.server, "/v1/token", Some("astray"), world.acme).await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "the sign-in's organization must be the one asked"
+    );
+    let (status, _) = exchange(&world.server, "/v1/token", Some("ahead"), world.acme).await;
     assert_eq!(
         status,
         StatusCode::UNAUTHORIZED,
-        "nor a session a member token"
+        "a sign-in time in the future"
+    );
+    let (status, _) = exchange(&world.server, "/v1/token", Some("odd"), world.acme).await;
+    assert_eq!(
+        status,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "an account it cannot write"
     );
 }
 
 #[tokio::test]
-async fn no_token_a_forged_one_or_an_old_one_is_refused() {
+async fn an_organization_one_is_not_in_looks_like_one_that_does_not_exist() {
     let world = world(keys("k1"));
-    let (status, _) = exchange(&world.server, "/v1/token", None, world.acme).await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED);
-    let request = Request::post("/v1/token")
+    let (status, absent) = exchange(
+        &world.server,
+        "/v1/token",
+        Some("cli-alice"),
+        Uuid::now_v7(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    world
+        .platform
+        .members
+        .lock()
+        .unwrap()
+        .remove(&("alice".to_owned(), world.globex));
+    let (status, outside) =
+        exchange(&world.server, "/v1/token", Some("cli-alice"), world.globex).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(absent["error"], outside["error"], "one answer for both");
+}
+
+#[tokio::test]
+async fn the_bearer_scheme_is_read_in_any_case_and_once() {
+    let world = world(keys("k1"));
+    let body = || Bytes::from(json!({ "organization": world.acme }).to_string());
+    for header in [
+        "BEARER cli-alice",
+        "bearer\tcli-alice",
+        "Bearer   cli-alice  ",
+    ] {
+        let request = Request::post("/v1/token")
+            .header("authorization", header)
+            .body(body())
+            .unwrap();
+        assert_eq!(
+            call(&world.server, request).await.0,
+            StatusCode::OK,
+            "{header:?}"
+        );
+    }
+    for header in ["Basic cli-alice", "Bearer", "cli-alice"] {
+        let request = Request::post("/v1/token")
+            .header("authorization", header)
+            .body(body())
+            .unwrap();
+        assert_eq!(
+            call(&world.server, request).await.0,
+            StatusCode::UNAUTHORIZED,
+            "{header:?}"
+        );
+    }
+    let twice = Request::post("/v1/token")
+        .header("authorization", "Bearer cli-alice")
+        .header("authorization", "Bearer page-alice")
+        .body(body())
+        .unwrap();
+    assert_eq!(call(&world.server, twice).await.0, StatusCode::UNAUTHORIZED);
+    let unnamed = Request::post("/v1/token")
         .header("authorization", "Bearer cli-alice")
         .body(Bytes::from_static(b"{}"))
         .unwrap();
     assert_eq!(
-        call(&world.server, request).await.0,
+        call(&world.server, unnamed).await.0,
         StatusCode::BAD_REQUEST
     );
+}
 
+#[tokio::test]
+async fn a_forged_malformed_or_overlong_token_is_refused() {
+    let (signing, pkcs8) = Keys::generate("k1").unwrap();
+    let world = world(signing);
+    let same = Keys::from_pkcs8("k1", &pkcs8).unwrap();
     let (_, answer) = exchange(&world.server, "/v1/token", Some("cli-alice"), world.acme).await;
     let good = token(&answer);
     let parts: Vec<&str> = good.split('.').collect();
 
-    // Another organization written into the claims breaks the signature.
-    let mut claims: Value =
+    let mut changed: Value =
         serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[1]).unwrap()).unwrap();
-    claims["organization"] = json!(world.globex);
+    changed["organization"] = json!(world.globex);
     let forged = format!(
         "{}.{}.{}",
         parts[0],
-        URL_SAFE_NO_PAD.encode(claims.to_string()),
+        URL_SAFE_NO_PAD.encode(changed.to_string()),
         parts[2]
     );
-    assert_eq!(
-        me(&world.server, world.globex, &forged).await.0,
-        StatusCode::UNAUTHORIZED
-    );
-
-    // A key the service does not list, and a token signed by another key.
-    let stranger = keys("k1").sign(&Claims {
-        kind: Kind::Member,
-        organization: world.acme,
-        account: "alice".to_owned(),
-        signed_in_at: Utc::now(),
-        issued_at: Utc::now(),
-        expires_at: Utc::now() + Duration::minutes(5),
-    });
-    assert_eq!(
-        me(&world.server, world.acme, &stranger).await.0,
-        StatusCode::UNAUTHORIZED
-    );
-    let renamed = format!("k9.{}.{}", parts[1], parts[2]);
-    assert_eq!(
-        me(&world.server, world.acme, &renamed).await.0,
-        StatusCode::UNAUTHORIZED
-    );
-    assert_eq!(
-        me(&world.server, world.acme, "not-a-token").await.0,
-        StatusCode::UNAUTHORIZED
-    );
+    let padded = format!("{}.{}=.{}", parts[0], parts[1], parts[2]);
+    let now = Utc::now();
+    let stranger = keys("k1").sign(&claims(world.acme, now, now + LIFETIME));
+    let overlong = same.sign(&claims(
+        world.acme,
+        Utc::now(),
+        Utc::now() + Duration::days(30),
+    ));
+    let ahead = same.sign(&claims(
+        world.acme,
+        Utc::now() + Duration::hours(1),
+        Utc::now() + Duration::hours(1) + LIFETIME,
+    ));
+    for (token, why) in [
+        (forged, "another organization written in"),
+        (
+            format!("k9.{}.{}", parts[1], parts[2]),
+            "a key it does not list",
+        ),
+        (format!("{good}.extra"), "four parts"),
+        (format!("{}.{}.", parts[0], parts[1]), "an empty signature"),
+        (padded, "padded base64"),
+        (stranger, "another key under the same id"),
+        (overlong, "a longer life than the service gives"),
+        (ahead, "issued in the future"),
+        ("not-a-token".to_owned(), "no token"),
+    ] {
+        let organization = if why.starts_with("another organization") {
+            world.globex
+        } else {
+            world.acme
+        };
+        let (status, answer) = me(&world.server, organization, &token).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{why}: {answer}");
+        assert_eq!(answer["error"]["code"], "signed_out", "{why}");
+    }
 }
 
 #[tokio::test]
 async fn a_token_out_of_date_is_refused_as_expired() {
     let (signing, pkcs8) = Keys::generate("k1").unwrap();
     let world = world(signing);
-    let old = Keys::from_pkcs8("k1", &pkcs8).unwrap().sign(&Claims {
-        kind: Kind::Member,
-        organization: world.acme,
-        account: "alice".to_owned(),
-        signed_in_at: Utc::now() - Duration::hours(1),
-        issued_at: Utc::now() - Duration::minutes(20),
-        expires_at: Utc::now() - Duration::minutes(5),
-    });
+    let now = Utc::now();
+    let old = Keys::from_pkcs8("k1", &pkcs8).unwrap().sign(&claims(
+        world.acme,
+        now - Duration::minutes(20),
+        now - Duration::minutes(5),
+    ));
     let (status, answer) = me(&world.server, world.acme, &old).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(answer["error"]["code"], "expired");
 }
 
 #[tokio::test]
-async fn a_member_removed_is_refused_at_once_whatever_their_token_says() {
+async fn membership_and_role_are_asked_again_on_every_request() {
     let world = world(keys("k1"));
     let (_, answer) = exchange(&world.server, "/v1/token", Some("cli-alice"), world.acme).await;
     let token = token(&answer);
     assert_eq!(
-        me(&world.server, world.acme, &token).await.0,
-        StatusCode::OK
+        me(&world.server, world.acme, &token).await.1["role"],
+        "member"
+    );
+    world
+        .platform
+        .members
+        .lock()
+        .unwrap()
+        .insert(("alice".to_owned(), world.acme), Role::Admin);
+    assert_eq!(
+        me(&world.server, world.acme, &token).await.1["role"],
+        "admin"
     );
     world
         .platform
@@ -306,33 +480,28 @@ async fn a_rotated_key_checks_its_tokens_until_it_is_dropped() {
     let before = world(old);
     let (_, answer) = exchange(&before.server, "/v1/token", Some("cli-alice"), before.acme).await;
     let issued = token(&answer);
+    assert!(
+        keys("k1").also_checking("k1", &old_public).is_err(),
+        "an id already listed is refused"
+    );
 
-    // Another service, whose platform also has alice in the organization
-    // the old token names, checks it while the old key is still listed.
+    // Another service, whose platform also has alice in the organization the
+    // old token names, checks it while the old key is still listed.
     let named = before.acme;
-    let rotated = world(keys("k2").also_checking(&old_id, &old_public).unwrap());
-    rotated
-        .platform
-        .members
-        .lock()
-        .unwrap()
-        .insert(("alice".to_owned(), named));
-    assert_eq!(
-        me(&rotated.server, named, &issued).await.0,
-        StatusCode::OK,
-        "still checked"
-    );
-
-    let dropped = world(keys("k2"));
-    dropped
-        .platform
-        .members
-        .lock()
-        .unwrap()
-        .insert(("alice".to_owned(), named));
-    assert_eq!(
-        me(&dropped.server, named, &issued).await.0,
-        StatusCode::UNAUTHORIZED,
-        "dropped"
-    );
+    for (service, holds) in [
+        (
+            world(keys("k2").also_checking(&old_id, &old_public).unwrap()),
+            true,
+        ),
+        (world(keys("k2")), false),
+    ] {
+        service
+            .platform
+            .members
+            .lock()
+            .unwrap()
+            .insert(("alice".to_owned(), named), Role::Member);
+        let status = me(&service.server, named, &issued).await.0;
+        assert_eq!(status == StatusCode::OK, holds, "{status}");
+    }
 }

@@ -61,7 +61,12 @@ async fn body(response: hyper::Response<http_body_util::Full<Bytes>>) -> serde_j
 #[tokio::test]
 async fn every_answer_carries_the_schema_version_and_an_unknown_route_is_not_found() {
     let keys = fusion_cortex_server::Keys::generate("k1").unwrap().0;
-    let server = Server::new(Arc::new(Nobody), Arc::new(Stores::new(lazy())), keys);
+    let server = Server::new(
+        Arc::new(Nobody),
+        Arc::new(Stores::new(lazy())),
+        keys,
+        "cortex",
+    );
     let health = server
         .respond(Request::get("/health").body(Bytes::new()).unwrap())
         .await;
