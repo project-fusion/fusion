@@ -135,10 +135,26 @@ pub struct Cleaned {
     pub owed: Vec<String>,
 }
 
-/// Whether a store is there to clean: a database, or a file that exists. A
-/// store that is not there holds no copy, and is not made.
+/// Whether a store is there to clean: a database, or a file that exists.
 fn there(location: &str) -> bool {
     location.starts_with("postgres") || std::path::Path::new(location).exists()
+}
+
+/// `store` as the list of owed stores records it: a database as it is, and
+/// a file by its full path, so a logout from another folder finds it.
+#[must_use]
+pub fn located(store: &str) -> String {
+    if store.starts_with("postgres") {
+        return store.to_owned();
+    }
+    let path = std::path::Path::new(store);
+    if let Ok(full) = path.canonicalize() {
+        return full.to_string_lossy().into_owned();
+    }
+    std::env::current_dir().map_or_else(
+        |_| store.to_owned(),
+        |here| here.join(path).to_string_lossy().into_owned(),
+    )
 }
 
 /// Deletes the copies every sign-in in `data`'s list placed, in each store
@@ -152,23 +168,33 @@ pub async fn clean_owed(
 ) -> Cleaned {
     let owed = crate::login::owed(data);
     let mut locations: Vec<String> = owed.iter().flat_map(|one| one.stores.clone()).collect();
-    locations.push(current.to_owned());
+    let current = located(current);
+    let listed = locations.contains(&current);
+    locations.push(current.clone());
     locations.sort();
     locations.dedup();
     let copiers: Vec<crate::memory::Copier> = owed.iter().map(crate::login::Owed::copier).collect();
     let mut cleaned = Cleaned::default();
     for location in locations {
-        if there(&location) {
-            let forgotten = match stores.open(&location).await {
-                Ok(memory) => forget_sign_in(&memory, &copiers).await,
-                Err(failure) => Err(failure),
-            };
-            if let Ok(count) = forgotten {
-                cleaned.forgotten += count;
-            } else {
+        // A store the list owes that is not where it was recorded stays
+        // owed, and is named, rather than dropped with its copies unseen.
+        // The store this command opens, owed nothing, holds no copy if it
+        // is not there, and is not made.
+        if !there(&location) {
+            if location != current || listed {
                 cleaned.owed.push(location);
-                continue;
             }
+            continue;
+        }
+        let forgotten = match stores.open(&location).await {
+            Ok(memory) => forget_sign_in(&memory, &copiers).await,
+            Err(failure) => Err(failure),
+        };
+        if let Ok(count) = forgotten {
+            cleaned.forgotten += count;
+        } else {
+            cleaned.owed.push(location);
+            continue;
         }
         if crate::login::cleaned(data, &location).await.is_err() {
             cleaned.owed.push(location);
@@ -670,6 +696,22 @@ mod tests {
             "characters, not bytes"
         );
         assert_eq!(pieces("  ", TEXT), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_store_is_recorded_by_its_full_path() {
+        let relative = located("notes/cortex.db");
+        assert!(std::path::Path::new(&relative).is_absolute(), "{relative}");
+        assert!(relative.ends_with("notes/cortex.db"));
+        let here = std::env::temp_dir().join(format!("cortex-located-{}.db", Uuid::new_v4()));
+        std::fs::write(&here, b"").unwrap();
+        let canonical = here.canonicalize().unwrap().to_string_lossy().into_owned();
+        assert_eq!(located(&here.to_string_lossy()), canonical);
+        assert_eq!(
+            located("postgres://cortex@db/cortex"),
+            "postgres://cortex@db/cortex"
+        );
+        std::fs::remove_file(&here).unwrap();
     }
 
     #[test]

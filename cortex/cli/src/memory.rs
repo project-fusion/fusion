@@ -2742,9 +2742,10 @@ mod tests {
         for store in [&here, &there] {
             std::fs::write(store, b"").unwrap();
         }
+        // Recorded as the command records them.
         let (here, there) = (
-            here.to_string_lossy().into_owned(),
-            there.to_string_lossy().into_owned(),
+            crate::sharing::located(&here.to_string_lossy()),
+            crate::sharing::located(&there.to_string_lossy()),
         );
         let in_memory = || {
             Arc::new(Memory {
@@ -2762,19 +2763,27 @@ mod tests {
         let data = dir.join("data");
         crate::login::touched(&data, mine, &here).await.unwrap();
         crate::login::touched(&data, mine, &there).await.unwrap();
+        // A store moved or deleted since it was recorded.
+        let gone = crate::sharing::located(&dir.join("gone.db").to_string_lossy());
+        crate::login::touched(&data, mine, &gone).await.unwrap();
 
         let down = Stores {
             open: HashMap::from([(here.clone(), Arc::clone(&near))]),
         };
         let cleaned = crate::sharing::clean_owed(&data, &here, &down).await;
         assert!(cleaned.forgotten > 0);
+        let mut owed = cleaned.owed.clone();
+        owed.sort();
+        let mut expected = vec![there.clone(), gone.clone()];
+        expected.sort();
         assert_eq!(
-            cleaned.owed,
-            vec![there.clone()],
-            "the store it could not reach stays owed"
+            owed, expected,
+            "the store it could not reach, and the one gone, stay owed"
         );
         assert_eq!(near.copies().await.unwrap(), Vec::new());
-        assert_eq!(crate::login::owed(&data)[0].stores, vec![there.clone()]);
+        let mut first = crate::login::owed(&data)[0].stores.clone();
+        first.sort();
+        assert_eq!(first, expected);
 
         let up = Stores {
             open: HashMap::from([
@@ -2785,14 +2794,14 @@ mod tests {
         let cleaned = crate::sharing::clean_owed(&data, &here, &up).await;
         assert_eq!(
             cleaned.owed,
-            Vec::<String>::new(),
-            "the next sign-out reaches it"
+            vec![gone.clone()],
+            "the next sign-out reaches the one it could not; the one gone is still named"
         );
         assert_eq!(far.copies().await.unwrap(), Vec::new());
         assert_eq!(
-            crate::login::owed(&data),
-            Vec::new(),
-            "nothing is owed, and the sign-in is gone"
+            crate::login::owed(&data)[0].stores,
+            vec![gone.clone()],
+            "never dropped unseen"
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }
