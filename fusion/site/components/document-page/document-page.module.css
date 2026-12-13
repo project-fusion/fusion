@@ -1,8 +1,26 @@
 /* The wrapper the head and the body share, and the only reason it exists. */
 .document {
-  /* Tuned so a paragraph sets at about seventy characters, which is where the
-     eye keeps the line. Measured rather than picked: the body is 14px here. */
-  --document-measure: 41rem;
+  /* About seventy characters to the line at the document's 16px, measured on
+     Security's longest paragraph: 38rem is 608px. */
+  --document-measure: 38rem;
+  /* **One reading size for every document, 16px, and it does not grow.** The
+     owner, December 13, 2026: "article text size should be 15 or 16 maybe.
+     not 19px." It was 18, `text-lg`, and the root grows past 1440, so it read
+     19 on a 1680 window. 16 over 15, because 16 at `leading-normal` is a
+     whole-pixel 24 line where 15 is 22.5, and it is two steps over the 14px
+     interface text, which is the distance between reading and scanning. */
+  --document-text: 1rem;
+}
+
+/* **The root's growth taken back out, so the reading size stays 16.** Above
+   1440 `site.css` grows the root by 0.0036 of every pixel past 1440, up to
+   125%; this subtracts the same amount, and at the cap `0.8rem` is the 16
+   again. In a browser set to a larger default size the root and this grow
+   with it. */
+@media (width > 90rem) {
+  .document {
+    --document-text: max(calc(1rem - (100vw - 90 * 16px) * 0.0036), 0.8rem);
+  }
 }
 
 /* The head on a gradient, for a document read as a piece.
@@ -218,9 +236,9 @@
 }
 
 /* Reading type: a long article is read, not scanned, so its body is larger than
-   an interface's, about 75 characters to the line. */
+   an interface's 14. */
 .documentBody :is(helix-text[as="p"], helix-list-item, [data-item-text]) {
-  font-size: var(--helix-text-lg);
+  font-size: var(--document-text, 1rem);
   line-height: var(--helix-leading-normal);
 }
 
@@ -237,22 +255,10 @@
   --list-item-padding: var(--helix-space-2xs) var(--helix-space-none);
 }
 
-/* **A policy is consulted, so it is set at the site's body size.** Security
-   and the legal pages are scanned for one answer, and at the 18px reading size
-   they read as essays: the owner asked on December 13, 2026 why Security was
-   19px (18 at 1440, and the root grows past 1440). Here the body is 14px,
-   the size of every other page's text, and the measure is 38rem, which sets
-   about 80 characters at 14px, measured on Security's longest paragraph. Its
-   section headings step down to 24, one step over a 14px body where 32 was
-   two. */
-.documentReference {
-  --document-measure: 38rem;
-}
-
-.documentReference .documentBody :is(helix-text[as="p"], helix-list-item, [data-item-text]) {
-  font-size: var(--helix-text-md);
-}
-
+/* **A policy is consulted, so its sections are closer.** Security and the
+   legal pages are scanned for one answer: their paragraphs sit one `md` apart
+   and their section headings step down to 24 over the 16px text, where an
+   essay's are 32. */
 .documentReference .documentBody > * + * {
   margin-block-start: var(--helix-space-md);
 }

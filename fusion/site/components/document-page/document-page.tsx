@@ -43,8 +43,8 @@ export function DocumentPage({
   /** Facts about this document, where it has any worth stating. */
   meta?: ReactNode
   /**
-   * A policy or reference document, consulted more than read: its body is set at
-   * the site's 14px body size, where an essay's is set at the 18px reading size.
+   * A policy or reference document, consulted more than read: its paragraphs sit
+   * closer and its section headings are a step smaller than an essay's.
    */
   reference?: boolean
   title: string

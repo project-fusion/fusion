@@ -579,6 +579,30 @@ helix-drawer[material="glass"] {
   padding: var(--helix-space-lg);
 }
 
+/* **Every glass card on the site is the landing page's card.** The landing
+   page, Helix and Cortex each restyled their own cards in a page-scoped rule:
+   the site's 30% glass and 40px blur, no stroke, a 1px lit top edge and a
+   cast. Services, Contact and Status had no such rule, so their cards fell
+   back to Helix's default glass: a 72% fill, a 16px blur, and a 12 to 14%
+   stroke. The owner asked on December 13, 2026 why the Services cards did not
+   look like the landing page's. One rule here, so a new page cannot drift. */
+[data-substrate][data-material="glass"] {
+  --card-cast: rgb(0 0 0 / 0.55);
+
+  background: var(--site-glass);
+  backdrop-filter: var(--site-glass-backdrop);
+  border-color: transparent;
+  box-shadow:
+    0 1px 0 0 color-mix(in oklab, var(--helix-color-foreground) 6%, transparent) inset,
+    0 18px 40px -24px var(--card-cast);
+}
+
+@media (max-width: 40rem) {
+  [data-substrate][data-material="glass"] {
+    --card-cast: light-dark(transparent, rgb(0 0 0 / 0.55));
+  }
+}
+
 /* *The action sits at the foot of the panel, not after the prose.** The grid
    already stretches the panels to one height, so the boxes matched and the
    buttons did not: Helix's paragraph runs four lines and Cortex's three, so one
