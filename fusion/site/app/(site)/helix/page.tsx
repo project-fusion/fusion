@@ -157,7 +157,13 @@ export default function Page() {
           <helix-flex align-items="center" data-shell direction="column" gap="lg">
             <SectionTitle>Start Building With Helix</SectionTitle>
             <Lede>Install one package, then pick a component from the reference.</Lede>
-            <helix-flex class="siteActions" data-density="lg" gap="sm" justify-content="center" wrap>
+            <helix-flex
+              class="siteActions"
+              data-density="lg"
+              gap="sm"
+              justify-content="center"
+              wrap
+            >
               <Link data-button="solid" data-button-tone="primary" href="/design/components">
                 Browse the Components
               </Link>
