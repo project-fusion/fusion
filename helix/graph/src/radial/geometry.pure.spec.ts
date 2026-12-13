@@ -35,14 +35,14 @@ describe('radialLayout', () => {
     expect(Math.sign(a?.y ?? 0)).toBe(-Math.sign(c?.y ?? 0))
   })
 
-  test('splits an upright hub’s notes either side of its spoke, with an odd last one on it', () => {
+  test('splits an upright hub’s notes either side of its spoke, with an odd last one further out', () => {
     const { hubs, places } = radialLayout(notes, ['Cortex', 'Helix'])
     const hub = hubs.get('Cortex') ?? { x: 0, y: 0 }
     const [a, b, c] = ['a', 'b', 'c'].map((id) => places.get(id) ?? { x: 0, y: 0 })
-    /* A pair, level, either side; the third further out, straight above the hub. */
+    /* A pair, level, either side; the third further out, to the end side, so it is named beside its dot. */
     expect(a?.y).toBeCloseTo(b?.y ?? 0)
     expect(Math.sign((a?.x ?? 0) - hub.x)).toBe(-Math.sign((b?.x ?? 0) - hub.x))
-    expect(c?.x).toBeCloseTo(hub.x)
+    expect(c?.x ?? 0).toBeGreaterThan(hub.x)
     expect(c?.y).toBeCloseTo(-OUTER * RING)
     expect(a?.y ?? 0).toBeGreaterThan(c?.y ?? 0)
   })

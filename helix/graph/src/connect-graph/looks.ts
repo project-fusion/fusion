@@ -229,6 +229,13 @@ export interface GraphLooks {
 const FADED = 0.6
 
 /**
+ * The same on a dark ground, where a note mixed 0.6 toward black fell to
+ * about 1.3:1 and dropped out of the drawing (radial review, December 13,
+ * 2026). At 0.42 it keeps about 2:1, still well under the neighborhood.
+ */
+const FADED_DARK = 0.42
+
+/**
  * How far a group's series color is moved toward the muted ink before a note
  * is drawn in it. The series are chosen to be told apart in a bar chart, at
  * full chroma, and a thousand notes in them at once read as confetti. At 0.3
@@ -302,6 +309,8 @@ export const looksOf = (options: {
   const count = options.links ?? 2000
   const along = Math.min(Math.max(Math.log(count / 50) / Math.log(2000 / 50), 0), 1)
   const rest = 0.35 + (0.72 - 0.35) * along
+  const [red, green, blue] = rgbOf(colors.ground, 255)
+  const fade = 0.2126 * red + 0.7152 * green + 0.0722 * blue < 128 ? FADED_DARK : FADED
   return {
     colorOf: own,
     font: options.font || 'sans-serif',
@@ -354,7 +363,7 @@ export const looksOf = (options: {
       const faded = focused && !neighbor && id !== keyed
       return {
         ...facts,
-        color: faded ? mixRgb(own(id), colors.ground, FADED) : own(id),
+        color: faded ? mixRgb(own(id), colors.ground, fade) : own(id),
         glow: 0,
         hidden: hidden(id),
         keyed: id === keyed,
