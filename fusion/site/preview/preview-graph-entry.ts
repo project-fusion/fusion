@@ -13,6 +13,7 @@
 
 import { connectGraph } from '@fusion.dev/helix-graph'
 import { isometricDriver } from '@fusion.dev/helix-graph/isometric'
+import { radialDriver } from '@fusion.dev/helix-graph/radial'
 import { sigmaDriver, sigmaOptions } from '@fusion.dev/helix-graph/sigma'
 import Graph from 'graphology'
 import forceAtlas2 from 'graphology-layout-forceatlas2'
@@ -30,6 +31,28 @@ const start = (frame: HTMLElement): (() => void) => {
   const asked = frame.dataset
   /* **An isometric diagram is SVG**, drawn by Helix with no renderer to make,
      so it shares this chunk and costs it a few kilobytes. */
+  /* **A ring of groups is SVG** too: `data-preview-graph-center` is the
+     driver's `center`, and a button marked `data-preview-graph-focus` moves
+     in on its group, which is `driver.focus(group)` on a page of your own. */
+  if (asked.previewGraph === 'radial') {
+    const driver = radialDriver(box, { center: asked.previewGraphCenter })
+    const connection = connectGraph(frame, driver)
+    const focus = (event: Event): void => {
+      const button = (event.target as Element | null)?.closest<HTMLElement>(
+        '[data-preview-graph-focus]',
+      )
+      if (button && frame.contains(button)) {
+        driver.focus(button.dataset.previewGraphFocus || undefined)
+      }
+    }
+    frame.addEventListener('click', focus)
+    window.addEventListener(RESTYLED, connection.restyle)
+    return () => {
+      frame.removeEventListener('click', focus)
+      window.removeEventListener(RESTYLED, connection.restyle)
+      connection.disconnect()
+    }
+  }
   if (asked.previewGraph === 'isometric') {
     const number = (value: string | undefined): number | undefined =>
       value === undefined || value === '' ? undefined : Number(value)
