@@ -160,9 +160,6 @@ pub struct Left {
     /// placed, or were built on them, and were deleted from the store this
     /// command opened.
     pub copies_forgotten: usize,
-    /// Every sign-in this computer made, whose copies go.
-    #[serde(skip)]
-    pub copiers: Vec<Copier>,
 }
 
 /// The folder the credentials file is kept in, in `data`.
@@ -496,18 +493,6 @@ pub async fn logout(data: &Path) -> Outcome<Left> {
     let path = credentials_path(data);
     let forgotten = path.exists();
     let kept = read_loose(data);
-    // Every sign-in this computer made, so their copies go too, whichever
-    // organization they were for.
-    let mut copiers: Vec<Copier> = owed(data).iter().map(Owed::copier).collect();
-    if let Some(kept) = &kept {
-        let current = Copier {
-            organization: kept.organization,
-            sign_in: kept.sign_in,
-        };
-        if !copiers.contains(&current) {
-            copiers.push(current);
-        }
-    }
     let ended = match kept {
         Some(kept) => end(kept).await,
         None => false,
@@ -531,7 +516,6 @@ pub async fn logout(data: &Path) -> Outcome<Left> {
         forgotten,
         ended,
         copies_forgotten: 0,
-        copiers,
     })
 }
 
@@ -1459,12 +1443,7 @@ mod tests {
         now_in.organization = second.organization;
         now_in.sign_in = second.sign_in;
         write(&data, &now_in).unwrap();
-        let left = logout(&data).await.unwrap();
-        assert_eq!(
-            left.copiers,
-            vec![first, second],
-            "an earlier organization's sign-in too"
-        );
+        logout(&data).await.unwrap();
         assert_eq!(
             owed(&data).len(),
             2,
