@@ -2280,7 +2280,7 @@ fn view(node: &Node) -> NodeView {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashSet;
+    use std::collections::{HashMap, HashSet};
     use std::sync::{Arc, Mutex};
 
     use async_trait::async_trait;
@@ -2718,6 +2718,83 @@ mod tests {
             "a teammate's copy in a shared store stays"
         );
         assert!(left.contains(&Some(elsewhere)));
+    }
+
+    /// Stores by location, one of which cannot be opened.
+    struct Stores {
+        open: HashMap<String, Arc<Memory>>,
+    }
+
+    #[async_trait]
+    impl crate::sharing::OpenStore for Stores {
+        async fn open(&self, location: &str) -> fusion_rules::error::Outcome<Arc<Memory>> {
+            self.open.get(location).cloned().ok_or_else(|| {
+                fusion_rules::error::Failure::input("cannot open the store", "it is down")
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_store_that_cannot_be_reached_at_sign_out_stays_owed_until_one_can() {
+        let dir = std::env::temp_dir().join(format!("cortex-owed-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (here, there) = (dir.join("here.db"), dir.join("there.db"));
+        for store in [&here, &there] {
+            std::fs::write(store, b"").unwrap();
+        }
+        let (here, there) = (
+            here.to_string_lossy().into_owned(),
+            there.to_string_lossy().into_owned(),
+        );
+        let in_memory = || {
+            Arc::new(Memory {
+                engram: Box::new(InMemory::new()),
+                trace: Box::new(fusion_cortex_trace::store::InMemory::new()),
+            })
+        };
+        let mine = super::Copier {
+            organization: uuid::Uuid::from_u128(1),
+            sign_in: uuid::Uuid::from_u128(10),
+        };
+        let (near, far) = (in_memory(), in_memory());
+        ask_with(&near, &shared_facts(2), Some(mine)).await;
+        ask_with(&far, &shared_facts(2), Some(mine)).await;
+        let data = dir.join("data");
+        crate::login::touched(&data, mine, &here).await.unwrap();
+        crate::login::touched(&data, mine, &there).await.unwrap();
+
+        let down = Stores {
+            open: HashMap::from([(here.clone(), Arc::clone(&near))]),
+        };
+        let cleaned = crate::sharing::clean_owed(&data, &here, &down).await;
+        assert!(cleaned.forgotten > 0);
+        assert_eq!(
+            cleaned.owed,
+            vec![there.clone()],
+            "the store it could not reach stays owed"
+        );
+        assert_eq!(near.copies().await.unwrap(), Vec::new());
+        assert_eq!(crate::login::owed(&data)[0].stores, vec![there.clone()]);
+
+        let up = Stores {
+            open: HashMap::from([
+                (here.clone(), Arc::clone(&near)),
+                (there.clone(), Arc::clone(&far)),
+            ]),
+        };
+        let cleaned = crate::sharing::clean_owed(&data, &here, &up).await;
+        assert_eq!(
+            cleaned.owed,
+            Vec::<String>::new(),
+            "the next sign-out reaches it"
+        );
+        assert_eq!(far.copies().await.unwrap(), Vec::new());
+        assert_eq!(
+            crate::login::owed(&data),
+            Vec::new(),
+            "nothing is owed, and the sign-in is gone"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

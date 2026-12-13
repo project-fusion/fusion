@@ -644,6 +644,9 @@ async fn ask(
     let (found, approvals, copier) = if question.shared {
         let (shared, place) = reach(settings).await?;
         let copier = login::copier(place, &data()?)?;
+        // Noted before any copy is placed, so signing out cleans this store
+        // too, whichever store it opens then.
+        login::touched(&data()?, copier, &settings.store).await?;
         // What the organization forgot goes from this computer before more
         // is placed. Where the service cannot say, the question goes on.
         if let Err(failure) = sharing::prune(memory, place.organization, &shared).await {
@@ -842,21 +845,21 @@ async fn sign_in(place: &login::Place, json: bool) -> Outcome<Code> {
 }
 
 async fn sign_out(settings: &Settings, json: bool) -> Outcome<Code> {
-    let mut left = login::logout(&data()?).await?;
-    // A computer signed out of the organization keeps none of the words this
-    // sign-in copied, in the store this command opens. A store that does not
-    // exist holds none, and is not made.
-    let exists =
-        settings.store.starts_with("postgres") || std::path::Path::new(&settings.store).exists();
-    if left.forgotten && exists {
-        let forgotten = match Memory::open(&settings.store).await {
-            Ok(memory) => sharing::forget_sign_in(&memory, &left.copiers).await,
-            Err(failure) => Err(failure),
-        };
-        match forgotten {
-            Ok(count) => left.copies_forgotten = count,
-            Err(failure) => warn(&[format!("{}: {}", failure.what, failure.why)], json),
-        }
+    let data = data()?;
+    let mut left = login::logout(&data).await?;
+    // A computer signed out of the organization keeps none of the words its
+    // sign-ins copied, in every store they copied into; a store it cannot
+    // reach stays owed, and the next sign-out tries it again.
+    let cleaned = sharing::clean_owed(&data, &settings.store, &sharing::Opened).await;
+    left.copies_forgotten = cleaned.forgotten;
+    if !cleaned.owed.is_empty() {
+        warn(
+            &[format!(
+                "Shared memory copies in {} could not be deleted: run cortex logout again to try once more.",
+                cleaned.owed.join(", ")
+            )],
+            json,
+        );
     }
     emit(&left, json, |left| {
         let line = match (left.forgotten, left.ended) {
@@ -868,8 +871,8 @@ async fn sign_out(settings: &Settings, json: bool) -> Outcome<Code> {
         };
         if left.copies_forgotten > 0 {
             format!(
-                "{line}\nDeleted {} trace records holding shared memory from {}. Another store keeps its own until you sign out with it.",
-                left.copies_forgotten, settings.store
+                "{line}\nDeleted {} trace records holding shared memory.",
+                left.copies_forgotten
             )
         } else {
             line.to_owned()
