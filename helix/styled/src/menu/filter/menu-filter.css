@@ -25,7 +25,11 @@ input {
   inset-block-start: calc(var(--helix-space-xs) * -1);
   margin-block: calc(var(--helix-space-xs) * -1) var(--helix-space-xs);
   min-block-size: var(--helix-size-control-tight);
-  padding-inline: var(--helix-space-sm);
+  /* **The typed words start where the rows' labels start**: the row's inset,
+     the field's at every density, and past the leading column where the page
+     holds one open. At `space-sm` they stood 4 pixels off the labels at `sm`
+     and `lg`, and 24 left of them beside icons (December 13, 2026). */
+  padding-inline: calc(var(--helix-space-field) + var(--menu-item-start, 0px)) var(--helix-space-sm);
   position: sticky;
   z-index: var(--helix-layer-raised);
 }
