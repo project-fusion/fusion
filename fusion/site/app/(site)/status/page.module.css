@@ -118,3 +118,53 @@
     block-size: 1.25rem;
   }
 }
+
+/* **The uptime at full strength between two muted ends.** It is the one
+   number in the row a customer reads; the dates either side only frame the
+   bars. */
+.uptime {
+  font-weight: var(--helix-weight-medium);
+}
+
+/* Under the board, at the card's own inset. */
+.note {
+  display: block;
+  margin-block-start: var(--helix-space-md);
+  padding-inline: var(--helix-space-lg);
+}
+
+.empty {
+  font-size: var(--helix-text-md);
+}
+
+.incidents,
+.updates {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.incidentTitle {
+  font-size: var(--helix-text-lg);
+  font-weight: var(--helix-weight-semibold);
+}
+
+/* Each update hangs off a rule, oldest first, the way the incident unfolded. */
+.updates {
+  border-inline-start: var(--helix-border-thin) solid var(--helix-color-border);
+  display: grid;
+  gap: var(--helix-space-md);
+  margin-block-start: var(--helix-space-xs);
+  padding-inline-start: var(--helix-space-md);
+}
+
+.update {
+  display: grid;
+  gap: var(--helix-space-2xs);
+}
+
+@media (max-width: 40rem) {
+  .note {
+    padding-inline: var(--helix-space-md);
+  }
+}

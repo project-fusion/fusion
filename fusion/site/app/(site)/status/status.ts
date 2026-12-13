@@ -107,3 +107,81 @@ export function headline(status: Status | null): string {
   }
   return 'Every service is answering.'
 }
+
+/**
+ * The first UTC day any component has probes for, or null with none. The page
+ * says when the checks began, so a short history does not read as a quiet one.
+ *
+ * @param status - The whole answer
+ */
+export function checksBegan(status: Status): string | null {
+  const days = status.components.flatMap((component) =>
+    component.days.filter((day) => day.total > 0).map((day) => day.day),
+  )
+  return days.length > 0 ? (days.sort()[0] ?? null) : null
+}
+
+/**
+ * The incidents that started in the last `span` days or are still ongoing,
+ * newest first.
+ *
+ * @param incidents - Every incident
+ * @param now - Milliseconds now
+ * @param span - How many days back
+ */
+export function recentIncidents<T extends { resolved?: string; started: string }>(
+  incidents: readonly T[],
+  now: number,
+  span = 90,
+): T[] {
+  const since = now - span * 86_400_000
+  return incidents
+    .filter((incident) => !incident.resolved || Date.parse(incident.started) >= since)
+    .sort((a, b) => Date.parse(b.started) - Date.parse(a.started))
+}
+
+/**
+ * How long an incident lasted, in the largest whole units that say it: "45
+ * minutes", "2 hours 10 minutes", "3 days".
+ *
+ * @param started - ISO 8601 start
+ * @param resolved - ISO 8601 end
+ */
+export function duration(started: string, resolved: string): string {
+  const minutes = Math.max(1, Math.round((Date.parse(resolved) - Date.parse(started)) / 60_000))
+  const unit = (count: number, name: string) => `${count} ${name}${count === 1 ? '' : 's'}`
+  if (minutes < 60) {
+    return unit(minutes, 'minute')
+  }
+  const hours = Math.floor(minutes / 60)
+  if (hours < 48) {
+    const rest = minutes % 60
+    return rest === 0 ? unit(hours, 'hour') : `${unit(hours, 'hour')} ${unit(rest, 'minute')}`
+  }
+  return unit(Math.round(hours / 24), 'day')
+}
+
+/**
+ * A UTC time as the page prints it: "December 13, 2026 at 6:51 AM UTC".
+ *
+ * @param at - ISO 8601 time
+ */
+export function when(at: string): string {
+  return `${new Date(at).toLocaleString('en-US', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    timeZone: 'UTC',
+  })} UTC`
+}
+
+/**
+ * A UTC day as the page prints it: "December 9, 2026".
+ *
+ * @param day - `YYYY-MM-DD`
+ */
+export function longDay(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', {
+    dateStyle: 'long',
+    timeZone: 'UTC',
+  })
+}

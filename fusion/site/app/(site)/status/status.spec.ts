@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'bun:test'
-import { dayState, headline, lastThirtyDays, readStatus, share } from './status'
+import {
+  checksBegan,
+  dayState,
+  duration,
+  headline,
+  lastThirtyDays,
+  readStatus,
+  recentIncidents,
+  share,
+} from './status'
 
 describe('share', () => {
   test('rounds down, so a miss never reads as 100%', () => {
@@ -66,5 +75,53 @@ describe('readStatus', () => {
       await readStatus((() =>
         Promise.resolve(Response.json({ nope: 1 }))) as unknown as typeof fetch),
     ).toBeNull()
+  })
+})
+
+describe('checksBegan', () => {
+  test('is the first day any component has probes for', () => {
+    expect(
+      checksBegan({
+        at: '2026-12-13T00:00:00Z',
+        components: [
+          { days: [{ day: '2026-12-11', ok: 1, total: 1 }], name: 'App', state: 'up' },
+          {
+            days: [
+              { day: '2026-12-08', ok: 0, total: 0 },
+              { day: '2026-12-09', ok: 2, total: 2 },
+            ],
+            name: 'API',
+            state: 'up',
+          },
+        ],
+      }),
+    ).toBe('2026-12-09')
+    expect(checksBegan({ at: '2026-12-13T00:00:00Z', components: [] })).toBeNull()
+  })
+})
+
+describe('recentIncidents', () => {
+  const now = Date.parse('2026-12-13T12:00:00Z')
+  test('keeps the last 90 days and anything ongoing, newest first', () => {
+    const old = { id: 'old', resolved: '2026-08-01T01:00:00Z', started: '2026-08-01T00:00:00Z' }
+    const open = { id: 'open', started: '2026-07-01T00:00:00Z' }
+    const recent = {
+      id: 'recent',
+      resolved: '2026-12-10T01:00:00Z',
+      started: '2026-12-10T00:00:00Z',
+    }
+    expect(recentIncidents([old, open, recent], now).map(({ id }) => id)).toEqual([
+      'recent',
+      'open',
+    ])
+  })
+})
+
+describe('duration', () => {
+  test('says the length in the units that fit it', () => {
+    expect(duration('2026-12-10T00:00:00Z', '2026-12-10T00:45:00Z')).toBe('45 minutes')
+    expect(duration('2026-12-10T00:00:00Z', '2026-12-10T01:00:00Z')).toBe('1 hour')
+    expect(duration('2026-12-10T00:00:00Z', '2026-12-10T02:10:00Z')).toBe('2 hours 10 minutes')
+    expect(duration('2026-12-10T00:00:00Z', '2026-12-13T00:00:00Z')).toBe('3 days')
   })
 })
