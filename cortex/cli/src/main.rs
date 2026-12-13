@@ -850,7 +850,7 @@ async fn sign_out(settings: &Settings, json: bool) -> Outcome<Code> {
         settings.store.starts_with("postgres") || std::path::Path::new(&settings.store).exists();
     if left.forgotten && exists {
         let forgotten = match Memory::open(&settings.store).await {
-            Ok(memory) => sharing::forget_sign_in(&memory, left.copier).await,
+            Ok(memory) => sharing::forget_sign_in(&memory, &left.copiers).await,
             Err(failure) => Err(failure),
         };
         match forgotten {

@@ -86,7 +86,7 @@ pub async fn prune(
     memory.forget_copies(&going).await
 }
 
-/// Deletes the copies the sign-in `copier` placed in this computer's
+/// Deletes the copies the sign-ins `copiers` placed in this computer's
 /// traces, and those from before copies named their sign-in: what signing
 /// out leaves behind of the organization's words. A teammate's copies in a
 /// store they share stay. Answers how many trace nodes went.
@@ -96,13 +96,13 @@ pub async fn prune(
 /// [`Failure`] where the trace store fails.
 pub async fn forget_sign_in(
     memory: &crate::memory::Memory,
-    copier: Option<crate::memory::Copier>,
+    copiers: &[crate::memory::Copier],
 ) -> Outcome<usize> {
     let going: Vec<crate::memory::SharedCopy> = memory
         .copies()
         .await?
         .into_iter()
-        .filter(|copy| copy.copier.is_none() || copy.copier == copier)
+        .filter(|copy| copy.copier.is_none_or(|copier| copiers.contains(&copier)))
         .collect();
     memory.forget_copies(&going).await
 }
