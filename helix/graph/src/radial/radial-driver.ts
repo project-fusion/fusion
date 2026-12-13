@@ -416,8 +416,22 @@ export const radialDriver = (
     const marks: string[] = []
     const margin = 4 / view.scale
     const walls = pills().map(({ box }) => box)
+    /* Every drawn dot is a wall too, so a link never runs through another note. */
+    const dots = [...nodes.values()]
+      .filter((node) => !looks?.node(node.id).hidden && !away(groupOf(node.id) ?? options.center))
+      .map((node) => {
+        const r = (radiusOf(node.size) + 3) / view.scale
+        return {
+          box: { bottom: node.y + r, left: node.x - r, right: node.x + r, top: node.y - r },
+          id: node.id,
+        }
+      })
     /* How many of the curve's points fall on a pill, so a line can bend around one instead of through it. */
-    const hits = (from: Point, bend: Point, to: Point): number => {
+    const hits = (from: Point, bend: Point, to: Point, ends: readonly string[]): number => {
+      const blocks = [
+        ...walls,
+        ...dots.filter((dot) => !ends.includes(dot.id)).map((dot) => dot.box),
+      ]
       let count = 0
       /* The ends are left out: a line leaves a dot that may sit beside a pill. */
       for (let step = 3; step < 22; step += 1) {
@@ -425,7 +439,7 @@ export const radialDriver = (
         const x = (1 - at) ** 2 * from.x + 2 * (1 - at) * at * bend.x + at ** 2 * to.x
         const y = (1 - at) ** 2 * from.y + 2 * (1 - at) * at * bend.y + at ** 2 * to.y
         if (
-          walls.some(
+          blocks.some(
             (box) =>
               x > box.left - margin &&
               x < box.right + margin &&
@@ -463,7 +477,7 @@ export const radialDriver = (
       let bend = tries[0] as Point
       let least = Infinity
       for (const one of tries) {
-        const count = hits(from, one, to)
+        const count = hits(from, one, to, [link.source, link.target])
         if (count < least) {
           least = count
           bend = one
@@ -608,6 +622,7 @@ export const radialDriver = (
       anchor: 'end' | 'middle' | 'start',
       strong: boolean,
       font = size,
+      faint = false,
     ): void => {
       /* A plate of the ground behind the name, so no line crosses its text. */
       const wide = widthOf(text, font)
@@ -615,7 +630,7 @@ export const radialDriver = (
       const pad = 3 / view.scale
       marks.push(
         `<rect x="${left - pad}" y="${y - font * 0.92}" width="${wide + pad * 2}" height="${font * 1.24}" rx="${3 / view.scale}" fill="${current.ground}" stroke="none"/>`,
-        `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${font}" font-weight="${strong ? 600 : 500}" fill="${strong ? current.ink : current.quiet}" stroke="${current.ground}" stroke-width="${halo * 2}">${escaped(text)}</text>`,
+        `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${font}" font-weight="${strong ? 600 : 500}" fill="${strong ? current.ink : current.quiet}" fill-opacity="${faint ? 0.4 : 1}" stroke="${current.ground}" stroke-width="${halo * 2}">${escaped(text)}</text>`,
       )
     }
     /* Each hub's pill is taken space: a name never covers one. */
@@ -706,19 +721,27 @@ export const radialDriver = (
       }
     } else {
       /* At rest, and in focus on a narrow drawing, where the fan is drawn large and each name sits by its dot. */
+      /* While a note is selected the rest keep their names, faint, so the drawing keeps its context. */
+      const selecting = [...nodes.keys()].some((id) => current.node(id).selected)
       const order = [...nodes.values()]
         .filter((node) => {
           const look = current.node(node.id)
           return (
             !look.hidden &&
-            (look.label !== 'never' || node.id === hovered) &&
+            (look.label !== 'never' || node.id === hovered || selecting) &&
             (!focused || groupOf(node.id) === focus)
           )
         })
         .sort((one, other) => {
           const rank = (id: string): number => {
             const look = current.node(id)
-            return look.selected || id === hovered ? 2 : look.label === 'always' ? 1 : 0
+            return look.selected || id === hovered
+              ? 2
+              : look.label === 'always' || look.raised
+                ? 1
+                : look.label === 'never'
+                  ? -1
+                  : 0
           }
           return rank(other.id) - rank(one.id) || other.size - one.size
         })
@@ -755,9 +778,13 @@ export const radialDriver = (
           continue
         }
         /* A name that must show, where nothing is clear, takes its first place over whatever is there. */
-        const plan = forced
-          ? [...tries, { ...(tries[0] as (typeof tries)[number]), over: true }]
-          : tries
+        /* A faint name takes only a place beside its dot, never one a leader reaches. */
+        const faint = look.label === 'never' && node.id !== hovered
+        const plan = faint
+          ? tries.filter((one) => one.dy === 0 && one.shift === 0)
+          : forced
+            ? [...tries, { ...(tries[0] as (typeof tries)[number]), over: true }]
+            : tries
         for (const attempt of plan) {
           const room = width < 2 ? Infinity : (attempt.right ? roomRight : roomLeft) - attempt.shift
           const across = Math.min(limit, room) * attempt.cut
@@ -804,7 +831,15 @@ export const radialDriver = (
             )
           }
           rows.forEach((row, index) => {
-            name(row, x, y + index * line + size * 0.35, attempt.right ? 'start' : 'end', strong)
+            name(
+              row,
+              x,
+              y + index * line + size * 0.35,
+              attempt.right ? 'start' : 'end',
+              strong,
+              size,
+              faint,
+            )
           })
           break
         }

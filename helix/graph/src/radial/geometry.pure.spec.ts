@@ -24,11 +24,11 @@ describe('radialLayout', () => {
     expect(helix?.y).toBeCloseTo(HUB * RING)
   })
 
-  test('fans a group’s notes out from its hub on two rows, the middle one straight out', () => {
+  test('fans a small group’s notes out from its hub on one arc, the middle one straight out', () => {
     const { places } = radialLayout(notes, ['Cortex', 'Helix'])
     const [a, b, c] = ['a', 'b', 'c'].map((id) => places.get(id) ?? { x: 0, y: 0 })
-    expect(distance(a as never)).toBeCloseTo(INNER * RING)
-    expect(distance(b as never)).toBeCloseTo(OUTER * RING)
+    expect(distance(a as never)).toBeCloseTo(((INNER + OUTER) / 2) * RING)
+    expect(distance(b as never)).toBeCloseTo(((INNER + OUTER) / 2) * RING)
     expect(b?.x).toBeCloseTo(0)
     /* The outer two sit either side of the hub's bearing. */
     expect(Math.sign(a?.x ?? 0)).toBe(-Math.sign(c?.x ?? 0))
@@ -46,6 +46,13 @@ describe('radialLayout', () => {
     expect(Math.abs(e.y)).toBeLessThan(0.1 * RING)
     /* The center group takes no place on the ring, so the other two still face each other. */
     expect(hubs.get('Helix')?.y).toBeCloseTo(HUB * RING)
+  })
+
+  test('alternates a large group’s fan between two rows', () => {
+    const many = Array.from({ length: 8 }, (_, index) => ({ group: 'Big', id: `n${index}` }))
+    const { places } = radialLayout(many, ['Big'])
+    expect(distance(places.get('n0') ?? { x: 0, y: 0 })).toBeCloseTo(INNER * RING)
+    expect(distance(places.get('n1') ?? { x: 0, y: 0 })).toBeCloseTo(OUTER * RING)
   })
 
   test('opens a large group’s fan no wider than its widest', () => {
