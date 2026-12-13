@@ -58,12 +58,13 @@ const usage = (plan: Plan) => {
 /** "for each site" where a plan has more than one, and nothing where it has one. */
 const each = (plan: Plan) => (plan.sites > 1 ? ' for each site' : '')
 
-const where = (plan: Plan) =>
-  plan.customDomains
-    ? plan.sites > 1
-      ? 'on your own domains'
-      : 'on your own domain'
-    : 'on fusionsites.app'
+/** Where a plan's sites are served, with the free address named or described. */
+const where = (plan: Plan, free = 'on fusionsites.app') => {
+  if (!plan.customDomains) {
+    return free
+  }
+  return plan.sites > 1 ? 'on your own domains' : 'on your own domain'
+}
 
 /** A plan with a price, as its card draws it. */
 export interface PricedPlan {
@@ -79,13 +80,10 @@ export interface PricedPlan {
 }
 
 export const PLANS: PricedPlan[] = TABLE.plans.map((plan) => ({
-  about: `${WORDS[plan.sites] ?? count(plan.sites)} ${plan.sites === 1 ? 'site' : 'sites'} ${
-    plan.customDomains
-      ? plan.sites > 1
-        ? 'on your own domains'
-        : 'on your own domain'
-      : 'on a Fusion address'
-  }${plan.approvalSteps ? ', and approvals' : ''}.`,
+  about: `${WORDS[plan.sites] ?? count(plan.sites)} ${plan.sites === 1 ? 'site' : 'sites'} ${where(
+    plan,
+    'on a Fusion address',
+  )}${plan.approvalSteps ? ', and approvals' : ''}.`,
   lead: plan.plan === 'site',
   name: plan.name,
   per:
