@@ -180,12 +180,14 @@ export default function Page() {
               </helix-flex>
               <dl className={styles.offerLines}>
                 {offer.lines.map((line) => (
-                  <div key={line.label}>
-                    <dt>
-                      {line.label}
-                      {line.soon && <helix-tag tone="neutral">Coming Soon</helix-tag>}
-                    </dt>
-                    <dd>{line.value}</dd>
+                  <div key={line.value}>
+                    {line.label && (
+                      <dt>
+                        {line.label}
+                        {line.soon && <helix-tag tone="neutral">Coming Soon</helix-tag>}
+                      </dt>
+                    )}
+                    <dd data-lone={line.label ? undefined : ''}>{line.value}</dd>
                   </div>
                 ))}
               </dl>

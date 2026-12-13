@@ -225,7 +225,8 @@ export const FOLIO_PLANS = {
 export interface ProductOffer {
   action: { href: string; label: string }
   href: string
-  lines: { label: string; value: string; soon?: boolean }[]
+  /** What it costs, each line under a label where the card holds more than one thing. */
+  lines: { label?: string; value: string; soon?: boolean }[]
   name: string
   state: ProductState
 }
@@ -236,7 +237,7 @@ export const OFFERS: ProductOffer[] = [
     action: { href: JOIN, label: 'Join the Alpha' },
     href: '/hartley',
     lines: [
-      { label: 'Hartley', value: 'Free during the alpha, on macOS' },
+      { value: 'Free during the alpha, on macOS' },
       { label: 'Hartley Pro', soon: true, value: '$20 a month, with hosted Hartley' },
     ],
   },
@@ -244,7 +245,7 @@ export const OFFERS: ProductOffer[] = [
     ...named('/helix'),
     action: { href: '/design/docs/installation', label: 'Install Helix' },
     href: '/helix',
-    lines: [{ label: 'Helix', value: 'Free and open source, under the MIT license' }],
+    lines: [{ value: 'Free and open source, under the MIT license' }],
   },
   {
     ...named('/cortex'),
@@ -272,7 +273,7 @@ export const PRICING: PageCopy = {
     ...OFFERS.map((offer) => ({
       items: offer.lines.map((line) => ({
         body: `${line.value}${line.soon ? '. Coming soon' : ''}.`,
-        name: line.label,
+        name: line.label ?? offer.name,
       })),
       title: `${offer.name}, ${offer.state}`,
     })),

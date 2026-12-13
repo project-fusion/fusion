@@ -284,3 +284,9 @@
   color: var(--helix-color-foreground-muted);
   margin: var(--helix-space-2xs) 0 0;
 }
+
+/* A line with no label is the card's whole answer, so it reads as one. */
+.offerLines dd[data-lone] {
+  color: var(--helix-color-foreground);
+  margin: 0;
+}
