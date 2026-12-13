@@ -29,8 +29,9 @@ const AUDIENCE: &str = "cortex-hosted.v1";
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    /// A member's, from a Cortex client's sign-in: records, reads, asks,
-    /// confirms, forgets their own, and asks for approval, never approves.
+    /// A member's, from a Cortex client's sign-in: asks to share, reads, asks
+    /// for the nearest, and forgets or withdraws their own; never approves,
+    /// confirms, or decides about anyone else's memory.
     Member,
     /// A person's own session's, for a page: reads, follows the stream, and
     /// approves a pending request.
@@ -215,6 +216,13 @@ pub struct Caller {
 }
 
 impl Caller {
+    /// Whether the caller is an owner or admin asking from their own session:
+    /// what a decision about someone else's memory takes.
+    #[must_use]
+    pub fn decides_from_a_session(&self) -> bool {
+        self.role.decides() && self.kind == Kind::View
+    }
+
     /// The author the service writes for the caller: `account:<id>`.
     #[must_use]
     pub fn author(&self) -> String {

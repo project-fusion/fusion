@@ -4,7 +4,7 @@
 //! **It is not a [`Store`](crate::store::Store).** A store would let any
 //! client read every episode, set trust, supersede, and mark what is
 //! consolidated. This client does only what a member may from a terminal: ask
-//! to share or ingest, read current facts and why they are held, ask for the
+//! to share or ingest, read current facts with the held ones labeled, ask for the
 //! nearest, and forget an episode of their own. Approving a request and
 //! confirming a fact happen in the person's own session, in the
 //! organization's page, never here. Personal memory never goes
@@ -71,8 +71,9 @@ pub struct Page {
 }
 
 /// An organization's shared memory, through the service at `base`, with a
-/// token the service signed for that organization.
-#[derive(Clone, Debug)]
+/// token the service signed for that organization. `Debug` never prints the
+/// token.
+#[derive(Clone)]
 pub struct Shared {
     client: reqwest::Client,
     base: String,
@@ -87,6 +88,12 @@ fn refused(status: u16, body: &Value) -> Error {
     let message = body["error"]["message"].as_str().unwrap_or_default();
     let said = format!("{code}: {message}");
     match status {
+        // Signed out or out of date: the caller exchanges its sign-in again.
+        401 => Error::Status {
+            message: said,
+            retry_after: None,
+            status,
+        },
         409 => Error::Conflict(said),
         503 if code == "busy" => Error::Busy(said),
         _ => Error::Storage(format!("the service answered {status}, {said}")),
@@ -97,17 +104,62 @@ fn transport(error: &reqwest::Error) -> Error {
     Error::Transport(error.to_string())
 }
 
+impl std::fmt::Debug for Shared {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Shared")
+            .field("base", &self.base)
+            .field("organization", &self.organization)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Whether `base` keeps a bearer token private on the way: `https`, or plain
+/// `http` to this computer.
+fn private(base: &str) -> bool {
+    if base.starts_with("https://") {
+        return true;
+    }
+    let Some(rest) = base.strip_prefix("http://") else {
+        return false;
+    };
+    let authority = rest.split('/').next().unwrap_or_default();
+    let host = if authority.starts_with('[') {
+        authority
+            .split(']')
+            .next()
+            .map_or("", |inside| &authority[..=inside.len()])
+    } else {
+        authority.split(':').next().unwrap_or_default()
+    };
+    matches!(host, "localhost" | "127.0.0.1" | "[::1]")
+}
+
 impl Shared {
     /// The organization `organization`'s memory at the service `base` (such
     /// as `https://memory.fusion.dev`), with the service's own `token`.
-    #[must_use]
-    pub fn new(base: impl Into<String>, organization: Uuid, token: impl Into<String>) -> Self {
-        Self {
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] for a `base` that is not `https`, or plain `http`
+    /// to this computer, which would send the token in the clear.
+    pub fn new(
+        base: impl Into<String>,
+        organization: Uuid,
+        token: impl Into<String>,
+    ) -> Result<Self> {
+        let base = base.into().trim_end_matches('/').to_owned();
+        if !private(&base) {
+            return Err(Error::Storage(format!(
+                "{base} is not https: a token is never sent in the clear"
+            )));
+        }
+        Ok(Self {
             client: reqwest::Client::new(),
-            base: base.into().trim_end_matches('/').to_owned(),
+            base,
             organization,
             token: token.into(),
-        }
+        })
     }
 
     /// The organization's memory, with a token the service signs in
@@ -122,7 +174,7 @@ impl Shared {
         platform: &str,
         organization: Uuid,
     ) -> Result<Self> {
-        let mut shared = Self::new(base, organization, platform);
+        let mut shared = Self::new(base, organization, platform)?;
         let answer = shared
             .send(
                 reqwest::Method::POST,
@@ -320,5 +372,30 @@ impl Shared {
         serde_json::from_value::<Vec<Uuid>>(answer["forgotten"].clone())
             .map(|ids| ids.into_iter().map(Id).collect())
             .map_err(|_| Error::Storage("the service's answer did not read".to_owned()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::private;
+
+    #[test]
+    fn a_token_goes_only_over_https_or_to_this_computer() {
+        for base in [
+            "https://memory.fusion.dev",
+            "http://127.0.0.1:8080",
+            "http://localhost",
+            "http://[::1]:9",
+        ] {
+            assert!(private(base), "{base}");
+        }
+        for base in [
+            "http://memory.fusion.dev",
+            "http://127.0.0.1.example.com",
+            "http://localhost.evil:80",
+            "ftp://127.0.0.1",
+        ] {
+            assert!(!private(base), "{base}");
+        }
     }
 }
