@@ -16,3 +16,9 @@
 .edge {
   stroke: var(--helix-color-border);
 }
+
+/* The mark alone, with no tile. Its cut is drawn in `--mark-ground`, so a
+   bare mark sets that to the solid color it sits on. */
+.bare {
+  overflow: visible;
+}

@@ -45,10 +45,9 @@
 /* **The Products panel floats under the bar, a card of its own glass**, not a
    band joined to the bar (the owner's lead, H, December 13, 2026): the site's
    glass and blur, a hairline, the landing page's lit top edge and a cast. */
-/* Room for three columns, where the megamenu's own measure is 52rem: the
-   two sides and the featured card at 1440 need 62. */
+/* Room for the two sides, the featured card under Use. */
 .navPanel {
-  --megamenu-size: 62rem;
+  --megamenu-size: 51rem;
 }
 
 .navPanel::part(surface) {
@@ -74,13 +73,16 @@
    about rhythm rather than about the size of a fingertip. */
 .navMenu {
   display: grid;
-  gap: var(--helix-space-xl);
+  gap: var(--helix-space-lg);
+  inline-size: 100%;
+}
+
+.navActions {
   inline-size: 100%;
 }
 
 .navAction {
   inline-size: 100%;
-  margin-block-start: var(--helix-space-xs);
 }
 
 /* The breakpoint is CSS, not React state. **`narrow` starts false, so the server
@@ -140,34 +142,26 @@
 
 /* ------------------------------------------------------------ the band ---- */
 
-/* Sign In on the bar, at the size of the bar's other words. */
+/* Sign In on the bar, at the size of the bar's other words, its text ending
+   on the page's inset as the wordmark starts on it. */
 .signIn {
   font-size: var(--helix-text-sm);
+  margin-inline-end: calc(var(--helix-space-sm) * -1);
 }
 
-/* **Build With, Use, and the featured card**, side by side. The two sides
-   share the width the card leaves, and a rule stands between each. Where the
-   bar is narrow, the card goes and the two sides keep the room. */
+/* **Build With beside Use**, with a rule between them. Build With has three
+   products and Use two, so the featured card sits under Use and the two
+   columns end together. */
 .products {
   display: grid;
   gap: var(--helix-space-lg);
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 16rem;
-  inline-size: min(60rem, calc(100vw - 2 * var(--helix-space-2xl)));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  inline-size: min(48rem, calc(100vw - 2 * var(--helix-space-2xl) - 2 * var(--helix-space-lg)));
 }
 
 .products > * + * {
   border-inline-start: var(--helix-border-thin) solid var(--helix-color-border);
   padding-inline-start: var(--helix-space-lg);
-}
-
-@media (width < 64rem) {
-  .products {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .products > .featured {
-    display: none;
-  }
 }
 
 .group {
@@ -179,7 +173,7 @@
   color: var(--helix-color-foreground-muted);
   font-size: var(--helix-text-xs);
   font-weight: var(--helix-weight-medium);
-  margin: 0 0 var(--helix-space-xs);
+  margin: 0 0 var(--helix-space-sm);
 }
 
 .list,
@@ -203,7 +197,11 @@
 }
 
 .product:hover {
-  background-color: color-mix(in oklab, var(--helix-color-foreground) 5%, transparent);
+  background-color: color-mix(
+    in oklab,
+    var(--helix-color-foreground) light-dark(5%, 8%),
+    transparent
+  );
 }
 
 /* The mark, then the name over the line. **These anchors sit inside the nav,
@@ -262,22 +260,30 @@
   padding-inline-start: calc(var(--mark-size) + var(--helix-space-md));
 }
 
+/* **Quiet**: the muted ink of the line above, a regular weight, and the
+   page's ink where the pointer is, so the product's name stays the one
+   heading in its row. */
 .places a {
   block-size: auto;
-  color: var(--helix-color-foreground);
+  color: var(--helix-color-foreground-muted);
+  font-weight: var(--helix-weight-regular);
   padding: 0;
   text-decoration: none;
+  transition: color var(--helix-duration-fast) var(--helix-easing-standard);
 }
 
 .places a:hover,
 .places a[aria-current="page"] {
   background-color: transparent;
+  color: var(--helix-color-foreground);
   text-decoration: underline;
-  text-underline-offset: var(--helix-space-2xs);
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-underline-offset: 0.2em;
 }
 
 .soon {
   color: var(--helix-color-foreground-muted);
+  gap: var(--helix-space-sm);
 }
 
 /* **The focus ring outside the text.** The nav's rule draws it inward, which
@@ -304,12 +310,17 @@
   }
 }
 
-/* One link: a picture of the app, a name, and a line, quieter than a row. */
+/* **The featured card**, under the Use side: a tint, a picture of the app
+   cropped to one moment you can read, a name, and a line. */
 .featured {
   /* Stretched, against the nav's rule for its links, which centers a link's
      children: in a column that shrank the picture to nothing. */
   align-items: stretch;
-  align-self: start;
+  background-color: color-mix(
+    in oklab,
+    var(--helix-color-foreground) light-dark(4%, 6%),
+    transparent
+  );
   block-size: auto;
   border-radius: var(--helix-radii-md);
   color: var(--helix-color-foreground);
@@ -317,26 +328,47 @@
   flex-direction: column;
   font-size: var(--helix-text-sm);
   font-weight: var(--helix-weight-regular);
-  gap: var(--helix-space-xs);
+  gap: var(--helix-space-2xs);
   justify-content: start;
-  padding: 0;
+  margin-block-start: var(--helix-space-md);
+  padding: var(--helix-space-sm) var(--helix-space-sm) var(--helix-space-md);
   text-align: start;
   text-decoration: none;
+  transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
   white-space: normal;
 }
 
 .featured:hover {
-  background-color: transparent;
+  background-color: color-mix(
+    in oklab,
+    var(--helix-color-foreground) light-dark(7%, 10%),
+    transparent
+  );
 }
 
-/* A block, so the picture inside takes the card's width. */
+/* **One moment of a session, large enough to read**: the request and the
+   first steps, cropped from the full window. */
 .featuredShot {
+  aspect-ratio: 5 / 2;
+  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-sm);
   display: block;
+  margin-block-end: var(--helix-space-xs);
+  overflow: hidden;
+}
+
+.featuredShot img {
+  transform: scale(1.45);
+  transform-origin: 62% 6%;
+}
+
+.featured > strong,
+.featured > span:last-child {
+  padding-inline: var(--helix-space-xs);
 }
 
 .featured > strong {
   font-weight: var(--helix-weight-semibold);
-  margin-block-start: var(--helix-space-xs);
 }
 
 .featured > span:last-child {
@@ -346,7 +378,21 @@
 /* In the drawer: one column, the products as name and places, and the
    sections after them as plain rows on the same edge. */
 .navMenu .product {
-  padding-block: var(--helix-space-xs);
+  padding-block: var(--helix-space-2xs);
+}
+
+/* The drawer's rows have no line under the name, so the mark sits beside the
+   name alone, centered on it, and the places start right under the name. */
+.navMenu .productLink {
+  align-items: center;
+}
+
+.navMenu .productLink > svg {
+  grid-row: auto;
+}
+
+.navMenu .places {
+  margin-block-start: 0;
 }
 
 .sections {
@@ -368,4 +414,10 @@
 
 .sections a[aria-current="page"] {
   color: var(--helix-color-accent);
+}
+
+/* The drawer is the whole screen on a phone: a strip of the page beside it
+   is a second thing to read. */
+.siteDrawer {
+  --drawer-size: 26rem;
 }

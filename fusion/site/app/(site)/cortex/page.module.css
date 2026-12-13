@@ -37,12 +37,6 @@
   position: relative;
 }
 
-/* A product page's hero is the landing page's screen, so the claim sits at
-   the same height on every page a reader lands on. */
-.productHero {
-  min-block-size: 100svh;
-}
-
 /* A module reached by its name in the address lands under the sticky bar,
    as a docs heading does. */
 .module {

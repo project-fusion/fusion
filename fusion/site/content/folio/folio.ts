@@ -55,9 +55,9 @@ export const PROOFS: readonly Proof[] = [
 /** The hero, as the page and its `.md` both say it. */
 export const FOLIO_HERO = {
   accent: 'for your website.',
-  /** The stage's line, beside the stage. */
-  kicker: 'Invitation-only from mid-January',
   lede: 'Edit your site in forms, publish when it is ready, and see every change.',
+  /** The line under the actions. */
+  note: 'Invitation-only from mid-January.',
   title: 'A smart, easy CMS',
 }
 

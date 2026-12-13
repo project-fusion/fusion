@@ -13,6 +13,12 @@ export interface MapLayer {
 }
 
 /**
+ * The hero's headline, in the two tones every product page's headline has:
+ * what it is, then, in the accent, what it is for.
+ */
+export const MAPS_HERO = { accent: 'in your brand’s colors.', title: 'Interactive maps' }
+
+/**
  * The parts of Helix Maps, from the elements you write to the map data, each
  * at its real stage. The renderer is listed as MapLibre's or Leaflet's, since
  * Helix does not draw the map.
@@ -233,7 +239,7 @@ export const MAPS: PageCopy = {
         'Add places, routes, and live positions to a map drawn by MapLibre or Leaflet, styled with your theme.',
       ],
       kicker: 'Helix Maps',
-      title: 'Interactive Maps in Your Brand’s Colors',
+      title: `${MAPS_HERO.title} ${MAPS_HERO.accent}`,
     },
     {
       items: MAP_PILLARS.map((pillar) => ({

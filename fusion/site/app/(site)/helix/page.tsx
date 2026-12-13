@@ -3,13 +3,12 @@ import { Band, band } from '@/components/band/band'
 import { Eyebrow } from '@/components/eyebrow/eyebrow'
 import hero from '@/components/hero/hero.module.css'
 import { Lede } from '@/components/lede/lede'
-import { NewsKicker } from '@/components/news-kicker/news-kicker'
-import { ProductMark } from '@/components/product-mark/product-mark'
+import { ProductEyebrow } from '@/components/product-eyebrow/product-eyebrow'
 import { SectionTitle } from '@/components/section-title/section-title'
 import { Picture } from '@/components/site-nav/tiles'
 import { ThemeScope } from '@/components/theme-context/theme-context'
 import { HERO } from '@/content/landing/helix-landing'
-import { PRODUCTS, showsState } from '@/content/products/products'
+import { PRODUCTS } from '@/content/products/products'
 import { findVertical } from '@/content/verticals/verticals'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { getFamilies } from '../../../content/catalog/catalog'
@@ -49,7 +48,7 @@ export default function Page() {
       <div className={`${styles.reel} ${styles.noRules}`}>
         <HelixStrands className={styles.reelStrands} />
 
-        <section className={`${hero.hero} ${styles.productHero}`} id="helix-hero">
+        <section className={`${hero.hero} ${hero.heroTop}`} id="helix-hero">
           <helix-flex
             align-items="center"
             class={hero.heroShell}
@@ -58,20 +57,10 @@ export default function Page() {
             gap="lg"
             id="helix-hero-words"
           >
-            {/* The stage, as the kicker the landing page opens with, and a
-                way to the thesis's account of where the work stands. */}
-            <ProductMark id="helix" size={64} />
-            <NewsKicker
-              href="/company/thesis#where-the-work-stands"
-              label={showsState(product.state) ? product.state : undefined}
-              text={`${families} component families are published`}
-            />
+            <ProductEyebrow mark="helix" name={product.name} state={product.state} />
 
             <h1 className={hero.tDisplay}>
-              Web components,{' '}
-              <span className={hero.tDisplayAccent}>
-                built to the standard of the best software.
-              </span>
+              Web components, <span className={hero.tDisplayAccent}>themed from your brand.</span>
             </h1>
 
             <Lede balance>

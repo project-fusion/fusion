@@ -373,3 +373,12 @@
     animation-delay: calc(var(--helix-duration-fast) * 2);
   }
 }
+
+/* **A product page's hero**: its words start the same distance under the bar
+   on every product page, whatever is under them, and the page's next band
+   follows them. */
+.hero.heroTop {
+  align-items: flex-start;
+  min-block-size: auto;
+  padding-block-start: calc(var(--helix-size-header) + var(--site-hero-top));
+}

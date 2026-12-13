@@ -28,9 +28,10 @@ export default function Page() {
       hero={HARTLEY_HERO}
       id="hartley"
       mark="hartley"
+      name={product.name}
       proofs={PROOFS}
       proofsTitle="Any Model, a Full Record, and Your Approval"
-      secondary={{ href: '/cortex', label: 'Read About Cortex' }}
+      secondary={{ href: '#models', label: 'See What Hartley Does' }}
       shot={CONVERSATION}
       stage={product.state}
     />

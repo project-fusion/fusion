@@ -4,12 +4,11 @@ import { Claim } from '@/components/claim/claim'
 import { Eyebrow } from '@/components/eyebrow/eyebrow'
 import hero from '@/components/hero/hero.module.css'
 import { Lede } from '@/components/lede/lede'
-import { NewsKicker } from '@/components/news-kicker/news-kicker'
-import { ProductMark } from '@/components/product-mark/product-mark'
+import { ProductEyebrow } from '@/components/product-eyebrow/product-eyebrow'
 import { SectionTitle } from '@/components/section-title/section-title'
 import { Picture } from '@/components/site-nav/tiles'
 import { ThemeScope } from '@/components/theme-context/theme-context'
-import { PRODUCTS, showsState } from '@/content/products/products'
+import { PRODUCTS } from '@/content/products/products'
 import { findVertical, stageAppearance } from '@/content/verticals/verticals'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { CortexAura } from './cortex-aura'
@@ -68,7 +67,7 @@ export default function Page() {
       <div className={`${styles.reel} ${styles.noRules}`}>
         <CortexAura className={styles.reelAura} />
 
-        <section className={`${hero.hero} ${styles.productHero}`} id="cortex-hero">
+        <section className={`${hero.hero} ${hero.heroTop}`} id="cortex-hero">
           <helix-flex
             align-items="center"
             class={hero.heroShell}
@@ -77,15 +76,7 @@ export default function Page() {
             gap="lg"
             id="cortex-hero-words"
           >
-            {/* The stage, as a kicker, and a way to the page that says where the
-                work stands. It carries the stage, so nothing under the doors
-                has to. */}
-            <ProductMark id="cortex" size={64} />
-            <NewsKicker
-              href="/company/thesis#where-the-work-stands"
-              label={showsState(product.state) ? product.state : undefined}
-              text="Engram, Trace, and Recall are in the command line"
-            />
+            <ProductEyebrow mark="cortex" name={product.name} state={product.state} />
 
             <h1 className={hero.tDisplay}>
               Memory for AI systems,{' '}

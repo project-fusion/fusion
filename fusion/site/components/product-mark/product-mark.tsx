@@ -250,9 +250,34 @@ export const hasMark = (id: string): id is MarkId => id in MARKS
 /**
  * A product's mark on its tile, `size` pixels square. At 32 and below it
  * draws the small form, which holds its stroke at favicon sizes.
+ *
+ * `bare` drops the tile and draws the mark alone, filling its box, for a mark
+ * that sits inside a line of text, such as the chip over a product page's
+ * headline.
  */
-export function ProductMark({ id, size = 36 }: { id: MarkId; size?: number }) {
+export function ProductMark({
+  bare = false,
+  id,
+  size = 36,
+}: {
+  bare?: boolean
+  id: MarkId
+  size?: number
+}) {
   const mark = MARKS[id]
+  if (bare) {
+    return (
+      <svg
+        aria-hidden="true"
+        className={`${styles.tile} ${styles.bare}`}
+        height={size}
+        viewBox="0 0 100 100"
+        width={size}
+      >
+        {size <= 32 ? mark.small : mark.large}
+      </svg>
+    )
+  }
   return (
     <svg
       aria-hidden="true"

@@ -91,9 +91,9 @@ export interface Destination {
  */
 export interface Product {
   /**
-   * The side of the Products menu it sits on: `build`, the substrates a team
-   * builds with (Helix, Cortex), or `use`, the products a reader uses as they
-   * are (Folio, Hartley, Maps). The owner's lead, December 13, 2026.
+   * The side of the Products menu it sits on: `build`, what a team builds
+   * with in code (Helix, Cortex, Maps), or `use`, the products a reader uses
+   * as they are (Folio, Hartley). The owner's lead, December 13, 2026.
    */
   group: 'build' | 'use'
   /**
@@ -102,7 +102,7 @@ export interface Product {
    * product's page. Empty where the product's page is the only place yet.
    */
   places: { href: string; title: string }[]
-  /** A part of it named and not here yet, shown as Coming Soon under it. */
+  /** A part of it named and not here yet, shown with a Coming Soon tag under it. */
   soon?: string
   /**
    * The paragraph the landing page gives it.
@@ -221,8 +221,10 @@ export const PRODUCTS: Product[] = [
     href: '/folio',
     mark: 'folio',
     name: 'Folio',
-    /* No places: its one was Pricing, which the bar already holds. */
-    places: [],
+    places: [
+      { href: 'https://folio.fusion.dev', title: 'Join the Waitlist' },
+      { href: '/pricing#folio', title: 'Pricing' },
+    ],
     role: 'The CMS',
     /* Invitation-only from mid-January (launch plan D4); no later date is
        promised here. */
@@ -237,7 +239,10 @@ export const PRODUCTS: Product[] = [
     href: '/hartley',
     mark: 'hartley',
     name: 'Hartley',
-    places: [],
+    places: [
+      { href: '/hartley#models', title: 'Any Model' },
+      { href: '/hartley#control', title: 'Voice and Approvals' },
+    ],
     role: 'The agent',
     /* In alpha on macOS, with nothing to download until signed builds exist,
        so its page asks a reader to join the alpha. */
@@ -348,24 +353,6 @@ export const PRODUCTS: Product[] = [
     state: 'Released',
     summary: 'A design system of web components, themed from your brand color.',
   },
-  /* **Maps, a product of its own** under Design (the owner, December 13,
-     2026), in beta: its tiles at tiles.fusion.dev work today and are free,
-     and its price comes later. It has no mark yet. */
-  {
-    body: 'Maps in your brand’s colors, from Helix components, on tiles we host. Free during the beta.',
-    destinations: [],
-    group: 'use',
-    href: '/maps',
-    mark: 'maps',
-    name: 'Maps',
-    places: [
-      { href: '/maps#get-started', title: 'Get Started' },
-      { href: '/design/theme?layout=map', title: 'Theme Builder' },
-    ],
-    role: 'The map',
-    state: 'Beta',
-    summary: 'Maps in your brand’s colors, on tiles we host.',
-  },
   {
     body: 'A memory and provenance layer for AI systems. Cortex records what a system knows, where each fact came from, and how far to trust it. The record stays when you replace the model.',
     /* Engram, Trace and Recall, the three modules that have earned an
@@ -415,6 +402,26 @@ export const PRODUCTS: Product[] = [
        Only its hosted team memory is Coming Soon, until that beta opens. */
     state: 'Released',
     summary: 'Memory and provenance for AI systems, kept when you change models.',
+  },
+  /* **Maps, a product of its own** under Design (the owner, December 13,
+     2026), in beta: its tiles at tiles.fusion.dev work today and are free,
+     and its price comes later. It has no mark yet. */
+  {
+    body: 'Maps in your brand’s colors, from Helix components, on tiles we host. Free during the beta.',
+    destinations: [],
+    /* **Build With** (queue row 778, December 13, 2026): you add Maps to your
+       own site with code, as you add Helix, so it sits beside Helix. */
+    group: 'build',
+    href: '/maps',
+    mark: 'maps',
+    name: 'Maps',
+    places: [
+      { href: '/maps#get-started', title: 'Get Started' },
+      { href: '/design/theme?layout=map', title: 'Theme Builder' },
+    ],
+    role: 'The map',
+    state: 'Beta',
+    summary: 'Maps in your brand’s colors, on tiles we host.',
   },
 ]
 
