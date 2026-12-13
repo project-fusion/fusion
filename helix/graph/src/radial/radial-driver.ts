@@ -237,7 +237,7 @@ export const radialDriver = (
       [...nodes.keys()].map((id) => ({ group: groupOf(id), id })),
       order,
       options.center,
-      shrink() < 1 ? 0.95 : OUTER,
+      shrink() < 1 ? 1 : OUTER,
     )
     hubAt = laid.hubs
     for (const [id, place] of laid.places) {
@@ -254,7 +254,7 @@ export const radialDriver = (
     const { height } = sizeOfBox()
     const room = clearing()
     const tall = height - 36 - room.top - room.bottom
-    return Math.max(28, Math.min(tall / Math.max(count, 1), 72))
+    return Math.max(28, Math.min(tall / Math.max(count, 1), 52))
   }
 
   /**
@@ -667,9 +667,9 @@ export const radialDriver = (
     }
     const crossesSpoke = (box: Box): boolean =>
       spokeLines.some(([from, to]) => {
-        for (let step = 1; step < 20; step += 1) {
-          const x = from.x + ((to.x - from.x) * step) / 20
-          const y = from.y + ((to.y - from.y) * step) / 20
+        for (let step = 1; step < 48; step += 1) {
+          const x = from.x + ((to.x - from.x) * step) / 48
+          const y = from.y + ((to.y - from.y) * step) / 48
           if (x > box.left && x < box.right && y > box.top && y < box.bottom) {
             return true
           }
@@ -774,7 +774,7 @@ export const radialDriver = (
         }
         /* **A dot straight above or below its hub is named over or under it**, centered, where that is clear: beside it, its name crowded its neighbours'. */
         const out = { x: node.x - hub.x, y: node.y - hub.y }
-        if (Math.abs(out.y) > Math.abs(out.x) * 3 && !forced) {
+        if (Math.abs(out.y) > Math.abs(out.x) * 3) {
           const text = fitted(node.label, Math.min(limit, width < 2 ? Infinity : width - 24), NAME)
           const wide = widthOf(text, size)
           const down = out.y > 0
@@ -963,7 +963,7 @@ export const radialDriver = (
       Math.max(0, ...ids.map((id) => widthOf(nodes.get(id)?.label ?? '', NAME))),
     )
     const block = pill / 2 + 84 + 14 + named
-    const atX = Math.max(18 + pill / 2, (width - block) / 2)
+    const atX = Math.max(18 + pill / 2, (width - block) / 2 + pill / 2)
     const atY = clear.top + (height - clear.top - clear.bottom) / 2
     return {
       scale,
