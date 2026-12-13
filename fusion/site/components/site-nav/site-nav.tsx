@@ -4,10 +4,13 @@ import type { HelixAppHeader, HelixMegamenu } from '@fusion.dev/helix'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
+import { AppShot } from '@/components/app-shot/app-shot'
 import { PreferencesDrawer } from '@/components/preferences/preferences'
+import { hasMark, ProductMark } from '@/components/product-mark/product-mark'
 import { type Findable, SiteFind } from '@/components/site-find/site-find'
 import { Wordmark } from '@/components/wordmark/wordmark'
-import { PRODUCTS, type Product, showsState, stateAppearance } from '@/content/products/products'
+import { CONVERSATION, JOIN } from '@/content/hartley/hartley'
+import { GROUPS, PRODUCTS, showsState, stateAppearance } from '@/content/products/products'
 import { APP, MAILTO } from '@/utils/site/site'
 import styles from './site-nav.module.css'
 
@@ -23,14 +26,6 @@ const SECTIONS = [
   { href: '/insights', label: 'Insights' },
 ]
 
-/** Whether `path` is a product's page or a page under it. */
-const inProduct = (path: string, product: Product) =>
-  path === product.href ||
-  path.startsWith(`${product.href}/`) ||
-  product.destinations.some(
-    (destination) => destination.href !== undefined && path === destination.href,
-  )
-
 /**
  * The top level, with every destination in it exactly once.
  */
@@ -38,6 +33,91 @@ export const DESTINATIONS = [
   ...PRODUCTS.map((product) => ({ href: product.href, label: product.name })),
   ...SECTIONS,
 ]
+
+/**
+ * The products on their two sides, Build With and Use, for the bar's panel and
+ * the drawer alike. Each is a link to its page with its mark, its state where
+ * it is not released, and its line; its places sit under it as quiet links.
+ */
+function ProductGroups({ pathname, size }: { pathname: string; size: number }) {
+  return (
+    <>
+      {GROUPS.map((group) => (
+        <div className={styles.group} key={group.id}>
+          {/* A label, and not a heading: the panel sits ahead of every page's
+              `h1` (round 19). */}
+          <p className={styles.groupName}>{group.title}</p>
+          {PRODUCTS.filter((product) => product.group === group.id).map((product) => (
+            <div className={styles.product} key={product.href}>
+              <Link
+                aria-current={pathname === product.href ? 'page' : undefined}
+                className={styles.productLink}
+                href={product.href}
+              >
+                {hasMark(product.mark) && <ProductMark id={product.mark} size={size} />}
+                <strong>
+                  {product.name}
+                  {showsState(product.state) && (
+                    <helix-tag data-density="sm" tone={stateAppearance(product.state)}>
+                      {product.state}
+                    </helix-tag>
+                  )}
+                </strong>
+                <span>
+                  {product.summary}
+                  {product.stateNote && ` ${product.stateNote}.`}
+                </span>
+              </Link>
+              {product.places.length > 0 && (
+                <div className={styles.places}>
+                  {product.places.map((place) => (
+                    <Link
+                      aria-current={pathname === place.href ? 'page' : undefined}
+                      href={place.href}
+                      key={place.href}
+                    >
+                      {place.title}
+                    </Link>
+                  ))}
+                </div>
+              )}
+              {product.soon && (
+                <p className={styles.soon}>
+                  {product.soon}
+                  <helix-tag data-density="sm" tone="neutral">
+                    Coming Soon
+                  </helix-tag>
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      ))}
+    </>
+  )
+}
+
+/**
+ * The featured card at the panel's end: the newest thing a reader can join,
+ * Hartley's alpha, with a picture of the app.
+ */
+function Featured() {
+  return (
+    <div className={styles.featured}>
+      <AppShot folder="hartley" shot={CONVERSATION} sizes="18rem" />
+      <strong>
+        Hartley
+        <helix-tag data-density="sm" tone={stateAppearance('Alpha')}>
+          Alpha
+        </helix-tag>
+      </strong>
+      <span>Answers, researches, and works in your files, by text or voice.</span>
+      <a className={styles.featuredAction} href={JOIN}>
+        Join the Alpha
+      </a>
+    </div>
+  )
+}
 
 /**
  * The site's destinations in a drawer, wherever a header has no room for them.
@@ -102,65 +182,12 @@ export function SiteMenu({
          *             the chevron says each one holds more. A product row still
          *             carries no `href`: its own page sits under it as Overview.
          */}
+        {/* **Products, as the bar's panel has them**: the two sides, each
+            product a link to its page with its mark, its state where it is
+            not released, and its places under it. A list and not the tree's
+            branches, so a product and its places read as one, as in the panel. */}
+        <ProductGroups pathname={pathname} size={32} />
         <helix-tree active={pathname} label="Site navigation">
-          {/* **Products, as the bar has it**: one branch holding the four
-              products, each a link to its page with the places its panel
-              column lists under it. Open where the reader already is, so a
-              reader on a product's page sees it marked without opening
-              anything. `default-open` and not `open`, because after that
-              first paint the branch is the reader's to open and shut. */}
-          <helix-tree-item default-open={PRODUCTS.some((product) => inProduct(pathname, product))}>
-            Products
-            {PRODUCTS.map((product) => {
-              const rows = product.destinations.filter((destination) => destination.menu)
-              const stage = showsState(product.state) && (
-                <helix-tag
-                  data-density="sm"
-                  key="state"
-                  slot="end"
-                  tone={stateAppearance(product.state)}
-                >
-                  {product.state}
-                </helix-tag>
-              )
-              /* A product with places under it is a branch, and a branch row
-                 carries no `href`: its own page sits under it as Overview. A
-                 product with none is a link. */
-              return rows.length === 0 ? (
-                <helix-tree-item
-                  href={product.href}
-                  key={product.href}
-                  slot="children"
-                  value={product.href}
-                >
-                  {product.name}
-                  {stage}
-                </helix-tree-item>
-              ) : (
-                <helix-tree-item
-                  default-open={inProduct(pathname, product)}
-                  key={product.href}
-                  slot="children"
-                >
-                  {product.name}
-                  {stage}
-                  <helix-tree-item href={product.href} slot="children" value={product.href}>
-                    Overview
-                  </helix-tree-item>
-                  {rows.map((destination) => (
-                    <helix-tree-item
-                      href={destination.href}
-                      key={destination.title}
-                      slot="children"
-                      value={destination.href}
-                    >
-                      {destination.title}
-                    </helix-tree-item>
-                  ))}
-                </helix-tree-item>
-              )
-            })}
-          </helix-tree-item>
           {SECTIONS.map((section) => (
             <helix-tree-item href={section.href} key={section.href} value={section.href}>
               {section.label}
@@ -276,37 +303,10 @@ export function SiteNav({
     return () => header.removeEventListener('helix-scrolled', hear)
   }, [])
 
-  /* How far down the sheet reaches. The bar's own height at rest, and the
-     panel's bottom edge while one is down, which is the only number here the
-     app has to go and measure.
-   *
-   * **An effect and an observer, not a frame callback.** `helix-before-open` fires
-   * before the panel has moved, so the measurement cannot happen there, and the
-   * obvious repair is to defer it a frame. A `requestAnimationFrame` never runs
-   * in a background tab, so the sheet would open at the bar's own height and
-   * stay there until something else re-rendered: measured exactly that way
-   * here, where the panel reached 371 and the sheet held at 56.
-   *
-   * The effect's own call is synchronous after layout, which is the value that
-   * matters, and the observer keeps it true when the panel's content or the
-   * viewport changes under it. */
-  const [panelBottom, setPanelBottom] = useState(0)
-
-  useEffect(() => {
-    /* `surface`, which is what the part is called, and it has to track the
-       component's own name. A query that matches nothing is not an error: this
-       returns early, the sheet stays at the bar's own height, and the only
-       symptom is a navigation panel you can read the hero through. */
-    const panel = openPanel?.shadowRoot?.querySelector('[part="surface"]')
-    if (!panel) {
-      return
-    }
-    const measure = () => setPanelBottom(panel.getBoundingClientRect().bottom)
-    measure()
-    const watch = new ResizeObserver(measure)
-    watch.observe(panel)
-    return () => watch.disconnect()
-  }, [openPanel])
+  /* **The sheet stays the bar's height.** It grew to the bottom of an open
+     panel while the panel was a band across the page; the Products panel
+     floats now (December 13, 2026) and draws its own glass, so the sheet only
+     lights while it is open. */
 
   const within = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
 
@@ -337,11 +337,7 @@ export function SiteNav({
           Always rendered and lit by an attribute rather than mounted on demand:
           unmounted, it would vanish on the frame the panel began collapsing,
           because nothing transitions out of the DOM. */}
-      <div
-        className={styles.navGlass}
-        data-lit={scrolled || openPanel ? '' : undefined}
-        style={openPanel && panelBottom ? { blockSize: `${panelBottom}px` } : undefined}
-      />
+      <div className={styles.navGlass} data-lit={scrolled || openPanel ? '' : undefined} />
 
       <helix-app-header
         /* Describes the page it is over, and nothing more. The sheet under it
@@ -368,52 +364,17 @@ export function SiteNav({
           <helix-megamenu
             class={styles.navPanel}
             label="Products"
-            layout="band"
             onhelix-before-close={() => setOpenPanel(null)}
-            /* Both fire before the panel moves, so the sheet starts on the
-               same frame the reveal does. */
             onhelix-before-open={(event) => setOpenPanel(event.currentTarget as HelixMegamenu)}
             suppressHydrationWarning
           >
+            {/* **A floating panel, not a band** (the owner's lead, H, December
+                13, 2026): Build With beside Use, then the featured card. Each
+                product is its mark, name, state and line, with its places as
+                quiet links under it; everything else is on its page. */}
             <div className={styles.products}>
-              {PRODUCTS.map((product) => (
-                /* A label for each column, and not a heading: the panel sits
-                   ahead of every page's `h1` (round 19). */
-                <div data-megamenu-group key={product.href}>
-                  <Link
-                    aria-current={pathname === product.href ? 'page' : undefined}
-                    className={styles.productLink}
-                    data-megamenu-item
-                    href={product.href}
-                  >
-                    <strong>
-                      {product.name}
-                      {showsState(product.state) && (
-                        <helix-tag data-density="sm" tone={stateAppearance(product.state)}>
-                          {product.state}
-                        </helix-tag>
-                      )}
-                    </strong>
-                    <span>
-                      {product.summary}
-                      {product.stateNote && ` ${product.stateNote}.`}
-                    </span>
-                  </Link>
-                  {product.destinations
-                    .filter((destination) => destination.menu && destination.href)
-                    .map((destination) => (
-                      <Link
-                        aria-current={pathname === destination.href ? 'page' : undefined}
-                        className={styles.productRow}
-                        data-megamenu-item
-                        href={destination.href ?? product.href}
-                        key={destination.title}
-                      >
-                        <strong>{destination.title}</strong>
-                      </Link>
-                    ))}
-                </div>
-              ))}
+              <ProductGroups pathname={pathname} size={36} />
+              <Featured />
             </div>
           </helix-megamenu>
           {SECTIONS.map((section) => (

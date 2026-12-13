@@ -26,6 +26,7 @@ export default function Page() {
       folder="folio"
       hero={FOLIO_HERO}
       id="folio"
+      mark="folio"
       proofs={PROOFS}
       proofsTitle="Edit, Then Publish When It Is Ready"
       secondary={{ href: '/pricing', label: 'See Pricing' }}

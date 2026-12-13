@@ -1,0 +1,18 @@
+/* A product's tile: the page's ground, a hairline, and the mark in the
+   page's ink with its hub in the accent. The marks read these three hooks. */
+.tile {
+  --mark-ground: var(--helix-color-background);
+  --mark-hub: var(--helix-color-accent);
+  --mark-ink: var(--helix-color-foreground);
+
+  display: block;
+  flex: none;
+}
+
+.ground {
+  fill: var(--mark-ground);
+}
+
+.edge {
+  stroke: var(--helix-color-border);
+}

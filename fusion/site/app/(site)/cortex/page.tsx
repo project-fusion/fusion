@@ -5,6 +5,7 @@ import { Eyebrow } from '@/components/eyebrow/eyebrow'
 import hero from '@/components/hero/hero.module.css'
 import { Lede } from '@/components/lede/lede'
 import { NewsKicker } from '@/components/news-kicker/news-kicker'
+import { ProductMark } from '@/components/product-mark/product-mark'
 import { SectionTitle } from '@/components/section-title/section-title'
 import { Picture } from '@/components/site-nav/tiles'
 import { ThemeScope } from '@/components/theme-context/theme-context'
@@ -79,6 +80,7 @@ export default function Page() {
             {/* The stage, as a kicker, and a way to the page that says where the
                 work stands. It carries the stage, so nothing under the doors
                 has to. */}
+            <ProductMark id="cortex" size={64} />
             <NewsKicker
               href="/company/thesis#where-the-work-stands"
               label={showsState(product.state) ? product.state : undefined}
