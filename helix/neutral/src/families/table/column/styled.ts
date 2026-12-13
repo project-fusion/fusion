@@ -55,11 +55,7 @@ export default styles(
       tableBleedFill: null,
       tableBleedStart: null,
       tableHeadingBackgroundColor: null,
-      tableHeadingBleed: null,
       tableHeadingBleedRadius: null,
-      tableHeadingLabelDisplay: null,
-      tableHeadingLabelOverflow: null,
-      tableHeadingLabelWhiteSpace: null,
       tableHeadingLayer: null,
       tableHeadingPosition: null,
     },
@@ -447,10 +443,10 @@ export default styles(
          write knows which one is first. The fill is drawn by the rule above.
          Written out: the mark is the web element's, which the table writes. */
       on({ part: 'column', selector: '[part="column"][data-edge~="start"]' }, [
-        web([rule({ own: { tableBleedStart: own.tableHeadingBleed } })]),
+        web([rule({ own: { tableBleedStart: inherited('_table-heading-bleed') } })]),
       ]),
       on({ part: 'column', selector: '[part="column"][data-edge~="end"]' }, [
-        web([rule({ own: { tableBleedEnd: own.tableHeadingBleed } })]),
+        web([rule({ own: { tableBleedEnd: inherited('_table-heading-bleed') } })]),
       ]),
       /* Square, since a data table's rows scroll under its headings while they
          stick, and a rounded corner showed the row passing beneath it. */
@@ -468,11 +464,11 @@ export default styles(
       on({ part: 'column', selector: '[part="column"] > slot, [part="sort"] > slot' }, [
         web([
           rule({
-            display: own.tableHeadingLabelDisplay('contents'),
+            display: inherited('_table-heading-label-display', 'contents'),
             minInlineSize: 0,
-            overflow: own.tableHeadingLabelOverflow('visible'),
+            overflow: inherited('_table-heading-label-overflow', 'visible'),
             textOverflow: 'ellipsis',
-            whiteSpace: own.tableHeadingLabelWhiteSpace('normal'),
+            whiteSpace: inherited('_table-heading-label-white-space', 'normal'),
           }),
         ]),
       ]),
