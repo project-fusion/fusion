@@ -9,7 +9,7 @@ import { FOLIO } from '@/utils/site/site'
  * **Every claim here is in a picture beside it.** The pictures are the app at
  * a pull request's preview, signed in as the preview robot (products,
  * `workbench/README.md`, "Pictures of a preview"), on Camp Hollymont's
- * workspace: Home, Changes, and one of its collections. "Fusion Folio" until
+ * workspace: Home in the hero, then Changes and one of its collections. "Fusion Folio" until
  * the trademark search clears the bare name (launch plan D12), and every
  * action goes to folio.fusion.dev (D8).
  */
@@ -55,14 +55,6 @@ export const PROOFS: readonly Proof[] = [
       },
     ],
     title: 'Publish When It Is Ready',
-  },
-  {
-    body: 'Home shows your live site, what is waiting on you, and the latest changes.',
-    claim: 'Your site, and what is waiting on you.',
-    id: 'home',
-    name: 'Home',
-    shots: [HOME],
-    title: 'Your Site at a Glance',
   },
 ]
 
