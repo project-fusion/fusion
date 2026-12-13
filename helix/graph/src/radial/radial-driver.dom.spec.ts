@@ -114,9 +114,14 @@ describe('radialDriver', () => {
     expect(rest.layer('links').children).toHaveLength(0)
     const selected = drawn({ hosted: { selected: true } }, ['hosted'])
     const paths = selected.layer('links').querySelectorAll('path')
-    expect(paths).toHaveLength(2)
+    /* Two links, each a halo of the ground under the line. */
+    expect(paths).toHaveLength(4)
+    expect(paths[0]?.getAttribute('d')).toBe(paths[1]?.getAttribute('d'))
+    expect(Number(paths[0]?.getAttribute('stroke-width'))).toBeGreaterThan(
+      Number(paths[1]?.getAttribute('stroke-width')),
+    )
     /* Each is a curve, bowed clear of its hub. */
-    expect(paths[0]?.getAttribute('d')).toContain('Q')
+    expect(paths[1]?.getAttribute('d')).toContain('Q')
   })
 
   test('rings the selected note in the page’s ink and names it', () => {

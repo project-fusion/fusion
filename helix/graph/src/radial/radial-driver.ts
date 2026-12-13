@@ -218,6 +218,9 @@ export const radialDriver = (
     return width > 1 && width < 480 ? 0.82 : 1
   }
 
+  /** The width of the one column of names a narrow drawing gives a focused group, in pixels. */
+  const narrowColumn = (width: number): number => Math.round(width * 0.5)
+
   /** A note's group, as the frame last named the groups. */
   const groupOf = (id: string): string | undefined =>
     groups.find((group) => group.ids.includes(id))?.name
@@ -270,9 +273,11 @@ export const radialDriver = (
   }
 
   /** The view that holds `box` in the drawing's box, with `side` pixels kept clear at the left and right. */
-  const framing = (box: Box, side = 0): View => {
+  const framing = (box: Box, side = 0, end = 0, start = 0): View => {
     const { height, width } = sizeOfBox()
     const room = clearing()
+    room.right += end
+    room.left += start
     const pad = width < 600 ? 12 : PADDING
     const across = Math.max(box.right - box.left, 0.001)
     const down = Math.max(box.bottom - box.top, 0.001)
@@ -382,8 +387,11 @@ export const radialDriver = (
         continue
       }
       const bend = bowFrom(from, to, hubOf(link.source), (HUB_RADIUS * 3) / view.scale)
+      const d = `M${from.x} ${from.y}Q${bend.x} ${bend.y} ${to.x} ${to.y}`
+      /* A halo of the ground under the line, so where it passes a spoke or a pill's edge it reads as its own. */
       marks.push(
-        `<path d="M${from.x} ${from.y}Q${bend.x} ${bend.y} ${to.x} ${to.y}" fill="none" stroke="${look.color}" stroke-linecap="round" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`,
+        `<path d="${d}" fill="none" stroke="${looks.ground}" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/>`,
+        `<path d="${d}" fill="none" stroke="${look.color}" stroke-linecap="round" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`,
       )
     }
     lines.innerHTML = marks.join('')
@@ -536,11 +544,16 @@ export const radialDriver = (
         top: box.top - margin,
       })),
     )
-    if (focus !== undefined && hubAt.has(focus)) {
-      /* On a narrow drawing the frame's list names the group's notes. */
-      if (width >= 600 || width < 2) {
-        columns(current, marks, size, halo)
-      }
+    const focused = focus !== undefined && hubAt.has(focus)
+    if (focused) {
+      /* Two columns on a wide drawing; one at the start on a narrow one, the fan beside it. */
+      columns(
+        current,
+        marks,
+        size,
+        halo,
+        width >= 600 || width < 2 ? undefined : narrowColumn(width),
+      )
     } else {
       const order = [...nodes.values()]
         .filter((node) => {
@@ -558,44 +571,72 @@ export const radialDriver = (
         const look = current.node(node.id)
         const hub = hubOf(node.id)
         const gap = (radiusOf(node.size) + 5) / view.scale
-        /* Outward from the hub, unless the box has more room on the other side; cut to the room there is. */
         const edges = toDrawing({ bottom: height - 4, left: 4, right: width - 4, top: 4 })
         const roomRight = (edges.right - node.x - gap) * view.scale
         const roomLeft = (node.x - gap - edges.left) * view.scale
         const outward = node.x >= hub.x
         const want = widthOf(node.label, NAME)
-        const right =
+        const first =
           width < 2
             ? outward
             : (outward ? roomRight : roomLeft) >= want
               ? outward
               : roomRight >= roomLeft
-        const room = width < 2 ? Infinity : right ? roomRight : roomLeft
-        const text = fitted(node.label, Math.min(look.selected ? COLUMN * 1.6 : COLUMN, room), NAME)
-        const wide = widthOf(text, size)
-        const x = right ? node.x + gap : node.x - gap
-        const box: Box = {
-          bottom: node.y + size * 0.4,
-          left: right ? x : x - wide,
-          right: right ? x + wide : x,
-          top: node.y - size * 0.8,
-        }
         const forced = look.selected || look.label === 'always' || node.id === hovered
-        if (
-          (!forced && (narrow || !clearOf(box, taken))) ||
-          !clearOf(box, chrome) ||
-          (!forced && !inside(box))
-        ) {
+        const limit = look.selected ? COLUMN * 1.6 : COLUMN
+        /* Tried in order until one is clear: beside the dot on its better side, then the other side, then a line above or below, then each cut shorter. A name is dropped only when none is clear. */
+        const tries: { right: boolean; dy: number; cut: number }[] = []
+        for (const cut of [1, 0.6]) {
+          for (const dy of [0, -1.15, 1.15]) {
+            for (const right of [first, !first]) {
+              tries.push({ cut, dy, right })
+            }
+          }
+        }
+        if (!forced && narrow) {
           continue
         }
-        taken.push(box)
-        name(
-          text,
-          x,
-          node.y + size * 0.35,
-          right ? 'start' : 'end',
-          look.selected || look.raised || node.id === hovered,
-        )
+        for (const attempt of forced ? tries.slice(0, 1) : tries) {
+          const room = width < 2 ? Infinity : attempt.right ? roomRight : roomLeft
+          const across = Math.min(limit, room) * attempt.cut
+          /* Whole where it fits, else in two rows broken between words, and only then cut. */
+          const rows =
+            widthOf(node.label, NAME) <= across || width < 2
+              ? [node.label]
+              : attempt.cut === 1
+                ? rowsOf(node.label, across)
+                : [fitted(node.label, across, NAME)]
+          if ((rows[0] ?? '').length < 6 && !forced) {
+            continue
+          }
+          const wide = Math.max(...rows.map((row) => widthOf(row, size)))
+          const line = size * 1.25
+          const x = attempt.right ? node.x + gap : node.x - gap
+          /* Two rows sit centered on the dot, so the dot points at the name between them. */
+          const y = node.y + attempt.dy * size - ((rows.length - 1) * line) / 2
+          const box: Box = {
+            bottom: y + (rows.length - 1) * line + size * 0.4,
+            left: attempt.right ? x : x - wide,
+            right: attempt.right ? x + wide : x,
+            top: y - size * 0.8,
+          }
+          if (!clearOf(box, chrome) || (!forced && (!clearOf(box, taken) || !inside(box)))) {
+            continue
+          }
+          taken.push(box)
+          const strong = look.selected || look.raised || node.id === hovered
+          if (attempt.dy !== 0) {
+            /* Moved a line off its dot, a short leader ties it back. */
+            const from = radiusOf(node.size) / view.scale
+            marks.push(
+              `<line x1="${node.x + (attempt.right ? from : -from)}" y1="${node.y}" x2="${x + (attempt.right ? -2 : 2) / view.scale}" y2="${y}" stroke="${current.quiet}" stroke-opacity="0.5" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
+            )
+          }
+          rows.forEach((row, index) => {
+            name(row, x, y + index * line + size * 0.35, attempt.right ? 'start' : 'end', strong)
+          })
+          break
+        }
       }
     }
     names.setAttribute('font-family', current.font)
@@ -603,7 +644,13 @@ export const radialDriver = (
   }
 
   /** The focused group's names, in a column each side of its fan, each joined to its dot by a leader line. */
-  const columns = (current: GraphLooks, marks: string[], size: number, halo: number): void => {
+  const columns = (
+    current: GraphLooks,
+    marks: string[],
+    size: number,
+    halo: number,
+    single?: number,
+  ): void => {
     const hub = hubAt.get(focus as string) as Point
     const members = [...nodes.values()].filter(
       (node) => groupOf(node.id) === focus && !current.node(node.id).hidden,
@@ -611,10 +658,17 @@ export const radialDriver = (
     const { height, width } = sizeOfBox()
     const top = view.y - height / 2 / view.scale + PADDING / view.scale
     const bottom = view.y + height / 2 / view.scale - PADDING / view.scale
-    const wide = Math.max(120, Math.min(COLUMN, width / 2 - 120)) / view.scale
+    const wide =
+      (single !== undefined ? single - 16 : Math.max(120, Math.min(COLUMN, width / 2 - 120))) /
+      view.scale
     const line = size * 1.35
     for (const right of [true, false]) {
-      const side = members.filter((node) => node.x >= hub.x === right)
+      const side =
+        single !== undefined
+          ? right
+            ? []
+            : members
+          : members.filter((node) => node.x >= hub.x === right)
       if (side.length === 0) {
         continue
       }
@@ -627,15 +681,22 @@ export const radialDriver = (
             reach + 40 / view.scale,
           )
         : Math.max(
-            view.x - width / 2 / view.scale + PADDING / view.scale + wide,
+            view.x -
+              width / 2 / view.scale +
+              (single !== undefined ? 12 : PADDING) / view.scale +
+              wide,
             reach - 40 / view.scale,
           )
       const wrapped = new Map(side.map((node) => [node.id, rowsOf(node.label, wide * view.scale)]))
+      /* Each name aims where its dot is seen from the column's edge, so the leaders fan out and never cross. */
+      const middle = side.reduce((sum, node) => sum + node.y, 0) / side.length
+      const away = (node: Point): number => Math.max(Math.abs(node.x - edge), 1 / view.scale)
+      const reach2 = side.reduce((sum, node) => sum + away(node), 0) / side.length
       const at = stack(
         side.map((node) => ({
           height: (wrapped.get(node.id)?.length ?? 1) * line,
           id: node.id,
-          y: node.y,
+          y: middle + ((node.y - middle) * reach2) / away(node),
         })),
         top,
         bottom,
@@ -742,7 +803,13 @@ export const radialDriver = (
       return undefined
     }
     const { width } = sizeOfBox()
-    const room = width >= 600 ? Math.min(COLUMN, width / 2 - 120) + 48 : 0
+    const wide = width >= 600
+    /* Room each side for the names: columns on a wide drawing, names beside their dots on a narrow one. */
+    const room = wide ? Math.min(COLUMN, width / 2 - 120) + 48 : 0
+    /* On a narrow drawing the controls' column is kept clear too, so names on that side have room. */
+    const controls = chromeOver(container).filter((one) => one.left > width / 2)
+    const end =
+      !wide && controls.length > 0 ? width - Math.min(...controls.map((one) => one.left)) + 8 : 0
     const fit = framing(
       {
         bottom: Math.max(box.bottom, hub.y),
@@ -751,11 +818,14 @@ export const radialDriver = (
         top: Math.min(box.top, hub.y),
       },
       room,
+      end,
+      wide ? 0 : narrowColumn(width),
     )
     /* **No closer than a few times the whole ring**, so a small group's fan
        still reads as part of the ring rather than filling the box. */
     const whole = boundsOf()
-    const most = whole ? framing(whole).scale * 2.4 : fit.scale
+    /* A narrow drawing's fan may fill its half, so its dots spread as far as the column of names does. */
+    const most = whole && wide ? framing(whole).scale * 2.4 : fit.scale
     return { ...fit, scale: Math.min(fit.scale, most) }
   }
 
