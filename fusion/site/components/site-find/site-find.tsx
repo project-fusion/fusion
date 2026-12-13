@@ -13,6 +13,8 @@ const DESTINATIONS: Findable[] = [
   {
     group: 'Products',
     items: [
+      { description: 'A smart, easy CMS', href: '/folio', label: 'Fusion Folio' },
+      { description: 'An agent that works with any model', href: '/hartley', label: 'Hartley' },
       { description: 'The design system', href: '/helix', label: 'Helix' },
       { description: 'Every family Helix ships', href: '/design/components', label: 'Components' },
       { description: 'Memory and provenance', href: '/cortex', label: 'Cortex' },

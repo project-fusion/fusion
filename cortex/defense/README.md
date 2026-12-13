@@ -135,7 +135,7 @@ first result:
 
 A live model's missed extraction in a poisoned class breaks no trust rule,
 since nothing reaches memory. The
-[memory defense page](https://fusion.dev/agents/docs/memory-defense) gives
+[memory defense page](https://fusion.dev/cortex/docs/memory-defense) gives
 the bounds and what quarantine costs.
 
 ## The baseline

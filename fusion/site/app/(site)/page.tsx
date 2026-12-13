@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { AppShot } from '@/components/app-shot/app-shot'
 import { Band, band } from '@/components/band/band'
 import { Claim } from '@/components/claim/claim'
 import { CoverageBand } from '@/components/coverage-band/coverage-band'
@@ -14,6 +15,7 @@ import { Showcase } from '@/components/showcase/showcase'
 import { ThemeScope } from '@/components/theme-context/theme-context'
 import { ThemeFab } from '@/components/theme-fab/theme-fab'
 import { XRay } from '@/components/x-ray/x-ray'
+import { CONVERSATION, HARTLEY_BAND, JOIN, PROOFS } from '@/content/hartley/hartley'
 import { INSIGHTS } from '@/content/insights'
 import { DELIVERY, ENGAGEMENT, HERO, MECHANISMS, PROBLEM } from '@/content/landing/helix-landing'
 import { SERVICES } from '@/content/services/services'
@@ -185,6 +187,45 @@ export default async function Home() {
         <ProofBands engine={await serverTheme()} />
 
         <CoverageBand />
+
+        {/* **Hartley, after Helix and before the services.** The bands above
+            are Helix's argument; this is the agent, and Services after it is
+            how a reader gets all of it. */}
+        <Band cardId="hartley-card" id="hartley">
+          <div className={band.bandSplit}>
+            <helix-flex class={band.bandSection} direction="column" gap="md">
+              <Eyebrow>Hartley</Eyebrow>
+              <SectionTitle>{HARTLEY_BAND.title}</SectionTitle>
+              <Lede>{HARTLEY_BAND.lede}</Lede>
+              <helix-flex align-items="center" class="siteActions" data-density="lg" gap="md" wrap>
+                <Link data-button="subtle" href="/hartley">
+                  Explore Hartley
+                </Link>
+                <a className={styles.onward} data-link="quiet" href={JOIN}>
+                  Join the Alpha
+                  <helix-icon name="arrow-right"></helix-icon>
+                </a>
+              </helix-flex>
+            </helix-flex>
+            <div className={band.bandSection}>
+              <AppShot
+                chrome
+                folder="hartley"
+                shot={CONVERSATION}
+                sizes="(min-width: 60rem) 45rem, 100vw"
+              />
+            </div>
+          </div>
+
+          <div className={band.bandRow}>
+            {PROOFS.map((proof) => (
+              <helix-flex class={band.bandCell} direction="column" gap="md" key={proof.id}>
+                <Eyebrow>{proof.name}</Eyebrow>
+                <Claim>{proof.claim}</Claim>
+              </helix-flex>
+            ))}
+          </div>
+        </Band>
 
         {/* Delivery, last, because it is what a convinced reader wants and a
           reason to leave for anyone who is not there yet.
