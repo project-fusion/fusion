@@ -5,7 +5,6 @@ import { property } from 'lit/decorators.js'
 import { styles as collectionErrorStyles } from '../../shared/collection/error.css.js'
 import { styles as collectionStateStyles } from '../../shared/collection/state.css.js'
 import { styles as liveStyles } from '../../shared/live/live.css.js'
-import { bleedConverter } from '../bleed.js'
 import { styles } from './table-root.css.js'
 import '../../checkbox/index.js'
 
@@ -43,7 +42,7 @@ import '../../checkbox/index.js'
  * @csspart live - A live region that repeats the empty and loading text, and says each step of a move, so screen readers announce it when it changes. Visually hidden in the styled tier.
  * @csspart table - The grid.
  *
- * @cssproperty --table-bleed - How far the headings' fill and a row's fill reach past their words with `bleed`. Defaults to `--helix-space-row-bleed`, which follows the density.
+ * @cssproperty --table-bleed - How far the headings' fill and a row's fill reach past their words. Defaults to `--helix-space-row-bleed`, which follows the density. No effect with `bleed="none"`.
  * @cssproperty --table-block-size - How tall the table's box is while `windowed`, when it scrolls its rows. 24em by default.
  * @cssproperty --table-columns - Track list for the columns. It overrides the track list worked out from the columns.
  * @cssproperty --table-drag-preview-background-color - The fill behind the copy of a row a pointer drags.
@@ -65,22 +64,25 @@ import '../../checkbox/index.js'
 @customElement('helix-table')
 export class HelixTable extends HelixHeadlessTable {
   /**
-   * Sets the words of its headings and rows on the table's own edge, with each fill reaching past it.
+   * How far the headings' fill and a row's fill reach past the words, at both ends of the row.
    *
-   * The words line up with a divider or a heading beside the table, and the
-   * headings' fill, a hover, a selection or the `current` row is drawn
+   * By default the words, the headings and the rules stay on the table's own
+   * edge, which lines them up with a divider or a heading beside the table, and
+   * the headings' fill, a hover, a selection or the `current` row is drawn
    * `--table-bleed` wider on each side, by a negative margin and the same
    * padding, so nothing moves. The parent has to leave that room: inside
    * `overflow: hidden` with no inline padding, the fill and the focus ring are
    * cut at the table's edge. The negative margin is on the table itself, so a
    * margin of your own on its inline sides, such as `margin: 0 auto`, replaces it.
    *
-   * `inset` keeps a row's fill off the rules, a gap above and below it, rounded
-   * at both ends as a menu draws its highlight: for a table set inside a card or
-   * a panel of its own, where a fill meeting the lines reads as a band.
+   * - `inset` keeps a row's fill off the rules, a gap above and below it, rounded
+   *   at both ends as a menu draws its highlight: for a table set inside a card
+   *   or a panel of its own, where a fill meeting the lines reads as a band.
+   * - `none` ends the fill at the words, for a table set flush in a box with no
+   *   room around it.
    */
-  @property({ converter: bleedConverter, reflect: true })
-  bleed: boolean | 'inset' = false
+  @property({ reflect: true })
+  bleed?: 'inset' | 'none'
 
   static override tier = 'helix-'
 

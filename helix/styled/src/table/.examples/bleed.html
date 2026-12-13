@@ -1,13 +1,14 @@
-<!-- @summary A table comparing plans, its headings filled and your own plan marked `current`, drawn without `bleed` and with it, where each fill reaches past the words. -->
+<!-- @summary A table comparing plans, its headings filled and your own plan marked `current`, drawn with `bleed="none"`, where each fill ends at the words, and as a table draws it by default, where each fill reaches past them. -->
 <link
   href="styles.css"
   rel="stylesheet"
 >
 
 <div class="panel">
-  <p class="heading">Without bleed</p>
+  <p class="heading">Ending at the words</p>
   <helix-divider></helix-divider>
   <helix-table
+    bleed="none"
     class="plans"
     label="Plans"
   >
@@ -37,10 +38,9 @@
 </div>
 
 <div class="panel">
-  <p class="heading">With bleed</p>
+  <p class="heading">Reaching past the words</p>
   <helix-divider></helix-divider>
   <helix-table
-    bleed
     class="plans"
     label="Plans"
   >

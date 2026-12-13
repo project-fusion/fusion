@@ -4,9 +4,10 @@ export function Example() {
   return (
     <>
       <div className="panel">
-        <p className="heading">Without bleed</p>
+        <p className="heading">Ending at the words</p>
         <helix-divider></helix-divider>
         <helix-table
+          bleed="none"
           className="plans"
           label="Plans"
         >
@@ -36,10 +37,9 @@ export function Example() {
       </div>
 
       <div className="panel">
-        <p className="heading">With bleed</p>
+        <p className="heading">Reaching past the words</p>
         <helix-divider></helix-divider>
         <helix-table
-          bleed
           className="plans"
           label="Plans"
         >
