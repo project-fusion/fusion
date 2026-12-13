@@ -345,6 +345,20 @@ pub(crate) async fn withdraw_all(database: &Database, author: &str) -> Result<u6
     Ok(withdrawn.rows_affected())
 }
 
+/// Whether the request `id` is still in `state`.
+pub(crate) async fn still(database: &Database, id: Uuid, state: &str) -> Result<bool, Refusal> {
+    let mut transaction = database.begin().await.map_err(failed)?;
+    let held: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM requests WHERE id = $1 AND state = $2)")
+            .bind(id)
+            .bind(state)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(failed)?;
+    transaction.commit().await.map_err(failed)?;
+    Ok(held)
+}
+
 /// The request `id`.
 pub(crate) async fn one(database: &Database, id: Uuid) -> Result<Option<Pending>, Refusal> {
     let mut transaction = database.begin().await.map_err(failed)?;

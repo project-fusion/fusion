@@ -99,7 +99,7 @@ fn refusal(error: &Error) -> Refusal {
             Refusal::new(503, "busy", "The organization's memory is busy: try again.")
         }
         Error::Conflict(why) => Refusal::new(409, "conflict", why.clone()),
-        Error::NotFound(_) => Refusal::not_found("No such fact."),
+        Error::NotFound(_) => Refusal::not_found("Not found."),
         // The switch's own refusal, when the organization's schema is not there.
         Error::Storage(why)
             if why.contains(" does not exist")
@@ -299,6 +299,10 @@ impl Server {
         }
         let mut written = Vec::new();
         for item in &found.items {
+            // Forgetting its person withdraws a request: stop writing then.
+            if !requests::still(&on.held, id, "approving").await? {
+                break;
+            }
             let episode = Episode {
                 id: Id(item.episode),
                 ..Episode::new(item.text.clone(), Id(found.id))
@@ -314,7 +318,15 @@ impl Server {
             written.push(item.episode);
         }
         if !requests::shift(&on.held, id, "approving", "approved").await? {
-            // Withdrawn meanwhile, as forgetting its person does.
+            // Withdrawn meanwhile, as forgetting its person does: what this
+            // approval wrote is forgotten too, so forgotten memory never
+            // comes back through an approval that was already running.
+            for episode in &written {
+                on.store
+                    .forget_episode(Id(*episode))
+                    .await
+                    .map_err(stored)?;
+            }
             return Err(Refusal::new(
                 409,
                 "conflict",
