@@ -1,0 +1,28 @@
+[package]
+name = "fusion-cortex-server"
+description = "Hosted team memory. An HTTP service over shared Postgres stores, one schema per organization."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version = "0.0.0-dev"
+
+[dependencies]
+async-trait.workspace = true
+chrono.workspace = true
+fusion-cortex-core = { workspace = true, features = ["postgres"] }
+fusion-cortex-engram = { workspace = true, features = ["postgres"] }
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx = { workspace = true, features = ["postgres"] }
+tokio = { workspace = true, features = ["net", "sync", "time"] }
+uuid.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+
+[lints]
+workspace = true
