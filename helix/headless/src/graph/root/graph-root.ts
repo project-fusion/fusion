@@ -65,7 +65,8 @@ const LONG_LAYOUT = 5000
  * The frame draws no graph itself. A force layout of thousands of notes is
  * physics and WebGL, which a renderer such as Sigma.js does, and an
  * architecture diagram is drawn by `isometricDriver` from
- * `@fusion.dev/helix-graph/isometric`. Put the drawing's box in the frame, and
+ * `@fusion.dev/helix-graph/isometric`, and a ring of groups by `radialDriver`
+ * from `@fusion.dev/helix-graph/radial`. Put the drawing's box in the frame, and
  * `connectGraph` from `@fusion.dev/helix-graph` draws `nodes` and `links` in
  * it and keeps it in step with the frame.
  *

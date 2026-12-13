@@ -1,0 +1,194 @@
+import '@fusion.dev/helix-testing/dom/register'
+import { beforeAll, describe, expect, test } from 'bun:test'
+import { registerDom } from '@fusion.dev/helix-testing/dom'
+import type { GraphLooks, NodeLook } from '../connect-graph/looks.js'
+
+let radialDriver: typeof import('./radial-driver.js').radialDriver
+let rowsOf: typeof import('./radial-driver.js').rowsOf
+
+beforeAll(async () => {
+  registerDom()
+  ;({ radialDriver, rowsOf } = await import('./radial-driver.js'))
+})
+
+/* The drawing, after the connector has handed the driver a graph and its
+ * groups. The layout is held by `geometry.pure.spec.ts`; what is here is what
+ * the driver writes into the page and how it answers the frame. */
+
+const looksOf = (
+  over: Partial<Record<string, Partial<NodeLook>>> = {},
+  raised: string[] = [],
+): GraphLooks => ({
+  colorOf: () => 'rgb(40, 120, 200)',
+  font: 'Inter',
+  ground: 'rgb(250, 250, 250)',
+  ink: 'rgb(10, 10, 10)',
+  link: (source, target) => ({
+    color: 'rgb(0, 0, 255)',
+    hidden: false,
+    raised: raised.includes(source) || raised.includes(target),
+  }),
+  node: (id) => ({
+    color: 'rgb(40, 120, 200)',
+    glow: 0,
+    hidden: false,
+    label: 'room',
+    raised: false,
+    selected: false,
+    ...over[id],
+  }),
+  overlay: 'rgb(255, 255, 255)',
+  quiet: 'rgb(90, 90, 90)',
+})
+
+const nodes = [
+  { id: 'trust', label: 'Only a person raises trust', size: 2, x: 0, y: 0 },
+  { id: 'hosted', label: 'Hosted team memory', size: 2, x: 0, y: 0 },
+  { id: 'border', label: 'Light borders match Helix', size: 1, x: 0, y: 0 },
+  { id: 'free', label: 'Free AI is $0.20 a day', size: 1, x: 0, y: 0 },
+]
+
+const links = [
+  { source: 'trust', target: 'hosted' },
+  { source: 'hosted', target: 'border' },
+]
+
+const groups = [
+  { color: 'rgb(10, 10, 10)', faded: false, ids: ['free'], name: 'Company' },
+  { color: 'rgb(200, 60, 60)', faded: false, ids: ['trust', 'hosted'], name: 'Cortex' },
+  { color: 'rgb(60, 60, 200)', faded: false, ids: ['border'], name: 'Helix' },
+]
+
+const drawn = (over: Partial<Record<string, Partial<NodeLook>>> = {}, raised: string[] = []) => {
+  const box = document.createElement('div')
+  document.body.append(box)
+  const driver = radialDriver(box, { center: 'Company' })
+  driver.groups?.(groups)
+  driver.draw({ links, nodes })
+  driver.look(looksOf(over, raised))
+  const svg = box.querySelector('svg') as SVGSVGElement
+  const layer = (name: string) => svg.querySelector(`[data-layer="${name}"]`) as SVGGElement
+  return { box, driver, layer, svg }
+}
+
+describe('radialDriver', () => {
+  test('draws an SVG in the box, hidden from a reader, who reads the frame’s list', () => {
+    const { svg } = drawn()
+    expect(svg.getAttribute('aria-hidden')).toBe('true')
+    expect(svg.getAttribute('viewBox')?.split(' ')).toHaveLength(4)
+  })
+
+  test('draws a hub for each group with how many notes it holds, and the center group’s in the middle', () => {
+    const { layer } = drawn()
+    const hubs = [...layer('hubs').querySelectorAll('[data-hub]')]
+    expect(hubs.map((hub) => hub.getAttribute('data-hub')).sort()).toEqual([
+      'Company',
+      'Cortex',
+      'Helix',
+    ])
+    const cortex = hubs.find((hub) => hub.getAttribute('data-hub') === 'Cortex')
+    expect(cortex?.querySelector('text')?.textContent).toBe('2')
+    const company = hubs
+      .find((hub) => hub.getAttribute('data-hub') === 'Company')
+      ?.querySelector('circle')
+    expect(company?.getAttribute('cx')).toBe('0')
+    expect(company?.getAttribute('cy')).toBe('0')
+  })
+
+  test('lays its notes out itself, whatever place they came with, each joined to its hub by a spoke', () => {
+    const { layer } = drawn()
+    const dots = [...layer('notes').querySelectorAll('[data-id]')]
+    expect(dots).toHaveLength(4)
+    const trust = dots
+      .find((dot) => dot.getAttribute('data-id') === 'trust')
+      ?.querySelectorAll('circle')[1]
+    /* Cortex is the first group on the ring, straight up, so its notes sit above the middle. */
+    expect(Number(trust?.getAttribute('cy'))).toBeLessThan(0)
+    /* A spoke for each note, and one from the middle to each hub on the ring. */
+    expect(layer('spokes').querySelectorAll('line')).toHaveLength(6)
+  })
+
+  test('draws no links at rest, and the selection’s links when a note is selected', () => {
+    const rest = drawn()
+    expect(rest.layer('links').children).toHaveLength(0)
+    const selected = drawn({ hosted: { selected: true } }, ['hosted'])
+    const paths = selected.layer('links').querySelectorAll('path')
+    expect(paths).toHaveLength(2)
+    /* Each is a curve, bowed clear of its hub. */
+    expect(paths[0]?.getAttribute('d')).toContain('Q')
+  })
+
+  test('rings the selected note in the page’s ink and names it', () => {
+    const { layer } = drawn({ trust: { label: 'always', selected: true } })
+    const dot = layer('notes').querySelector('[data-id="trust"]')
+    expect(dot?.querySelector('circle[stroke="rgb(10, 10, 10)"]')).not.toBeNull()
+    expect(layer('names').textContent).toContain('Only a person raises trust')
+  })
+
+  test('tells the frame a press on a note, and moves in on a group pressed at its hub', () => {
+    const { driver, layer } = drawn()
+    const pressed: (string | undefined)[] = []
+    driver.onPress?.((id) => pressed.push(id))
+    const press = (target: Element | null | undefined) => {
+      target?.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }),
+      )
+      target?.dispatchEvent(
+        new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 }),
+      )
+    }
+    press(layer('notes').querySelector('[data-id="border"] circle'))
+    expect(pressed).toEqual(['border'])
+    press(layer('hubs').querySelector('[data-hub="Cortex"] circle'))
+    expect(driver.focused()).toBe('Cortex')
+    /* The hub of the group in view takes its color, and pressing it again goes back to the ring. */
+    expect(layer('hubs').querySelector('[data-hub="Cortex"] circle')?.getAttribute('fill')).toBe(
+      'rgb(200, 60, 60)',
+    )
+    press(layer('hubs').querySelector('[data-hub="Cortex"] circle'))
+    expect(driver.focused()).toBeUndefined()
+  })
+
+  test('in a focused group, fades the others away and stands its names in columns with leader lines', () => {
+    const { driver, layer } = drawn()
+    driver.focus('Cortex', false)
+    const helix = layer('notes').querySelector('[data-id="border"]')
+    expect(helix?.getAttribute('opacity')).toBe('0.15')
+    expect(layer('names').querySelectorAll('path').length).toBe(2)
+    expect(layer('names').textContent).toContain('Hosted team')
+    driver.focus(undefined, false)
+    expect(layer('names').querySelectorAll('path')).toHaveLength(0)
+  })
+
+  test('never focuses the center group, which is the ring’s middle', () => {
+    const { driver } = drawn()
+    driver.focus('Company', false)
+    expect(driver.focused()).toBeUndefined()
+  })
+
+  test('tells the frame where it put every note once it has laid them out', async () => {
+    const { driver } = drawn()
+    const told = await new Promise<ReadonlyMap<string, { x: number; y: number }>>((done) => {
+      driver.settle?.(new Set(['free']), (positions) => done(positions))
+    })
+    expect([...told.keys()].sort()).toEqual(['border', 'free', 'hosted', 'trust'])
+  })
+
+  test('takes itself out of the box when it stops', () => {
+    const { box, driver } = drawn()
+    driver.stop?.()
+    expect(box.querySelector('svg')).toBeNull()
+  })
+})
+
+describe('rowsOf', () => {
+  test('keeps a short name on one row, and breaks a long one between words into two', () => {
+    expect(rowsOf('Hosted team memory', 400)).toEqual(['Hosted team memory'])
+    const rows = rowsOf(
+      'Only a person at the terminal can raise trust, and consolidation reads each level apart',
+      200,
+    )
+    expect(rows).toHaveLength(2)
+    expect(rows[1]?.endsWith('…')).toBe(true)
+  })
+})
