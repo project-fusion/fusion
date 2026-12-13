@@ -26,6 +26,8 @@ use chrono::{DateTime, Utc};
 use fusion_cortex_core::Error;
 use fusion_cortex_engram::shared::{client, private, Shared};
 use fusion_rules::error::{Failure, Outcome};
+
+use crate::memory::Copier;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::{
@@ -120,6 +122,11 @@ struct Credentials {
     organization: Uuid,
     refresh: String,
     service: String,
+    /// This sign-in's own id, made at `cortex login`, which the copies of
+    /// shared facts it placed in this computer's traces carry, so signing
+    /// out deletes those alone.
+    #[serde(default)]
+    sign_in: Uuid,
 }
 
 impl fmt::Debug for Credentials {
@@ -149,9 +156,13 @@ pub struct Left {
     /// Whether the platform ended the session too. Where it did not, the
     /// refresh token lives on there until it is revoked.
     pub ended: bool,
-    /// How many trace nodes held copies of shared facts, or were built on
-    /// them, and were deleted: a computer signed out keeps none.
+    /// How many trace nodes held copies of shared facts this sign-in
+    /// placed, or were built on them, and were deleted from the store this
+    /// command opened.
     pub copies_forgotten: usize,
+    /// The sign-in that was forgotten, whose copies go.
+    #[serde(skip)]
+    pub copier: Option<Copier>,
 }
 
 /// The folder the credentials file is kept in, in `data`.
@@ -212,6 +223,7 @@ pub async fn login(place: &Place, data: &Path, show: impl FnOnce(&str)) -> Outco
         organization: place.organization,
         refresh: tokens.refresh,
         service: place.service.clone(),
+        sign_in: Uuid::new_v4(),
     };
     Shared::exchange(&place.service, &kept.access, place.organization)
         .await
@@ -245,6 +257,22 @@ pub async fn shared(place: &Place, data: &Path) -> Outcome<Shared> {
     Shared::exchange(&place.service, &access, place.organization)
         .await
         .map_err(|error| refused_by_service(&error))
+}
+
+/// Who copies shared facts into this computer's traces for `place`: its
+/// organization, and the kept sign-in.
+///
+/// # Errors
+///
+/// [`Failure`] where there is no sign-in for `place`.
+pub fn copier(place: &Place, data: &Path) -> Outcome<Copier> {
+    let kept = read(data)?
+        .filter(|kept| place.holds(kept))
+        .ok_or_else(not_signed_in)?;
+    Ok(Copier {
+        organization: kept.organization,
+        sign_in: kept.sign_in,
+    })
 }
 
 /// The kept access token for `place`, refreshed under the lock where it ends
@@ -347,7 +375,12 @@ pub async fn logout(data: &Path) -> Outcome<Left> {
     let _lock = lock(data).await.ok();
     let path = credentials_path(data);
     let forgotten = path.exists();
-    let ended = match read_loose(data) {
+    let kept = read_loose(data);
+    let copier = kept.as_ref().map(|kept| Copier {
+        organization: kept.organization,
+        sign_in: kept.sign_in,
+    });
+    let ended = match kept {
         Some(kept) => end(kept).await,
         None => false,
     };
@@ -368,6 +401,7 @@ pub async fn logout(data: &Path) -> Outcome<Left> {
         forgotten,
         ended,
         copies_forgotten: 0,
+        copier,
     })
 }
 
@@ -877,6 +911,7 @@ mod tests {
             organization: place.organization,
             refresh: "refresh-old".to_owned(),
             service: place.service.clone(),
+            sign_in: Uuid::from_u128(5),
         }
     }
 
