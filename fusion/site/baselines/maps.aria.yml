@@ -210,14 +210,6 @@
   - paragraph: A Layers Menu
   - text: One button opens a menu with a tile for each layer you add. Press a tile to turn its layer on or off. A route and its dotted legs share one tile.
   - code: controls="layers"
-  - paragraph: Install
-  - heading "Install With One Command" [level=2]
-  - paragraph: Helix, the map connector, and MapLibre.
-  - text: Install
-  - button "Copy code, Install"
-  - code: bun add @fusion.dev/helix @fusion.dev/helix-map maplibre-gl
-  - link "Read the Maps Guide":
-    - /url: /design/docs/maps
   - paragraph: Parts
   - heading "Six Parts, From Elements to Tiles" [level=2]
   - paragraph: MapLibre or Leaflet draws the map itself.
@@ -246,6 +238,14 @@
       - paragraph: Data
       - paragraph: Tiles
       - text: Map tiles from OpenStreetMap, built by OpenFreeMap and served by Fusion at tiles.fusion.dev, with no API key or per-view cost. Active
+  - paragraph: Install
+  - heading "Install With One Command" [level=2]
+  - paragraph: Helix, the map connector, and MapLibre.
+  - text: Install
+  - button "Copy code, Install"
+  - code: bun add @fusion.dev/helix @fusion.dev/helix-map maplibre-gl
+  - link "Read the Maps Guide":
+    - /url: /design/docs/maps
 - contentinfo:
   - img "Fusion"
   - text: Fusion Development Group Interface and AI software.
