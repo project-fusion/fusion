@@ -177,3 +177,13 @@
     display: block;
   }
 }
+
+/* **On a phone the trace is read as words.** Six columns turned into rows
+   squeezed into one diagonal about 120px wide and 900px tall at 390, edges
+   bunched into one stroke and names on top of each other. The answers and the
+   ladder of what each one came from, under the drawing, carry the same walk. */
+@media (width < 40rem) {
+  .traceDrawing {
+    display: none;
+  }
+}

@@ -173,8 +173,11 @@
 /* **Two bands in a row share one gap.** Each band pads both of its ends, so two
    cards in a row stood 216px apart at 1440, twice the space a band puts around
    itself, and a page of cards read as a deck of separate slides. The second
-   band keeps a quarter of its top: 135 between cards at 1440 and 60 on a phone. */
-[data-band] + [data-band] {
+   band keeps a quarter of its top: 135 between cards at 1440 and 60 on a phone.
+   **Not a closing card**, which is its own band: its padding is the inset
+   inside the card, and a quarter of it put the heading 27px under the card's
+   top edge against 108 under the button. */
+[data-band] + [data-band]:not([data-closing]) {
   padding-block-start: calc(var(--site-band) / 4);
 }
 

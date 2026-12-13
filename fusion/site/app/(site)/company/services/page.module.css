@@ -101,15 +101,6 @@
   border-block-start: var(--helix-border-thin) solid var(--helix-material-border);
 }
 
-/* **One inset on a phone.** The card's sections drop their own padding under
-   40rem so the words start on the page's 24px line, and an offer kept its
-   `space-xl`, which put its text at 48 under a heading at 24. */
-@media (max-width: 40rem) {
-  .offer {
-    padding-inline: 0;
-  }
-}
-
 @media (min-width: 60rem) {
   .offerRow {
     grid-auto-columns: 1fr;
@@ -158,9 +149,13 @@
   font-size: var(--helix-text-md);
 }
 
+/* Side by side, as many as the document has: one panel takes the row rather
+   than half of it with the other half empty. */
 @media (min-width: 60rem) {
   .closingRow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-template-columns: none;
   }
 }
 
@@ -196,8 +191,11 @@
     opacity: 0.78;
   }
 
+  /* **One inset on a phone.** The card already holds its content on the
+     page's 24px line, so an offer padded by the inset again put its words at
+     48 under a heading at 24. */
   .offer {
-    padding-inline: var(--site-inset);
+    padding-inline: 0;
   }
 
   /* The two closing panels stack with the band's own rhythm between them rather

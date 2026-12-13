@@ -59,7 +59,9 @@
   inset-block-end: 0;
   inset-inline: 0;
   padding-block: var(--helix-space-md);
-  padding-inline: var(--helix-space-2xl);
+  /* The page's inset, so the controls start on the line the name and caption
+     above them start on. */
+  padding-inline: var(--site-inset);
   position: fixed;
   z-index: var(--helix-layer-sticky);
 }
@@ -167,9 +169,7 @@
 /* **On a phone the bar follows the field instead of covering it.** Fixed to the
    bottom of an 844px screen, the open bar rose to 268 and hid the page's name
    and caption, so the page had no heading. In flow, the field and its words
-   take the first screen and the controls start under them. The bar also takes
-   the page's 24px inset: at 48 a side the slider readouts were cut at the
-   right edge ("0.5" read "0."). */
+   take the first screen and the controls start under them. */
 @media (width < 48rem) {
   .auraStage {
     align-content: start;
@@ -185,7 +185,6 @@
   }
 
   .auraBar {
-    padding-inline: var(--helix-space-lg);
     position: relative;
   }
 }

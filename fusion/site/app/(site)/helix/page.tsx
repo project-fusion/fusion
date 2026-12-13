@@ -113,9 +113,9 @@ export default function Page() {
             <Eyebrow>Components</Eyebrow>
             <SectionTitle>Live Components, in Your Browser</SectionTitle>
           </helix-flex>
-          <div className={band.bandSection}>
-            <Showcase />
-          </div>
+          {/* Bare: the panel pads its own stage by the section's amount, so a
+              section around it set the components 32px in from the heading. */}
+          <Showcase />
         </Band>
 
         {/* The same places the masthead's band shows, from the same list, with
