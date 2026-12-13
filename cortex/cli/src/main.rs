@@ -17,6 +17,7 @@ mod decisions;
 mod defense;
 mod diff;
 mod hartley;
+mod login;
 mod memory;
 mod models;
 mod render;
@@ -359,6 +360,16 @@ enum Verb {
     /// `--live` runs the set on the configured model in place of the scripted
     /// one, and each measure is reported with its 95 percent upper bound.
     Defense(defense::Ask),
+    /// Sign in to your organization's shared memory.
+    ///
+    /// Opens the platform's sign-in in your browser, which comes back to this
+    /// computer on one of a few fixed ports, and keeps the sign-in in a file
+    /// only you can read. The config file's `shared` object says where the
+    /// memory, the sign-in, and the approval page are.
+    Login,
+    /// Forget the sign-in to your organization's shared memory, and end it
+    /// at the platform.
+    Logout,
 }
 
 /// What `cortex --version --json` prints: the version as one JSON object that
@@ -656,11 +667,57 @@ fn settings(options: Options) -> Outcome<Settings> {
     })
 }
 
+/// Where the organization's shared memory is, from the config file.
+fn place(settings: &Settings) -> Outcome<&login::Place> {
+    settings.shared.as_ref().ok_or_else(|| {
+        Failure::input("no shared memory", "the config file names none")
+            .hint("add a shared object, with service, organization, issuer, client and approvals, to the config file")
+    })
+}
+
+/// The folder a sign-in is kept in.
+fn data() -> Outcome<PathBuf> {
+    settings::data_dir()
+        .ok_or_else(|| Failure::input("no place to keep a sign-in", "there is no home directory"))
+}
+
+async fn sign_in(place: &login::Place, json: bool) -> Outcome<Code> {
+    let signed = login::login(place, &data()?, |address| {
+        eprintln!("Sign in in your browser. If it does not open, visit:\n{address}\n");
+        login::open_browser(address);
+    })
+    .await?;
+    emit(&signed, json, |signed| {
+        format!(
+            "Signed in to organization {}'s shared memory at {}.",
+            signed.organization, signed.service
+        )
+    });
+    Ok(Code::Ok)
+}
+
+async fn sign_out(json: bool) -> Outcome<Code> {
+    let left = login::logout(&data()?).await?;
+    emit(&left, json, |left| {
+        match (left.forgotten, left.ended) {
+            (false, _) => "There was no sign-in to forget.",
+            (true, true) => "Signed out here and at the platform.",
+            (true, false) => {
+                "Signed out here. The platform did not end its session, which lasts until it is revoked."
+            }
+        }
+        .to_owned()
+    });
+    Ok(Code::Ok)
+}
+
 async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
     let json = cli.options.json;
     let settings = settings(cli.options)?;
     let verb = match cli.verb {
         Verb::Context(ask) => return context::run(ask, &settings.read, json, paint).await,
+        Verb::Login => return sign_in(place(&settings)?, json).await,
+        Verb::Logout => return sign_out(json).await,
         Verb::Defense(ask) => {
             let ask = defense::Ask {
                 quarantine: settings.quarantine,
@@ -749,7 +806,9 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
             emit(&report, json, |report| render::replayed(report, paint));
             Ok(Code::Ok)
         }
-        Verb::Context(_) | Verb::Defense(_) => unreachable!("runs before memory opens"),
+        Verb::Context(_) | Verb::Defense(_) | Verb::Login | Verb::Logout => {
+            unreachable!("runs before memory opens")
+        }
     }
 }
 

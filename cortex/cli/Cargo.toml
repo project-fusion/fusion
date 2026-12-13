@@ -15,11 +15,14 @@ path = "src/main.rs"
 
 [dependencies]
 async-trait.workspace = true
+# PKCE's random verifier and its SHA-256 challenge, for `cortex login`.
+aws-lc-rs.workspace = true
+base64.workspace = true
 chrono.workspace = true
 # `env` reads each setting from a `CORTEX_` variable where no flag sets it.
 clap = { version = "4", features = ["derive", "env"] }
 fusion-cortex-core.workspace = true
-fusion-cortex-engram = { workspace = true, features = ["consolidate", "postgres", "sqlite"] }
+fusion-cortex-engram = { workspace = true, features = ["consolidate", "postgres", "shared", "sqlite"] }
 fusion-cortex-provider = { workspace = true, features = ["anthropic", "chat", "embeddings", "gemini", "http", "ollama", "responses"] }
 fusion-cortex-recall.workspace = true
 fusion-cortex-trace = { workspace = true, features = ["postgres", "sqlite"] }
@@ -29,6 +32,8 @@ fusion-cortex-trace = { workspace = true, features = ["postgres", "sqlite"] }
 # tables are one table.
 fusion-rules.workspace = true
 futures-util.workspace = true
+# The platform's token endpoint, for `cortex login`.
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # Hartley's backlog, opened read-only by `cortex context`.

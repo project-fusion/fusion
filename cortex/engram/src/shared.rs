@@ -116,7 +116,7 @@ impl std::fmt::Debug for Shared {
 
 /// Whether `base` keeps a bearer token private on the way: `https`, or plain
 /// `http` to this computer.
-fn private(base: &str) -> bool {
+pub fn private(base: &str) -> bool {
     if base.starts_with("https://") {
         return true;
     }
