@@ -13,6 +13,15 @@
 //! The tables go in the first schema of the connection's `search_path`, which
 //! `options[search_path]=…` in the URL sets.
 //!
+//! **A database can be held to one schema, and one role, for each
+//! transaction.** [`Database::within`] gives a handle whose
+//! [`Database::begin`] sets the role and the `search_path` with `SET LOCAL`
+//! before anything else runs, so they hold through a transaction-mode pooler,
+//! which passes no startup options on, and they end with the transaction. A
+//! service keeping many organizations in one database opens each through its
+//! own handle; where the login role holds nothing of its own and an empty
+//! `search_path`, a transaction begun without the switch finds no tables.
+//!
 //! **Behind a transaction-mode pooler, every statement is unnamed.**
 //! [`Database::query`] and [`Database::scalar`] mark a statement as one to
 //! prepare without a name when [`Database::prepared`] is off, and a store runs
@@ -41,6 +50,28 @@ fn storage_error(error: impl std::fmt::Display) -> Error {
 pub struct Database {
     pool: PgPool,
     prepared: bool,
+    within: Option<Within>,
+}
+
+/// The schema, and the role, a [`Database::within`] handle switches to at
+/// the start of each transaction.
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct Within {
+    schema: String,
+    role: Option<String>,
+}
+
+/// Whether `name` is a plain lowercase identifier: a letter or underscore,
+/// then letters, digits and underscores, 63 bytes at most, as Postgres keeps
+/// a name. Only such a name is switched to, since a role cannot be a bound
+/// parameter.
+fn plain(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    name.len() <= 63
+        && bytes
+            .next()
+            .is_some_and(|first| first.is_ascii_lowercase() || first == b'_')
+        && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
 }
 
 impl Database {
@@ -71,7 +102,47 @@ impl Database {
         Self {
             pool,
             prepared: !pooled,
+            within: None,
         }
+    }
+
+    /// The same pool, held to `schema` and, where given, `role`: each
+    /// transaction [`Database::begin`] starts runs `SET LOCAL ROLE` and sets
+    /// `search_path` to `schema` alone, for that transaction only.
+    ///
+    /// ```
+    /// # async fn run(database: fusion_cortex_core::postgres::Database) -> fusion_cortex_core::Result<()> {
+    /// let acme = database.within("org_0193a4", Some("org_0193a4_rw"))?;
+    /// assert_eq!(acme.schema(), Some("org_0193a4"));
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where `schema` or `role` is not a plain lowercase
+    /// identifier.
+    pub fn within(&self, schema: &str, role: Option<&str>) -> Result<Self> {
+        for name in std::iter::once(schema).chain(role) {
+            if !plain(name) {
+                return Err(Error::Storage(format!(
+                    "`{name}` is not a plain lowercase name, so it cannot be switched to"
+                )));
+            }
+        }
+        Ok(Self {
+            within: Some(Within {
+                schema: schema.to_owned(),
+                role: role.map(str::to_owned),
+            }),
+            ..self.clone()
+        })
+    }
+
+    /// The schema this handle switches to, where it is held to one.
+    #[must_use]
+    pub fn schema(&self) -> Option<&str> {
+        self.within.as_ref().map(|within| within.schema.as_str())
     }
 
     #[must_use]
@@ -102,13 +173,30 @@ impl Database {
         sqlx::query_scalar(sql).persistent(self.prepared)
     }
 
-    /// Starts a transaction.
+    /// Starts a transaction, switched to this handle's role and schema where
+    /// it is held to them.
     ///
     /// # Errors
     ///
-    /// [`Error::Storage`] if no connection can be had.
+    /// [`Error::Storage`] if no connection can be had, or the role cannot be
+    /// taken.
     pub async fn begin(&self) -> Result<sqlx::Transaction<'static, sqlx::Postgres>> {
-        self.pool.begin().await.map_err(storage_error)
+        let mut transaction = self.pool.begin().await.map_err(storage_error)?;
+        if let Some(within) = &self.within {
+            if let Some(role) = &within.role {
+                // `plain` admits no quote, so quoting it cannot be escaped.
+                sqlx::raw_sql(sqlx::AssertSqlSafe(format!("SET LOCAL ROLE \"{role}\"")))
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(storage_error)?;
+            }
+            self.query("SELECT set_config('search_path', $1, true)")
+                .bind(format!("\"{}\"", within.schema))
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+        }
+        Ok(transaction)
     }
 
     /// Brings the schema of `component` up to date: runs each of `steps` past
@@ -238,4 +326,28 @@ where
         std::panic::resume_unwind(error.into_panic());
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::plain;
+
+    #[test]
+    fn only_a_plain_lowercase_name_is_switched_to() {
+        for name in ["org_0193a4", "_held", "org_0193a4_rw"] {
+            assert!(plain(name), "{name}");
+        }
+        let long = "a".repeat(64);
+        for name in [
+            "",
+            "Org",
+            "9org",
+            "org-x",
+            "org\"; DROP",
+            "org x",
+            long.as_str(),
+        ] {
+            assert!(!plain(name), "{name}");
+        }
+    }
 }

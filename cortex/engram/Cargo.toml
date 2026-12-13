@@ -37,7 +37,8 @@ fusion-cortex-core.workspace = true
 fusion-cortex-provider = { workspace = true, features = ["http", "ollama"] }
 # The vector tests rank what a store finds the way a context would.
 fusion-cortex-recall.workspace = true
-tokio.workspace = true
+# The Postgres tests time a write that waits on another's lock.
+tokio = { workspace = true, features = ["time"] }
 
 [lints]
 workspace = true
