@@ -422,10 +422,10 @@
       - /url: /hartley
     - link "Helix":
       - /url: /helix
-    - link "Maps":
-      - /url: /maps
     - link "Cortex":
       - /url: /cortex
+    - link "Maps":
+      - /url: /maps
     - text: Company
     - link "Pricing":
       - /url: /pricing
