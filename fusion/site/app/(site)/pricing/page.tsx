@@ -12,6 +12,7 @@ import {
   PLANS,
   PRICING,
   QUESTIONS,
+  SET_FOR_YOU,
   SIGN_UP,
 } from '@/content/pricing/pricing'
 import { showsState, stateAppearance } from '@/content/products/products'
@@ -112,9 +113,6 @@ export default function Page() {
               </label>
             ))}
           </fieldset>
-          <helix-text as="p" class={`${styles.caption} ${styles.phoneNote}`} emphasis="muted">
-            {COMPARE_NOTE}
-          </helix-text>
 
           <div className={styles.plans}>
             {PLANS.map((plan, index) => (
@@ -174,11 +172,15 @@ export default function Page() {
                       </div>
                     ))}
                   </dl>
-                  {plan.note && <p className={styles.planNote}>{plan.note}</p>}
+                  <p className={styles.planNote}>{plan.badgeLine}</p>
                 </div>
               </article>
             ))}
           </div>
+
+          <helix-text as="p" class={`${styles.caption} ${styles.phoneNote}`} emphasis="muted">
+            {COMPARE_NOTE}
+          </helix-text>
 
           {/* **Agency and Enterprise, one panel under the cards.** They are
               Folio plans too, sold by conversation, so they close the plans
@@ -211,14 +213,9 @@ export default function Page() {
               a heading a step below Folio's own. On a phone the cards above
               hold it. */}
           <div className={styles.compare}>
-            <div className={styles.sectionHead}>
-              <helix-text as="h3" class={styles.compareTitle} id="limits">
-                Compare Every Folio Limit
-              </helix-text>
-              <helix-text as="p" class={styles.caption} emphasis="muted">
-                {COMPARE_NOTE}
-              </helix-text>
-            </div>
+            <helix-text as="h3" class={styles.compareTitle} id="limits">
+              Compare Every Folio Limit
+            </helix-text>
             <div className={styles.tableFrame}>
               <table aria-labelledby="limits" className={styles.table}>
                 <colgroup>
@@ -232,7 +229,7 @@ export default function Page() {
                     with each plan's action in its column. */}
                 <thead>
                   <tr>
-                    <td />
+                    <td className={styles.cornerNote}>{COMPARE_NOTE}</td>
                     {PLANS.map((plan, index) => (
                       <th data-lead={index === LEAD ? '' : undefined} key={plan.name} scope="col">
                         <span className={styles.columnName}>{plan.name}</span>
@@ -272,7 +269,9 @@ export default function Page() {
                           {value}
                         </td>
                       ))}
-                      <td data-muted="">{contactCell(limit)}</td>
+                      <td data-muted={contactCell(limit) === SET_FOR_YOU ? '' : undefined}>
+                        {contactCell(limit)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
