@@ -1,0 +1,119 @@
+---
+title: The Brain Snapshot
+description: 'The cortex.brain/1 document a team memory view reads: facts, their lineage, the change log, and what waits for a yes.'
+---
+
+# The Brain Snapshot
+
+A view of an organization's team memory, such as a map of its facts, reads one
+JSON document: `cortex.brain/1`. The document is the first frame of that memory
+for one reader, plus enough of the change log to replay it. A server builds it
+from the hosted team memory routes, under that reader's own token, so the
+document holds only what the reader may read and the browser never holds a
+token.
+
+```json
+{
+  "format": "cortex.brain/1",
+  "org": "acme",
+  "generated": "2026-12-13T07:00:00Z",
+  "seq": 594,
+  "projects": ["Billing", "Design", "Support"],
+  "facts": [],
+  "why": {},
+  "changes": [],
+  "requests": []
+}
+```
+
+## Top-Level Fields
+
+| Field | Type | Read from | Holds |
+|---|---|---|---|
+| `format` | string | | Always `cortex.brain/1`. A reader refuses another major version. |
+| `org` | string | the route's organization | The organization's address. |
+| `generated` | ISO time | the server | When the server built the document. |
+| `seq` | integer | `GET facts` | The newest change the document includes. The stream resumes from it with `GET changes?after=<seq>`, which sends each later change as a Server-Sent Event. |
+| `projects` | string[] | the reader's project scopes | The projects to draw, in order. The organization scope is always present and is drawn in the middle. |
+| `facts` | Fact[] | `GET facts` | The current and held facts the reader may read. Superseded and forgotten facts are left out. |
+| `why` | object | `GET facts/{id}/why` | The lineage of each fact, by fact id, including the superseded facts a listed fact replaced. |
+| `changes` | Change[] | `GET changes?after=` | The change log in ascending `seq`, from a starting point the server chooses. |
+| `requests` | Request[] | `GET requests` | What waits for this reader's yes. |
+
+## A Fact
+
+| Field | Type | Holds |
+|---|---|---|
+| `id` | string | The Engram fact id, a UUIDv7. |
+| `content` | string | The fact's text, as stored. |
+| `scope` | `{kind, name?}` | `kind` is `project`, `team` or `organization`, and `name` names the project or team. Personal facts never appear. |
+| `trust` | string | `person`, `workspace`, `tool` or `untrusted`. |
+| `confidence` | number | From 0 to 1, after decay. |
+| `held` | boolean | Below the scope's placement bar until a person confirms it. |
+| `contested` | boolean | Whether another fact contests this one. |
+| `contests` | string or null | The more trusted fact this one contests. |
+| `superseded_by` | string or null | Set only on superseded facts inside `why`. |
+| `updated_at` | ISO time | The fact's last change. |
+| `sources` | Source[] | Its episodes, each `{episode, author, at, role}`, where `role` is `derived` or `reinforced`. |
+| `seq` | integer | The newest change that touched the fact. |
+
+## A Fact's Lineage
+
+Each entry in `why` is `{fact, sources, supersedes, superseded_by, contested_by}`:
+
+- `fact` is the fact.
+- `sources` adds each episode's `summary` and `trust`. A member reads these
+  summaries, never the raw episodes.
+- `supersedes` lists the facts this one replaced.
+- `contested_by` lists the ids of the facts that contest it.
+
+## A Change
+
+Each change is `{seq, at, kind, fact, episode, author, summary, scope, scope_name, trust, state}`,
+as `GET changes` returns it:
+
+- `kind` is `episode.recorded`, `fact.asserted`, `fact.superseded`,
+  `fact.reinforced`, `fact.contested`, `fact.confirmed`, `fact.forgotten` or
+  `episode.forgotten`.
+- `state` is `current`, `held`, `contested`, `superseded` or `forgotten` for a
+  fact, and `pending` or `recorded` for an episode.
+- The earlier rows of a forgotten item carry an empty `summary`.
+
+## A Request
+
+Each request is `{id, kind, author, trust, scope, text, expires_at}`:
+
+- `kind` is `share` or `ingest`.
+- `text` is exactly what will be stored when the reader approves it.
+- `expires_at` is 24 hours after the request was made.
+
+## An Author
+
+An author is a string in one of these forms:
+
+- `person:<account>`
+- `session:<trace>`
+- `tool:<name>@<digest>`
+- a source address, such as a pull request's URL
+
+A view shows a person's display name from the platform, never the raw account.
+
+## Rules
+
+- **Fields are only added within a major version.** A new optional field can
+  appear in `cortex.brain/1`, and a reader ignores fields it does not know.
+  Renaming or removing a field, or changing what it means, makes
+  `cortex.brain/2`.
+- **One document is for one reader.** The server filters by scope. A browser
+  never filters for permissions.
+- **No write goes through the document.** Each write is its own route, and its
+  result arrives as rows on the change stream:
+  - Confirm a fact with `POST facts/{id}/confirm`, after a fresh sign-in.
+  - Correct a fact by recording an episode; the service supersedes the fact.
+  - Forget an episode with `DELETE episodes/{id}`.
+  - Approve a request with `POST requests/{id}/approve`.
+- **Time travel happens in the reader.** A fact was current at a time T when it
+  was asserted by T and not superseded by T, which `why` and `changes` show. It
+  needs no route of its own.
+- **A question goes to `POST nearest`.** The service embeds the question and
+  ranks the current facts with Recall's scorer.

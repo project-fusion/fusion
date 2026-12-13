@@ -114,6 +114,14 @@ export const pages: DocPage[] = [
     slug: 'memory-defense',
     title: 'Keeping poisoned text out of memory',
   },
+  {
+    description:
+      'The cortex.brain/1 document a team memory view reads: facts, their lineage, the change log, and what waits for a yes.',
+    order: 7,
+    section: 'Guides',
+    slug: 'brain-snapshot',
+    title: 'The Brain Snapshot',
+  },
 ]
 
 export const findPage = (slug: string): DocPage | undefined =>
