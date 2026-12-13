@@ -1,21 +1,30 @@
 import type { PageCopy } from '@/content/copy/copy'
-import type { Proof } from '@/content/hartley/hartley'
+import type { Proof, Shot } from '@/content/hartley/hartley'
 import { FOLIO } from '@/utils/site/site'
 
 /*
  * The Folio page, as data: the words the page lays out and its `.md`
  * renders, and the pictures beside them.
  *
- * **No pictures yet, and never a client's.** The app's pictures come from a
- * pull request's preview signed in as the preview robot (products,
- * `workbench/README.md`, "Pictures of a preview"), and only from a demo
- * workspace with sample content; a client's workspace is never shown on the
- * public site. Until the robot has one, each claim has its words alone. Every action
+ * **The pictures are a demo workspace's, and never a client's.** They are the
+ * app at a pull request's preview, signed in as the preview robot (products,
+ * `workbench/README.md`, "Pictures of a preview"), on Fusion Demo, a
+ * workspace started from the template with sample content: Home in the hero,
+ * and its Pages for the content claim. Changes has no picture until the demo
+ * has changes to show. Every action
  * goes to folio.fusion.dev (launch plan D8).
  */
 
 /** The page's one ask, while new workspaces wait for a place. */
 export const START = { href: FOLIO, label: 'Join the Waitlist' }
+
+/** Home, which the hero shows: the live site, what waits on you, and the latest changes. */
+export const HOME: Shot = {
+  alt: 'Home in Folio for the Fusion Demo workspace: a Live Site card, cards for what is waiting on you and the recent changes, and the site’s health, which says everything is working.',
+  height: 1400,
+  name: 'home',
+  width: 2240,
+}
 
 export const PROOFS: readonly Proof[] = [
   {
@@ -23,7 +32,14 @@ export const PROOFS: readonly Proof[] = [
     claim: 'A list and a form for each kind of content.',
     id: 'content',
     name: 'Content',
-    shots: [],
+    shots: [
+      {
+        alt: 'The Pages list in Folio, with About us, Contact us, and Home, the address of each, and that each is published. The sidebar lists the site’s other content: Announcements, People, Questions, Services, and Site Details.',
+        height: 1400,
+        name: 'pages',
+        width: 2240,
+      },
+    ],
     title: 'Edit Your Content in Forms',
   },
   {
