@@ -97,13 +97,25 @@ impl Refusal {
 /// refuses ([`Refusal::unavailable`]) rather than guess.
 #[async_trait]
 pub trait Authorizer: Send + Sync {
-    /// The member a platform sign-in token proves, in `organization`.
+    /// The member a platform sign-in token proves, in `organization`: a token
+    /// the platform issued to a Cortex client, such as `cortex login`.
     ///
     /// # Errors
     ///
     /// A [`Refusal`]: `signed_out` for a token that does not hold, `forbidden`
     /// for a person who is not a member of `organization`.
     async fn member(&self, token: &str, organization: Uuid) -> Result<Member, Refusal>;
+
+    /// The member a person's own session token proves, in `organization`:
+    /// the token a page's server holds for the person, never one issued to
+    /// another client. A view token, which reads and approves, is minted
+    /// only from this.
+    ///
+    /// # Errors
+    ///
+    /// A [`Refusal`]: `signed_out` for a token that does not hold or that was
+    /// issued to a client, `forbidden` for one who is not a member.
+    async fn viewer(&self, token: &str, organization: Uuid) -> Result<Member, Refusal>;
 
     /// Whether `account` is still a member of `organization`, and in which
     /// role: asked again on every request the service's own token carries.

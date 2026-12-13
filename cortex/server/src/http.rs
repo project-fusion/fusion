@@ -12,7 +12,14 @@ use hyper_util::rt::TokioIo;
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 
-use crate::{Authorizer, Refusal, Stores, SCHEMA};
+use chrono::Utc;
+use serde::Deserialize;
+use uuid::Uuid;
+
+use crate::{
+    tokens::{Caller, Claims, Keys, Kind, LIFETIME},
+    Authorizer, Refusal, Stores, SCHEMA,
+};
 
 /// The largest request body the service reads: an episode is short, and a
 /// pending request holds at most a few of them.
@@ -23,12 +30,40 @@ const LARGEST_BODY: usize = 256 * 1024;
 pub struct Server {
     authorizer: Arc<dyn Authorizer>,
     stores: Arc<Stores>,
+    keys: Keys,
+}
+
+/// What `POST /v1/token` and `POST /v1/view-token` read: the organization
+/// the token is for.
+#[derive(Deserialize)]
+struct Exchange {
+    organization: Uuid,
+}
+
+/// The token in `request`'s `Authorization: Bearer` header, where it has one.
+fn bearer(request: &Request<Bytes>) -> Option<&str> {
+    let value = request
+        .headers()
+        .get(hyper::header::AUTHORIZATION)?
+        .to_str()
+        .ok()?;
+    let token = value
+        .strip_prefix("Bearer ")
+        .or_else(|| value.strip_prefix("bearer "))?
+        .trim();
+    (!token.is_empty()).then_some(token)
 }
 
 impl Server {
+    /// The service: `authorizer` says who is asking, `stores` holds the
+    /// organizations' memory, and `keys` sign and check its own tokens.
     #[must_use]
-    pub fn new(authorizer: Arc<dyn Authorizer>, stores: Arc<Stores>) -> Self {
-        Self { authorizer, stores }
+    pub fn new(authorizer: Arc<dyn Authorizer>, stores: Arc<Stores>, keys: Keys) -> Self {
+        Self {
+            authorizer,
+            stores,
+            keys,
+        }
     }
 
     /// The organizations' stores this service writes in.
@@ -44,16 +79,116 @@ impl Server {
     }
 
     /// The answer to `request`, whose body has been read whole.
-    #[allow(
-        clippy::unused_async,
-        reason = "the organization's routes, which ask the authorizer and the store, await"
-    )]
     pub async fn respond(&self, request: Request<Bytes>) -> Response<Full<Bytes>> {
         let path: Vec<&str> = request.uri().path().trim_matches('/').split('/').collect();
-        match (request.method(), path.as_slice()) {
-            (&Method::GET, ["health"]) => answer(StatusCode::OK, json!({ "ok": true })),
-            _ => refused(&Refusal::not_found("No such route.")),
+        let answered = match (request.method(), path.as_slice()) {
+            (&Method::GET, ["health"]) => Ok(answer(StatusCode::OK, json!({ "ok": true }))),
+            (&Method::POST, ["v1", "token"]) => self.exchange(&request, Kind::Member).await,
+            (&Method::POST, ["v1", "view-token"]) => self.exchange(&request, Kind::View).await,
+            (&Method::GET, ["v1", organization, "me"]) => match organization.parse() {
+                Ok(organization) => self.me(&request, organization).await,
+                Err(_) => Err(Refusal::not_found("No such organization.")),
+            },
+            _ => Err(Refusal::not_found("No such route.")),
+        };
+        answered.unwrap_or_else(|refusal| refused(&refusal))
+    }
+
+    /// `POST /v1/token` and `POST /v1/view-token`: a platform sign-in, in
+    /// the `Authorization` header, exchanged for the service's own token for
+    /// one organization. A member token comes from a Cortex client's
+    /// sign-in, a view token only from a person's own session.
+    async fn exchange(
+        &self,
+        request: &Request<Bytes>,
+        kind: Kind,
+    ) -> Result<Response<Full<Bytes>>, Refusal> {
+        let token =
+            bearer(request).ok_or_else(|| Refusal::signed_out("Sign in to Fusion first."))?;
+        let wanted: Exchange = serde_json::from_slice(request.body()).map_err(|_| {
+            Refusal::new(
+                400,
+                "bad_request",
+                "Name the organization the token is for.",
+            )
+        })?;
+        let member = match kind {
+            Kind::Member => self.authorizer.member(token, wanted.organization).await?,
+            Kind::View => self.authorizer.viewer(token, wanted.organization).await?,
+        };
+        if member.organization != wanted.organization {
+            return Err(Refusal::forbidden(
+                "The sign-in is for another organization.",
+            ));
         }
+        let now = Utc::now();
+        let claims = Claims {
+            kind,
+            organization: member.organization,
+            account: member.account,
+            signed_in_at: member.signed_in_at,
+            issued_at: now,
+            expires_at: now + LIFETIME,
+        };
+        Ok(answer(
+            StatusCode::OK,
+            json!({
+                "token": self.keys.sign(&claims),
+                "kind": claims.kind,
+                "organization": claims.organization,
+                "account": claims.account,
+                "expires_at": claims.expires_at,
+            }),
+        ))
+    }
+
+    /// `GET /v1/{organization}/me`: who the token says is asking, as the
+    /// authorizer says they are now.
+    async fn me(
+        &self,
+        request: &Request<Bytes>,
+        organization: Uuid,
+    ) -> Result<Response<Full<Bytes>>, Refusal> {
+        let caller = self.caller(request, organization).await?;
+        Ok(answer(
+            StatusCode::OK,
+            json!({
+                "kind": caller.kind,
+                "organization": caller.organization,
+                "account": caller.account,
+                "role": format!("{:?}", caller.role).to_lowercase(),
+                "signed_in_at": caller.signed_in_at,
+            }),
+        ))
+    }
+
+    /// Who is asking at `organization`'s routes: a token the service signed,
+    /// in date, for this organization and no other, from a person the
+    /// authorizer says is a member now.
+    ///
+    /// # Errors
+    ///
+    /// `401` for no token or one that does not hold, `403` for a token for
+    /// another organization or a person no longer a member.
+    pub(crate) async fn caller(
+        &self,
+        request: &Request<Bytes>,
+        organization: Uuid,
+    ) -> Result<Caller, Refusal> {
+        let token =
+            bearer(request).ok_or_else(|| Refusal::signed_out("Sign in to Fusion first."))?;
+        let claims = self.keys.check(token, Utc::now())?;
+        if claims.organization != organization {
+            return Err(Refusal::forbidden("The token is for another organization."));
+        }
+        let role = self.authorizer.still(&claims.account, organization).await?;
+        Ok(Caller {
+            kind: claims.kind,
+            organization,
+            account: claims.account,
+            role,
+            signed_in_at: claims.signed_in_at,
+        })
     }
 }
 

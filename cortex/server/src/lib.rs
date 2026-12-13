@@ -20,10 +20,12 @@
 mod authorize;
 mod http;
 mod stores;
+mod tokens;
 
 pub use authorize::{Authorizer, Member, Organization, Refusal, Role};
 pub use http::{serve, Server};
 pub use stores::Stores;
+pub use tokens::{Caller, Claims, Keys, Kind, LIFETIME};
 
 /// The version of `/v1` responses this release writes. It rises when a
 /// response gains a field a client may want to know is there.
