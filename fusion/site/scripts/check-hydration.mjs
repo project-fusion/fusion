@@ -65,23 +65,21 @@ const PAGES = [
     needs: ['helix-megamenu'],
     path: '/',
     run: async (page) => {
-      const trigger = page.locator('helix-megamenu[label="Design"] a[slot="trigger"]')
+      /* The Products panel's own trigger, the button the megamenu renders
+         when nothing is slotted (December 13, 2026): "Products" has no page
+         of its own. Playwright's CSS locators reach into its shadow root. */
+      const trigger = page.locator('helix-megamenu[label="Products"] [part="trigger"]')
       await trigger.focus()
       await page.keyboard.press('ArrowDown')
       return page
-        .waitForFunction(
-          () =>
-            document
-              .querySelector('helix-megamenu[label="Design"] a[slot="trigger"]')
-              ?.getAttribute('aria-expanded') === 'true',
-          undefined,
-          { timeout: 2000 },
-        )
+        .waitForFunction(() => document.querySelector('[data-lit]') !== null, undefined, {
+          timeout: 2000,
+        })
         .then(() => true)
         .catch(() => false)
     },
-    said: '`onhelix-before-open` set the open panel, so the Design link says it is expanded',
-    waitFor: 'helix-megamenu[label="Design"]',
+    said: "`onhelix-before-open` set the open panel, so the bar's sheet lit under it",
+    waitFor: 'helix-megamenu[label="Products"]',
     width: 1440,
   },
   {
