@@ -99,7 +99,7 @@ const LONG_LAYOUT = 5000
  * Set `legend` to name the groups over the drawing, each a button that shows
  * or hides its notes. `hiddenGroups` holds the groups turned off, and the
  * list holds only what the drawing shows. `focusedGroup` names a group a
- * renderer has moved in on, which the legend marks. The legend is a toolbar and one tab
+ * renderer has moved in on, which the legend marks and the list narrows to. The legend is a toolbar and one tab
  * stop: the arrow keys, Home, End and a group's first letters move between
  * its buttons, and Space or Enter presses one. The pan and zoom buttons are
  * a toolbar and one tab stop too, the arrow keys moving between them by where
@@ -314,7 +314,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
   @property({ attribute: 'fallback-label' })
   fallbackLabel = 'Graph'
 
-  /** The group a renderer has moved in on, by name, which the legend marks as current. A renderer that focuses one group, as the radial driver does, sets it; unset, no group is marked. */
+  /** The group a renderer has moved in on, by name, which the legend marks as current and the list narrows to. A renderer that focuses one group, as the radial driver does, sets it; unset, no group is marked. */
   @property({ attribute: 'focused-group' })
   focusedGroup?: string | undefined
 
@@ -633,6 +633,25 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
   })
 
   /**
+   * The notes the list holds: those the drawing shows, and of them only the
+   * focused group's while a renderer has moved in on one, so the list and
+   * the drawing agree (radial review, December 13, 2026).
+   */
+  private listed(): Set<string> | undefined {
+    const group = this.focusedGroup
+    if (group === undefined) {
+      return this.kept
+    }
+    return new Set(
+      this.nodes
+        .filter(
+          (node) => node.group === group && (this.kept === undefined || this.kept.has(node.id)),
+        )
+        .map((node) => node.id),
+    )
+  }
+
+  /**
    * @internal The notes the drawing shows, which `connectGraph` reads: those
    * within `depth` of the selected note, or `undefined` for every note.
    */
@@ -838,16 +857,18 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
       this.toggleState('local', local !== undefined)
     }
     if (
-      ['nodes', 'links', 'active', 'depth', 'hiddenGroups', 'query'].some((name) =>
+      ['nodes', 'links', 'active', 'depth', 'hiddenGroups', 'query', 'focusedGroup'].some((name) =>
         changed.has(name),
       )
     ) {
       const was = this.entries[this.cursor]?.node.id
-      this.entries = entriesOf(this.sorted, this.adjacency, this.active, this.query, this.kept)
+      this.entries = entriesOf(this.sorted, this.adjacency, this.active, this.query, this.listed())
       this.toggleState('empty', this.entries.length === 0)
       const list = this.partNamed('list')
       if (
-        ['active', 'depth', 'hiddenGroups', 'query'].some((name) => changed.has(name)) ||
+        ['active', 'depth', 'hiddenGroups', 'query', 'focusedGroup'].some((name) =>
+          changed.has(name),
+        ) ||
         !this.hasUpdated
       ) {
         /* A new selection or a narrower list is a list read from its top,

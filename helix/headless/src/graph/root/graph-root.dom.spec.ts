@@ -498,6 +498,25 @@ describe('graph frame', () => {
     expect(item('work')?.hasAttribute('aria-current')).toBe(false)
   })
 
+  test('the list holds only the group a renderer has moved in on, and the drawing keeps every note', async () => {
+    const grouped: GraphNode[] = [
+      { group: 'work', id: 'a', label: 'Alpha' },
+      { group: 'home', id: 'b', label: 'Bravo' },
+      { group: 'work', id: 'c', label: 'Charlie' },
+    ]
+    const host = (await graph('legend', grouped)) as Graph & {
+      focusedGroup?: string | undefined
+      shown?: ReadonlySet<string>
+    }
+    host.focusedGroup = 'work'
+    await settle(host)
+    expect(names(host)).toEqual(['Alpha', 'Charlie'])
+    expect(host.shown).toBeUndefined()
+    host.focusedGroup = undefined
+    await settle(host)
+    expect(names(host)).toEqual(['Alpha', 'Bravo', 'Charlie'])
+  })
+
   test('a press on a group hides its notes from the list and the drawing, and says so first', async () => {
     const grouped: GraphNode[] = [
       { group: 'work', id: 'a', label: 'Alpha' },
