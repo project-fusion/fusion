@@ -655,7 +655,16 @@ impl Server {
         let query = embedder
             .embed_one(&asked.question, fusion_cortex_core::embed::Purpose::Query)
             .await
-            .map_err(|_| Refusal::unavailable("The embedding model did not answer."))?;
+            .map_err(|error| match error {
+                // The host that pays for the call refused it: the
+                // workspace's balance, not the model.
+                fusion_cortex_core::Error::Exhausted(_) => Refusal::new(
+                    402,
+                    "out_of_ai",
+                    "The organization's AI usage cannot cover this question now.",
+                ),
+                _ => Refusal::unavailable("The embedding model did not answer."),
+            })?;
         let found = on
             .store
             .nearest(&query, &scopes, asked.most.unwrap_or(10).clamp(1, 50))

@@ -176,10 +176,7 @@ impl Embedder for Embeddings {
 
     async fn embed_counted(&self, texts: &[&str], purpose: Purpose) -> Result<Embedded> {
         if texts.is_empty() {
-            return Ok(Embedded {
-                vectors: Vec::new(),
-                tokens: None,
-            });
+            return Ok(Embedded::new(Vec::new(), None));
         }
         let post = Post {
             body: self.body(texts, purpose).to_string().into_bytes(),
@@ -214,10 +211,10 @@ impl Embedder for Embeddings {
             .into_iter()
             .map(|datum| datum.embedding)
             .collect();
-        Ok(Embedded {
-            vectors: crate::embedded(self, &self.known, texts.len(), vectors)?,
+        Ok(Embedded::new(
+            crate::embedded(self, &self.known, texts.len(), vectors)?,
             tokens,
-        })
+        ))
     }
 }
 
