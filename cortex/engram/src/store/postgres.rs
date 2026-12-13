@@ -131,10 +131,35 @@ const INDEXED: usize = 2000;
 /// The name the schema's version is recorded under.
 const COMPONENT: &str = "engram";
 
-/// The advisory lock every write that reads first holds, as `SQLite`'s
+/// The high half of the advisory lock every write holds, as `SQLite`'s
 /// `BEGIN IMMEDIATE` takes its write lock, so a lineage is read and changed
-/// by one writer at a time.
-const WRITE_LOCK: i64 = 0x656e_6772_616d;
+/// by one writer at a time. The low half is the oid of the store's schema,
+/// so stores in different schemas of one database never wait on each other,
+/// and two schemas never share a key.
+const WRITE_LOCK: i64 = 0x656e_6772;
+
+/// Takes the write lock of the schema `transaction` writes in, until it ends.
+///
+/// # Errors
+///
+/// [`Error::Storage`] where the transaction's `search_path` names no schema
+/// that exists, since then there is nothing to lock and nothing to write.
+async fn lock(database: &Database, transaction: &mut PgConnection) -> Result<()> {
+    let key: Option<i64> = database
+        .scalar(
+            "SELECT key FROM (
+                 SELECT ($1::bigint << 32) | oid::bigint AS key
+                 FROM pg_namespace WHERE nspname = current_schema()
+             ) AS named, LATERAL (SELECT pg_advisory_xact_lock(key)) AS held",
+        )
+        .bind(WRITE_LOCK)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(storage_error)?;
+    key.map(drop).ok_or_else(|| {
+        Error::Storage("the connection's search_path names no schema to write in".to_owned())
+    })
+}
 
 /// How a Postgres store scores vectors, as it chose when it opened.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -256,12 +281,7 @@ async fn successors(database: &Database) -> Result<()> {
         .map(|(_, sql)| *sql)
         .collect();
     if !missing.is_empty() {
-        database
-            .query("SELECT pg_advisory_xact_lock($1)")
-            .bind(WRITE_LOCK)
-            .execute(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
+        lock(database, &mut transaction).await?;
         for sql in missing {
             database
                 .query(sql)
@@ -285,12 +305,7 @@ fn created_index(sql: &str) -> &str {
 /// index scan.
 async fn vectors(database: &Database, pgvector: bool) -> Result<(Vectors, bool)> {
     let mut transaction = database.begin().await?;
-    database
-        .query("SELECT pg_advisory_xact_lock($1)")
-        .bind(WRITE_LOCK)
-        .execute(&mut *transaction)
-        .await
-        .map_err(storage_error)?;
+    lock(database, &mut transaction).await?;
     let column: bool = database
         .scalar(
             "SELECT EXISTS (
@@ -571,12 +586,7 @@ impl Postgres {
     /// A transaction that holds the write lock.
     async fn write(&self) -> Result<sqlx::Transaction<'static, sqlx::Postgres>> {
         let mut transaction = self.database.begin().await?;
-        self.database
-            .query("SELECT pg_advisory_xact_lock($1)")
-            .bind(WRITE_LOCK)
-            .execute(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
+        lock(&self.database, &mut transaction).await?;
         Ok(transaction)
     }
 
@@ -988,7 +998,7 @@ impl Postgres {
 #[async_trait]
 impl Store for Postgres {
     async fn record(&self, episode: &Episode) -> Result<()> {
-        let mut transaction = self.database.begin().await?;
+        let mut transaction = self.write().await?;
         self.database
             .query(
                 "INSERT INTO episodes
@@ -1332,7 +1342,7 @@ impl Store for Postgres {
     }
 
     async fn mark_consolidated(&self, episodes: &[Id]) -> Result<()> {
-        let mut transaction = self.database.begin().await?;
+        let mut transaction = self.write().await?;
         self.consolidate(&mut transaction, &uuids(episodes)).await?;
         transaction.commit().await.map_err(storage_error)
     }
@@ -1454,5 +1464,180 @@ impl Store for Postgres {
     async fn unassessed(&self) -> Result<Vec<Episode>> {
         self.episodes_where("SELECT * FROM episodes WHERE trust IS NULL ORDER BY seq")
             .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! Organizations kept apart in one database, each in its own schema with
+    //! its own role, as a hosted team store keeps them. These need a role
+    //! that may create roles, as the conformance database's owner may.
+
+    use std::time::Duration;
+
+    use fusion_cortex_core::postgres::TEST_DATABASE;
+
+    use super::*;
+
+    /// One organization's schema and the role that owns it.
+    struct Organization {
+        schema: String,
+        role: String,
+    }
+
+    impl Organization {
+        fn store_on(&self, admin: &Database) -> Database {
+            admin.within(&self.schema, Some(&self.role)).unwrap()
+        }
+    }
+
+    /// Runs `run` with `count` organizations made in the database
+    /// [`TEST_DATABASE`] names, and drops them after, whether `run` passed or
+    /// panicked. Runs nothing where the variable is not set.
+    async fn with_organizations<F, Run>(count: usize, run: F)
+    where
+        F: FnOnce(Database, Vec<Organization>) -> Run,
+        Run: std::future::Future<Output = ()> + Send + 'static,
+    {
+        let Ok(url) = std::env::var(TEST_DATABASE) else {
+            eprintln!("skipped: set {TEST_DATABASE} to a Postgres database");
+            return;
+        };
+        let Ok(storage::Location::Postgres(location)) = storage::Location::parse(&url) else {
+            panic!("{TEST_DATABASE} is not a postgres:// URL");
+        };
+        let admin = Database::connect(&location)
+            .await
+            .expect("the test database");
+        let mut made = Vec::new();
+        for _ in 0..count {
+            let schema = format!("org_{}", Id::new().0.simple());
+            let role = format!("{schema}_rw");
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "CREATE ROLE {role} NOLOGIN; CREATE SCHEMA {schema} AUTHORIZATION {role}"
+            )))
+            .execute(admin.pool())
+            .await
+            .expect("an organization's schema and role");
+            made.push(Organization { schema, role });
+        }
+        let names: Vec<(String, String)> = made
+            .iter()
+            .map(|made| (made.schema.clone(), made.role.clone()))
+            .collect();
+        let outcome = tokio::spawn(run(admin.clone(), made)).await;
+        for (schema, role) in names {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "DROP SCHEMA {schema} CASCADE; DROP ROLE {role}"
+            )))
+            .execute(admin.pool())
+            .await
+            .expect("the organization dropped");
+        }
+        admin.pool().close().await;
+        if let Err(error) = outcome {
+            std::panic::resume_unwind(error.into_panic());
+        }
+    }
+
+    fn ids(episodes: &[Episode]) -> Vec<Id> {
+        episodes.iter().map(|episode| episode.id).collect()
+    }
+
+    #[tokio::test]
+    async fn two_organizations_in_one_database_read_only_their_own() {
+        with_organizations(2, |admin, organizations| async move {
+            let [acme, globex] = &organizations[..] else {
+                unreachable!()
+            };
+            let first = Postgres::opened(acme.store_on(&admin), false)
+                .await
+                .unwrap();
+            let second = Postgres::opened(globex.store_on(&admin), false)
+                .await
+                .unwrap();
+            let theirs = Episode::new("acme ships on Fridays", Id::new());
+            let ours = Episode::new("globex ships on Tuesdays", Id::new());
+            first.record(&theirs).await.unwrap();
+            second.record(&ours).await.unwrap();
+
+            assert_eq!(ids(&first.episodes().await.unwrap()), vec![theirs.id]);
+            assert_eq!(ids(&second.episodes().await.unwrap()), vec![ours.id]);
+
+            let crossed = admin.within(&globex.schema, Some(&acme.role)).unwrap();
+            assert!(
+                Postgres::opened(crossed, false).await.is_err(),
+                "one organization's role cannot open another's schema"
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_transaction_without_the_switch_finds_nothing_to_write() {
+        with_organizations(1, |admin, organizations| async move {
+            let acme = &organizations[0];
+            Postgres::opened(acme.store_on(&admin), false)
+                .await
+                .unwrap();
+
+            let absent = admin.within("org_absent", Some(&acme.role)).unwrap();
+            let refused = Postgres::opened(absent, false).await;
+            assert!(
+                refused.is_err(),
+                "a schema that does not exist holds no store"
+            );
+
+            // A login role with an empty search_path, as the hosted service's
+            // is, finds no tables until a transaction switches.
+            let mut transaction = admin.pool().begin().await.unwrap();
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "SET LOCAL ROLE {}; SET LOCAL search_path = ''",
+                acme.role
+            )))
+            .execute(&mut *transaction)
+            .await
+            .unwrap();
+            let read = sqlx::raw_sql("SELECT count(*) FROM episodes")
+                .execute(&mut *transaction)
+                .await;
+            assert!(read.is_err(), "no schema, no episodes table");
+            let locked = lock(&admin, &mut transaction).await;
+            assert!(locked.is_err(), "no schema, no write lock");
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn each_organization_writes_under_its_own_lock() {
+        with_organizations(2, |admin, organizations| async move {
+            let [acme, globex] = &organizations[..] else {
+                unreachable!()
+            };
+            let first = Postgres::opened(acme.store_on(&admin), false)
+                .await
+                .unwrap();
+            let second = Postgres::opened(globex.store_on(&admin), false)
+                .await
+                .unwrap();
+
+            let held = first.write().await.unwrap();
+            let elsewhere = Episode::new("written beside a held lock", Id::new());
+            tokio::time::timeout(Duration::from_secs(10), second.record(&elsewhere))
+                .await
+                .expect("another organization does not wait")
+                .unwrap();
+            let waiting = Episode::new("written after the lock", Id::new());
+            assert!(
+                tokio::time::timeout(Duration::from_millis(300), first.record(&waiting))
+                    .await
+                    .is_err(),
+                "a record waits for its own organization's lock"
+            );
+            held.rollback().await.unwrap();
+            first.record(&waiting).await.unwrap();
+            assert_eq!(ids(&first.episodes().await.unwrap()), vec![waiting.id]);
+        })
+        .await;
     }
 }
