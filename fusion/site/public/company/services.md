@@ -9,16 +9,6 @@ title: The Work We Take On
 
 Interface and intelligence work, shipped into your repository.
 
-## What You Have at the End
-
-You have working software in your repository, under your license, and it keeps
-running after we leave. We write down each architecture decision with its
-trade-offs, so the next person who works on the code can see why it is built
-that way.
-
-We hand the work over as we go. You get the code, the reasoning behind it, and
-what you need to keep going.
-
 ## Start With the Audit
 
 The audit takes up to two weeks at a fixed price. At the end, it may show that

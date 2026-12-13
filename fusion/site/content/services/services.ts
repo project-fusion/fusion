@@ -83,7 +83,7 @@ export const SERVICES: Service[] = [
     includes: [
       'We work in your team, in your codebase',
       'Interface and AI work built on Helix and Cortex',
-      'Architecture decisions written down with their trade-\u2060offs',
+      'Architecture decisions written down with their trade-offs',
       'We hand the work over as we go',
     ],
     name: 'Conversational Build',

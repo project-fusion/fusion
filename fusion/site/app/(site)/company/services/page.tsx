@@ -158,8 +158,14 @@ export default async function Page() {
                         `role="list"` and a list announced with no name in a row
                         of three tells a reader nothing about which one it is. */}
                   <helix-list kind="unordered" label={`What ${service.name} includes`}>
+                    {/* A word joiner after each hyphen, so "trade-offs" never
+                        breaks into "trade-" and "offs" at the end of a line.
+                        On the page only: the Markdown copy keeps the plain
+                        words. */}
                     {service.includes.map((item) => (
-                      <helix-list-item key={item}>{item}</helix-list-item>
+                      <helix-list-item key={item}>
+                        {item.replaceAll('-', '-\u2060')}
+                      </helix-list-item>
                     ))}
                   </helix-list>
                 </helix-flex>
