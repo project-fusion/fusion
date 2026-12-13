@@ -108,9 +108,6 @@ const along = (from: Point, bend: Bend, to: Point, at: number): Point => {
   }
 }
 
-/** The most a phone's focused fan is enlarged, in pixels a unit. */
-const FAN_LARGEST = 48
-
 /** A note's dot, in pixels across its radius, from its size: a leaf about three, a hub about seven. */
 const radiusOf = (size: number): number => 2.6 + Math.min(Math.max(size, 0), 10) * 0.45
 
@@ -378,7 +375,9 @@ export const radialDriver = (
     const { height, width } = sizeOfBox()
     const room = clearing()
     const tall = height - 36 - room.top - room.bottom
-    return Math.max(28, Math.min(tall / Math.max(count, 1), width >= 900 ? 72 : 52))
+    /* A phone's names take two lines, so its rows are never closer than two lines and a gap. */
+    const least = isNarrow() ? 42 : 28
+    return Math.max(least, Math.min(tall / Math.max(count, 1), width >= 900 ? 72 : 52))
   }
 
   /**
@@ -401,22 +400,31 @@ export const radialDriver = (
     if (!hub || members.length === 0) {
       return
     }
-    const scale = rowOf(members.length)
-    if (isNarrow()) {
-      /* **On a phone a focused group keeps its fan**, its dots unnamed as at
-         rest, and the frame's list, narrowed to the group, names them: an
-         outline of names repeated the list under it row for row (radial
-         review, December 13, 2026). */
-      return
-    }
-    const across = 84 / scale
+    /* **On a wide drawing the group opens either side of its hub**, the
+       first half of the names to the left, set back from their dots, and
+       the rest to the right, so the group sits in the middle: one column to
+       the right left the drawing lopsided (radial review, December 13,
+       2026). A phone, and a group of one, take one column to the right,
+       each name up to two lines, since the controls moved to the bottom. */
+    const sides = twoSided(members.length)
+    const scale = rowOf(sides ? Math.ceil(members.length / 2) : members.length)
+    const across = (isNarrow() ? 64 : 84) / scale
+    const left = sides ? Math.ceil(members.length / 2) : 0
     members.forEach((node, index) => {
+      const onLeft = index < left
+      const row = onLeft ? index : index - left
+      const count = onLeft ? left : members.length - left
       nodes.set(node.id, {
         ...node,
-        x: hub.x + across,
-        y: hub.y + index - (members.length - 1) / 2,
+        x: hub.x + (onLeft ? -across : across),
+        y: hub.y + row - (count - 1) / 2,
       })
     })
+  }
+
+  /** Whether a focused group of `count` notes opens either side of its hub. */
+  function twoSided(count: number): boolean {
+    return count > 1 && sizeOfBox().width >= 900
   }
 
   /** Whether a note or a hub is outside the group the view is in, which fades it away. */
@@ -565,11 +573,11 @@ export const radialDriver = (
       /* A linked note's spoke steps back too, so the link is the one strong line that reaches it. */
       const faded = selecting && !look.selected
       /* In an opened column every spoke leaves the pill's end, one anchor for all, not its middle. */
-      const start =
-        focus !== undefined && groupOf(node.id) === focus && !isNarrow()
-          ? hub.x +
-            pillOf(focus, countOf(focus), focus === options.center, shrink()).width / 2 / view.scale
-          : hub.x
+      const end =
+        focus !== undefined && groupOf(node.id) === focus
+          ? pillOf(focus, countOf(focus), focus === options.center, shrink()).width / 2 / view.scale
+          : 0
+      const start = node.x < hub.x ? hub.x - end : hub.x + end
       marks.push(
         `<line x1="${start}" y1="${hub.y}" x2="${node.x}" y2="${node.y}" stroke="${current.quiet}" stroke-opacity="${faded ? 0.08 : 0.45}" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
       )
@@ -593,7 +601,8 @@ export const radialDriver = (
     const dots = [...nodes.values()]
       .filter((node) => !looks?.node(node.id).hidden && !away(groupOf(node.id) ?? options.center))
       .map((node) => {
-        const r = (radiusOf(node.size) + 3) / view.scale
+        /* Kept a little way off, so a link never seems to point at a dot it passes. */
+        const r = (radiusOf(node.size) + 9) / view.scale
         return {
           box: { bottom: node.y + r, left: node.x - r, right: node.x + r, top: node.y - r },
           id: node.id,
@@ -605,7 +614,7 @@ export const radialDriver = (
       const blocks: [Box, number][] = [
         ...walls.map((box): [Box, number] => [grown(box, CLEAR / view.scale), 16]),
         ...nameBoxes.map((box): [Box, number] => [box, 8]),
-        ...dots.filter((dot) => !ends.includes(dot.id)).map((dot): [Box, number] => [dot.box, 1]),
+        ...dots.filter((dot) => !ends.includes(dot.id)).map((dot): [Box, number] => [dot.box, 4]),
       ]
       let count = 0
       /* A long way round costs too, so of two clear curves the plainer one wins. */
@@ -991,7 +1000,7 @@ export const radialDriver = (
       return true
     }
     const focused = focus !== undefined && hubAt.has(focus)
-    if (focused && !narrow) {
+    if (focused) {
       /* The opened column: each name after its dot, in up to three rows of the width left before the frame's edge or its controls. */
       /* **On a wide drawing the opened group is set larger**, so moving in reads as moving in, not only as the ring going (radial review, December 13, 2026). */
       const font = width >= 900 ? OPENED_NAME : NAME
@@ -1004,23 +1013,29 @@ export const radialDriver = (
           continue
         }
         const gap = (radiusOf(node.size) + 6) / view.scale
-        const x = node.x + gap
+        const onLeft = node.x < (hubAt.get(focus as string)?.x ?? node.x)
+        const x = onLeft ? node.x - gap : node.x + gap
         const screenX = (x - view.x) * view.scale + width / 2
         const screenY = (node.y - view.y) * view.scale + height / 2
         const stop = Math.min(
           width - 12,
           ...controls
+            /* Only controls level with the name's own two lines cut it short. */
             .filter(
-              (one) => one.top < screenY + 30 && one.bottom > screenY - 30 && one.left > screenX,
+              (one) =>
+                one.top < screenY + font * 1.4 &&
+                one.bottom > screenY - font * 1.4 &&
+                one.left > screenX,
             )
             .map((one) => one.left - 10),
         )
         /* A box with no layout yet gives each name the widest column. */
-        const rows = rowsOf(node.label, width < 2 ? COLUMN : stop - screenX, font, 3)
+        const room = onLeft ? screenX - 12 : stop - screenX
+        const rows = rowsOf(node.label, width < 2 ? COLUMN : room, font, narrow ? 2 : 3)
         const top = node.y - ((rows.length - 1) * line) / 2
         const strong = look.selected || look.raised || node.id === hovered
         rows.forEach((row, index) => {
-          name(row, x, top + index * line + big * 0.35, 'start', strong, big)
+          name(row, x, top + index * line + big * 0.35, onLeft ? 'end' : 'start', strong, big)
         })
       }
     } else {
@@ -1076,7 +1091,7 @@ export const radialDriver = (
         /* **On a phone the drawing names only the selected note**, in one line
            under the ring, where the ring on its dot says which it is: beside
            its dot it had a few words' room (radial review, December 13, 2026). */
-        if (narrow) {
+        if (narrow && !focused) {
           if (look.selected) {
             const room = clearing()
             /* Beside controls in a row at the bottom, from the start; under the ring, centered, where they keep a column. */
@@ -1298,7 +1313,8 @@ export const radialDriver = (
     /* The opened column: a unit a row, the column centered down the room the
        legend leaves, and the hub, its notes and their names centered across,
        the hub's pill clear of the start where they do not fit. */
-    const scale = rowOf(ids.length)
+    const sides = twoSided(ids.length)
+    const scale = rowOf(sides ? Math.ceil(ids.length / 2) : ids.length)
     const clear = clearing()
     const pill = pillOf(group, countOf(group), false, shrink()).width
     const named = Math.min(
@@ -1308,25 +1324,13 @@ export const radialDriver = (
         ...ids.map((id) => widthOf(nodes.get(id)?.label ?? '', width >= 900 ? OPENED_NAME : NAME)),
       ),
     )
-    const room = height - clear.top - clear.bottom
-    if (isNarrow()) {
-      /* The phone's fan, framed large in the room the legend and controls leave. */
-      const box = boundsOf([...ids])
-      if (!box) {
-        return undefined
-      }
-      const fan = {
-        bottom: Math.max(box.bottom, hub.y),
-        left: Math.min(box.left, hub.x),
-        right: Math.max(box.right, hub.x),
-        top: Math.min(box.top, hub.y),
-      }
-      const view = framing(fan)
-      return { ...view, scale: Math.min(view.scale, FAN_LARGEST) }
-    }
-    const block = pill / 2 + 84 + 14 + named
-    const atX = Math.max(18 + pill / 2, (width - block) / 2 + pill / 2)
-    const atY = clear.top + room / 2
+    const atY = clear.top + (height - clear.top - clear.bottom) / 2
+    /* Either side of the hub, the hub in the middle; in one column, the hub
+       and its names centered across, the pill clear of the start where they
+       do not fit. */
+    const across = isNarrow() ? 64 : 84
+    const block = pill / 2 + across + 14 + named
+    const atX = sides ? width / 2 : Math.max(18 + pill / 2, (width - block) / 2 + pill / 2)
     return {
       scale,
       x: hub.x - (atX - width / 2) / scale,
