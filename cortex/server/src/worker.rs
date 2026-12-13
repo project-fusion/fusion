@@ -47,14 +47,14 @@ pub trait Models: Send + Sync {
 /// reservation only after closing it in the organization's store by a
 /// compare-and-set, by whichever worker held it last, even across a lapsed
 /// lease or a restart. So a reservation is never both settled and
-/// cancelled. A `settle` may be made again for the same reservation: the
+/// canceled. A `settle` may be made again for the same reservation: the
 /// next pass retries one the ledger did not answer, or answered after a
 /// minute. It cancels only a reservation that its own pass opened and under
 /// which no model was called, or one it opened and could not store.
 ///
 /// **What it asks of the host.** Give each reservation an id never given
 /// before; treat `settle` as idempotent for an id; and let a reservation
-/// neither settled nor cancelled expire, since a service that stops for good
+/// neither settled nor canceled expire, since a service that stops for good
 /// between reserving and storing leaves one open.
 #[async_trait]
 pub trait Ledger: Send + Sync {
