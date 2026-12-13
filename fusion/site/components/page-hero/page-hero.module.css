@@ -108,3 +108,12 @@
     display: none;
   }
 }
+
+/* **On a phone, the page's 24px line.** The masthead holds 16 there, and this
+   followed it, so the cards and the text under it sat 8px left of every other
+   page's content. Wide, it still lines up with the masthead. */
+@media (width < 48rem) {
+  .pageHero {
+    --site-inset: var(--helix-space-lg);
+  }
+}

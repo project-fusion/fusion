@@ -298,29 +298,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
           terminus={0.5625}
         ></helix-aura>
 
-        {/* The install command, and the guide for everything after it. The
-            guide is the one place the setup code lives, so the page and the
-            docs cannot drift apart. */}
-        <Band id="get-started">
-          <helix-flex
-            class={`${band.bandSection} ${styles.mapsStarted}`}
-            direction="column"
-            gap="md"
-          >
-            <Eyebrow>{started?.kicker}</Eyebrow>
-            <SectionTitle>{started?.title}</SectionTitle>
-            <Lede>{started?.body?.[0]}</Lede>
-            <div className={styles.mapsInstall}>
-              <Snippet code={MAP_INSTALL} label="Install" language="sh" wrap />
-            </div>
-            <helix-flex class="siteActions" data-density="lg">
-              <Link data-button="solid" data-button-tone="primary" href="/design/docs/maps">
-                Read the Maps Guide
-              </Link>
-            </helix-flex>
-          </helix-flex>
-        </Band>
-
         <Band>
           <helix-flex class={band.bandSection} direction="column" gap="md">
             <Eyebrow>{stack?.kicker}</Eyebrow>
@@ -352,6 +329,29 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
               </li>
             ))}
           </ol>
+        </Band>
+
+        {/* **The install command, last, as the page's close**, and the guide
+            for everything after it. The guide is the one place the setup code
+            lives, so the page and the docs cannot drift apart. */}
+        <Band id="get-started">
+          <helix-flex
+            class={`${band.bandSection} ${styles.mapsStarted}`}
+            direction="column"
+            gap="md"
+          >
+            <Eyebrow>{started?.kicker}</Eyebrow>
+            <SectionTitle>{started?.title}</SectionTitle>
+            <Lede>{started?.body?.[0]}</Lede>
+            <div className={styles.mapsInstall}>
+              <Snippet code={MAP_INSTALL} label="Install" language="sh" wrap />
+            </div>
+            <helix-flex class="siteActions" data-density="lg">
+              <Link data-button="solid" data-button-tone="primary" href="/design/docs/maps">
+                Read the Maps Guide
+              </Link>
+            </helix-flex>
+          </helix-flex>
         </Band>
       </div>
     </>
