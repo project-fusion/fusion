@@ -107,6 +107,77 @@ pub async fn forget_sign_in(
     memory.forget_copies(&going).await
 }
 
+/// How signing out reaches a store, by its location: where copies of shared
+/// facts are deleted.
+#[async_trait::async_trait]
+pub trait OpenStore {
+    /// The memory at `location`.
+    async fn open(&self, location: &str) -> Outcome<std::sync::Arc<crate::memory::Memory>>;
+}
+
+/// The stores on this computer, opened as every command opens its own.
+pub struct Opened;
+
+#[async_trait::async_trait]
+impl OpenStore for Opened {
+    async fn open(&self, location: &str) -> Outcome<std::sync::Arc<crate::memory::Memory>> {
+        crate::memory::Memory::open(location)
+            .await
+            .map(std::sync::Arc::new)
+    }
+}
+
+/// What signing out cleaned: how many trace records went, and the stores it
+/// could not reach, which the next `cortex logout` tries again.
+#[derive(Debug, Default, Eq, PartialEq)]
+pub struct Cleaned {
+    pub forgotten: usize,
+    pub owed: Vec<String>,
+}
+
+/// Whether a store is there to clean: a database, or a file that exists. A
+/// store that is not there holds no copy, and is not made.
+fn there(location: &str) -> bool {
+    location.starts_with("postgres") || std::path::Path::new(location).exists()
+}
+
+/// Deletes the copies every sign-in in `data`'s list placed, in each store
+/// it is owed, and the copies from before copies named their sign-in in
+/// `current`, the store this command opens. A store cleaned is let go of in
+/// the list; one that cannot be reached stays owed for the next sign-out.
+pub async fn clean_owed(
+    data: &std::path::Path,
+    current: &str,
+    stores: &(dyn OpenStore + Sync),
+) -> Cleaned {
+    let owed = crate::login::owed(data);
+    let mut locations: Vec<String> = owed.iter().flat_map(|one| one.stores.clone()).collect();
+    locations.push(current.to_owned());
+    locations.sort();
+    locations.dedup();
+    let copiers: Vec<crate::memory::Copier> = owed.iter().map(crate::login::Owed::copier).collect();
+    let mut cleaned = Cleaned::default();
+    for location in locations {
+        if there(&location) {
+            let forgotten = match stores.open(&location).await {
+                Ok(memory) => forget_sign_in(&memory, &copiers).await,
+                Err(failure) => Err(failure),
+            };
+            match forgotten {
+                Ok(count) => cleaned.forgotten += count,
+                Err(_) => {
+                    cleaned.owed.push(location);
+                    continue;
+                }
+            }
+        }
+        if crate::login::cleaned(data, &location).await.is_err() {
+            cleaned.owed.push(location);
+        }
+    }
+    cleaned
+}
+
 /// The most requests a person may have waiting, as the service takes it.
 pub const OPEN: usize = 20;
 

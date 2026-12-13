@@ -180,41 +180,102 @@ fn same_sign_in(old: Option<&Credentials>, new: &Credentials) -> Option<Uuid> {
     .map(|old| old.sign_in)
 }
 
-/// The sign-ins this computer made, by organization, which logout deletes
-/// the copies of.
+/// The sign-ins this computer made, and the stores each copied shared
+/// facts into that logout has not cleaned yet.
 fn sign_ins_path(data: &Path) -> PathBuf {
     folder(data).join("sign-ins.json")
 }
 
+/// A sign-in this computer made, and the stores its copies of shared facts
+/// went into that are still owed a cleaning: an entry goes only once none
+/// is owed and its sign-in is no longer kept.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct Owed {
+    pub organization: Uuid,
+    pub sign_in: Uuid,
+    #[serde(default)]
+    pub stores: Vec<String>,
+}
+
+impl Owed {
+    #[must_use]
+    pub fn copier(&self) -> Copier {
+        Copier {
+            organization: self.organization,
+            sign_in: self.sign_in,
+        }
+    }
+}
+
 /// The sign-ins this computer made, or none where it keeps no list.
-fn remembered(data: &Path) -> Vec<Copier> {
+pub fn owed(data: &Path) -> Vec<Owed> {
     fs::read_to_string(sign_ins_path(data))
         .ok()
-        .and_then(|text| serde_json::from_str::<Vec<(Uuid, Uuid)>>(&text).ok())
+        .and_then(|text| serde_json::from_str::<Vec<Owed>>(&text).ok())
         .unwrap_or_default()
-        .into_iter()
-        .map(|(organization, sign_in)| Copier {
-            organization,
-            sign_in,
-        })
-        .collect()
+}
+
+fn keep_owed(data: &Path, list: &[Owed]) -> Outcome<()> {
+    if list.is_empty() {
+        let _ = fs::remove_file(sign_ins_path(data));
+        return Ok(());
+    }
+    let text = serde_json::to_string(list)
+        .map_err(|error| Failure::input("cannot keep the sign-in", error.to_string()))?;
+    write_private(data, &sign_ins_path(data), &text)
 }
 
 /// Adds `copier` to the sign-ins this computer made. The caller holds the
 /// lock.
 fn remember(data: &Path, copier: Copier) -> Outcome<()> {
-    let mut known = remembered(data);
-    if known.contains(&copier) {
+    let mut list = owed(data);
+    if list.iter().any(|one| one.copier() == copier) {
         return Ok(());
     }
-    known.push(copier);
-    let pairs: Vec<(Uuid, Uuid)> = known
-        .iter()
-        .map(|known| (known.organization, known.sign_in))
-        .collect();
-    let text = serde_json::to_string(&pairs)
-        .map_err(|error| Failure::input("cannot keep the sign-in", error.to_string()))?;
-    write_private(data, &sign_ins_path(data), &text)
+    list.push(Owed {
+        organization: copier.organization,
+        sign_in: copier.sign_in,
+        stores: Vec::new(),
+    });
+    keep_owed(data, &list)
+}
+
+/// Notes that `copier` copies shared facts into the store `store`, before
+/// it does, so logout cleans it even where it is not the store logout opens.
+///
+/// # Errors
+///
+/// [`Failure`] where the list cannot be kept.
+pub async fn touched(data: &Path, copier: Copier, store: &str) -> Outcome<()> {
+    let _lock = lock(data).await?;
+    let mut list = owed(data);
+    match list.iter_mut().find(|one| one.copier() == copier) {
+        Some(one) if one.stores.iter().any(|known| known == store) => return Ok(()),
+        Some(one) => one.stores.push(store.to_owned()),
+        None => list.push(Owed {
+            organization: copier.organization,
+            sign_in: copier.sign_in,
+            stores: vec![store.to_owned()],
+        }),
+    }
+    keep_owed(data, &list)
+}
+
+/// Notes the store `store` cleaned of every sign-in's copies, and lets go
+/// of each sign-in that is owed nothing more and is no longer kept.
+///
+/// # Errors
+///
+/// [`Failure`] where the list cannot be kept.
+pub async fn cleaned(data: &Path, store: &str) -> Outcome<()> {
+    let _lock = lock(data).await?;
+    let current = read_loose(data).map(|kept| kept.sign_in);
+    let mut list = owed(data);
+    for one in &mut list {
+        one.stores.retain(|known| known != store);
+    }
+    list.retain(|one| !one.stores.is_empty() || Some(one.sign_in) == current);
+    keep_owed(data, &list)
 }
 
 fn credentials_path(data: &Path) -> PathBuf {
@@ -437,7 +498,7 @@ pub async fn logout(data: &Path) -> Outcome<Left> {
     let kept = read_loose(data);
     // Every sign-in this computer made, so their copies go too, whichever
     // organization they were for.
-    let mut copiers = remembered(data);
+    let mut copiers: Vec<Copier> = owed(data).iter().map(Owed::copier).collect();
     if let Some(kept) = &kept {
         let current = Copier {
             organization: kept.organization,
@@ -464,7 +525,8 @@ pub async fn logout(data: &Path) -> Outcome<Left> {
             }
         }
     }
-    let _ = fs::remove_file(sign_ins_path(data));
+    // The list stays: a sign-in goes from it only once every store it
+    // copied into is cleaned, which the command that signs out does next.
     Ok(Left {
         forgotten,
         ended,
@@ -1370,7 +1432,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn logging_out_names_every_sign_in_this_computer_made() {
+    async fn logging_out_names_every_sign_in_this_computer_made_and_keeps_what_is_owed() {
         let data = scratch();
         let place = place("https://auth.example.com");
         let first = Copier {
@@ -1383,8 +1445,16 @@ mod tests {
         };
         remember(&data, first).unwrap();
         remember(&data, first).unwrap();
-        remember(&data, second).unwrap();
-        assert_eq!(remembered(&data), vec![first, second], "each once");
+        touched(&data, second, "/stores/a.db").await.unwrap();
+        touched(&data, second, "/stores/a.db").await.unwrap();
+        touched(&data, second, "/stores/b.db").await.unwrap();
+        let listed = owed(&data);
+        assert_eq!(
+            listed.iter().map(Owed::copier).collect::<Vec<_>>(),
+            vec![first, second],
+            "each once"
+        );
+        assert_eq!(listed[1].stores, vec!["/stores/a.db", "/stores/b.db"]);
         let mut now_in = kept(&place, Utc::now() + chrono::TimeDelta::minutes(30));
         now_in.organization = second.organization;
         now_in.sign_in = second.sign_in;
@@ -1395,10 +1465,21 @@ mod tests {
             vec![first, second],
             "an earlier organization's sign-in too"
         );
-        assert!(
-            remembered(&data).is_empty(),
-            "the list goes with the sign-in"
+        assert_eq!(
+            owed(&data).len(),
+            2,
+            "the list stays until its stores are cleaned"
         );
+        cleaned(&data, "/stores/a.db").await.unwrap();
+        let listed = owed(&data);
+        assert_eq!(
+            listed.len(),
+            1,
+            "a sign-in owed nothing more, and no longer kept, goes"
+        );
+        assert_eq!(listed[0].stores, vec!["/stores/b.db"]);
+        cleaned(&data, "/stores/b.db").await.unwrap();
+        assert_eq!(owed(&data), Vec::new());
         fs::remove_dir_all(&data).unwrap();
     }
 
