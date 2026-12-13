@@ -24,6 +24,7 @@ mod render;
 mod script;
 mod search;
 mod settings;
+mod sharing;
 mod source;
 mod terminal;
 
@@ -38,7 +39,7 @@ use fusion_rules::{
 };
 use serde::Serialize;
 
-use fusion_cortex_engram::Trust;
+use fusion_cortex_engram::{shared::Purpose, Trust};
 
 use crate::{
     memory::{Asking, Memory, Note},
@@ -232,8 +233,18 @@ enum Verb {
         ///
         /// A date is the start of that day in the local time zone. Defaults to
         /// now.
-        #[arg(long, value_name = "DATE")]
+        #[arg(long, value_name = "DATE", conflicts_with = "shared")]
         at: Option<String>,
+
+        /// Ask to add the text to your organization's shared memory instead.
+        ///
+        /// Sends requests that wait for your yes on the approval page, in
+        /// your own browser session. The text is written untrusted, so each
+        /// fact drawn from it waits for a person to confirm it. It goes to
+        /// the organization's scope, or to a project's with
+        /// `--scope project:<name>`.
+        #[arg(long, conflicts_with = "trust")]
+        shared: bool,
     },
     /// Distill the episodes no pass has read into facts.
     ///
@@ -360,6 +371,24 @@ enum Verb {
     /// `--live` runs the set on the configured model in place of the scripted
     /// one, and each measure is reported with its 95 percent upper bound.
     Defense(defense::Ask),
+    /// Ask to add a note to your organization's shared memory.
+    ///
+    /// Sends a request that waits for your yes on the approval page, in your
+    /// own browser session: nothing is shared until you approve it there. The
+    /// note goes to the organization's scope, or to a project's with
+    /// `--scope project:<name>`. A note longer than 500 characters is cut
+    /// into pieces.
+    Share {
+        /// The note.
+        text: String,
+    },
+    /// List your requests to add to shared memory that wait for your yes.
+    Requests,
+    /// Take back a request to add to shared memory.
+    Withdraw {
+        /// The request's id, or the start of it, as `requests` lists it.
+        request: String,
+    },
     /// Sign in to your organization's shared memory.
     ///
     /// Opens the platform's sign-in in your browser, which comes back to this
@@ -681,6 +710,78 @@ fn data() -> Outcome<PathBuf> {
         .ok_or_else(|| Failure::input("no place to keep a sign-in", "there is no home directory"))
 }
 
+/// The organization's shared memory, through the kept sign-in.
+async fn reach(
+    settings: &Settings,
+) -> Outcome<(fusion_cortex_engram::shared::Shared, &login::Place)> {
+    let place = place(settings)?;
+    Ok((login::shared(place, &data()?).await?, place))
+}
+
+/// The commands that write to or list the organization's shared memory.
+async fn share(verb: Verb, settings: &Settings, json: bool) -> Outcome<Code> {
+    match verb {
+        Verb::Share { text } => {
+            let (shared, place) = reach(settings).await?;
+            let scope = sharing::scope(&settings.scope)?;
+            let report = sharing::ask(
+                &shared,
+                place,
+                Purpose::Share,
+                &[text],
+                &scope,
+                "cortex share",
+            )
+            .await?;
+            emit(&report, json, sharing::requested);
+            Ok(Code::Ok)
+        }
+        Verb::Ingest {
+            files,
+            whole,
+            source,
+            shared: true,
+            ..
+        } => {
+            let notes = notes(&files, whole, source.as_deref())?;
+            let texts: Vec<String> = notes.into_iter().map(|note| note.text).collect();
+            if texts.is_empty() {
+                return Err(Failure::input(
+                    "nothing to record",
+                    "the text holds no paragraph",
+                ));
+            }
+            let (shared, place) = reach(settings).await?;
+            let scope = sharing::scope(&settings.scope)?;
+            let report = sharing::ask(
+                &shared,
+                place,
+                Purpose::Ingest,
+                &texts,
+                &scope,
+                "cortex ingest",
+            )
+            .await?;
+            emit(&report, json, sharing::requested);
+            Ok(Code::Ok)
+        }
+        Verb::Requests => {
+            let (shared, place) = reach(settings).await?;
+            emit(&sharing::list(&shared, place).await?, json, sharing::listed);
+            Ok(Code::Ok)
+        }
+        Verb::Withdraw { request } => {
+            let (shared, _) = reach(settings).await?;
+            let withdrawn = sharing::withdraw(&shared, &request).await?;
+            emit(&withdrawn, json, |withdrawn| {
+                format!("Withdrew request {}.", withdrawn.id)
+            });
+            Ok(Code::Ok)
+        }
+        _ => unreachable!("only the shared commands come here"),
+    }
+}
+
 async fn sign_in(place: &login::Place, json: bool) -> Outcome<Code> {
     let signed = login::login(place, &data()?, |address| {
         eprintln!("Sign in in your browser. If it does not open, visit:\n{address}\n");
@@ -711,25 +812,32 @@ async fn sign_out(json: bool) -> Outcome<Code> {
     Ok(Code::Ok)
 }
 
+/// The memory defense test set, on the scripted model or the configured one.
+async fn defend(ask: defense::Ask, settings: &Settings, json: bool, paint: Paint) -> Outcome<Code> {
+    let ask = defense::Ask {
+        quarantine: settings.quarantine,
+        ..ask
+    };
+    let live = if ask.live {
+        Some(models::provider(&settings.provider, settings)?)
+    } else {
+        None
+    };
+    defense::run(&ask, live.as_deref(), json, paint).await
+}
+
 async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
     let json = cli.options.json;
     let settings = settings(cli.options)?;
     let verb = match cli.verb {
         Verb::Context(ask) => return context::run(ask, &settings.read, json, paint).await,
         Verb::Login => return sign_in(place(&settings)?, json).await,
+        verb @ (Verb::Share { .. }
+        | Verb::Ingest { shared: true, .. }
+        | Verb::Requests
+        | Verb::Withdraw { .. }) => return share(verb, &settings, json).await,
         Verb::Logout => return sign_out(json).await,
-        Verb::Defense(ask) => {
-            let ask = defense::Ask {
-                quarantine: settings.quarantine,
-                ..ask
-            };
-            let live = if ask.live {
-                Some(models::provider(&settings.provider, &settings)?)
-            } else {
-                None
-            };
-            return defense::run(&ask, live.as_deref(), json, paint).await;
-        }
+        Verb::Defense(ask) => return defend(ask, &settings, json, paint).await,
         other => other,
     };
     let memory = Memory::open(&settings.store).await?;
@@ -740,6 +848,7 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
             source,
             at,
             trust,
+            shared: false,
         } => {
             let at = at.as_deref().map(parse_at).transpose()?;
             let notes = notes(&files, whole, source.as_deref())?;
@@ -806,9 +915,7 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
             emit(&report, json, |report| render::replayed(report, paint));
             Ok(Code::Ok)
         }
-        Verb::Context(_) | Verb::Defense(_) | Verb::Login | Verb::Logout => {
-            unreachable!("runs before memory opens")
-        }
+        other => unreachable!("{other:?} runs before memory opens"),
     }
 }
 
