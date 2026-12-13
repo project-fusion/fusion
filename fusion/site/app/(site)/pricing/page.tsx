@@ -7,7 +7,6 @@ import {
   FOLIO,
   FOLIO_PLANS,
   LIMITS,
-  type LimitRow,
   OFFERS,
   PLANS,
   PRICING,
@@ -30,18 +29,6 @@ const LEAD = PLANS.findIndex((plan) => plan.lead)
 /** A priced plan's price as one phrase: `$19 a month`. */
 const quoted = (index: number) =>
   `${PLANS[index]?.price ?? ''}${PLANS[index]?.per ? ` ${PLANS[index].per}` : ''}`
-
-/**
- * **The plans sold by conversation share one cell where they share a value.**
- * Agency and Enterprise read "Set for you" on most rows, and ten copies of it
- * bury the one row where they differ.
- */
-const contactCells = (limit: LimitRow) => {
-  const contact = limit.values.slice(PLANS.length)
-  return contact.every((value) => value === contact[0])
-    ? [{ span: contact.length, value: contact[0] ?? '' }]
-    : contact.map((value) => ({ span: 1, value }))
-}
 
 export default function Page() {
   return (
@@ -76,7 +63,7 @@ export default function Page() {
               </helix-text>
               <helix-tag tone={stateAppearance(FOLIO_PLANS.state)}>{FOLIO_PLANS.state}</helix-tag>
             </helix-flex>
-            <helix-text as="p" emphasis="muted">
+            <helix-text as="p" class={styles.caption} emphasis="muted">
               {FOLIO_PLANS.stateNote && `${FOLIO_PLANS.stateNote}. `}
               {FOLIO_PLANS.lede}
             </helix-text>
@@ -168,7 +155,7 @@ export default function Page() {
             <helix-text as="h2" data-section-title id="limits">
               Compare Every Folio Limit
             </helix-text>
-            <helix-text as="p" emphasis="muted">
+            <helix-text as="p" class={styles.caption} emphasis="muted">
               {COMPARE_NOTE}
             </helix-text>
           </div>
@@ -202,18 +189,13 @@ export default function Page() {
                 {LIMITS.map((limit) => (
                   <tr key={limit.name}>
                     <th scope="row">{limit.name}</th>
-                    {limit.values.slice(0, PLANS.length).map((value, index) => (
-                      <td data-lead={index === LEAD ? '' : undefined} key={COLUMNS[index]}>
-                        {value}
-                      </td>
-                    ))}
-                    {contactCells(limit).map((cell, index) => (
+                    {limit.values.map((value, index) => (
                       <td
-                        colSpan={cell.span > 1 ? cell.span : undefined}
-                        data-muted=""
-                        key={COLUMNS[PLANS.length + index]}
+                        data-lead={index === LEAD ? '' : undefined}
+                        data-muted={index >= PLANS.length ? '' : undefined}
+                        key={COLUMNS[index]}
                       >
-                        {cell.value}
+                        {value}
                       </td>
                     ))}
                   </tr>

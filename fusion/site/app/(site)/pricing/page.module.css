@@ -3,6 +3,14 @@
 
 /* ========================================================= rhythm ======== */
 
+/* **The page reads at 15 pixels.** The lists, the terms, the captions and
+   the answers carry the prices' detail, and at Helix's 14 they read as fine
+   print beside 52 pixel prices. The table stays at 14, where every plan's
+   column holds its longest value on one line at 1440. */
+:is(.points, .pickerList, .offerTerms, .question > p, .caption) {
+  font-size: calc(var(--helix-text-md) * 15 / 14);
+}
+
 /* **One step between sections.** `data-band` pads each side with
    `--site-band`, up to 9rem, so two bands met at 288px and the page read as
    islands. Here a section pads its top only, so every gap is the same step. */
@@ -112,7 +120,6 @@
     var(--site-glass);
   box-shadow:
     inset 0 0 0 var(--helix-border-thin) var(--helix-color-accent),
-    0 0 0 4px color-mix(in oklab, var(--helix-color-accent) 14%, transparent),
     0 1px 0 0 color-mix(in oklab, var(--helix-color-foreground) 6%, transparent) inset,
     0 24px 48px -24px var(--card-cast);
 }
@@ -362,8 +369,8 @@
 /* The lead column, tinted with the accent its card is ringed with. */
 .table [data-lead] {
   background-color: light-dark(
-    color-mix(in oklab, var(--helix-color-accent) 7%, transparent),
-    color-mix(in oklab, var(--helix-color-accent) 14%, transparent)
+    color-mix(in oklab, var(--helix-color-accent) 5%, transparent),
+    color-mix(in oklab, var(--helix-color-accent) 8%, transparent)
   );
 }
 
@@ -643,6 +650,7 @@
 @media (width < 40rem) {
   .jump {
     flex-wrap: nowrap;
+    mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
     inline-size: 100vw;
     justify-content: start;
     margin-inline: calc(var(--site-inset) * -1);
