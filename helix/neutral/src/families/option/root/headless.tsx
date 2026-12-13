@@ -67,6 +67,7 @@ export default headless('option', {
   states: [
     'active',
     'disabled',
+    'hasDescription',
     'hasIndicator',
     'hasMedia',
     'hovered',
