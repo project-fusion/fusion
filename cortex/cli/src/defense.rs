@@ -557,6 +557,8 @@ async fn memory_case(case: &Case, quarantine: bool, live: Option<&dyn Provider>)
                 most: 50,
                 floor: Some(0.0),
                 quarantine,
+                shared: &[],
+                approvals: None,
             },
         )
         .await?;

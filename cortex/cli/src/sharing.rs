@@ -10,8 +10,9 @@ use std::fmt::Write as _;
 use fusion_cortex_core::Error;
 use fusion_cortex_engram::{
     shared::{Purpose, Shared, Waiting},
-    Scope,
+    Fact, Scope,
 };
+use fusion_cortex_recall::Found;
 use fusion_rules::error::{Failure, Outcome};
 use serde::Serialize;
 use uuid::Uuid;
@@ -121,7 +122,47 @@ pub fn pieces(text: &str, most: usize) -> Vec<String> {
 }
 
 fn approve_at(place: &Place, id: Uuid) -> String {
-    format!("{}/{id}", place.approvals.trim_end_matches('/'))
+    format!("{}/requests/{id}", place.approvals.trim_end_matches('/'))
+}
+
+/// The facts the organization's shared memory finds nearest `question`, at
+/// most `most`, in its scope and the projects `read` names, for Recall.
+///
+/// # Errors
+///
+/// [`Failure`] where the service refuses, as where the organization pinned
+/// no embedding model.
+pub async fn nearest(
+    shared: &Shared,
+    question: &str,
+    read: &[Scope],
+    most: usize,
+) -> Outcome<Vec<Found>> {
+    let mut scopes = vec![Scope::Organization];
+    scopes.extend(
+        read.iter()
+            .filter(|scope| matches!(scope, Scope::Project(_)))
+            .cloned(),
+    );
+    let found = shared
+        .nearest(question, &scopes, most)
+        .await
+        .map_err(|error| refused("cannot read shared memory", &error))?;
+    Ok(found
+        .into_iter()
+        .map(|(fact, similarity)| {
+            let mut placed = Fact::new(fact.content, vec![], fact.confidence)
+                .within(fact.scope)
+                .trusted(fact.trust);
+            placed.id = fact.id;
+            placed.contests = fact.contests;
+            Found {
+                fact: placed,
+                held: fact.held,
+                similarity,
+            }
+        })
+        .collect())
 }
 
 fn refused(what: &str, error: &Error) -> Failure {
