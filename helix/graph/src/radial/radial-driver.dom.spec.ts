@@ -162,8 +162,15 @@ describe('radialDriver', () => {
     const ringed = [at('trust'), at('hosted')]
     driver.focus('Cortex', false)
     expect(layer('notes').querySelector('[data-id="border"]')).toBeNull()
-    /* One column: the group's notes share a line, apart from where the ring put them. */
-    expect(at('trust')).toBe(at('hosted'))
+    /* Opened beside the hub: the group's notes stand as far from it as each other, in one
+       column on a narrow box or mirrored either side of it on a wide one, apart from where
+       the ring put them. */
+    const pill = layer('hubs').querySelector('[data-hub="Cortex"] rect')
+    const hubX = Number(pill?.getAttribute('x')) + Number(pill?.getAttribute('width')) / 2
+    expect(Math.abs(Number(at('trust')) - hubX)).toBeCloseTo(
+      Math.abs(Number(at('hosted')) - hubX),
+      6,
+    )
     expect(layer('names').textContent).toContain('Hosted team')
     expect(layer('names').textContent).toContain('Only a person')
     driver.focus(undefined, false)
