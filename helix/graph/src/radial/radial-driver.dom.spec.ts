@@ -131,6 +131,29 @@ describe('radialDriver', () => {
     expect(layer('names').textContent).toContain('Only a person raises trust')
   })
 
+  test('measures a name as the drawing draws it, so its plate is as wide as its text', () => {
+    /* A browser draws a name at a fraction of a pixel wider than any estimate by its characters: here, 50 units a character. */
+    const text = Object.getPrototypeOf(
+      document.createElementNS('http://www.w3.org/2000/svg', 'text'),
+    ) as {
+      getComputedTextLength?: () => number
+    }
+    const before = text.getComputedTextLength
+    text.getComputedTextLength = function (this: SVGTextElement) {
+      return (this.textContent ?? '').length * 50
+    }
+    try {
+      const { layer } = drawn({ trust: { label: 'always', selected: true } })
+      const plates = [...layer('names').querySelectorAll('rect')].map((rect) =>
+        Number(rect.getAttribute('width')),
+      )
+      const named = 'Only a person raises trust'.length * 50
+      expect(plates.some((width) => width >= named)).toBe(true)
+    } finally {
+      text.getComputedTextLength = before
+    }
+  })
+
   test('tells the frame a press on a note, and moves in on a group pressed at its hub', () => {
     const { driver, layer } = drawn()
     const pressed: (string | undefined)[] = []
