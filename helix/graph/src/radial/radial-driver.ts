@@ -111,6 +111,19 @@ const grown = (box: Box, by: number): Box => ({
   top: box.top - by,
 })
 
+/** How far apart two group pills keep, in pixels: closer, the one with fewer notes is drawn as a dot. */
+const PILL_GAP = 4
+
+/** A group's dot where its pill does not fit, in pixels across its radius. */
+const HUB_DOT = 4.5
+
+/** Whether two boxes overlap. */
+const overlapping = (one: Box, other: Box): boolean =>
+  one.left < other.right &&
+  other.left < one.right &&
+  one.top < other.bottom &&
+  other.top < one.bottom
+
 /** How much a curve's turning past a quarter turn weighs, a radian at a time. */
 const TURN = 30
 
@@ -383,6 +396,8 @@ export const radialDriver = (
   let groups: readonly GraphGroup[] = []
   let hubAt = new Map<string, Point & { angle: number }>()
   let hovered: string | undefined
+  /* The group whose pill or dot is under the pointer, whose pill is then drawn whole. */
+  let hoveredHub: string | undefined
   let focus: string | undefined
   let mode: ViewportGestureMode = 'free'
   let view: View = { scale: 24, x: 0, y: 0 }
@@ -1108,8 +1123,93 @@ export const radialDriver = (
       : 0
   }
 
-  /** The pill each hub is drawn as, in the drawing's units: its name and how many notes it holds, in one shape. */
-  const pills = (): { box: Box; name: string }[] => {
+  /**
+   * The groups whose pills are drawn whole whatever they cover: the opened
+   * one, the one under the pointer, and the groups of the selected note and
+   * the note under the pointer, since a reader asked about each.
+   */
+  const asked = (): Set<string> => {
+    const out = new Set<string>()
+    for (const one of [focus, hoveredHub, hovered === undefined ? undefined : groupOf(hovered)]) {
+      if (one !== undefined) {
+        out.add(one)
+      }
+    }
+    const current = looks
+    if (current) {
+      for (const id of nodes.keys()) {
+        if (current.node(id).selected) {
+          const group = groupOf(id)
+          if (group !== undefined) {
+            out.add(group)
+          }
+        }
+      }
+    }
+    return out
+  }
+
+  /**
+   * The pill each hub is drawn as, in the drawing's units, and the hubs
+   * drawn as a dot instead.
+   *
+   * **A pill is drawn only where it fits**: at 25 groups the pills at the
+   * ring's foot overlapped, and at 60 they stacked into a wall no name could be
+   * read in (memory map, December 14, 2026). The middle's pill comes first,
+   * then those a reader asked about, then the rest from the most notes down,
+   * each kept where it stays `PILL_GAP` clear of every pill kept before it,
+   * measured as the drawing draws it, so the rule holds at any width. A
+   * group left out is a dot in its color on the ring, which the legend names;
+   * pointing at it, opening it, or selecting one of its notes draws its pill,
+   * over the rest.
+   */
+  const pillPlan = (): {
+    dots: { at: Point; name: string }[]
+    pills: { box: Box; name: string }[]
+  } => {
+    const all = drawnPills()
+    /* Not judged before the drawing has a size: unmeasured, every pill overlaps every other, and none would be drawn. */
+    if (svg.getBoundingClientRect().width <= 1) {
+      return { dots: [], pills: all }
+    }
+    const wanted = asked()
+    const rank = (name: string): number => (name === options.center ? 0 : wanted.has(name) ? 1 : 2)
+    const order = [...all].sort(
+      (one, other) => rank(one.name) - rank(other.name) || countOf(other.name) - countOf(one.name),
+    )
+    const gap = PILL_GAP / view.scale
+    const kept: { box: Box; name: string }[] = []
+    const dots: { at: Point; name: string }[] = []
+    for (const pill of order) {
+      const always = pill.name === options.center || wanted.has(pill.name)
+      if (always || !kept.some((one) => overlapping(grown(one.box, gap), pill.box))) {
+        kept.push(pill)
+      } else {
+        const hub = hubAt.get(pill.name)
+        if (hub) {
+          dots.push({ at: hub, name: pill.name })
+        }
+      }
+    }
+    /* Drawn in the order they came, so the pills a reader asked about are drawn last, over the rest. */
+    const drawn = all
+      .filter((pill) => kept.includes(pill) && !wanted.has(pill.name))
+      .concat(kept.filter((pill) => wanted.has(pill.name) && pill.name !== options.center))
+    const middle = kept.find((pill) => pill.name === options.center)
+    return {
+      dots,
+      pills:
+        middle && wanted.has(middle.name)
+          ? [...drawn.filter((pill) => pill !== middle), middle]
+          : drawn,
+    }
+  }
+
+  /** The pills drawn, in the drawing's units: the ones `pillPlan` keeps. */
+  const pills = (): { box: Box; name: string }[] => pillPlan().pills
+
+  /** The pill each hub would be drawn as, in the drawing's units: its name and how many notes it holds, in one shape. */
+  const drawnPills = (): { box: Box; name: string }[] => {
     const out: { box: Box; name: string }[] = []
     for (const [name, hub] of hubAt) {
       if ((!groups.some((group) => group.name === name) && name !== options.center) || away(name)) {
@@ -1139,7 +1239,16 @@ export const radialDriver = (
     const current = looks
     measure = measureIn(current.font)
     const marks: string[] = []
-    for (const { box, name } of pills()) {
+    const plan = pillPlan()
+    /* The groups whose pills do not fit, a dot apiece under the pills, which a press opens as a pill does. */
+    for (const { at, name } of plan.dots) {
+      const group = groups.find((one) => one.name === name)
+      const color = group?.color ?? current.ink
+      marks.push(
+        `<g data-hub="${escaped(name)}" data-hub-dot="" style="cursor:pointer"><circle cx="${at.x}" cy="${at.y}" r="${HUB_DOT / view.scale}" fill="${color}" fill-opacity="${group?.faded ? 0.45 : 1}" stroke="${current.ground}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></g>`,
+      )
+    }
+    for (const { box, name } of plan.pills) {
       const group = groups.find((one) => one.name === name)
       const middle = name === options.center && !isNarrow()
       const on = focus === name
@@ -1671,8 +1780,16 @@ export const radialDriver = (
   const onMove = (event: PointerEvent): void => {
     const over =
       (event.target as Element | null)?.closest?.('[data-id]')?.getAttribute('data-id') ?? undefined
-    if (over !== hovered && !dragging?.moved) {
+    const overHub =
+      (event.target as Element | null)?.closest?.('[data-hub]')?.getAttribute('data-hub') ??
+      undefined
+    if ((over !== hovered || overHub !== hoveredHub) && !dragging?.moved) {
+      const hubChanged = overHub !== hoveredHub || groupOf(over ?? '') !== groupOf(hovered ?? '')
       hovered = over
+      hoveredHub = overHub
+      if (hubChanged) {
+        drawHubs()
+      }
       drawNotes()
       drawNames()
     }
@@ -1714,8 +1831,10 @@ export const radialDriver = (
     press?.(target?.closest?.('[data-id]')?.getAttribute('data-id') ?? undefined)
   }
   const onLeave = (): void => {
-    if (hovered !== undefined) {
+    if (hovered !== undefined || hoveredHub !== undefined) {
       hovered = undefined
+      hoveredHub = undefined
+      drawHubs()
       drawNotes()
       drawNames()
     }
