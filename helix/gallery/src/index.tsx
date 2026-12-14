@@ -39,6 +39,7 @@ import { deviceScreenArt } from './art/device-screen'
 import { dialogArt } from './art/dialog'
 import { dividerArt } from './art/divider'
 import { donutChartArt } from './art/donut-chart'
+import { dotFieldArt } from './art/dot-field'
 import { drawerArt } from './art/drawer'
 import { drilldownArt } from './art/drilldown'
 import { editOverlayArt } from './art/edit-overlay'
@@ -228,6 +229,7 @@ const art: Record<string, ReactNode> = {
   dialog: dialogArt,
   divider: dividerArt,
   'donut-chart': donutChartArt,
+  'dot-field': dotFieldArt,
   drawer: drawerArt,
   drilldown: drilldownArt,
   'edit-overlay': editOverlayArt,
