@@ -47,7 +47,7 @@ import { styles } from './toggle-group.css.js'
 export class HelixToggleGroup extends HelixHeadlessToggleGroup {
   /**
    * How the chosen item is marked: unset, joined segments with a quiet fill
-   * and an ink underline under the chosen one; `segmented`, a groove with a
+   * and an ink underline along the chosen one's foot; `segmented`, a groove with a
    * raised thumb that slides to it.
    *
    * **Joined is the resting form** (the owner, December 14, 2026): it tells
