@@ -1082,6 +1082,13 @@ helix-toggle-group helix-toggle:not([disabled])::part(item):hover {
   background-color: transparent;
 }
 
+/* **In joined segments the focus ring turns inward**: the group's frame clips
+   its marker to its corners, and an outward ring on a segment would be cut by
+   the same clip. */
+helix-toggle-group:not([marker]) helix-toggle::part(item):focus-visible {
+  outline-offset: calc(var(--helix-size-focus-ring) * -1);
+}
+
 /* **On glass or clear, the press of glass**, as a Button's there: a white
    wash and a swell, carried by `material-inner-press-*`, which are no press
    of their own elsewhere. A Toggle Group item in a glass Card or a glass
