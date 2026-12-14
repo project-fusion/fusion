@@ -49,7 +49,7 @@ const SMALLEST = 2
 /** How large a name is drawn, in pixels, a hub's name, and a hub's count. */
 const NAME = 12
 /** A name's size in a group opened on a wide drawing. */
-const OPENED_NAME = 17
+const OPENED_NAME = 15
 const HUB_NAME = 13
 const COUNT = 11
 
@@ -400,11 +400,7 @@ export const radialDriver = (
     /* A phone's names take two lines, so its rows are never closer than two lines and a gap. */
     /* With guests below, a phone's rows close to two lines alone, so the longer column still fits its drawing. */
     const least = isNarrow() ? (guests().length > 0 ? 34 : 42) : 28
-    /* A wide drawing's few notes spread over its height, up to a generous row, so the open group fills the drawing (radial review, December 13, 2026). */
-    return Math.max(
-      least,
-      Math.min(tall / Math.max(width >= 900 ? count + 1 : count, 1), width >= 900 ? 120 : 52),
-    )
+    return Math.max(least, Math.min(tall / Math.max(count, 1), width >= 900 ? 72 : 52))
   }
 
   /**
@@ -438,7 +434,7 @@ export const radialDriver = (
     const scale = rowOf(
       sides ? Math.ceil(members.length / 2) : members.length + (extra ? extra + 0.3 : 0),
     )
-    const across = (isNarrow() ? 64 : 112) / scale
+    const across = (isNarrow() ? 64 : 84) / scale
     const left = sides ? Math.ceil(members.length / 2) : 0
     members.forEach((node, index) => {
       const onLeft = index < left
@@ -1451,7 +1447,7 @@ export const radialDriver = (
     /* Either side of the hub, the hub in the middle; in one column, the hub
        and its names centered across, the pill clear of the start where they
        do not fit. */
-    const across = isNarrow() ? 64 : 112
+    const across = isNarrow() ? 64 : 84
     const block = pill / 2 + across + 14 + named
     const atX = sides ? width / 2 : Math.max(18 + pill / 2, (width - block) / 2 + pill / 2)
     return {
