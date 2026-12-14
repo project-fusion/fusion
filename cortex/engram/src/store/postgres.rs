@@ -2993,6 +2993,27 @@ impl Postgres {
         }
     }
 
+    /// Which of `episodes` the store holds as consolidated.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the read fails.
+    pub async fn consolidated(&self, episodes: &[Id]) -> Result<Vec<Id>> {
+        let mut transaction = self.database.begin().await?;
+        let ids: Vec<uuid::Uuid> = self
+            .database
+            .scalar(
+                "SELECT id FROM episodes
+                 WHERE id = ANY($1::uuid[]) AND consolidated_at IS NOT NULL",
+            )
+            .bind(uuids(episodes))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(ids.into_iter().map(Id).collect())
+    }
+
     /// Who owns `fact` in a shared store: the author its first sources were
     /// written by, such as a person's account or a source's `source:<name>`.
     /// `None` where the store holds no such fact, or keeps no owner.

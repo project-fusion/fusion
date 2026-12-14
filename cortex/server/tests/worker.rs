@@ -242,6 +242,7 @@ impl World {
             signed_in_at: now,
             issued_at: now,
             expires_at: now + chrono::Duration::minutes(10),
+            source: None,
         });
         let request = Request::builder()
             .method(Method::POST)
@@ -660,6 +661,63 @@ async fn a_pass_with_nothing_to_consolidate_reembeds_after_a_change_of_model() {
             vec![vec!["cancel"]],
             "a call that fails costs nothing"
         );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn an_items_old_text_is_forgotten_only_after_its_new_text_is_consolidated() {
+    let models = scripts(&[
+        r#"{"facts": [{"statement": "Deploys are on Fridays.", "confidence": 0.9, "episodes": [1]}]}"#,
+        r#"{"facts": [{"statement": "Deploys are on Fridays.", "confidence": 0.9, "episodes": [1], "restates": 1}]}"#,
+    ]);
+    within(Arc::clone(&models), |world| async move {
+        use fusion_cortex_core::Id;
+        use fusion_cortex_engram::{Episode, Scope, Trust};
+        let store = world.stores.store(world.organization).await.unwrap();
+        let written = |text: &str| {
+            Episode::new(text, Id::new())
+                .within(Scope::Project("helix".to_owned()))
+                .trusted(Trust::Untrusted)
+                .by("source:feed")
+        };
+        let old = written("A PR says deploys are on Fridays.");
+        store.record(&old).await.unwrap();
+        let worker = world.worker(models, Arc::new(Unmetered));
+        let Pass::Consolidated { asserted, .. } = worker.pass(world.organization).await.unwrap() else {
+            panic!("the old text is consolidated");
+        };
+        let fact = asserted[0];
+
+        let new = written("A PR, edited, says deploys are on Fridays at noon.");
+        store.record(&new).await.unwrap();
+        sql(
+            &world,
+            &format!(
+                "INSERT INTO source_items (source, key, hash, episode, replaces, principal, batch, written_at)
+                 VALUES ('feed', 'pr:1', 'h2', '{}', '{}', 'account:alice', '{}', now())",
+                new.id.0,
+                old.id.0,
+                Uuid::now_v7()
+            ),
+        )
+        .await;
+        assert!(store.episode(old.id).await.unwrap().is_some(), "kept until the new text is consolidated");
+
+        let Pass::Consolidated { .. } = worker.pass(world.organization).await.unwrap() else {
+            panic!("the new text is consolidated");
+        };
+        assert!(store.episode(old.id).await.unwrap().is_none(), "then the old text goes");
+        let kept = store.fact(fact).await.unwrap().unwrap();
+        assert!(kept.superseded_by.is_none(), "the fact the new text restates stands");
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        let waiting: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM source_items WHERE replaces IS NOT NULL")
+            .fetch_one(&mut *transaction)
+            .await
+            .unwrap();
+        transaction.commit().await.unwrap();
+        assert_eq!(waiting, 0, "settled");
     })
     .await;
 }

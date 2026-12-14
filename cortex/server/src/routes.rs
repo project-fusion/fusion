@@ -24,6 +24,7 @@ use uuid::Uuid;
 use crate::{
     http::{answer, Body, Server},
     requests::{self, marks, Asked, Pending},
+    sources,
     tokens::{Caller, Kind},
     Refusal, CONFIRM_WITHIN,
 };
@@ -76,11 +77,24 @@ pub(crate) enum Route {
     /// `POST facts/known`: which of some facts the organization no longer
     /// holds, so a reader drops its copies of them.
     Known,
+    /// `GET sources`: each approved source, its counts and its last write.
+    Sources,
+    /// `PUT sources/{name}`: an owner's or admin's approval of a source.
+    ApproveSource(String),
+    /// `DELETE sources/{name}`: forgets a source, its items and its facts.
+    ForgetSource(String),
+    /// `POST sources/{name}/episodes`: a source's writer's items.
+    Ingest(String),
+    /// `POST sources/{name}/removals`: a source's writer forgets items by key.
+    Remove(String),
+    /// `DELETE sources/{name}/batches/{id}`: forgets one call's items.
+    ForgetBatch(String, Uuid),
 }
 
 impl Route {
     pub(crate) fn of(method: &Method, rest: &[&str]) -> Option<Self> {
         let id = |text: &str| text.parse::<Uuid>().ok();
+        let named = |text: &str| crate::sources::plain_name(text).then(|| text.to_owned());
         Some(match (method, rest) {
             (&Method::GET, ["me"]) => Self::Me,
             (&Method::POST, ["requests"]) => Self::Ask,
@@ -99,6 +113,14 @@ impl Route {
             (&Method::GET, ["changes"]) => Self::Changes,
             (&Method::POST, ["nearest"]) => Self::Nearest,
             (&Method::POST, ["facts", "known"]) => Self::Known,
+            (&Method::GET, ["sources"]) => Self::Sources,
+            (&Method::PUT, ["sources", name]) => Self::ApproveSource(named(name)?),
+            (&Method::DELETE, ["sources", name]) => Self::ForgetSource(named(name)?),
+            (&Method::POST, ["sources", name, "episodes"]) => Self::Ingest(named(name)?),
+            (&Method::POST, ["sources", name, "removals"]) => Self::Remove(named(name)?),
+            (&Method::DELETE, ["sources", name, "batches", batch]) => {
+                Self::ForgetBatch(named(name)?, id(batch)?)
+            }
             _ => return None,
         })
     }
@@ -108,9 +130,15 @@ impl Route {
         match self {
             // A decision for the whole organization, or a yes, is made in a
             // person's own session, never from a terminal a model can drive.
-            Self::Approve(_) | Self::Confirm(_) | Self::Resolve(_) | Self::ForgetAuthor(_) => {
-                &[Kind::View]
-            }
+            Self::Approve(_)
+            | Self::Confirm(_)
+            | Self::Resolve(_)
+            | Self::ForgetAuthor(_)
+            | Self::ApproveSource(_)
+            | Self::ForgetSource(_)
+            | Self::ForgetBatch(..) => &[Kind::View],
+            // A source's writer writes its items and does nothing else.
+            Self::Ingest(_) | Self::Remove(_) => &[Kind::Source],
             Self::Ask | Self::Nearest => &[Kind::Member],
             // Forgetting an episode: its own author from either, anyone
             // else's only from a session, as the handler checks.
@@ -124,7 +152,8 @@ impl Route {
             | Self::Graph
             | Self::Usage
             | Self::Changes
-            | Self::Known => &[Kind::Member, Kind::View],
+            | Self::Known
+            | Self::Sources => &[Kind::Member, Kind::View],
         }
     }
 }
@@ -325,6 +354,12 @@ impl Server {
             Route::Changes => self.changes(on).await,
             Route::Nearest => self.nearest(&on).await,
             Route::Known => Self::known(&on).await,
+            Route::Sources => Self::sources(&on).await,
+            Route::ApproveSource(name) => Self::approve_source(&on, &name).await,
+            Route::ForgetSource(name) => Self::forget_source(&on, &name).await,
+            Route::Ingest(name) => Self::ingest(&on, &name).await,
+            Route::Remove(name) => Self::remove(&on, &name).await,
+            Route::ForgetBatch(name, batch) => Self::forget_batch(&on, &name, batch).await,
         }
     }
 
@@ -723,6 +758,10 @@ impl Server {
         // Their waiting requests first, so nothing of theirs is written after.
         requests::withdraw_all(&on.held, &author).await?;
         let mut gone = Vec::new();
+        // What any source wrote from them, such as their pull requests.
+        for episode in sources::release(&on.held, "", sources::Which::Principal(&author)).await? {
+            gone.extend(on.store.forget_episode(Id(episode)).await.map_err(stored)?);
+        }
         for episode in on.store.authored(&author).await.map_err(stored)? {
             gone.extend(on.store.forget_episode(episode).await.map_err(stored)?);
         }
@@ -782,6 +821,211 @@ impl Server {
             wake,
             self.recheck(),
         ))
+    }
+
+    /// `GET sources`: each approved source, how many items it holds, and
+    /// when it last wrote.
+    async fn sources(on: &On<'_>) -> Answered {
+        let listed: Vec<Value> = sources::listed(&on.held)
+            .await?
+            .into_iter()
+            .map(|(grant, items, last)| {
+                json!({
+                    "name": grant.name,
+                    "scopes": grant.scopes,
+                    "kinds": grant.kinds,
+                    "writer": grant.writer,
+                    "paused": grant.paused,
+                    "hourly": grant.hourly,
+                    "daily": grant.daily,
+                    "approved_by": grant.approved_by,
+                    "approved_at": grant.approved_at,
+                    "items": items,
+                    "last_written": last,
+                })
+            })
+            .collect();
+        Ok(answer(StatusCode::OK, json!({ "sources": listed })))
+    }
+
+    /// `PUT sources/{name}`: an owner's or admin's approval, from their own
+    /// recent sign-in, of what a source may write. Approving again replaces
+    /// what it pins, pausing or resuming it among the rest.
+    async fn approve_source(on: &On<'_>, name: &str) -> Answered {
+        if !on.caller.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin approves a source.",
+            ));
+        }
+        if Utc::now() - on.caller.signed_in_at > CONFIRM_WITHIN {
+            return Err(Refusal::new(
+                403,
+                "step_up",
+                "Approving a source needs a sign-in in the last ten minutes: sign in again.",
+            ));
+        }
+        let approval: sources::Approval = serde_json::from_slice(on.request.body())
+            .map_err(|error| bad(format!("The approval does not read: {error}")))?;
+        sources::checked(&approval)?;
+        let grant = sources::approve(&on.held, name, &approval, &on.caller.author()).await?;
+        Ok(answer(StatusCode::OK, json!({ "source": grant })))
+    }
+
+    /// `DELETE sources/{name}`: forgets a source whole: its approval, every
+    /// item it wrote, and every fact drawn from them alone.
+    async fn forget_source(on: &On<'_>, name: &str) -> Answered {
+        if !on.caller.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin forgets a source.",
+            ));
+        }
+        if sources::grant(&on.held, name).await?.is_none() {
+            return Err(Refusal::not_found("No such source."));
+        }
+        // The approval first, so its writer writes nothing more.
+        sources::drop_grant(&on.held, name).await?;
+        let author = sources::author(name);
+        let mut gone = Vec::new();
+        sources::release(&on.held, name, sources::Which::All).await?;
+        for episode in on.store.authored(&author).await.map_err(stored)? {
+            gone.extend(on.store.forget_episode(episode).await.map_err(stored)?);
+        }
+        for fact in on.store.owned(&author).await.map_err(stored)? {
+            if on.store.delete_fact(fact).await.map_err(stored)? {
+                gone.push(fact);
+            }
+        }
+        let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
+        Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))
+    }
+
+    /// The approved, unpaused source a writer's token writes, refusing a
+    /// token for another source, and an owner's sign-in no longer an owner
+    /// or admin.
+    async fn writing(on: &On<'_>, name: &str) -> Result<sources::Grant, Refusal> {
+        if on.caller.source.as_deref() != Some(name) {
+            return Err(Refusal::forbidden("This token writes another source."));
+        }
+        let grant = sources::grant(&on.held, name)
+            .await?
+            .ok_or_else(|| Refusal::not_found("No such source."))?;
+        if grant.paused {
+            return Err(Refusal::forbidden("This source is paused."));
+        }
+        if grant.writer == sources::Writer::Owner && !on.caller.role.decides() {
+            return Err(Refusal::forbidden(
+                "The sign-in behind this token is no longer an owner's or admin's.",
+            ));
+        }
+        Ok(grant)
+    }
+
+    /// `POST sources/{name}/episodes`: a source's items, all or none. An
+    /// item already held with the same text is skipped; with new text, it is
+    /// written again, and the worker forgets the old episode once the new one
+    /// is consolidated.
+    async fn ingest(on: &On<'_>, name: &str) -> Answered {
+        let grant = Self::writing(on, name).await?;
+        if on.request.body().len() > sources::BODY {
+            return Err(Refusal::new(
+                413,
+                "too_large",
+                "Send at most 512 KB a call.",
+            ));
+        }
+        let sent: sources::Items = serde_json::from_slice(on.request.body())
+            .map_err(|error| bad(format!("The items do not read: {error}")))?;
+        sources::admitted(&grant, &sent.items)?;
+        let mut fresh = Vec::new();
+        let mut skipped = 0_usize;
+        for item in &sent.items {
+            let hash = sources::hash(item);
+            match sources::held_item(&on.held, name, &item.key).await? {
+                Some((held, _, _)) if held == hash => skipped += 1,
+                Some((_, episode, settling)) => fresh.push((item, hash, Some((episode, settling)))),
+                None => fresh.push((item, hash, None)),
+            }
+        }
+        sources::within_limits(&on.held, &grant, fresh.len()).await?;
+        let batch = Uuid::new_v4();
+        let author = sources::author(name);
+        let mut written = Vec::new();
+        for (item, hash, before) in &fresh {
+            let episode = Episode {
+                occurred_at: item.at,
+                ..Episode::new(sources::content(item), Id(batch))
+            }
+            .within(sources::scope(item))
+            .trusted(sources::TRUST)
+            .by(author.clone());
+            on.store.record(&episode).await.map_err(stored)?;
+            // Written again before its last text settled: that text was never
+            // the one people saw last, so it goes now, and the first stays
+            // the one the worker settles.
+            let replaces = match before {
+                Some((current, Some(first))) => {
+                    on.store
+                        .forget_episode(Id(*current))
+                        .await
+                        .map_err(stored)?;
+                    Some(*first)
+                }
+                Some((current, None)) => Some(*current),
+                None => None,
+            };
+            sources::keep(&on.held, name, item, hash, episode.id, replaces, batch).await?;
+            written.push(episode.id.0);
+        }
+        if !written.is_empty() {
+            sources::wrote(&on.held, name, batch, written.len()).await?;
+        }
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "batch": batch, "written": written.len(), "skipped": skipped }),
+        ))
+    }
+
+    /// `POST sources/{name}/removals`: forgets items by key, as for a
+    /// reverted pull request or a row taken off the list.
+    async fn remove(on: &On<'_>, name: &str) -> Answered {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Removals {
+            keys: Vec<String>,
+        }
+        Self::writing(on, name).await?;
+        let asked: Removals = serde_json::from_slice(on.request.body())
+            .map_err(|error| bad(format!("The removals do not read: {error}")))?;
+        if asked.keys.is_empty() || asked.keys.len() > sources::ITEMS {
+            return Err(bad("Name between one and 100 keys."));
+        }
+        let mut removed = 0_usize;
+        for key in &asked.keys {
+            let episodes = sources::release(&on.held, name, sources::Which::Key(key)).await?;
+            if !episodes.is_empty() {
+                removed += 1;
+            }
+            for episode in episodes {
+                on.store.forget_episode(Id(episode)).await.map_err(stored)?;
+            }
+        }
+        Ok(answer(StatusCode::OK, json!({ "removed": removed })))
+    }
+
+    /// `DELETE sources/{name}/batches/{id}`: forgets everything one call
+    /// wrote, as after a writer's token was misused.
+    async fn forget_batch(on: &On<'_>, name: &str, batch: Uuid) -> Answered {
+        if !on.caller.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin forgets a source's batch.",
+            ));
+        }
+        let mut gone = Vec::new();
+        for episode in sources::release(&on.held, name, sources::Which::Batch(batch)).await? {
+            gone.extend(on.store.forget_episode(Id(episode)).await.map_err(stored)?);
+        }
+        let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
+        Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))
     }
 
     /// `POST facts/known`: of the facts `ids` names, at most [`KNOWN`],

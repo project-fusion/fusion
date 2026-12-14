@@ -139,6 +139,7 @@ impl World {
             signed_in_at: now,
             issued_at: now,
             expires_at: now + lasting,
+            source: None,
         })
     }
 
