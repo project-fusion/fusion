@@ -39,6 +39,7 @@ pub struct Embeddings {
     local: bool,
     name: String,
     named: bool,
+    options: Option<Value>,
     prefixes: Option<(String, String)>,
     transport: Arc<dyn Transport>,
 }
@@ -72,6 +73,7 @@ impl Embeddings {
             local: false,
             name: model,
             named: false,
+            options: None,
             prefixes: None,
             transport,
         }
@@ -122,12 +124,30 @@ impl Embeddings {
         self
     }
 
+    /// Fields added to every request body beside the model and the input,
+    /// such as the AI Gateway's
+    /// `{"providerOptions": {"gateway": {"only": ["vertex"], "zeroDataRetention": true}}}`.
+    /// Only the keys of an object are taken; the model, input, dimensions
+    /// and encoding the client sets are kept.
+    #[must_use]
+    pub fn options(mut self, options: Value) -> Self {
+        self.options = options.is_object().then_some(options);
+        self
+    }
+
     fn body(&self, texts: &[&str], purpose: Purpose) -> Value {
         let input: Vec<String> = texts
             .iter()
             .map(|text| crate::prefixed(self.prefixes.as_ref(), text, purpose))
             .collect();
         let mut body = json!({ "encoding_format": "float", "input": input, "model": self.name });
+        if let Some(Value::Object(options)) = &self.options {
+            for (key, value) in options {
+                if body.get(key).is_none() {
+                    body[key] = value.clone();
+                }
+            }
+        }
         if let Some(dimensions) = self.dimensions {
             body["dimensions"] = json!(dimensions);
         }
@@ -140,6 +160,9 @@ struct Reply {
     data: Vec<Datum>,
     #[serde(default)]
     usage: Option<Usage>,
+    /// The AI Gateway's account of the call, where it went through one.
+    #[serde(default, rename = "providerMetadata")]
+    provider_metadata: Option<Value>,
 }
 
 /// What the call counted: OpenAI names the input `prompt_tokens`, and
@@ -206,6 +229,11 @@ impl Embedder for Embeddings {
         let tokens = reply
             .usage
             .and_then(|usage| usage.prompt_tokens.or(usage.total_tokens));
+        let routing = reply
+            .provider_metadata
+            .as_ref()
+            .and_then(|metadata| metadata.pointer("/gateway/routing"))
+            .map(Value::to_string);
         let vectors = reply
             .data
             .into_iter()
@@ -214,7 +242,8 @@ impl Embedder for Embeddings {
         Ok(Embedded::new(
             crate::embedded(self, &self.known, texts.len(), vectors)?,
             tokens,
-        ))
+        )
+        .routed(routing))
     }
 }
 
@@ -335,6 +364,65 @@ mod tests {
         );
         assert_eq!(vectors[0].model, "lmstudio/nomic-embed-text-v1.5");
         assert_eq!(embedder.dimensions(), Some(3));
+    }
+
+    #[tokio::test]
+    async fn a_gateway_call_carries_its_options_and_reports_its_routing() {
+        let routed = r#"{
+  "object": "list",
+  "data": [{ "object": "embedding", "index": 0, "embedding": [0.6, 0.8] }],
+  "model": "google/gemini-embedding-2",
+  "usage": { "prompt_tokens": 7, "total_tokens": 7 },
+  "providerMetadata": { "gateway": { "routing": { "finalProvider": "vertex", "enabledZeroDataRetention": true }, "cost": "0.0000014" } }
+}"#;
+        let transport = Arc::new(Canned::new(routed, usize::MAX));
+        let gateway = Embeddings::new(
+            "https://ai-gateway.vercel.sh/v1",
+            "google/gemini-embedding-2",
+            transport.clone(),
+        )
+        .key("gateway-key")
+        .output_dimensions(2)
+        .prefixes("task: search result | query: ", "title: none | text: ")
+        .options(json!({
+            "providerOptions": { "gateway": { "only": ["vertex"], "zeroDataRetention": true } },
+            "model": "openai/text-embedding-3-small",
+        }));
+
+        let embedded = gateway
+            .embed_counted(&["Deploys go out on Fridays."], Purpose::Document)
+            .await
+            .unwrap();
+
+        let body = transport.body();
+        assert_eq!(
+            body["providerOptions"]["gateway"],
+            json!({ "only": ["vertex"], "zeroDataRetention": true }),
+            "every request asks for Vertex alone, with zero data retention"
+        );
+        assert_eq!(
+            body["model"], "google/gemini-embedding-2",
+            "an option never replaces the model"
+        );
+        assert_eq!(body["dimensions"], 2);
+        assert_eq!(
+            body["input"],
+            json!(["title: none | text: Deploys go out on Fridays."])
+        );
+        assert_eq!(embedded.tokens, Some(7));
+        let routing: Value = serde_json::from_str(embedded.routing.as_deref().unwrap()).unwrap();
+        assert_eq!(routing["finalProvider"], "vertex");
+        assert_eq!(routing["enabledZeroDataRetention"], true);
+
+        let plain = Arc::new(Canned::new(EMBEDDED, usize::MAX));
+        let counted = embedder(&plain)
+            .embed_counted(&["a", "b"], Purpose::Query)
+            .await
+            .unwrap();
+        assert_eq!(
+            counted.routing, None,
+            "a reply with no gateway says nothing of routing"
+        );
     }
 
     #[tokio::test]

@@ -541,3 +541,72 @@ async fn the_hourly_limit_is_the_organizations_across_every_worker() {
     })
     .await;
 }
+
+/// Models whose embedder is `embedder`, beside a model with nothing to say.
+fn embedding_with(embedder: embed::Scripted) -> Arc<Scripts> {
+    Arc::new(Scripts {
+        provider: Some(Arc::new(Scripted::new(MODEL, Vec::new()))),
+        embedder: Arc::new(embedder),
+    })
+}
+
+#[tokio::test]
+async fn a_pass_with_nothing_to_consolidate_reembeds_after_a_change_of_model() {
+    let models = scripts(&[FRIDAYS]);
+    within(Arc::clone(&models), |world| async move {
+        world.share("alice", "We ship on Fridays.").await;
+        world.share("alice", "Friday is release day.").await;
+        let first = world.worker(models, Arc::new(Unmetered));
+        let Pass::Consolidated { asserted, .. } = first.pass(world.organization).await.unwrap()
+        else {
+            panic!("a pass consolidates");
+        };
+        let store = world.stores.store(world.organization).await.unwrap();
+        let fact = store.fact(asserted[0]).await.unwrap().unwrap();
+        assert_eq!(fact.embedding.unwrap().model, MODEL);
+
+        // The organization's embedding model changes, and its facts follow
+        // a step at a time, paid for under the pass's own reservation.
+        let ledger = Arc::new(Recording::default());
+        let changed = world.worker(
+            embedding_with(
+                embed::Scripted::new("scripted/2", 2)
+                    .with("Deploys are on Fridays.", vec![0.0, 1.0]),
+            ),
+            ledger.clone(),
+        );
+        assert_eq!(
+            changed.pass(world.organization).await.unwrap(),
+            Pass::Embedded { facts: 1 }
+        );
+        let fact = store.fact(asserted[0]).await.unwrap().unwrap();
+        assert_eq!(fact.embedding.unwrap().model, "scripted/2");
+        assert_eq!(
+            ledger.terminal().into_values().collect::<Vec<_>>(),
+            vec![vec!["settle"]],
+            "one reservation, settled"
+        );
+        assert_eq!(
+            changed.pass(world.organization).await.unwrap(),
+            Pass::Idle,
+            "nothing is left to embed"
+        );
+
+        // A model that fails gives nothing a vector, and its reservation back.
+        let refused = Arc::new(Recording::default());
+        let failing = world.worker(
+            embedding_with(embed::Scripted::new("scripted/3", 2)),
+            refused.clone(),
+        );
+        assert_eq!(
+            failing.pass(world.organization).await.unwrap(),
+            Pass::Embedded { facts: 0 }
+        );
+        assert_eq!(
+            refused.terminal().into_values().collect::<Vec<_>>(),
+            vec![vec!["cancel"]],
+            "a call that fails costs nothing"
+        );
+    })
+    .await;
+}

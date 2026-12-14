@@ -147,6 +147,11 @@ pub struct Embedded {
     pub vectors: Vec<Embedding>,
     /// The input tokens the model counted, or `None` where it reported none.
     pub tokens: Option<u64>,
+    /// How a gateway routed the call, as it reported it, such as the AI
+    /// Gateway's `providerMetadata.gateway.routing` in compact JSON: which
+    /// provider served it, and whether zero data retention held. `None`
+    /// where the reply said nothing of it.
+    pub routing: Option<String>,
 }
 
 impl Embedded {
@@ -154,7 +159,18 @@ impl Embedded {
     /// said.
     #[must_use]
     pub fn new(vectors: Vec<Embedding>, tokens: Option<u64>) -> Self {
-        Self { vectors, tokens }
+        Self {
+            vectors,
+            tokens,
+            routing: None,
+        }
+    }
+
+    /// The same call, with how a gateway routed it.
+    #[must_use]
+    pub fn routed(mut self, routing: Option<String>) -> Self {
+        self.routing = routing;
+        self
     }
 }
 
@@ -193,10 +209,7 @@ pub trait Embedder: Send + Sync {
     ///
     /// Anything [`Embedder::embed`] returns.
     async fn embed_counted(&self, texts: &[&str], purpose: Purpose) -> Result<Embedded> {
-        Ok(Embedded {
-            vectors: self.embed(texts, purpose).await?,
-            tokens: None,
-        })
+        Ok(Embedded::new(self.embed(texts, purpose).await?, None))
     }
 
     /// Embeds one text.

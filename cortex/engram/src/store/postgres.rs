@@ -2986,6 +2986,45 @@ impl Postgres {
         })
     }
 
+    /// At most `most` current facts that `model` has not embedded at
+    /// `dimensions` values: those with no vector, one from another model, or
+    /// one of another length. A worker re-embeds them a step at a time after
+    /// a change of model, oldest first. A superseded fact keeps what it has,
+    /// since nothing recalls it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the read fails.
+    pub async fn unembedded(
+        &self,
+        model: &str,
+        dimensions: Option<usize>,
+        most: usize,
+    ) -> Result<Vec<Fact>> {
+        let mut transaction = self.database.begin().await?;
+        let rows = self
+            .database
+            .query(sqlx::AssertSqlSafe(concat!(
+                "SELECT ",
+                fact_columns!(),
+                " FROM facts
+                 WHERE superseded_by IS NULL
+                   AND (embedding IS NULL
+                        OR embedding_model IS DISTINCT FROM $1
+                        OR ($2::bigint IS NOT NULL AND array_length(embedding, 1) <> $2))
+                 ORDER BY seq LIMIT $3"
+            )))
+            .bind(model)
+            .bind(dimensions.and_then(|length| i64::try_from(length).ok()))
+            .bind(i64::try_from(most).unwrap_or(i64::MAX))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let facts = self.read(&mut transaction, rows).await?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(facts)
+    }
+
     /// Which of `facts` this store still holds, current or superseded: a
     /// fact forgotten with its episodes is held no longer. A reader that
     /// copied shared facts asks, to drop its copies of the rest.
