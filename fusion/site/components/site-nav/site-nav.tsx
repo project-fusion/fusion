@@ -1,6 +1,7 @@
 'use client'
 
 import type { HelixAppHeader, HelixMegamenu } from '@fusion.dev/helix'
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
@@ -8,6 +9,7 @@ import { PreferencesDrawer } from '@/components/preferences/preferences'
 import { hasMark, ProductMark } from '@/components/product-mark/product-mark'
 import { type Findable, SiteFind } from '@/components/site-find/site-find'
 import { Wordmark } from '@/components/wordmark/wordmark'
+import { CONVERSATION } from '@/content/hartley/hartley'
 import { GROUPS, PRODUCTS, showsState, stateAppearance } from '@/content/products/products'
 import { APP, MAILTO } from '@/utils/site/site'
 import styles from './site-nav.module.css'
@@ -33,12 +35,12 @@ export const DESTINATIONS = [
 ]
 
 /**
- * The products on their two sides, Build With and Use, for the bar's panel and
+ * The products on their two sides, Developer Tools and Apps, for the bar's panel and
  * the drawer alike. Each is a link to its page with its mark, its state where
  * it is not released, and its line; its places sit under it as quiet links.
  *
  * **Each side is a list labeled by its name**, so a screen reader announces
- * "Build With, list, 3 items", and a place link such as "Docs" has its product
+ * "Developer Tools, list, 3 items", and a place link such as "Docs" has its product
  * as context in the same list item.
  *
  * **Built for a second column later.** The places are data on each product
@@ -128,14 +130,34 @@ function ProductGroups({
 }
 
 /**
- * The featured card, in the slot the Use row leaves beside Hartley: one link,
- * to Hartley's page, and the one thing that page shows. **It does not repeat
- * Hartley's row**: no mark, tag or line of its own, and it opens the product's
- * page, never an email.
+ * The featured card, the panel's third column: one link, to Hartley's page,
+ * and the one thing that page shows. **It does not repeat Hartley's row**: no
+ * mark, tag or line of its own, and it opens the product's page, never an
+ * email.
+ *
+ * **A picture of the session the hero shows, cropped to its steps**, so the
+ * card shows the work its title names. Both modes are in the page and one is
+ * shown, as `AppShot` does it. No description of its own: the link's text
+ * says what it is, and a reader would hear the same thing twice.
  */
 function Featured() {
+  const source = (mode: string) => `/media/hartley/${CONVERSATION.name}-${mode}.webp`
   return (
     <Link className={styles.featured} href="/hartley">
+      <span aria-hidden="true" className={styles.featuredShot}>
+        {(['light', 'dark'] as const).map((mode) => (
+          <Image
+            alt=""
+            className={styles[mode]}
+            height={CONVERSATION.height}
+            key={mode}
+            loading="lazy"
+            sizes="960px"
+            src={source(mode)}
+            width={CONVERSATION.width}
+          />
+        ))}
+      </span>
       <strong>
         See Hartley at Work{' '}
         <span aria-hidden="true" className={styles.featuredArrow}>
@@ -399,10 +421,10 @@ export function SiteNav({
             onhelix-before-open={(event) => setOpenPanel(event.currentTarget as HelixMegamenu)}
             suppressHydrationWarning
           >
-            {/* **A floating panel in three columns, a row for each side**
-                (the owner's three columns, December 13, 2026): Build With's
-                three products across the first row, Use's two and the
-                featured card across the second. Each product is its mark,
+            {/* **A floating panel in three columns, a column for each side**
+                (the owner, December 13, 2026): Developer Tools' three
+                products stacked in the first, Apps' two in the second, and
+                the featured card in the third. Each product is its mark,
                 name, state and line, with its places as quiet links under it;
                 everything else is on its page. */}
             <div className={styles.products}>

@@ -416,7 +416,7 @@ export const PRODUCTS: Product[] = [
   {
     body: 'Maps in your brand’s colors, from Helix components, on tiles we host. Free during the beta.',
     destinations: [],
-    /* **Build With** (queue row 778, December 13, 2026): you add Maps to your
+    /* **Developer Tools** (queue row 778, December 13, 2026): you add Maps to your
        own site with code, as you add Helix, so it sits beside Helix. */
     group: 'build',
     href: '/maps',
@@ -432,8 +432,12 @@ export const PRODUCTS: Product[] = [
   },
 ]
 
-/** The two sides of the Products menu, in the order they read. */
+/**
+ * The two sides of the Products menu, in the order they read: Developer Tools
+ * and Apps, named by the owner on December 13, 2026 (they were Build With and
+ * Use).
+ */
 export const GROUPS = [
-  { id: 'build', title: 'Build With' },
-  { id: 'use', title: 'Use' },
+  { id: 'build', title: 'Developer Tools' },
+  { id: 'use', title: 'Apps' },
 ] as const

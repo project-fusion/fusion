@@ -318,59 +318,37 @@
   }
 }
 
-/* **Three columns, a row for each side** (the owner's three columns,
-   December 13, 2026). Build With's three products fill the first row; Use's
-   two and the featured card fill the second, so no column ends early. */
+/* **Three columns, a column for each side** (the owner, December 13, 2026):
+   Developer Tools' three products stacked in the first, Apps' two in the
+   second, and the featured card in the third.
+
+   **Two rows the columns share**, the side's name and its list, so both
+   lists and the card start on one line whatever the names' heights. The card
+   sits in the list's row and starts level with Helix and Folio, which is what
+   the old three-column card missed by 16 pixels (round 1). */
 .products {
+  align-items: start;
   column-gap: var(--helix-space-xl);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto auto;
   inline-size: min(60rem, calc(100vw - 2 * var(--helix-space-2xl) - 2 * var(--helix-space-lg)));
-  row-gap: var(--helix-space-sm);
 }
 
 .products > .group {
   display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-}
-
-.products > .group:first-child {
-  grid-row: 1;
+  grid-row: 1 / span 2;
+  grid-template-rows: subgrid;
 }
 
 .products > .group:nth-child(2) {
-  border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
-  grid-row: 2;
-  padding-block-start: var(--helix-space-sm);
+  grid-column: 2;
 }
 
-.products .groupName {
-  grid-column: 1 / -1;
-}
-
-.products .list {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  grid-template-rows: auto auto;
-}
-
-/* Each product's places on one line across its row, however many lines its
-   description takes. */
-.products .product {
-  display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
-  row-gap: 0;
-}
-
-.products .productLink {
-  align-content: start;
-}
-
-/* **The featured card**, in the slot the Use row leaves: a surface step, its
-   name and one line, its top level with the products beside it. */
+/* **The featured card**, sized to what it holds, its picture and two lines:
+   a three-column card as tall as the column beside it was 60% empty blue
+   (round 1). A surface step and the ink of the products, with the accent on
+   the arrow alone. */
 .featured {
   align-items: flex-start;
   align-self: start;
@@ -389,9 +367,10 @@
   grid-column: 3;
   grid-row: 2;
   justify-content: start;
-  /* Below the Use label, level with the products beside it. */
-  margin-block-start: calc(var(--helix-space-sm) + 1lh + var(--helix-space-sm));
-  padding: var(--helix-space-md) var(--helix-space-lg);
+  /* Level with the marks beside it, which sit inside each product's own
+     padding. */
+  margin-block-start: var(--helix-space-xs);
+  padding: var(--helix-space-sm) var(--helix-space-sm) var(--helix-space-md);
   text-align: start;
   text-decoration: none;
   transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
@@ -405,11 +384,55 @@
   );
 }
 
+/* The picture: the session's two runs of steps, cropped out of the whole
+   window at about 0.4 of its size, so the steps and their checks read as
+   steps. The crop is in the picture's own pixels, 2,240 wide, against the
+   frame's width. */
+.featuredShot {
+  aspect-ratio: 4 / 3;
+  background: var(--helix-color-surface);
+  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-sm);
+  container-type: inline-size;
+  display: block;
+  inline-size: 100%;
+  margin-block-end: var(--helix-space-xs);
+  overflow: hidden;
+  position: relative;
+}
+
+.featuredShot img {
+  block-size: auto;
+  inline-size: 300cqi;
+  inset-block-start: calc(-490 / 2240 * 300cqi);
+  inset-inline-start: calc(-590 / 2240 * 300cqi);
+  max-inline-size: none;
+  position: absolute;
+}
+
+/* Faded into the frame where the crop cuts a line, so it reads as a window
+   running on and not as a picture cut short. Over the picture rather than a
+   mask on it, because the picture is three times the frame's width. */
+.featuredShot::after {
+  background:
+    linear-gradient(to right, transparent 78%, var(--helix-color-surface)),
+    linear-gradient(to bottom, transparent 72%, var(--helix-color-surface));
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.featured > strong,
+.featured > span:not(.featuredShot) {
+  padding-inline: var(--helix-space-2xs);
+}
+
 .featured > strong {
   font-weight: var(--helix-weight-semibold);
 }
 
-.featured > span {
+.featured > span:not(.featuredShot) {
   color: var(--helix-color-foreground-muted);
   text-wrap: balance;
 }
@@ -422,6 +445,30 @@
 
 .featured:hover .featuredArrow {
   translate: 3px 0;
+}
+
+/* Light unless the site, or the system where the site was given no mode, is
+   dark: `AppShot`'s rules, for the card's picture. */
+.featuredShot .dark {
+  display: none;
+}
+
+[data-color-mode="dark"] .featuredShot .dark {
+  display: block;
+}
+
+[data-color-mode="dark"] .featuredShot .light {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-color-mode]) .featuredShot .dark {
+    display: block;
+  }
+
+  :root:not([data-color-mode]) .featuredShot .light {
+    display: none;
+  }
 }
 
 /* In the drawer: one column, the products as name and places, and the
