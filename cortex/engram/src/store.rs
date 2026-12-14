@@ -226,8 +226,8 @@ pub trait Store: Send + Sync {
     /// forgotten fact or episode is gone, and so is every edge to it.
     ///
     /// The default reads the facts, then the episodes, then the pending
-    /// ones, each on its own, and leaves out a fact none of whose episodes
-    /// it read, which a forget between two reads leaves behind. A store
+    /// ones, each on its own, and leaves out a fact none of whose sources it
+    /// read, which a forget between two reads leaves behind. A store
     /// overrides it to read all three in one snapshot.
     ///
     /// # Errors
@@ -241,8 +241,7 @@ pub trait Store: Send + Sync {
         let facts = facts
             .into_iter()
             .filter(|fact| {
-                let listed = fact.derived_from.iter().chain(&fact.reinforced_by);
-                fact.derived_from.is_empty() || listed.clone().any(|id| held.contains(id))
+                fact.derived_from.is_empty() || fact.derived_from.iter().any(|id| held.contains(id))
             })
             .collect();
         let pending: Vec<Id> = self
