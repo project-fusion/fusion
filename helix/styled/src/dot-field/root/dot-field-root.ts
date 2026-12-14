@@ -172,7 +172,11 @@ export class HelixDotField extends HelixElement {
     if (!this.context) {
       return
     }
-    if (['spacing', 'fade', 'originX', 'originY'].some((name) => changed.has(name as keyof HelixDotField))) {
+    if (
+      ['spacing', 'fade', 'originX', 'originY'].some((name) =>
+        changed.has(name as keyof HelixDotField),
+      )
+    ) {
       this.layout()
     } else if (changed.size > 0) {
       this.wake()
@@ -216,7 +220,13 @@ export class HelixDotField extends HelixElement {
         const line = box.height * this.fade * (1 - 0.32 * across * across)
         const reach = ease(1 - y / line) * ease(Math.min(x, box.width - x) / (gap * 3.5))
         if (reach > 0.01) {
-          dots.push({ angle: Math.atan2(y - oy, x - ox), distance: Math.hypot(x - ox, y - oy), reach, x, y })
+          dots.push({
+            angle: Math.atan2(y - oy, x - ox),
+            distance: Math.hypot(x - ox, y - oy),
+            reach,
+            x,
+            y,
+          })
         }
       }
     }
@@ -266,7 +276,8 @@ export class HelixDotField extends HelixElement {
     const turn = now === undefined ? 0 : (now / Math.max(this.period, 1000)) * Math.PI * 2
     for (const dot of this.dots) {
       /* Three arms, curving as they leave the origin, like the turbine's blades. */
-      const arm = now === undefined ? 0.35 : 0.5 + 0.5 * Math.cos(3 * (dot.angle - turn) + dot.distance / 90)
+      const arm =
+        now === undefined ? 0.35 : 0.5 + 0.5 * Math.cos(3 * (dot.angle - turn) + dot.distance / 90)
       const lit = arm * arm
       const alpha = dot.reach * (0.22 + 0.78 * lit)
       if (alpha < 0.02) {

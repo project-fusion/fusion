@@ -21,7 +21,14 @@ export const dotFieldArt: ReactNode = (
       columns
         .filter((x) => Math.abs(x - 160) < 72 - row * 8)
         .map((x) => (
-          <circle className="artInk" cx={x} cy={y} fillOpacity={onArm(x, y) ? 0.55 : row > 1 ? 0.12 : 0.28} key={`${x} ${y}`} r={onArm(x, y) ? 2 : 1.5} />
+          <circle
+            className="artInk"
+            cx={x}
+            cy={y}
+            fillOpacity={onArm(x, y) ? 0.55 : row > 1 ? 0.12 : 0.28}
+            key={`${x} ${y}`}
+            r={onArm(x, y) ? 2 : 1.5}
+          />
         )),
     )}
     <rect className="artInk" fillOpacity="0.55" height="16" rx="4" width="16" x="152" y="122" />
