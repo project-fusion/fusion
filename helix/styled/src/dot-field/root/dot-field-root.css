@@ -25,7 +25,7 @@
 }
 
 /* **Paper gets the content without the field.** A canvas of dots prints as
-   a grey wash behind the words, which costs ink and says nothing on a page
+   a gray wash behind the words, which costs ink and says nothing on a page
    that does not move, so it is hidden there. */
 @media print {
   [part="canvas"] {
