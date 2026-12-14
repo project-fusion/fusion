@@ -8,11 +8,13 @@ import { styles as focusRingStyles } from '../../shared/focus-ring/focus-ring.cs
 import { styles } from './toggle-group.css.js'
 
 /**
- * @summary A row of options with the selection marked by a moving indicator.
+ * @summary A row of joined options with the selection marked by a moving indicator.
  *
  * @description
- * The indicator moves between items, so a change of selection is one moving
- * object the eye can follow.
+ * The items are joined in one frame, and the indicator, a quiet fill with an
+ * ink underline, moves between them, so a change of selection is one moving
+ * object the eye can follow. `marker="segmented"` draws a groove with a
+ * raised thumb instead.
  *
  * It animates `translate` and `inline-size`. Animating width is an exception to
  * the transform and opacity rule, and it is safe because the indicator is out
@@ -33,29 +35,47 @@ import { styles } from './toggle-group.css.js'
  *
  * @csspart indicator - The moving marker behind the selected item.
  *
- * @cssproperty --toggle-group-background-color - The groove behind the items, when the group is framed.
- * @cssproperty --toggle-group-border-color - The edge of the groove, when the group is framed.
+ * @cssproperty --toggle-group-background-color - Behind the items: the groove under `marker="segmented"`, and nothing by default.
+ * @cssproperty --toggle-group-border-color - The group's frame and the hairlines between joined segments, and the groove's edge under `marker="segmented"`.
  * @cssproperty --toggle-group-hover-background-color - The wash under the pointer, which glides from item to item.
  * @cssproperty --toggle-group-indicator-color - The fill of the moving marker, and of each pressed item under `selection-mode="multiple"`.
  * @cssproperty --toggle-group-indicator-shadow - The shadow of the moving marker and of each pressed item.
  * @cssproperty --toggle-group-item-radius - Corner radius of each item, the marker, and a pressed item's fill. Without it, the curve stays concentric with the groove.
- * @cssproperty --toggle-group-radius - Corner radius of the groove, when the group is framed.
+ * @cssproperty --toggle-group-radius - Corner radius of the group's frame, or of the groove under `marker="segmented"`.
  */
 @customElement('helix-toggle-group')
 export class HelixToggleGroup extends HelixHeadlessToggleGroup {
+  /**
+   * How the chosen item is marked: unset, joined segments with a quiet fill
+   * and an ink underline under the chosen one; `segmented`, a groove with a
+   * raised thumb that slides to it.
+   *
+   * **Joined is the resting form** (the owner, December 14, 2026): it tells
+   * the choice by a fill, an underline and the label's strength, never by hue,
+   * and its hairline frame matches a field's. `segmented` is the groove this
+   * group drew until then, the same word and the same groove as `Tabs`'
+   * `marker="segmented"`, offered for a softer look.
+   *
+   * Reflected and left unset by default, so the host carries nothing a
+   * consumer's server markup does not already have.
+   */
+  @property({ reflect: true })
+  marker?: 'segmented'
+
   /**
    * How the group is set apart from the page.
    *
    * Separation rather than emphasis, because what `plain` drops is the
    * background *and* the border: the question is where the group ends, not how
-   * much ink it claims. Unset, the track has a fill and an edge. There is no
-   * `outlined`: with no fill, a white thumb on a white page disappears.
+   * much ink it claims. Unset, the group is framed: joined segments in a
+   * hairline frame, or under `marker="segmented"` a groove with a fill and an
+   * edge. `plain` drops the frame and keeps the hairlines between joined
+   * segments. There is no `outlined`: with no fill, a white thumb on a white
+   * page disappears.
    *
-   * **The track itself is not on this axis, and `Tabs` reaches the same one
-   * from the other side.** There it is `marker="segmented"`, opted into,
-   * because a row of tabs is a row until asked; here it is the resting state,
-   * because a group of toggles is one control. Same groove, opposite polarity,
-   * and what decides the polarity is which reading is ordinary for the family.
+   * **The track itself is not on this axis.** Which marker the group draws
+   * is `marker`; `segmented` there is the same groove `Tabs` opts into with
+   * its own `marker="segmented"`.
    */
   @property({ reflect: true })
   separation?: 'plain'

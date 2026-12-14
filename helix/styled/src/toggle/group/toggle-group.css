@@ -106,7 +106,7 @@
 }
 
 /* A framed track, and it is what makes the whole control read. */
-:host(:not([separation])) [part="track"] {
+:host([marker="segmented"]:not([separation])) [part="track"] {
   /* Concentric, which is the outer radius less everything between the two
      curves: the border and the padding. **The padding was left out**, so a 3
      corner sat inside a 4 at a 5 inset, rounder than the curve around it.
@@ -139,8 +139,16 @@
      lifts the thumb in light does not show, and `overlay` on `sunken` measured
      1.06:1, fainter than the 1.38:1 of the hover wash on an unselected segment.
      The press wash is 1.84:1, a step past hover, on any track color. */
-  --_indicator-surface: light-dark(var(--helix-color-surface-overlay), var(--helix-color-press));
-  --_indicator-edge: 0 0 #0000;
+  /* **In dark the thumb is a step above the press and holds a hairline**, the
+     refinement the owner's comparison asked of this groove (December 14,
+     2026): the press alone sat a small step above the track and the choice
+     faded, worst on two segments. */
+  --_indicator-surface: light-dark(
+    var(--helix-color-surface-overlay),
+    color-mix(in oklab, var(--helix-color-press), var(--helix-color-foreground) 8%)
+  );
+  --_indicator-edge: inset 0 0 0 var(--helix-border-thin)
+    light-dark(#0000, var(--helix-color-border));
   background-color: var(--toggle-group-background-color, var(--helix-color-surface-sunken));
   box-shadow: var(--helix-shadow-surface);
   border: var(--helix-border-surface) solid
@@ -324,4 +332,60 @@
 
 ::slotted(helix-toggle) {
   min-inline-size: 0;
+}
+
+/*
+ * **Joined segments are the resting form** (the owner's pick, December 14,
+ * 2026, "S" of the comparison he scored blind). One hairline frames the
+ * group with the field's corners, a hairline parts each segment from the
+ * next, and the marker that travels to the chosen one is a quiet fill with an
+ * ink underline inset from its ends. So the choice is told three ways, the
+ * fill, the underline and the label at full strength, and never by hue. The
+ * frame clips the marker to its corners, and the segments' focus ring turns
+ * inward in `base.css` so the clip never cuts it.
+ *
+ * The groove with a raised thumb, the form this group drew until then, is
+ * `marker="segmented"`, the same word and the same groove as `Tabs`.
+ */
+:host(:not([marker])) [part="track"] {
+  --_toggle-height: calc(var(--helix-size-control) - var(--helix-border-thin) * 2);
+  --_toggle-radius: 0px;
+  --_indicator-surface: light-dark(
+    var(--helix-color-surface-sunken),
+    color-mix(in oklab, var(--helix-color-press), var(--helix-color-foreground) 6%)
+  );
+  --_indicator-edge: 0 0 #0000;
+  background-color: var(--toggle-group-background-color, transparent);
+  border: var(--helix-border-thin) solid var(--toggle-group-border-color, var(--helix-color-border));
+  border-radius: var(--toggle-group-radius, var(--helix-radii-sm));
+  box-shadow: none;
+  overflow: clip;
+  padding: 0;
+}
+
+:host(:not([marker])) ::slotted(helix-toggle:not(:first-child)) {
+  border-inline-start: var(--helix-border-thin) solid
+    var(--toggle-group-border-color, var(--helix-color-border));
+}
+
+:host([orientation="vertical"]:not([marker])) ::slotted(helix-toggle:not(:first-child)) {
+  border-block-start: var(--helix-border-thin) solid
+    var(--toggle-group-border-color, var(--helix-color-border));
+  border-inline-start: 0;
+}
+
+/* The underline: ink, two pixels, inset from the segment's ends and lifted
+   off its foot, so it never meets the frame's corner. */
+:host(:not([marker])) [part="indicator"],
+:host(:not([marker])[selection-mode="multiple"]) ::slotted(helix-toggle:state(pressed)) {
+  background-image: linear-gradient(var(--helix-color-foreground), var(--helix-color-foreground));
+  background-position: center bottom var(--helix-space-2xs);
+  background-repeat: no-repeat;
+  background-size: calc(100% - var(--helix-space-sm) * 2) 2px;
+  box-shadow: none;
+}
+
+/* With no frame, `plain`, the segments keep their hairlines and lose the box. */
+:host(:not([marker])[separation="plain"]) [part="track"] {
+  border-color: transparent;
 }

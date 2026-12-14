@@ -28,7 +28,15 @@ describe('toggle visual axes', () => {
     // separation: where the row of choices ends.
     const served = ssr(html`<helix-toggle-group .separation=${'plain'}></helix-toggle-group>`)
     expect(hostTag(served, TAG)).toContain('separation="plain"')
-    expect(styles(served)).toContain(':host(:not([separation]))')
+    expect(styles(served)).toContain(':not([separation])')
+  })
+
+  test('marker reflects, and the sheet draws the groove on it and joined segments without it', () => {
+    // marker: how the chosen item is marked.
+    const served = ssr(html`<helix-toggle-group .marker=${'segmented'}></helix-toggle-group>`)
+    expect(hostTag(served, TAG)).toContain('marker="segmented"')
+    expect(styles(served)).toContain(':host([marker="segmented"]:not([separation]))')
+    expect(styles(served)).toContain(':host(:not([marker]))')
   })
 
   test('and one that asked for no axis carries none', () => {
@@ -36,8 +44,9 @@ describe('toggle visual axes', () => {
        with a default writes its attribute onto every host anybody renders,
        and the sheet then has to describe the resting arrangement as well as
        the departure.
-       The axes here are `separation`. */
+       The axes here are `marker` and `separation`. */
     const bare = hostTag(ssr(html`<helix-toggle-group></helix-toggle-group>`), TAG)
     expect(bare).not.toContain('separation=')
+    expect(bare).not.toContain('marker=')
   })
 })
