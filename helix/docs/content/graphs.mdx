@@ -207,7 +207,7 @@ const connection = connectGraph(frame, driver)
   ring reads the same each time the graph is drawn.
 - **Links are drawn for the selected note**, curved clear of names and pills, and the
   rest of the drawing steps back. At rest, the spokes are the only lines. A
-  drawing under 480 pixels wide draws no links: the list names them.
+  drawing under 480 pixels wide draws links only in an opened group.
 - **Press a hub, or call `driver.focus('Memory')`, to move in on a group.** The
   other groups go, and its notes open either side of its hub, each named
   beside its dot. On a drawing under 900 pixels wide they open in one column
@@ -218,8 +218,9 @@ const connection = connectGraph(frame, driver)
 - On a drawing under 480 pixels wide the ring at rest is its groups alone,
   with no note dots, and the frame's list names the notes. Pressing a group,
   the middle one included, opens it, and selecting a note opens the note's
-  group, where it and its links are marked. The list then holds that group and
-  the selection's links.
+  group, where it and its links are marked. The notes it links to in other
+  groups join the bottom of the column in their own colors, with their links
+  drawn. The list then holds that group and the selection's links.
 
 ## Free the Renderer
 

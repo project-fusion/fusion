@@ -182,6 +182,26 @@ describe('radialDriver', () => {
     expect(back.hidden).toBe(true)
   })
 
+  test('on a phone, a selection opens its group with its links from other groups below it', () => {
+    const box = document.createElement('div')
+    document.body.append(box)
+    const driver = radialDriver(box, { center: 'Company' })
+    const svg = box.querySelector('svg') as SVGSVGElement
+    svg.getBoundingClientRect = () => new DOMRect(0, 0, 390, 300)
+    driver.groups?.(groups)
+    driver.draw({ links, nodes })
+    driver.look(looksOf({ border: { raised: true }, hosted: { selected: true } }, ['hosted']))
+    const layer = (name: string) => svg.querySelector(`[data-layer="${name}"]`) as SVGGElement
+    expect(driver.focused()).toBe('Cortex')
+    const y = (id: string): number =>
+      Number(layer('notes').querySelector(`[data-id="${id}"] circle`)?.getAttribute('cy'))
+    /* The linked note from Helix joins the column below Cortex's own, named, with its link drawn. */
+    expect(layer('notes').querySelector('[data-id="border"]')).not.toBeNull()
+    expect(y('border')).toBeGreaterThan(Math.max(y('trust'), y('hosted')))
+    expect(layer('names').textContent).toContain('Light borders')
+    expect(layer('links').querySelectorAll('path').length).toBeGreaterThan(0)
+  })
+
   test('never focuses the center group, which is the ring’s middle', () => {
     const { driver } = drawn()
     driver.focus('Company', false)
