@@ -56,6 +56,17 @@
   white-space: nowrap;
 }
 
+/* **An icon alone is centered in its segment.** The label above is a line of
+   text, so an icon in it sat on the text's baseline, with the line's room for
+   descenders under it: a 16 pixel icon in a 30 pixel segment had 4.25 above and
+   9.75 below, 2.75 high on every icon-only toggle (December 14, 2026). With no
+   words there is nothing to cut short, so the label centers what it holds. */
+:host(:state(icon-only)) [part="label"] {
+  align-items: center;
+  display: inline-flex;
+  justify-content: center;
+}
+
 [part="item"]:focus-visible {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
   outline-offset: var(--helix-size-focus-offset);
