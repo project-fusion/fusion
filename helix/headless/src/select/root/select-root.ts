@@ -657,7 +657,8 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
   }
 
   /** Where the highlight goes when the list opens, set by the key that opened it. */
-  private opening: 'first' | 'last' | 'selected' = 'selected'
+  /* `none` where a pointer opened it: no option lights until one is pointed at, as Menu has it (December 14, 2026). */
+  private opening: 'first' | 'last' | 'none' | 'selected' = 'selected'
 
   /**
    * The values of the options seen on the last update, so an option that
@@ -1175,7 +1176,13 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
         aria-invalid=${this.invalidity ?? nothing}
         tabindex=${this.focusable ? nothing : '-1'}
         ?disabled=${this.isDisabled}
-        @click=${() => this.toggleOpen()}
+        @click=${(event: MouseEvent) => {
+          /* A mouse, pen or touch click counts its presses; Enter and Space send one with none. */
+          if (!this.open && event.detail > 0) {
+            this.opening = 'none'
+          }
+          this.toggleOpen()
+        }}
         @keydown=${this.handleTriggerKeydown}
       >
         <slot name="start"></slot>

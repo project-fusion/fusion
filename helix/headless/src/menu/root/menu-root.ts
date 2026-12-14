@@ -500,7 +500,7 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
       if (this.context) {
         const at = this.heldAt
         if (at) {
-          this.openContextAt(at)
+          this.openContextAt(at, true)
         }
         return
       }
@@ -905,8 +905,23 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
     }
     this.hide()
     if (!this.context) {
-      this.trigger.focus()
+      this.trigger.focus(this.returning())
     }
+  }
+
+  /**
+   * Whether the keys have had a hand in the menu since it opened: they opened
+   * it, or a key was pressed in it. Focus goes back to the trigger with a ring
+   * only then. **WebKit counts a focus a script moves as one the keyboard
+   * made**, and Chromium can too after a menu's own focus moves, so a menu
+   * opened and chosen from by a pointer left a ring on its trigger: the
+   * owner's rail showed one after a click (December 14, 2026).
+   */
+  private keyed = false
+
+  /** How focus goes back to the trigger: with a ring where the keys were used. */
+  private returning(): FocusOptions {
+    return { focusVisible: this.keyed } as FocusOptions
   }
 
   /** Opens the menu. */
@@ -930,13 +945,17 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
     if (this.open || !this.requestOpen(true)) {
       return
     }
+    this.keyed = end !== 'panel'
     this.updateComplete.then(() => {
       // Raised in `updated()`, which the state change has just scheduled.
       const items = this.items
       if (this.filters?.field) {
         this.filters.field.focus()
       } else if (end === 'panel') {
-        this.partNamed('surface')?.focus({ preventScroll: true })
+        this.partNamed('surface')?.focus({
+          focusVisible: false,
+          preventScroll: true,
+        } as FocusOptions)
         return
       }
       this.reach(end === 'last' ? items[items.length - 1] : items[0])
@@ -963,7 +982,7 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
        that component's host, which this element does not contain, so focus was
        dropped to the page on Escape. */
     if (deepContains(this, deepActiveElement())) {
-      ;(this.returnTo ?? this.trigger).focus()
+      ;(this.returnTo ?? this.trigger).focus(this.returning())
     }
     this.point = undefined
     this.returnTo = undefined
@@ -1037,11 +1056,15 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
     }
     this.contextTarget = target
     const box = target.getBoundingClientRect()
-    this.openContextAt(keyed ? { x: box.left, y: box.top } : { x: event.clientX, y: event.clientY })
+    this.openContextAt(
+      keyed ? { x: box.left, y: box.top } : { x: event.clientX, y: event.clientY },
+      !keyed,
+    )
   }
 
   /** Opens a context menu at a point in the viewport, or moves an open one there. */
-  private openContextAt(point: { x: number; y: number }): void {
+  /** Opens the context menu at `point`, on its panel where a pointer asked for it, and on its first row where the keys did. */
+  private openContextAt(point: { x: number; y: number }, pointer = false): void {
     this.point = point
     if (this.open) {
       this.requestUpdate()
@@ -1054,7 +1077,7 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
     }
     const active = deepActiveElement()
     this.returnTo = active instanceof HTMLElement ? active : undefined
-    this.show()
+    this.openAt(pointer ? 'panel' : 'first')
   }
 
   /** Shows an item's submenu in place of the current page. */
@@ -1216,6 +1239,7 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
       this.handleClosedKeydown(event)
       return
     }
+    this.keyed = true
     const items = this.items
     const at = items.findIndex((item) => item.active)
     /* In is where a submenu's caret points and out is back along the line, so
