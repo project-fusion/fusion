@@ -73,7 +73,7 @@ const CAPTION = 24
 const PHONE_PILL = 0.92
 
 /** How much a curve's extra length weighs against what it crosses, in the cost a link's route is chosen by. */
-const DETOUR = 6
+const DETOUR = 16
 
 /** How far clear of a pill a link keeps, in pixels. */
 const CLEAR = 8
@@ -88,6 +88,12 @@ const grown = (box: Box, by: number): Box => ({
 
 /** How much a curve's turning past a quarter turn weighs, a radian at a time. */
 const TURN = 30
+
+/** The gap, in rows, between a phone's opened column and the notes from other groups below it, which holds their group's name. */
+const GUEST_GAP = 0.65
+
+/** A guest group's tag, in pixels. */
+const TAG = 11
 
 /** How much a link's crossing a spoke weighs: a line across a spoke reads as a knot in the fan (radial review, December 13, 2026). */
 const CROSS = 3
@@ -399,7 +405,7 @@ export const radialDriver = (
     const tall = height - 36 - room.top - room.bottom
     /* A phone's names take two lines, so its rows are never closer than two lines and a gap. */
     /* With guests below, a phone's rows close to two lines alone, so the longer column still fits its drawing. */
-    const least = isNarrow() ? (guests().length > 0 ? 34 : 42) : 28
+    const least = isNarrow() ? (guests().length > 0 ? 32 : 42) : 28
     return Math.max(least, Math.min(tall / Math.max(count, 1), width >= 900 ? 72 : 52))
   }
 
@@ -432,7 +438,7 @@ export const radialDriver = (
     const sides = twoSided(members.length)
     const extra = guests().length
     const scale = rowOf(
-      sides ? Math.ceil(members.length / 2) : members.length + (extra ? extra + 0.3 : 0),
+      sides ? Math.ceil(members.length / 2) : members.length + (extra ? extra + GUEST_GAP : 0),
     )
     const across = (isNarrow() ? 64 : 84) / scale
     const left = sides ? Math.ceil(members.length / 2) : 0
@@ -446,12 +452,12 @@ export const radialDriver = (
         y: hub.y + row - (count - 1) / 2,
       })
     })
-    /* The guests follow the column after a third of a row's gap, which sets them apart as another group's. */
+    /* The guests follow the column after a gap that holds their group's name, which sets them apart as another group's. */
     guests().forEach((node, index) => {
       nodes.set(node.id, {
         ...node,
         x: hub.x + across,
-        y: hub.y + members.length - (members.length - 1) / 2 + 0.3 + index,
+        y: hub.y + members.length - (members.length - 1) / 2 + GUEST_GAP + index,
       })
     })
   }
@@ -861,9 +867,31 @@ export const radialDriver = (
       ]
       const key = `${link.source}>${link.target}@${view.scale.toFixed(2)}:${nameBoxes.length}`
       let bend = routes.get(key)
+      /* **On a phone an opened column's links bow to the left of its dots**,
+         each its own arc, deeper the further it reaches, so two links read as
+         two and not as one line down the column (radial review, December 14,
+         2026). */
+      if (!bend && isNarrow() && focus !== undefined) {
+        const reach = Math.abs(to.y - from.y)
+        const out = Math.min(reach * 0.55, 44 / view.scale) + 10 / view.scale
+        const x = Math.min(from.x, to.x) - out
+        bend = {
+          first: { x, y: from.y + (to.y - from.y) * 0.15 },
+          second: { x, y: to.y - (to.y - from.y) * 0.15 },
+        }
+        routes.set(key, bend)
+      }
       if (!bend) {
         let least = Infinity
+        /* Which side of the line from one end to the other a point is on. */
+        const sideOf = (point: Point): number =>
+          (to.x - from.x) * (point.y - from.y) - (to.y - from.y) * (point.x - from.x)
+        const slack = (length * length) / 50
         for (const one of bends) {
+          /* **One bend, never an S**: control points either side of the line make a curve that bows out and back (radial review, December 14, 2026). */
+          if (sideOf(one.first) * sideOf(one.second) < -slack * slack) {
+            continue
+          }
           /* A second control point behind the first folds the curve back on itself, a cusp, never a sweep. */
           if (
             (one.second.x - one.first.x) * (to.x - from.x) +
@@ -1150,6 +1178,22 @@ export const radialDriver = (
           name(row, x, top + index * line + big * 0.35, onLeft ? 'end' : 'start', strong, big)
         })
       }
+      /* Above the first guest of each other group, that group's name in its color, so a note from another group says which. */
+      const tagged = new Set<string>()
+      for (const node of guests()) {
+        const group = groupOf(node.id) ?? options.center ?? ''
+        if (tagged.has(group)) {
+          continue
+        }
+        tagged.add(group)
+        const color = groups.find((one) => one.name === group)?.color ?? current.ink
+        const r = radiusOf(node.size) / view.scale
+        const tag = TAG / view.scale
+        const y = node.y - (GUEST_GAP / 2 + 0.5) + tag * 0.35
+        marks.push(
+          `<text data-guest-group="" x="${node.x - r}" y="${y}" font-size="${tag}" font-weight="600" letter-spacing="${0.4 / view.scale}" fill="${color}">${escaped(group.toUpperCase())}</text>`,
+        )
+      }
     } else {
       /* At rest, and in focus on a narrow drawing, where the fan is drawn large and each name sits by its dot. */
       /* While a note is selected the rest keep their names, faint, so the drawing keeps its context. */
@@ -1433,7 +1477,9 @@ export const radialDriver = (
        the hub's pill clear of the start where they do not fit. */
     const sides = twoSided(ids.length)
     const extra = group === focus ? guests().length : 0
-    const scale = rowOf(sides ? Math.ceil(ids.length / 2) : ids.length + (extra ? extra + 0.3 : 0))
+    const scale = rowOf(
+      sides ? Math.ceil(ids.length / 2) : ids.length + (extra ? extra + GUEST_GAP : 0),
+    )
     const clear = clearing()
     const pill = pillOf(group, countOf(group), false, shrink()).width
     const named = Math.min(
@@ -1454,7 +1500,7 @@ export const radialDriver = (
       scale,
       x: hub.x - (atX - width / 2) / scale,
       /* Guests below the column move its middle down by half their rows. */
-      y: hub.y + (extra ? (extra + 0.3) / 2 : 0) - (atY - height / 2) / scale,
+      y: hub.y + (extra ? (extra + GUEST_GAP) / 2 : 0) - (atY - height / 2) / scale,
     }
   }
 
