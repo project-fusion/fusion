@@ -20,6 +20,7 @@ arrows-out-line-vertical
 asterisk
 bed
 bell
+bell-slash
 book-open-text
 brain
 briefcase
@@ -73,6 +74,7 @@ flask
 folder
 folder-dashed
 folder-open
+folder-simple-plus
 fork-knife
 funnel-simple
 fusion
@@ -106,6 +108,7 @@ linkedin-logo
 list
 list-bullets
 list-numbers
+lock
 magnifying-glass
 megaphone-simple
 microphone
@@ -172,6 +175,7 @@ trophy
 upload-simple
 user
 user-circle
+user-plus
 users
 warning
 warning-circle

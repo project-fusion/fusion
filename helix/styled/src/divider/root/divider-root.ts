@@ -37,7 +37,7 @@ import { styles } from './divider-root.css.js'
  * @cssproperty --divider-content-font-weight - The weight of the content set into the line. The weight around the divider by default.
  * @cssproperty --divider-content-gap - The space either side of the content set into the line.
  * @cssproperty --divider-content-offset - The length of line before the content under `content-placement="start"`, or after it under `end`.
- * @cssproperty --divider-length - The length of a vertical line. A horizontal line takes the divider's width.
+ * @cssproperty --divider-length - The length of a vertical line, centered on the row it stands in, which it still stretches to. A horizontal line takes the divider's width.
  * @cssproperty --divider-padding - The space removed from both ends of the line.
  * @cssproperty --divider-padding-end - The space removed from the end of the line only.
  * @cssproperty --divider-padding-start - The space removed from the start of the line only.
