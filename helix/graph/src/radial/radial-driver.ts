@@ -398,7 +398,8 @@ export const radialDriver = (
     const room = clearing()
     const tall = height - 36 - room.top - room.bottom
     /* A phone's names take two lines, so its rows are never closer than two lines and a gap. */
-    const least = isNarrow() ? 42 : 28
+    /* With guests below, a phone's rows close to two lines alone, so the longer column still fits its drawing. */
+    const least = isNarrow() ? (guests().length > 0 ? 34 : 42) : 28
     /* A wide drawing's few notes spread over its height, up to a generous row, so the open group fills the drawing (radial review, December 13, 2026). */
     return Math.max(
       least,
@@ -433,7 +434,10 @@ export const radialDriver = (
        2026). A phone, and a group of one, take one column to the right,
        each name up to two lines, since the controls moved to the bottom. */
     const sides = twoSided(members.length)
-    const scale = rowOf(sides ? Math.ceil(members.length / 2) : members.length)
+    const extra = guests().length
+    const scale = rowOf(
+      sides ? Math.ceil(members.length / 2) : members.length + (extra ? extra + 0.3 : 0),
+    )
     const across = (isNarrow() ? 64 : 112) / scale
     const left = sides ? Math.ceil(members.length / 2) : 0
     members.forEach((node, index) => {
@@ -446,6 +450,14 @@ export const radialDriver = (
         y: hub.y + row - (count - 1) / 2,
       })
     })
+    /* The guests follow the column after a third of a row's gap, which sets them apart as another group's. */
+    guests().forEach((node, index) => {
+      nodes.set(node.id, {
+        ...node,
+        x: hub.x + across,
+        y: hub.y + members.length - (members.length - 1) / 2 + 0.3 + index,
+      })
+    })
   }
 
   /** Whether a focused group of `count` notes opens either side of its hub. */
@@ -455,6 +467,35 @@ export const radialDriver = (
 
   /** Whether a note or a hub is outside the group the view is in, which fades it away. */
   const away = (group: string | undefined): boolean => focus !== undefined && group !== focus
+
+  /**
+   * **On a phone a selection's links to other groups join its opened
+   * column**, below the group's own notes, each in its own group's color, so
+   * the drawing shows what the note connects to and agrees with the list
+   * (radial review, December 14, 2026).
+   */
+  const guest = (id: string): boolean => {
+    const current = looks
+    if (!current || !isNarrow() || focus === undefined || groupOf(id) === focus) {
+      return false
+    }
+    const look = current.node(id)
+    return (
+      !look.hidden &&
+      look.raised &&
+      !look.selected &&
+      [...nodes.keys()].some((one) => groupOf(one) === focus && current.node(one).selected)
+    )
+  }
+
+  /** Whether a note is out of view: outside the opened group, unless it joins it as a guest. */
+  const awayNote = (id: string): boolean => away(groupOf(id) ?? options.center) && !guest(id)
+
+  /** The notes a phone's opened column holds below its own, by name. */
+  const guests = (): DrawnNode[] =>
+    [...nodes.values()]
+      .filter((node) => guest(node.id))
+      .sort((one, other) => one.label.localeCompare(other.label))
 
   /** The box around the notes in `ids`, every note and hub where none are given, in the drawing's units. */
   const boundsOf = (ids?: readonly string[]): Box | undefined => {
@@ -593,7 +634,8 @@ export const radialDriver = (
         continue
       }
       const hub = hubOf(node.id)
-      if (away(groupOf(node.id) ?? options.center)) {
+      /* A guest's own hub is out of view, so its link is the one line that reaches it. */
+      if (awayNote(node.id) || guest(node.id)) {
         continue
       }
       /* A linked note's spoke steps back too, so the link is the one strong line that reaches it. */
@@ -616,7 +658,7 @@ export const radialDriver = (
        a phone a link had no clear way between the pills and swung past the
        controls, and the list names the selection's links beside it. */
     const { width: across } = sizeOfBox()
-    if (!looks || (across >= 2 && across < LINKS_FROM)) {
+    if (!looks || (across >= 2 && across < LINKS_FROM && focus === undefined)) {
       lines.innerHTML = ''
       return
     }
@@ -625,7 +667,7 @@ export const radialDriver = (
     const walls = pills().map(({ box }) => box)
     /* Every drawn dot is a wall too, so a link never runs through another note. */
     const dots = [...nodes.values()]
-      .filter((node) => !looks?.node(node.id).hidden && !away(groupOf(node.id) ?? options.center))
+      .filter((node) => !looks?.node(node.id).hidden && !awayNote(node.id))
       .map((node) => {
         /* Kept a little way off, so a link never seems to point at a dot it passes. */
         const r = (radiusOf(node.size) + 14) / view.scale
@@ -638,7 +680,7 @@ export const radialDriver = (
     const middleHub = hubAt.get(options.center ?? '')
     const spokeLines: { ends: readonly string[]; from: Point; to: Point }[] = [
       ...[...nodes.values()]
-        .filter((node) => !looks?.node(node.id).hidden && !away(groupOf(node.id) ?? options.center))
+        .filter((node) => !looks?.node(node.id).hidden && !awayNote(node.id))
         .map((node) => ({ ends: [node.id], from: hubOf(node.id), to: node as Point })),
       ...(middleHub && focus === undefined
         ? [...hubAt.entries()]
@@ -876,7 +918,7 @@ export const radialDriver = (
       if (look.hidden || pillsOnly()) {
         continue
       }
-      if (away(groupOf(node.id) ?? options.center)) {
+      if (awayNote(node.id)) {
         continue
       }
       const r = radiusOf(node.size) / view.scale
@@ -1018,7 +1060,7 @@ export const radialDriver = (
     /* Every drawn dot is taken too, so no name covers a note. */
     for (const node of nodes.values()) {
       const look = current.node(node.id)
-      if (look.hidden || away(groupOf(node.id) ?? options.center)) {
+      if (look.hidden || awayNote(node.id)) {
         continue
       }
       const r = (radiusOf(node.size) + 2) / view.scale
@@ -1077,7 +1119,7 @@ export const radialDriver = (
       const controls = chromeOver(container)
       for (const node of nodes.values()) {
         const look = current.node(node.id)
-        if (groupOf(node.id) !== focus || look.hidden) {
+        if ((groupOf(node.id) !== focus && !guest(node.id)) || look.hidden) {
           continue
         }
         /* Clear of the ring a selected or linked note wears. */
@@ -1086,15 +1128,20 @@ export const radialDriver = (
         const x = onLeft ? node.x - gap : node.x + gap
         const screenX = (x - view.x) * view.scale + width / 2
         const screenY = (node.y - view.y) * view.scale + height / 2
+        /* Only controls level with the name's own lines, as many as it takes at full width, cut it short. */
+        const full = rowsOf(
+          node.label,
+          onLeft ? screenX - 12 : width - 12 - screenX,
+          font,
+          narrow ? 2 : 3,
+        )
+        const half = (font * 1.25 * (full.length - 1)) / 2 + font * 0.6
         const stop = Math.min(
           width - 12,
           ...controls
-            /* Only controls level with the name's own two lines cut it short. */
             .filter(
               (one) =>
-                one.top < screenY + font * 1.4 &&
-                one.bottom > screenY - font * 1.4 &&
-                one.left > screenX,
+                one.top < screenY + half && one.bottom > screenY - half && one.left > screenX,
             )
             .map((one) => one.left - 10),
         )
@@ -1389,7 +1436,8 @@ export const radialDriver = (
        legend leaves, and the hub, its notes and their names centered across,
        the hub's pill clear of the start where they do not fit. */
     const sides = twoSided(ids.length)
-    const scale = rowOf(sides ? Math.ceil(ids.length / 2) : ids.length)
+    const extra = group === focus ? guests().length : 0
+    const scale = rowOf(sides ? Math.ceil(ids.length / 2) : ids.length + (extra ? extra + 0.3 : 0))
     const clear = clearing()
     const pill = pillOf(group, countOf(group), false, shrink()).width
     const named = Math.min(
@@ -1409,7 +1457,8 @@ export const radialDriver = (
     return {
       scale,
       x: hub.x - (atX - width / 2) / scale,
-      y: hub.y - (atY - height / 2) / scale,
+      /* Guests below the column move its middle down by half their rows. */
+      y: hub.y + (extra ? (extra + 0.3) / 2 : 0) - (atY - height / 2) / scale,
     }
   }
 
@@ -1630,6 +1679,16 @@ export const radialDriver = (
         const group = chosen === undefined ? undefined : (groupOf(chosen) ?? options.center)
         if (group !== undefined && group !== focus && hubAt.has(group)) {
           driver.focus(group)
+          return
+        }
+        /* The same group open: its guests may have changed, so lay the column out again. */
+        if (focus !== undefined) {
+          layout()
+          render()
+          const aimed = focusView(focus)
+          if (aimed) {
+            go(aimed, false, false, 2)
+          }
           return
         }
       }
