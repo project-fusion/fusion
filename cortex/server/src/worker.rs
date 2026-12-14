@@ -19,10 +19,14 @@
 use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
-use fusion_cortex_core::{embed::Embedder, provider::Provider, Error, Id, Result};
+use fusion_cortex_core::{
+    embed::{Embedder, Purpose},
+    provider::Provider,
+    Error, Id, Result,
+};
 use fusion_cortex_engram::{
     consolidate::{consolidate_with, Options},
-    store::Postgres,
+    store::{Postgres, Store},
 };
 use uuid::Uuid;
 
@@ -133,6 +137,10 @@ pub enum Pass {
     /// The lease lapsed while it worked: what it did not finish, the next
     /// claimant does.
     Dropped,
+    /// Nothing waited to be consolidated, and the pass gave `facts` facts
+    /// vectors from the organization's embedding model, as after a change
+    /// of model, under a reservation of its own.
+    Embedded { facts: usize },
 }
 
 /// The worker.
@@ -155,6 +163,14 @@ pub struct Worker {
 /// waits before a worker claims it again.
 const FAILED_WAIT: Duration = Duration::from_secs(600);
 const BUSY_WAIT: Duration = Duration::from_secs(5);
+
+/// The most facts one pass re-embeds, after a change of model or for facts
+/// whose embedding failed: a step small enough that its cost stays well
+/// within a pass's reservation.
+pub const REEMBED: usize = 64;
+
+/// How many facts go to the embedding model in one call.
+const EMBED_BATCH: usize = 32;
 
 impl Worker {
     /// A worker named `id`, unique among the service's instances, over
@@ -259,7 +275,9 @@ impl Worker {
             .await?;
         let episodes: Vec<Id> = claim.episodes.iter().map(|episode| episode.id).collect();
         if episodes.is_empty() {
-            return Ok(Pass::Idle);
+            return self
+                .embed_only(&store, organization, embedder.as_deref())
+                .await;
         }
         // Whether this pass opened the reservation, rather than taking over
         // one a lapsed worker may have called a model under.
@@ -331,8 +349,79 @@ impl Worker {
             }
             return outcome;
         }
+        // Facts the organization's model has not embedded, as after a change
+        // of model, are a step nearer under the same reservation.
+        if outcome.is_ok() {
+            if let Some(embedder) = embedder.as_deref() {
+                Self::reembed(&store, embedder).await;
+            }
+        }
         self.settle(&store, organization, &reservation, episodes.len())
             .await?;
         outcome
+    }
+
+    /// A pass with nothing to consolidate: where facts wait for the
+    /// organization's embedding model, it re-embeds a step of them under a
+    /// reservation of its own, and gives the reservation back where none got
+    /// a vector, so a failed call costs nothing.
+    async fn embed_only(
+        &self,
+        store: &Postgres,
+        organization: Uuid,
+        embedder: Option<&dyn Embedder>,
+    ) -> Result<Pass> {
+        let Some(embedder) = embedder else {
+            return Ok(Pass::Idle);
+        };
+        if store
+            .unembedded(embedder.model(), embedder.dimensions(), 1)
+            .await?
+            .is_empty()
+        {
+            return Ok(Pass::Idle);
+        }
+        let Ok(reservation) = self.ledger.reserve(organization, 0).await else {
+            return Ok(Pass::Waiting("the organization's balance"));
+        };
+        let facts = Self::reembed(store, embedder).await;
+        if facts == 0 {
+            let _ = self.ledger.cancel(organization, &reservation).await;
+        } else {
+            // A settlement that does not reach the ledger is left to expire
+            // there, at what it held.
+            let _ = self.ledger.settle(organization, &reservation, 0).await;
+        }
+        Ok(Pass::Embedded { facts })
+    }
+
+    /// Gives at most [`REEMBED`] facts vectors from `embedder`, a batch at a
+    /// time, and returns how many got one. A call that fails ends the step;
+    /// the facts left keep being found by their words, and wait for the next
+    /// pass.
+    async fn reembed(store: &Postgres, embedder: &dyn Embedder) -> usize {
+        let Ok(pending) = store
+            .unembedded(embedder.model(), embedder.dimensions(), REEMBED)
+            .await
+        else {
+            return 0;
+        };
+        let mut done = 0;
+        for chunk in pending.chunks(EMBED_BATCH) {
+            let texts: Vec<&str> = chunk.iter().map(|fact| fact.content.as_str()).collect();
+            let Ok(vectors) = embedder.embed(&texts, Purpose::Document).await else {
+                break;
+            };
+            for (fact, embedding) in chunk.iter().zip(vectors) {
+                if store
+                    .set_embedding(fact.id, &embedding)
+                    .await
+                    .unwrap_or(false)
+                {
+                    done += 1;
+                }
+            }
+        }
+        done
     }
 }

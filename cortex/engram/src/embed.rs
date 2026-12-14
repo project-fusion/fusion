@@ -53,11 +53,28 @@ pub fn needs(fact: &Fact, embedder: &dyn Embedder) -> bool {
 /// Whatever the store or the embedder returned. The batches before the one
 /// that failed stay embedded, so calling it again carries on.
 pub async fn backfill(store: &dyn Store, embedder: &dyn Embedder, batch: usize) -> Result<Vec<Id>> {
+    backfill_at_most(store, embedder, batch, usize::MAX).await
+}
+
+/// As [`backfill`], for at most `most` facts, so a worker re-embeds a
+/// store a bounded step at a time under one reservation, as after a change
+/// of model. The facts left wait for the next call.
+///
+/// # Errors
+///
+/// As [`backfill`].
+pub async fn backfill_at_most(
+    store: &dyn Store,
+    embedder: &dyn Embedder,
+    batch: usize,
+    most: usize,
+) -> Result<Vec<Id>> {
     let pending: Vec<Fact> = store
         .current_facts()
         .await?
         .into_iter()
         .filter(|fact| needs(fact, embedder))
+        .take(most)
         .collect();
     let mut done = Vec::new();
     for chunk in pending.chunks(batch.max(1)) {

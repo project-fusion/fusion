@@ -33,7 +33,7 @@ pub use routes::KNOWN;
 pub use stores::{Stores, DELETED_ACCOUNT};
 pub use stream::KEEPALIVE;
 pub use tokens::{Caller, Claims, Keys, Kind, LIFETIME, SKEW};
-pub use worker::{Ledger, Models, Pass, Unmetered, Worker};
+pub use worker::{Ledger, Models, Pass, Unmetered, Worker, REEMBED};
 
 /// The version of `/v1` responses this release writes. It rises when a
 /// response gains a field a client may want to know is there.
