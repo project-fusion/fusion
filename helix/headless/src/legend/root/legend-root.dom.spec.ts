@@ -429,3 +429,140 @@ describe('a legend whose `for` names no table', () => {
     expect(said[0]).toContain('<helix-headless-legend for="nowhere">')
   })
 })
+
+describe('a legend of many entries, with `overflow="more"`', () => {
+  const SERVICES = `<table id="services">
+  <thead><tr><th>Service</th><th>Team</th><th>Requests</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Gateway</th><td>Platform</td><td>4200</td></tr>
+    <tr><th scope="row">Checkout</th><td>Payments</td><td>1500</td></tr>
+    <tr><th scope="row">Auth</th><td>Platform</td><td>2600</td></tr>
+    <tr><th scope="row">Signup</th><td>Growth</td><td>900</td></tr>
+    <tr><th scope="row">Search</th><td>Résumés</td><td>300</td></tr>
+  </tbody>
+</table>`
+
+  type More = HTMLElement & {
+    hiddenSeries: string
+    updateComplete: Promise<unknown>
+  }
+
+  /** Opens the panel from "+N more", which happy-dom draws whatever fits, since it lays nothing out. */
+  const opened = async (attributes: string): Promise<More> => {
+    const host = (await legend(
+      SERVICES,
+      `for="services" entries="groups" group-by="Team" overflow="more" ${attributes}`,
+    )) as More
+    ;(part(host, 'more') as HTMLElement | null)?.click()
+    await host.updateComplete
+    return host
+  }
+
+  const listed = (host: HTMLElement): string[] =>
+    [...(host.shadowRoot?.querySelectorAll('[part="more-name"]') ?? [])].map(
+      (one) => one.textContent?.trim() ?? '',
+    )
+
+  test('reflects `overflow`, and draws "+N more" last in the list with a dialog behind it', async () => {
+    const host = await legend(
+      SERVICES,
+      'for="services" entries="groups" group-by="Team" overflow="more"',
+    )
+    expect(host.getAttribute('overflow')).toBe('more')
+    const list = part(host, 'list')
+    expect(list?.lastElementChild?.getAttribute('part')).toBe('more-item')
+    const more = part(host, 'more')
+    expect(more?.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(more?.getAttribute('aria-expanded')).toBe('false')
+    expect(part(host, 'more-panel')?.getAttribute('role')).toBe('dialog')
+  })
+
+  test('draws no "+N more" and no panel while it wraps, as it always has', async () => {
+    const host = await legend(SERVICES, 'for="services" entries="groups" group-by="Team"')
+    expect(part(host, 'more')).toBeNull()
+    expect(part(host, 'more-panel')).toBeNull()
+  })
+
+  test('the panel lists every entry with its swatch slot and how many rows its group holds', async () => {
+    const host = await opened('')
+    expect(part(host, 'more')?.getAttribute('aria-expanded')).toBe('true')
+    expect(listed(host)).toEqual(['Platform', 'Payments', 'Growth', 'Résumés'])
+    const counts = [...(host.shadowRoot?.querySelectorAll('[part="more-entry-count"]') ?? [])].map(
+      (one) => one.textContent,
+    )
+    expect(counts).toEqual(['2', '1', '1', '1'])
+    const slots = [...(host.shadowRoot?.querySelectorAll('[part~="more-entry"]') ?? [])].map(
+      (one) => one.getAttribute('data-series'),
+    )
+    expect(slots).toEqual(['1', '2', '3', '4'])
+  })
+
+  test('the field narrows the panel by name, ignoring case and accents', async () => {
+    const host = await opened('')
+    const find = part(host, 'more-find') as HTMLInputElement
+    find.value = 'resume'
+    find.dispatchEvent(new Event('input'))
+    await host.updateComplete
+    expect(listed(host)).toEqual(['Résumés'])
+    find.value = 'nothing like it'
+    find.dispatchEvent(new Event('input'))
+    await host.updateComplete
+    expect(part(host, 'more-none')?.textContent?.trim()).toBe('Nothing matches')
+  })
+
+  test('without `toggles` the panel only lists: no boxes and no footer', async () => {
+    const host = await opened('')
+    expect(part(host, 'more-checkbox')).toBeNull()
+    expect(part(host, 'more-footer')).toBeNull()
+  })
+
+  test('under `toggles` a box hides its series and Show All and Hide All set every one, asking first', async () => {
+    const host = await opened('toggles')
+    expect(part(host, 'more-count')?.textContent?.trim()).toBe('4 of 4 shown')
+    const heard: string[] = []
+    host.addEventListener('helix-before-change', (event) =>
+      heard.push((event as CustomEvent<{ value: string }>).detail.value),
+    )
+    const box = host.shadowRoot?.querySelectorAll('[part="more-checkbox"]')[1]
+    box?.dispatchEvent(
+      new CustomEvent('helix-before-check', { cancelable: true, detail: { checked: false } }),
+    )
+    await host.updateComplete
+    expect(host.hiddenSeries).toBe('Payments')
+    expect(part(host, 'more-count')?.textContent?.trim()).toBe('3 of 4 shown')
+    const hideAll = part(host, 'more-hide-all') as HTMLElement | null
+    hideAll?.click()
+    await host.updateComplete
+    expect(host.hiddenSeries).toBe('Platform, Payments, Growth, Résumés')
+    const showAll = part(host, 'more-show-all') as HTMLElement | null
+    showAll?.click()
+    await host.updateComplete
+    expect(host.hiddenSeries).toBe('')
+    expect(heard).toEqual(['Payments', 'Platform, Payments, Growth, Résumés', ''])
+  })
+
+  test('Escape closes the panel and empties its field', async () => {
+    const host = await opened('')
+    const find = part(host, 'more-find') as HTMLInputElement
+    find.value = 'grow'
+    find.dispatchEvent(new Event('input'))
+    await host.updateComplete
+    part(host, 'more-panel')?.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }),
+    )
+    await host.updateComplete
+    expect(part(host, 'more')?.getAttribute('aria-expanded')).toBe('false')
+    expect(part(host, 'more-find')).toBeNull()
+  })
+
+  test('its words are its own and can be set', async () => {
+    const host = (await legend(
+      SERVICES,
+      'for="services" entries="groups" group-by="Team" overflow="more" find-label="Find a team" toggles',
+    )) as More
+    ;(part(host, 'more') as HTMLElement | null)?.click()
+    await host.updateComplete
+    expect(part(host, 'more-find')?.getAttribute('placeholder')).toBe('Find a team')
+    expect(part(host, 'more-show-all')?.textContent?.trim()).toBe('Show All')
+  })
+})

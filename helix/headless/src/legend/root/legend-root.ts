@@ -1,16 +1,22 @@
 import {
   customElement,
+  formatWords,
   HelixElement,
+  PopoverController,
   requestValue,
   type Series,
   SourceController,
   seriesIndex,
   seriesKey,
   ToolbarController,
+  words,
 } from '@fusion.dev/helix-core'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
-import { property } from 'lit/decorators.js'
+import { property, state } from 'lit/decorators.js'
 import { isHidden, namesIn, toggledNames } from '../hidden-series.js'
+import { fitEntries, type ListedEntry, renderList } from '../overflow.js'
+import '../../button/index.js'
+import '../../checkbox/index.js'
 
 /**
  * @summary A list of the series in a chart, each name beside the color it is drawn in.
@@ -40,6 +46,15 @@ import { isHidden, namesIn, toggledNames } from '../hidden-series.js'
  * table show the same hidden series: the list written last wins, and the
  * other legend takes it for its own entries.
  *
+ * **`overflow="more"` keeps a legend of many entries to its lines.** The
+ * entries that fit in `lines` lines show, measured as the legend's width
+ * changes, and a "+N more" button after them opens every entry in one panel:
+ * a field that narrows them by name, and under `toggles` a checkbox for each,
+ * with Show All and Hide All. Under `entries="groups"` each row there says how
+ * many rows of the table its group holds. The panel floats in the top layer,
+ * against the button, and closes on Escape or a press outside it. Absent,
+ * the entries wrap onto as many lines as they need, as they always have.
+ *
  * @since 0.1.0
  * @status stable
  * @category charts
@@ -53,6 +68,8 @@ import { isHidden, namesIn, toggledNames } from '../hidden-series.js'
  * @practice Set `entries="groups"` and the chart's `group-by` for a chart that colors by a column of text. - Spatial Treemap and Spatial Scatter Chart color each group, and the legend lists the groups in the same order.
  * @documentation https://fusion.dev/design/components/legend
  *
+ * @practice Set `overflow="more"` where a chart can have more than about a dozen series or groups. - The legend keeps to one line and lists the rest behind "+N more", where they can be found by name, so it never covers the chart.
+ *
  * @event {Event} change - Fired once a toggle has hidden or shown a series.
  * @event {HelixBeforeChangeEvent} helix-before-change - Fired before a toggle hides or shows a series, with the `hidden-series` it would leave. Cancelable.
  *
@@ -61,11 +78,43 @@ import { isHidden, namesIn, toggledNames } from '../hidden-series.js'
  * as `--chart-series`, and this tier ships no CSS.
  * @csspart entry-hidden - An entry whose series is hidden. Set alongside `entry`.
  * @csspart list - The list of entries, a `toolbar` under `toggles`.
+ * @csspart more - With `overflow="more"`, the "+N more" button after the entries that fit, which opens `more-panel`. Hidden while every entry fits.
+ * @csspart more-item - The list item that holds `more`, last in `list`.
+ * @csspart more-panel - The panel `more` opens, a dialog in the top layer holding every entry.
+ * @csspart more-header - The panel's top line, holding `more-title` and `more-count`.
+ * @csspart more-title - The panel's heading: the legend's name.
+ * @csspart more-count - Under `toggles`, how many entries are shown of how many there are.
+ * @csspart more-find - The field that narrows the panel's entries by name.
+ * @csspart more-entries - The list of entries in the panel.
+ * @csspart more-entry - One entry in the panel. Carries `data-series`, its palette slot.
+ * @csspart more-entry-hidden - Added to `more-entry` while its series is hidden.
+ * @csspart more-swatch - The mark in the entry's color, before its name in the panel.
+ * @csspart more-name - An entry's name in the panel.
+ * @csspart more-entry-count - Under `entries="groups"`, how many rows the entry's group holds.
+ * @csspart more-checkbox - Under `toggles`, the `Checkbox` that shows or hides an entry's series. Its own parts are forwarded as `more-checkbox-box`, `more-checkbox-control`, `more-checkbox-field`, `more-checkbox-label`, `more-checkbox-mark` and `more-checkbox-mark-checked`.
+ * @csspart more-checkbox-box - The box drawn for an entry's checkbox.
+ * @csspart more-checkbox-control - The native input inside an entry's checkbox.
+ * @csspart more-checkbox-field - The row inside an entry's checkbox.
+ * @csspart more-checkbox-label - The label beside an entry's box.
+ * @csspart more-checkbox-mark - The check mark on an entry's box.
+ * @csspart more-checkbox-mark-checked - Added to `more-checkbox-mark` while the entry's series shows.
+ * @csspart more-none - What the panel says where nothing matches the field.
+ * @csspart more-footer - Under `toggles`, the row holding Show All and Hide All.
+ * @csspart more-show-all - The `Button` that shows every series.
+ * @csspart more-show-all-button - The native button inside `more-show-all`.
+ * @csspart more-hide-all - The `Button` that hides every series.
+ * @csspart more-hide-all-button - The native button inside `more-hide-all`.
  * @csspart name - One series name.
  * @csspart toggle - The button around a name under `toggles`, which hides or shows its series.
  */
 @customElement('helix-headless-legend')
 export class HelixHeadlessLegend extends HelixElement {
+  /**
+   * The key this family's words are registered under, its styled tag:
+   * `registerWords('de', { 'helix-legend': { showAllLabel: 'Alle zeigen' } })`.
+   */
+  static words = 'helix-legend'
+
   /**
    * How the entries are read from the table: `series`, `categories`, or
    * `measures`.
@@ -146,6 +195,89 @@ export class HelixHeadlessLegend extends HelixElement {
   @property({ reflect: true, type: Boolean })
   toggles = false
 
+  /**
+   * What the legend does with more entries than fit: `wrap` them onto as
+   * many lines as they need, or keep to `lines` lines and put the rest
+   * behind a "+N more" button with `more`. Absent is `wrap`.
+   *
+   * Reflected, because the styled tier keeps a `more` legend to its lines.
+   */
+  @property({ reflect: true })
+  overflow?: 'more' | 'wrap'
+
+  /** How many lines a legend with `overflow="more"` keeps to. One entry is a line in a legend beside a chart. */
+  @property({ type: Number })
+  lines = 1
+
+  /** The field that narrows the panel `more` opens, and its placeholder. */
+  @words
+  @property({ attribute: 'find-label' })
+  findLabel = 'Find'
+
+  /** The panel's heading where the legend has no `label` and its table no caption. */
+  @words
+  @property({ attribute: 'fallback-label' })
+  fallbackLabel = 'Legend'
+
+  /** The Hide All button's words, under `toggles`. */
+  @words
+  @property({ attribute: 'hide-all-label' })
+  hideAllLabel = 'Hide All'
+
+  /** The "+N more" button's words, where `{count}` is how many entries it holds. */
+  @words
+  @property({ attribute: 'more-label' })
+  moreLabel = '+{count} more'
+
+  /** What the panel says where nothing matches its field. */
+  @words
+  @property({ attribute: 'none-label' })
+  noneLabel = 'Nothing matches'
+
+  /** The Show All button's words, under `toggles`. */
+  @words
+  @property({ attribute: 'show-all-label' })
+  showAllLabel = 'Show All'
+
+  /** How many entries are shown, under `toggles`: `{shown}` of `{total}`. */
+  @words
+  @property({ attribute: 'shown-label' })
+  shownLabel = '{shown} of {total} shown'
+
+  /** How many entries fit in `lines` lines, measured, or `undefined` before the first measure or while they wrap. */
+  @state()
+  protected fits: number | undefined
+
+  /** Whether the panel `more` opens is open. */
+  @state()
+  protected listOpen = false
+
+  /** What the panel's field holds. */
+  @state()
+  protected query = ''
+
+  /** The width the entries were last fitted at, so a change of height alone does not fit them again. */
+  private fittedAt = -1
+
+  /** The names the entries were last fitted for. */
+  private fittedFor = ''
+
+  /** Fits the entries again as the legend's width changes. */
+  private resizer: ResizeObserver | undefined
+
+  /** The panel `more` opens, in the top layer against the button. */
+  protected readonly panel = new PopoverController(this, {
+    anchor: () => this.partNamed('more'),
+    boundary: () => [this.partNamed('more-panel'), this.partNamed('more')],
+    flip: true,
+    offset: 6,
+    onDismiss: () => this.closeList(),
+    open: () => this.listOpen,
+    padding: 8,
+    placement: () => 'bottom-start',
+    surface: () => this.partNamed('more-panel'),
+  })
+
   /* One controller rather than the resolve-and-watch each chart would write
      out for itself, which drifts into two names for the same lookup. */
   protected readonly source = new SourceController(this)
@@ -158,7 +290,14 @@ export class HelixHeadlessLegend extends HelixElement {
    */
   protected readonly keys = new ToolbarController(this, {
     arrows: () => 'both',
-    members: () => (this.toggles ? [...(this.partNamed('list')?.children ?? [])] : []),
+    /* Only the entries showing, and "+N more" where it shows: a hidden entry
+       is in the panel, not on the line. */
+    members: () =>
+      this.toggles
+        ? [...(this.partNamed('list')?.children ?? [])].filter(
+            (child) => !(child as HTMLElement).hidden,
+          )
+        : [],
     own: true,
     watch: () => this.renderRoot,
     words: (button) => button.textContent?.trim() ?? '',
@@ -236,9 +375,102 @@ export class HelixHeadlessLegend extends HelixElement {
       this.writes = false
       this.wroteTo = this.source.hide(namesIn(this.hiddenSeries), this.names()) ?? this.wroteTo
     }
+    this.fit()
+  }
+
+  /**
+   * Fits the entries to `lines` lines, where `overflow` is `more`, as the
+   * width, the entries or the lines change.
+   *
+   * Measured after the render, which draws every entry the first time and
+   * the last fitted count after; `fitEntries` leaves the line as it
+   * decides, so the render it asks for changes nothing on the page.
+   */
+  private fit(): void {
+    const list = this.partNamed('list')
+    const more = this.partNamed('more-item')
+    if (this.overflow !== 'more' || !list || !more || !this.isConnected) {
+      if (this.fits !== undefined) {
+        this.fits = undefined
+      }
+      this.fittedAt = -1
+      return
+    }
+    const width = list.getBoundingClientRect().width
+    const names = `${this.lines}\u0000${this.names().join('\u0000')}`
+    if (width === this.fittedAt && names === this.fittedFor && this.fits !== undefined) {
+      return
+    }
+    const entries = [...list.children].filter(
+      (child): child is HTMLElement => child !== more && child instanceof HTMLElement,
+    )
+    const fits = fitEntries(entries, more, this.lines)
+    this.fittedAt = width
+    this.fittedFor = names
+    if (fits !== this.fits) {
+      this.fits = fits
+    }
+  }
+
+  /** Opens the panel or closes it, from "+N more". */
+  protected toggleList(): void {
+    if (this.listOpen) {
+      this.closeList()
+      return
+    }
+    this.listOpen = true
+    /* Into the field, where a reader of sixty entries starts. */
+    void this.updateComplete.then(() => this.partNamed('more-find')?.focus())
+  }
+
+  /** Closes the panel, emptying its field, and gives focus back to "+N more" where it was inside. */
+  protected closeList(): void {
+    if (!this.listOpen) {
+      return
+    }
+    const inside = this.partNamed('more-panel')?.contains(this.shadowRoot?.activeElement ?? null)
+    this.listOpen = false
+    this.query = ''
+    if (inside) {
+      this.partNamed('more')?.focus()
+    }
+  }
+
+  /**
+   * How many rows each entry stands for, under `entries="groups"`, where a
+   * group is that many rows of the table. Nothing for series or categories,
+   * whose entries are columns and slices rather than counts.
+   */
+  protected counts(): Map<string, number> | undefined {
+    if (this.entries !== 'groups' || !this.groupBy) {
+      return undefined
+    }
+    const counts = new Map<string, number>()
+    for (const row of this.source.rows) {
+      const group = row.cells.find((cell) => cell.name === this.groupBy)?.text ?? ''
+      counts.set(group, (counts.get(group) ?? 0) + 1)
+    }
+    return counts
+  }
+
+  /** Sets the hidden series from the panel, asking first, as a toggle does. */
+  private hideFromList(hidden: readonly string[]): void {
+    requestValue(this, hidden.join(', '), (value) => {
+      this.hiddenSeries = value
+    })
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    if (typeof ResizeObserver === 'function') {
+      this.resizer = new ResizeObserver(() => this.fit())
+      this.resizer.observe(this)
+    }
   }
 
   override disconnectedCallback(): void {
+    this.resizer?.disconnect()
+    this.resizer = undefined
     /* A legend that leaves takes its hidden series with it, so a chart is not
        left drawing without a series nobody can show again. */
     if (this.wroteTo !== null) {
@@ -319,23 +551,98 @@ export class HelixHeadlessLegend extends HelixElement {
        its buttons; a list of pressed buttons said nothing of the one tab
        stop. Its items then carry no role of their own. */
     const toolbar = this.toggles
+    const more = this.overflow === 'more'
+    const fits = more ? (this.fits ?? names.length) : names.length
     return html`<ul
-      aria-label=${named || nothing}
-      part="list"
-      role=${toolbar ? 'toolbar' : 'list'}
+        aria-label=${named || nothing}
+        part="list"
+        role=${toolbar ? 'toolbar' : 'list'}
+      >
+        ${names.map((name, index) => {
+          const off = isHidden(this.hiddenSeries, name)
+          return html`<li
+            data-series=${seriesIndex(index)}
+            part="entry${off ? ' entry-hidden' : ''}"
+            style="--chart-series: var(--chart-series-${seriesIndex(index)})"
+            role=${toolbar ? 'none' : 'listitem'}
+            ?hidden=${index >= fits}
+          >
+            ${this.renderSwatch(name, index)}${toolbar ? this.renderToggle(name, off, index) : this.renderName(name, index)}
+          </li>`
+        })}${more ? this.renderMore(names, fits, named || this.fallbackLabel) : nothing}
+      </ul>${more ? this.renderPanel(names, named || this.fallbackLabel) : nothing}`
+  }
+
+  /** "+N more", last on the line, holding the entries that did not fit. */
+  protected renderMore(names: readonly string[], fits: number, _label: string): TemplateResult {
+    const left = names.length - fits
+    return html`<li part="more-item" role=${this.toggles ? 'none' : 'listitem'} ?hidden=${left <= 0}>
+      <button
+        part="more"
+        type="button"
+        aria-controls="more-panel"
+        aria-expanded=${this.listOpen ? 'true' : 'false'}
+        aria-haspopup="dialog"
+        @click=${() => this.toggleList()}
+      >
+        ${formatWords(this, 'moreLabel', { count: left })}
+      </button>
+    </li>`
+  }
+
+  /** The panel "+N more" opens: every entry, a field, and under `toggles` a box for each. */
+  protected renderPanel(names: readonly string[], label: string): TemplateResult {
+    const counts = this.counts()
+    const entries: ListedEntry[] = names.map((name, index) => ({
+      count: counts?.get(name),
+      hidden: isHidden(this.hiddenSeries, name),
+      index: seriesIndex(index),
+      name,
+    }))
+    const shown = entries.filter((entry) => !entry.hidden).length
+    return html`<div
+      part="more-panel"
+      id="more-panel"
+      role="dialog"
+      aria-label=${label}
+      popover="manual"
+      ?hidden=${!this.listOpen}
+      @keydown=${(event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation()
+          this.closeList()
+        }
+      }}
     >
-      ${names.map((name, index) => {
-        const off = isHidden(this.hiddenSeries, name)
-        return html`<li
-          data-series=${seriesIndex(index)}
-          part="entry${off ? ' entry-hidden' : ''}"
-          style="--chart-series: var(--chart-series-${seriesIndex(index)})"
-          role=${toolbar ? 'none' : 'listitem'}
-        >
-          ${this.renderSwatch(name, index)}${toolbar ? this.renderToggle(name, off, index) : this.renderName(name, index)}
-        </li>`
-      })}
-    </ul>`
+      ${
+        this.listOpen
+          ? renderList({
+              button: this.tag('button'),
+              checkbox: this.tag('checkbox'),
+              counted: formatWords(this, 'shownLabel', { shown, total: entries.length }),
+              entries,
+              findLabel: this.findLabel,
+              hideAllLabel: this.hideAllLabel,
+              label,
+              noneLabel: this.noneLabel,
+              onFind: (query) => {
+                this.query = query
+              },
+              onHide: (hidden) => this.hideFromList(hidden),
+              prefix: 'more',
+              query: this.query,
+              showAllLabel: this.showAllLabel,
+              swatch: (entry) =>
+                html`<span
+                  part="more-swatch"
+                  aria-hidden="true"
+                  style="--chart-series: var(--chart-series-${entry.index})"
+                ></span>`,
+              toggles: this.toggles,
+            })
+          : nothing
+      }
+    </div>`
   }
 
   /**

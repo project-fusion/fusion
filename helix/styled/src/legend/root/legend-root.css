@@ -193,3 +193,212 @@
     outline-offset: calc(var(--helix-border-thin) * -1);
   }
 }
+
+/* **`overflow="more"`: the entries that fit, then "+N more".** The list still
+   wraps, and the headless tier hides what does not fit in `lines` lines, so
+   the line holds whole entries and the button always lands on the last one. */
+[part="more"] {
+  all: unset;
+  border-radius: var(--helix-radii-sm);
+  box-sizing: border-box;
+  color: var(--legend-more-color, var(--helix-color-foreground));
+  cursor: pointer;
+  font-size: var(--legend-font-size, var(--helix-text-xs));
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--helix-weight-medium);
+  line-height: var(--helix-leading-tight);
+  position: relative;
+  white-space: nowrap;
+}
+
+/* The target a finger needs, as a toggle has, without moving the line. */
+[part="more"]::after {
+  content: "";
+  inset: calc((var(--helix-size-target) - 100%) / -2);
+  position: absolute;
+}
+
+[part="more"]:focus-visible {
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: var(--helix-size-focus-offset);
+}
+
+@media (hover: hover) {
+  [part="more"]:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+[part="more-item"] {
+  align-items: center;
+  display: flex;
+}
+
+/* **The panel is the surface a menu opens on**: opaque, raised, in the top
+   layer. As wide as a menu, and no taller than the window leaves, with the
+   entries scrolling between the field and the footer. */
+[part="more-panel"] {
+  background-color: var(--legend-panel-background-color, var(--helix-color-surface-overlay));
+  border: var(--helix-border-floating) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-md);
+  box-shadow: var(--helix-shadow-floating);
+  box-sizing: border-box;
+  color: var(--helix-color-foreground);
+  display: grid;
+  font-family: var(--helix-font-sans);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  inline-size: min(var(--legend-panel-size, 18rem), calc(100vw - var(--helix-space-md) * 2));
+  inset: auto;
+  margin: 0;
+  max-block-size: min(26rem, calc(100dvh - var(--helix-space-md) * 2));
+  overflow: hidden;
+  padding: 0;
+}
+
+[part="more-panel"][hidden] {
+  display: none;
+}
+
+[part="more-header"] {
+  align-items: baseline;
+  display: flex;
+  gap: var(--helix-space-sm);
+  justify-content: space-between;
+  padding: var(--helix-space-sm) var(--helix-space-sm) var(--helix-space-xs);
+}
+
+[part="more-title"] {
+  font-size: var(--helix-text-sm);
+  font-weight: var(--helix-weight-semibold);
+}
+
+[part="more-count"] {
+  color: var(--helix-color-foreground-muted);
+  font-size: var(--helix-text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+[part="more-find"] {
+  appearance: none;
+  background-color: var(--helix-color-background);
+  block-size: var(--helix-size-control);
+  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border-radius: var(--helix-radii-sm);
+  box-sizing: border-box;
+  color: var(--helix-color-foreground);
+  font-family: inherit;
+  font-size: max(var(--helix-text-field-min), var(--helix-text-sm));
+  margin: 0 var(--helix-space-sm) var(--helix-space-xs);
+  min-inline-size: 0;
+  padding-inline: var(--helix-space-xs);
+}
+
+[part="more-find"]:focus-visible {
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: calc(var(--helix-size-focus-ring) * -1);
+}
+
+[part="more-find"]::placeholder {
+  color: var(--helix-color-foreground-muted);
+}
+
+[part="more-entries"] {
+  list-style: none;
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--helix-space-2xs) var(--helix-space-2xs);
+}
+
+[part~="more-entry"] {
+  align-items: center;
+  border-radius: var(--helix-radii-sm);
+  display: flex;
+  font-size: var(--helix-text-sm);
+  gap: var(--helix-space-xs);
+  min-block-size: var(--helix-size-control);
+  padding-inline: var(--helix-space-xs);
+}
+
+@media (hover: hover) {
+  [part~="more-entry"]:hover {
+    background-color: var(--helix-color-hover);
+  }
+}
+
+/* The box's label runs the row's width, so the count sits at its end. */
+[part="more-checkbox"] {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+/* The label inside the box is the checkbox's own, so it is reached as its
+   part: the swatch, the name and the count in one row, the count at its end. */
+[part="more-checkbox"]::part(label) {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--helix-space-xs);
+  min-inline-size: 0;
+}
+
+[part="more-checkbox"]::part(field) {
+  inline-size: 100%;
+}
+
+[part="more-swatch"] {
+  display: inline-block;
+  background-color: var(--chart-series);
+  block-size: var(--legend-swatch-size, var(--helix-space-sm));
+  border-radius: var(--legend-swatch-radius, var(--helix-radii-sm));
+  flex: 0 0 auto;
+  inline-size: var(--legend-swatch-size, var(--helix-space-sm));
+}
+
+[part~="more-entry-hidden"] [part="more-swatch"] {
+  background-color: transparent;
+  border: var(--legend-swatch-stroke, var(--helix-border-thick)) solid var(--chart-series);
+  box-sizing: border-box;
+}
+
+[part~="more-entry-hidden"] [part="more-name"] {
+  color: var(--helix-color-foreground-muted);
+}
+
+[part="more-name"] {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[part="more-entry-count"] {
+  color: var(--helix-color-foreground-muted);
+  font-size: var(--helix-text-xs);
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: auto;
+}
+
+[part="more-none"] {
+  color: var(--helix-color-foreground-muted);
+  font-size: var(--helix-text-sm);
+  margin: 0;
+  padding: var(--helix-space-sm);
+}
+
+[part="more-footer"] {
+  border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
+  display: grid;
+  gap: var(--helix-space-xs);
+  grid-template-columns: 1fr 1fr;
+  padding: var(--helix-space-xs) var(--helix-space-sm);
+}
+
+/* An entry past the lines, and "+N more" while everything fits, take no room. */
+[part~="entry"][hidden],
+[part="more-item"][hidden] {
+  display: none;
+}
