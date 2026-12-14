@@ -1,0 +1,22 @@
+/* **A box with the field behind its content.** The canvas fills the box
+   under everything inside, in a stacking context of its own, so the field
+   never draws over the page around it. */
+:host {
+  display: block;
+  isolation: isolate;
+  position: relative;
+}
+
+/* The field: the box's size, behind the content, taking no pointer. Its
+   color is the dots' at their brightest, in muted ink and never the accent,
+   so it reads as texture in light and in dark. */
+[part="canvas"] {
+  block-size: 100%;
+  color: var(--dot-field-color, color-mix(in oklab, var(--helix-color-foreground) 50%, transparent));
+  display: block;
+  inline-size: 100%;
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+}
