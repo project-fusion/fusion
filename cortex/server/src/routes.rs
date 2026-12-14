@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use chrono::Utc;
 use fusion_cortex_core::{postgres::Database, Error, Id};
 use fusion_cortex_engram::{
+    graph::Reading,
     store::{Postgres, Store},
     Episode, Fact, Scope, Trust,
 };
@@ -48,6 +49,8 @@ pub(crate) enum Route {
     Facts,
     /// `GET facts/{id}/why`.
     Why(Uuid),
+    /// `GET graph?scopes=`: the brain snapshot of what the caller reads.
+    Graph,
     /// `POST facts/{id}/confirm`.
     Confirm(Uuid),
     /// `POST facts/{id}/resolve`, with the fact it stands over.
@@ -79,6 +82,7 @@ impl Route {
             (&Method::DELETE, ["requests", request]) => Self::Withdraw(id(request)?),
             (&Method::GET, ["facts"]) => Self::Facts,
             (&Method::GET, ["facts", fact, "why"]) => Self::Why(id(fact)?),
+            (&Method::GET, ["graph"]) => Self::Graph,
             (&Method::POST, ["facts", fact, "confirm"]) => Self::Confirm(id(fact)?),
             (&Method::POST, ["facts", fact, "resolve"]) => Self::Resolve(id(fact)?),
             (&Method::DELETE, ["episodes", episode]) => Self::ForgetEpisode(id(episode)?),
@@ -109,6 +113,7 @@ impl Route {
             | Self::Withdraw(_)
             | Self::Facts
             | Self::Why(_)
+            | Self::Graph
             | Self::Usage
             | Self::Changes
             | Self::Known => &[Kind::Member, Kind::View],
@@ -276,6 +281,7 @@ impl Server {
             Route::Withdraw(id) => Self::withdraw(&on, id).await,
             Route::Facts => Self::facts(&on).await,
             Route::Why(id) => Self::why(&on, id).await,
+            Route::Graph => Self::graph(&on).await,
             Route::Confirm(id) => Self::confirm(&on, id).await,
             Route::Resolve(id) => Self::resolve(&on, id).await,
             Route::ForgetEpisode(id) => Self::forget_episode(&on, id).await,
@@ -494,6 +500,64 @@ impl Server {
                 "fact": fact_json(&fact),
                 "sources": sources,
                 "reinforcements": reinforcements,
+            }),
+        ))
+    }
+
+    /// `GET graph?scopes=`: the `cortex.brain/1` snapshot of the scopes
+    /// the caller reads: the current and held facts, each fact's lineage in
+    /// `why`, the episodes as summaries, and the edges between them, read in
+    /// one snapshot. `scopes` is a comma-separated list of `organization`
+    /// and `project:<name>`, and every scope the organization holds where it
+    /// is left out. Every untrusted fact is held, as `GET facts` holds it.
+    /// `seq` is the newest change the snapshot includes: a view follows
+    /// `GET changes?after=<seq>` from it. The change log and the requests
+    /// waiting for a yes are their own routes, so the snapshot leaves out
+    /// `changes` and `requests`.
+    async fn graph(on: &On<'_>) -> Answered {
+        let asked = query(on.request);
+        let scopes = match asked.get("scopes").map(String::as_str) {
+            None | Some("") => on.store.scopes().await.map_err(stored)?,
+            Some(listed) => listed
+                .split(',')
+                .map(|named| match named.trim() {
+                    "organization" => Ok(Scope::Organization),
+                    named => match named.strip_prefix("project:") {
+                        Some(project) if !project.is_empty() => {
+                            Ok(Scope::Project(project.to_owned()))
+                        }
+                        _ => Err(bad("A scope is organization or project:<name>.")),
+                    },
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+        };
+        if scopes.len() > 200 {
+            return Err(bad("Read at most 200 scopes at a time."));
+        }
+        let graph = on
+            .store
+            .graph(&Reading::hosted(scopes.iter().cloned()))
+            .await
+            .map_err(stored)?;
+        let projects: Vec<&str> = scopes
+            .iter()
+            .filter_map(|scope| match scope {
+                Scope::Project(name) => Some(name.as_str()),
+                _ => None,
+            })
+            .collect();
+        Ok(answer(
+            StatusCode::OK,
+            json!({
+                "format": "cortex.brain/1",
+                "org": on.caller.organization,
+                "generated": Utc::now(),
+                "seq": graph.seq.unwrap_or(0),
+                "projects": projects,
+                "why": graph.why(),
+                "facts": graph.facts,
+                "episodes": graph.episodes,
+                "edges": graph.edges,
             }),
         ))
     }

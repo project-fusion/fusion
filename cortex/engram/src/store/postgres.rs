@@ -1740,22 +1740,53 @@ impl Store for Postgres {
     /// a fact read before a forget could appear beside episodes read after
     /// it. A pending episode is one no fact rests on and no pass has marked,
     /// claimed or not, so a shared store's graph needs no worker.
+    ///
+    /// **Only the reading's scopes leave the database**, and an episode
+    /// leaves as its first [`SUMMARY`](crate::graph::SUMMARY) characters,
+    /// with no fact's vector, so an organization's whole memory is never read
+    /// into the server for one reader. A shared store also gives each fact
+    /// the newest change that touched it, and the graph the newest change in
+    /// the log, from the same snapshot.
     async fn graph(&self, reading: &Reading) -> Result<Graph> {
+        let kinds: Vec<&str> = reading.scopes.iter().map(Scope::kind).collect();
+        let names: Vec<&str> = reading
+            .scopes
+            .iter()
+            .map(|scope| scope.name().unwrap_or(""))
+            .collect();
         let mut transaction = self.database.snapshot().await?;
         let rows = self
             .database
-            .query(concat!(
-                "SELECT ",
-                fact_columns!(),
-                " FROM facts ORDER BY seq"
-            ))
+            .query(
+                "SELECT seq, id, content, confidence, NULL::real[] AS embedding,
+                        NULL::text AS embedding_model, superseded_by, updated_at, scope,
+                        scope_name, node, trust, contests
+                 FROM facts
+                 WHERE (scope, COALESCE(scope_name, '')) IN (
+                     SELECT * FROM unnest($1::text[], $2::text[])
+                 )
+                 ORDER BY seq",
+            )
+            .bind(&kinds)
+            .bind(&names)
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
         let facts = self.read(&mut transaction, rows).await?;
         let episodes = self
             .database
-            .query("SELECT * FROM episodes ORDER BY seq")
+            .query(
+                "SELECT id, trace, node, occurred_at, left(content, $3) AS content, scope,
+                        scope_name, trust, author
+                 FROM episodes
+                 WHERE (scope, COALESCE(scope_name, '')) IN (
+                     SELECT * FROM unnest($1::text[], $2::text[])
+                 )
+                 ORDER BY seq",
+            )
+            .bind(&kinds)
+            .bind(&names)
+            .bind(i32::try_from(crate::graph::SUMMARY).unwrap_or(i32::MAX))
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?
@@ -1767,17 +1798,55 @@ impl Store for Postgres {
             .scalar(
                 "SELECT id FROM episodes
                  WHERE consolidated_at IS NULL
+                   AND (scope, COALESCE(scope_name, '')) IN (
+                       SELECT * FROM unnest($1::text[], $2::text[])
+                   )
                    AND NOT EXISTS (SELECT 1 FROM sources WHERE sources.episode = episodes.id)
                    AND NOT EXISTS (
                        SELECT 1 FROM reinforcements WHERE reinforcements.episode = episodes.id
                    )",
             )
+            .bind(&kinds)
+            .bind(&names)
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
+        let (newest, touched) = if self.shared {
+            let ids: Vec<uuid::Uuid> = facts.iter().map(|fact| fact.id.0).collect();
+            let newest: i64 = self
+                .database
+                .scalar("SELECT COALESCE(max(seq), 0) FROM changes")
+                .fetch_one(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+            let mut touched: HashMap<Id, i64> = HashMap::new();
+            for row in self
+                .database
+                .query(
+                    "SELECT fact, max(seq) AS seq FROM changes
+                     WHERE fact = ANY($1::uuid[]) GROUP BY fact",
+                )
+                .bind(&ids)
+                .fetch_all(&mut *transaction)
+                .await
+                .map_err(storage_error)?
+            {
+                let fact: uuid::Uuid = row.try_get("fact").map_err(storage_error)?;
+                let seq: i64 = row.try_get("seq").map_err(storage_error)?;
+                touched.insert(Id(fact), seq);
+            }
+            (Some(newest), touched)
+        } else {
+            (None, HashMap::new())
+        };
         transaction.commit().await.map_err(storage_error)?;
         let pending: Vec<Id> = pending.into_iter().map(Id).collect();
-        Ok(Graph::of(facts, episodes, &pending, reading))
+        let mut graph = Graph::of(facts, episodes, &pending, reading);
+        for node in graph.facts.iter_mut().chain(graph.superseded.iter_mut()) {
+            node.seq = touched.get(&node.id).copied();
+        }
+        graph.seq = newest;
+        Ok(graph)
     }
 
     async fn forget(&self, trace: Id) -> Result<Vec<Id>> {
@@ -2966,6 +3035,36 @@ impl Postgres {
                 .map_err(storage_error)?;
         }
         Ok(rivals)
+    }
+
+    /// The scopes this store holds an episode or a fact in, the organization
+    /// first, then each project and team by name: what a reader of every
+    /// scope reads.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store cannot be read.
+    pub async fn scopes(&self) -> Result<Vec<Scope>> {
+        let mut transaction = self.database.begin().await?;
+        let rows = self
+            .database
+            .query(
+                "SELECT scope, scope_name FROM episodes
+                 UNION SELECT scope, scope_name FROM facts",
+            )
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        let mut scopes: Vec<Scope> = rows.iter().map(scope).collect::<Result<_>>()?;
+        scopes.sort_by(|a, b| {
+            (a != &Scope::Organization, a.kind(), a.name()).cmp(&(
+                b != &Scope::Organization,
+                b.kind(),
+                b.name(),
+            ))
+        });
+        Ok(scopes)
     }
 
     /// A page of the current facts, in the order they were asserted, after
