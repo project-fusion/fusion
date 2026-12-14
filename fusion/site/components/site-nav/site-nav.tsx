@@ -132,7 +132,10 @@ function ProductGroups({
  *
  * **The session the hero shows, cropped to its two runs of steps at the
  * app's own size**, so the card shows the work its title names. Both modes are in the page and one is
- * shown, as `AppShot` does it. No description of its own: the link's text
+ * shown, as `AppShot` does it. **The file as it is, `unoptimized`**, at an
+ * address the home page's picture of the same session does not use: sharing
+ * one put a larger copy in the cache, which the home page then drew from. No
+ * description of its own: the link's text
  * says what it is, and a reader would hear the same thing twice.
  */
 function Featured() {
@@ -155,8 +158,8 @@ function Featured() {
                 height={CONVERSATION.height}
                 key={mode}
                 loading="lazy"
-                sizes="1120px"
                 src={source(mode)}
+                unoptimized
                 width={CONVERSATION.width}
               />
             ))}
