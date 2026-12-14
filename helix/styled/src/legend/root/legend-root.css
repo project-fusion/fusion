@@ -241,7 +241,7 @@
 [part="more-panel"] {
   background-color: var(--legend-panel-background-color, var(--helix-color-surface-overlay));
   border: var(--helix-border-floating) solid var(--helix-color-border);
-  border-radius: var(--helix-radii-md);
+  border-radius: var(--helix-radii-sm);
   box-shadow: var(--helix-shadow-floating);
   box-sizing: border-box;
   color: var(--helix-color-foreground);
@@ -282,7 +282,7 @@
 
 [part="more-find"] {
   appearance: none;
-  background-color: var(--helix-color-background);
+  background-color: var(--legend-find-background-color, var(--helix-color-background));
   block-size: var(--helix-size-control);
   border: var(--helix-border-thin) solid var(--helix-color-border);
   border-radius: var(--helix-radii-sm);
@@ -297,7 +297,7 @@
 
 [part="more-find"]:focus-visible {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
-  outline-offset: calc(var(--helix-size-focus-ring) * -1);
+  outline-offset: calc(var(--helix-size-focus-offset) * -1);
 }
 
 [part="more-find"]::placeholder {
