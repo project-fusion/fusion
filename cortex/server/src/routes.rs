@@ -951,6 +951,14 @@ impl Server {
         if grant.paused {
             return Err(Refusal::forbidden("This source is paused."));
         }
+        // A workflow's token writes only while its source still pins a
+        // GitHub writer; a person's, only while they are an owner or admin.
+        let github = on.caller.account.starts_with("github:");
+        if github != (grant.writer == sources::Writer::Github) {
+            return Err(Refusal::forbidden(
+                "This source's writer now signs in another way.",
+            ));
+        }
         if grant.writer == sources::Writer::Owner && !on.caller.role.decides() {
             return Err(Refusal::forbidden(
                 "The sign-in behind this token is no longer an owner's or admin's.",

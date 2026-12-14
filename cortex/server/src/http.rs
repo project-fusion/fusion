@@ -58,6 +58,10 @@ struct Exchange {
     organization: Uuid,
     #[serde(default)]
     source: Option<String>,
+    /// `github` for a GitHub Actions run's OIDC token, in place of a
+    /// person's sign-in.
+    #[serde(default)]
+    via: Option<String>,
 }
 
 /// The token in `request`'s one `Authorization` header, whose scheme is
@@ -211,6 +215,9 @@ impl Server {
                 "Name the organization the token is for.",
             )
         })?;
+        if kind == Kind::Source && wanted.via.as_deref() == Some("github") {
+            return self.workflow_exchange(token, &wanted).await;
+        }
         // One answer for an organization that does not exist and one the
         // person is not in, so a signed-in person cannot probe for ids.
         let hidden = |refusal: Refusal| match refusal.code {
@@ -276,6 +283,63 @@ impl Server {
                 "kind": claims.kind,
                 "organization": claims.organization,
                 "account": claims.account,
+                "expires_at": claims.expires_at,
+            }),
+        ))
+    }
+
+    /// `POST /v1/source-token` from a GitHub Actions run: its OIDC token,
+    /// verified by the host, for a source whose approval pins this run.
+    async fn workflow_exchange(
+        &self,
+        token: &str,
+        wanted: &Exchange,
+    ) -> Result<Response<Body>, Refusal> {
+        let run = self.authorizer.workflow(token).await?;
+        let Some(name) = wanted
+            .source
+            .as_deref()
+            .filter(|name| crate::sources::plain_name(name))
+        else {
+            return Err(Refusal::new(
+                400,
+                "bad_request",
+                "Name the source the token writes.",
+            ));
+        };
+        // One answer for every way it fails, so a run cannot probe sources.
+        let refused = || Refusal::forbidden("No source here is approved for this run.");
+        let held = self
+            .stores
+            .held(wanted.organization)
+            .map_err(|_| refused())?;
+        self.stores
+            .store(wanted.organization)
+            .await
+            .map_err(|_| refused())?;
+        let grant = crate::sources::grant(&held, name)
+            .await
+            .map_err(|_| refused())?
+            .ok_or_else(refused)?;
+        if grant.paused || !crate::sources::pinned(&grant, &run) {
+            return Err(refused());
+        }
+        let now = Utc::now();
+        let claims = Claims {
+            kind: Kind::Source,
+            organization: wanted.organization,
+            account: format!("github:{}", run.repository),
+            signed_in_at: now,
+            issued_at: now,
+            expires_at: now + LIFETIME,
+            source: Some(grant.name),
+        };
+        Ok(answer(
+            StatusCode::OK,
+            json!({
+                "token": self.keys.sign(&claims),
+                "kind": claims.kind,
+                "organization": claims.organization,
                 "expires_at": claims.expires_at,
             }),
         ))
@@ -347,7 +411,13 @@ impl Server {
                 format!("This route does not take a {:?} token.", claims.kind).to_lowercase(),
             ));
         }
-        let role = self.authorizer.still(&claims.account, organization).await?;
+        // A workflow's token names no person; its source's approval, checked
+        // on each write, is what holds it.
+        let role = if claims.kind == Kind::Source && claims.account.starts_with("github:") {
+            crate::Role::Member
+        } else {
+            self.authorizer.still(&claims.account, organization).await?
+        };
         Ok(Caller {
             kind: claims.kind,
             organization,

@@ -18,7 +18,7 @@ use fusion_cortex_engram::{
 };
 use fusion_cortex_server::{
     Authorizer, Keys, Member, Organization, Pass, Refusal, Role, Server, Stores, Unmetered, Worker,
-    APPROVALS,
+    Workflow, APPROVALS,
 };
 use http_body_util::BodyExt;
 use hyper::{body::Bytes, Method, Request, StatusCode};
@@ -91,6 +91,20 @@ impl Authorizer for Platform {
 
     async fn still(&self, account: &str, organization: Uuid) -> Result<Role, Refusal> {
         self.still_of(account, organization)
+    }
+
+    /// A GitHub run's token, as `gh|repository|workflow ref|event|environment`.
+    async fn workflow(&self, token: &str) -> Result<Workflow, Refusal> {
+        let parts: Vec<&str> = token.split('|').collect();
+        match parts.as_slice() {
+            ["gh", repository, workflow_ref, event, environment] => Ok(Workflow {
+                repository: (*repository).to_owned(),
+                workflow_ref: (*workflow_ref).to_owned(),
+                event: (*event).to_owned(),
+                environment: (!environment.is_empty()).then(|| (*environment).to_owned()),
+            }),
+            _ => Err(Refusal::signed_out("No such run.")),
+        }
     }
 
     async fn organization(&self, organization: Uuid) -> Result<Organization, Refusal> {
@@ -226,11 +240,26 @@ impl World {
         sign_in: &str,
         source: &str,
     ) -> Result<String, (StatusCode, Value)> {
+        self.exchanged(
+            sign_in,
+            json!({ "organization": self.organization, "source": source }),
+        )
+        .await
+    }
+
+    /// A source token for `source` from a GitHub run's token, or the refusal.
+    async fn run_token(&self, run: &str, source: &str) -> Result<String, (StatusCode, Value)> {
+        self.exchanged(
+            run,
+            json!({ "organization": self.organization, "source": source, "via": "github" }),
+        )
+        .await
+    }
+
+    async fn exchanged(&self, sign_in: &str, body: Value) -> Result<String, (StatusCode, Value)> {
         let request = Request::post("/v1/source-token")
             .header("authorization", format!("Bearer {sign_in}"))
-            .body(Bytes::from(
-                json!({ "organization": self.organization, "source": source }).to_string(),
-            ))
+            .body(Bytes::from(body.to_string()))
             .unwrap();
         let (status, answer) = send(&self.server, request).await;
         if status == StatusCode::OK {
@@ -2014,6 +2043,63 @@ async fn a_source_over_its_limit_or_paused_writes_nothing() {
             world.source_token("cli-carol", "feed").await.is_err(),
             "and mints no token"
         );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_github_run_writes_only_as_its_source_pins_it() {
+    within(|world| async move {
+        let workflow = "project-fusion/console/.github/workflows/feed.yml";
+        let approval = json!({
+            "scopes": ["helix"],
+            "kinds": ["pr"],
+            "writer": "github",
+            "repository": "123",
+            "workflow": workflow,
+            "environment": "memory-feed",
+        });
+        let (status, _) = world
+            .call("page-carol", Method::PUT, "sources/fusion-work", json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "github", "repository": "123", "workflow": workflow }))
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "a GitHub writer names its environment");
+        let (status, answer) = world.call("page-carol", Method::PUT, "sources/fusion-work", approval).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+
+        let main = format!("{workflow}@refs/heads/main");
+        let run = |repository: &str, workflow_ref: &str, event: &str, environment: &str| {
+            format!("gh|{repository}|{workflow_ref}|{event}|{environment}")
+        };
+        for (wrong, why) in [
+            (run("999", &main, "schedule", "memory-feed"), "another repository"),
+            (run("123", &format!("{workflow}@refs/heads/feature"), "schedule", "memory-feed"), "another branch"),
+            (run("123", "project-fusion/console/.github/workflows/other.yml@refs/heads/main", "schedule", "memory-feed"), "another workflow"),
+            (run("123", &main, "pull_request_target", "memory-feed"), "a trigger others' input starts"),
+            (run("123", &main, "issue_comment", "memory-feed"), "a comment"),
+            (run("123", &main, "schedule", ""), "no environment"),
+            (run("123", &main, "schedule", "other"), "another environment"),
+        ] {
+            let (status, _) = world.run_token(&wrong, "fusion-work").await.unwrap_err();
+            assert_eq!(status, StatusCode::FORBIDDEN, "{why}");
+        }
+        let (status, _) = world.source_token("cli-carol", "fusion-work").await.unwrap_err();
+        assert_eq!(status, StatusCode::FORBIDDEN, "a person's sign-in does not write a workflow's source");
+
+        let token = world.run_token(&run("123", &main, "schedule", "memory-feed"), "fusion-work").await.unwrap();
+        let one = item("pr:fusion#1", "pr", "helix", "Moves the gallery to the new grid.", "bob");
+        let (status, answer) = world
+            .call_with(&token, Method::POST, "sources/fusion-work/episodes", json!({ "items": [one] }))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let (status, _) = world.call_with(&token, Method::GET, "sources", json!({})).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a run reads nothing");
+
+        let owner = json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "owner" });
+        world.call("page-carol", Method::PUT, "sources/fusion-work", owner).await;
+        let (status, _) = world
+            .call_with(&token, Method::POST, "sources/fusion-work/episodes", json!({ "items": [one] }))
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a run's token ends when its source stops pinning runs");
     })
     .await;
 }

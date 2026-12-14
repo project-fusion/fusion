@@ -36,6 +36,7 @@ pub(crate) const STEP: &str = "
         writer TEXT NOT NULL,
         repository TEXT,
         workflow TEXT,
+        environment TEXT,
         hourly INTEGER NOT NULL,
         daily INTEGER NOT NULL,
         paused BOOLEAN NOT NULL DEFAULT FALSE,
@@ -126,6 +127,10 @@ pub struct Approval {
     /// it without its `@ref`, such as `owner/repo/.github/workflows/feed.yml`.
     #[serde(default)]
     pub workflow: Option<String>,
+    /// For a GitHub writer: the GitHub environment its job runs in, which
+    /// should let only `main` reach it.
+    #[serde(default)]
+    pub environment: Option<String>,
     #[serde(default)]
     pub hourly: Option<i32>,
     #[serde(default)]
@@ -143,6 +148,7 @@ pub struct Grant {
     pub writer: Writer,
     pub repository: Option<String>,
     pub workflow: Option<String>,
+    pub environment: Option<String>,
     pub hourly: i32,
     pub daily: i32,
     pub paused: bool,
@@ -243,18 +249,23 @@ pub fn checked(approval: &Approval) -> Result<(), Refusal> {
         Writer::Github => {
             let repository = approval.repository.as_deref().unwrap_or_default();
             let workflow = approval.workflow.as_deref().unwrap_or_default();
+            let environment = approval.environment.as_deref().unwrap_or_default();
             if repository.is_empty()
                 || !repository.bytes().all(|byte| byte.is_ascii_digit())
                 || !workflow.contains("/.github/workflows/")
                 || workflow.contains('@')
+                || environment.is_empty()
             {
                 return bad(
-                    "A GitHub writer names its repository's numeric id and its workflow file.",
+                    "A GitHub writer names its repository's numeric id, its workflow file and its environment.",
                 );
             }
         }
         Writer::Owner => {
-            if approval.repository.is_some() || approval.workflow.is_some() {
+            if approval.repository.is_some()
+                || approval.workflow.is_some()
+                || approval.environment.is_some()
+            {
                 return bad("An owner's sign-in names no repository or workflow.");
             }
         }
@@ -279,11 +290,12 @@ pub async fn approve(
     sqlx::query(
         "INSERT INTO source_grants
              (name, scopes, kinds, writer, repository, workflow, hourly, daily, paused,
-              approved_by, approved_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+              approved_by, approved_at, environment)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          ON CONFLICT (name) DO UPDATE SET
              scopes = $2, kinds = $3, writer = $4, repository = $5, workflow = $6,
-             hourly = $7, daily = $8, paused = $9, approved_by = $10, approved_at = $11",
+             hourly = $7, daily = $8, paused = $9, approved_by = $10, approved_at = $11,
+             environment = $12",
     )
     .bind(name)
     .bind(&approval.scopes)
@@ -296,6 +308,7 @@ pub async fn approve(
     .bind(approval.paused)
     .bind(by)
     .bind(now)
+    .bind(&approval.environment)
     .execute(&mut *tx)
     .await
     .map_err(failed)?;
@@ -314,6 +327,7 @@ fn grant_of(row: &sqlx::postgres::PgRow) -> Result<Grant, Refusal> {
         writer: Writer::parse(&writer).ok_or_else(|| failed("an unknown writer"))?,
         repository: row.try_get("repository").map_err(failed)?,
         workflow: row.try_get("workflow").map_err(failed)?,
+        environment: row.try_get("environment").map_err(failed)?,
         hourly: row.try_get("hourly").map_err(failed)?,
         daily: row.try_get("daily").map_err(failed)?,
         paused: row.try_get("paused").map_err(failed)?,
@@ -404,6 +418,26 @@ pub fn secret_like(text: &str) -> bool {
                             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
                 })
         })
+}
+
+/// The events a GitHub writer may sign in from: its own schedule, a push,
+/// or a person starting it. Never one another person's input can start,
+/// such as a comment or a pull request from a fork.
+pub const EVENTS: &[&str] = &["schedule", "push", "workflow_dispatch"];
+
+/// Whether `run` is the one `grant` pins: its repository, its workflow file
+/// run from `main`, its environment, and an event of [`EVENTS`].
+#[must_use]
+pub fn pinned(grant: &Grant, run: &crate::Workflow) -> bool {
+    grant.writer == Writer::Github
+        && grant.repository.as_deref() == Some(run.repository.as_str())
+        && grant
+            .workflow
+            .as_deref()
+            .is_some_and(|workflow| run.workflow_ref == format!("{workflow}@refs/heads/main"))
+        && grant.environment.is_some()
+        && grant.environment == run.environment
+        && EVENTS.contains(&run.event.as_str())
 }
 
 /// Checks a call's items against `grant`, answering why it is refused. A
