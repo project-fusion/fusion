@@ -53,7 +53,9 @@ import '../../checkbox/index.js'
  * with Show All and Hide All. Under `entries="groups"` each row there says how
  * many rows of the table its group holds. The panel floats in the top layer,
  * against the button, and closes on Escape or a press outside it. Absent,
- * the entries wrap onto as many lines as they need, as they always have.
+ * the entries wrap onto as many lines as they need, as they always have. Set
+ * it where a chart can have more than about a dozen series or groups, so the
+ * legend never covers the chart.
  *
  * @since 0.1.0
  * @status stable
@@ -68,7 +70,6 @@ import '../../checkbox/index.js'
  * @practice Set `entries="groups"` and the chart's `group-by` for a chart that colors by a column of text. - Spatial Treemap and Spatial Scatter Chart color each group, and the legend lists the groups in the same order.
  * @documentation https://fusion.dev/design/components/legend
  *
- * @practice Set `overflow="more"` where a chart can have more than about a dozen series or groups. - The legend keeps to one line and lists the rest behind "+N more", where they can be found by name, so it never covers the chart.
  *
  * @event {Event} change - Fired once a toggle has hidden or shown a series.
  * @event {HelixBeforeChangeEvent} helix-before-change - Fired before a toggle hides or shows a series, with the `hidden-series` it would leave. Cancelable.
@@ -143,6 +144,16 @@ export class HelixHeadlessLegend extends HelixElement {
   @property({ reflect: true })
   entries?: 'categories' | 'groups' | 'measures' | 'series'
 
+  /** The panel's heading where the legend has no `label` and its table no caption. */
+  @words
+  @property({ attribute: 'fallback-label' })
+  fallbackLabel = 'Legend'
+
+  /** The field that narrows the panel `more` opens, and its placeholder. */
+  @words
+  @property({ attribute: 'find-label' })
+  findLabel = 'Find'
+
   /**
    * The id of the table to take the names from.
    *
@@ -175,6 +186,11 @@ export class HelixHeadlessLegend extends HelixElement {
   @property({ attribute: 'hidden-series' })
   hiddenSeries: string | readonly string[] = ''
 
+  /** The Hide All button's words, under `toggles`. */
+  @words
+  @property({ attribute: 'hide-all-label' })
+  hideAllLabel = 'Hide All'
+
   /**
    * The name of the list, which a screen reader announces before its entries.
    *
@@ -184,45 +200,9 @@ export class HelixHeadlessLegend extends HelixElement {
   @property()
   label = ''
 
-  /**
-   * Makes each entry a button that hides or shows its series in every chart
-   * reading the same table.
-   *
-   * Absent, the legend only displays, which is what it did before this
-   * existed. Reflected, because the styled tier draws a button differently
-   * from a plain entry.
-   */
-  @property({ reflect: true, type: Boolean })
-  toggles = false
-
-  /**
-   * What the legend does with more entries than fit: `wrap` them onto as
-   * many lines as they need, or keep to `lines` lines and put the rest
-   * behind a "+N more" button with `more`. Absent is `wrap`.
-   *
-   * Reflected, because the styled tier keeps a `more` legend to its lines.
-   */
-  @property({ reflect: true })
-  overflow?: 'more' | 'wrap'
-
   /** How many lines a legend with `overflow="more"` keeps to. One entry is a line in a legend beside a chart. */
   @property({ type: Number })
   lines = 1
-
-  /** The field that narrows the panel `more` opens, and its placeholder. */
-  @words
-  @property({ attribute: 'find-label' })
-  findLabel = 'Find'
-
-  /** The panel's heading where the legend has no `label` and its table no caption. */
-  @words
-  @property({ attribute: 'fallback-label' })
-  fallbackLabel = 'Legend'
-
-  /** The Hide All button's words, under `toggles`. */
-  @words
-  @property({ attribute: 'hide-all-label' })
-  hideAllLabel = 'Hide All'
 
   /** The "+N more" button's words, where `{count}` is how many entries it holds. */
   @words
@@ -234,6 +214,16 @@ export class HelixHeadlessLegend extends HelixElement {
   @property({ attribute: 'none-label' })
   noneLabel = 'Nothing matches'
 
+  /**
+   * What the legend does with more entries than fit: `wrap` them onto as
+   * many lines as they need, or keep to `lines` lines and put the rest
+   * behind a "+N more" button with `more`. Absent is `wrap`.
+   *
+   * Reflected, because the styled tier keeps a `more` legend to its lines.
+   */
+  @property({ reflect: true })
+  overflow?: 'more' | 'wrap'
+
   /** The Show All button's words, under `toggles`. */
   @words
   @property({ attribute: 'show-all-label' })
@@ -243,6 +233,17 @@ export class HelixHeadlessLegend extends HelixElement {
   @words
   @property({ attribute: 'shown-label' })
   shownLabel = '{shown} of {total} shown'
+
+  /**
+   * Makes each entry a button that hides or shows its series in every chart
+   * reading the same table.
+   *
+   * Absent, the legend only displays, which is what it did before this
+   * existed. Reflected, because the styled tier draws a button differently
+   * from a plain entry.
+   */
+  @property({ reflect: true, type: Boolean })
+  toggles = false
 
   /** How many entries fit in `lines` lines, measured, or `undefined` before the first measure or while they wrap. */
   @state()
@@ -420,7 +421,11 @@ export class HelixHeadlessLegend extends HelixElement {
     }
     this.listOpen = true
     /* Into the field, where a reader of sixty entries starts. */
-    void this.updateComplete.then(() => this.partNamed('more-find')?.focus())
+    void this.updateComplete.then(() =>
+      this.partNamed('more-panel')
+        ?.querySelector<HTMLInputElement>('input[type="search"]')
+        ?.focus(),
+    )
   }
 
   /** Closes the panel, emptying its field, and gives focus back to "+N more" where it was inside. */

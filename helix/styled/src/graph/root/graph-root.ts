@@ -43,6 +43,9 @@ import '../../tooltip/index.js'
  * @cssproperty --graph-background-color - The color behind the drawing while it loads.
  * @cssproperty --graph-block-size - The frame's height, as a length.
  * @cssproperty --graph-border-color - The frame's border color.
+ * @cssproperty --graph-legend-find-background-color - The fill of the field in the panel `legend-overflow="more"` opens. Defaults to the page's color.
+ * @cssproperty --graph-legend-panel-background-color - The fill of the panel the legend's "+N more" opens. Defaults to the surface a menu opens on.
+ * @cssproperty --graph-legend-panel-size - The width of the panel the legend's "+N more" opens. Defaults to 18rem, and never wider than the window.
  * @cssproperty --graph-note-hover-color - The wash over a note in the list while the pointer is over it, and over the note the keyboard is on.
  * @cssproperty --graph-note-padding-inline - The space at either end of a note in the list.
  * @cssproperty --graph-note-relation-color - The color of how a note stands to the selected one, such as "Linked from Alpha".

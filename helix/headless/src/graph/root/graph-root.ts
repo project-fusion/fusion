@@ -369,24 +369,6 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
   @property({ type: Boolean })
   legend = false
 
-  /** The legend's name, read by screen readers. */
-  @words
-  @property({ attribute: 'legend-label' })
-  legendLabel = 'Groups'
-
-  /**
-   * What the legend does with more groups than fit: `wrap` them, upward on a
-   * wide frame and in one scrolling row on a narrow one, or keep to
-   * `legend-lines` lines with the rest behind "+N more" with `more`. Absent
-   * is `wrap`.
-   */
-  @property({ attribute: 'legend-overflow', reflect: true })
-  legendOverflow?: 'more' | 'wrap'
-
-  /** How many lines a legend with `legend-overflow="more"` keeps to. */
-  @property({ attribute: 'legend-lines', type: Number })
-  legendLines = 1
-
   /** The field that finds a group in the panel "+N more" opens, and its placeholder. */
   @words
   @property({ attribute: 'legend-find-label' })
@@ -397,6 +379,15 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
   @property({ attribute: 'legend-hide-all-label' })
   legendHideAllLabel = 'Hide All'
 
+  /** The legend's name, read by screen readers. */
+  @words
+  @property({ attribute: 'legend-label' })
+  legendLabel = 'Groups'
+
+  /** How many lines a legend with `legend-overflow="more"` keeps to. */
+  @property({ attribute: 'legend-lines', type: Number })
+  legendLines = 1
+
   /** The "+N more" button's words, where `{count}` is how many groups it holds. */
   @words
   @property({ attribute: 'more-label' })
@@ -406,6 +397,15 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
   @words
   @property({ attribute: 'legend-none-label' })
   legendNoneLabel = 'No group matches'
+
+  /**
+   * What the legend does with more groups than fit: `wrap` them, upward on a
+   * wide frame and in one scrolling row on a narrow one, or keep to
+   * `legend-lines` lines with the rest behind "+N more" with `more`. Absent
+   * is `wrap`.
+   */
+  @property({ attribute: 'legend-overflow', reflect: true })
+  legendOverflow?: 'more' | 'wrap'
 
   /** The Show All button's words in the legend's panel. */
   @words
@@ -1151,7 +1151,11 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
       return
     }
     this.legendOpen = true
-    void this.updateComplete.then(() => this.partNamed('more-find')?.focus())
+    void this.updateComplete.then(() =>
+      this.partNamed('more-panel')
+        ?.querySelector<HTMLInputElement>('input[type="search"]')
+        ?.focus(),
+    )
   }
 
   /** Closes the legend's panel and empties its field, giving focus back to "+N more" where it was inside. */

@@ -49,9 +49,13 @@ import '../../checkbox/index.js'
  * @cssproperty --legend-color - The color of the series names.
  * @cssproperty --legend-direction - The direction the entries run: `row`, which wraps, or `column`.
  * @cssproperty --legend-entry-gap - The space between a swatch and its name.
+ * @cssproperty --legend-find-background-color - The fill of the field in the panel `overflow="more"` opens. Defaults to the page's color.
  * @cssproperty --legend-font-size - The type size of the series names.
  * @cssproperty --legend-gap - The space between entries.
  * @cssproperty --legend-hidden-opacity - How strongly a hidden series' entry is drawn, under `toggles`.
+ * @cssproperty --legend-more-color - The color of the "+N more" button's words.
+ * @cssproperty --legend-panel-background-color - The fill of the panel "+N more" opens. Defaults to the surface a menu opens on.
+ * @cssproperty --legend-panel-size - The width of the panel "+N more" opens. Defaults to 18rem, and never wider than the window.
  * @cssproperty --legend-swatch-radius - The corner of the color swatch.
  * @cssproperty --legend-swatch-size - The size of the color swatch.
  * @cssproperty --legend-swatch-stroke - The width of the edge an `outlined` or
@@ -59,6 +63,9 @@ import '../../checkbox/index.js'
  */
 @customElement('helix-legend')
 export class HelixLegend extends HelixHeadlessLegend {
+  /* The panel `overflow="more"` opens composes Checkbox and Button, from this tier. */
+  static override tier = 'helix-'
+
   static override styles: CSSResultGroup = [seriesStyles, styles]
 
   /**
