@@ -147,6 +147,29 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
   )
 
   /**
+   * What a card panel is centered on: its trigger, or the page.
+   *
+   * The resting one is the trigger, where `placement` says. `page` centers the
+   * card on the window and keeps it under the bar, for a navigation whose
+   * first word is well left of the page's middle: fusion.dev's Products is the
+   * first of four centered words, and a three-column card centered under it
+   * left 100 pixels of window on its left and 330 on its right at 1440. The
+   * card still hangs from the trigger's side, so `placement="top"` opens it
+   * above, and it still keeps `--megamenu-edge` from the window when it is too
+   * wide to center.
+   *
+   * **In script, as a slide along the trigger's side, and not a stylesheet's
+   * `translate`.** The controller writes the card's position inline, so a page
+   * that overrode it had to restate the drop below the bar, which only the
+   * controller measures. A band ignores it, since a band already spans the page.
+   *
+   * Not reflected: nothing selects on it, and a reflected attribute is markup
+   * the consumer's server never sent.
+   */
+  @property()
+  align?: 'page'
+
+  /**
    * The page width, in pixels, below which a card panel is shown as a band. At
    * zero, it never is.
    *
@@ -286,11 +309,12 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
        other megamenu too: a press on one of them opens it, and opening it
        closes this one with a direction. */
     boundary: () => [...HelixHeadlessMegamenu.bar.connected],
+    crossOffset: () => this.centering(),
     onDismiss: () => this.close(),
     open: () => this.open,
     padding: () => this.edge(),
     place: () => !this.banded,
-    placement: () => this.placement,
+    placement: () => this.side(),
     surface: () => this.partNamed('surface'),
   })
 
@@ -471,6 +495,36 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
       node = node.parentElement
     }
     return this.trigger.getBoundingClientRect().bottom
+  }
+
+  /**
+   * The placement the card is placed at: `placement`, or under `align="page"`
+   * the centered placement on the same side, so the slide `centering` gives is
+   * measured from the trigger's middle. A side placement has no middle on the
+   * page's axis to slide along, so it opens below.
+   */
+  private side(): Placement {
+    if (this.align !== 'page') {
+      return this.placement
+    }
+    return this.placement.startsWith('top') ? 'top' : 'bottom'
+  }
+
+  /**
+   * How far a page-centered card slides along the trigger's side to sit on the
+   * window's middle: the window's center less the trigger's, in pixels.
+   *
+   * Read on every placing pass, so it follows a resize and a trigger that moves.
+   * Negated in right-to-left text, where Floating UI slides a centered card
+   * toward the start.
+   */
+  private centering(): number {
+    if (this.align !== 'page') {
+      return 0
+    }
+    const box = this.trigger.getBoundingClientRect()
+    const slide = document.documentElement.clientWidth / 2 - (box.left + box.width / 2)
+    return getComputedStyle(this).direction === 'rtl' ? -slide : slide
   }
 
   /**

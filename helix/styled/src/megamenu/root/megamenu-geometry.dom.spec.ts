@@ -458,6 +458,61 @@ if (hasLayout()) {
       }
     })
 
+    /* `align="page"` centers the card on the window instead of under its word.
+       The trigger sits at the bar's start, so a card centered under it and one
+       centered on the page are far apart and the spec can tell them apart. */
+    const centered = async (align: string, dir = 'ltr'): Promise<HTMLElement> => {
+      const bar = (await mount(
+        `<nav dir="${dir}" style="padding:20px 40px">
+          <helix-megamenu ${align} label="Products">
+            <div data-megamenu-group>
+              <a data-megamenu-item href="/one"><strong>One</strong><span>First.</span></a>
+            </div>
+            <div data-megamenu-group>
+              <a data-megamenu-item href="/two"><strong>Two</strong><span>Second.</span></a>
+            </div>
+          </helix-megamenu>
+        </nav>`,
+      )) as HTMLElement
+      const host = bar.querySelector('helix-megamenu') as HTMLElement & {
+        updateComplete: Promise<boolean>
+      }
+      await host.updateComplete
+      ;(part(host, 'trigger') as HTMLElement).click()
+      await host.updateComplete
+      await new Promise((done) => requestAnimationFrame(() => done(null)))
+      return host
+    }
+
+    const middle = (box: DOMRect): number => box.left + box.width / 2
+
+    test('a page-centered card has equal gutters, and still hangs under the bar', async () => {
+      const host = await centered('align="page"')
+      const panel = (part(host, 'surface') as HTMLElement).getBoundingClientRect()
+      const trigger = (part(host, 'trigger') as HTMLElement).getBoundingClientRect()
+      const wide = document.documentElement.clientWidth
+      expect(panel.width).toBeGreaterThan(400)
+      expect(Math.abs(panel.left - (wide - panel.right))).toBeLessThanOrEqual(1)
+      expect(panel.top).toBeGreaterThanOrEqual(trigger.bottom - 1)
+    })
+
+    test('and in right-to-left text', async () => {
+      const host = await centered('align="page"', 'rtl')
+      const panel = (part(host, 'surface') as HTMLElement).getBoundingClientRect()
+      const wide = document.documentElement.clientWidth
+      expect(Math.abs(panel.left - (wide - panel.right))).toBeLessThanOrEqual(1)
+    })
+
+    test('while the resting card stays with its trigger', async () => {
+      /* The control: without `align` the same card starts at its word, well off
+         the page's middle, so the two specs above are not passing by accident. */
+      const host = await centered('')
+      const panel = (part(host, 'surface') as HTMLElement).getBoundingClientRect()
+      const trigger = (part(host, 'trigger') as HTMLElement).getBoundingClientRect()
+      expect(Math.round(panel.left)).toBe(Math.round(trigger.left))
+      expect(Math.abs(middle(panel) - document.documentElement.clientWidth / 2)).toBeGreaterThan(40)
+    })
+
     test('the host takes a box, so a nav can measure its marker against it', async () => {
       /* `Navigation` measures against every element assigned to its slot, and
          `display: contents` generates none: a section holding the current page

@@ -389,14 +389,14 @@ export function SiteNav({
               `data-narrow` onto its own host as it watches the viewport,
               which React would otherwise find on the server's HTML. */}
           <helix-megamenu
+            /* Centered on the page, so its gutters match at every width.
+               Centered under the word, the first of four centered in the bar,
+               it left 100 pixels on its left and 330 on its right at 1440. */
+            align="page"
             class={styles.navPanel}
             label="Products"
             onhelix-before-close={() => setOpenPanel(null)}
             onhelix-before-open={(event) => setOpenPanel(event.currentTarget as HelixMegamenu)}
-            /* Centered under the word, so the panel's width spreads either
-               side of it and fits the window: from the word's start it ran out
-               of room. */
-            placement="bottom"
             suppressHydrationWarning
           >
             {/* **A floating panel in three columns, a row for each side**
