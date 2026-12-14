@@ -37,6 +37,9 @@ pub(crate) enum Route {
     Ask,
     /// `GET requests`: what waits for a yes.
     Waiting,
+    /// `GET requests/{id}`: one of the caller's own requests, waiting or
+    /// decided, for as long as the service keeps it.
+    One(Uuid),
     /// `POST requests/{id}/approve`: the person's own yes.
     Approve(Uuid),
     /// `DELETE requests/{id}`.
@@ -71,6 +74,7 @@ impl Route {
             (&Method::GET, ["me"]) => Self::Me,
             (&Method::POST, ["requests"]) => Self::Ask,
             (&Method::GET, ["requests"]) => Self::Waiting,
+            (&Method::GET, ["requests", request]) => Self::One(id(request)?),
             (&Method::POST, ["requests", request, "approve"]) => Self::Approve(id(request)?),
             (&Method::DELETE, ["requests", request]) => Self::Withdraw(id(request)?),
             (&Method::GET, ["facts"]) => Self::Facts,
@@ -101,6 +105,7 @@ impl Route {
             Self::Me
             | Self::ForgetEpisode(_)
             | Self::Waiting
+            | Self::One(_)
             | Self::Withdraw(_)
             | Self::Facts
             | Self::Why(_)
@@ -193,6 +198,7 @@ fn request_json(pending: &Pending) -> Value {
         "state": pending.state,
         "created_at": pending.created_at,
         "expires_at": pending.expires_at,
+        "decided_at": pending.decided_at,
         "items": items,
     })
 }
@@ -265,6 +271,7 @@ impl Server {
             Route::Me => unreachable!("answered before the store opens"),
             Route::Ask => Self::ask(&on).await,
             Route::Waiting => Self::waiting(&on).await,
+            Route::One(id) => Self::one(&on, id).await,
             Route::Approve(id) => Self::approve(&on, id).await,
             Route::Withdraw(id) => Self::withdraw(&on, id).await,
             Route::Facts => Self::facts(&on).await,
@@ -303,10 +310,39 @@ impl Server {
         Ok(answer(StatusCode::OK, json!({ "requests": listed })))
     }
 
+    /// `GET requests/{id}`: the caller's own request, waiting or decided,
+    /// with its state and when it was decided, so a page can say what became
+    /// of it. Another person's request is not found, as a gone one is. A
+    /// decided request holds no text.
+    async fn one(on: &On<'_>, id: Uuid) -> Answered {
+        let found = requests::one(&on.held, id)
+            .await?
+            .filter(|found| found.author == on.caller.author())
+            .ok_or_else(|| Refusal::not_found("No such request."))?;
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "request": request_json(&found) }),
+        ))
+    }
+
     /// `POST requests/{id}/approve`: the person who asked says yes, from
-    /// their own session. The request's episodes are written with the ids it
-    /// chose when it was made, so an approval tried again writes each once.
+    /// their own session, to all of it or, with `{"leave_out": [episode]}`,
+    /// to all but the items they leave out, which go from the request at
+    /// once. The request's episodes are written with the ids it chose when
+    /// it was made, so an approval tried again writes each once.
     async fn approve(on: &On<'_>, id: Uuid) -> Answered {
+        #[derive(Default, Deserialize)]
+        struct Asked {
+            #[serde(default)]
+            leave_out: Vec<Uuid>,
+        }
+        let body = on.request.body();
+        let asked: Asked = if body.iter().all(u8::is_ascii_whitespace) {
+            Asked::default()
+        } else {
+            serde_json::from_slice(body)
+                .map_err(|_| bad("Name the items to leave out by their episodes' ids."))?
+        };
         let found = requests::one(&on.held, id)
             .await?
             .ok_or_else(|| Refusal::not_found("No such request."))?;
@@ -316,9 +352,27 @@ impl Server {
             ));
         }
         // A request half approved before (the service stopped midway) is
-        // finished, and counts once against the day's approvals.
+        // finished as it was begun, items left out then already gone, and
+        // counts once against the day's approvals.
         let resumed = found.state == "approving";
-        if !resumed && !requests::shift(&on.held, id, "pending", "approving").await? {
+        let leave_out: Vec<Uuid> = if resumed { Vec::new() } else { asked.leave_out };
+        if leave_out
+            .iter()
+            .any(|episode| !found.items.iter().any(|item| item.episode == *episode))
+        {
+            return Err(bad("Leave out only items of this request."));
+        }
+        if !found.items.is_empty()
+            && found
+                .items
+                .iter()
+                .all(|item| leave_out.contains(&item.episode))
+        {
+            return Err(bad("Leave out fewer items, or decline the request."));
+        }
+        if !resumed
+            && !requests::shift_leaving(&on.held, id, "pending", "approving", &leave_out).await?
+        {
             return Err(Refusal::new(
                 409,
                 "conflict",
@@ -326,7 +380,11 @@ impl Server {
             ));
         }
         let mut written = Vec::new();
-        for item in &found.items {
+        for item in found
+            .items
+            .iter()
+            .filter(|item| !leave_out.contains(&item.episode))
+        {
             // Forgetting its person withdraws a request: stop writing then.
             if !requests::still(&on.held, id, "approving").await? {
                 break;

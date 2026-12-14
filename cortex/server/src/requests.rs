@@ -110,6 +110,8 @@ pub struct Pending {
     pub state: String,
     pub created_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
+    /// When it was approved or withdrawn, or `None` while it waits.
+    pub decided_at: Option<DateTime<Utc>>,
 }
 
 /// Words that read like an instruction to a model rather than a fact about
@@ -189,6 +191,7 @@ fn pending(row: &sqlx::postgres::PgRow) -> Result<Pending, Refusal> {
         state: row.try_get("state").map_err(failed)?,
         created_at: row.try_get("created_at").map_err(failed)?,
         expires_at: row.try_get("expires_at").map_err(failed)?,
+        decided_at: row.try_get("decided_at").map_err(failed)?,
     })
 }
 
@@ -269,6 +272,7 @@ pub(crate) async fn make(
         state: "pending".to_owned(),
         created_at: now,
         expires_at: now + EXPIRY,
+        decided_at: None,
     };
     let mut transaction = database.begin().await.map_err(failed)?;
     // One person's requests are counted and made one at a time.
@@ -436,6 +440,20 @@ pub(crate) async fn shift(
     from: &str,
     to: &str,
 ) -> Result<bool, Refusal> {
+    shift_leaving(database, id, from, to, &[]).await
+}
+
+/// As [`shift`], taking the items whose episodes `leave_out` names out of
+/// the request in the same statement: what its person chose not to share,
+/// so an approval resumed after a stop writes only the rest, and the words
+/// left out are gone at once.
+pub(crate) async fn shift_leaving(
+    database: &Database,
+    id: Uuid,
+    from: &str,
+    to: &str,
+    leave_out: &[Uuid],
+) -> Result<bool, Refusal> {
     let mut transaction = database.begin().await.map_err(failed)?;
     if to == "approving" {
         let author: Option<String> =
@@ -474,9 +492,13 @@ pub(crate) async fn shift(
     }
     // A request decided keeps none of the words it carried: approved, they
     // are the episodes now; withdrawn, they were never shared.
+    let left: Vec<String> = leave_out.iter().map(Uuid::to_string).collect();
     let moved = sqlx::query(
         "UPDATE requests SET state = $3, decided_at = $4,
-             items = CASE WHEN $3 IN ('approved', 'withdrawn') THEN '[]'::jsonb ELSE items END,
+             items = CASE WHEN $3 IN ('approved', 'withdrawn') THEN '[]'::jsonb
+                          ELSE (SELECT COALESCE(jsonb_agg(item ORDER BY at), '[]'::jsonb)
+                                FROM jsonb_array_elements(items) WITH ORDINALITY AS kept (item, at)
+                                WHERE NOT (item->>'episode' = ANY($5::text[]))) END,
              via = CASE WHEN $3 IN ('approved', 'withdrawn') THEN NULL ELSE via END,
              model = CASE WHEN $3 IN ('approved', 'withdrawn') THEN NULL ELSE model END
          WHERE id = $1 AND state = $2
@@ -486,6 +508,7 @@ pub(crate) async fn shift(
     .bind(from)
     .bind(to)
     .bind(Utc::now())
+    .bind(&left)
     .execute(&mut *transaction)
     .await
     .map_err(failed)?;
