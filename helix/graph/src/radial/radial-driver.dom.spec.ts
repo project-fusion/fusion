@@ -303,6 +303,63 @@ describe('radialDriver', () => {
     expect(names()).not.toContain('Free AI')
   })
 
+  test('at sixty groups, draws a pill only where it fits, from the most notes down, and a dot for the rest', () => {
+    const box = document.createElement('div')
+    document.body.append(box)
+    const driver = radialDriver(box, { center: 'Company' })
+    const svg = box.querySelector('svg') as SVGSVGElement
+    svg.getBoundingClientRect = () => new DOMRect(0, 0, 1440, 900)
+    /* Sixty groups of one to sixty notes, the first the largest. */
+    const many = Array.from({ length: 60 }, (_, group) => ({
+      color: `rgb(${group * 4}, 80, 160)`,
+      faded: false,
+      ids: Array.from({ length: 60 - group }, (_, note) => `g${group}-${note}`),
+      name: group === 0 ? 'Company' : `group ${group}`,
+    }))
+    const manyNodes = many.flatMap((group) =>
+      group.ids.map((id) => ({ id, label: id, size: 1, x: 0, y: 0 })),
+    )
+    driver.groups?.(many)
+    driver.draw({ links: [], nodes: manyNodes })
+    driver.look(looksOf())
+    const layer = (name: string) => svg.querySelector(`[data-layer="${name}"]`) as SVGGElement
+    const pillsDrawn = () =>
+      [...layer('hubs').querySelectorAll('[data-hub]:not([data-hub-dot]) rect')].map((rect) => ({
+        bottom: Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')),
+        left: Number(rect.getAttribute('x')),
+        name: rect.parentElement?.getAttribute('data-hub') ?? '',
+        right: Number(rect.getAttribute('x')) + Number(rect.getAttribute('width')),
+        top: Number(rect.getAttribute('y')),
+      }))
+    const pills = pillsDrawn()
+    const dots = [...layer('hubs').querySelectorAll('[data-hub-dot]')]
+    /* Every group is drawn, as a pill or a dot, and some as dots: sixty pills do not fit. */
+    expect(pills.length + dots.length).toBe(60)
+    expect(dots.length).toBeGreaterThan(0)
+    /* No two pills drawn overlap. */
+    for (const [index, one] of pills.entries()) {
+      for (const other of pills.slice(index + 1)) {
+        const overlap =
+          one.left < other.right &&
+          other.left < one.right &&
+          one.top < other.bottom &&
+          other.top < one.bottom
+        expect(overlap ? `${one.name} over ${other.name}` : '').toBe('')
+      }
+    }
+    /* The middle and the largest groups keep their pills, and the smallest is a dot. */
+    const names = pills.map((pill) => pill.name)
+    expect(names).toContain('Company')
+    expect(names).toContain('group 1')
+    expect(dots.map((dot) => dot.getAttribute('data-hub'))).toContain('group 59')
+    /* Selecting the smallest group's note draws its pill, last, over the rest. */
+    driver.look(looksOf({ 'g59-0': { selected: true } }))
+    const asked = pillsDrawn()
+    expect(asked.at(-1)?.name).toBe('group 59')
+    expect(layer('hubs').querySelector('[data-hub-dot][data-hub="group 59"]')).toBeNull()
+    driver.stop?.()
+  })
+
   test('never focuses the center group, which is the ring’s middle', () => {
     const { driver } = drawn()
     driver.focus('Company', false)
