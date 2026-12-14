@@ -194,6 +194,7 @@ fn claims(organization: Uuid, issued_at: DateTime<Utc>, expires_at: DateTime<Utc
         signed_in_at: issued_at,
         issued_at,
         expires_at,
+        source: None,
     }
 }
 

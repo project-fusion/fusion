@@ -50,11 +50,14 @@ pub struct Server {
     models: Option<Arc<dyn Models>>,
 }
 
-/// What `POST /v1/token` and `POST /v1/view-token` read: the organization
-/// the token is for.
+/// What `POST /v1/token`, `POST /v1/view-token` and `POST /v1/source-token`
+/// read: the organization the token is for, and for a source token, the
+/// source it writes.
 #[derive(Deserialize)]
 struct Exchange {
     organization: Uuid,
+    #[serde(default)]
+    source: Option<String>,
 }
 
 /// The token in `request`'s one `Authorization` header, whose scheme is
@@ -170,6 +173,7 @@ impl Server {
             (&Method::GET, ["health"]) => Ok(answer(StatusCode::OK, json!({ "ok": true }))),
             (&Method::POST, ["v1", "token"]) => self.exchange(&request, Kind::Member).await,
             (&Method::POST, ["v1", "view-token"]) => self.exchange(&request, Kind::View).await,
+            (&Method::POST, ["v1", "source-token"]) => self.exchange(&request, Kind::Source).await,
             (method, ["v1", organization, rest @ ..]) => {
                 match (organization.parse::<Uuid>(), Route::of(method, rest)) {
                     (Ok(organization), Some(route)) => {
@@ -216,20 +220,28 @@ impl Server {
             _ => refusal,
         };
         let member = match kind {
-            Kind::Member => self.authorizer.member(token, wanted.organization).await,
+            Kind::Member | Kind::Source => self.authorizer.member(token, wanted.organization).await,
             Kind::View => self.authorizer.viewer(token, wanted.organization).await,
         }
         .map_err(hidden)?;
         let client_holds = match kind {
-            Kind::Member => member.client.as_deref() == Some(self.client.as_str()),
+            Kind::Member | Kind::Source => member.client.as_deref() == Some(self.client.as_str()),
             Kind::View => member.client.is_none(),
         };
         if !client_holds {
             return Err(Refusal::signed_out(match kind {
                 Kind::Member => "Only the Cortex client's sign-in makes a member token.",
+                Kind::Source => "Only the Cortex client's sign-in makes a source token.",
                 Kind::View => "Only a person's own session makes a view token.",
             }));
         }
+        let source = match kind {
+            Kind::Source => Some(
+                self.source_writer(&member, wanted.source.as_deref())
+                    .await?,
+            ),
+            Kind::Member | Kind::View => None,
+        };
         if member.organization != wanted.organization {
             return Err(Refusal::forbidden(
                 "The sign-in is for another organization.",
@@ -255,6 +267,7 @@ impl Server {
             signed_in_at: member.signed_in_at,
             issued_at: now,
             expires_at: now + LIFETIME,
+            source,
         };
         Ok(answer(
             StatusCode::OK,
@@ -266,6 +279,46 @@ impl Server {
                 "expires_at": claims.expires_at,
             }),
         ))
+    }
+
+    /// The source `member` may have a writer's token for: one an owner or
+    /// admin approved for an owner's sign-in, not paused, and `member` an
+    /// owner or admin now.
+    async fn source_writer(
+        &self,
+        member: &crate::Member,
+        source: Option<&str>,
+    ) -> Result<String, Refusal> {
+        let Some(name) = source.filter(|name| crate::sources::plain_name(name)) else {
+            return Err(Refusal::new(
+                400,
+                "bad_request",
+                "Name the source the token writes.",
+            ));
+        };
+        if !member.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin signs in as a source's writer.",
+            ));
+        }
+        let held = self.stores.held(member.organization).map_err(|_| {
+            Refusal::not_found("Hosted memory is not set up for this organization.")
+        })?;
+        self.stores.store(member.organization).await.map_err(|_| {
+            Refusal::not_found("Hosted memory is not set up for this organization.")
+        })?;
+        let grant = crate::sources::grant(&held, name)
+            .await?
+            .ok_or_else(|| Refusal::not_found("No such source."))?;
+        if grant.writer != crate::sources::Writer::Owner {
+            return Err(Refusal::forbidden(
+                "This source's writer signs in another way, not with a person's sign-in.",
+            ));
+        }
+        if grant.paused {
+            return Err(Refusal::forbidden("This source is paused."));
+        }
+        Ok(grant.name)
     }
 
     /// Who is asking at `organization`'s routes: a token the service signed,
@@ -302,6 +355,7 @@ impl Server {
             role,
             signed_in_at: claims.signed_in_at,
             expires_at: claims.expires_at,
+            source: claims.source,
         })
     }
 }
@@ -417,6 +471,7 @@ mod tests {
                 signed_in_at: Utc::now(),
                 issued_at: Utc::now(),
                 expires_at: Utc::now() + Duration::minutes(5),
+                source: None,
             })
         };
         let request = |kind| {

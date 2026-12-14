@@ -28,7 +28,8 @@ pub(crate) const COMPONENT: &str = "cortex-server";
 
 /// The server's own tables in each organization's schema. A step is never
 /// edited once released; a change is a new step at the end.
-pub(crate) const STEPS: &[&str] = &["
+pub(crate) const STEPS: &[&str] = &[
+    "
     CREATE TABLE IF NOT EXISTS requests (
         id UUID PRIMARY KEY,
         author TEXT NOT NULL,
@@ -42,7 +43,9 @@ pub(crate) const STEPS: &[&str] = &["
         decided_at TIMESTAMPTZ
     );
     CREATE INDEX IF NOT EXISTS requests_by_author ON requests (author, state);
-"];
+",
+    crate::sources::STEP,
+];
 
 /// The most characters one item's text holds: a fact, not a document.
 pub const TEXT: usize = 500;

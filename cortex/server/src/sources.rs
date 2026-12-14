@@ -1,0 +1,810 @@
+//! Sources: a channel an owner approves once, such as an organization's
+//! merged pull requests, whose items enter its memory without a per-item yes.
+//!
+//! **A source's text is quoted material.** Every item is written
+//! [`Trust::Untrusted`] under the author `source:<name>`, so hosted memory
+//! holds its facts until an owner or admin confirms them, and they contest
+//! what people stated and never replace it (the engram crate's
+//! `from_source`). The approval pins what a source may send: its project
+//! scopes, its kinds, its limits and how its writer signs in; a writer only
+//! ever holds a short-lived token that writes this one source and nothing
+//! else.
+//!
+//! **An item is kept by its key.** The same key with the same text is
+//! skipped; with new text it is written again and the old episode is
+//! forgotten once the new one is consolidated, so confirmations are carried
+//! over first (the worker's `settle`). Each call is a batch, which an owner
+//! or admin can forget whole, and each item records the person it came
+//! from, its principal, so forgetting that person forgets it too.
+
+use chrono::{DateTime, Duration, Utc};
+use fusion_cortex_core::Id;
+use fusion_cortex_engram::{Scope, Trust};
+use serde::{Deserialize, Serialize};
+use sqlx::Row;
+use uuid::Uuid;
+
+use crate::Refusal;
+use fusion_cortex_core::postgres::Database;
+
+/// The server's tables for sources, a step after the requests' own.
+pub(crate) const STEP: &str = "
+    CREATE TABLE IF NOT EXISTS source_grants (
+        name TEXT PRIMARY KEY,
+        scopes TEXT[] NOT NULL,
+        kinds TEXT[] NOT NULL,
+        writer TEXT NOT NULL,
+        repository TEXT,
+        workflow TEXT,
+        hourly INTEGER NOT NULL,
+        daily INTEGER NOT NULL,
+        paused BOOLEAN NOT NULL DEFAULT FALSE,
+        approved_by TEXT NOT NULL,
+        approved_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS source_items (
+        source TEXT NOT NULL,
+        key TEXT NOT NULL,
+        hash TEXT NOT NULL,
+        episode UUID NOT NULL,
+        replaces UUID,
+        principal TEXT NOT NULL,
+        batch UUID NOT NULL,
+        written_at TIMESTAMPTZ NOT NULL,
+        PRIMARY KEY (source, key)
+    );
+    CREATE INDEX IF NOT EXISTS source_items_by_principal ON source_items (principal);
+    CREATE INDEX IF NOT EXISTS source_items_by_batch ON source_items (source, batch);
+    CREATE TABLE IF NOT EXISTS source_writes (
+        source TEXT NOT NULL,
+        batch UUID NOT NULL,
+        items INTEGER NOT NULL,
+        written_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS source_writes_by_time ON source_writes (source, written_at);
+";
+
+/// The most items one call writes.
+pub const ITEMS: usize = 100;
+/// The most characters an item's text holds: a summary, never a document.
+pub const TEXT: usize = 4_000;
+/// The most characters an item's title holds.
+pub const TITLE: usize = 300;
+/// The most bytes one call's body holds.
+pub const BODY: usize = 512 * 1024;
+/// The most items a source writes in an hour, and in a day, unless its
+/// approval sets fewer.
+pub const HOURLY: i32 = 1_000;
+pub const DAILY: i32 = 5_000;
+/// The most projects one source writes into.
+pub const SCOPES: usize = 20;
+
+/// How a source's writer signs in for its short-lived token.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Writer {
+    /// An owner's or admin's own Cortex sign-in, such as a scheduled task on
+    /// their computer: the risk of a long-lived session, which the owner
+    /// accepts by approving the source this way.
+    Owner,
+    /// A GitHub Actions workflow, through its OIDC token, pinned to the
+    /// repository and the workflow file.
+    Github,
+}
+
+impl Writer {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Owner => "owner",
+            Self::Github => "github",
+        }
+    }
+
+    fn parse(text: &str) -> Option<Self> {
+        match text {
+            "owner" => Some(Self::Owner),
+            "github" => Some(Self::Github),
+            _ => None,
+        }
+    }
+}
+
+/// What an owner or admin approves: `PUT sources/{name}`.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Approval {
+    /// The projects it writes into; organization scope is never one.
+    pub scopes: Vec<String>,
+    /// The kinds of item it sends, such as `pr` and `decision`.
+    pub kinds: Vec<String>,
+    pub writer: Writer,
+    /// For a GitHub writer: the repository's numeric id, as its OIDC token
+    /// names it in `repository_id`.
+    #[serde(default)]
+    pub repository: Option<String>,
+    /// For a GitHub writer: the workflow file, as `job_workflow_ref` names
+    /// it without its `@ref`, such as `owner/repo/.github/workflows/feed.yml`.
+    #[serde(default)]
+    pub workflow: Option<String>,
+    #[serde(default)]
+    pub hourly: Option<i32>,
+    #[serde(default)]
+    pub daily: Option<i32>,
+    #[serde(default)]
+    pub paused: bool,
+}
+
+/// A source as its approval left it.
+#[derive(Clone, Debug, Serialize)]
+pub struct Grant {
+    pub name: String,
+    pub scopes: Vec<String>,
+    pub kinds: Vec<String>,
+    pub writer: Writer,
+    pub repository: Option<String>,
+    pub workflow: Option<String>,
+    pub hourly: i32,
+    pub daily: i32,
+    pub paused: bool,
+    pub approved_by: String,
+    pub approved_at: DateTime<Utc>,
+}
+
+/// One item a writer sends.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Item {
+    /// A stable id from its origin, such as `pr:fusion#822`.
+    pub key: String,
+    pub kind: String,
+    pub title: String,
+    pub text: String,
+    #[serde(default)]
+    pub url: Option<String>,
+    pub at: DateTime<Utc>,
+    /// The project it is about, one of the source's scopes.
+    pub scope: String,
+    /// Who it came from, such as a pull request's author's login.
+    pub author: String,
+}
+
+/// `POST sources/{name}/episodes`'s body.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Items {
+    pub items: Vec<Item>,
+}
+
+fn failed(error: impl std::fmt::Display) -> Refusal {
+    // The detail stays out of the answer: it names tables and columns.
+    let _ = error;
+    Refusal::new(
+        500,
+        "storage",
+        "The organization's sources could not be read.",
+    )
+}
+
+/// Whether `name` can name a source: lowercase letters, digits and dashes.
+#[must_use]
+pub fn plain_name(name: &str) -> bool {
+    (1..=40).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+}
+
+/// The author a source's episodes are written under.
+#[must_use]
+pub fn author(name: &str) -> String {
+    format!("{}{name}", fusion_cortex_engram::SOURCE_AUTHOR)
+}
+
+/// The principal an item's author is recorded as, as an account reads.
+fn principal(author: &str) -> String {
+    format!("account:{author}")
+}
+
+/// Checks an approval, answering why it cannot be taken.
+///
+/// # Errors
+///
+/// A 400 refusal naming what is wrong.
+pub fn checked(approval: &Approval) -> Result<(), Refusal> {
+    let bad = |message: &str| Err(Refusal::new(400, "bad_request", message));
+    if approval.scopes.is_empty() || approval.scopes.len() > SCOPES {
+        return bad("Name between one and twenty projects the source writes into.");
+    }
+    if !approval
+        .scopes
+        .iter()
+        .all(|scope| crate::requests::plain_project(scope))
+    {
+        return bad(
+            "A source writes into projects only, each a plain name; never the organization.",
+        );
+    }
+    if approval.kinds.is_empty()
+        || !approval.kinds.iter().all(|kind| {
+            (1..=40).contains(&kind.len())
+                && kind
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte == b'-')
+        })
+    {
+        return bad("Name the kinds of item the source sends, each in lowercase.");
+    }
+    let limit =
+        |value: Option<i32>, most: i32| value.is_none_or(|value| (1..=most).contains(&value));
+    if !limit(approval.hourly, HOURLY) || !limit(approval.daily, DAILY) {
+        return bad("A source writes at most 1000 items an hour and 5000 a day.");
+    }
+    match approval.writer {
+        Writer::Github => {
+            let repository = approval.repository.as_deref().unwrap_or_default();
+            let workflow = approval.workflow.as_deref().unwrap_or_default();
+            if repository.is_empty()
+                || !repository.bytes().all(|byte| byte.is_ascii_digit())
+                || !workflow.contains("/.github/workflows/")
+                || workflow.contains('@')
+            {
+                return bad(
+                    "A GitHub writer names its repository's numeric id and its workflow file.",
+                );
+            }
+        }
+        Writer::Owner => {
+            if approval.repository.is_some() || approval.workflow.is_some() {
+                return bad("An owner's sign-in names no repository or workflow.");
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Approves `name` as `approval` says, for `by`, replacing an earlier
+/// approval of the same name.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+pub async fn approve(
+    held: &Database,
+    name: &str,
+    approval: &Approval,
+    by: &str,
+) -> Result<Grant, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let now = Utc::now();
+    sqlx::query(
+        "INSERT INTO source_grants
+             (name, scopes, kinds, writer, repository, workflow, hourly, daily, paused,
+              approved_by, approved_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         ON CONFLICT (name) DO UPDATE SET
+             scopes = $2, kinds = $3, writer = $4, repository = $5, workflow = $6,
+             hourly = $7, daily = $8, paused = $9, approved_by = $10, approved_at = $11",
+    )
+    .bind(name)
+    .bind(&approval.scopes)
+    .bind(&approval.kinds)
+    .bind(approval.writer.as_str())
+    .bind(&approval.repository)
+    .bind(&approval.workflow)
+    .bind(approval.hourly.unwrap_or(HOURLY))
+    .bind(approval.daily.unwrap_or(DAILY))
+    .bind(approval.paused)
+    .bind(by)
+    .bind(now)
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    grant(held, name)
+        .await?
+        .ok_or_else(|| Refusal::new(500, "storage", "The source was not kept."))
+}
+
+fn grant_of(row: &sqlx::postgres::PgRow) -> Result<Grant, Refusal> {
+    let writer: String = row.try_get("writer").map_err(failed)?;
+    Ok(Grant {
+        name: row.try_get("name").map_err(failed)?,
+        scopes: row.try_get("scopes").map_err(failed)?,
+        kinds: row.try_get("kinds").map_err(failed)?,
+        writer: Writer::parse(&writer).ok_or_else(|| failed("an unknown writer"))?,
+        repository: row.try_get("repository").map_err(failed)?,
+        workflow: row.try_get("workflow").map_err(failed)?,
+        hourly: row.try_get("hourly").map_err(failed)?,
+        daily: row.try_get("daily").map_err(failed)?,
+        paused: row.try_get("paused").map_err(failed)?,
+        approved_by: row.try_get("approved_by").map_err(failed)?,
+        approved_at: row.try_get("approved_at").map_err(failed)?,
+    })
+}
+
+/// The source named `name`, if one is approved.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be read.
+pub async fn grant(held: &Database, name: &str) -> Result<Option<Grant>, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let row = sqlx::query("SELECT * FROM source_grants WHERE name = $1")
+        .bind(name)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    row.as_ref().map(grant_of).transpose()
+}
+
+/// Every approved source, with how many items each holds and when it last
+/// wrote.
+///
+/// # Errors
+///
+/// A refusal where the tables cannot be read.
+pub async fn listed(held: &Database) -> Result<Vec<(Grant, i64, Option<DateTime<Utc>>)>, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let rows = sqlx::query(
+        "SELECT g.*, COUNT(i.key) AS held_items, MAX(i.written_at) AS last_written
+             FROM source_grants g LEFT JOIN source_items i ON i.source = g.name
+             GROUP BY g.name ORDER BY g.name",
+    )
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    rows.iter()
+        .map(|row| {
+            Ok((
+                grant_of(row)?,
+                row.try_get("held_items").map_err(failed)?,
+                row.try_get("last_written").map_err(failed)?,
+            ))
+        })
+        .collect()
+}
+
+/// A pattern a credential has, which no source item may carry.
+#[must_use]
+pub fn secret_like(text: &str) -> bool {
+    const PREFIXES: &[&str] = &[
+        "ghp_",
+        "gho_",
+        "ghs_",
+        "ghu_",
+        "github_pat_",
+        "sk-ant-",
+        "sk-proj-",
+        "xoxb-",
+        "xoxp-",
+        "AKIA",
+        "FlyV1 ",
+        "-----BEGIN",
+        "glpat-",
+        "npm_",
+        "sbp_",
+        "vck_",
+    ];
+    if PREFIXES.iter().any(|prefix| text.contains(prefix)) {
+        return true;
+    }
+    // A signed token: three base64url runs joined by dots, the first a JSON
+    // header.
+    text.split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '`' | '(' | ')'))
+        .any(|word| {
+            let parts: Vec<&str> = word.split('.').collect();
+            parts.len() == 3
+                && parts[0].starts_with("eyJ")
+                && parts.iter().all(|part| {
+                    part.len() >= 8
+                        && part
+                            .bytes()
+                            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+                })
+        })
+}
+
+/// Checks a call's items against `grant`, answering why it is refused. A
+/// call is all or nothing: one bad item refuses every item in it.
+///
+/// # Errors
+///
+/// A 400 refusal naming the item and what is wrong, or a 413 for too many.
+pub fn admitted(grant: &Grant, items: &[Item]) -> Result<(), Refusal> {
+    if items.is_empty() {
+        return Err(Refusal::new(400, "bad_request", "Send at least one item."));
+    }
+    if items.len() > ITEMS {
+        return Err(Refusal::new(
+            413,
+            "too_large",
+            "Send at most 100 items a call.",
+        ));
+    }
+    let mut keys = std::collections::HashSet::new();
+    for item in items {
+        let bad = |why: &str| {
+            Err(Refusal::new(
+                400,
+                "bad_item",
+                format!(
+                    "Item {:?}: {why}",
+                    item.key.chars().take(80).collect::<String>()
+                ),
+            ))
+        };
+        if !(1..=200).contains(&item.key.len()) || item.key.chars().any(char::is_control) {
+            return bad("its key is empty, too long, or holds a control character.");
+        }
+        if !keys.insert(item.key.as_str()) {
+            return bad("its key is sent twice in one call.");
+        }
+        if !grant.kinds.contains(&item.kind) {
+            return bad("its kind is not one this source was approved for.");
+        }
+        if !grant.scopes.contains(&item.scope) {
+            return bad("its project is not one this source writes into.");
+        }
+        if item.title.trim().is_empty() || item.title.chars().count() > TITLE {
+            return bad("its title is empty or over 300 characters.");
+        }
+        if item.text.trim().is_empty() || item.text.chars().count() > TEXT {
+            return bad("its text is empty or over 4000 characters.");
+        }
+        if !crate::http::plain_account(&item.author) {
+            return bad("its author is not a plain account name.");
+        }
+        if let Some(url) = &item.url {
+            if !url.starts_with("https://") || url.len() > 500 {
+                return bad("its link is not an https address.");
+            }
+        }
+        if [&item.title, &item.text]
+            .iter()
+            .chain(item.url.as_ref().iter())
+            .any(|text| secret_like(text))
+        {
+            return bad(
+                "it looks like it carries a credential, so nothing in this call is written.",
+            );
+        }
+    }
+    Ok(())
+}
+
+/// The text an item is recorded as: its title, its text and its link.
+#[must_use]
+pub fn content(item: &Item) -> String {
+    let mut content = format!("{}\n\n{}", item.title.trim(), item.text.trim());
+    if let Some(url) = &item.url {
+        content.push_str("\n\n");
+        content.push_str(url);
+    }
+    content
+}
+
+/// The hash an item's recorded text and project are kept under, so the same
+/// item sent again is skipped.
+#[must_use]
+pub fn hash(item: &Item) -> String {
+    let mut digest = aws_lc_rs::digest::Context::new(&aws_lc_rs::digest::SHA256);
+    digest.update(item.scope.as_bytes());
+    digest.update(&[0]);
+    digest.update(item.kind.as_bytes());
+    digest.update(&[0]);
+    digest.update(content(item).as_bytes());
+    digest
+        .finish()
+        .as_ref()
+        .iter()
+        .fold(String::new(), |mut hex, byte| {
+            use std::fmt::Write as _;
+            let _ = write!(hex, "{byte:02x}");
+            hex
+        })
+}
+
+/// The scope an item is written within.
+#[must_use]
+pub fn scope(item: &Item) -> Scope {
+    Scope::Project(item.scope.clone())
+}
+
+/// The trust every source item is written at.
+pub const TRUST: Trust = Trust::Untrusted;
+
+/// How many items `source` wrote since `since`.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be read.
+pub async fn written_since(
+    held: &Database,
+    source: &str,
+    since: DateTime<Utc>,
+) -> Result<i64, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let written: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(items), 0)::BIGINT FROM source_writes WHERE source = $1 AND written_at > $2")
+        .bind(source)
+        .bind(since)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(written)
+}
+
+/// Refuses a call that would take `source` over its hourly or daily limit.
+///
+/// # Errors
+///
+/// A 429 refusal, or a refusal where the table cannot be read.
+pub async fn within_limits(held: &Database, grant: &Grant, adding: usize) -> Result<(), Refusal> {
+    let now = Utc::now();
+    let adding = i64::try_from(adding).unwrap_or(i64::MAX);
+    let hour = written_since(held, &grant.name, now - Duration::hours(1)).await?;
+    let day = written_since(held, &grant.name, now - Duration::days(1)).await?;
+    if hour + adding > i64::from(grant.hourly) || day + adding > i64::from(grant.daily) {
+        return Err(Refusal::new(
+            429,
+            "rate_limited",
+            "This source has written its limit for now: send the rest later.",
+        ));
+    }
+    Ok(())
+}
+
+/// What the source already holds for `key`: its hash and its episode.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be read.
+pub async fn held_item(
+    held: &Database,
+    source: &str,
+    key: &str,
+) -> Result<Option<(String, Uuid, Option<Uuid>)>, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let row = sqlx::query(
+        "SELECT hash, episode, replaces FROM source_items WHERE source = $1 AND key = $2",
+    )
+    .bind(source)
+    .bind(key)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    row.map(|row| {
+        Ok((
+            row.try_get("hash").map_err(failed)?,
+            row.try_get("episode").map_err(failed)?,
+            row.try_get("replaces").map_err(failed)?,
+        ))
+    })
+    .transpose()
+}
+
+/// Keeps `key` as written to `episode`, replacing an earlier episode if it
+/// held one, which the worker forgets once `episode` is consolidated.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+#[allow(clippy::too_many_arguments, reason = "one row's columns")]
+pub async fn keep(
+    held: &Database,
+    source: &str,
+    item: &Item,
+    hash: &str,
+    episode: Id,
+    replaces: Option<Uuid>,
+    batch: Uuid,
+) -> Result<(), Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    sqlx::query(
+        "INSERT INTO source_items (source, key, hash, episode, replaces, principal, batch, written_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (source, key) DO UPDATE SET
+             hash = $3, episode = $4,
+             replaces = $5,
+             principal = $6, batch = $7, written_at = $8",
+    )
+    .bind(source)
+    .bind(&item.key)
+    .bind(hash)
+    .bind(episode.0)
+    .bind(replaces)
+    .bind(principal(&item.author))
+    .bind(batch)
+    .bind(Utc::now())
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(())
+}
+
+/// Records that `batch` wrote `items` items for `source`.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+pub async fn wrote(
+    held: &Database,
+    source: &str,
+    batch: Uuid,
+    items: usize,
+) -> Result<(), Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    sqlx::query(
+        "INSERT INTO source_writes (source, batch, items, written_at) VALUES ($1, $2, $3, $4)",
+    )
+    .bind(source)
+    .bind(batch)
+    .bind(i32::try_from(items).unwrap_or(i32::MAX))
+    .bind(Utc::now())
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(())
+}
+
+/// The episodes of `source` that `rows` select, removing them from the
+/// table: every one for the source, one key's, or one batch's.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+pub async fn release(
+    held: &Database,
+    source: &str,
+    which: Which<'_>,
+) -> Result<Vec<Uuid>, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let rows = match which {
+        Which::All => {
+            sqlx::query("DELETE FROM source_items WHERE source = $1 RETURNING episode, replaces")
+                .bind(source)
+                .fetch_all(&mut *tx)
+                .await
+        }
+        Which::Key(key) => sqlx::query(
+            "DELETE FROM source_items WHERE source = $1 AND key = $2 RETURNING episode, replaces",
+        )
+        .bind(source)
+        .bind(key)
+        .fetch_all(&mut *tx)
+        .await,
+        Which::Batch(batch) => sqlx::query(
+            "DELETE FROM source_items WHERE source = $1 AND batch = $2 RETURNING episode, replaces",
+        )
+        .bind(source)
+        .bind(batch)
+        .fetch_all(&mut *tx)
+        .await,
+        Which::Principal(principal) => {
+            sqlx::query("DELETE FROM source_items WHERE principal = $1 RETURNING episode, replaces")
+                .bind(principal)
+                .fetch_all(&mut *tx)
+                .await
+        }
+    }
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    let mut episodes = Vec::new();
+    for row in &rows {
+        episodes.push(row.try_get::<Uuid, _>("episode").map_err(failed)?);
+        if let Some(old) = row.try_get::<Option<Uuid>, _>("replaces").map_err(failed)? {
+            episodes.push(old);
+        }
+    }
+    Ok(episodes)
+}
+
+/// Which of a source's items [`release`] takes.
+#[derive(Clone, Copy, Debug)]
+pub enum Which<'a> {
+    All,
+    Key(&'a str),
+    Batch(Uuid),
+    /// Every source's items from one person, as `account:<id>`.
+    Principal(&'a str),
+}
+
+/// Forgets the source `name`'s approval and its write log.
+///
+/// # Errors
+///
+/// A refusal where the tables cannot be written.
+pub async fn drop_grant(held: &Database, name: &str) -> Result<(), Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    sqlx::query("DELETE FROM source_writes WHERE source = $1")
+        .bind(name)
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    sqlx::query("DELETE FROM source_grants WHERE name = $1")
+        .bind(name)
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(())
+}
+
+/// The replaced episodes whose new text is now consolidated, with the
+/// episode that replaced each: the worker carries each one's confirmations
+/// over, then forgets it.
+///
+/// # Errors
+///
+/// A refusal where the tables cannot be read.
+pub async fn settling(held: &Database) -> Result<Vec<(String, String, Uuid, Uuid)>, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let rows = sqlx::query(
+        "SELECT source, key, episode, replaces FROM source_items WHERE replaces IS NOT NULL",
+    )
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    rows.iter()
+        .map(|row| {
+            Ok((
+                row.try_get("source").map_err(failed)?,
+                row.try_get("key").map_err(failed)?,
+                row.try_get("episode").map_err(failed)?,
+                row.try_get::<Option<Uuid>, _>("replaces")
+                    .map_err(failed)?
+                    .unwrap_or_default(),
+            ))
+        })
+        .collect()
+}
+
+/// Marks `key`'s replaced episode as settled.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+pub async fn settled(held: &Database, source: &str, key: &str) -> Result<(), Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    sqlx::query("UPDATE source_items SET replaces = NULL WHERE source = $1 AND key = $2")
+        .bind(source)
+        .bind(key)
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_credential_in_any_shape_is_refused() {
+        assert!(secret_like("token ghp_abcdefghijklmnop1234"));
+        assert!(secret_like("key: sk-ant-api03-xyz"));
+        assert!(secret_like(
+            "a header eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJlcw"
+        ));
+        assert!(!secret_like(
+            "Moves the CLI to agent-client-protocol 5; tests pass."
+        ));
+        assert!(!secret_like("version 1.2.3 of the crate"));
+    }
+
+    #[test]
+    fn a_name_is_plain_lowercase() {
+        assert!(plain_name("fusion-work"));
+        assert!(!plain_name("Fusion"));
+        assert!(!plain_name("a:b"));
+        assert!(!plain_name(""));
+        assert_eq!(author("fusion-work"), "source:fusion-work");
+    }
+}

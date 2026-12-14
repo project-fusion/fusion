@@ -36,6 +36,9 @@ pub enum Kind {
     /// A person's own session's, for a page: reads, follows the stream, and
     /// approves a pending request.
     View,
+    /// A source's writer's: writes the items of the one source it names, and
+    /// nothing else; it reads nothing and decides nothing.
+    Source,
 }
 
 /// What a token the service signed says.
@@ -48,6 +51,9 @@ pub struct Claims {
     pub signed_in_at: DateTime<Utc>,
     pub issued_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
+    /// The source a [`Kind::Source`] token writes, and nothing for any other.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 /// The keys the service signs its tokens with and checks them against.
@@ -213,6 +219,8 @@ pub struct Caller {
     /// When the token runs out: a stream it opened closes then, and the
     /// client opens another with a new token.
     pub expires_at: DateTime<Utc>,
+    /// The source a [`Kind::Source`] token writes.
+    pub source: Option<String>,
 }
 
 impl Caller {
@@ -223,9 +231,13 @@ impl Caller {
         self.role.decides() && self.kind == Kind::View
     }
 
-    /// The author the service writes for the caller: `account:<id>`.
+    /// The author the service writes for the caller: `account:<id>`, or a
+    /// source's writer's `source:<name>`.
     #[must_use]
     pub fn author(&self) -> String {
-        format!("account:{}", self.account)
+        match (&self.kind, &self.source) {
+            (Kind::Source, Some(source)) => crate::sources::author(source),
+            _ => format!("account:{}", self.account),
+        }
     }
 }

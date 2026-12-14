@@ -379,14 +379,58 @@ impl Worker {
         // of model, are a step nearer under the same reservation, but only
         // where this pass consolidated: a lapsed lease may no longer be this
         // worker's to settle.
-        if matches!(outcome, Ok(Pass::Consolidated { .. })) {
-            if let Some(embedder) = embedder.as_deref() {
-                self.reembed(&store, embedder, REEMBED).await;
-            }
-        }
+        let consolidated = matches!(outcome, Ok(Pass::Consolidated { .. }));
+        self.reembed_after(&store, embedder.as_deref(), consolidated)
+            .await;
         self.settle(&store, organization, &reservation, episodes.len())
             .await?;
+        self.settle_replaced(&store, organization, consolidated)
+            .await;
         outcome
+    }
+
+    /// Forgets each source item's old episode whose new text is now
+    /// consolidated. Only after: the facts the new text restates keep their
+    /// confirmations, where forgetting first would have dropped them with
+    /// the old episode. A failure waits for the next pass.
+    /// Re-embeds a step of facts under this pass's reservation, where it
+    /// consolidated: a lapsed lease may no longer be this worker's to settle.
+    async fn reembed_after(
+        &self,
+        store: &Postgres,
+        embedder: Option<&dyn Embedder>,
+        consolidated: bool,
+    ) {
+        if let Some(embedder) = embedder.filter(|_| consolidated) {
+            self.reembed(store, embedder, REEMBED).await;
+        }
+    }
+
+    async fn settle_replaced(&self, store: &Postgres, organization: Uuid, consolidated: bool) {
+        if !consolidated {
+            return;
+        }
+        let Ok(held) = self.stores.held(organization) else {
+            return;
+        };
+        let Ok(waiting) = crate::sources::settling(&held).await else {
+            return;
+        };
+        let new: Vec<Id> = waiting
+            .iter()
+            .map(|(_, _, episode, _)| Id(*episode))
+            .collect();
+        let Ok(done) = store.consolidated(&new).await else {
+            return;
+        };
+        for (source, key, episode, old) in waiting {
+            if !done.contains(&Id(episode)) {
+                continue;
+            }
+            if store.forget_episode(Id(old)).await.is_ok() {
+                let _ = crate::sources::settled(&held, &source, &key).await;
+            }
+        }
     }
 
     /// A pass with nothing to consolidate: now and then, where facts wait

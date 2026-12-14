@@ -219,6 +219,44 @@ async fn world() -> Option<World> {
 }
 
 impl World {
+    /// A source token for `source`, from `sign_in`'s Cortex sign-in, or the
+    /// refusal.
+    async fn source_token(
+        &self,
+        sign_in: &str,
+        source: &str,
+    ) -> Result<String, (StatusCode, Value)> {
+        let request = Request::post("/v1/source-token")
+            .header("authorization", format!("Bearer {sign_in}"))
+            .body(Bytes::from(
+                json!({ "organization": self.organization, "source": source }).to_string(),
+            ))
+            .unwrap();
+        let (status, answer) = send(&self.server, request).await;
+        if status == StatusCode::OK {
+            Ok(answer["token"].as_str().unwrap().to_owned())
+        } else {
+            Err((status, answer))
+        }
+    }
+
+    /// A call with `token` itself, rather than a named sign-in's.
+    async fn call_with(
+        &self,
+        token: &str,
+        method: Method,
+        path: &str,
+        body: Value,
+    ) -> (StatusCode, Value) {
+        let request = Request::builder()
+            .method(method)
+            .uri(format!("/v1/{}/{path}", self.organization))
+            .header("authorization", format!("Bearer {token}"))
+            .body(Bytes::from(body.to_string()))
+            .unwrap();
+        send(&self.server, request).await
+    }
+
     async fn call(
         &self,
         who: &str,
@@ -1640,6 +1678,313 @@ async fn a_confirmation_moves_the_graphs_seq_and_its_facts() {
             .unwrap();
         assert!(again["seq"].as_i64().unwrap() > seq, "{again}");
         assert_eq!(again["held"], false, "{again}");
+    })
+    .await;
+}
+
+fn item(key: &str, kind: &str, scope: &str, text: &str, author: &str) -> Value {
+    json!({
+        "key": key,
+        "kind": kind,
+        "title": format!("Title of {key}"),
+        "text": text,
+        "url": "https://github.com/project-fusion/fusion/pull/1",
+        "at": "2026-12-14T10:00:00Z",
+        "scope": scope,
+        "author": author,
+    })
+}
+
+#[tokio::test]
+#[expect(clippy::too_many_lines, reason = "one source's life, end to end")]
+async fn a_source_approved_once_writes_only_its_own_untrusted_items() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let approval =
+            json!({ "scopes": ["helix", "company"], "kinds": ["pr"], "writer": "owner" });
+        let (status, _) = world
+            .call(
+                "page-bob",
+                Method::PUT,
+                "sources/fusion-work",
+                approval.clone(),
+            )
+            .await;
+        assert_eq!(
+            status,
+            StatusCode::FORBIDDEN,
+            "a member does not approve a source"
+        );
+        let (status, _) = world
+            .call(
+                "cli-carol",
+                Method::PUT,
+                "sources/fusion-work",
+                approval.clone(),
+            )
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "nor does a terminal");
+        let (status, _) = world
+            .call(
+                "page-carol",
+                Method::PUT,
+                "sources/fusion-work",
+                json!({ "scopes": [], "kinds": ["pr"], "writer": "owner" }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let (status, answer) = world
+            .call("page-carol", Method::PUT, "sources/fusion-work", approval)
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(answer["source"]["approved_by"], "account:carol");
+
+        let (status, _) = world
+            .source_token("cli-bob", "fusion-work")
+            .await
+            .unwrap_err();
+        assert_eq!(
+            status,
+            StatusCode::FORBIDDEN,
+            "a member's sign-in writes no source"
+        );
+        let (status, _) = world
+            .source_token("cli-carol", "elsewhere")
+            .await
+            .unwrap_err();
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        let token = world
+            .source_token("cli-carol", "fusion-work")
+            .await
+            .unwrap();
+
+        let (status, _) = world
+            .call_with(&token, Method::GET, "facts", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a writer reads nothing");
+        let path = "sources/fusion-work/episodes";
+        let one = item(
+            "pr:fusion#1",
+            "pr",
+            "helix",
+            "Moves the gallery to the new grid.",
+            "bob",
+        );
+        let (status, answer) = world
+            .call_with(&token, Method::POST, path, json!({ "items": [one] }))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(
+            (answer["written"].as_u64(), answer["skipped"].as_u64()),
+            (Some(1), Some(0))
+        );
+        let (_, again) = world
+            .call_with(&token, Method::POST, path, json!({ "items": [one] }))
+            .await;
+        assert_eq!(
+            (again["written"].as_u64(), again["skipped"].as_u64()),
+            (Some(0), Some(1)),
+            "the same text is skipped"
+        );
+
+        let written = store.authored("source:fusion-work").await.unwrap();
+        assert_eq!(written.len(), 1);
+        let episode = store.episode(written[0]).await.unwrap().unwrap();
+        assert_eq!(
+            episode.trust,
+            Trust::Untrusted,
+            "quoted material, held for a yes"
+        );
+        assert_eq!(episode.scope, Scope::Project("helix".to_owned()));
+        assert!(episode.content.starts_with("Title of pr:fusion#1"));
+
+        for (bad, why) in [
+            (
+                item("pr:fusion#2", "decision", "helix", "A decision.", "bob"),
+                "a kind it was not approved for",
+            ),
+            (
+                item("pr:fusion#2", "pr", "web", "Another project.", "bob"),
+                "a project it does not write",
+            ),
+            (
+                item("pr:fusion#2", "pr", "organization", "Everyone's.", "bob"),
+                "never the organization",
+            ),
+            (
+                item(
+                    "pr:fusion#2",
+                    "pr",
+                    "helix",
+                    "token ghp_abcdefghijklmnopqrstuv",
+                    "bob",
+                ),
+                "a credential",
+            ),
+        ] {
+            let (status, answer) = world
+                .call_with(
+                    &token,
+                    Method::POST,
+                    path,
+                    json!({ "items": [item("pr:fusion#3", "pr", "helix", "Fine.", "bob"), bad] }),
+                )
+                .await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{why}: {answer}");
+        }
+        assert_eq!(
+            store.authored("source:fusion-work").await.unwrap().len(),
+            1,
+            "a refused call writes nothing"
+        );
+
+        let changed = item(
+            "pr:fusion#1",
+            "pr",
+            "helix",
+            "Moves the gallery to the newer grid.",
+            "bob",
+        );
+        let (_, answer) = world
+            .call_with(&token, Method::POST, path, json!({ "items": [changed] }))
+            .await;
+        assert_eq!(
+            answer["written"].as_u64(),
+            Some(1),
+            "new text is written again"
+        );
+        assert_eq!(
+            store.authored("source:fusion-work").await.unwrap().len(),
+            2,
+            "the old text stays until the new one is consolidated"
+        );
+
+        let (_, listed) = world
+            .call("page-alice", Method::GET, "sources", json!({}))
+            .await;
+        assert_eq!(listed["sources"][0]["name"], "fusion-work");
+        assert_eq!(listed["sources"][0]["items"], 1);
+
+        let (status, answer) = world
+            .call_with(
+                &token,
+                Method::POST,
+                "sources/fusion-work/removals",
+                json!({ "keys": ["pr:fusion#1"] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(answer["removed"], 1);
+        assert!(
+            store
+                .authored("source:fusion-work")
+                .await
+                .unwrap()
+                .is_empty(),
+            "both texts go"
+        );
+
+        let bobs = item(
+            "pr:fusion#4",
+            "pr",
+            "company",
+            "Adds the billing page.",
+            "bob",
+        );
+        world
+            .call_with(&token, Method::POST, path, json!({ "items": [bobs] }))
+            .await;
+        assert_eq!(store.authored("source:fusion-work").await.unwrap().len(), 1);
+        let (status, _) = world
+            .call("page-carol", Method::DELETE, "authors/bob", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            store
+                .authored("source:fusion-work")
+                .await
+                .unwrap()
+                .is_empty(),
+            "forgetting a person forgets what sources wrote from them"
+        );
+
+        let (status, _) = world
+            .call(
+                "page-carol",
+                Method::DELETE,
+                "sources/fusion-work",
+                json!({}),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        let (_, listed) = world
+            .call("page-alice", Method::GET, "sources", json!({}))
+            .await;
+        assert_eq!(length(&listed, "sources"), 0);
+        let (status, _) = world
+            .call_with(&token, Method::POST, path, json!({ "items": [one] }))
+            .await;
+        assert_eq!(
+            status,
+            StatusCode::NOT_FOUND,
+            "a forgotten source writes nothing more"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_source_over_its_limit_or_paused_writes_nothing() {
+    within(|world| async move {
+        let approval =
+            json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "owner", "hourly": 2 });
+        world
+            .call("page-carol", Method::PUT, "sources/feed", approval)
+            .await;
+        let token = world.source_token("cli-carol", "feed").await.unwrap();
+        let path = "sources/feed/episodes";
+        let three: Vec<Value> = (1..=3)
+            .map(|n| {
+                item(
+                    &format!("pr:{n}"),
+                    "pr",
+                    "helix",
+                    &format!("Change {n}."),
+                    "alice",
+                )
+            })
+            .collect();
+        let (status, answer) = world
+            .call_with(&token, Method::POST, path, json!({ "items": three }))
+            .await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{answer}");
+        let (status, _) = world
+            .call_with(&token, Method::POST, path, json!({ "items": three[..2] }))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+
+        let paused =
+            json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "owner", "paused": true });
+        world
+            .call("page-carol", Method::PUT, "sources/feed", paused)
+            .await;
+        let (status, _) = world
+            .call_with(
+                &token,
+                Method::POST,
+                path,
+                json!({ "items": [three[2].clone()] }),
+            )
+            .await;
+        assert_eq!(
+            status,
+            StatusCode::FORBIDDEN,
+            "a paused source writes nothing"
+        );
+        assert!(
+            world.source_token("cli-carol", "feed").await.is_err(),
+            "and mints no token"
+        );
     })
     .await;
 }
