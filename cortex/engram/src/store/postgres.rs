@@ -2993,6 +2993,35 @@ impl Postgres {
         }
     }
 
+    /// The owner of each of `facts` the store holds with one, in a shared
+    /// store: who a reader is told a fact came from, such as a source.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the read fails.
+    pub async fn owners(&self, facts: &[Id]) -> Result<std::collections::HashMap<Id, String>> {
+        if !self.shared || facts.is_empty() {
+            return Ok(std::collections::HashMap::new());
+        }
+        let mut transaction = self.database.begin().await?;
+        let rows = self
+            .database
+            .query("SELECT id, owner FROM facts WHERE id = ANY($1::uuid[]) AND owner IS NOT NULL")
+            .bind(uuids(facts))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        rows.iter()
+            .map(|row| {
+                Ok((
+                    Id(row.try_get("id").map_err(storage_error)?),
+                    row.try_get("owner").map_err(storage_error)?,
+                ))
+            })
+            .collect()
+    }
+
     /// Which of `episodes` the store holds as consolidated.
     ///
     /// # Errors

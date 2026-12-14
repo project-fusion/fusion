@@ -914,6 +914,35 @@ async fn only_an_owner_or_admin_confirms_a_sources_fact_and_it_still_only_contes
         );
         let standing = store.fact(stated.id).await.unwrap().unwrap();
         assert_eq!(standing.superseded_by, None, "what alice stated stands");
+
+        let (_, listed) = world
+            .call("page-bob", Method::GET, "facts", json!({}))
+            .await;
+        let source = |id: Id| {
+            listed["facts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|fact| fact["id"] == json!(id.0))
+                .map(|fact| fact["source"].clone())
+        };
+        assert_eq!(
+            source(rumor.id),
+            Some(json!("fusion-work")),
+            "read as quoted"
+        );
+        assert_eq!(source(stated.id), Some(Value::Null), "a person's own words");
+        let (_, graph) = world
+            .call("page-bob", Method::GET, "graph", json!({}))
+            .await;
+        assert!(
+            graph["facts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|node| node["source"] == "fusion-work"),
+            "the graph says so too: {graph}"
+        );
     })
     .await;
 }

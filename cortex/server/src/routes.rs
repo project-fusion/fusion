@@ -192,6 +192,32 @@ fn bad(message: impl Into<String>) -> Refusal {
     Refusal::new(400, "bad_request", message)
 }
 
+/// The source each of `facts` came from, by name, for those a source wrote:
+/// a reader shows them as quoted, never as what people stated.
+async fn quoted(on: &On<'_>, facts: &[Id]) -> Result<HashMap<Uuid, String>, Refusal> {
+    Ok(on
+        .store
+        .owners(facts)
+        .await
+        .map_err(stored)?
+        .into_iter()
+        .filter_map(|(fact, owner)| {
+            owner
+                .strip_prefix(fusion_cortex_engram::SOURCE_AUTHOR)
+                .map(|name| (fact.0, name.to_owned()))
+        })
+        .collect())
+}
+
+/// `value`, a fact as an answer gives it, with the source it came from.
+fn with_source(mut value: Value, sources: &HashMap<Uuid, String>) -> Value {
+    let id = value["id"].as_str().and_then(|id| id.parse::<Uuid>().ok());
+    if let (Value::Object(fields), Some(id)) = (&mut value, id) {
+        fields.insert("source".to_owned(), json!(sources.get(&id)));
+    }
+    value
+}
+
 /// `fact` as an answer gives it.
 fn fact_json(fact: &Fact) -> Value {
     json!({
@@ -536,7 +562,13 @@ impl Server {
             .page(after, most, held, scope.as_ref())
             .await
             .map_err(stored)?;
-        let facts: Vec<Value> = page.facts.iter().map(fact_json).collect();
+        let ids: Vec<Id> = page.facts.iter().map(|fact| fact.id).collect();
+        let sources = quoted(on, &ids).await?;
+        let facts: Vec<Value> = page
+            .facts
+            .iter()
+            .map(|fact| with_source(fact_json(fact), &sources))
+            .collect();
         Ok(answer(
             StatusCode::OK,
             json!({ "facts": facts, "next": page.next, "changes": page.changes }),
@@ -567,7 +599,7 @@ impl Server {
         Ok(answer(
             StatusCode::OK,
             json!({
-                "fact": fact_json(&fact),
+                "fact": with_source(fact_json(&fact), &quoted(on, &[fact.id]).await?),
                 "sources": sources,
                 "reinforcements": reinforcements,
             }),
@@ -648,6 +680,13 @@ impl Server {
             projects.sort_unstable();
             projects.dedup();
         }
+        let ids: Vec<Id> = graph.facts.iter().map(|node| node.id).collect();
+        let sources = quoted(on, &ids).await?;
+        let nodes: Vec<Value> = graph
+            .facts
+            .iter()
+            .map(|node| with_source(json!(node), &sources))
+            .collect();
         Ok(answer(
             StatusCode::OK,
             json!({
@@ -657,7 +696,7 @@ impl Server {
                 "seq": graph.seq.unwrap_or(0),
                 "projects": projects,
                 "why": graph.why(),
-                "facts": graph.facts,
+                "facts": nodes,
                 "episodes": graph.episodes,
                 "edges": graph.edges,
             }),
@@ -1114,9 +1153,13 @@ impl Server {
             .nearest(&query, &scopes, asked.most.unwrap_or(10).clamp(1, 50))
             .await
             .map_err(stored)?;
+        let ids: Vec<Id> = found.iter().map(|(fact, _)| fact.id).collect();
+        let sources = quoted(on, &ids).await?;
         let facts: Vec<Value> = found
             .iter()
-            .map(|(fact, score)| json!({ "fact": fact_json(fact), "score": score }))
+            .map(|(fact, score)| {
+                json!({ "fact": with_source(fact_json(fact), &sources), "score": score })
+            })
             .collect();
         Ok(answer(StatusCode::OK, json!({ "facts": facts })))
     }
