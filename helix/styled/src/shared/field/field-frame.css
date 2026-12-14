@@ -186,3 +186,19 @@
     border-width: var(--helix-border-thick);
   }
 }
+
+/* **The text cursor across the whole frame, not only over the words** (the
+   owner, December 14, 2026). A press on the frame's padding already focuses
+   the control inside, since `delegatesFocus` sends it there, but the pointer
+   showed an arrow over that padding and said the opposite. Measured in
+   Chromium: clicking 3px inside the frame's left, top and right edges of
+   Input and Textarea focused the control each time, under an arrow. At the
+   weight of one attribute, so a family whose frame is a button, as Select's
+   and File Input's are, keeps the pointer its own sheet gives it. */
+[part="field"] {
+  cursor: text;
+}
+
+:host(:disabled) [part="field"] {
+  cursor: not-allowed;
+}
