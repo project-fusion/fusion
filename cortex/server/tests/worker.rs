@@ -592,11 +592,7 @@ async fn a_fact_the_model_refuses_is_passed_over_and_the_rest_are_embedded() {
             .await
             .unwrap()
             .into_iter()
-            .map(|fact| {
-                fact.embedding
-                    .map(|embedding| embedding.model)
-                    .unwrap_or_default()
-            })
+            .filter_map(|fact| fact.embedding.map(|embedding| embedding.model))
             .collect();
         assert!(models.contains(&"scripted/2".to_owned()));
         assert!(
