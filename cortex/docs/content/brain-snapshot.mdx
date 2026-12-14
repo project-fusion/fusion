@@ -153,7 +153,7 @@ The graph keeps the document's rules:
   and Postgres in one repeatable-read transaction, so a fact forgotten during
   the read never appears beside its missing sources. A store that keeps the
   trait's default reads three times and leaves out a fact none of whose
-  episodes it read.
+  sources it read.
 - **A replaced fact contests nothing.** Only a current fact contests another,
   as each store counts it.
 - **One organization's schema is one store.** Hosted team memory opens each
