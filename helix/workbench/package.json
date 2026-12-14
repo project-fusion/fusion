@@ -1,7 +1,7 @@
 {
   "name": "@fusion.dev/helix-workbench",
   "description": "The spec runner and the JSX reader behind the sandbox page on fusion.dev.",
-  "version": "0.282.9",
+  "version": "0.283.0",
   "private": true,
   "license": "MIT",
   "repository": {
