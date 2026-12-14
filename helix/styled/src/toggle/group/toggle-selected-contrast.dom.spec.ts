@@ -4,7 +4,9 @@ import { hasLayout, mount, registerDom } from '@fusion.dev/helix-testing/dom'
 
 /* The selected segment against its groove in dark, where the shadow that lifts it
    in light does not show. Measured November 1, 2026: `overlay` on `sunken` was
-   1.06:1, fainter than the hover wash on an unselected segment at 1.38:1. The press wash is 1.84:1. */
+   1.06:1, fainter than the hover wash on an unselected segment at 1.38:1. The press wash is 1.84:1.
+   The groove is `marker="segmented"` on both families; a toggle group's resting
+   joined segments have no groove, and mark the choice with an underline too. */
 
 beforeAll(async () => {
   registerDom()
@@ -44,7 +46,7 @@ const fill = (element: Element | null | undefined): string =>
   getComputedStyle(element as Element).backgroundColor
 
 const MARKUP = `<div data-color-mode="dark">
-  <helix-toggle-group id="toggles" default-value="a">
+  <helix-toggle-group id="toggles" default-value="a" marker="segmented">
     <helix-toggle value="a">One</helix-toggle>
     <helix-toggle value="b">Two</helix-toggle>
   </helix-toggle-group>
