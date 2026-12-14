@@ -25,6 +25,19 @@ const rule = (selector: string): string => sheet().split(`${selector} {`)[1]?.sp
 const TONES = ['accent', 'danger', 'info', 'neutral', 'primary', 'success', 'warning']
 
 describe('badge', () => {
+  test('size reflects, rests on nothing, and sm is a step down on the badge token', async () => {
+    const badge = (await mount(
+      '<helix-badge value="3"><span>x</span></helix-badge>',
+    )) as Updatable & { size?: string }
+    expect(badge.hasAttribute('size')).toBe(false)
+    badge.size = 'sm'
+    await badge.updateComplete
+    expect(badge.getAttribute('size')).toBe('sm')
+    const small = rule(':host([size="sm"])')
+    expect(small).toContain('--_badge-size: calc(var(--helix-size-badge) * 0.875)')
+    expect(small).toContain('--_badge-text: calc(var(--helix-text-xs) * 10 / 12)')
+  })
+
   test('draws the mark the base tier renders, under its own tag', async () => {
     const badge = await mount('<helix-badge value="3"><span>x</span></helix-badge>')
     expect(part(badge, 'indicator')?.textContent?.trim()).toBe('3')

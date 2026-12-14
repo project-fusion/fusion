@@ -72,6 +72,18 @@ export class HelixBadge extends HelixHeadlessBadge {
   placement?: 'bottom-end' | 'bottom-start' | 'inline' | 'top-start'
 
   /**
+   * How large the mark is drawn: `md`, the badge token's 16px with a 12px
+   * count, or `sm`, a step down at 14px with a 10px count.
+   *
+   * Absent is `md`. `sm` is for a count on a navigation tile, where the mark
+   * sits over a small icon and the full size crowded it (the owner, December
+   * 14, 2026). The weight and the corner stay the same. Its 10px count is
+   * the badge's own, not a step of the type scale.
+   */
+  @property({ reflect: true })
+  size?: 'md' | 'sm'
+
+  /**
    * What the mark means. The stylesheet picks the fill from it.
    *
    * **`Tag`'s vocabulary, because a badge is the same kind of thing.** Both are
