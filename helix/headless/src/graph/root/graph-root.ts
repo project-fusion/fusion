@@ -634,18 +634,24 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
 
   /**
    * The notes the list holds: those the drawing shows, and of them only the
-   * focused group's while a renderer has moved in on one, so the list and
-   * the drawing agree (radial review, December 13, 2026).
+   * focused group's and the selection's links while a renderer has moved in
+   * on one, so the list and the drawing agree (radial review, December 13,
+   * 2026).
    */
   private listed(): Set<string> | undefined {
     const group = this.focusedGroup
     if (group === undefined) {
       return this.kept
     }
+    /* And the selection's own links, wherever they are, so the list still
+       names what the selected note links to and from. */
+    const near = this.active === '' ? new Set<string>() : within(this.adjacency, this.active, 1)
     return new Set(
       this.nodes
         .filter(
-          (node) => node.group === group && (this.kept === undefined || this.kept.has(node.id)),
+          (node) =>
+            (node.group === group || near.has(node.id)) &&
+            (this.kept === undefined || this.kept.has(node.id)),
         )
         .map((node) => node.id),
     )

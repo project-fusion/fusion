@@ -69,8 +69,8 @@ const BACK_INSET = 12
 /** The band a phone keeps under the ring for the selected note's name, in pixels. */
 const CAPTION = 24
 
-/** The room a phone keeps above the ring, in pixels, for a name over a dot at its top. */
-const CAPTION_ABOVE = 14
+/** How much smaller a phone's pills are than a wide drawing's: their type stays at 12 pixels. */
+const PHONE_PILL = 0.92
 
 /** How much a curve's extra length weighs against what it crosses, in the cost a link's route is chosen by. */
 const DETOUR = 6
@@ -304,7 +304,7 @@ export const radialDriver = (
   /** How much smaller hub pills draw on a phone-wide drawing, so they leave the dots clear. */
   const shrink = (): number => {
     const { width } = sizeOfBox()
-    return width > 1 && width < 480 ? 0.76 : 1
+    return width > 1 && width < 480 ? PHONE_PILL : 1
   }
 
   /**
@@ -331,6 +331,15 @@ export const radialDriver = (
     const { width } = sizeOfBox()
     return width >= 2 && width < LINKS_FROM
   }
+
+  /**
+   * **On a phone at rest the ring is its groups alone**: the pills, with no
+   * note dots, since twenty dots and seven pills did not fit a phone's
+   * drawing and the dots carried nothing a reader could use. Pressing a pill
+   * opens its group, and selecting a note opens the note's (radial review,
+   * December 14, 2026).
+   */
+  const pillsOnly = (): boolean => isNarrow() && focus === undefined
 
   /** Tells the frame which group is in view, which its legend marks. */
   const tellFrame = (): void => {
@@ -509,8 +518,6 @@ export const radialDriver = (
        corner they left the ring 60% of the width (radial review, December
        13, 2026). */
     if (origin.width < LINKS_FROM) {
-      /* Room above the ring for the selected note's name over a dot at its top. */
-      room.top += CAPTION_ABOVE
       const controls = chromeOver(container).filter(
         (box) => box.left > origin.width / 2 && box.top < origin.height,
       )
@@ -568,7 +575,7 @@ export const radialDriver = (
     const selecting = [...nodes.keys()].some((id) => current.node(id).selected)
     for (const node of nodes.values()) {
       const look = current.node(node.id)
-      if (look.hidden) {
+      if (look.hidden || pillsOnly()) {
         continue
       }
       const hub = hubOf(node.id)
@@ -811,7 +818,7 @@ export const radialDriver = (
     const selecting = [...nodes.keys()].some((id) => current.node(id).selected)
     for (const node of nodes.values()) {
       const look = current.node(node.id)
-      if (look.hidden) {
+      if (look.hidden || pillsOnly()) {
         continue
       }
       if (away(groupOf(node.id) ?? options.center)) {
@@ -823,7 +830,8 @@ export const radialDriver = (
       /* **A note the selection links to wears a thin ring in its own color**
          on a wide drawing, beside its link. Not on a phone: there the rings of
          a fan's neighbors met in one blob (radial review, December 13, 2026). */
-      const linked = !look.selected && look.raised && selecting && !isNarrow()
+      const linked =
+        !look.selected && look.raised && selecting && (!isNarrow() || focus !== undefined)
       const ring =
         ringed > 0
           ? `<circle cx="${node.x}" cy="${node.y}" r="${r + 5 / view.scale}" fill="none" stroke="${current.ink}" stroke-width="${ringed}" vector-effect="non-scaling-stroke"/>`
@@ -1099,18 +1107,6 @@ export const radialDriver = (
            ring or beside the controls it sat a phone's height from its dot
            (radial review, December 14, 2026). */
         if (narrow && !focused) {
-          if (look.selected) {
-            const text = fitted(node.label, width - 24, NAME)
-            const half = widthOf(text, NAME) / 2
-            const screenX = (node.x - view.x) * view.scale + width / 2
-            const screenY = (node.y - view.y) * view.scale + height / 2
-            const ring = radiusOf(node.size) + 7
-            const above = screenY < height / 2
-            const baseline = above ? screenY - ring - 6 : screenY + ring + NAME
-            const middle = Math.min(Math.max(screenX, 12 + half), width - 12 - half)
-            const at = toDrawing({ bottom: baseline, left: middle, right: middle, top: baseline })
-            name(text, at.left, at.top, 'middle', true)
-          }
           continue
         }
         /* **A dot straight above or below its hub is named over or under it**, centered, where that is clear: beside it, its name crowded its neighbors'. */
@@ -1292,6 +1288,33 @@ export const radialDriver = (
   }
 
   const fitAll = (animate: boolean): void => {
+    if (pillsOnly()) {
+      /* The pills alone, each kept whole: the widest's half clear of either side. */
+      const points = [...hubAt.entries()].filter(
+        ([name]) => groups.some((group) => group.name === name) || name === options.center,
+      )
+      if (points.length > 0) {
+        const xs = points.map(([, hub]) => hub.x)
+        const ys = points.map(([, hub]) => hub.y)
+        const widest = Math.max(
+          ...points.map(([name]) => pillOf(name, countOf(name), false, shrink()).width),
+        )
+        go(
+          framing(
+            {
+              bottom: Math.max(...ys),
+              left: Math.min(...xs),
+              right: Math.max(...xs),
+              top: Math.min(...ys),
+            },
+            widest / 2,
+          ),
+          animate,
+          true,
+        )
+        return
+      }
+    }
     const box = boundsOf()
     if (box) {
       go(framing(box), animate, true)
@@ -1388,7 +1411,7 @@ export const radialDriver = (
     const target = event.target as Element | null
     const hub = target?.closest?.('[data-hub]')?.getAttribute('data-hub')
     if (hub !== undefined && hub !== null) {
-      driver.focus(hub === focus || hub === options.center ? undefined : hub)
+      driver.focus(hub === focus || (hub === options.center && !isNarrow()) ? undefined : hub)
       return
     }
     press?.(target?.closest?.('[data-id]')?.getAttribute('data-id') ?? undefined)
@@ -1502,7 +1525,9 @@ export const radialDriver = (
     },
     focus: (group, animate = !still()) => {
       const next =
-        group !== undefined && hubAt.has(group) && group !== options.center ? group : undefined
+        group !== undefined && hubAt.has(group) && (group !== options.center || isNarrow())
+          ? group
+          : undefined
       focus = next
       tellFrame()
       layout()
@@ -1543,6 +1568,15 @@ export const radialDriver = (
     },
     look: (next) => {
       looks = next
+      /* On a phone a selection opens its note's group, where it is named. */
+      if (isNarrow()) {
+        const chosen = [...nodes.keys()].find((id) => next.node(id).selected)
+        const group = chosen === undefined ? undefined : (groupOf(chosen) ?? options.center)
+        if (group !== undefined && group !== focus && hubAt.has(group)) {
+          driver.focus(group)
+          return
+        }
+      }
       render()
     },
     onPress: (listener) => {
