@@ -39,8 +39,8 @@ token.
 | `why` | object | `GET facts/{id}/why` | The lineage of each fact, by fact id, including the superseded facts a listed fact replaced. |
 | `changes` | Change[] | `GET changes?after=` | The change log in ascending `seq`, from a starting point the server chooses. |
 | `requests` | Request[] | `GET requests` | What waits for this reader's yes. |
-| `episodes` | Episode[] | `Store::graph` | Optional, and no route serves it yet. The episodes in the reader's scopes, without their text. |
-| `edges` | Edge[] | `Store::graph` | Optional, and no route serves it yet. Every edge between two items the document holds. |
+| `episodes` | Episode[] | `GET graph` | Optional. The episodes in the reader's scopes, without their text. |
+| `edges` | Edge[] | `GET graph` | Optional. Every edge between two items the document holds. |
 
 ## A Fact
 
@@ -162,6 +162,23 @@ The graph keeps the document's rules:
 
 `cortex graph --json` prints the graph of the scopes `--read` names, from the
 store the command uses.
+
+## Read the Snapshot from Hosted Team Memory
+
+`GET /v1/{organization}/graph` returns the document for the caller, under a
+member token or a view token. It holds `format`, `org`, `generated`, `seq`,
+`projects`, `facts`, `why`, `episodes` and `edges`, read in one snapshot, and
+leaves out `changes` and `requests`, which `GET changes?after=<seq>` and
+`GET requests` serve.
+
+- `scopes` names what to read, comma-separated, such as
+  `scopes=organization,project:checkout`. Without it, the route reads every
+  scope the organization holds.
+- Every untrusted fact is held, as `GET facts` holds it.
+- Each fact's `seq` is the newest change that touched it, and the document's
+  `seq` is the newest change in the log as it was read.
+- Postgres reads only the named scopes, and only the first 200 characters of
+  each episode.
 
 ## An Author
 

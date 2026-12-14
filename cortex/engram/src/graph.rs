@@ -262,6 +262,11 @@ pub struct Graph {
     pub episodes: Vec<Moment>,
     /// Every edge between two items above, sorted.
     pub edges: Vec<Edge>,
+    /// The newest change in a shared store's log as the graph was read, for
+    /// a view to follow the change stream from. A store keeps no log, so it
+    /// is unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seq: Option<i64>,
 }
 
 impl Graph {
@@ -324,6 +329,7 @@ impl Graph {
                 })
                 .collect(),
             edges,
+            seq: None,
         }
     }
 

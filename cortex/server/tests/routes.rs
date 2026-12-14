@@ -1386,3 +1386,84 @@ async fn a_graph_holds_one_organizations_memory_and_nothing_left_out_or_forgotte
     })
     .await;
 }
+
+#[tokio::test]
+async fn the_graph_route_serves_the_snapshot_of_what_the_caller_reads() {
+    within(|world| async move {
+        let kept = a_fact(&world, "alice", "share", "Reviews happen before noon.").await;
+        let ingested = a_fact(&world, "bob", "ingest", "A page says reviews are at five.").await;
+        let forgotten = a_fact(&world, "alice", "share", "Staging resets nightly.").await;
+        world
+            .call(
+                "cli-alice",
+                Method::DELETE,
+                &format!("episodes/{}", forgotten.derived_from[0].0),
+                json!({}),
+            )
+            .await;
+
+        let (status, graph) = world
+            .call("page-bob", Method::GET, "graph", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{graph}");
+        assert_eq!(graph["format"], "cortex.brain/1");
+        assert_eq!(graph["projects"], json!(["web"]));
+        let ids: Vec<&str> = graph["facts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|fact| fact["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids.len(), 2, "{graph}");
+        assert!(ids.contains(&kept.id.0.to_string().as_str()));
+        let seq = graph["seq"].as_i64().unwrap();
+        for fact in graph["facts"].as_array().unwrap() {
+            let held = fact["id"] == json!(ingested.id.0);
+            assert_eq!(fact["held"], held, "every untrusted fact is held: {fact}");
+            let touched = fact["seq"].as_i64().unwrap();
+            assert!(touched > 0 && touched <= seq, "{fact}");
+            assert!(graph["why"][fact["id"].as_str().unwrap()].is_object());
+        }
+        assert_eq!(length(&graph, "episodes"), 2);
+        assert_eq!(length(&graph, "edges"), 2);
+        let text = graph.to_string();
+        assert!(!text.contains("nightly") && !text.contains(&forgotten.id.0.to_string()));
+        assert!(graph.get("changes").is_none() && graph.get("requests").is_none());
+
+        let (status, member) = world
+            .call("cli-alice", Method::GET, "graph", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(member["facts"], graph["facts"]);
+
+        let (_, organization) = world
+            .call(
+                "page-bob",
+                Method::GET,
+                "graph?scopes=organization",
+                json!({}),
+            )
+            .await;
+        assert_eq!(
+            length(&organization, "facts"),
+            0,
+            "a project's facts stay in it"
+        );
+        assert_eq!(length(&organization, "episodes"), 0);
+        assert_eq!(organization["projects"], json!([]));
+        let (_, web) = world
+            .call(
+                "page-bob",
+                Method::GET,
+                "graph?scopes=organization,project:web",
+                json!({}),
+            )
+            .await;
+        assert_eq!(web["facts"], graph["facts"]);
+        let (status, _) = world
+            .call("page-bob", Method::GET, "graph?scopes=team:core", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    })
+    .await;
+}
