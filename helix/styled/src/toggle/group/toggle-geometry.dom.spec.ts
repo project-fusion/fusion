@@ -98,5 +98,54 @@ if (hasLayout()) {
       expect(Math.abs(above - below)).toBeLessThan(1)
       expect(Math.abs(above - before)).toBeLessThan(1)
     })
+
+    /* An icon alone sits in the middle of its segment, at each size. In a line
+       of text it sat on the baseline, 2.75 pixels high, with the line's room for
+       descenders under it. A square SVG stands in for the icon: it counts as one,
+       and it draws its whole box, so its box is the glyph. */
+    for (const size of ['sm', 'md']) {
+      test(`an icon alone is centered in its segment at ${size}`, async () => {
+        const glyph =
+          '<svg width="16" height="16" viewBox="0 0 16 16"><rect width="16" height="16"/></svg>'
+        const wrapper =
+          (await mount(`<div data-density="${size}"><helix-toggle-group label="Mode" default-value="light">
+  <helix-toggle value="light" aria-label="Light">${glyph}</helix-toggle>
+  <helix-toggle value="dark" aria-label="Dark">${glyph}</helix-toggle>
+</helix-toggle-group></div>`)) as HTMLElement
+        const group = wrapper.querySelector('helix-toggle-group') as unknown as Updatable &
+          HTMLElement
+        await settle(group)
+        for (const toggle of group.querySelectorAll('helix-toggle')) {
+          const item = (part(toggle as HTMLElement, 'item') as HTMLElement).getBoundingClientRect()
+          const icon = (toggle.querySelector('svg') as SVGElement).getBoundingClientRect()
+          expect(item.height).toBeGreaterThan(0)
+          expect(icon.height).toBeGreaterThan(0)
+          expect(
+            Math.abs((icon.top + icon.bottom) / 2 - (item.top + item.bottom) / 2),
+          ).toBeLessThan(0.5)
+          expect(
+            Math.abs((icon.left + icon.right) / 2 - (item.left + item.right) / 2),
+          ).toBeLessThan(0.5)
+        }
+      })
+    }
+
+    /* Words still end in an ellipsis where the segment is narrower: centering an
+       icon must not make the label a box that cannot cut its text short. */
+    test('a label longer than its segment still ends in an ellipsis', async () => {
+      const group =
+        (await mount(`<div style="inline-size: 160px"><helix-toggle-group label="View" default-value="a">
+  <helix-toggle value="a">A label much too long for a segment this narrow</helix-toggle>
+  <helix-toggle value="b">B</helix-toggle>
+</helix-toggle-group></div>`)) as HTMLElement
+      const toggle = group.querySelector('helix-toggle') as HTMLElement
+      await (group.querySelector('helix-toggle-group') as unknown as Updatable).updateComplete
+      const label = part(toggle, 'label') as HTMLElement
+      const style = getComputedStyle(label)
+      expect(label.clientWidth).toBeGreaterThan(0)
+      expect(label.scrollWidth).toBeGreaterThan(label.clientWidth)
+      expect(style.textOverflow).toBe('ellipsis')
+      expect(style.display).not.toContain('flex')
+    })
   })
 }
