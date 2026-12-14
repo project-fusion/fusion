@@ -942,7 +942,15 @@ export class HelixHeadlessListbox extends MixinVoice(
    */
   private readonly handleItemsFocus = (event: FocusEvent): void => {
     const items = event.currentTarget as HTMLElement
-    if (this.activeValue !== '' || this.filterable || !items.matches(':focus-visible')) {
+    /* Nor where a pointer opened the list and asked for no highlight, `parked`:
+       a browser can count the focus the opening moves as the keyboard's, and
+       lit the chosen option for a click (December 14, 2026). */
+    if (
+      this.activeValue !== '' ||
+      this.filterable ||
+      this.parked ||
+      !items.matches(':focus-visible')
+    ) {
       return
     }
     const shown = this.shown.filter((option) => !option.disabled)
