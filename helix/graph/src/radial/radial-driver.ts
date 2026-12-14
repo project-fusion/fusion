@@ -1025,7 +1025,8 @@ export const radialDriver = (
         if (groupOf(node.id) !== focus || look.hidden) {
           continue
         }
-        const gap = (radiusOf(node.size) + 6) / view.scale
+        /* Clear of the ring a selected or linked note wears. */
+        const gap = (radiusOf(node.size) + 11) / view.scale
         const onLeft = node.x < (hubAt.get(focus as string)?.x ?? node.x)
         const x = onLeft ? node.x - gap : node.x + gap
         const screenX = (x - view.x) * view.scale + width / 2
