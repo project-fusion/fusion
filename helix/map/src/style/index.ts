@@ -1,3 +1,15 @@
+export type {
+  MapImage,
+  MapLandmark,
+  MapLibreStyle,
+  MapStyleOptions,
+} from '@fusion.dev/helix-core/map'
+export {
+  FUSION_TILES,
+  MAP_LANDMARKS,
+  mapLibreStyle,
+  OPENFREEMAP_TILES,
+} from '@fusion.dev/helix-core/map'
 export type { MapColors } from './map-colors.js'
 export {
   colorsNow,
@@ -8,6 +20,3 @@ export {
   PATIENCE,
   settledColor,
 } from './map-colors.js'
-export type { MapImage, MapLandmark, MapLibreStyle, MapStyleOptions } from './map-style.js'
-export { MAP_LANDMARKS, mapLibreStyle } from './map-style.js'
-export { FUSION_TILES, OPENFREEMAP_TILES } from './tiles.js'

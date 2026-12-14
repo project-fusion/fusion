@@ -1,6 +1,6 @@
 import { presentAsSheet } from '@fusion.dev/helix-core'
 import type { CSSResult } from 'lit'
-import { startsSwipe } from '../../drawer/swipe-start.js'
+import { listAt, startsSwipe } from '../../drawer/swipe-start.js'
 import type { HelixHeadlessCombobox } from '../root/combobox-root.js'
 
 /** What the sheet reads and calls on its combobox that the combobox keeps to itself. */
@@ -46,7 +46,9 @@ export const sheetCombobox = (
         backdrop.style.setProperty('--combobox-drag-progress', progress),
       open: () => combobox.open,
       presentation: () => combobox.presentation,
-      start: (target, event) => startsSwipe(target, event.pointerType, 'y', scrollerOf(combobox)),
+      start: (target, event) =>
+        startsSwipe(target, event.pointerType) &&
+        listAt(event.composedPath(), 'y', scrollerOf(combobox)) === undefined,
       surface: () => (combobox as unknown as Inside).partNamed('surface'),
       timing: () => {
         const style = getComputedStyle(combobox)

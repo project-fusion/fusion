@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { root } from '@fusion.dev/scripts/workspace'
 
@@ -373,10 +373,12 @@ const mirrored = MIRRORED.map((name) => {
   if (!tags.has(tag)) {
     throw new Error(`elements.css: no element registers ${tag}. Take it out of MIRRORED.`)
   }
-  const css = readFileSync(join(source, 'src', name, 'root', `${name}-root.css`), 'utf8').replace(
-    /\/\*[\s\S]*?\*\//g,
-    '',
-  )
+  /* The family's own sheet, or the one `helix system stylesheets` writes in
+     its place from the family's neutral source. */
+  const folder = join(source, 'src', name, 'root')
+  const written = join(folder, `${name}-root.css`)
+  const sheet = existsSync(written) ? written : join(folder, `${name}-root.generated.css`)
+  const css = readFileSync(sheet, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
   return mirror(tag, css)
 }).join('\n')
 
