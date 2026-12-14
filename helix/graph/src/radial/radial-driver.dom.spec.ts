@@ -237,6 +237,72 @@ describe('radialDriver', () => {
     expect(layer('links').querySelectorAll('path').length).toBeGreaterThan(0)
   })
 
+  test('on a phone with more groups than its ring draws, leaves rest to the list, and a long opened group to it too', () => {
+    const frame = document.createElement('helix-graph')
+    const box = document.createElement('div')
+    frame.append(box)
+    document.body.append(frame)
+    const driver = radialDriver(box, { center: 'Company', phoneColumnUpTo: 1, phoneRingUpTo: 1 })
+    const svg = box.querySelector('svg') as SVGSVGElement
+    svg.getBoundingClientRect = () => new DOMRect(0, 0, 390, 300)
+    driver.groups?.(groups)
+    driver.draw({ links, nodes })
+    driver.look(looksOf())
+    const layer = (name: string) => svg.querySelector(`[data-layer="${name}"]`) as SVGGElement
+    /* Two groups on the ring, more than the one it draws: nothing drawn, and the frame told. */
+    expect(frame.getAttribute('data-radial-rest')).toBe('groups')
+    expect(layer('hubs').childElementCount).toBe(0)
+    expect(layer('notes').childElementCount).toBe(0)
+    /* A selection opens Cortex, whose two notes are more than its column draws: the way back alone. */
+    driver.look(looksOf({ hosted: { selected: true } }))
+    expect(driver.focused()).toBe('Cortex')
+    expect(frame.getAttribute('data-radial-rest')).toBe('group')
+    expect(layer('hubs').childElementCount).toBe(0)
+    expect(layer('notes').childElementCount).toBe(0)
+    expect(layer('names').textContent).toBe('')
+    /* Back to every group, and a ring with room for both draws them again. */
+    const roomy = radialDriver(box, { center: 'Company', phoneRingUpTo: 6 })
+    roomy.groups?.(groups)
+    roomy.draw({ links, nodes })
+    roomy.look(looksOf())
+    expect(frame.hasAttribute('data-radial-rest')).toBe(false)
+    driver.stop?.()
+    roomy.stop?.()
+  })
+
+  test('on a phone, opens a group as the list where its column would run past the drawing', () => {
+    const frame = document.createElement('helix-graph')
+    const box = document.createElement('div')
+    frame.append(box)
+    document.body.append(frame)
+    const driver = radialDriver(box, { center: 'Company', phoneColumnUpTo: 40 })
+    const svg = box.querySelector('svg') as SVGSVGElement
+    /* Room for one row of a column and no more: Cortex's two notes do not fit, though they are under 40. */
+    svg.getBoundingClientRect = () => new DOMRect(0, 0, 390, 130)
+    driver.groups?.(groups)
+    driver.draw({ links, nodes })
+    driver.look(looksOf({ hosted: { selected: true } }))
+    expect(driver.focused()).toBe('Cortex')
+    expect(frame.getAttribute('data-radial-rest')).toBe('group')
+    driver.stop?.()
+  })
+
+  test('past namesUpTo notes, names at rest only the selection and what it links to', () => {
+    const box = document.createElement('div')
+    document.body.append(box)
+    const driver = radialDriver(box, { center: 'Company', namesUpTo: 2 })
+    const svg = box.querySelector('svg') as SVGSVGElement
+    svg.getBoundingClientRect = () => new DOMRect(0, 0, 1440, 900)
+    driver.groups?.(groups)
+    driver.draw({ links, nodes })
+    driver.look(looksOf())
+    const names = () => (svg.querySelector('[data-layer="names"]') as SVGGElement).textContent ?? ''
+    expect(names()).toBe('')
+    driver.look(looksOf({ trust: { label: 'always', selected: true } }, ['trust']))
+    expect(names()).toContain('Only a person raises trust')
+    expect(names()).not.toContain('Free AI')
+  })
+
   test('never focuses the center group, which is the ring’s middle', () => {
     const { driver } = drawn()
     driver.focus('Company', false)

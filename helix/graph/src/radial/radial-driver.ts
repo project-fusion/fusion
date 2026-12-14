@@ -16,6 +16,28 @@ export interface RadialDriverOptions {
   center?: string | undefined
   /** Whether each group's hub carries its name and how many notes it holds. On by default. */
   hubLabels?: boolean | undefined
+  /**
+   * On a wide drawing at rest, the most notes it names: past this many, a
+   * note is named only under the pointer, when selected, or as one the
+   * selection links to, and the groups' pills and counts carry the overview.
+   * Unset names every note there is room for.
+   */
+  namesUpTo?: number | undefined
+  /**
+   * On a phone, the most groups its ring draws at rest: past this many the
+   * drawing at rest draws nothing, and the frame's legend and list are the
+   * way in, until a group is opened. The frame is marked
+   * `data-radial-rest="groups"`, for the page to give the list the room.
+   */
+  phoneRingUpTo?: number | undefined
+  /**
+   * On a phone, the most notes an opened group draws as a column, and never
+   * more than the drawing's height holds: past it the drawing keeps the way
+   * back alone, and the frame's list,
+   * narrowed to the group, names its notes. The frame is marked
+   * `data-radial-rest="group"`.
+   */
+  phoneColumnUpTo?: number | undefined
 }
 
 /** The radial driver, which a page can also point at one group. */
@@ -68,6 +90,9 @@ const BACK_INSET = 12
 
 /** The band a phone keeps under the ring for the selected note's name, in pixels. */
 const CAPTION = 24
+
+/** The least height of a row in a phone's opened column, in pixels: two lines of a name and a gap. */
+const PHONE_ROW = 42
 
 /** How much smaller a phone's pills are than a wide drawing's: their type stays at 12 pixels. */
 const PHONE_PILL = 0.92
@@ -425,6 +450,44 @@ export const radialDriver = (
    */
   const pillsOnly = (): boolean => isNarrow() && focus === undefined
 
+  /**
+   * What a phone's drawing leaves to the frame's list: `groups` at rest with
+   * more groups than its ring draws, `group` with an opened group too long
+   * for a column, and nothing otherwise.
+   */
+  const resting = (): 'group' | 'groups' | undefined => {
+    if (!isNarrow()) {
+      return undefined
+    }
+    if (focus === undefined) {
+      const outer = groups.filter((group) => group.name !== options.center).length
+      return options.phoneRingUpTo !== undefined && outer > options.phoneRingUpTo
+        ? 'groups'
+        : undefined
+    }
+    if (options.phoneColumnUpTo === undefined) {
+      return undefined
+    }
+    /* A phone's column rows are never closer than two lines and a gap, so a group past what the drawing's height holds ran its names under the legend (memory map at 200 notes, December 14, 2026). */
+    const { height } = sizeOfBox()
+    const room = clearing()
+    const fits = Math.max(1, Math.floor((height - 36 - room.top - room.bottom) / PHONE_ROW))
+    return countOf(focus) > Math.min(options.phoneColumnUpTo, fits) ? 'group' : undefined
+  }
+
+  /** Marks the frame with what the drawing leaves to its list, for the page to give the list the room. */
+  const markFrame = (rest: 'group' | 'groups' | undefined): void => {
+    const frame = container.closest('helix-graph, helix-headless-graph')
+    if (!frame) {
+      return
+    }
+    if (rest) {
+      frame.setAttribute('data-radial-rest', rest)
+    } else {
+      frame.removeAttribute('data-radial-rest')
+    }
+  }
+
   /** Tells the frame which group is in view, which its legend marks. */
   const tellFrame = (): void => {
     const frame = container.closest('helix-graph, helix-headless-graph') as
@@ -473,7 +536,7 @@ export const radialDriver = (
     const tall = height - 36 - room.top - room.bottom
     /* A phone's names take two lines, so its rows are never closer than two lines and a gap. */
     /* With guests below, a phone's rows close to two lines alone, so the longer column still fits its drawing. */
-    const least = isNarrow() ? (guests().length > 0 ? 32 : 42) : 28
+    const least = isNarrow() ? (guests().length > 0 ? 32 : PHONE_ROW) : 28
     return Math.max(least, Math.min(tall / Math.max(count, 1), width >= 900 ? 72 : 52))
   }
 
@@ -998,7 +1061,7 @@ export const radialDriver = (
   }
 
   const drawNotes = (): void => {
-    if (!looks) {
+    if (!looks || resting()) {
       notes.innerHTML = ''
       return
     }
@@ -1098,7 +1161,7 @@ export const radialDriver = (
    * its dot in the opened column instead.
    */
   function drawNames(): void {
-    if (!looks) {
+    if (!looks || resting()) {
       names.innerHTML = ''
       return
     }
@@ -1268,12 +1331,17 @@ export const radialDriver = (
       /* At rest, and in focus on a narrow drawing, where the fan is drawn large and each name sits by its dot. */
       /* While a note is selected the rest keep their names, faint, so the drawing keeps its context. */
       const selecting = [...nodes.keys()].some((id) => current.node(id).selected)
+      /* **Past `namesUpTo` notes, the rest go unnamed**: a thousand names was a wall of text, and the pills and counts carry the overview (owner's steward, December 14, 2026). */
+      const quiet =
+        !focused && !narrow && options.namesUpTo !== undefined && nodes.size > options.namesUpTo
       const order = [...nodes.values()]
         .filter((node) => {
           const look = current.node(node.id)
           return (
             !look.hidden &&
-            (look.label !== 'never' || node.id === hovered || selecting) &&
+            (quiet
+              ? look.label === 'always' || look.selected || look.raised || node.id === hovered
+              : look.label !== 'never' || node.id === hovered || selecting) &&
             (!focused || groupOf(node.id) === focus)
           )
         })
@@ -1432,6 +1500,18 @@ export const radialDriver = (
   }
 
   const render = (): void => {
+    const rest = resting()
+    markFrame(rest)
+    if (rest) {
+      /* The list names the notes: the drawing keeps the way back alone. */
+      drawBack()
+      for (const one of [rings, spokes, lines, notes, names]) {
+        one.innerHTML = ''
+      }
+      /* The legend marks the opened group, so its pill is not drawn again. */
+      hubs.innerHTML = ''
+      return
+    }
     drawBack()
     drawRings()
     drawSpokes()
