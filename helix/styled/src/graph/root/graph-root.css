@@ -114,6 +114,10 @@
 }
 
 :host([no-panel]) [part="panel"] {
+  /* An opaque raised surface, as a menu opens on: transparent, the drawing
+     showed through the list and its names read over the notes (memory map
+     at 1,000 notes, December 14, 2026). */
+  background-color: var(--graph-panel-background-color, var(--helix-color-surface-overlay));
   border: var(--helix-border-floating) solid var(--helix-color-border);
   border-radius: var(--helix-radii-sm);
   box-shadow: var(--helix-shadow-floating);
