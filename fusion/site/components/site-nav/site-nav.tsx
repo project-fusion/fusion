@@ -135,8 +135,8 @@ function ProductGroups({
  * mark, tag or line of its own, and it opens the product's page, never an
  * email.
  *
- * **A picture of the session the hero shows, cropped to its steps**, so the
- * card shows the work its title names. Both modes are in the page and one is
+ * **The session the hero shows, cropped to its two runs of steps at the
+ * app's own size**, so the card shows the work its title names. Both modes are in the page and one is
  * shown, as `AppShot` does it. No description of its own: the link's text
  * says what it is, and a reader would hear the same thing twice.
  */
@@ -145,17 +145,27 @@ function Featured() {
   return (
     <Link className={styles.featured} href="/hartley">
       <span aria-hidden="true" className={styles.featuredShot}>
-        {(['light', 'dark'] as const).map((mode) => (
-          <Image
-            alt=""
-            className={styles[mode]}
-            height={CONVERSATION.height}
-            key={mode}
-            loading="lazy"
-            sizes="960px"
-            src={source(mode)}
-            width={CONVERSATION.width}
-          />
+        {/* Its two runs of steps, the finding and the fix, each cut at its
+            own edges so no line in either is cut off. */}
+        {[498, 818].map((top) => (
+          <span
+            className={styles.featuredWindow}
+            key={top}
+            style={{ '--shot-top': `${top}px` } as CSSProperties}
+          >
+            {(['light', 'dark'] as const).map((mode) => (
+              <Image
+                alt=""
+                className={styles[mode]}
+                height={CONVERSATION.height}
+                key={mode}
+                loading="lazy"
+                sizes="1120px"
+                src={source(mode)}
+                width={CONVERSATION.width}
+              />
+            ))}
+          </span>
         ))}
       </span>
       <strong>

@@ -253,7 +253,7 @@
   flex-wrap: wrap;
   font-size: var(--helix-text-sm);
   gap: 0 var(--helix-space-md);
-  margin: var(--helix-space-2xs) 0 0;
+  margin: var(--helix-space-xs) 0 0;
   padding-inline-start: calc(var(--mark-size) + var(--helix-space-md));
 }
 
@@ -268,6 +268,11 @@
   display: inline-flex;
   gap: var(--helix-space-xs);
   font-weight: var(--helix-weight-regular);
+  /* One line of text tall, where `helix-navigation a` gave each 32 pixels:
+     the places row was 32 tall for 13-pixel words, and every product 12
+     pixels taller than its contents. A coarse pointer gets its full target
+     back below. */
+  min-block-size: 0;
   padding: 0;
   text-decoration: none;
   transition: color var(--helix-duration-fast) var(--helix-easing-standard);
@@ -345,13 +350,20 @@
   grid-column: 2;
 }
 
-/* **The featured card**, sized to what it holds, its picture and two lines:
-   a three-column card as tall as the column beside it was 60% empty blue
-   (round 1). A surface step and the ink of the products, with the accent on
-   the arrow alone. */
+/* Four pixels between products, where the drawer's list has twelve: each
+   product's own padding already holds its hover wash apart from the next,
+   and twelve on top of it made a 123-pixel pitch (round 5). */
+.products .list {
+  gap: var(--helix-space-2xs);
+}
+
+/* **The featured card**, as tall as the first column, its picture taking
+   what the two lines under it leave: its top level with the marks beside it
+   and its bottom on Maps' row of places. A surface step and the ink of the
+   products, with the accent on the arrow alone. */
 .featured {
-  align-items: flex-start;
-  align-self: start;
+  align-items: stretch;
+  align-self: stretch;
   background-color: light-dark(
     color-mix(in oklab, var(--helix-color-foreground) 3%, var(--helix-color-surface)),
     color-mix(in oklab, var(--helix-color-foreground) 6%, var(--helix-color-surface))
@@ -367,10 +379,10 @@
   grid-column: 3;
   grid-row: 2;
   justify-content: start;
-  /* Level with the marks beside it, which sit inside each product's own
-     padding. */
-  margin-block-start: var(--helix-space-xs);
-  padding: var(--helix-space-sm) var(--helix-space-sm) var(--helix-space-md);
+  /* Inside each product's own padding, as the marks and places are. */
+  margin-block: var(--helix-space-xs);
+  overflow: hidden;
+  padding: 0 0 var(--helix-space-md);
   text-align: start;
   text-decoration: none;
   transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
@@ -384,48 +396,46 @@
   );
 }
 
-/* The picture: the session's two runs of steps, cropped out of the whole
-   window at about 0.4 of its size, so the steps and their checks read as
-   steps. The crop is in the picture's own pixels, 2,240 wide, against the
-   frame's width. */
+/* **The picture: the session's two runs of steps at the size the app draws
+   them**, centered in the app's own ground and running to the card's edges.
+   Cropped to the steps alone, so nothing in it is cut off; one run left the
+   ground two-thirds empty. The
+   screenshot is 2,240 pixels of a 1,120-pixel window, so half its size is
+   the app's own, and the crop is in the screenshot's pixels. */
 .featuredShot {
-  aspect-ratio: 4 / 3;
-  background: var(--helix-color-surface);
-  border: var(--helix-border-thin) solid var(--helix-color-border);
-  border-radius: var(--helix-radii-sm);
-  container-type: inline-size;
+  align-items: center;
+  /* The screenshot's own ground in each mode. */
+  background: light-dark(#fff, #0a0a0a);
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--helix-space-sm);
+  justify-content: center;
+  margin-block-end: var(--helix-space-sm);
+  min-block-size: calc(150px + var(--helix-space-sm) + 2 * var(--helix-space-md));
+}
+
+.featuredWindow {
+  block-size: calc(150px / 2);
   display: block;
-  inline-size: 100%;
-  margin-block-end: var(--helix-space-xs);
+  flex: none;
+  inline-size: calc(530px / 2);
   overflow: hidden;
   position: relative;
 }
 
-.featuredShot img {
+.featuredWindow img {
   block-size: auto;
-  inline-size: 300cqi;
-  inset-block-start: calc(-490 / 2240 * 300cqi);
-  inset-inline-start: calc(-590 / 2240 * 300cqi);
+  inline-size: calc(2240px / 2);
+  inset-block-start: calc(var(--shot-top) / -2);
+  inset-inline-start: calc(-600px / 2);
   max-inline-size: none;
-  position: absolute;
-}
-
-/* Faded into the frame where the crop cuts a line, so it reads as a window
-   running on and not as a picture cut short. Over the picture rather than a
-   mask on it, because the picture is three times the frame's width. */
-.featuredShot::after {
-  background:
-    linear-gradient(to right, transparent 78%, var(--helix-color-surface)),
-    linear-gradient(to bottom, transparent 72%, var(--helix-color-surface));
-  content: "";
-  inset: 0;
-  pointer-events: none;
   position: absolute;
 }
 
 .featured > strong,
 .featured > span:not(.featuredShot) {
-  padding-inline: var(--helix-space-2xs);
+  padding-inline: var(--helix-space-md);
 }
 
 .featured > strong {
@@ -481,6 +491,8 @@
    name alone, centered on it, and the places start right under the name. */
 .navMenu .productLink {
   align-items: center;
+  /* A finger's reach, as each place under it is. */
+  min-block-size: var(--helix-size-target);
 }
 
 .navMenu .productLink > svg {
@@ -534,4 +546,53 @@
 .siteDrawer {
   --drawer-background-color: var(--helix-color-surface);
   --drawer-size: 26rem;
+}
+
+/* **The list fades under the drawer's header and footer**, so a row
+   scrolled under either goes soft instead of being cut by a hard edge
+   (round 5). **Only where something is under the edge**: each fade grows
+   over the first 24 pixels of scroll from its own end, on the list's own
+   scroll position, so at rest the first heading and at the end the last row
+   are whole. A browser without scroll timelines keeps the hard edges. */
+@property --drawer-fade-start {
+  inherits: false;
+  initial-value: 0px;
+  syntax: "<length>";
+}
+
+@property --drawer-fade-end {
+  inherits: false;
+  initial-value: 0px;
+  syntax: "<length>";
+}
+
+@keyframes drawer-fade-start {
+  to {
+    --drawer-fade-start: var(--helix-space-lg);
+  }
+}
+
+@keyframes drawer-fade-end {
+  from {
+    --drawer-fade-end: var(--helix-space-lg);
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .siteDrawer::part(content) {
+    animation:
+      drawer-fade-start linear both,
+      drawer-fade-end linear both;
+    animation-range:
+      0 var(--helix-space-lg),
+      calc(100% - var(--helix-space-lg)) 100%;
+    animation-timeline: scroll(self), scroll(self);
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black var(--drawer-fade-start),
+      black calc(100% - var(--drawer-fade-end)),
+      transparent
+    );
+  }
 }
