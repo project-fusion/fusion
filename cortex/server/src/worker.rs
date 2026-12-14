@@ -180,6 +180,11 @@ const BUSY_WAIT: Duration = Duration::from_secs(5);
 /// within a pass's reservation.
 pub const REEMBED: usize = 64;
 
+/// The most facts a pass with nothing to consolidate re-embeds when it
+/// looks, every [`LOOK_EVERY`]: larger than [`REEMBED`], since it runs less
+/// often, and still well within its reservation's embedding headroom.
+pub const REEMBED_IDLE: usize = 256;
+
 /// How many facts go to the embedding model in one call.
 const EMBED_BATCH: usize = 32;
 
@@ -376,7 +381,7 @@ impl Worker {
         // worker's to settle.
         if matches!(outcome, Ok(Pass::Consolidated { .. })) {
             if let Some(embedder) = embedder.as_deref() {
-                self.reembed(&store, embedder).await;
+                self.reembed(&store, embedder, REEMBED).await;
             }
         }
         self.settle(&store, organization, &reservation, episodes.len())
@@ -412,13 +417,13 @@ impl Worker {
             }
             looked.insert(organization, now);
         }
-        if self.pending(store, embedder).await?.is_empty() {
+        if self.pending(store, embedder, 1).await?.is_empty() {
             return Ok(Pass::Idle);
         }
         let Ok(reservation) = self.ledger.reserve(organization, 0).await else {
             return Ok(Pass::Waiting("the organization's balance"));
         };
-        let (called, facts) = self.reembed(store, embedder).await;
+        let (called, facts) = self.reembed(store, embedder, REEMBED_IDLE).await;
         if called {
             for _ in 0..SETTLE_TRIES {
                 if self
@@ -438,12 +443,13 @@ impl Worker {
         Ok(Pass::Embedded { facts })
     }
 
-    /// The facts waiting for `embedder`, at most [`REEMBED`], leaving out
-    /// those it refused lately.
+    /// The facts waiting for `embedder`, at most `most`, leaving out those
+    /// it refused lately.
     async fn pending(
         &self,
         store: &Postgres,
         embedder: &dyn Embedder,
+        most: usize,
     ) -> Result<Vec<fusion_cortex_engram::Fact>> {
         let skipped: Vec<Id> = {
             let mut refused = self
@@ -458,22 +464,27 @@ impl Worker {
             .unembedded(
                 embedder.model(),
                 embedder.dimensions(),
-                REEMBED + skipped.len(),
+                most + skipped.len(),
             )
             .await?
             .into_iter()
             .filter(|fact| !skipped.contains(&fact.id))
-            .take(REEMBED)
+            .take(most)
             .collect())
     }
 
-    /// Gives at most [`REEMBED`] facts vectors from `embedder`, a batch at a
+    /// Gives at most `most` facts vectors from `embedder`, a batch at a
     /// time, and returns whether any call to the model succeeded and how
     /// many facts got a vector. A batch the model refuses is tried a fact at
     /// a time, and each fact it still refuses is skipped for
     /// [`FAILED_WAIT`]; the facts left are found by their words meanwhile.
-    async fn reembed(&self, store: &Postgres, embedder: &dyn Embedder) -> (bool, usize) {
-        let Ok(pending) = self.pending(store, embedder).await else {
+    async fn reembed(
+        &self,
+        store: &Postgres,
+        embedder: &dyn Embedder,
+        most: usize,
+    ) -> (bool, usize) {
+        let Ok(pending) = self.pending(store, embedder, most).await else {
             return (false, 0);
         };
         let mut called = false;
