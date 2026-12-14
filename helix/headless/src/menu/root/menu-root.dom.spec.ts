@@ -959,6 +959,39 @@ describe('the trigger of a menu', () => {
     expect(items[0]?.ownerDocument.activeElement).toBe(at(items, 2))
   })
 
+  /* A pointer opens the menu on its panel, with no row lit until one is
+     pointed at; the keys open it on the first row. A click from a mouse
+     counts its presses in `detail`, and Enter or Space on a button sends one
+     with none. */
+  test('opened by a pointer, focuses the panel and lights no row', async () => {
+    const host = await menu(rows)
+    const trigger = host.querySelector('[slot="trigger"]') as HTMLElement
+    trigger.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, detail: 1 }),
+    )
+    const items = await settleRows(host)
+    await host.updateComplete
+    expect(host.open).toBe(true)
+    const surface = part(host, 'surface') as HTMLElement
+    expect(host.shadowRoot?.activeElement).toBe(surface)
+    expect(items.some((item) => item.ownerDocument.activeElement === item)).toBe(false)
+    /* Down from the panel reaches the first row. */
+    pressOn(host, 'ArrowDown')
+    expect(items[0]?.ownerDocument.activeElement).toBe(at(items, 0))
+  })
+
+  test('opened by Enter or Space, focuses the first row', async () => {
+    const host = await menu(rows)
+    const trigger = host.querySelector('[slot="trigger"]') as HTMLElement
+    trigger.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, detail: 0 }),
+    )
+    const items = await settleRows(host)
+    await host.updateComplete
+    expect(host.open).toBe(true)
+    expect(items[0]?.ownerDocument.activeElement).toBe(at(items, 0))
+  })
+
   test('moves to the next row that starts with a typed letter', async () => {
     const host = await menu(rows)
     host.open = true
