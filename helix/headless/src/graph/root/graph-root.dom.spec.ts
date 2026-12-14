@@ -517,6 +517,22 @@ describe('graph frame', () => {
     expect(names(host)).toEqual(['Alpha', 'Bravo', 'Charlie'])
   })
 
+  test('a focused list keeps the selected note’s links from other groups', async () => {
+    const grouped: GraphNode[] = [
+      { group: 'work', id: 'a', label: 'Alpha' },
+      { group: 'home', id: 'b', label: 'Bravo' },
+      { group: 'work', id: 'c', label: 'Charlie' },
+      { group: 'home', id: 'd', label: 'Delta' },
+    ]
+    const host = (await graph('legend', grouped, [{ source: 'a', target: 'b' }])) as Graph & {
+      focusedGroup?: string | undefined
+    }
+    host.focusedGroup = 'work'
+    host.active = 'a'
+    await settle(host)
+    expect([...names(host)].sort()).toEqual(['Alpha', 'Bravo', 'Charlie'])
+  })
+
   test('a press on a group hides its notes from the list and the drawing, and says so first', async () => {
     const grouped: GraphNode[] = [
       { group: 'work', id: 'a', label: 'Alpha' },

@@ -215,9 +215,11 @@ const connection = connectGraph(frame, driver)
   Groups button sits in the drawing's top corner while a group is focused. Press it, or the hub again, or call `driver.focus(undefined)`, to go
   back to the ring.
 - **While a note is selected, the other names stay where they are**, faint.
-- On a narrow screen the frame's list names the notes, the selection and its
-  links included, and the ring shows its groups and dots. The selected note's
-  name is the one the drawing shows, in a line beside its dot.
+- On a drawing under 480 pixels wide the ring at rest is its groups alone,
+  with no note dots, and the frame's list names the notes. Pressing a group,
+  the middle one included, opens it, and selecting a note opens the note's
+  group, where it and its links are marked. The list then holds that group and
+  the selection's links.
 
 ## Free the Renderer
 
