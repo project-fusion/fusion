@@ -427,9 +427,18 @@ impl Worker {
             if !done.contains(&Id(episode)) {
                 continue;
             }
+            let Ok(lock) = crate::sources::lock(&held, &source).await else {
+                continue;
+            };
+            // Facts the old text alone held, the new one not restating them,
+            // go with it, confirmations or not: their text is no longer the
+            // source's.
+            let facts = store.derived_from(&[Id(old)]).await.unwrap_or_default();
             if store.forget_episode(Id(old)).await.is_ok() {
-                let _ = crate::sources::settled(&held, &source, &key).await;
+                let _ = store.drop_quoted(&facts).await;
+                let _ = crate::sources::settled(&held, &source, &key, episode).await;
             }
+            let _ = lock.release().await;
         }
     }
 

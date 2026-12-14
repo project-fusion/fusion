@@ -89,6 +89,9 @@ pub(crate) enum Route {
     Remove(String),
     /// `DELETE sources/{name}/batches/{id}`: forgets one call's items.
     ForgetBatch(String, Uuid),
+    /// `DELETE principals/{principal}`: forgets what sources wrote from one
+    /// principal, such as `github:<login>`.
+    ForgetPrincipal(String),
 }
 
 impl Route {
@@ -114,6 +117,9 @@ impl Route {
             (&Method::POST, ["nearest"]) => Self::Nearest,
             (&Method::POST, ["facts", "known"]) => Self::Known,
             (&Method::GET, ["sources"]) => Self::Sources,
+            (&Method::DELETE, ["principals", principal]) => {
+                Self::ForgetPrincipal((*principal).to_owned())
+            }
             (&Method::PUT, ["sources", name]) => Self::ApproveSource(named(name)?),
             (&Method::DELETE, ["sources", name]) => Self::ForgetSource(named(name)?),
             (&Method::POST, ["sources", name, "episodes"]) => Self::Ingest(named(name)?),
@@ -136,7 +142,8 @@ impl Route {
             | Self::ForgetAuthor(_)
             | Self::ApproveSource(_)
             | Self::ForgetSource(_)
-            | Self::ForgetBatch(..) => &[Kind::View],
+            | Self::ForgetBatch(..)
+            | Self::ForgetPrincipal(_) => &[Kind::View],
             // A source's writer writes its items and does nothing else.
             Self::Ingest(_) | Self::Remove(_) => &[Kind::Source],
             Self::Ask | Self::Nearest => &[Kind::Member],
@@ -386,6 +393,7 @@ impl Server {
             Route::Ingest(name) => Self::ingest(&on, &name).await,
             Route::Remove(name) => Self::remove(&on, &name).await,
             Route::ForgetBatch(name, batch) => Self::forget_batch(&on, &name, batch).await,
+            Route::ForgetPrincipal(principal) => Self::forget_principal(&on, &principal).await,
         }
     }
 
@@ -798,9 +806,8 @@ impl Server {
         requests::withdraw_all(&on.held, &author).await?;
         let mut gone = Vec::new();
         // What any source wrote from them, such as their pull requests.
-        for episode in sources::release(&on.held, "", sources::Which::Principal(&author)).await? {
-            gone.extend(on.store.forget_episode(Id(episode)).await.map_err(stored)?);
-        }
+        let episodes = sources::release(&on.held, "", sources::Which::Principal(&author)).await?;
+        gone.extend(Self::forget_items(on, episodes).await?);
         for episode in on.store.authored(&author).await.map_err(stored)? {
             gone.extend(on.store.forget_episode(episode).await.map_err(stored)?);
         }
@@ -881,6 +888,8 @@ impl Server {
                     "approved_at": grant.approved_at,
                     "items": items,
                     "last_written": last,
+                    "last_run_commit": grant.last_commit,
+                    "workflow_changed": grant.workflow_changed,
                 })
             })
             .collect();
@@ -910,23 +919,62 @@ impl Server {
         Ok(answer(StatusCode::OK, json!({ "source": grant })))
     }
 
+    /// Forgets `episodes`, which a source wrote, and every fact a source
+    /// wrote that no source's text supports after: a confirmation vouched for
+    /// the text, and with the text gone it vouches for nothing.
+    async fn forget_items(on: &On<'_>, episodes: Vec<Uuid>) -> Result<Vec<Id>, Refusal> {
+        let episodes: Vec<Id> = episodes.into_iter().map(Id).collect();
+        let facts = on.store.derived_from(&episodes).await.map_err(stored)?;
+        let mut gone = Vec::new();
+        for episode in episodes {
+            gone.extend(on.store.forget_episode(episode).await.map_err(stored)?);
+        }
+        gone.extend(on.store.drop_quoted(&facts).await.map_err(stored)?);
+        Ok(gone)
+    }
+
+    /// `DELETE principals/{principal}`: forgets what every source wrote from
+    /// one principal, such as `github:<login>`, who has no account here.
+    async fn forget_principal(on: &On<'_>, principal: &str) -> Answered {
+        if !on.caller.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin forgets what sources wrote from a person.",
+            ));
+        }
+        if !sources::plain_principal(principal) {
+            return Err(Refusal::not_found("No such principal."));
+        }
+        let episodes = sources::release(&on.held, "", sources::Which::Principal(principal)).await?;
+        let gone: Vec<Uuid> = Self::forget_items(on, episodes)
+            .await?
+            .iter()
+            .map(|id| id.0)
+            .collect();
+        Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))
+    }
+
     /// `DELETE sources/{name}`: forgets a source whole: its approval, every
-    /// item it wrote, and every fact drawn from them alone.
+    /// item it wrote, and every fact drawn from them. Asked again, it finishes
+    /// what a failed first try left.
     async fn forget_source(on: &On<'_>, name: &str) -> Answered {
         if !on.caller.role.decides() {
             return Err(Refusal::forbidden(
                 "Only an owner or admin forgets a source.",
             ));
         }
-        if sources::grant(&on.held, name).await?.is_none() {
+        let author = sources::author(name);
+        let written = on.store.authored(&author).await.map_err(stored)?;
+        if sources::grant(&on.held, name).await?.is_none() && written.is_empty() {
             return Err(Refusal::not_found("No such source."));
         }
+        let lock = sources::lock(&on.held, name).await?;
         // The approval first, so its writer writes nothing more.
         sources::drop_grant(&on.held, name).await?;
-        let author = sources::author(name);
-        let mut gone = Vec::new();
         sources::release(&on.held, name, sources::Which::All).await?;
-        for episode in on.store.authored(&author).await.map_err(stored)? {
+        let written = on.store.authored(&author).await.map_err(stored)?;
+        let facts = on.store.derived_from(&written).await.map_err(stored)?;
+        let mut gone = Vec::new();
+        for episode in written {
             gone.extend(on.store.forget_episode(episode).await.map_err(stored)?);
         }
         for fact in on.store.owned(&author).await.map_err(stored)? {
@@ -934,13 +982,15 @@ impl Server {
                 gone.push(fact);
             }
         }
+        gone.extend(on.store.drop_quoted(&facts).await.map_err(stored)?);
+        lock.release().await?;
         let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
         Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))
     }
 
     /// The approved, unpaused source a writer's token writes, refusing a
-    /// token for another source, and an owner's sign-in no longer an owner
-    /// or admin.
+    /// token for another source, a run's token once the source pins another
+    /// repository, and an owner's sign-in no longer an owner or admin.
     async fn writing(on: &On<'_>, name: &str) -> Result<sources::Grant, Refusal> {
         if on.caller.source.as_deref() != Some(name) {
             return Err(Refusal::forbidden("This token writes another source."));
@@ -951,26 +1001,27 @@ impl Server {
         if grant.paused {
             return Err(Refusal::forbidden("This source is paused."));
         }
-        // A workflow's token writes only while its source still pins a
-        // GitHub writer; a person's, only while they are an owner or admin.
-        let github = on.caller.account.starts_with("github:");
-        if github != (grant.writer == sources::Writer::Github) {
+        let run = on.caller.account.strip_prefix("github:");
+        let holds = match (grant.writer, run) {
+            (sources::Writer::Github, Some(repository)) => {
+                grant.repository.as_deref() == Some(repository)
+            }
+            (sources::Writer::Owner, None) => on.caller.role.decides(),
+            _ => false,
+        };
+        if !holds {
             return Err(Refusal::forbidden(
-                "This source's writer now signs in another way.",
-            ));
-        }
-        if grant.writer == sources::Writer::Owner && !on.caller.role.decides() {
-            return Err(Refusal::forbidden(
-                "The sign-in behind this token is no longer an owner's or admin's.",
+                "This source's writer now signs in another way, or the sign-in no longer holds.",
             ));
         }
         Ok(grant)
     }
 
-    /// `POST sources/{name}/episodes`: a source's items, all or none. An
-    /// item already held with the same text is skipped; with new text, it is
-    /// written again, and the worker forgets the old episode once the new one
-    /// is consolidated.
+    /// `POST sources/{name}/episodes`: a source's items, all or none, one
+    /// call at a time for each source. An item already held with the same
+    /// text is skipped; with new text, it is written again, and the worker
+    /// forgets the old episode once the new one is consolidated. A call that
+    /// fails part way undoes what it wrote.
     async fn ingest(on: &On<'_>, name: &str) -> Answered {
         let grant = Self::writing(on, name).await?;
         if on.request.body().len() > sources::BODY {
@@ -983,20 +1034,37 @@ impl Server {
         let sent: sources::Items = serde_json::from_slice(on.request.body())
             .map_err(|error| bad(format!("The items do not read: {error}")))?;
         sources::admitted(&grant, &sent.items)?;
+        let lock = sources::lock(&on.held, name).await?;
+        let written = Self::write_items(on, &grant, &sent.items).await;
+        lock.release().await?;
+        let (batch, written, skipped) = written?;
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "batch": batch, "written": written, "skipped": skipped }),
+        ))
+    }
+
+    /// Writes `items` under the source's lock: (batch, written, skipped).
+    async fn write_items(
+        on: &On<'_>,
+        grant: &sources::Grant,
+        items: &[sources::Item],
+    ) -> Result<(Uuid, usize, usize), Refusal> {
+        let name = grant.name.as_str();
         let mut fresh = Vec::new();
-        let mut skipped = 0_usize;
-        for item in &sent.items {
+        for item in items {
             let hash = sources::hash(item);
-            match sources::held_item(&on.held, name, &item.key).await? {
-                Some((held, _, _)) if held == hash => skipped += 1,
-                Some((_, episode, settling)) => fresh.push((item, hash, Some((episode, settling)))),
-                None => fresh.push((item, hash, None)),
+            let before = sources::held_item(&on.held, name, &item.key).await?;
+            if before.as_ref().is_none_or(|held| held.hash != hash) {
+                fresh.push((item, hash, before));
             }
         }
-        sources::within_limits(&on.held, &grant, fresh.len()).await?;
+        let skipped = items.len() - fresh.len();
+        sources::within_limits(&on.held, grant, fresh.len()).await?;
         let batch = Uuid::new_v4();
         let author = sources::author(name);
-        let mut written = Vec::new();
+        let mut done: Vec<(&str, Id, Option<sources::Held>)> = Vec::new();
+        let mut outcome = Ok(());
         for (item, hash, before) in &fresh {
             let episode = Episode {
                 occurred_at: item.at,
@@ -1005,35 +1073,50 @@ impl Server {
             .within(sources::scope(item))
             .trusted(sources::TRUST)
             .by(author.clone());
-            on.store.record(&episode).await.map_err(stored)?;
-            // Written again before its last text settled: that text was never
-            // the one people saw last, so it goes now, and the first stays
-            // the one the worker settles.
-            let replaces = match before {
-                Some((current, Some(first))) => {
-                    on.store
-                        .forget_episode(Id(*current))
-                        .await
-                        .map_err(stored)?;
-                    Some(*first)
-                }
-                Some((current, None)) => Some(*current),
-                None => None,
-            };
-            sources::keep(&on.held, name, item, hash, episode.id, replaces, batch).await?;
-            written.push(episode.id.0);
+            if let Err(error) = on.store.record(&episode).await {
+                outcome = Err(stored(error));
+                break;
+            }
+            done.push((item.key.as_str(), episode.id, before.clone()));
+            // The old text stays until the new is consolidated; one written
+            // again before that settled was never the one people saw last.
+            let replaces = before
+                .as_ref()
+                .map(|held| held.replaces.unwrap_or(held.episode));
+            if let Err(refusal) =
+                sources::keep(&on.held, name, item, hash, episode.id, replaces, batch).await
+            {
+                outcome = Err(refusal);
+                break;
+            }
         }
-        if !written.is_empty() {
-            sources::wrote(&on.held, name, batch, written.len()).await?;
+        if let Err(refusal) = outcome {
+            // Undo, newest first: each new episode goes, and each row is put
+            // back as it was, so nothing is left without its row.
+            for (key, episode, before) in done.iter().rev() {
+                let _ = on.store.forget_episode(*episode).await;
+                let _ = sources::restore(&on.held, name, key, before.as_ref()).await;
+            }
+            return Err(refusal);
         }
-        Ok(answer(
-            StatusCode::OK,
-            json!({ "batch": batch, "written": written.len(), "skipped": skipped }),
-        ))
+        // Each superseded middle text, never consolidated as the last, goes.
+        for (_, _, before) in &done {
+            if let Some(held) = before.as_ref().filter(|held| held.replaces.is_some()) {
+                on.store
+                    .forget_episode(Id(held.episode))
+                    .await
+                    .map_err(stored)?;
+            }
+        }
+        if !done.is_empty() {
+            sources::wrote(&on.held, name, batch, done.len()).await?;
+        }
+        Ok((batch, done.len(), skipped))
     }
 
     /// `POST sources/{name}/removals`: forgets items by key, as for a
-    /// reverted pull request or a row taken off the list.
+    /// reverted pull request or a row taken off the list, with every fact a
+    /// source wrote that rested on them alone.
     async fn remove(on: &On<'_>, name: &str) -> Answered {
         #[derive(serde::Deserialize)]
         #[serde(deny_unknown_fields)]
@@ -1046,16 +1129,27 @@ impl Server {
         if asked.keys.is_empty() || asked.keys.len() > sources::ITEMS {
             return Err(bad("Name between one and 100 keys."));
         }
+        let lock = sources::lock(&on.held, name).await?;
         let mut removed = 0_usize;
+        let mut outcome = Ok(());
         for key in &asked.keys {
-            let episodes = sources::release(&on.held, name, sources::Which::Key(key)).await?;
-            if !episodes.is_empty() {
-                removed += 1;
-            }
-            for episode in episodes {
-                on.store.forget_episode(Id(episode)).await.map_err(stored)?;
+            match sources::release(&on.held, name, sources::Which::Key(key)).await {
+                Ok(episodes) if episodes.is_empty() => {}
+                Ok(episodes) => {
+                    removed += 1;
+                    if let Err(refusal) = Self::forget_items(on, episodes).await {
+                        outcome = Err(refusal);
+                        break;
+                    }
+                }
+                Err(refusal) => {
+                    outcome = Err(refusal);
+                    break;
+                }
             }
         }
+        lock.release().await?;
+        outcome?;
         Ok(answer(StatusCode::OK, json!({ "removed": removed })))
     }
 
@@ -1067,11 +1161,13 @@ impl Server {
                 "Only an owner or admin forgets a source's batch.",
             ));
         }
-        let mut gone = Vec::new();
-        for episode in sources::release(&on.held, name, sources::Which::Batch(batch)).await? {
-            gone.extend(on.store.forget_episode(Id(episode)).await.map_err(stored)?);
-        }
-        let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
+        let lock = sources::lock(&on.held, name).await?;
+        let forgotten = match sources::release(&on.held, name, sources::Which::Batch(batch)).await {
+            Ok(episodes) => Self::forget_items(on, episodes).await,
+            Err(refusal) => Err(refusal),
+        };
+        lock.release().await?;
+        let gone: Vec<Uuid> = forgotten?.iter().map(|id| id.0).collect();
         Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))
     }
 

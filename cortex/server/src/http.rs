@@ -62,6 +62,11 @@ struct Exchange {
     /// person's sign-in.
     #[serde(default)]
     via: Option<String>,
+    /// From a GitHub run: its workflow file's own git blob hash, which the
+    /// run reports itself. Recorded and flagged when it changes; never
+    /// trusted.
+    #[serde(default)]
+    workflow_hash: Option<String>,
 }
 
 /// The token in `request`'s one `Authorization` header, whose scheme is
@@ -324,6 +329,12 @@ impl Server {
         if grant.paused || !crate::sources::pinned(&grant, &run) {
             return Err(refused());
         }
+        let hash = wanted.workflow_hash.as_deref().filter(|hash| {
+            (7..=64).contains(&hash.len()) && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
+        });
+        crate::sources::saw_run(&held, &grant.name, &run.commit, hash)
+            .await
+            .map_err(|_| refused())?;
         let now = Utc::now();
         let claims = Claims {
             kind: Kind::Source,

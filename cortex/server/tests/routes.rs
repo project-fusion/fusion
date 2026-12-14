@@ -95,13 +95,19 @@ impl Authorizer for Platform {
 
     /// A GitHub run's token, as `gh|repository|workflow ref|event|environment`.
     async fn workflow(&self, token: &str) -> Result<Workflow, Refusal> {
+        // Optionally `|ref|caller`: the run's own ref, and the workflow it
+        // started from; by default `main`, and the workflow itself.
         let parts: Vec<&str> = token.split('|').collect();
-        match parts.as_slice() {
+        let (base, rest) = parts.split_at(parts.len().min(5));
+        match base {
             ["gh", repository, workflow_ref, event, environment] => Ok(Workflow {
                 repository: (*repository).to_owned(),
                 workflow_ref: (*workflow_ref).to_owned(),
                 event: (*event).to_owned(),
                 environment: (!environment.is_empty()).then(|| (*environment).to_owned()),
+                git_ref: rest.first().map_or("refs/heads/main", |r| *r).to_owned(),
+                caller_ref: rest.get(1).map_or(*workflow_ref, |r| *r).to_owned(),
+                commit: "abc123".to_owned(),
             }),
             _ => Err(Refusal::signed_out("No such run.")),
         }
@@ -1826,7 +1832,7 @@ async fn a_source_approved_once_writes_only_its_own_untrusted_items() {
             "pr",
             "helix",
             "Moves the gallery to the new grid.",
-            "bob",
+            "account:bob",
         );
         let (status, answer) = world
             .call_with(&token, Method::POST, path, json!({ "items": [one] }))
@@ -1858,15 +1864,15 @@ async fn a_source_approved_once_writes_only_its_own_untrusted_items() {
 
         for (bad, why) in [
             (
-                item("pr:fusion#2", "decision", "helix", "A decision.", "bob"),
+                item("pr:fusion#2", "decision", "helix", "A decision.", "account:bob"),
                 "a kind it was not approved for",
             ),
             (
-                item("pr:fusion#2", "pr", "web", "Another project.", "bob"),
+                item("pr:fusion#2", "pr", "web", "Another project.", "account:bob"),
                 "a project it does not write",
             ),
             (
-                item("pr:fusion#2", "pr", "organization", "Everyone's.", "bob"),
+                item("pr:fusion#2", "pr", "organization", "Everyone's.", "account:bob"),
                 "never the organization",
             ),
             (
@@ -1875,7 +1881,7 @@ async fn a_source_approved_once_writes_only_its_own_untrusted_items() {
                     "pr",
                     "helix",
                     "token ghp_abcdefghijklmnopqrstuv",
-                    "bob",
+                    "account:bob",
                 ),
                 "a credential",
             ),
@@ -1885,7 +1891,7 @@ async fn a_source_approved_once_writes_only_its_own_untrusted_items() {
                     &token,
                     Method::POST,
                     path,
-                    json!({ "items": [item("pr:fusion#3", "pr", "helix", "Fine.", "bob"), bad] }),
+                    json!({ "items": [item("pr:fusion#3", "pr", "helix", "Fine.", "account:bob"), bad] }),
                 )
                 .await;
             assert_eq!(status, StatusCode::BAD_REQUEST, "{why}: {answer}");
@@ -1901,7 +1907,7 @@ async fn a_source_approved_once_writes_only_its_own_untrusted_items() {
             "pr",
             "helix",
             "Moves the gallery to the newer grid.",
-            "bob",
+            "account:bob",
         );
         let (_, answer) = world
             .call_with(&token, Method::POST, path, json!({ "items": [changed] }))
@@ -1947,7 +1953,7 @@ async fn a_source_approved_once_writes_only_its_own_untrusted_items() {
             "pr",
             "company",
             "Adds the billing page.",
-            "bob",
+            "account:bob",
         );
         world
             .call_with(&token, Method::POST, path, json!({ "items": [bobs] }))
@@ -2008,7 +2014,7 @@ async fn a_source_over_its_limit_or_paused_writes_nothing() {
                     "pr",
                     "helix",
                     &format!("Change {n}."),
-                    "alice",
+                    "account:alice",
                 )
             })
             .collect();
@@ -2078,6 +2084,11 @@ async fn a_github_run_writes_only_as_its_source_pins_it() {
             (run("123", &main, "issue_comment", "memory-feed"), "a comment"),
             (run("123", &main, "schedule", ""), "no environment"),
             (run("123", &main, "schedule", "other"), "another environment"),
+            (format!("{}|refs/heads/feature", run("123", &main, "push", "memory-feed")), "a run on another branch calling the file"),
+            (
+                format!("{}|refs/heads/main|project-fusion/console/.github/workflows/caller.yml@refs/heads/main", run("123", &main, "push", "memory-feed")),
+                "called from another workflow",
+            ),
         ] {
             let (status, _) = world.run_token(&wrong, "fusion-work").await.unwrap_err();
             assert_eq!(status, StatusCode::FORBIDDEN, "{why}");
@@ -2086,7 +2097,7 @@ async fn a_github_run_writes_only_as_its_source_pins_it() {
         assert_eq!(status, StatusCode::FORBIDDEN, "a person's sign-in does not write a workflow's source");
 
         let token = world.run_token(&run("123", &main, "schedule", "memory-feed"), "fusion-work").await.unwrap();
-        let one = item("pr:fusion#1", "pr", "helix", "Moves the gallery to the new grid.", "bob");
+        let one = item("pr:fusion#1", "pr", "helix", "Moves the gallery to the new grid.", "account:bob");
         let (status, answer) = world
             .call_with(&token, Method::POST, "sources/fusion-work/episodes", json!({ "items": [one] }))
             .await;
@@ -2094,12 +2105,122 @@ async fn a_github_run_writes_only_as_its_source_pins_it() {
         let (status, _) = world.call_with(&token, Method::GET, "sources", json!({})).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "a run reads nothing");
 
+        let moved = json!({
+            "scopes": ["helix"], "kinds": ["pr"], "writer": "github",
+            "repository": "456", "workflow": workflow, "environment": "memory-feed",
+        });
+        world.call("page-carol", Method::PUT, "sources/fusion-work", moved).await;
+        let (status, _) = world
+            .call_with(&token, Method::POST, "sources/fusion-work/episodes", json!({ "items": [one] }))
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a run's token ends when its source pins another repository");
+        let (_, listed) = world.call("page-carol", Method::GET, "sources", json!({})).await;
+        assert_eq!(listed["sources"][0]["last_run_commit"], "abc123", "the commit of the run is kept for an audit");
+
         let owner = json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "owner" });
         world.call("page-carol", Method::PUT, "sources/fusion-work", owner).await;
         let (status, _) = world
             .call_with(&token, Method::POST, "sources/fusion-work/episodes", json!({ "items": [one] }))
             .await;
         assert_eq!(status, StatusCode::FORBIDDEN, "a run's token ends when its source stops pinning runs");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn forgetting_a_sources_item_takes_its_confirmed_fact_and_racing_calls_keep_one_text() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let approval = json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "owner" });
+        world
+            .call("page-carol", Method::PUT, "sources/feed", approval)
+            .await;
+        let token = world.source_token("cli-carol", "feed").await.unwrap();
+        let path = "sources/feed/episodes";
+
+        // A reverted PR's fact, confirmed by an admin, goes with the PR.
+        let pr = item(
+            "pr:1",
+            "pr",
+            "helix",
+            "Deploys move to Sundays.",
+            "github:dana",
+        );
+        world
+            .call_with(&token, Method::POST, path, json!({ "items": [pr] }))
+            .await;
+        let episode = store.authored("source:feed").await.unwrap()[0];
+        let fact = Fact::new("Deploys are on Sundays.", vec![episode], 0.6);
+        store.assert_fact(&fact, None).await.unwrap();
+        let (status, answer) = world
+            .call(
+                "page-carol",
+                Method::POST,
+                &format!("facts/{}/confirm", fact.id.0),
+                json!({}),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        world
+            .call_with(
+                &token,
+                Method::POST,
+                "sources/feed/removals",
+                json!({ "keys": ["pr:1"] }),
+            )
+            .await;
+        assert!(
+            store.fact(fact.id).await.unwrap().is_none(),
+            "a confirmation vouched for the text, and the text is gone"
+        );
+
+        // A GitHub login, with no account here, is forgotten by name.
+        let theirs = item("pr:2", "pr", "helix", "Adds the docs index.", "github:dana");
+        world
+            .call_with(&token, Method::POST, path, json!({ "items": [theirs] }))
+            .await;
+        let (status, _) = world
+            .call(
+                "page-bob",
+                Method::DELETE,
+                "principals/github:dana",
+                json!({}),
+            )
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a member does not");
+        let (status, _) = world
+            .call(
+                "page-carol",
+                Method::DELETE,
+                "principals/github:dana",
+                json!({}),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(store.authored("source:feed").await.unwrap().is_empty());
+
+        // Two runs sending the same new item at once write it once.
+        let same = item("pr:3", "pr", "helix", "Splits the sheet.", "github:erin");
+        let (first, second) = tokio::join!(
+            world.call_with(
+                &token,
+                Method::POST,
+                path,
+                json!({ "items": [same.clone()] })
+            ),
+            world.call_with(&token, Method::POST, path, json!({ "items": [same] })),
+        );
+        assert_eq!((first.0, second.0), (StatusCode::OK, StatusCode::OK));
+        assert_eq!(
+            first.1["written"].as_u64().unwrap() + second.1["written"].as_u64().unwrap(),
+            1,
+            "one writes, the other skips"
+        );
+        assert_eq!(
+            store.authored("source:feed").await.unwrap().len(),
+            1,
+            "no text without its row"
+        );
     })
     .await;
 }

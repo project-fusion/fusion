@@ -1642,7 +1642,22 @@ impl Store for Postgres {
             .trust_of(&mut transaction, &[episode])
             .await?
             .unwrap_or_default();
-        let raised = trust(&row)?.unwrap_or_default().max(source);
+        let owner: Option<String> = if self.shared {
+            self.database
+                .scalar("SELECT owner FROM facts WHERE id = $1")
+                .bind(fact.0)
+                .fetch_optional(&mut *transaction)
+                .await
+                .map_err(storage_error)?
+                .flatten()
+        } else {
+            None
+        };
+        // A source's fact stays below people, whatever comes to support it.
+        let raised = crate::trust_for(
+            owner.as_deref(),
+            trust(&row)?.unwrap_or_default().max(source),
+        );
         self.database
             .query(
                 "UPDATE facts SET scope = $1, scope_name = $2, node = COALESCE($3, node),
@@ -3024,6 +3039,64 @@ impl Postgres {
                 ))
             })
             .collect()
+    }
+
+    /// The facts that rest on any of `episodes`, as a source of each.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the read fails.
+    pub async fn derived_from(&self, episodes: &[Id]) -> Result<Vec<Id>> {
+        if episodes.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut transaction = self.database.begin().await?;
+        let ids: Vec<uuid::Uuid> = self
+            .database
+            .scalar("SELECT DISTINCT fact FROM sources WHERE episode = ANY($1::uuid[])")
+            .bind(uuids(episodes))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(ids.into_iter().map(Id).collect())
+    }
+
+    /// Deletes each of `facts` that a source wrote and no source's text
+    /// supports any more, whatever confirmations it kept: a confirmation
+    /// vouches for the text, and with the text gone it vouches for nothing.
+    /// Returns the facts deleted.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where a read or a deletion fails.
+    pub async fn drop_quoted(&self, facts: &[Id]) -> Result<Vec<Id>> {
+        let mut dropped = Vec::new();
+        if !self.shared {
+            return Ok(dropped);
+        }
+        for fact in facts {
+            let mut transaction = self.database.begin().await?;
+            let orphan: bool = self
+                .database
+                .scalar(
+                    "SELECT COALESCE(f.owner LIKE 'source:%', FALSE) AND NOT EXISTS (
+                         SELECT 1 FROM sources s JOIN episodes e ON e.id = s.episode
+                         WHERE s.fact = f.id AND e.author LIKE 'source:%'
+                     )
+                     FROM facts f WHERE f.id = $1",
+                )
+                .bind(fact.0)
+                .fetch_optional(&mut *transaction)
+                .await
+                .map_err(storage_error)?
+                .unwrap_or(false);
+            transaction.commit().await.map_err(storage_error)?;
+            if orphan && self.delete_fact(*fact).await? {
+                dropped.push(*fact);
+            }
+        }
+        Ok(dropped)
     }
 
     /// Which of `episodes` the store holds as consolidated.

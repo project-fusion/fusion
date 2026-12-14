@@ -115,6 +115,13 @@ pub struct Workflow {
     pub event: String,
     /// `environment`: the GitHub environment the job ran in, if any.
     pub environment: Option<String>,
+    /// `ref`: the ref the run itself ran on, such as `refs/heads/main`.
+    pub git_ref: String,
+    /// `workflow_ref`: the workflow the run started from, which is
+    /// `workflow_ref` itself unless another workflow called this one.
+    pub caller_ref: String,
+    /// `job_workflow_sha`: the commit the workflow file was read at.
+    pub commit: String,
 }
 
 /// The host's word on who is asking and what their organization holds.
