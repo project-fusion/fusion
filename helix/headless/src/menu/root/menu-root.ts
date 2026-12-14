@@ -1062,8 +1062,11 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
     )
   }
 
-  /** Opens a context menu at a point in the viewport, or moves an open one there. */
-  /** Opens the context menu at `point`, on its panel where a pointer asked for it, and on its first row where the keys did. */
+  /**
+   * Opens a context menu at a point in the viewport, or moves an open one
+   * there: on its panel where a pointer asked for it, and on its first row
+   * where the keys did.
+   */
   private openContextAt(point: { x: number; y: number }, pointer = false): void {
     this.point = point
     if (this.open) {
