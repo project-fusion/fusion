@@ -3080,9 +3080,13 @@ impl Postgres {
             let orphan: bool = self
                 .database
                 .scalar(
+                    // Only confirmations, a person's yes at `person` trust,
+                    // may be left: a person's own words that came to support
+                    // it keep it.
                     "SELECT COALESCE(f.owner LIKE 'source:%', FALSE) AND NOT EXISTS (
                          SELECT 1 FROM sources s JOIN episodes e ON e.id = s.episode
-                         WHERE s.fact = f.id AND e.author LIKE 'source:%'
+                         WHERE s.fact = f.id
+                           AND (e.author LIKE 'source:%' OR e.trust IS DISTINCT FROM 'person')
                      )
                      FROM facts f WHERE f.id = $1",
                 )

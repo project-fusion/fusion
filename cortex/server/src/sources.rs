@@ -40,6 +40,7 @@ pub(crate) const STEP: &str = "
         last_commit TEXT,
         seen_hash TEXT,
         known_hash TEXT,
+        workflow_changed BOOLEAN NOT NULL DEFAULT FALSE,
         hourly INTEGER NOT NULL,
         daily INTEGER NOT NULL,
         paused BOOLEAN NOT NULL DEFAULT FALSE,
@@ -311,7 +312,8 @@ pub async fn approve(
          ON CONFLICT (name) DO UPDATE SET
              scopes = $2, kinds = $3, writer = $4, repository = $5, workflow = $6,
              hourly = $7, daily = $8, paused = $9, approved_by = $10, approved_at = $11,
-             environment = $12, known_hash = NULL, seen_hash = NULL",
+             environment = $12, known_hash = NULL, seen_hash = NULL,
+             workflow_changed = FALSE",
     )
     .bind(name)
     .bind(&approval.scopes)
@@ -350,11 +352,7 @@ fn grant_of(row: &sqlx::postgres::PgRow) -> Result<Grant, Refusal> {
         approved_by: row.try_get("approved_by").map_err(failed)?,
         approved_at: row.try_get("approved_at").map_err(failed)?,
         last_commit: row.try_get("last_commit").map_err(failed)?,
-        workflow_changed: {
-            let seen: Option<String> = row.try_get("seen_hash").map_err(failed)?;
-            let known: Option<String> = row.try_get("known_hash").map_err(failed)?;
-            seen.is_some() && seen != known
-        },
+        workflow_changed: row.try_get("workflow_changed").map_err(failed)?,
     })
 }
 
@@ -715,18 +713,31 @@ impl Lock {
     }
 }
 
-/// Waits for, then takes, the lock on `source`'s items.
+/// Takes the lock on `source`'s items in this organization, or refuses at
+/// once where another call holds it: nothing waits holding a connection the
+/// holder may need.
 ///
 /// # Errors
 ///
-/// A refusal where the lock cannot be taken.
+/// A 409 refusal where the source is busy, or a refusal where the lock cannot
+/// be asked for.
 pub async fn lock(held: &Database, source: &str) -> Result<Lock, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-        .bind(format!("cortex-source:{source}"))
-        .execute(&mut *tx)
-        .await
-        .map_err(failed)?;
+    let taken: bool = sqlx::query_scalar(
+        "SELECT pg_try_advisory_xact_lock(hashtextextended(current_schema() || ':' || $1, 0))",
+    )
+    .bind(format!("cortex-source:{source}"))
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(failed)?;
+    if !taken {
+        let _ = tx.rollback().await;
+        return Err(Refusal::new(
+            409,
+            "busy",
+            "Another call is writing this source: try again in a moment.",
+        ));
+    }
     Ok(Lock(tx))
 }
 
@@ -745,8 +756,13 @@ pub async fn saw_run(
     hash: Option<&str>,
 ) -> Result<(), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
+    // Once flagged, it stays flagged until an owner or admin approves the
+    // source again: a later run that sends no hash, or the old one, does not
+    // clear it.
     sqlx::query(
         "UPDATE source_grants SET last_commit = $2, seen_hash = $3,
+             workflow_changed = workflow_changed
+                 OR (known_hash IS NOT NULL AND $3::TEXT IS DISTINCT FROM known_hash),
              known_hash = COALESCE(known_hash, $3)
          WHERE name = $1",
     )
