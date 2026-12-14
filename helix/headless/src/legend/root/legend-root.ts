@@ -70,7 +70,6 @@ import '../../checkbox/index.js'
  * @practice Set `entries="groups"` and the chart's `group-by` for a chart that colors by a column of text. - Spatial Treemap and Spatial Scatter Chart color each group, and the legend lists the groups in the same order.
  * @documentation https://fusion.dev/design/components/legend
  *
- *
  * @event {Event} change - Fired once a toggle has hidden or shown a series.
  * @event {HelixBeforeChangeEvent} helix-before-change - Fired before a toggle hides or shows a series, with the `hidden-series` it would leave. Cancelable.
  *
