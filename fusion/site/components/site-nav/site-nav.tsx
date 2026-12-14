@@ -90,12 +90,7 @@ function ProductGroups({
                         </helix-tag>
                       )}
                     </strong>
-                    {!compact && (
-                      <span>
-                        {product.summary}
-                        {product.stateNote && ` ${product.stateNote.replaceAll('-', '\u2011')}.`}
-                      </span>
-                    )}
+                    {!compact && <span>{product.summary}</span>}
                   </Link>
                   {(product.places.length > 0 || product.part) && (
                     <div className={styles.places}>

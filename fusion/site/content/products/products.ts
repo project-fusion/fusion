@@ -190,7 +190,7 @@ export interface Product {
    * place the state has to be legible.
    */
   state: ProductState
-  /** A line beside the state where the owner set one, such as a date. */
+  /** A line beside the state where the owner set one, such as a date. Shown on the pricing page. */
   stateNote?: string
   /**
    * One line, for the panel's column head and the landing page's card.
@@ -230,14 +230,14 @@ export const PRODUCTS: Product[] = [
     name: 'Folio',
     places: [
       { href: 'https://folio.fusion.dev', title: 'Join the Waitlist' },
-      { href: '/folio#content', title: 'Content' },
+      { href: '/folio#content', title: 'Content Forms' },
     ],
     role: 'The CMS',
     /* Invitation-only from mid-January (launch plan D4); no later date is
        promised here. */
     state: 'Beta',
     stateNote: 'Invitation-only from mid-January',
-    summary: 'A smart, easy CMS for your website.',
+    summary: 'A CMS for your website.',
   },
   {
     body: 'An agent that works with any model and records every step. Hartley answers, researches, and works in your files, by text or voice.',
@@ -247,14 +247,14 @@ export const PRODUCTS: Product[] = [
     mark: 'hartley',
     name: 'Hartley',
     places: [
-      { href: '/hartley#models', title: 'Any Model' },
+      { href: '/hartley#models', title: 'Models' },
       { href: '/hartley#control', title: 'Voice and Approvals' },
     ],
     role: 'The agent',
     /* In alpha on macOS, with nothing to download until signed builds exist,
        so its page asks a reader to join the alpha. */
     state: 'Alpha',
-    summary: 'An agent that works with any model and records every step.',
+    summary: 'An agent that records every step.',
   },
   {
     body: 'A design system of web components. Helix computes a full color palette from your brand color, and every component uses the same tokens, so your interface stays consistent.',
@@ -358,7 +358,7 @@ export const PRODUCTS: Product[] = [
     ],
     role: 'The DNA',
     state: 'Released',
-    summary: 'A design system of web components, themed from your brand color.',
+    summary: 'Web components themed to your brand.',
   },
   {
     body: 'A memory and provenance layer for AI systems. Cortex records what a system knows, where each fact came from, and how far to trust it. The record stays when you replace the model.',
@@ -408,7 +408,7 @@ export const PRODUCTS: Product[] = [
     places: [{ href: '/cortex/docs', title: 'Docs' }],
     role: 'The mind',
     state: 'Released',
-    summary: 'Memory and provenance for AI systems, kept when you change models.',
+    summary: 'Memory and provenance for AI agents.',
   },
   /* **Maps, a product of its own** under Design (the owner, December 13,
      2026), in beta: its tiles at tiles.fusion.dev work today and are free,
@@ -428,7 +428,7 @@ export const PRODUCTS: Product[] = [
     ],
     role: 'The map',
     state: 'Beta',
-    summary: 'Maps in your brand’s colors, on tiles we host.',
+    summary: 'Maps in your brand’s colors.',
   },
 ]
 
