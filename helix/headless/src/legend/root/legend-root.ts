@@ -80,18 +80,6 @@ import '../../checkbox/index.js'
  * @csspart entry-hidden - An entry whose series is hidden. Set alongside `entry`.
  * @csspart list - The list of entries, a `toolbar` under `toggles`.
  * @csspart more - With `overflow="more"`, the "+N more" button after the entries that fit, which opens `more-panel`. Hidden while every entry fits.
- * @csspart more-item - The list item that holds `more`, last in `list`.
- * @csspart more-panel - The panel `more` opens, a dialog in the top layer holding every entry.
- * @csspart more-header - The panel's top line, holding `more-title` and `more-count`.
- * @csspart more-title - The panel's heading: the legend's name.
- * @csspart more-count - Under `toggles`, how many entries are shown of how many there are.
- * @csspart more-find - The field that narrows the panel's entries by name.
- * @csspart more-entries - The list of entries in the panel.
- * @csspart more-entry - One entry in the panel. Carries `data-series`, its palette slot.
- * @csspart more-entry-hidden - Added to `more-entry` while its series is hidden.
- * @csspart more-swatch - The mark in the entry's color, before its name in the panel.
- * @csspart more-name - An entry's name in the panel.
- * @csspart more-entry-count - Under `entries="groups"`, how many rows the entry's group holds.
  * @csspart more-checkbox - Under `toggles`, the `Checkbox` that shows or hides an entry's series. Its own parts are forwarded as `more-checkbox-box`, `more-checkbox-control`, `more-checkbox-field`, `more-checkbox-label`, `more-checkbox-mark` and `more-checkbox-mark-checked`.
  * @csspart more-checkbox-box - The box drawn for an entry's checkbox.
  * @csspart more-checkbox-control - The native input inside an entry's checkbox.
@@ -99,12 +87,24 @@ import '../../checkbox/index.js'
  * @csspart more-checkbox-label - The label beside an entry's box.
  * @csspart more-checkbox-mark - The check mark on an entry's box.
  * @csspart more-checkbox-mark-checked - Added to `more-checkbox-mark` while the entry's series shows.
- * @csspart more-none - What the panel says where nothing matches the field.
+ * @csspart more-count - Under `toggles`, how many entries are shown of how many there are.
+ * @csspart more-entries - The list of entries in the panel.
+ * @csspart more-entry - One entry in the panel. Carries `data-series`, its palette slot.
+ * @csspart more-entry-count - Under `entries="groups"`, how many rows the entry's group holds.
+ * @csspart more-entry-hidden - Added to `more-entry` while its series is hidden.
+ * @csspart more-find - The field that narrows the panel's entries by name.
  * @csspart more-footer - Under `toggles`, the row holding Show All and Hide All.
- * @csspart more-show-all - The `Button` that shows every series.
- * @csspart more-show-all-button - The native button inside `more-show-all`.
+ * @csspart more-header - The panel's top line, holding `more-title` and `more-count`.
  * @csspart more-hide-all - The `Button` that hides every series.
  * @csspart more-hide-all-button - The native button inside `more-hide-all`.
+ * @csspart more-item - The list item that holds `more`, last in `list`.
+ * @csspart more-name - An entry's name in the panel.
+ * @csspart more-none - What the panel says where nothing matches the field.
+ * @csspart more-panel - The panel `more` opens, a dialog in the top layer holding every entry.
+ * @csspart more-show-all - The `Button` that shows every series.
+ * @csspart more-show-all-button - The native button inside `more-show-all`.
+ * @csspart more-swatch - The mark in the entry's color, before its name in the panel.
+ * @csspart more-title - The panel's heading: the legend's name.
  * @csspart name - One series name.
  * @csspart toggle - The button around a name under `toggles`, which hides or shows its series.
  */
