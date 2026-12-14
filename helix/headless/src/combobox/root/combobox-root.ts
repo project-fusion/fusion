@@ -618,7 +618,8 @@ export class HelixHeadlessCombobox extends MixinControllerOpen(
   private emptied = false
 
   /** Where the highlight goes when an arrow opens the list. */
-  private opening: 'first' | 'last' | 'selected' | undefined = undefined
+  /* `none` where a pointer opened it, so an option picked last time is not lit again until one is pointed at (December 14, 2026). */
+  private opening: 'first' | 'last' | 'none' | 'selected' | undefined = undefined
 
   /** Hears an option's words change, which no slot reports. See `Select`. */
   private watcher: MutationObserver | undefined = undefined
@@ -1410,6 +1411,9 @@ export class HelixHeadlessCombobox extends MixinControllerOpen(
     this.partNamed('control')?.focus()
     this.refocusing = false
     if (!this.open && !(this.openOn === 'manual' && onText)) {
+      if (event.detail > 0) {
+        this.opening = 'none'
+      }
       this.requestOpen(true)
     }
   }

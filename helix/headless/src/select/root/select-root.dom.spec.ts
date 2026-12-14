@@ -786,3 +786,34 @@ describe('an option whose definition loads after it was added', () => {
     expect(part(host, 'value')?.textContent?.trim()).toBe('Two')
   })
 })
+
+/* A pointer opens the list with no option lit until one is pointed at, as
+   Menu has it; Enter and Space light the chosen option, or the first. A click
+   from a mouse, pen or touch counts its presses in `detail`, and one a key
+   makes has none. */
+describe('how the list opens', () => {
+  const click = (target: HTMLElement, detail: number) =>
+    target.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, detail }),
+    )
+  const lit = (host: HTMLElement) =>
+    [...host.querySelectorAll('helix-headless-option')].filter((option) =>
+      hasState(option as HTMLElement, 'active'),
+    )
+
+  test('opened by a pointer, lights no option', async () => {
+    const host = (await select('value="two"')) as Updatable & { open: boolean }
+    click(part(host, 'trigger') as HTMLElement, 1)
+    await settle(host)
+    expect(host.open).toBe(true)
+    expect(lit(host)).toHaveLength(0)
+  })
+
+  test('opened by Enter or Space, lights the chosen option', async () => {
+    const host = (await select('value="two"')) as Updatable & { open: boolean }
+    click(part(host, 'trigger') as HTMLElement, 0)
+    await settle(host)
+    expect(host.open).toBe(true)
+    expect(lit(host).map((option) => option.getAttribute('value'))).toEqual(['two'])
+  })
+})

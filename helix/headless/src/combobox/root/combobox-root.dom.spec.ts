@@ -1371,3 +1371,40 @@ describe('the caret with no stylesheet', () => {
     expect(caret?.getAttribute('height')).toBe('1em')
   })
 })
+
+/* A pointer opens the list with no option lit until one is pointed at, even
+   one the keys lit the last time it was open, as Menu and Select have it. */
+describe('how the list opens by a pointer', () => {
+  const lit = (host: HTMLElement) =>
+    [...host.querySelectorAll('helix-headless-option')].filter((option) =>
+      hasState(option as HTMLElement, 'active'),
+    )
+
+  test('lights no option, though the keys lit one the last time', async () => {
+    const host = (await combobox()) as Updatable & { open: boolean }
+    const field = part(host as HTMLElement, 'field') as HTMLElement
+    const click = () =>
+      field.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, detail: 1 }),
+      )
+    click()
+    await settle(host)
+    expect(host.open).toBe(true)
+    control(host).dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        key: 'ArrowDown',
+      }),
+    )
+    await settle(host)
+    expect(lit(host as HTMLElement)).toHaveLength(1)
+    host.open = false
+    await settle(host)
+    click()
+    await settle(host)
+    expect(host.open).toBe(true)
+    expect(lit(host as HTMLElement)).toHaveLength(0)
+  })
+})

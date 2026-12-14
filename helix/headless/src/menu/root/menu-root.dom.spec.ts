@@ -24,6 +24,7 @@ beforeAll(async () => {
 type Menu = HTMLElement & {
   open: boolean
   toggleOpen(): boolean
+  hide(): void
   updateComplete: Promise<boolean>
 }
 type Item = HTMLElement & { checked: boolean; disabled: boolean; value: string }
@@ -963,10 +964,14 @@ describe('the trigger of a menu', () => {
      pointed at; the keys open it on the first row. A click from a mouse
      counts its presses in `detail`, and Enter or Space on a button sends one
      with none. */
+  const slotOf = (host: Menu): HTMLSlotElement =>
+    host.shadowRoot?.querySelector('slot[name="trigger"]') as HTMLSlotElement
+
   test('opened by a pointer, focuses the panel and lights no row', async () => {
     const host = await menu(rows)
-    const trigger = host.querySelector('[slot="trigger"]') as HTMLElement
-    trigger.dispatchEvent(
+    /* On the trigger's slot, which is where the menu listens: happy-dom does
+       not carry a slotted element's click to its slot. */
+    slotOf(host).dispatchEvent(
       new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, detail: 1 }),
     )
     const items = await settleRows(host)
@@ -980,10 +985,39 @@ describe('the trigger of a menu', () => {
     expect(items[0]?.ownerDocument.activeElement).toBe(at(items, 0))
   })
 
-  test('opened by Enter or Space, focuses the first row', async () => {
+  /* Focus goes back to the trigger with a ring only where the keys were used:
+     WebKit counts a focus a script moves as one the keyboard made. */
+  test('used by a pointer alone, gives focus back to the trigger with no ring', async () => {
     const host = await menu(rows)
     const trigger = host.querySelector('[slot="trigger"]') as HTMLElement
-    trigger.dispatchEvent(
+    const asked: (FocusOptions | undefined)[] = []
+    const focus = trigger.focus.bind(trigger)
+    trigger.focus = (options?: FocusOptions) => {
+      asked.push(options)
+      focus(options)
+    }
+    slotOf(host).dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, detail: 1 }),
+    )
+    await settleRows(host)
+    await host.updateComplete
+    host.hide()
+    await host.updateComplete
+    expect(asked.at(-1)).toEqual({ focusVisible: false } as FocusOptions)
+
+    pressOn(trigger, 'ArrowDown')
+    await settleRows(host)
+    await host.updateComplete
+    host.hide()
+    await host.updateComplete
+    expect(asked.at(-1)).toEqual({ focusVisible: true } as FocusOptions)
+  })
+
+  test('opened by Enter or Space, focuses the first row', async () => {
+    const host = await menu(rows)
+    /* On the trigger's slot, which is where the menu listens: happy-dom does
+       not carry a slotted element's click to its slot. */
+    slotOf(host).dispatchEvent(
       new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, detail: 0 }),
     )
     const items = await settleRows(host)
