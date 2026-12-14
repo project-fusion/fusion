@@ -1,0 +1,7 @@
+/* **The field needs a box to fill.** An empty state is as tall as its words,
+   so the example gives the field the height of a panel's first screen, with
+   a card's corners, as an assistant's empty panel would have. */
+helix-dot-field {
+  block-size: 24rem;
+  border-radius: var(--helix-radii-md);
+}

@@ -77,29 +77,13 @@ interface Dot {
 export class HelixDotField extends HelixElement {
   static override styles: CSSResultGroup = styles
 
-  /** The distance between dots, in pixels. */
-  @property({ converter: numberConverter('spacing', 22) })
-  spacing = 22
-
-  /** A dot's radius at rest, in pixels. */
-  @property({ converter: numberConverter('size', 1.25) })
-  size = 1.25
-
-  /** How much a dot under an arm grows, in pixels of radius. */
-  @property({ converter: numberConverter('swell', 0.5) })
-  swell = 0.5
-
   /** How far down the box the dots reach at the middle, from 0 to 1 of its height. The fade rises toward the sides in an arc. */
   @property({ converter: numberConverter('fade', 0.62) })
   fade = 0.62
 
-  /** How long one turn of the arms takes, such as `20s` or `20000`. */
-  @property({ converter: timeConverter('period', 20_000) })
-  period = 20_000
-
-  /** Whether the arms turn: `turn`, or `none` to keep the field still always. Reflected. */
+  /** Whether the arms turn: absent, they turn; `none` keeps the field still always. Reflected. */
   @property({ reflect: true })
-  motion: 'none' | 'turn' = 'turn'
+  motion?: 'none' | 'turn'
 
   /** Where the arms turn about, across the box, from 0 to 1. */
   @property({ attribute: 'origin-x', converter: numberConverter('origin-x', 0.5) })
@@ -108,6 +92,22 @@ export class HelixDotField extends HelixElement {
   /** Where the arms turn about, down the box, from 0 to 1. */
   @property({ attribute: 'origin-y', converter: numberConverter('origin-y', 0.46) })
   originY = 0.46
+
+  /** How long one turn of the arms takes, such as `20s` or `20000`. */
+  @property({ converter: timeConverter('period', 20_000) })
+  period = 20_000
+
+  /** A dot's radius at rest, in pixels. */
+  @property({ converter: numberConverter('size', 1.25) })
+  size = 1.25
+
+  /** The distance between dots, in pixels. */
+  @property({ converter: numberConverter('spacing', 22) })
+  spacing = 22
+
+  /** How much a dot under an arm grows, in pixels of radius. */
+  @property({ converter: numberConverter('swell', 0.5) })
+  swell = 0.5
 
   private dots: Dot[] = []
   private context: CanvasRenderingContext2D | null = null
