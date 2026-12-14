@@ -31,6 +31,16 @@
   vertical-align: middle;
 }
 
+/* **`sm`, a step down for a count on a navigation tile** (the owner, December
+   14, 2026): the mark at 0.875 of the badge token, 14px where the token is
+   16, so it still follows density, and the count at 10px, which is the
+   badge's own size rather than a step of the type scale. The weight, the
+   ring and the corner are unchanged. */
+:host([size="sm"]) {
+  --_badge-size: calc(var(--helix-size-badge) * 0.875);
+  --_badge-text: calc(var(--helix-text-xs) * 10 / 12);
+}
+
 [part="indicator"] {
   align-items: center;
   /* **`primary-surface`, not `primary`.** The ink here is
