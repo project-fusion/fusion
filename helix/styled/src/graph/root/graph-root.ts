@@ -4,6 +4,9 @@ import type { CSSResultGroup } from 'lit'
 import { styles as liveStyles } from '../../shared/live/live.css.js'
 import { styles as viewportStyles } from '../../shared/viewport/viewport.css.js'
 import { styles } from './graph-root.css.js'
+/* The panel `legend-overflow="more"` opens composes these. */
+import '../../button/index.js'
+import '../../checkbox/index.js'
 import '../../icon-button/index.js'
 import '../../tooltip/index.js'
 
