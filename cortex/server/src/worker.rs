@@ -480,27 +480,38 @@ impl Worker {
         let mut done = 0;
         for chunk in pending.chunks(EMBED_BATCH) {
             let texts: Vec<&str> = chunk.iter().map(|fact| fact.content.as_str()).collect();
-            let vectors = if let Ok(vectors) = embedder.embed(&texts, Purpose::Document).await {
-                called = true;
-                vectors.into_iter().map(Some).collect()
-            } else {
-                let mut one_by_one = Vec::with_capacity(chunk.len());
-                for fact in chunk {
-                    if let Ok(mut vector) = embedder
-                        .embed(&[fact.content.as_str()], Purpose::Document)
-                        .await
-                    {
-                        called = true;
-                        one_by_one.push(vector.pop());
-                    } else {
-                        self.refused
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner)
-                            .insert(fact.id, Instant::now() + FAILED_WAIT);
-                        one_by_one.push(None);
-                    }
+            let vectors = match embedder.embed(&texts, Purpose::Document).await {
+                Ok(vectors) => {
+                    called = true;
+                    vectors.into_iter().map(Some).collect()
                 }
-                one_by_one
+                // An outage, a rate limit or a refused key ends the step
+                // with nothing skipped: the same facts are tried next pass.
+                Err(error) if !rejected(&error) => break,
+                Err(_) => {
+                    let mut one_by_one = Vec::with_capacity(chunk.len());
+                    for fact in chunk {
+                        match embedder
+                            .embed(&[fact.content.as_str()], Purpose::Document)
+                            .await
+                        {
+                            Ok(mut vector) => {
+                                called = true;
+                                one_by_one.push(vector.pop());
+                            }
+                            Err(error) if rejected(&error) => {
+                                self.refused
+                                    .lock()
+                                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                    .insert(fact.id, Instant::now() + FAILED_WAIT);
+                                one_by_one.push(None);
+                            }
+                            // Anything else stops trying for this pass.
+                            Err(_) => break,
+                        }
+                    }
+                    one_by_one
+                }
             };
             for (fact, embedding) in chunk.iter().zip(vectors) {
                 let Some(embedding) = embedding else { continue };
@@ -514,5 +525,17 @@ impl Worker {
             }
         }
         (called, done)
+    }
+}
+
+/// Whether `error` says the model would not take the input it was sent, so
+/// the facts of a batch are worth trying one at a time: a 400, 413 or 422,
+/// or a reply the client could not use. An outage, a rate limit, a refused
+/// key or an empty balance says nothing about the facts.
+fn rejected(error: &Error) -> bool {
+    match error {
+        Error::Status { status, .. } => matches!(status, 400 | 413 | 422),
+        Error::Provider(_) | Error::InvalidOutput(_) => true,
+        _ => false,
     }
 }
