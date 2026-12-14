@@ -26,7 +26,7 @@
   - paragraph: Works in React, Angular, Vue, Svelte, or no framework.
   - figure:
     - img "What goes into Fusion and what comes out Your brand, your code and your decisions flow into Fusion. Out of it come Helix, which checks every screen, and Cortex, which keeps every decision with its reason.": What you bring your brand your code your decisions What comes out Helix every screen, checked Cortex every decision kept with its reason
-  - heading "AI Writes a Screen in Seconds, and Every Agent Writes a Different One" [level=2]
+  - heading "Every Agent Writes a Different Screen" [level=2]
   - paragraph: Helix gives every agent the same components and checks what each one writes.
   - paragraph: Theming
   - paragraph: Set Your Brand With One Color
