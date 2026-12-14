@@ -331,18 +331,6 @@ impl Server {
     /// once. The request's episodes are written with the ids it chose when
     /// it was made, so an approval tried again writes each once.
     async fn approve(on: &On<'_>, id: Uuid) -> Answered {
-        #[derive(Default, Deserialize)]
-        struct Asked {
-            #[serde(default)]
-            leave_out: Vec<Uuid>,
-        }
-        let body = on.request.body();
-        let asked: Asked = if body.iter().all(u8::is_ascii_whitespace) {
-            Asked::default()
-        } else {
-            serde_json::from_slice(body)
-                .map_err(|_| bad("Name the items to leave out by their episodes' ids."))?
-        };
         let found = requests::one(&on.held, id)
             .await?
             .ok_or_else(|| Refusal::not_found("No such request."))?;
@@ -351,25 +339,8 @@ impl Server {
                 "Only the person who asked approves a request.",
             ));
         }
-        // A request half approved before (the service stopped midway) is
-        // finished as it was begun, items left out then already gone, and
-        // counts once against the day's approvals.
         let resumed = found.state == "approving";
-        let leave_out: Vec<Uuid> = if resumed { Vec::new() } else { asked.leave_out };
-        if leave_out
-            .iter()
-            .any(|episode| !found.items.iter().any(|item| item.episode == *episode))
-        {
-            return Err(bad("Leave out only items of this request."));
-        }
-        if !found.items.is_empty()
-            && found
-                .items
-                .iter()
-                .all(|item| leave_out.contains(&item.episode))
-        {
-            return Err(bad("Leave out fewer items, or decline the request."));
-        }
+        let leave_out = chosen(on.request.body(), &found)?;
         if !resumed
             && !requests::shift_leaving(&on.held, id, "pending", "approving", &leave_out).await?
         {
@@ -766,4 +737,54 @@ impl Server {
             .collect();
         Ok(answer(StatusCode::OK, json!({ "facts": facts })))
     }
+}
+
+/// The items a person leaves out of an approval, from the body
+/// `{"leave_out": [episode]}`, checked against the request `found`: only
+/// its own items, never all of them, and none once a stopped approval is
+/// resumed, which finishes as it began. An empty body leaves nothing out;
+/// an unknown key is refused, so a misspelling never approves everything.
+fn chosen(body: &[u8], found: &Pending) -> Result<Vec<Uuid>, Refusal> {
+    #[derive(Default, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Asked {
+        #[serde(default)]
+        leave_out: Vec<Uuid>,
+    }
+    let asked: Asked = if body.iter().all(u8::is_ascii_whitespace) {
+        Asked::default()
+    } else {
+        serde_json::from_slice(body)
+            .map_err(|_| bad("Name the items to leave out by their episodes' ids."))?
+    };
+    // A request half approved before (the service stopped midway) is
+    // finished as it was begun, items left out then already gone, and
+    // counts once against the day's approvals.
+    let resumed = found.state == "approving";
+    if resumed && !asked.leave_out.is_empty() {
+        return Err(Refusal::new(
+            409,
+            "conflict",
+            "The approval began with its items: finish it as it began.",
+        ));
+    }
+    if asked.leave_out.len() > requests::ITEMS {
+        return Err(bad(format!("Leave out at most {} items.", requests::ITEMS)));
+    }
+    let leave_out = asked.leave_out;
+    if leave_out
+        .iter()
+        .any(|episode| !found.items.iter().any(|item| item.episode == *episode))
+    {
+        return Err(bad("Leave out only items of this request."));
+    }
+    if !found.items.is_empty()
+        && found
+            .items
+            .iter()
+            .all(|item| leave_out.contains(&item.episode))
+    {
+        return Err(bad("Leave out fewer items, or decline the request."));
+    }
+    Ok(leave_out)
 }

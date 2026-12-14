@@ -1229,11 +1229,74 @@ async fn a_person_leaves_an_item_out_and_reads_what_became_of_the_request() {
         assert!(read["request"]["decided_at"].is_string(), "{read}");
         assert_eq!(read["request"]["items"], json!([]), "a decided request holds no text");
 
+        let (status, _) = world
+            .call("page-alice", Method::POST, &approve, json!({ "leaveOut": [flagged] }))
+            .await;
+        assert_ne!(status, StatusCode::OK, "a misspelled key never approves everything");
+
         let declined = world.ask("cli-alice", "never mind").await;
         let other = format!("requests/{declined}");
         world.call("cli-alice", Method::DELETE, &other, json!({})).await;
         let (_, read) = world.call("cli-alice", Method::GET, &other, json!({})).await;
         assert_eq!(read["request"]["state"], "withdrawn");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn an_approval_resumed_after_a_leave_out_writes_only_what_was_kept() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let (_, asked) = world
+            .call(
+                "cli-alice",
+                Method::POST,
+                "requests",
+                json!({
+                    "purpose": "share",
+                    "items": [
+                        { "text": "Kept.", "scope": { "kind": "organization" } },
+                        { "text": "Left out.", "scope": { "kind": "organization" } },
+                    ],
+                }),
+            )
+            .await;
+        let request: Uuid = asked["request"]["id"].as_str().unwrap().parse().unwrap();
+        // The service stopped after the leave-out began the approval, as
+        // shift_leaving leaves the row: approving, with the kept item alone.
+        world
+            .sql(
+                "UPDATE requests SET state = 'approving', decided_at = now(),
+                     items = jsonb_build_array(items->0)
+                 WHERE id = $1",
+                request,
+            )
+            .await;
+        let approve = format!("requests/{request}/approve");
+        let left = asked["request"]["items"][1]["episode"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let (status, _) = world
+            .call(
+                "page-alice",
+                Method::POST,
+                &approve,
+                json!({ "leave_out": [left] }),
+            )
+            .await;
+        assert_eq!(
+            status,
+            StatusCode::CONFLICT,
+            "a resumed approval finishes as it began"
+        );
+        let (status, _) = world
+            .call("page-alice", Method::POST, &approve, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        let episodes = store.episodes().await.unwrap();
+        assert_eq!(episodes.len(), 1);
+        assert_eq!(episodes[0].content, "Kept.");
     })
     .await;
 }
