@@ -49,7 +49,7 @@ const SMALLEST = 2
 /** How large a name is drawn, in pixels, a hub's name, and a hub's count. */
 const NAME = 12
 /** A name's size in a group opened on a wide drawing. */
-const OPENED_NAME = 15
+const OPENED_NAME = 17
 const HUB_NAME = 13
 const COUNT = 11
 
@@ -88,6 +88,16 @@ const grown = (box: Box, by: number): Box => ({
 
 /** How much a curve's turning past a quarter turn weighs, a radian at a time. */
 const TURN = 30
+
+/** How much a link's crossing a spoke weighs: a line across a spoke reads as a knot in the fan (radial review, December 13, 2026). */
+const CROSS = 3
+
+/** Whether the segments `a`–`b` and `c`–`d` cross. */
+const crosses = (a: Point, b: Point, c: Point, d: Point): boolean => {
+  const side = (p: Point, q: Point, r: Point): number =>
+    (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+  return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0
+}
 
 /** How many control points a side the search for a link's route tries across the drawing. */
 const GRID = 8
@@ -389,7 +399,11 @@ export const radialDriver = (
     const tall = height - 36 - room.top - room.bottom
     /* A phone's names take two lines, so its rows are never closer than two lines and a gap. */
     const least = isNarrow() ? 42 : 28
-    return Math.max(least, Math.min(tall / Math.max(count, 1), width >= 900 ? 72 : 52))
+    /* A wide drawing's few notes spread over its height, up to a generous row, so the open group fills the drawing (radial review, December 13, 2026). */
+    return Math.max(
+      least,
+      Math.min(tall / Math.max(width >= 900 ? count + 1 : count, 1), width >= 900 ? 120 : 52),
+    )
   }
 
   /**
@@ -420,7 +434,7 @@ export const radialDriver = (
        each name up to two lines, since the controls moved to the bottom. */
     const sides = twoSided(members.length)
     const scale = rowOf(sides ? Math.ceil(members.length / 2) : members.length)
-    const across = (isNarrow() ? 64 : 84) / scale
+    const across = (isNarrow() ? 64 : 112) / scale
     const left = sides ? Math.ceil(members.length / 2) : 0
     members.forEach((node, index) => {
       const onLeft = index < left
@@ -614,12 +628,28 @@ export const radialDriver = (
       .filter((node) => !looks?.node(node.id).hidden && !away(groupOf(node.id) ?? options.center))
       .map((node) => {
         /* Kept a little way off, so a link never seems to point at a dot it passes. */
-        const r = (radiusOf(node.size) + 9) / view.scale
+        const r = (radiusOf(node.size) + 14) / view.scale
         return {
           box: { bottom: node.y + r, left: node.x - r, right: node.x + r, top: node.y - r },
           id: node.id,
         }
       })
+    /* The spokes a line may cross: hub to note, and the center's hub to each other hub. */
+    const middleHub = hubAt.get(options.center ?? '')
+    const spokeLines: { ends: readonly string[]; from: Point; to: Point }[] = [
+      ...[...nodes.values()]
+        .filter((node) => !looks?.node(node.id).hidden && !away(groupOf(node.id) ?? options.center))
+        .map((node) => ({ ends: [node.id], from: hubOf(node.id), to: node as Point })),
+      ...(middleHub && focus === undefined
+        ? [...hubAt.entries()]
+            .filter(([name]) => name !== (options.center ?? ''))
+            .map(([, hub]) => ({
+              ends: [] as string[],
+              from: middleHub as Point,
+              to: hub as Point,
+            }))
+        : []),
+    ]
     /* How many of the curve's points fall on a pill, so a line can bend around one instead of through it. */
     const hits = (from: Point, bend: Bend, to: Point, ends: readonly string[]): number => {
       /* A pill weighs most: a line through one reads as a link to its group. A name or a dot only crowds. */
@@ -635,15 +665,27 @@ export const radialDriver = (
       /* So does turning: a hook into a dot reads as a knot, not a link. */
       let turned = 0
       let heading: number | undefined
+      /* And a sharp corner most of all: a curve should sweep, not kink. */
+      let sharpest = 0
       for (let step = 1; step <= 24; step += 1) {
         const at = step / 24
         const { x, y } = along(from, bend, to, at)
         run += Math.hypot(x - last.x, y - last.y)
         const toward = Math.atan2(y - last.y, x - last.x)
         if (heading !== undefined) {
-          turned += Math.abs(Math.atan2(Math.sin(toward - heading), Math.cos(toward - heading)))
+          const bent = Math.abs(Math.atan2(Math.sin(toward - heading), Math.cos(toward - heading)))
+          turned += bent
+          sharpest = Math.max(sharpest, bent)
         }
         heading = toward
+        for (const spoke of spokeLines) {
+          if (
+            !spoke.ends.some((end) => ends.includes(end)) &&
+            crosses(last, { x, y }, spoke.from, spoke.to)
+          ) {
+            count += CROSS
+          }
+        }
         last = { x, y }
         /* The ends are left out: a line leaves a dot that may sit beside a pill. */
         if (step < 2 || step > 22) {
@@ -661,7 +703,12 @@ export const radialDriver = (
         }
       }
       const chord = Math.hypot(to.x - from.x, to.y - from.y) || 1
-      return count + (run / chord - 1) * DETOUR + Math.max(0, turned - Math.PI / 2) * TURN
+      return (
+        count +
+        (run / chord - 1) * DETOUR +
+        Math.max(0, turned - Math.PI / 2) * TURN +
+        Math.max(0, sharpest - 0.3) * TURN * 8
+      )
     }
     /* Control points across the drawing, for curves no bow or turn found clear. */
     const spread = boundsOf()
@@ -779,6 +826,14 @@ export const radialDriver = (
       if (!bend) {
         let least = Infinity
         for (const one of bends) {
+          /* A second control point behind the first folds the curve back on itself, a cusp, never a sweep. */
+          if (
+            (one.second.x - one.first.x) * (to.x - from.x) +
+              (one.second.y - one.first.y) * (to.y - from.y) <
+            0
+          ) {
+            continue
+          }
           const count = hits(from, one, to, [link.source, link.target])
           if (count < least) {
             least = count
@@ -1348,7 +1403,7 @@ export const radialDriver = (
     /* Either side of the hub, the hub in the middle; in one column, the hub
        and its names centered across, the pill clear of the start where they
        do not fit. */
-    const across = isNarrow() ? 64 : 84
+    const across = isNarrow() ? 64 : 112
     const block = pill / 2 + across + 14 + named
     const atX = sides ? width / 2 : Math.max(18 + pill / 2, (width - block) / 2 + pill / 2)
     return {
