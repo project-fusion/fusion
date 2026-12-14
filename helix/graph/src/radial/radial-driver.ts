@@ -162,18 +162,40 @@ const escaped = (text: string): string =>
       ] as string,
   )
 
-/** How wide a name is drawn, measured without a canvas, as the other drivers measure it. */
-const widthOf = (text: string, size: number): number => text.length * size * 0.56
+/**
+ * How wide a name is drawn at `size` in the drawing's units, as the drawing
+ * that last drew measures it, or `undefined` where nothing can measure.
+ * **A name is measured as the drawing draws it**: at a fraction of a pixel
+ * inside a scaled drawing, a browser rounds a face's size up, and the names
+ * drew up to a quarter wider than any estimate by their characters or a
+ * canvas at a whole size (memory map at 1,000 notes, December 14, 2026),
+ * so names placed clear of each other overlapped.
+ */
+let measure: (text: string, size: number) => number | undefined = () => undefined
+
+/** The most widths a drawing keeps before the oldest are let go. */
+const MEASURED_MOST = 4000
+
+/** How wide a name is drawn: measured by the drawing where it can, and estimated by its characters where it cannot, as the other drivers estimate it. */
+const widthOf = (text: string, size: number): number =>
+  measure(text, size) ?? text.length * size * 0.56
 
 /** A name cut at a word to fit `width`, with an ellipsis where it was cut. */
 const fitted = (text: string, width: number, size: number): string => {
   if (widthOf(text, size) <= width) {
     return text
   }
-  const room = Math.max(1, Math.floor(width / (size * 0.56)) - 1)
-  const cut = text.slice(0, room)
-  const space = cut.lastIndexOf(' ')
-  return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[,;:.]$/, '').trimEnd()}…`
+  let room = Math.max(1, Math.floor(width / (size * 0.56)) - 1)
+  for (;;) {
+    const cut = text.slice(0, room)
+    const space = cut.lastIndexOf(' ')
+    const shown = `${(space > 0 ? cut.slice(0, space) : cut).replace(/[,;:.]$/, '').trimEnd()}…`
+    /* The estimate's cut can still run wide in a wide face: shorter, a word at a time, until it fits. */
+    if (room <= 1 || widthOf(shown, size) <= width) {
+      return shown
+    }
+    room = space > 0 ? space : room - 1
+  }
 }
 
 /** A name in at most `most` rows of `width` pixels, two unless asked, broken between words, the last cut to fit. */
@@ -263,6 +285,39 @@ export const radialDriver = (
   const notes = layer('notes')
   const hubs = layer('hubs')
   const names = layer('names')
+  /* A hidden name the drawing measures each name with, in its own face and units. */
+  const probe = document.createElementNS(SVG, 'text')
+  probe.setAttribute('visibility', 'hidden')
+  probe.setAttribute('font-weight', '600')
+  probe.setAttribute('aria-hidden', 'true')
+  /* In the drawing itself, under its view, so it measures in the names' own units. */
+  svg.append(probe)
+  /** Each name's width by its face, size and text, kept until the drawing's scale changes how it rounds. */
+  const widths = new Map<string, number>()
+  const measureIn =
+    (font: string) =>
+    (text: string, size: number): number | undefined => {
+      if (typeof probe.getComputedTextLength !== 'function' || !probe.isConnected) {
+        return undefined
+      }
+      const key = `${font}|${size}|${text}`
+      const known = widths.get(key)
+      if (known !== undefined) {
+        return known
+      }
+      probe.setAttribute('font-family', font)
+      probe.setAttribute('font-size', String(size))
+      probe.textContent = text
+      const width = probe.getComputedTextLength()
+      if (!Number.isFinite(width) || width <= 0) {
+        return undefined
+      }
+      if (widths.size >= MEASURED_MOST) {
+        widths.delete(widths.keys().next().value as string)
+      }
+      widths.set(key, width)
+      return width
+    }
   names.setAttribute('paint-order', 'stroke')
   names.setAttribute('stroke-linejoin', 'round')
   names.setAttribute('pointer-events', 'none')
@@ -326,7 +381,7 @@ export const radialDriver = (
   }
 
   /**
-   * How much wider than tall the ring is drawn. **A wide drawing stretches
+   * How much wider than tall the ring is drawn, below 1 taller. **A wide drawing stretches
    * the ring across**, so the fans and their names use the width instead of
    * leaving a band empty either side: a round ring fitted to the height used
    * under half of a 1440 frame (radial review, December 13, 2026).
@@ -337,10 +392,21 @@ export const radialDriver = (
       return 1
     }
     const room = clearing()
-    const ratio = (width - room.left - room.right) / Math.max(height - room.top - room.bottom, 1)
-    /* A phone's ring has no names beside it, so it is stretched until it fills the width as it fills the height. */
+    /* On a phone each hub's pill hangs half its width past the ring either side, so the ring has the width less the widest pill to stand in. */
+    const pill =
+      width < LINKS_FROM
+        ? Math.max(
+            0,
+            ...groups.map(
+              (group) => pillOf(group.name, countOf(group.name), false, shrink()).width,
+            ),
+          )
+        : 0
+    const ratio =
+      (width - room.left - room.right - pill) / Math.max(height - room.top - room.bottom, 1)
+    /* A phone's ring has no names beside it, so it fills the width as it fills the height: wider than tall on a phone held sideways, and **taller than wide on one held upright**, so ten pills stand apart down its height instead of crowding its width (memory map at ten groups, December 14, 2026). */
     return width < LINKS_FROM
-      ? Math.min(1.6, Math.max(1, ratio / 0.93))
+      ? Math.min(1.6, Math.max(0.55, ratio / 0.93))
       : Math.min(1.6, Math.max(1, ratio / 1.5))
   }
 
@@ -1008,6 +1074,7 @@ export const radialDriver = (
       return
     }
     const current = looks
+    measure = measureIn(current.font)
     const marks: string[] = []
     for (const { box, name } of pills()) {
       const group = groups.find((one) => one.name === name)
@@ -1036,6 +1103,7 @@ export const radialDriver = (
       return
     }
     const current = looks
+    measure = measureIn(current.font)
     const size = NAME / view.scale
     const halo = 3 / view.scale
     /* The frame's own controls and panel, in the drawing's units, so a name never runs under them. */
