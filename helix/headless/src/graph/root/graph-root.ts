@@ -7,6 +7,7 @@ import {
   MixinControllerActive,
   MixinViewport,
   numberConverter,
+  PopoverController,
   SCROLLER_RULE,
   scrollRoom,
   scrollWithin,
@@ -35,10 +36,13 @@ import {
   HelixGraphSignalEvent,
   HelixGraphZoomEvent,
 } from '../events/index.js'
+import '../../button/index.js'
+import '../../checkbox/index.js'
 import '../../icon-button/index.js'
 import '../../tooltip/index.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
+import { fitEntries, renderList } from '../../legend/overflow.js'
 import {
   type Adjacency,
   adjacencyOf,
@@ -99,7 +103,11 @@ const LONG_LAYOUT = 5000
  * Set `legend` to name the groups over the drawing, each a button that shows
  * or hides its notes. `hiddenGroups` holds the groups turned off, and the
  * list holds only what the drawing shows. `focusedGroup` names a group a
- * renderer has moved in on, which the legend marks and the list narrows to. The legend is a toolbar and one tab
+ * renderer has moved in on, which the legend marks and the list narrows to.
+ * With `legend-overflow="more"` the legend keeps to `legend-lines` lines,
+ * one by default, and a "+N more" button after the groups that fit opens
+ * every group in a panel: a field that finds a group by name, a checkbox and
+ * a count of notes for each, and Show All and Hide All. The legend is a toolbar and one tab
  * stop: the arrow keys, Home, End and a group's first letters move between
  * its buttons, and Space or Enter presses one. The pan and zoom buttons are
  * a toolbar and one tab stop too, the arrow keys moving between them by where
@@ -172,6 +180,31 @@ const LONG_LAYOUT = 5000
  * @csspart legend-item-focused - The group in the legend that `focusedGroup` names, the one a renderer has moved in on.
  * @csspart legend-item-hidden - A group in the legend whose notes are hidden.
  * @csspart legend-swatch - The mark in a group's color, before its name.
+ * @csspart legend-more - With `legend-overflow="more"`, the "+N more" button after the groups that fit, last in `legend`, which opens `legend-more-panel`. Hidden while every group fits.
+ * @csspart legend-more-panel - The panel `legend-more` opens, a dialog in the top layer holding every group.
+ * @csspart legend-more-header - The panel's top line, holding `legend-more-title` and `legend-more-count`.
+ * @csspart legend-more-title - The panel's heading, `legend-label`.
+ * @csspart legend-more-count - How many groups are shown of how many there are.
+ * @csspart legend-more-find - The field that narrows the panel's groups by name.
+ * @csspart legend-more-entries - The list of groups in the panel.
+ * @csspart legend-more-entry - One group in the panel. Carries `data-series`, its palette slot, and `data-tone` as `legend-item` does.
+ * @csspart legend-more-entry-hidden - Added to `legend-more-entry` while its group's notes are hidden.
+ * @csspart legend-more-swatch - The mark in a group's color, before its name in the panel.
+ * @csspart legend-more-name - A group's name in the panel.
+ * @csspart legend-more-entry-count - How many notes a group holds.
+ * @csspart legend-more-checkbox - The `Checkbox` that shows or hides a group's notes. Its box, control, field, label, mark and mark-checked parts are forwarded with the same prefix.
+ * @csspart legend-more-checkbox-box - The box drawn for a group's checkbox.
+ * @csspart legend-more-checkbox-control - The native input inside a group's checkbox.
+ * @csspart legend-more-checkbox-field - The row inside a group's checkbox.
+ * @csspart legend-more-checkbox-label - The label beside a group's box.
+ * @csspart legend-more-checkbox-mark - The check mark on a group's box.
+ * @csspart legend-more-checkbox-mark-checked - Added to `legend-more-checkbox-mark` while the group's notes show.
+ * @csspart legend-more-none - What the panel says where no group matches the field.
+ * @csspart legend-more-footer - The row holding Show All and Hide All.
+ * @csspart legend-more-show-all - The `Button` that shows every group.
+ * @csspart legend-more-show-all-button - The native button inside `legend-more-show-all`.
+ * @csspart legend-more-hide-all - The `Button` that hides every group.
+ * @csspart legend-more-hide-all-button - The native button inside `legend-more-hide-all`.
  * @csspart list - The list of notes, which draws only the rows in view.
  * @csspart live - What screen readers hear: how many notes there are when a search or the legend changes it, and which way the drawing went after a key or a control moved it. Visually hidden in the styled tier.
  * @csspart loading - The box in place of the list while `loading` is set and it holds no notes, holding the `loading` slot.
@@ -340,6 +373,49 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
   @words
   @property({ attribute: 'legend-label' })
   legendLabel = 'Groups'
+
+  /**
+   * What the legend does with more groups than fit: `wrap` them, upward on a
+   * wide frame and in one scrolling row on a narrow one, or keep to
+   * `legend-lines` lines with the rest behind "+N more" with `more`. Absent
+   * is `wrap`.
+   */
+  @property({ attribute: 'legend-overflow', reflect: true })
+  legendOverflow?: 'more' | 'wrap'
+
+  /** How many lines a legend with `legend-overflow="more"` keeps to. */
+  @property({ attribute: 'legend-lines', type: Number })
+  legendLines = 1
+
+  /** The field that finds a group in the panel "+N more" opens, and its placeholder. */
+  @words
+  @property({ attribute: 'legend-find-label' })
+  legendFindLabel = 'Find a group'
+
+  /** The Hide All button's words in the legend's panel. */
+  @words
+  @property({ attribute: 'legend-hide-all-label' })
+  legendHideAllLabel = 'Hide All'
+
+  /** The "+N more" button's words, where `{count}` is how many groups it holds. */
+  @words
+  @property({ attribute: 'legend-more-label' })
+  legendMoreLabel = '+{count} more'
+
+  /** What the legend's panel says where no group matches its field. */
+  @words
+  @property({ attribute: 'legend-none-label' })
+  legendNoneLabel = 'No group matches'
+
+  /** The Show All button's words in the legend's panel. */
+  @words
+  @property({ attribute: 'legend-show-all-label' })
+  legendShowAllLabel = 'Show All'
+
+  /** How many groups are shown, in the legend's panel: `{shown}` of `{total}`. */
+  @words
+  @property({ attribute: 'legend-shown-label' })
+  legendShownLabel = '{shown} of {total} shown'
 
   /**
    * What screen readers hear when a walk along the links reaches a note that
@@ -596,6 +672,33 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
    */
   private asked: string | undefined
 
+  /** How many groups fit in `legendLines` lines, measured, or `undefined` while they wrap. */
+  @state()
+  private legendFits: number | undefined
+
+  /** Whether the panel "+N more" opens is open. */
+  @state()
+  private legendOpen = false
+
+  /** What the legend panel's field holds. */
+  @state()
+  private legendQuery = ''
+
+  /** The width and groups the legend was last fitted at, so its own change of height does not fit it again. */
+  private legendFitted = ''
+
+  /** The panel "+N more" opens, in the top layer against the button. */
+  protected readonly legendPanel = new PopoverController(this, {
+    anchor: () => this.partNamed('legend-more'),
+    boundary: () => [this.partNamed('legend-more-panel'), this.partNamed('legend-more')],
+    offset: 6,
+    onDismiss: () => this.closeLegend(),
+    open: () => this.legendOpen,
+    padding: 8,
+    placement: () => 'top-start',
+    surface: () => this.partNamed('legend-more-panel'),
+  })
+
   /** Whether the next change of the list's rows is one a reader asked for by the legend, whose count is then said. */
   private countAsked = false
 
@@ -615,7 +718,11 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
    */
   protected readonly legendKeys = new ToolbarController(this, {
     arrows: () => 'both',
-    members: () => [...(this.partNamed('legend')?.children ?? [])],
+    /* Only the buttons showing: a group past the line is in the panel. */
+    members: () =>
+      [...(this.partNamed('legend')?.children ?? [])].filter(
+        (child) => !(child as HTMLElement).hidden,
+      ),
     own: true,
     watch: () => this.renderRoot,
     words: (button) => button.textContent?.trim() ?? '',
@@ -920,6 +1027,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     /* After every render, because a change of notes or a search changes how
        many rows there are, and the window is the list's to settle. */
     this.virtualize.measure()
+    this.fitLegend()
     /* **The group a renderer has moved in on scrolls into the legend's view**,
        where the legend is one row that scrolls, so the mark that says what is
        open is never under its fade (radial review, December 13, 2026). */
@@ -1007,11 +1115,71 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     }
   }
 
+  /**
+   * Fits the legend to `legendLines` lines, with `legend-overflow="more"`, as
+   * the frame's width or its groups change. The frame's own resize, which
+   * renders, brings it here, and `fitEntries` leaves the line as it decides.
+   */
+  private fitLegend(): void {
+    const legend = this.partNamed('legend')
+    const more = this.partNamed('legend-more')
+    if (this.legendOverflow !== 'more' || !legend || !more) {
+      if (this.legendFits !== undefined) {
+        this.legendFits = undefined
+      }
+      this.legendFitted = ''
+      return
+    }
+    const fitted = `${legend.getBoundingClientRect().width}\u0000${this.legendLines}\u0000${this.groups.map((group) => group.name).join('\u0000')}`
+    if (fitted === this.legendFitted && this.legendFits !== undefined) {
+      return
+    }
+    const items = [...legend.children].filter(
+      (child): child is HTMLElement => child !== more && child instanceof HTMLElement,
+    )
+    const fits = fitEntries(items, more, this.legendLines)
+    this.legendFitted = fitted
+    if (fits !== this.legendFits) {
+      this.legendFits = fits
+    }
+  }
+
+  /** Opens the legend's panel or closes it, from "+N more". */
+  private toggleLegend(): void {
+    if (this.legendOpen) {
+      this.closeLegend()
+      return
+    }
+    this.legendOpen = true
+    void this.updateComplete.then(() => this.partNamed('legend-more-find')?.focus())
+  }
+
+  /** Closes the legend's panel and empties its field, giving focus back to "+N more" where it was inside. */
+  private closeLegend(): void {
+    if (!this.legendOpen) {
+      return
+    }
+    const inside = this.partNamed('legend-more-panel')?.contains(
+      this.shadowRoot?.activeElement ?? null,
+    )
+    this.legendOpen = false
+    this.legendQuery = ''
+    if (inside) {
+      this.partNamed('legend-more')?.focus()
+    }
+  }
+
   /** Shows a group's notes or hides them, through the request a page can refuse. */
   private toggleGroup(name: string): void {
-    const hidden = this.hiddenGroups.includes(name)
-      ? this.hiddenGroups.filter((group) => group !== name)
-      : [...this.hiddenGroups, name]
+    this.hideGroups(
+      this.hiddenGroups.includes(name)
+        ? this.hiddenGroups.filter((group) => group !== name)
+        : [...this.hiddenGroups, name],
+    )
+  }
+
+  /** Hides these groups and shows the rest, through the request a page can refuse. */
+  private hideGroups(hidden: string[]): void {
     if (this.dispatchEvent(new HelixBeforeGraphFilterEvent({ hidden }))) {
       this.hiddenGroups = hidden
       this.countAsked = true
@@ -1032,8 +1200,11 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     /* **A toolbar**, the role that says the arrows move among its buttons,
        and one tab stop: a group of twelve buttons was twelve stops between
        the controls and the list. */
+    const more = this.legendOverflow === 'more'
+    const fits = more ? (this.legendFits ?? this.groups.length) : this.groups.length
+    const left = this.groups.length - fits
     return html`<div part="legend" role="toolbar" aria-label=${this.legendLabel}>
-      ${this.groups.map(({ name, tone }) => {
+      ${this.groups.map(({ name, tone }, index) => {
         const shown = !hidden.has(name)
         const focused = name === this.focusedGroup
         return html`<button
@@ -1042,11 +1213,89 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
           aria-pressed=${shown ? 'true' : 'false'}
           aria-current=${focused ? 'true' : nothing}
           data-tone=${tone ?? nothing}
+          ?hidden=${index >= fits}
           @click=${() => this.toggleGroup(name)}
         >
           <span part="legend-swatch" aria-hidden="true"></span>${name}
         </button>`
-      })}
+      })}${
+        more
+          ? html`<button
+              part="legend-more"
+              type="button"
+              aria-controls="legend-more-panel"
+              aria-expanded=${this.legendOpen ? 'true' : 'false'}
+              aria-haspopup="dialog"
+              ?hidden=${left <= 0}
+              @click=${() => this.toggleLegend()}
+            >
+              ${formatWords(this, 'legendMoreLabel', { count: left })}
+            </button>`
+          : nothing
+      }
+    </div>`
+  }
+
+  /**
+   * The panel "+N more" opens: every group, in the legend's order, with a
+   * field that finds one by name, a box that shows or hides its notes, and
+   * how many notes it holds.
+   */
+  private renderLegendPanel(): TemplateResult | typeof nothing {
+    if (!this.legend || this.legendOverflow !== 'more' || this.groups.length < 2) {
+      return nothing
+    }
+    const hidden = new Set(this.hiddenGroups)
+    const counts = new Map<string, number>()
+    for (const node of this.nodes) {
+      const group = node.group ?? ''
+      counts.set(group, (counts.get(group) ?? 0) + 1)
+    }
+    const entries = this.groups.map(({ name, tone }, index) => ({
+      count: counts.get(name) ?? 0,
+      hidden: hidden.has(name),
+      index: (index % 24) + 1,
+      name,
+      tone,
+    }))
+    const shown = entries.filter((entry) => !entry.hidden).length
+    return html`<div
+      part="legend-more-panel"
+      id="legend-more-panel"
+      role="dialog"
+      aria-label=${this.legendLabel}
+      popover="manual"
+      ?hidden=${!this.legendOpen}
+      @keydown=${(event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation()
+          this.closeLegend()
+        }
+      }}
+    >
+      ${
+        this.legendOpen
+          ? renderList({
+              button: this.tag('button'),
+              checkbox: this.tag('checkbox'),
+              counted: formatWords(this, 'legendShownLabel', { shown, total: entries.length }),
+              entries,
+              findLabel: this.legendFindLabel,
+              hideAllLabel: this.legendHideAllLabel,
+              label: this.legendLabel,
+              noneLabel: this.legendNoneLabel,
+              onFind: (query) => {
+                this.legendQuery = query
+              },
+              onHide: (names) => this.hideGroups([...names]),
+              prefix: 'legend-more',
+              query: this.legendQuery,
+              showAllLabel: this.legendShowAllLabel,
+              swatch: () => html`<span part="legend-more-swatch" aria-hidden="true"></span>`,
+              toggles: true,
+            })
+          : nothing
+      }
     </div>`
   }
 
@@ -1549,7 +1798,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
                 : nothing
             }
           </div>
-          ${this.renderControls()} ${this.renderLegend()}
+          ${this.renderControls()} ${this.renderLegend()}${this.renderLegendPanel()}
         </div>
         <div
           part="panel"
