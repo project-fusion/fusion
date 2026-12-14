@@ -13,17 +13,17 @@
 
 /* The menu's small type, a step quieter than the rows.
 
-   **It starts where its rows' labels start**: the row's inset, which is the
-   field's at every density with or without `bleed`, and past the leading
-   column where the section holds one open, so the heading lines up with the
-   words rather than with the icons. At `space-sm` it stood 4 pixels right of
-   its rows at `sm` and 4 left at `lg` (December 13, 2026). */
+   **It starts at the row's inset**, level with its rows' icons or tiles, and
+   never past the leading column: a heading names the group it opens, so it
+   lines up with the group's left edge, not with the words (the owner,
+   December 14, 2026, reversing December 13's indent). The inset is the
+   field's at every density, with or without `bleed`. */
 [part="heading"] {
   color: var(--menu-section-heading-color, var(--helix-color-foreground-muted));
   font-size: var(--helix-text-xs);
   font-weight: var(--helix-weight-medium);
   line-height: var(--helix-leading-normal);
   padding-block: var(--helix-space-xs) var(--helix-space-2xs);
-  padding-inline: calc(var(--helix-space-field) + var(--menu-item-start, 0px)) var(--helix-space-sm);
+  padding-inline: var(--helix-space-field) var(--helix-space-sm);
   user-select: none;
 }
