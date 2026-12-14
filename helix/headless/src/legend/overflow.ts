@@ -87,7 +87,7 @@ export interface ListedEntry {
   readonly tone?: string | undefined
 }
 
-/** What `renderList` draws from, which each legend fills from its own state and words. */
+/** What `drawMoreList` draws from, which each legend fills from its own state and words. */
 export interface ListOptions {
   /** The tag of the button the footer's commands are, from the host's `tag`. */
   readonly button: StaticValue
@@ -111,12 +111,6 @@ export interface ListOptions {
   readonly onHide: (hidden: readonly string[]) => void
   /** What the search holds. */
   readonly query: string
-  /**
-   * What each part's name starts with, so a host keeps its own names: `more`
-   * on Legend, `legend-more` on the Graph frame, giving `more-find` and
-   * `legend-more-find`.
-   */
-  readonly prefix: string
   /** The Show All button's words. */
   readonly showAllLabel: string
   /** What an entry draws before its name: the same swatch its entry in the legend has. */
@@ -142,10 +136,10 @@ export const found = <Entry extends { readonly name: string }>(
 }
 
 /** An entry's count, after its name, where it has one. */
-const countOf = (entry: ListedEntry, prefix: string): TemplateResult | typeof nothing =>
+const countOf = (entry: ListedEntry): TemplateResult | typeof nothing =>
   entry.count === undefined
     ? nothing
-    : html`<span part=${`${prefix}-entry-count`}>${entry.count.toLocaleString()}</span>`
+    : html`<span part="more-entry-count">${entry.count.toLocaleString()}</span>`
 
 /**
  * The list "+N more" opens: every entry, a field that narrows them, and,
@@ -153,23 +147,24 @@ const countOf = (entry: ListedEntry, prefix: string): TemplateResult | typeof no
  * under them.
  *
  * Only the panel's contents: the host draws the surface around it, since the
- * surface is where its popover, its name and its dismissal are.
+ * surface is where its popover, its name and its dismissal are. Its parts are
+ * the same on every host, `more-find` on Legend and on the Graph frame alike,
+ * since one helper writes them.
  */
-export function renderList(options: ListOptions): TemplateResult {
-  const { button, checkbox, entries, prefix, query, toggles } = options
-  const part = (name: string): string => `${prefix}-${name}`
+export const drawMoreList = (options: ListOptions): TemplateResult => {
+  const { button, checkbox, entries, query, toggles } = options
   const listed = found(entries, query)
   const hiddenNames = entries.filter((entry) => entry.hidden).map((entry) => entry.name)
   const flip = (name: string, hide: boolean): void => {
     options.onHide(hide ? [...hiddenNames, name] : hiddenNames.filter((one) => one !== name))
   }
-  return html`<div part=${part('header')}>
-      <span part=${part('title')}>${options.label}</span>${
-        toggles ? html`<span part=${part('count')}>${options.counted}</span>` : nothing
+  return html`<div part="more-header">
+      <span part="more-title">${options.label}</span>${
+        toggles ? html`<span part="more-count">${options.counted}</span>` : nothing
       }
     </div>
     <input
-      part=${part('find')}
+      part="more-find"
       type="search"
       autocomplete="off"
       spellcheck="false"
@@ -180,21 +175,21 @@ export function renderList(options: ListOptions): TemplateResult {
     />
     ${
       listed.length === 0
-        ? html`<p part=${part('none')} role="status">${options.noneLabel}</p>`
-        : html`<ul part=${part('entries')} aria-label=${options.label}>
+        ? html`<p part="more-none" role="status">${options.noneLabel}</p>`
+        : html`<ul part="more-entries" aria-label=${options.label}>
             ${listed.map(
               (entry) => html`<li
-                part=${entry.hidden ? `${part('entry')} ${part('entry-hidden')}` : part('entry')}
+                part="more-entry${entry.hidden ? ' more-entry-hidden' : ''}"
                 data-series=${entry.index}
                 data-tone=${entry.tone ?? nothing}
               >
                 ${
                   toggles
                     ? html`<${checkbox}
-                        part=${part('checkbox')}
-                        exportparts=${['box', 'control', 'field', 'label', 'mark', 'mark-checked']
-                          .map((one) => `${one}: ${part(`checkbox-${one}`)}`)
-                          .join(', ')}
+                        part="more-checkbox"
+                        exportparts="box: more-checkbox-box, control: more-checkbox-control,
+                          field: more-checkbox-field, label: more-checkbox-label,
+                          mark: more-checkbox-mark, mark-checked: more-checkbox-mark-checked"
                         .checked=${!entry.hidden}
                         @helix-before-check=${(event: CustomEvent<{ checked: boolean }>) => {
                           /* The legend's hidden list decides, and the box
@@ -202,9 +197,9 @@ export function renderList(options: ListOptions): TemplateResult {
                           event.preventDefault()
                           flip(entry.name, !event.detail.checked)
                         }}
-                        >${options.swatch(entry)}<span part=${part('name')}>${entry.name}</span>${countOf(entry, prefix)}</${checkbox}
+                        >${options.swatch(entry)}<span part="more-name">${entry.name}</span>${countOf(entry)}</${checkbox}
                       >`
-                    : html`${options.swatch(entry)}<span part=${part('name')}>${entry.name}</span>${countOf(entry, prefix)}`
+                    : html`${options.swatch(entry)}<span part="more-name">${entry.name}</span>${countOf(entry)}`
                 }
               </li>`,
             )}
@@ -212,16 +207,16 @@ export function renderList(options: ListOptions): TemplateResult {
     }
     ${
       toggles
-        ? html`<div part=${part('footer')}>
+        ? html`<div part="more-footer">
             <${button}
-              part=${part('show-all')}
-              exportparts=${`button: ${part('show-all-button')}`}
+              part="more-show-all"
+              exportparts="button: more-show-all-button"
               ?disabled=${hiddenNames.length === 0}
               @click=${() => options.onHide([])}
               >${options.showAllLabel}</${button}
             ><${button}
-              part=${part('hide-all')}
-              exportparts=${`button: ${part('hide-all-button')}`}
+              part="more-hide-all"
+              exportparts="button: more-hide-all-button"
               ?disabled=${hiddenNames.length === entries.length}
               @click=${() => options.onHide(entries.map((entry) => entry.name))}
               >${options.hideAllLabel}</${button}
