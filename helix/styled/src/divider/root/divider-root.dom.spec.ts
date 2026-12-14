@@ -59,8 +59,15 @@ describe('divider', () => {
     // Between toolbar items it matches them without being told how tall they
     // are; in a byline the hook says how long, and a floor keeps it visible.
     expect(sheet()).toContain('align-self: stretch')
-    expect(sheet()).toContain('block-size: var(--divider-length, auto)')
-    expect(rule(':host(:state(vertical)) [part="line"]')).toContain('min-block-size: 1em')
+    expect(sheet()).not.toContain('block-size: var(--divider-length, auto)')
+    // The length caps each half, and the host centers them, so a short rule sits
+    // on its row's middle and never at its top.
+    const line = rule(':host(:state(vertical)) [part="line"]')
+    expect(line).toContain('max-block-size: calc(var(--divider-length) / 2)')
+    expect(line).toContain('min-block-size: 0')
+    // The floor is the host's, once, and not each half's, which doubled it.
+    expect(sheet()).toContain('min-block-size: min(1em, var(--divider-length, 1em))')
+    expect(sheet()).toContain('justify-content: center')
   })
 
   /* A divider in a horizontal toolbar is vertical without an `orientation` of

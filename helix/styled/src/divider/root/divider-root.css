@@ -97,15 +97,26 @@
  * insight byline, 28px against a 14px line.
  */
 :host(:state(vertical)) {
-  block-size: var(--divider-length, auto);
+  justify-content: center;
+  /* A stretched parent may resolve to zero height, in which case the rule would
+     vanish rather than degrade. One line of text is the floor, **on the host
+     and not on each half**: each half of an empty divider held its own 1em, so
+     the pair ran 2em long whatever length was asked, 26 pixels from the top of
+     a 16 pixel box (measured in the app's pane toggles, December 14, 2026). A
+     shorter length lowers the floor with it. */
+  min-block-size: min(1em, var(--divider-length, 1em));
 }
 
+/* **The length caps the rule, and the host still stretches to its row**, so a
+   short rule sits centered on the row's middle rather than at its top. A
+   length set on the host itself made it a fixed box, which a flex row placed
+   at its start. Each half takes at most half the length, and with no length
+   set the cap is invalid and so none, and the halves share the row. */
 :host(:state(vertical)) [part="line"] {
   flex: 1 1 0;
   inline-size: var(--_divider-thickness);
-  /* A stretched parent may resolve to zero height, in which case the rule would
-     vanish rather than degrade. One line of text is the sensible floor. */
-  min-block-size: 1em;
+  max-block-size: calc(var(--divider-length) / 2);
+  min-block-size: 0;
 }
 
 /* *Content toward one end**, with a short length of line kept before it under
