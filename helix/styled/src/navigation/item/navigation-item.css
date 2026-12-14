@@ -8,6 +8,7 @@
 :host {
   block-size: var(--_navigation-item-block-size, 100%);
   display: var(--_navigation-item-display, inline-flex);
+  inline-size: var(--_navigation-item-tile, auto);
   min-block-size: var(--_navigation-item-floor, var(--helix-size-control-sm));
   position: relative;
   z-index: var(--helix-layer-raised);
@@ -28,9 +29,15 @@
   font-family: var(--helix-font-sans);
   font-size: var(--navigation-item-font-size, var(--helix-text-sm));
   font-weight: var(--navigation-item-font-weight, var(--helix-weight-medium));
+  /* Between the icon, the name and what follows it. An empty slot draws no
+     box, so a name alone has no gap beside it. */
+  gap: var(--navigation-item-gap, var(--helix-space-xs));
   justify-content: var(--_navigation-item-justify, center);
   min-inline-size: 0;
-  padding-inline: var(--navigation-item-padding-inline, var(--helix-space-sm));
+  padding-inline: var(
+    --_navigation-item-padding-inline,
+    var(--navigation-item-padding-inline, var(--helix-space-sm))
+  );
   text-decoration: none;
   transition:
     background-color var(--helix-duration-feedback) var(--helix-easing-feedback),
@@ -61,6 +68,42 @@
 
 a[part="link"]:active {
   background-color: var(--helix-color-press);
+}
+
+/* **The name gives way to the end content**, and ends in an ellipsis, as a
+   row's does elsewhere. Collapsed, the navigation takes it out of sight in
+   private values and leaves it the link's name: a `display: none` name
+   would leave the link nameless. */
+[part="label"] {
+  clip-path: var(--_navigation-item-label-clip, none);
+  max-inline-size: var(--_navigation-item-label-max, none);
+  min-inline-size: 0;
+  overflow: hidden;
+  position: var(--_navigation-item-label-position, static);
+  text-overflow: ellipsis;
+}
+
+::slotted([slot="start"]) {
+  flex: none;
+}
+
+/* At the row's end, down a column, where the link fills the column. Along a
+   row the link is as wide as what is in it, and the margin is nothing. */
+::slotted([slot="end"]) {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* Collapsed, a count sits over the tile's corner, as a Badge does over an
+   Icon Button, and anything else at the end, such as a key, is hidden. */
+::slotted(helix-badge[slot="end"]) {
+  inset-block-start: var(--_navigation-item-corner, auto);
+  inset-inline-end: var(--_navigation-item-corner, auto);
+  position: var(--_navigation-item-end-position, static);
+}
+
+::slotted([slot="end"]:not(helix-badge)) {
+  visibility: var(--_navigation-item-aside, inherit);
 }
 
 /* No surface of its own: the marker is the navigation's. */

@@ -34,6 +34,17 @@ const isList = (element: Element): boolean =>
 /** A Navigation Item, which draws its link in its own shadow root. */
 const ITEM = 'helix-navigation-item, helix-headless-navigation-item'
 
+/** A Tooltip, which draws no box of its own, so a destination inside one is measured in its place. */
+const TOOLTIP = 'helix-tooltip, helix-headless-tooltip'
+
+/**
+ * The destination a slotted element stands for: itself, or the Navigation
+ * Item inside a Tooltip that wraps it, as a collapsed column names each icon.
+ * A Tooltip draws no box, so the marker measured it at nothing.
+ */
+const destinationOf = (element: Element): Element =>
+  element.matches(TOOLTIP) ? (element.querySelector(ITEM) ?? element) : element
+
 /**
  * What says a destination is current: a link's `aria-current`, or the
  * `current` of a Navigation Item, or of a Megamenu Item in a megamenu's panel.
@@ -128,6 +139,14 @@ const warned = new WeakSet<HelixHeadlessNavigation>()
  *
  * Set `orientation="vertical"` to stack the destinations in a column, for a
  * sidebar.
+ *
+ * **A column can collapse to tiles.** Set `collapsed` on a vertical
+ * navigation of Navigation Items, and each item shows its `start` icon alone
+ * on a square tile, its name kept as the link's accessible name, and a count
+ * in its `end` slot moves to the tile's corner. Wrap each item in a `Tooltip`
+ * with its name, as an icon-only `Icon Button` is named: the navigation reads
+ * the item inside the tooltip as the destination. The page sets and clears
+ * `collapsed`, as a sidebar that opens under the pointer does.
  *
  * **A row too narrow for its destinations folds them into a menu.** The
  * destinations fold from the end, one at a time, into a menu behind a button
@@ -270,6 +289,21 @@ export class HelixHeadlessNavigation extends HelixElement {
    */
   @property({ type: Boolean })
   arrows = false
+
+  /**
+   * Draws a column's Navigation Items as tiles: each its `start` icon alone,
+   * the name kept as the link's accessible name and out of sight, and a
+   * `helix-badge` in its `end` slot over the tile's corner. Anything else in
+   * `end`, such as a key, is hidden. Only with `orientation="vertical"`.
+   *
+   * The page decides when, as a sidebar that opens under the pointer sets and
+   * clears it, and names each tile with a `Tooltip` around its item.
+   *
+   * Reflected and left unset by default, so the host carries nothing a
+   * consumer's server markup does not already have.
+   */
+  @property({ reflect: true, type: Boolean })
+  collapsed?: boolean
 
   /**
    * The name of the button that opens the overflow menu, where every
@@ -584,7 +618,7 @@ export class HelixHeadlessNavigation extends HelixElement {
   private get items(): HTMLElement[] {
     const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot:not([name])')
     return (slot?.assignedElements() ?? []).flatMap((one) =>
-      isList(one) ? [...one.children] : [one],
+      isList(one) ? [...one.children].map(destinationOf) : [destinationOf(one)],
     ) as HTMLElement[]
   }
 

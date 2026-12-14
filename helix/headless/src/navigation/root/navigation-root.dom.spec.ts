@@ -6,6 +6,7 @@ beforeAll(async () => {
   registerDom()
   await import('../index.js')
   await import('../../megamenu/index.js')
+  await import('../../tooltip/index.js')
 })
 
 const bar = `<helix-headless-navigation label="Sections">
@@ -209,5 +210,41 @@ describe('a navigation holding an open disclosure', () => {
     expect(hasState(nav, 'open')).toBe(true)
     details.dispatchEvent(toggle('closed'))
     expect(hasState(nav, 'open')).toBe(false)
+  })
+})
+
+describe('a collapsed column', () => {
+  const column = `<helix-headless-navigation collapsed label="Workspace" orientation="vertical">
+    <helix-headless-tooltip content="Home">
+      <helix-headless-navigation-item href="/home">Home</helix-headless-navigation-item>
+    </helix-headless-tooltip>
+    <helix-headless-tooltip content="Inbox">
+      <helix-headless-navigation-item current="page" href="/inbox">Inbox</helix-headless-navigation-item>
+    </helix-headless-tooltip>
+  </helix-headless-navigation>`
+
+  test('reflects collapsed, so the sheet draws its items as tiles', async () => {
+    const nav = await mount(column)
+    expect(nav.hasAttribute('collapsed')).toBe(true)
+    ;(nav as unknown as { collapsed: boolean }).collapsed = false
+    await (nav as unknown as { updateComplete: Promise<unknown> }).updateComplete
+    expect(nav.hasAttribute('collapsed')).toBe(false)
+  })
+
+  /* A Tooltip draws no box of its own, so measured in the item's place the
+     marker sat at nothing. */
+  test('reads the item inside each tooltip as the destination, and marks the current one', async () => {
+    const nav = await mount(column)
+    const items = (nav as unknown as { items: HTMLElement[] }).items
+    expect(items.map((item) => item.localName)).toEqual([
+      'helix-headless-navigation-item',
+      'helix-headless-navigation-item',
+    ])
+    const placing = (
+      nav as unknown as {
+        indicator: { options: { active(): Element | undefined } }
+      }
+    ).indicator.options
+    expect(placing.active()?.getAttribute('href')).toBe('/inbox')
   })
 })
