@@ -1,6 +1,6 @@
 export function Example() {
   return (
-    <helix-dot-field style={{ blockSize: '24rem', borderRadius: 'var(--helix-radii-md)' }}>
+    <helix-dot-field>
       <helix-empty heading="Ask the Assistant">
         <helix-icon
           name="chat-teardrop-text"

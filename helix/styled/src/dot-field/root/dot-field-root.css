@@ -21,5 +21,14 @@
   inset: 0;
   pointer-events: none;
   position: absolute;
-  z-index: -1;
+  z-index: var(--helix-layer-beneath);
+}
+
+/* **Paper gets the content without the field.** A canvas of dots prints as
+   a grey wash behind the words, which costs ink and says nothing on a page
+   that does not move, so it is hidden there. */
+@media print {
+  [part="canvas"] {
+    display: none;
+  }
 }

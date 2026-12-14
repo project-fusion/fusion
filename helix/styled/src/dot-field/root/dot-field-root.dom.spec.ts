@@ -13,7 +13,7 @@ type Field = Updatable & {
   swell: number
   fade: number
   period: number
-  motion: string
+  motion?: string
   originX: number
   originY: number
 }
@@ -38,7 +38,8 @@ describe('dot field', () => {
       field.motion,
       field.originX,
       field.originY,
-    ]).toEqual([22, 1.25, 0.5, 0.62, 20_000, 'turn', 0.5, 0.46])
+    ]).toEqual([22, 1.25, 0.5, 0.62, 20_000, undefined, 0.5, 0.46])
+    expect(field.hasAttribute('motion')).toBe(false)
     const set = (await mount(
       '<helix-dot-field spacing="18" period="12s" motion="none" origin-x="0.3" origin-y="0.2" fade="x"></helix-dot-field>',
     )) as Field

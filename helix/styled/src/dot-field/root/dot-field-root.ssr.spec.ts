@@ -10,7 +10,7 @@ describe('dot field server output', () => {
     expect(partTag(served, 'canvas')).toContain('aria-hidden="true"')
   })
 
-  test('the host carries only the motion it reflects', () => {
-    expect(hostAttributes(served, 'helix-dot-field')).toEqual(['motion'])
+  test('the host carries nothing the page did not write', () => {
+    expect(hostAttributes(served, 'helix-dot-field')).toEqual([])
   })
 })
