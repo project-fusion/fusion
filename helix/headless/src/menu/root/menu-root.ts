@@ -914,16 +914,32 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
     this.openAt('first')
   }
 
-  /** Opens the menu with focus on its first or its last row. */
-  private openAt(end: 'first' | 'last'): void {
+  /**
+   * Opens the menu with focus on its first or its last row, or, opened by a
+   * pointer, on the panel itself.
+   *
+   * **A pointer's menu highlights nothing until a row is pointed at.** Focus
+   * went to the first row whichever way the menu opened, and with the pointer
+   * over the panel the highlight marks the row with focus: a person who
+   * clicked a trigger and moved straight to the fourth row saw the wash on
+   * the first, then gliding down to the fourth (December 14, 2026). The keys
+   * still land on the first row, as the APG's menu button has it, and Down
+   * from the panel reaches it.
+   */
+  private openAt(end: 'first' | 'last' | 'panel'): void {
     if (this.open || !this.requestOpen(true)) {
       return
     }
     this.updateComplete.then(() => {
       // Raised in `updated()`, which the state change has just scheduled.
       const items = this.items
-      this.filters?.field?.focus()
-      this.reach(end === 'first' ? items[0] : items[items.length - 1])
+      if (this.filters?.field) {
+        this.filters.field.focus()
+      } else if (end === 'panel') {
+        this.partNamed('surface')?.focus({ preventScroll: true })
+        return
+      }
+      this.reach(end === 'last' ? items[items.length - 1] : items[0])
     })
   }
 
@@ -1271,14 +1287,16 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
     this.openAt(event.key === 'ArrowDown' ? 'first' : 'last')
   }
 
-  private readonly handleTriggerClick = (): void => {
+  private readonly handleTriggerClick = (event: MouseEvent): void => {
     if (this.context) {
       return
     }
     if (this.open) {
       this.hide()
     } else if (!this.pressHeld) {
-      this.show()
+      /* A click from a mouse or a pen counts its presses; Enter and Space on
+         the trigger send one with none. */
+      this.openAt(event.detail > 0 ? 'panel' : 'first')
     }
   }
 
@@ -1862,6 +1880,7 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
       <div
         part="surface"
         popover="manual"
+        tabindex="-1"
         role=${filters ? nothing : 'menu'}
         aria-busy=${filters ? nothing : busy}
         aria-label=${filters ? nothing : label}
