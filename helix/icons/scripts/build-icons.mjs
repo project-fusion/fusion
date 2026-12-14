@@ -3,18 +3,19 @@
  * Generates the Helix set, through the generator the package publishes.
  *
  * **The same tool a consumer runs**, called with this set's own sources: the
- * names in `icons.txt`, resolved from `@phosphor-icons/core` at build time, bold
- * weight and then fill, then `raw/` for the marks that are not Phosphor at all.
+ * names in `icons.txt`, resolved from `@phosphor-icons/core` at build time,
+ * regular weight and then fill, then `raw/` for the marks that are not
+ * Phosphor at all.
  * Six megabytes of every icon at every weight sits in `node_modules`; what ships
  * is the handful named here.
  *
- * **Bold rather than regular.** Phosphor's regular is a hairline next to the
- * type it sits beside: at `icon-sm` in a tree row or a listbox option it reads
- * as a lighter gray than the words it belongs to, which is the opposite of what
- * a mark is for. Bold matches the medium weight every row in this library is set
- * in. The four `-fill` names miss in `bold/` and land in `fill/`, which is
- * deliberate: fill is a different statement from weight, and there is no bold of
- * a fill to want.
+ * **Regular rather than bold** (the owner, December 14, 2026: "yes,
+ * regular"). Bold was the default until then, chosen to match the medium
+ * weight of a row's words; the owner judged the bold glyphs heavy across the
+ * app, and regular is what every other library draws. Bold stays a subpath,
+ * `@fusion.dev/helix-icons/bold`, for a consumer who wants it. The four
+ * `-fill` names miss in `regular/` and land in `fill/`, which is deliberate:
+ * fill is a different statement from weight.
  *
  * **The index is written for the default weight alone.** It names every glyph,
  * so no bundler can drop any of it, and a copy per weight would charge every
@@ -35,14 +36,14 @@ const LIST = join(ROOT, 'helix/icons/icons.txt')
 /**
  * The weights the package publishes, and what each one is for.
  *
- * Two, rather than Phosphor's six. `bold` is the default; `regular` is the one a
- * consumer asks for, being what every other library draws. The rest have no
+ * Two, rather than Phosphor's six. `regular` is the default; `bold` is the one a
+ * consumer asks for where a heavier mark suits their type. The rest have no
  * consumer and each costs the published package another fifty kilobytes, so they
  * are a line here on the day one does.
  */
 const WEIGHTS = [
-  { name: 'bold', suffix: '-bold' },
   { name: 'regular', suffix: '' },
+  { name: 'bold', suffix: '-bold' },
 ]
 
 /**

@@ -23,11 +23,11 @@ describe('the set', () => {
       }
       expect(regular.name).toBe(bold.name)
       expect(regular.content).not.toBe(bold.content)
-      expect(root).toBe(bold)
+      expect(root).toBe(regular)
     })
 
-    test(`${bold.name} is in the index that name reads`, () => {
-      expect(icons[bold.name]).toBe(bold)
+    test(`${bold.name} is in the index that name reads, at the default weight`, () => {
+      expect(icons[bold.name]).toBe(regular)
     })
   }
 })

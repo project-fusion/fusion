@@ -11,15 +11,15 @@ title: Iconography
 ```
 
 Helix draws its glyphs from Phosphor, plus a few marks of its own, on a 256
-box at Phosphor's bold weight. We keep Phosphor's own geometry. Rescaling to a
-24 box would change the optical weight of every glyph, and the set would stop
-matching Phosphor. We use the bold weight because Phosphor's regular weight is a
-hairline beside the medium weight of Helix text. An icon that looks lighter than
-the words next to it does not work as a mark.
+box at Phosphor's regular weight. We keep Phosphor's own geometry. Rescaling to
+a 24 box would change the optical weight of every glyph, and the set would stop
+matching Phosphor. Regular is what most icon sets draw, and it sits quietly
+beside Helix text. The bold weight is a subpath for an interface whose rows are
+set heavier.
 
-**One mark is drawn at the regular weight by design.** Option, Time Picker, and
-Menu Item mark a chosen row with Phosphor's regular-weight check, a lighter
-line than Checkbox's tick, so a chosen row reads apart from a checked box.
+**A chosen row's check is lighter than Checkbox's tick.** Option, Time Picker,
+and Menu Item mark a chosen row with the set's check, a lighter line than
+Checkbox's tick, so a chosen row reads apart from a checked box.
 
 ## Register the Set
 
@@ -139,7 +139,7 @@ import { caretDown } from '@fusion.dev/helix-icons/regular'
 import { trash } from '@fusion.dev/helix-icons/bold'
 ```
 
-The default is bold. `/bold` is the same set, with the weight in its path.
+The default is regular. `/regular` is the same set, with the weight in its path.
 
 **Each weight is a separate set of drawings, so each weight is a subpath.**
 Phosphor's weights are outlined, filled paths. `caret-down` is `a12,12` at bold
@@ -150,7 +150,7 @@ regular set is 23.5 kB gzipped on its own, so the two weights together would
 raise the bundle from 25.5 kB to about 48, and each further Phosphor weight
 would add about as much again.
 
-Only the default weight has that index, so `name` always draws bold. To use the
+Only the default weight has that index, so `name` always draws regular. To use the
 set in another weight, import the glyphs and pass them to `icon`.
 
 ## Build Your Own Icon Set
@@ -213,7 +213,7 @@ own, such as one that points into a sprite sheet or fetches from a server. After
 `resolve('peak')` returns.
 
 To sit beside the Helix set, draw a glyph with the same geometry, a 256 box at
-the bold weight. A glyph drawn at a different weight stands out next to the
+the regular weight. A glyph drawn at a different weight stands out next to the
 others.
 
 ## Product Marks
