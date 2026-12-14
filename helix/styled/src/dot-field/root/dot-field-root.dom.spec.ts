@@ -29,9 +29,27 @@ describe('dot field', () => {
 
   test('its props rest on the refined defaults and read their attributes', async () => {
     const field = (await mount('<helix-dot-field></helix-dot-field>')) as Field
-    expect([field.spacing, field.size, field.swell, field.fade, field.period, field.motion, field.originX, field.originY]).toEqual([22, 1.25, 0.5, 0.62, 20_000, 'turn', 0.5, 0.46])
-    const set = (await mount('<helix-dot-field spacing="18" period="12s" motion="none" origin-x="0.3" origin-y="0.2" fade="x"></helix-dot-field>')) as Field
-    expect([set.spacing, set.period, set.motion, set.originX, set.originY, set.fade]).toEqual([18, 12_000, 'none', 0.3, 0.2, 0.62])
+    expect([
+      field.spacing,
+      field.size,
+      field.swell,
+      field.fade,
+      field.period,
+      field.motion,
+      field.originX,
+      field.originY,
+    ]).toEqual([22, 1.25, 0.5, 0.62, 20_000, 'turn', 0.5, 0.46])
+    const set = (await mount(
+      '<helix-dot-field spacing="18" period="12s" motion="none" origin-x="0.3" origin-y="0.2" fade="x"></helix-dot-field>',
+    )) as Field
+    expect([set.spacing, set.period, set.motion, set.originX, set.originY, set.fade]).toEqual([
+      18,
+      12_000,
+      'none',
+      0.3,
+      0.2,
+      0.62,
+    ])
     expect(set.getAttribute('motion')).toBe('none')
   })
 

@@ -12,7 +12,10 @@
    so it reads as texture in light and in dark. */
 [part="canvas"] {
   block-size: 100%;
-  color: var(--dot-field-color, color-mix(in oklab, var(--helix-color-foreground) 50%, transparent));
+  color: var(
+    --dot-field-color,
+    color-mix(in oklab, var(--helix-color-foreground) 50%, transparent)
+  );
   display: block;
   inline-size: 100%;
   inset: 0;
