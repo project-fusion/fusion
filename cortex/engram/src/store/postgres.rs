@@ -2542,8 +2542,12 @@ impl Postgres {
                            WHERE reinforcements.episode = episodes.id
                        )
                  ), first AS (
+                     -- People's before any source's, oldest first, so a
+                     -- source's backfill never holds up what people share.
                      SELECT author, scope, scope_name, trust, reservation
-                     FROM free ORDER BY seq LIMIT 1
+                     FROM free
+                     ORDER BY COALESCE(author LIKE 'source:%', FALSE), seq
+                     LIMIT 1
                  ), chosen AS (
                      SELECT free.id FROM free, first
                      WHERE (first.reservation IS NOT NULL
@@ -4149,6 +4153,37 @@ mod tests {
         .execute(admin.pool())
         .await
         .unwrap();
+    }
+
+    #[tokio::test]
+    async fn people_are_claimed_before_a_sources_older_backfill() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let backfill: Vec<Episode> = (0..3)
+                .map(|n| {
+                    Episode::new(format!("an old PR, number {n}"), Id::new())
+                        .within(Scope::Project("web".to_owned()))
+                        .trusted(Trust::Untrusted)
+                        .by("source:fusion-work")
+                })
+                .collect();
+            for episode in &backfill {
+                store.record(episode).await.unwrap();
+            }
+            let shared = by("alice", "web", "deploys are on Fridays");
+            store.record(&shared).await.unwrap();
+            let long = Duration::from_secs(600);
+
+            let first = store.claim("w1", 10, long).await.unwrap();
+            assert_eq!(
+                ids(&first.episodes),
+                vec![shared.id],
+                "a person's share goes first"
+            );
+            let next = store.claim("w2", 10, long).await.unwrap();
+            assert_eq!(next.episodes.len(), 3, "then the backfill");
+        })
+        .await;
     }
 
     #[tokio::test]
