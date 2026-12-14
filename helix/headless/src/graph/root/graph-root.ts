@@ -179,19 +179,11 @@ const LONG_LAYOUT = 5000
  * @csspart legend-item - One group in the legend, pressed while its notes are shown. Carries `data-tone` where every note in the group has the same tone, which colors the notes over the group's own color.
  * @csspart legend-item-focused - The group in the legend that `focusedGroup` names, the one a renderer has moved in on.
  * @csspart legend-item-hidden - A group in the legend whose notes are hidden.
- * @csspart legend-swatch - The mark in a group's color, before its name.
  * @csspart legend-more - With `legend-overflow="more"`, the "+N more" button after the groups that fit, last in `legend`, which opens `more-panel`. Hidden while every group fits.
- * @csspart more-panel - The panel `legend-more` opens, a dialog in the top layer holding every group.
- * @csspart more-header - The panel's top line, holding `more-title` and `more-count`.
- * @csspart more-title - The panel's heading, `legend-label`.
- * @csspart more-count - How many groups are shown of how many there are.
- * @csspart more-find - The field that narrows the panel's groups by name.
- * @csspart more-entries - The list of groups in the panel.
- * @csspart more-entry - One group in the panel. Carries `data-series`, its palette slot, and `data-tone` as `legend-item` does.
- * @csspart more-entry-hidden - Added to `more-entry` while its group's notes are hidden.
- * @csspart more-swatch - The mark in a group's color, before its name in the panel.
- * @csspart more-name - A group's name in the panel.
- * @csspart more-entry-count - How many notes a group holds.
+ * @csspart legend-swatch - The mark in a group's color, before its name.
+ * @csspart list - The list of notes, which draws only the rows in view.
+ * @csspart live - What screen readers hear: how many notes there are when a search or the legend changes it, and which way the drawing went after a key or a control moved it. Visually hidden in the styled tier.
+ * @csspart loading - The box in place of the list while `loading` is set and it holds no notes, holding the `loading` slot.
  * @csspart more-checkbox - The `Checkbox` that shows or hides a group's notes. Its box, control, field, label, mark and mark-checked parts are forwarded with the same prefix.
  * @csspart more-checkbox-box - The box drawn for a group's checkbox.
  * @csspart more-checkbox-control - The native input inside a group's checkbox.
@@ -199,15 +191,23 @@ const LONG_LAYOUT = 5000
  * @csspart more-checkbox-label - The label beside a group's box.
  * @csspart more-checkbox-mark - The check mark on a group's box.
  * @csspart more-checkbox-mark-checked - Added to `more-checkbox-mark` while the group's notes show.
- * @csspart more-none - What the panel says where no group matches the field.
+ * @csspart more-count - How many groups are shown of how many there are.
+ * @csspart more-entries - The list of groups in the panel.
+ * @csspart more-entry - One group in the panel. Carries `data-series`, its palette slot, and `data-tone` as `legend-item` does.
+ * @csspart more-entry-count - How many notes a group holds.
+ * @csspart more-entry-hidden - Added to `more-entry` while its group's notes are hidden.
+ * @csspart more-find - The field that narrows the panel's groups by name.
  * @csspart more-footer - The row holding Show All and Hide All.
- * @csspart more-show-all - The `Button` that shows every group.
- * @csspart more-show-all-button - The native button inside `more-show-all`.
+ * @csspart more-header - The panel's top line, holding `more-title` and `more-count`.
  * @csspart more-hide-all - The `Button` that hides every group.
  * @csspart more-hide-all-button - The native button inside `more-hide-all`.
- * @csspart list - The list of notes, which draws only the rows in view.
- * @csspart live - What screen readers hear: how many notes there are when a search or the legend changes it, and which way the drawing went after a key or a control moved it. Visually hidden in the styled tier.
- * @csspart loading - The box in place of the list while `loading` is set and it holds no notes, holding the `loading` slot.
+ * @csspart more-name - A group's name in the panel.
+ * @csspart more-none - What the panel says where no group matches the field.
+ * @csspart more-panel - The panel `legend-more` opens, a dialog in the top layer holding every group.
+ * @csspart more-show-all - The `Button` that shows every group.
+ * @csspart more-show-all-button - The native button inside `more-show-all`.
+ * @csspart more-swatch - The mark in a group's color, before its name in the panel.
+ * @csspart more-title - The panel's heading, `legend-label`.
  * @csspart note - One note in the list.
  * @csspart note-cursor - The note the keyboard is on in the list.
  * @csspart note-linked - A note linked to or from the selected one.
