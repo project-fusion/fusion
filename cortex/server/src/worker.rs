@@ -16,7 +16,11 @@
 //! untrusted, so every fact drawn from them is held until a person confirms
 //! it; the model's own output never raises trust.
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
 
 use async_trait::async_trait;
 use fusion_cortex_core::{
@@ -157,6 +161,13 @@ pub struct Worker {
     /// The most episodes one organization has reserved for in an hour, by
     /// every worker together, failed passes too.
     pub hourly: usize,
+    /// Facts the embedding model refused, each skipped until its time, so
+    /// one it always refuses neither blocks the rest nor costs a call a
+    /// pass.
+    refused: Mutex<HashMap<Id, Instant>>,
+    /// When each organization with nothing to consolidate was last asked
+    /// for facts to re-embed, so an idle one is asked now and then.
+    looked: Mutex<HashMap<Uuid, Instant>>,
 }
 
 /// How long a batch the model failed on, or the store was too busy for,
@@ -171,6 +182,14 @@ pub const REEMBED: usize = 64;
 
 /// How many facts go to the embedding model in one call.
 const EMBED_BATCH: usize = 32;
+
+/// How often an organization with nothing to consolidate is asked for facts
+/// to re-embed.
+const LOOK_EVERY: Duration = Duration::from_secs(300);
+
+/// How many times a re-embed's own reservation is offered to the ledger
+/// before it is left to expire.
+const SETTLE_TRIES: usize = 3;
 
 impl Worker {
     /// A worker named `id`, unique among the service's instances, over
@@ -193,6 +212,8 @@ impl Worker {
             batch: 20,
             lease: Duration::from_secs(600),
             hourly: 2_000,
+            refused: Mutex::new(HashMap::new()),
+            looked: Mutex::new(HashMap::new()),
         }
     }
 
@@ -350,10 +371,12 @@ impl Worker {
             return outcome;
         }
         // Facts the organization's model has not embedded, as after a change
-        // of model, are a step nearer under the same reservation.
-        if outcome.is_ok() {
+        // of model, are a step nearer under the same reservation, but only
+        // where this pass consolidated: a lapsed lease may no longer be this
+        // worker's to settle.
+        if matches!(outcome, Ok(Pass::Consolidated { .. })) {
             if let Some(embedder) = embedder.as_deref() {
-                Self::reembed(&store, embedder).await;
+                self.reembed(&store, embedder).await;
             }
         }
         self.settle(&store, organization, &reservation, episodes.len())
@@ -361,10 +384,11 @@ impl Worker {
         outcome
     }
 
-    /// A pass with nothing to consolidate: where facts wait for the
-    /// organization's embedding model, it re-embeds a step of them under a
-    /// reservation of its own, and gives the reservation back where none got
-    /// a vector, so a failed call costs nothing.
+    /// A pass with nothing to consolidate: now and then, where facts wait
+    /// for the organization's embedding model, it re-embeds a step of them
+    /// under a reservation of its own. The reservation goes back only where
+    /// no call to the model succeeded, so a failed call costs nothing and a
+    /// paid one is always settled.
     async fn embed_only(
         &self,
         store: &Postgres,
@@ -374,45 +398,112 @@ impl Worker {
         let Some(embedder) = embedder else {
             return Ok(Pass::Idle);
         };
-        if store
-            .unembedded(embedder.model(), embedder.dimensions(), 1)
-            .await?
-            .is_empty()
         {
+            let mut looked = self
+                .looked
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let now = Instant::now();
+            if looked
+                .get(&organization)
+                .is_some_and(|at| now.duration_since(*at) < LOOK_EVERY)
+            {
+                return Ok(Pass::Idle);
+            }
+            looked.insert(organization, now);
+        }
+        if self.pending(store, embedder).await?.is_empty() {
             return Ok(Pass::Idle);
         }
         let Ok(reservation) = self.ledger.reserve(organization, 0).await else {
             return Ok(Pass::Waiting("the organization's balance"));
         };
-        let facts = Self::reembed(store, embedder).await;
-        if facts == 0 {
-            let _ = self.ledger.cancel(organization, &reservation).await;
+        let (called, facts) = self.reembed(store, embedder).await;
+        if called {
+            for _ in 0..SETTLE_TRIES {
+                if self
+                    .ledger
+                    .settle(organization, &reservation, 0)
+                    .await
+                    .is_ok()
+                {
+                    break;
+                }
+            }
+            // One the ledger never took is left to expire there, at what it
+            // held.
         } else {
-            // A settlement that does not reach the ledger is left to expire
-            // there, at what it held.
-            let _ = self.ledger.settle(organization, &reservation, 0).await;
+            let _ = self.ledger.cancel(organization, &reservation).await;
         }
         Ok(Pass::Embedded { facts })
     }
 
-    /// Gives at most [`REEMBED`] facts vectors from `embedder`, a batch at a
-    /// time, and returns how many got one. A call that fails ends the step;
-    /// the facts left keep being found by their words, and wait for the next
-    /// pass.
-    async fn reembed(store: &Postgres, embedder: &dyn Embedder) -> usize {
-        let Ok(pending) = store
-            .unembedded(embedder.model(), embedder.dimensions(), REEMBED)
-            .await
-        else {
-            return 0;
+    /// The facts waiting for `embedder`, at most [`REEMBED`], leaving out
+    /// those it refused lately.
+    async fn pending(
+        &self,
+        store: &Postgres,
+        embedder: &dyn Embedder,
+    ) -> Result<Vec<fusion_cortex_engram::Fact>> {
+        let skipped: Vec<Id> = {
+            let mut refused = self
+                .refused
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let now = Instant::now();
+            refused.retain(|_, until| *until > now);
+            refused.keys().copied().collect()
         };
+        Ok(store
+            .unembedded(
+                embedder.model(),
+                embedder.dimensions(),
+                REEMBED + skipped.len(),
+            )
+            .await?
+            .into_iter()
+            .filter(|fact| !skipped.contains(&fact.id))
+            .take(REEMBED)
+            .collect())
+    }
+
+    /// Gives at most [`REEMBED`] facts vectors from `embedder`, a batch at a
+    /// time, and returns whether any call to the model succeeded and how
+    /// many facts got a vector. A batch the model refuses is tried a fact at
+    /// a time, and each fact it still refuses is skipped for
+    /// [`FAILED_WAIT`]; the facts left are found by their words meanwhile.
+    async fn reembed(&self, store: &Postgres, embedder: &dyn Embedder) -> (bool, usize) {
+        let Ok(pending) = self.pending(store, embedder).await else {
+            return (false, 0);
+        };
+        let mut called = false;
         let mut done = 0;
         for chunk in pending.chunks(EMBED_BATCH) {
             let texts: Vec<&str> = chunk.iter().map(|fact| fact.content.as_str()).collect();
-            let Ok(vectors) = embedder.embed(&texts, Purpose::Document).await else {
-                break;
+            let vectors = if let Ok(vectors) = embedder.embed(&texts, Purpose::Document).await {
+                called = true;
+                vectors.into_iter().map(Some).collect()
+            } else {
+                let mut one_by_one = Vec::with_capacity(chunk.len());
+                for fact in chunk {
+                    if let Ok(mut vector) = embedder
+                        .embed(&[fact.content.as_str()], Purpose::Document)
+                        .await
+                    {
+                        called = true;
+                        one_by_one.push(vector.pop());
+                    } else {
+                        self.refused
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .insert(fact.id, Instant::now() + FAILED_WAIT);
+                        one_by_one.push(None);
+                    }
+                }
+                one_by_one
             };
             for (fact, embedding) in chunk.iter().zip(vectors) {
+                let Some(embedding) = embedding else { continue };
                 if store
                     .set_embedding(fact.id, &embedding)
                     .await
@@ -422,6 +513,6 @@ impl Worker {
                 }
             }
         }
-        done
+        (called, done)
     }
 }
