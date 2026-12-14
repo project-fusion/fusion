@@ -187,12 +187,19 @@ leaves out `changes` and `requests`, which `GET changes?after=<seq>` and
 
 An author is a string in one of these forms:
 
-- `person:<account>`
+- `account:<id>`: a person, as hosted team memory records them, by their
+  platform account
+- `deleted account`: a person whose account the platform deleted, once
+  hosted team memory has relabeled what they wrote
+- `person:<login>`, or `person` alone: the person at the terminal, as the
+  `cortex` command records them in a store of its own
 - `session:<trace>`
 - `tool:<name>@<digest>`
 - a source address, such as a pull request's URL
 
-A view shows a person's display name from the platform, never the raw account.
+A view shows a person's display name from the platform, or "A person",
+never the raw account or login, and shows a source address only where it is
+an `http` or `https` address.
 
 ## Rules
 
