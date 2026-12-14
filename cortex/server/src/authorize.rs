@@ -103,6 +103,20 @@ impl Refusal {
     }
 }
 
+/// A GitHub Actions run, as its verified OIDC token names it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Workflow {
+    /// `repository_id`: the repository's number, which a rename keeps.
+    pub repository: String,
+    /// `job_workflow_ref`: the workflow file and the ref it ran from, such
+    /// as `owner/repo/.github/workflows/feed.yml@refs/heads/main`.
+    pub workflow_ref: String,
+    /// `event_name`: what started the run, such as `schedule`.
+    pub event: String,
+    /// `environment`: the GitHub environment the job ran in, if any.
+    pub environment: Option<String>,
+}
+
 /// The host's word on who is asking and what their organization holds.
 ///
 /// **Every answer is fresh or refused.** An authorizer that caches membership
@@ -137,6 +151,21 @@ pub trait Authorizer: Send + Sync {
     ///
     /// A [`Refusal`]: `forbidden` for one who is not a member.
     async fn still(&self, account: &str, organization: Uuid) -> Result<Role, Refusal>;
+
+    /// The GitHub Actions run an OIDC token proves, with its signature,
+    /// issuer, audience and dates checked by the host, which fetches
+    /// GitHub's keys. The service itself checks the run against what a
+    /// source's approval pins. A host that verifies no such token refuses.
+    ///
+    /// # Errors
+    ///
+    /// A [`Refusal`]: `signed_out` for a token that does not hold.
+    async fn workflow(&self, token: &str) -> Result<Workflow, Refusal> {
+        let _ = token;
+        Err(Refusal::signed_out(
+            "This service verifies no GitHub Actions sign-in.",
+        ))
+    }
 
     /// The organization's settings.
     ///
