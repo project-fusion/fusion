@@ -811,6 +811,20 @@ impl Postgres {
                 .map_err(storage_error)?;
             let sources: Vec<Id> = sources.into_iter().map(Id).collect();
             if let Some(trust) = self.trust_of(&mut *connection, &sources).await? {
+                // Only a shared store keeps an owner, and a source's fact
+                // stays below what people state.
+                let owner: Option<String> = if self.shared {
+                    self.database
+                        .scalar("SELECT owner FROM facts WHERE id = $1")
+                        .bind(fact)
+                        .fetch_optional(&mut *connection)
+                        .await
+                        .map_err(storage_error)?
+                        .flatten()
+                } else {
+                    None
+                };
+                let trust = crate::trust_for(owner.as_deref(), trust);
                 self.database
                     .query("UPDATE facts SET trust = $1 WHERE id = $2")
                     .bind(trust.as_str())
@@ -1292,7 +1306,7 @@ impl Store for Postgres {
         let mut transaction = self.write().await?;
         let owner = self.owner_to_keep(&mut transaction, fact).await?;
         let sourced = self.trust_of(&mut transaction, &fact.derived_from).await?;
-        let trust = sourced.unwrap_or(fact.trust);
+        let trust = crate::trust_for(owner.as_deref(), sourced.unwrap_or(fact.trust));
         let scope = self
             .scope_of(&mut transaction, &fact.derived_from)
             .await?
@@ -2933,27 +2947,7 @@ impl Postgres {
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?;
-        self.database
-            .query("UPDATE facts SET trust = 'person', updated_at = $2 WHERE id = $1")
-            .bind(fact.0)
-            .bind(now)
-            .execute(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        // A person confirming their own fact raises its trust; only someone
-        // else's yes, or an owner's or admin's resolve, ends its contest.
-        let owner: Option<String> = self
-            .database
-            .scalar("SELECT owner FROM facts WHERE id = $1")
-            .bind(fact.0)
-            .fetch_one(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        let rivals = if owner.as_deref() == Some(author) {
-            Vec::new()
-        } else {
-            self.end_contests(&mut transaction, fact).await?
-        };
+        let rivals = self.raised(&mut transaction, fact, author, now).await?;
         self.log_episode(&mut transaction, episode).await?;
         self.log_facts(&mut transaction, "fact.superseded", &rivals)
             .await?;
@@ -2961,6 +2955,65 @@ impl Postgres {
             .await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(episode)
+    }
+
+    /// Raises `fact`, which `author` just confirmed, and returns the facts
+    /// its contests ended. A person confirming their own fact raises its
+    /// trust; only someone else's yes, or an owner's or admin's resolve, ends
+    /// its contest. A source's fact is quoted material: a yes lifts it to
+    /// `workspace` at most and ends no contest, so only a resolve, or the
+    /// contested fact's own author, settles one.
+    async fn raised(
+        &self,
+        transaction: &mut PgConnection,
+        fact: Id,
+        author: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Vec<uuid::Uuid>> {
+        let owner: Option<String> = self
+            .database
+            .scalar("SELECT owner FROM facts WHERE id = $1")
+            .bind(fact.0)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let trust = crate::trust_for(owner.as_deref(), Trust::Person);
+        self.database
+            .query("UPDATE facts SET trust = $3, updated_at = $2 WHERE id = $1")
+            .bind(fact.0)
+            .bind(now)
+            .bind(trust.as_str())
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        if owner.as_deref() == Some(author) || owner.as_deref().is_some_and(crate::from_source) {
+            Ok(Vec::new())
+        } else {
+            self.end_contests(transaction, fact).await
+        }
+    }
+
+    /// Who owns `fact` in a shared store: the author its first sources were
+    /// written by, such as a person's account or a source's `source:<name>`.
+    /// `None` where the store holds no such fact, or keeps no owner.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the read fails.
+    pub async fn owner(&self, fact: Id) -> Result<Option<String>> {
+        if !self.shared {
+            return Ok(None);
+        }
+        let mut transaction = self.database.begin().await?;
+        let owner: Option<Option<String>> = self
+            .database
+            .scalar("SELECT owner FROM facts WHERE id = $1")
+            .bind(fact.0)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(owner.flatten())
     }
 
     /// Ends every contest `fact` is in: the fact it contests and each fact
@@ -3909,6 +3962,57 @@ mod tests {
             let ended = store.fact(challenge.id).await.unwrap().unwrap();
             assert_eq!(ended.superseded_by, Some(correction.id));
             assert!(!store.resolve(correction.id, challenge.id).await.unwrap());
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_sources_fact_confirmed_keeps_its_contest_and_stays_below_people() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let said = by("alice", "web", "deploys are on Fridays");
+            store.record(&said).await.unwrap();
+            let stated = Fact::new("deploys are on Fridays", vec![said.id], 0.8);
+            store.assert_fact(&stated, None).await.unwrap();
+
+            let quoted = Episode::new("a merged PR says deploys are on Sundays", Id::new())
+                .within(Scope::Project("web".to_owned()))
+                .trusted(Trust::Untrusted)
+                .by("source:fusion-work");
+            store.record(&quoted).await.unwrap();
+            let mut rumor = Fact::new("deploys are on Sundays", vec![quoted.id], 0.5);
+            rumor.contests = Some(stated.id);
+            store.assert_fact(&rumor, None).await.unwrap();
+            assert_eq!(
+                store.owner(rumor.id).await.unwrap().as_deref(),
+                Some("source:fusion-work")
+            );
+            assert_eq!(store.owner(Id::new()).await.unwrap(), None);
+
+            store.confirm(rumor.id, "bob").await.unwrap();
+            let confirmed = store.fact(rumor.id).await.unwrap().unwrap();
+            assert_eq!(
+                confirmed.trust,
+                Trust::Workspace,
+                "a person's yes lifts a source's fact to workspace, never to person"
+            );
+            assert_eq!(
+                confirmed.contests,
+                Some(stated.id),
+                "it still only contests"
+            );
+            let standing = store.fact(stated.id).await.unwrap().unwrap();
+            assert_eq!(
+                standing.superseded_by, None,
+                "confirming a source's fact does not replace what a person stated"
+            );
+
+            assert!(
+                store.resolve(rumor.id, stated.id).await.unwrap(),
+                "a resolve settles it"
+            );
+            let settled = store.fact(stated.id).await.unwrap().unwrap();
+            assert_eq!(settled.superseded_by, Some(rumor.id));
         })
         .await;
     }

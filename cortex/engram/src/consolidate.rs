@@ -275,7 +275,8 @@ pub async fn consolidate_with(
     // The most trusted first, so a less trusted batch is shown what a more
     // trusted one asserted, and a contradiction of it contests it.
     groups.sort_by_key(|group| std::cmp::Reverse(group.1));
-    for (scope, trust, _, episodes) in groups {
+    for (scope, trust, author, episodes) in groups {
+        let quoted = author.as_deref().is_some_and(crate::from_source);
         for batch in episodes.chunks(options.batch.max(1)) {
             let known: Vec<Fact> = store
                 .current_facts()
@@ -291,6 +292,7 @@ pub async fn consolidate_with(
                 scope: &scope,
                 store,
                 trust,
+                quoted,
             }
             .run(provider, &prompt, &schema, &mut pass)
             .await?;
@@ -308,6 +310,10 @@ struct Batch<'a> {
     store: &'a dyn Store,
     /// The trust of every episode in the batch.
     trust: Trust,
+    /// Whether the batch is a source's, whose episodes are quoted material:
+    /// a fact it asserts contests a fact it contradicts, at any trust, and
+    /// never replaces it. Only a person settles that contest.
+    quoted: bool,
 }
 
 /// Each fact a batch touched, by its normalized statement, with its sources
@@ -506,12 +512,19 @@ impl Batch<'_> {
         parents.extend(rests_on.iter().map(|(_, shown)| *shown));
         fact.node = Some(memory_node(fact.id, parents, pass));
         fact.embedding = vectors.and_then(|vectors| vectors.get(statement).cloned());
-        self.store
-            .assert_fact(&fact, contradicted.map(|old| old.id))
-            .await?;
+        if self.quoted {
+            fact.contests = contradicted.map(|old| old.id);
+            self.store.assert_fact(&fact, None).await?;
+        } else {
+            self.store
+                .assert_fact(&fact, contradicted.map(|old| old.id))
+                .await?;
+        }
         pass.asserted.push(fact.id);
         match contradicted {
-            Some(old) if old.trust > self.trust => pass.contested.push((old.id, fact.id)),
+            Some(old) if self.quoted || old.trust > self.trust => {
+                pass.contested.push((old.id, fact.id));
+            }
             Some(old) => pass.superseded.push((old.id, fact.id)),
             None => {}
         }

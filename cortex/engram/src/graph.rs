@@ -317,9 +317,12 @@ impl Graph {
         let node = |id: &Id| node(&facts[id], &read, &kept, reading);
         let mut nodes: Vec<Node> = current.iter().map(node).collect();
         let mut older: Vec<Node> = superseded.iter().map(node).collect();
+        // A held fact marks nothing: until a person confirms it, the fact it
+        // contests reads as uncontested, so unreviewed text cannot cast doubt.
         let contested: HashSet<Id> = nodes
             .iter()
             .chain(&older)
+            .filter(|node| !node.held)
             .filter_map(|node| node.contests)
             .collect();
         for node in nodes.iter_mut().chain(older.iter_mut()) {
@@ -504,7 +507,9 @@ fn edges<'a>(nodes: impl IntoIterator<Item = &'a Node>) -> Vec<Edge> {
                 kind,
             });
         }
-        if let Some(other) = node.contests {
+        // A held fact's contest is no edge until a person confirms it, as it
+        // marks nothing: the two always agree.
+        if let Some(other) = node.contests.filter(|_| !node.held) {
             edges.push(Edge {
                 from: node.id,
                 to: other,
@@ -624,6 +629,46 @@ mod tests {
                 .iter()
                 .all(|id| *id != contester_id),
             "a replaced fact contests nothing"
+        );
+    }
+
+    #[test]
+    fn a_held_fact_marks_nothing_until_it_is_confirmed() {
+        let web = Scope::Project("web".into());
+        let mut memory = Memory::new();
+        let stated = said(
+            &mut memory,
+            "deploys on fridays",
+            web.clone(),
+            Trust::Person,
+        );
+        let trusted_id =
+            memory.assert_fact(Fact::new("deploys on fridays", vec![stated], 0.9), None);
+        let quoted = said(
+            &mut memory,
+            "a PR says sundays",
+            web.clone(),
+            Trust::Untrusted,
+        );
+        let rumor_id = memory.assert_fact(
+            Fact::new("deploys on sundays", vec![quoted], 0.5),
+            Some(trusted_id),
+        );
+        let graph = Graph::of(
+            memory.facts().to_vec(),
+            memory.episodes().to_vec(),
+            &[],
+            &Reading::hosted([web]),
+        );
+        let node = |id: Id| graph.facts.iter().find(|node| node.id == id).unwrap();
+        assert!(
+            node(rumor_id).held,
+            "hosted memory holds an untrusted fact for a yes"
+        );
+        assert!(!node(trusted_id).contested, "a held fact marks nothing");
+        assert!(
+            graph.edges.iter().all(|edge| edge.kind != Kind::Contests),
+            "and draws no contest"
         );
     }
 

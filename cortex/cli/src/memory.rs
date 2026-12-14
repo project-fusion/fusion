@@ -1915,11 +1915,18 @@ fn shared_sources(
         .collect()
 }
 
-/// The facts a less trusted fact of `facts` or `shared` contradicts.
+/// The facts a less trusted fact of `facts` or `shared` contradicts. A fact
+/// of shared memory the service holds for a person's yes marks nothing:
+/// unreviewed text casts no doubt on what people stated.
 fn contested(facts: &[Fact], shared: &[Found]) -> HashSet<Id> {
     facts
         .iter()
-        .chain(shared.iter().map(|found| &found.fact))
+        .chain(
+            shared
+                .iter()
+                .filter(|found| !found.held && found.fact.trust >= Trust::Tool)
+                .map(|found| &found.fact),
+        )
         .filter_map(|fact| fact.contests)
         .collect()
 }

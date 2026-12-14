@@ -63,6 +63,29 @@ use chrono::{DateTime, SubsecRound as _, Utc};
 use fusion_cortex_core::{embed::Embedding, Id};
 use serde::{Deserialize, Serialize};
 
+/// What every episode a source writes, rather than a person, is authored as:
+/// `source:<name>`, such as `source:fusion-work`.
+pub const SOURCE_AUTHOR: &str = "source:";
+
+/// Whether `author` is a source, which writes quoted material: its facts
+/// contest a fact and never replace one, and a person's yes keeps them below
+/// what people state ([`Trust::Workspace`] at most).
+#[must_use]
+pub fn from_source(author: &str) -> bool {
+    author.starts_with(SOURCE_AUTHOR)
+}
+
+/// `trust` for a fact whose owner is `owner`: a source's fact is held to
+/// [`Trust::Workspace`] at most, whatever confirms it.
+#[must_use]
+pub fn trust_for(owner: Option<&str>, trust: Trust) -> Trust {
+    if owner.is_some_and(from_source) {
+        trust.min(Trust::Workspace)
+    } else {
+        trust
+    }
+}
+
 /// The time now, to the microsecond. Postgres keeps a `timestamptz` to the
 /// microsecond, and Linux's clock reads to the nanosecond, so a time taken at
 /// full precision would read back from Postgres as another time, and a record

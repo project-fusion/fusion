@@ -517,3 +517,56 @@ async fn a_trusted_batch_is_shown_no_less_trusted_fact() {
         assert_eq!(person.trust, Trust::Person, "{name}");
     }
 }
+
+#[tokio::test]
+async fn a_sources_contradiction_contests_even_at_equal_trust() {
+    for (name, store) in stores().await {
+        let options = Options {
+            by_author: true,
+            ..Options::default()
+        };
+        let first = Episode::new("A PR says tests run with jest.", Id::new())
+            .trusted(Trust::Untrusted)
+            .by("source:fusion-work");
+        store.record(&first).await.unwrap();
+        consolidate(
+            &scripted(&[
+                r#"{"facts": [{"statement": "The tests run with jest.", "confidence": 0.8, "episodes": [1]}]}"#,
+            ]),
+            store.as_ref(),
+            &options,
+        )
+        .await
+        .unwrap();
+        let old = current(store.as_ref()).await.remove(0);
+
+        let later = Episode::new("Another PR says bun runs the tests.", Id::new())
+            .trusted(Trust::Untrusted)
+            .by("source:fusion-work");
+        store.record(&later).await.unwrap();
+        let pass = consolidate(
+            &scripted(&[
+                r#"{"facts": [{"statement": "The tests run with bun.", "confidence": 0.9, "episodes": [1], "contradicts": 1}]}"#,
+            ]),
+            store.as_ref(),
+            &options,
+        )
+        .await
+        .unwrap();
+
+        assert!(
+            pass.superseded.is_empty(),
+            "{name}: a source never supersedes"
+        );
+        assert_eq!(pass.contested.len(), 1, "{name}");
+        assert_eq!(pass.contested[0].0, old.id, "{name}");
+        let facts = current(store.as_ref()).await;
+        assert_eq!(
+            facts.len(),
+            2,
+            "{name}: both stand, one contesting the other"
+        );
+        let contesting = facts.iter().find(|fact| fact.id != old.id).unwrap();
+        assert_eq!(contesting.contests, Some(old.id), "{name}");
+    }
+}

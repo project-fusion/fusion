@@ -839,6 +839,48 @@ async fn an_organization_without_hosted_memory_is_not_found() {
 }
 
 #[tokio::test]
+async fn only_an_owner_or_admin_confirms_a_sources_fact_and_it_still_only_contests() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let stated = a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let quoted = Episode::new("A merged PR says deploys are on Sundays.", Id::new())
+            .within(stated.scope.clone())
+            .trusted(Trust::Untrusted)
+            .by("source:fusion-work");
+        store.record(&quoted).await.unwrap();
+        let rumor = Fact::new("Deploys are on Sundays.", vec![quoted.id], 0.5);
+        store.assert_fact(&rumor, Some(stated.id)).await.unwrap();
+        assert_eq!(
+            store.fact(rumor.id).await.unwrap().unwrap().contests,
+            Some(stated.id)
+        );
+
+        let path = format!("facts/{}/confirm", rumor.id.0);
+        let (status, answer) = world.call("page-bob", Method::POST, &path, json!({})).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{answer}");
+        assert_eq!(
+            answer["error"]["code"], "forbidden",
+            "a member's click is not the gate"
+        );
+        let (status, answer) = world
+            .call("page-carol", Method::POST, &path, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "an admin's is: {answer}");
+
+        let confirmed = store.fact(rumor.id).await.unwrap().unwrap();
+        assert_eq!(confirmed.trust, Trust::Workspace, "below what people state");
+        assert_eq!(
+            confirmed.contests,
+            Some(stated.id),
+            "it still only contests"
+        );
+        let standing = store.fact(stated.id).await.unwrap().unwrap();
+        assert_eq!(standing.superseded_by, None, "what alice stated stands");
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn confirming_one_side_of_a_contest_ends_it() {
     within(|world| async move {
         let store = world.stores.store(world.organization).await.unwrap();

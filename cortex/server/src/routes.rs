@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use chrono::Utc;
 use fusion_cortex_core::{postgres::Database, Error, Id};
 use fusion_cortex_engram::{
+    from_source,
     graph::Reading,
     store::{Postgres, Store},
     Episode, Fact, Scope, Trust,
@@ -637,6 +638,14 @@ impl Server {
                 403,
                 "step_up",
                 "Confirming needs a sign-in in the last ten minutes: sign in again.",
+            ));
+        }
+        // A source's fact reaches every reader once confirmed, so only an
+        // owner or admin may confirm it: one member's click is not the gate.
+        let owner = on.store.owner(Id(id)).await.map_err(stored)?;
+        if owner.as_deref().is_some_and(from_source) && !on.caller.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin of the organization confirms what a source wrote.",
             ));
         }
         let episode = on
