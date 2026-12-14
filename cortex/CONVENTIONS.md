@@ -122,9 +122,9 @@ spine, not a module.
   its text. A forgotten item is gone from the store, so no graph holds it or
   an edge to it. SQLite reads it in one transaction and Postgres in one
   repeatable-read transaction, `Database::snapshot`, because read committed
-  takes a new snapshot for each statement. Postgres filters the scopes and
-  cuts each episode to its summary in SQL, so an organization's whole memory
-  never leaves the database for one reader. The fields are those of the
+  takes a new snapshot for each statement. Postgres reads only the named
+  scopes, every scope for `Reading::every`, with no vectors and each episode
+  cut to its summary in SQL. The fields are those of the
   `cortex.brain/1` snapshot, and the conformance suite holds every backend
   to them.
 - **Consolidation reads each scope apart.** The pass batches a scope's

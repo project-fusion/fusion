@@ -1741,19 +1741,14 @@ impl Store for Postgres {
     /// it. A pending episode is one no fact rests on and no pass has marked,
     /// claimed or not, so a shared store's graph needs no worker.
     ///
-    /// **Only the reading's scopes leave the database**, and an episode
-    /// leaves as its first [`SUMMARY`](crate::graph::SUMMARY) characters,
-    /// with no fact's vector, so an organization's whole memory is never read
-    /// into the server for one reader. A shared store also gives each fact
+    /// **Only the reading's scopes leave the database**, every scope for a
+    /// reading of `every`, and an episode leaves as its first
+    /// [`SUMMARY`](crate::graph::SUMMARY) characters, with no fact's vector. A shared store also gives each fact
     /// the newest change that touched it, and the graph the newest change in
     /// the log, from the same snapshot.
     async fn graph(&self, reading: &Reading) -> Result<Graph> {
         let kinds: Vec<&str> = reading.scopes.iter().map(Scope::kind).collect();
-        let names: Vec<&str> = reading
-            .scopes
-            .iter()
-            .map(|scope| scope.name().unwrap_or(""))
-            .collect();
+        let names: Vec<Option<&str>> = reading.scopes.iter().map(Scope::name).collect();
         let mut transaction = self.database.snapshot().await?;
         let rows = self
             .database
@@ -1762,13 +1757,15 @@ impl Store for Postgres {
                         NULL::text AS embedding_model, superseded_by, updated_at, scope,
                         scope_name, node, trust, contests
                  FROM facts
-                 WHERE (scope, COALESCE(scope_name, '')) IN (
-                     SELECT * FROM unnest($1::text[], $2::text[])
-                 )
+                 WHERE ($3 OR EXISTS (
+                     SELECT 1 FROM unnest($1::text[], $2::text[]) AS readable (kind, name)
+                     WHERE readable.kind = scope AND readable.name IS NOT DISTINCT FROM scope_name
+                 ))
                  ORDER BY seq",
             )
             .bind(&kinds)
             .bind(&names)
+            .bind(reading.every)
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
@@ -1776,16 +1773,18 @@ impl Store for Postgres {
         let episodes = self
             .database
             .query(
-                "SELECT id, trace, node, occurred_at, left(content, $3) AS content, scope,
+                "SELECT id, trace, node, occurred_at, left(content, $4) AS content, scope,
                         scope_name, trust, author
                  FROM episodes
-                 WHERE (scope, COALESCE(scope_name, '')) IN (
-                     SELECT * FROM unnest($1::text[], $2::text[])
-                 )
+                 WHERE ($3 OR EXISTS (
+                     SELECT 1 FROM unnest($1::text[], $2::text[]) AS readable (kind, name)
+                     WHERE readable.kind = scope AND readable.name IS NOT DISTINCT FROM scope_name
+                 ))
                  ORDER BY seq",
             )
             .bind(&kinds)
             .bind(&names)
+            .bind(reading.every)
             .bind(i32::try_from(crate::graph::SUMMARY).unwrap_or(i32::MAX))
             .fetch_all(&mut *transaction)
             .await
@@ -1798,9 +1797,10 @@ impl Store for Postgres {
             .scalar(
                 "SELECT id FROM episodes
                  WHERE consolidated_at IS NULL
-                   AND (scope, COALESCE(scope_name, '')) IN (
-                       SELECT * FROM unnest($1::text[], $2::text[])
-                   )
+                   AND ($3 OR EXISTS (
+                       SELECT 1 FROM unnest($1::text[], $2::text[]) AS readable (kind, name)
+                       WHERE readable.kind = scope AND readable.name IS NOT DISTINCT FROM scope_name
+                   ))
                    AND NOT EXISTS (SELECT 1 FROM sources WHERE sources.episode = episodes.id)
                    AND NOT EXISTS (
                        SELECT 1 FROM reinforcements WHERE reinforcements.episode = episodes.id
@@ -1808,33 +1808,13 @@ impl Store for Postgres {
             )
             .bind(&kinds)
             .bind(&names)
+            .bind(reading.every)
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
         let (newest, touched) = if self.shared {
             let ids: Vec<uuid::Uuid> = facts.iter().map(|fact| fact.id.0).collect();
-            let newest: i64 = self
-                .database
-                .scalar("SELECT COALESCE(max(seq), 0) FROM changes")
-                .fetch_one(&mut *transaction)
-                .await
-                .map_err(storage_error)?;
-            let mut touched: HashMap<Id, i64> = HashMap::new();
-            for row in self
-                .database
-                .query(
-                    "SELECT fact, max(seq) AS seq FROM changes
-                     WHERE fact = ANY($1::uuid[]) GROUP BY fact",
-                )
-                .bind(&ids)
-                .fetch_all(&mut *transaction)
-                .await
-                .map_err(storage_error)?
-            {
-                let fact: uuid::Uuid = row.try_get("fact").map_err(storage_error)?;
-                let seq: i64 = row.try_get("seq").map_err(storage_error)?;
-                touched.insert(Id(fact), seq);
-            }
+            let (newest, touched) = self.touched(&mut transaction, &ids).await?;
             (Some(newest), touched)
         } else {
             (None, HashMap::new())
@@ -3037,34 +3017,36 @@ impl Postgres {
         Ok(rivals)
     }
 
-    /// The scopes this store holds an episode or a fact in, the organization
-    /// first, then each project and team by name: what a reader of every
-    /// scope reads.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Storage`] where the store cannot be read.
-    pub async fn scopes(&self) -> Result<Vec<Scope>> {
-        let mut transaction = self.database.begin().await?;
-        let rows = self
+    /// The newest change in a shared store's log, and the newest change that
+    /// names each of `facts`, read on `connection`.
+    async fn touched(
+        &self,
+        connection: &mut PgConnection,
+        facts: &[uuid::Uuid],
+    ) -> Result<(i64, HashMap<Id, i64>)> {
+        let newest: i64 = self
             .database
-            .query(
-                "SELECT scope, scope_name FROM episodes
-                 UNION SELECT scope, scope_name FROM facts",
-            )
-            .fetch_all(&mut *transaction)
+            .scalar("SELECT COALESCE(max(seq), 0) FROM changes")
+            .fetch_one(&mut *connection)
             .await
             .map_err(storage_error)?;
-        transaction.commit().await.map_err(storage_error)?;
-        let mut scopes: Vec<Scope> = rows.iter().map(scope).collect::<Result<_>>()?;
-        scopes.sort_by(|a, b| {
-            (a != &Scope::Organization, a.kind(), a.name()).cmp(&(
-                b != &Scope::Organization,
-                b.kind(),
-                b.name(),
-            ))
-        });
-        Ok(scopes)
+        let mut touched: HashMap<Id, i64> = HashMap::new();
+        for row in self
+            .database
+            .query(
+                "SELECT fact, max(seq) AS seq FROM changes
+                 WHERE fact = ANY($1::uuid[]) GROUP BY fact",
+            )
+            .bind(facts)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(storage_error)?
+        {
+            let fact: uuid::Uuid = row.try_get("fact").map_err(storage_error)?;
+            let seq: i64 = row.try_get("seq").map_err(storage_error)?;
+            touched.insert(Id(fact), seq);
+        }
+        Ok((newest, touched))
     }
 
     /// A page of the current facts, in the order they were asserted, after

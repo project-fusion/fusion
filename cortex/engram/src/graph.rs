@@ -69,6 +69,9 @@ pub struct Reading {
     /// untrusted fact is held in a team or organization scope, as Recall's
     /// `Selection` holds it.
     pub quarantine: bool,
+    /// Whether the reader reads every scope the store holds, whatever
+    /// `scopes` names, as a member of a shared store does.
+    pub every: bool,
 }
 
 impl Reading {
@@ -81,6 +84,17 @@ impl Reading {
             at: crate::now(),
             half_life_days: HALF_LIFE_DAYS,
             quarantine: false,
+            every: false,
+        }
+    }
+
+    /// A reading of every scope the store holds, now, holding untrusted
+    /// facts in team and organization scopes.
+    #[must_use]
+    pub fn every() -> Self {
+        Self {
+            every: true,
+            ..Self::new([])
         }
     }
 
@@ -119,7 +133,7 @@ impl Reading {
     /// Whether the reader may read `scope`.
     #[must_use]
     pub fn reads(&self, scope: &Scope) -> bool {
-        self.scopes.contains(scope)
+        self.every || self.scopes.contains(scope)
     }
 
     /// Whether `fact` waits for a person to confirm it before it is placed.
