@@ -82,11 +82,13 @@ export const PROBLEM = {
   /**
    * The cost of a first screen, a second brand, and a migration fell with AI, so
    * the section starts from what is left: agents that disagree with each other.
-   * The last sentence names Helix, because the four cards under it start from
-   * that subject.
+   * The title names only that, in five words; how fast AI writes a screen went,
+   * the heading being "way too long" with it (the owner, December 14, 2026).
+   * The lede names Helix, because the four cards under it start from that
+   * subject.
    */
   lede: 'Helix gives every agent the same components and checks what each one writes.',
-  title: 'AI Writes a Screen in Seconds, and Every Agent Writes a Different One',
+  title: 'Every Agent Writes a Different Screen',
 } as const
 
 /**
