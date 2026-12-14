@@ -2210,11 +2210,23 @@ async fn forgetting_a_sources_item_takes_its_confirmed_fact_and_racing_calls_kee
             ),
             world.call_with(&token, Method::POST, path, json!({ "items": [same] })),
         );
-        assert_eq!((first.0, second.0), (StatusCode::OK, StatusCode::OK));
+        for (status, _) in [&first, &second] {
+            assert!(
+                *status == StatusCode::OK || *status == StatusCode::CONFLICT,
+                "each writes, skips, or is told the source is busy: {status}"
+            );
+        }
+        let written = |(status, answer): &(StatusCode, Value)| {
+            if *status == StatusCode::OK {
+                answer["written"].as_u64().unwrap()
+            } else {
+                0
+            }
+        };
         assert_eq!(
-            first.1["written"].as_u64().unwrap() + second.1["written"].as_u64().unwrap(),
+            written(&first) + written(&second),
             1,
-            "one writes, the other skips"
+            "the text is written once"
         );
         assert_eq!(
             store.authored("source:feed").await.unwrap().len(),

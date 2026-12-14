@@ -964,7 +964,9 @@ impl Server {
         }
         let author = sources::author(name);
         let written = on.store.authored(&author).await.map_err(stored)?;
-        if sources::grant(&on.held, name).await?.is_none() && written.is_empty() {
+        let owned = on.store.owned(&author).await.map_err(stored)?;
+        if sources::grant(&on.held, name).await?.is_none() && written.is_empty() && owned.is_empty()
+        {
             return Err(Refusal::not_found("No such source."));
         }
         let lock = sources::lock(&on.held, name).await?;
@@ -1034,8 +1036,14 @@ impl Server {
         let sent: sources::Items = serde_json::from_slice(on.request.body())
             .map_err(|error| bad(format!("The items do not read: {error}")))?;
         sources::admitted(&grant, &sent.items)?;
+        drop(grant);
         let lock = sources::lock(&on.held, name).await?;
-        let written = Self::write_items(on, &grant, &sent.items).await;
+        // Read again under the lock: a forget or a pause that held it first
+        // has ended this source's writing.
+        let written = match Self::writing(on, name).await {
+            Ok(grant) => Self::write_items(on, &grant, &sent.items).await,
+            Err(refusal) => Err(refusal),
+        };
         lock.release().await?;
         let (batch, written, skipped) = written?;
         Ok(answer(
