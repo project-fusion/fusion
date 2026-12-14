@@ -65,6 +65,7 @@
           - treeitem "Dialog" [level=2]
           - treeitem "Divider" [level=2]
           - treeitem "Donut Chart" [level=2]
+          - treeitem "Dot Field" [level=2]
           - treeitem "Drawer" [level=2]
           - treeitem "Drilldown" [level=2]
           - treeitem "Edit Overlay" [level=2]

@@ -204,6 +204,11 @@
       - text: Donut Chart
       - link "Donut Chart documentation":
         - /url: /design/components/donut-chart
+    - treeitem "Dot Field Dot Field documentation Experimental" [level=1]:
+      - text: Dot Field
+      - link "Dot Field documentation":
+        - /url: /design/components/dot-field
+      - img "Experimental"
     - treeitem "Drawer Drawer documentation" [level=1]:
       - text: Drawer
       - link "Drawer documentation":
