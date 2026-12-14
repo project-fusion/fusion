@@ -374,14 +374,16 @@
   border-inline-start: 0;
 }
 
-/* The underline: ink, two pixels, inset from the segment's ends and lifted
-   off its foot, so it never meets the frame's corner. */
+/* The underline: ink, two pixels, the chosen segment's whole width along its
+   foot, edge to edge (the owner, December 14, 2026: "not have the inset", as
+   the S he picked first drew it). At the group's ends the frame's corner
+   rounds it, as it rounds the fill. */
 :host(:not([marker])) [part="indicator"],
 :host(:not([marker])[selection-mode="multiple"]) ::slotted(helix-toggle:state(pressed)) {
   background-image: linear-gradient(var(--helix-color-foreground), var(--helix-color-foreground));
-  background-position: center bottom var(--helix-space-2xs);
+  background-position: center bottom;
   background-repeat: no-repeat;
-  background-size: calc(100% - var(--helix-space-sm) * 2) 2px;
+  background-size: 100% 2px;
   box-shadow: none;
 }
 
