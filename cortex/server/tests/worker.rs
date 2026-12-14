@@ -551,6 +551,63 @@ fn embedding_with(embedder: embed::Scripted) -> Arc<Scripts> {
 }
 
 #[tokio::test]
+async fn a_fact_the_model_refuses_is_passed_over_and_the_rest_are_embedded() {
+    let models = scripts(&[FRIDAYS, GO]);
+    within(Arc::clone(&models), |world| async move {
+        world.share("alice", "We ship on Fridays.").await;
+        world.share("alice", "Friday is release day.").await;
+        world.share("bob", "The API is written in Go.").await;
+        let first = world.worker(models, Arc::new(Unmetered));
+        assert!(matches!(
+            first.pass(world.organization).await.unwrap(),
+            Pass::Consolidated { .. }
+        ));
+        assert!(matches!(
+            first.pass(world.organization).await.unwrap(),
+            Pass::Consolidated { .. }
+        ));
+
+        // The new model refuses the Go fact, so the batch of both fails; each
+        // is then tried alone, and the one it takes is embedded and paid for.
+        let ledger = Arc::new(Recording::default());
+        let changed = world.worker(
+            embedding_with(
+                embed::Scripted::new("scripted/2", 2)
+                    .with("Deploys are on Fridays.", vec![0.0, 1.0]),
+            ),
+            ledger.clone(),
+        );
+        assert_eq!(
+            changed.pass(world.organization).await.unwrap(),
+            Pass::Embedded { facts: 1 }
+        );
+        assert_eq!(
+            ledger.terminal().into_values().collect::<Vec<_>>(),
+            vec![vec!["settle"]],
+            "a call that succeeded is settled, never given back"
+        );
+        let store = world.stores.store(world.organization).await.unwrap();
+        let models: Vec<String> = store
+            .current_facts()
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|fact| {
+                fact.embedding
+                    .map(|embedding| embedding.model)
+                    .unwrap_or_default()
+            })
+            .collect();
+        assert!(models.contains(&"scripted/2".to_owned()));
+        assert!(
+            models.contains(&MODEL.to_owned()),
+            "the refused fact keeps its old vector"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn a_pass_with_nothing_to_consolidate_reembeds_after_a_change_of_model() {
     let models = scripts(&[FRIDAYS]);
     within(Arc::clone(&models), |world| async move {
