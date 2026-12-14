@@ -14,7 +14,7 @@ import {
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { isHidden, namesIn, toggledNames } from '../hidden-series.js'
-import { fitEntries, type ListedEntry, renderList } from '../overflow.js'
+import { drawMoreList, fitEntries, type ListedEntry } from '../overflow.js'
 import '../../button/index.js'
 import '../../checkbox/index.js'
 
@@ -616,7 +616,7 @@ export class HelixHeadlessLegend extends HelixElement {
     >
       ${
         this.listOpen
-          ? renderList({
+          ? drawMoreList({
               button: this.tag('button'),
               checkbox: this.tag('checkbox'),
               counted: formatWords(this, 'shownLabel', { shown, total: entries.length }),
@@ -629,7 +629,6 @@ export class HelixHeadlessLegend extends HelixElement {
                 this.query = query
               },
               onHide: (hidden) => this.hideFromList(hidden),
-              prefix: 'more',
               query: this.query,
               showAllLabel: this.showAllLabel,
               swatch: (entry) =>

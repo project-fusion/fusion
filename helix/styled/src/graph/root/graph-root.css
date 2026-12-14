@@ -414,7 +414,7 @@
    series toward the muted ink and then the primary in RGB, and a swatch mixed
    in oklab would not match the note beside it. */
 [part~="legend-item"]:nth-child(24n + 1),
-[part~="legend-more-entry"][data-series="1"] {
+[part~="more-entry"][data-series="1"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-1) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -423,7 +423,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 2),
-[part~="legend-more-entry"][data-series="2"] {
+[part~="more-entry"][data-series="2"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-2) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -432,7 +432,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 3),
-[part~="legend-more-entry"][data-series="3"] {
+[part~="more-entry"][data-series="3"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-3) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -441,7 +441,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 4),
-[part~="legend-more-entry"][data-series="4"] {
+[part~="more-entry"][data-series="4"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-4) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -450,7 +450,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 5),
-[part~="legend-more-entry"][data-series="5"] {
+[part~="more-entry"][data-series="5"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-5) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -459,7 +459,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 6),
-[part~="legend-more-entry"][data-series="6"] {
+[part~="more-entry"][data-series="6"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-6) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -468,7 +468,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 7),
-[part~="legend-more-entry"][data-series="7"] {
+[part~="more-entry"][data-series="7"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-7) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -477,7 +477,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 8),
-[part~="legend-more-entry"][data-series="8"] {
+[part~="more-entry"][data-series="8"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-8) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -486,7 +486,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 9),
-[part~="legend-more-entry"][data-series="9"] {
+[part~="more-entry"][data-series="9"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-9) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -495,7 +495,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 10),
-[part~="legend-more-entry"][data-series="10"] {
+[part~="more-entry"][data-series="10"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-10) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -504,7 +504,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 11),
-[part~="legend-more-entry"][data-series="11"] {
+[part~="more-entry"][data-series="11"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-11) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -513,7 +513,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 12),
-[part~="legend-more-entry"][data-series="12"] {
+[part~="more-entry"][data-series="12"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-12) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -522,7 +522,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 13),
-[part~="legend-more-entry"][data-series="13"] {
+[part~="more-entry"][data-series="13"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-13) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -531,7 +531,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 14),
-[part~="legend-more-entry"][data-series="14"] {
+[part~="more-entry"][data-series="14"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-14) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -540,7 +540,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 15),
-[part~="legend-more-entry"][data-series="15"] {
+[part~="more-entry"][data-series="15"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-15) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -549,7 +549,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 16),
-[part~="legend-more-entry"][data-series="16"] {
+[part~="more-entry"][data-series="16"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-16) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -558,7 +558,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 17),
-[part~="legend-more-entry"][data-series="17"] {
+[part~="more-entry"][data-series="17"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-17) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -567,7 +567,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 18),
-[part~="legend-more-entry"][data-series="18"] {
+[part~="more-entry"][data-series="18"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-18) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -576,7 +576,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 19),
-[part~="legend-more-entry"][data-series="19"] {
+[part~="more-entry"][data-series="19"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-19) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -585,7 +585,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 20),
-[part~="legend-more-entry"][data-series="20"] {
+[part~="more-entry"][data-series="20"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-20) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -594,7 +594,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 21),
-[part~="legend-more-entry"][data-series="21"] {
+[part~="more-entry"][data-series="21"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-21) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -603,7 +603,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 22),
-[part~="legend-more-entry"][data-series="22"] {
+[part~="more-entry"][data-series="22"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-22) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -612,7 +612,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 23),
-[part~="legend-more-entry"][data-series="23"] {
+[part~="more-entry"][data-series="23"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-23) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -621,7 +621,7 @@
 }
 
 [part~="legend-item"]:nth-child(24n + 24),
-[part~="legend-more-entry"][data-series="24"] {
+[part~="more-entry"][data-series="24"] {
   --_graph-swatch: color-mix(
     in srgb,
     color-mix(in srgb, var(--helix-color-series-24) 70%, var(--helix-color-foreground-muted)) 86%,
@@ -631,37 +631,37 @@
 
 /* A group whose every note has one tone is drawn in that tone, so its mark is too. */
 [part~="legend-item"][data-tone="accent"],
-[part~="legend-more-entry"][data-tone="accent"] {
+[part~="more-entry"][data-tone="accent"] {
   --_graph-swatch: var(--helix-color-accent);
 }
 
 [part~="legend-item"][data-tone="danger"],
-[part~="legend-more-entry"][data-tone="danger"] {
+[part~="more-entry"][data-tone="danger"] {
   --_graph-swatch: var(--helix-color-danger);
 }
 
 [part~="legend-item"][data-tone="info"],
-[part~="legend-more-entry"][data-tone="info"] {
+[part~="more-entry"][data-tone="info"] {
   --_graph-swatch: var(--helix-color-info);
 }
 
 [part~="legend-item"][data-tone="neutral"],
-[part~="legend-more-entry"][data-tone="neutral"] {
+[part~="more-entry"][data-tone="neutral"] {
   --_graph-swatch: var(--helix-color-foreground-muted);
 }
 
 [part~="legend-item"][data-tone="primary"],
-[part~="legend-more-entry"][data-tone="primary"] {
+[part~="more-entry"][data-tone="primary"] {
   --_graph-swatch: var(--helix-color-primary);
 }
 
 [part~="legend-item"][data-tone="success"],
-[part~="legend-more-entry"][data-tone="success"] {
+[part~="more-entry"][data-tone="success"] {
   --_graph-swatch: var(--helix-color-success);
 }
 
 [part~="legend-item"][data-tone="warning"],
-[part~="legend-more-entry"][data-tone="warning"] {
+[part~="more-entry"][data-tone="warning"] {
   --_graph-swatch: var(--helix-color-warning-mark);
 }
 
@@ -1060,7 +1060,7 @@ slot[name="filter-icon"]::slotted(*) {
 /* **The panel is the surface a menu opens on**: opaque, raised, in the top
    layer against "+N more", the groups scrolling between the field and the
    footer. */
-[part="legend-more-panel"] {
+[part="more-panel"] {
   background-color: var(--graph-legend-panel-background-color, var(--helix-color-surface-overlay));
   border: var(--helix-border-floating) solid var(--helix-color-border);
   border-radius: var(--helix-radii-md);
@@ -1078,11 +1078,11 @@ slot[name="filter-icon"]::slotted(*) {
   padding: 0;
 }
 
-[part="legend-more-panel"][hidden] {
+[part="more-panel"][hidden] {
   display: none;
 }
 
-[part="legend-more-header"] {
+[part="more-header"] {
   align-items: baseline;
   display: flex;
   gap: var(--helix-space-sm);
@@ -1090,19 +1090,19 @@ slot[name="filter-icon"]::slotted(*) {
   padding: var(--helix-space-sm) var(--helix-space-sm) var(--helix-space-xs);
 }
 
-[part="legend-more-title"] {
+[part="more-title"] {
   font-size: var(--helix-text-sm);
   font-weight: var(--helix-weight-semibold);
 }
 
-[part="legend-more-count"] {
+[part="more-count"] {
   color: var(--helix-color-foreground-muted);
   font-size: var(--helix-text-xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-[part="legend-more-find"] {
+[part="more-find"] {
   appearance: none;
   background-color: var(--helix-color-background);
   block-size: var(--helix-size-control);
@@ -1117,16 +1117,16 @@ slot[name="filter-icon"]::slotted(*) {
   padding-inline: var(--helix-space-xs);
 }
 
-[part="legend-more-find"]:focus-visible {
+[part="more-find"]:focus-visible {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
   outline-offset: calc(var(--helix-size-focus-ring) * -1);
 }
 
-[part="legend-more-find"]::placeholder {
+[part="more-find"]::placeholder {
   color: var(--helix-color-foreground-muted);
 }
 
-[part="legend-more-entries"] {
+[part="more-entries"] {
   list-style: none;
   margin: 0;
   overflow-y: auto;
@@ -1134,7 +1134,7 @@ slot[name="filter-icon"]::slotted(*) {
   padding: 0 var(--helix-space-2xs) var(--helix-space-2xs);
 }
 
-[part~="legend-more-entry"] {
+[part~="more-entry"] {
   align-items: center;
   border-radius: var(--helix-radii-sm);
   display: flex;
@@ -1144,19 +1144,19 @@ slot[name="filter-icon"]::slotted(*) {
 }
 
 @media (hover: hover) {
-  [part~="legend-more-entry"]:hover {
+  [part~="more-entry"]:hover {
     background-color: var(--helix-color-hover);
   }
 }
 
-[part="legend-more-checkbox"] {
+[part="more-checkbox"] {
   flex: 1 1 auto;
   min-inline-size: 0;
 }
 
 /* The label inside the box is the checkbox's own, so it is reached as its
    part: the swatch, the name and the count in one row, the count at its end. */
-[part="legend-more-checkbox"]::part(label) {
+[part="more-checkbox"]::part(label) {
   align-items: center;
   display: flex;
   flex: 1 1 auto;
@@ -1164,11 +1164,11 @@ slot[name="filter-icon"]::slotted(*) {
   min-inline-size: 0;
 }
 
-[part="legend-more-checkbox"]::part(field) {
+[part="more-checkbox"]::part(field) {
   inline-size: 100%;
 }
 
-[part="legend-more-swatch"] {
+[part="more-swatch"] {
   display: inline-block;
   background-color: var(--_graph-swatch, var(--helix-color-foreground-muted));
   block-size: var(--helix-space-xs);
@@ -1179,15 +1179,15 @@ slot[name="filter-icon"]::slotted(*) {
   inline-size: var(--helix-space-xs);
 }
 
-[part~="legend-more-entry-hidden"] [part="legend-more-swatch"] {
+[part~="more-entry-hidden"] [part="more-swatch"] {
   background-color: transparent;
 }
 
-[part~="legend-more-entry-hidden"] [part="legend-more-name"] {
+[part~="more-entry-hidden"] [part="more-name"] {
   color: var(--helix-color-foreground-muted);
 }
 
-[part="legend-more-name"] {
+[part="more-name"] {
   flex: 1 1 auto;
   min-inline-size: 0;
   overflow: hidden;
@@ -1195,21 +1195,21 @@ slot[name="filter-icon"]::slotted(*) {
   white-space: nowrap;
 }
 
-[part="legend-more-entry-count"] {
+[part="more-entry-count"] {
   color: var(--helix-color-foreground-muted);
   font-size: var(--helix-text-xs);
   font-variant-numeric: tabular-nums;
   margin-inline-start: auto;
 }
 
-[part="legend-more-none"] {
+[part="more-none"] {
   color: var(--helix-color-foreground-muted);
   font-size: var(--helix-text-sm);
   margin: 0;
   padding: var(--helix-space-sm);
 }
 
-[part="legend-more-footer"] {
+[part="more-footer"] {
   border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
   display: grid;
   gap: var(--helix-space-xs);
@@ -1218,7 +1218,7 @@ slot[name="filter-icon"]::slotted(*) {
 }
 
 @media (forced-colors: active) {
-  [part="legend-more-swatch"] {
+  [part="more-swatch"] {
     forced-color-adjust: none;
   }
 }

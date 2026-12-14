@@ -61,6 +61,10 @@ const groups = [
 
 const drawn = (over: Partial<Record<string, Partial<NodeLook>>> = {}, raised: string[] = []) => {
   const box = document.createElement('div')
+  /* The size of a drawing on a page. In a browser a box with no size is the
+     page's width and an SVG's 150 tall, where three pills on the ring do
+     touch, and the driver rightly draws two as dots. */
+  box.style.cssText = 'width: 640px; height: 480px'
   document.body.append(box)
   const driver = radialDriver(box, { center: 'Company' })
   driver.groups?.(groups)
@@ -309,11 +313,16 @@ describe('radialDriver', () => {
     const driver = radialDriver(box, { center: 'Company' })
     const svg = box.querySelector('svg') as SVGSVGElement
     svg.getBoundingClientRect = () => new DOMRect(0, 0, 1440, 900)
-    /* Sixty groups of one to sixty notes, the first the largest. */
+    /* Sixty groups of sixteen notes down to one, the first the largest, and
+       about five hundred notes in all: sixty to one was 1,830 notes, which
+       took over the five seconds a spec has on a CI runner. */
     const many = Array.from({ length: 60 }, (_, group) => ({
       color: `rgb(${group * 4}, 80, 160)`,
       faded: false,
-      ids: Array.from({ length: 60 - group }, (_, note) => `g${group}-${note}`),
+      ids: Array.from(
+        { length: 1 + Math.floor((59 - group) / 4) },
+        (_, note) => `g${group}-${note}`,
+      ),
       name: group === 0 ? 'Company' : `group ${group}`,
     }))
     const manyNodes = many.flatMap((group) =>

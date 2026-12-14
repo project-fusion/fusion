@@ -42,7 +42,7 @@ import '../../icon-button/index.js'
 import '../../tooltip/index.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
-import { fitEntries, renderList } from '../../legend/overflow.js'
+import { drawMoreList, fitEntries } from '../../legend/overflow.js'
 import {
   type Adjacency,
   adjacencyOf,
@@ -180,31 +180,31 @@ const LONG_LAYOUT = 5000
  * @csspart legend-item-focused - The group in the legend that `focusedGroup` names, the one a renderer has moved in on.
  * @csspart legend-item-hidden - A group in the legend whose notes are hidden.
  * @csspart legend-swatch - The mark in a group's color, before its name.
- * @csspart legend-more - With `legend-overflow="more"`, the "+N more" button after the groups that fit, last in `legend`, which opens `legend-more-panel`. Hidden while every group fits.
- * @csspart legend-more-panel - The panel `legend-more` opens, a dialog in the top layer holding every group.
- * @csspart legend-more-header - The panel's top line, holding `legend-more-title` and `legend-more-count`.
- * @csspart legend-more-title - The panel's heading, `legend-label`.
- * @csspart legend-more-count - How many groups are shown of how many there are.
- * @csspart legend-more-find - The field that narrows the panel's groups by name.
- * @csspart legend-more-entries - The list of groups in the panel.
- * @csspart legend-more-entry - One group in the panel. Carries `data-series`, its palette slot, and `data-tone` as `legend-item` does.
- * @csspart legend-more-entry-hidden - Added to `legend-more-entry` while its group's notes are hidden.
- * @csspart legend-more-swatch - The mark in a group's color, before its name in the panel.
- * @csspart legend-more-name - A group's name in the panel.
- * @csspart legend-more-entry-count - How many notes a group holds.
- * @csspart legend-more-checkbox - The `Checkbox` that shows or hides a group's notes. Its box, control, field, label, mark and mark-checked parts are forwarded with the same prefix.
- * @csspart legend-more-checkbox-box - The box drawn for a group's checkbox.
- * @csspart legend-more-checkbox-control - The native input inside a group's checkbox.
- * @csspart legend-more-checkbox-field - The row inside a group's checkbox.
- * @csspart legend-more-checkbox-label - The label beside a group's box.
- * @csspart legend-more-checkbox-mark - The check mark on a group's box.
- * @csspart legend-more-checkbox-mark-checked - Added to `legend-more-checkbox-mark` while the group's notes show.
- * @csspart legend-more-none - What the panel says where no group matches the field.
- * @csspart legend-more-footer - The row holding Show All and Hide All.
- * @csspart legend-more-show-all - The `Button` that shows every group.
- * @csspart legend-more-show-all-button - The native button inside `legend-more-show-all`.
- * @csspart legend-more-hide-all - The `Button` that hides every group.
- * @csspart legend-more-hide-all-button - The native button inside `legend-more-hide-all`.
+ * @csspart legend-more - With `legend-overflow="more"`, the "+N more" button after the groups that fit, last in `legend`, which opens `more-panel`. Hidden while every group fits.
+ * @csspart more-panel - The panel `legend-more` opens, a dialog in the top layer holding every group.
+ * @csspart more-header - The panel's top line, holding `more-title` and `more-count`.
+ * @csspart more-title - The panel's heading, `legend-label`.
+ * @csspart more-count - How many groups are shown of how many there are.
+ * @csspart more-find - The field that narrows the panel's groups by name.
+ * @csspart more-entries - The list of groups in the panel.
+ * @csspart more-entry - One group in the panel. Carries `data-series`, its palette slot, and `data-tone` as `legend-item` does.
+ * @csspart more-entry-hidden - Added to `more-entry` while its group's notes are hidden.
+ * @csspart more-swatch - The mark in a group's color, before its name in the panel.
+ * @csspart more-name - A group's name in the panel.
+ * @csspart more-entry-count - How many notes a group holds.
+ * @csspart more-checkbox - The `Checkbox` that shows or hides a group's notes. Its box, control, field, label, mark and mark-checked parts are forwarded with the same prefix.
+ * @csspart more-checkbox-box - The box drawn for a group's checkbox.
+ * @csspart more-checkbox-control - The native input inside a group's checkbox.
+ * @csspart more-checkbox-field - The row inside a group's checkbox.
+ * @csspart more-checkbox-label - The label beside a group's box.
+ * @csspart more-checkbox-mark - The check mark on a group's box.
+ * @csspart more-checkbox-mark-checked - Added to `more-checkbox-mark` while the group's notes show.
+ * @csspart more-none - What the panel says where no group matches the field.
+ * @csspart more-footer - The row holding Show All and Hide All.
+ * @csspart more-show-all - The `Button` that shows every group.
+ * @csspart more-show-all-button - The native button inside `more-show-all`.
+ * @csspart more-hide-all - The `Button` that hides every group.
+ * @csspart more-hide-all-button - The native button inside `more-hide-all`.
  * @csspart list - The list of notes, which draws only the rows in view.
  * @csspart live - What screen readers hear: how many notes there are when a search or the legend changes it, and which way the drawing went after a key or a control moved it. Visually hidden in the styled tier.
  * @csspart loading - The box in place of the list while `loading` is set and it holds no notes, holding the `loading` slot.
@@ -399,7 +399,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
 
   /** The "+N more" button's words, where `{count}` is how many groups it holds. */
   @words
-  @property({ attribute: 'legend-more-label' })
+  @property({ attribute: 'more-label' })
   legendMoreLabel = '+{count} more'
 
   /** What the legend's panel says where no group matches its field. */
@@ -690,13 +690,13 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
   /** The panel "+N more" opens, in the top layer against the button. */
   protected readonly legendPanel = new PopoverController(this, {
     anchor: () => this.partNamed('legend-more'),
-    boundary: () => [this.partNamed('legend-more-panel'), this.partNamed('legend-more')],
+    boundary: () => [this.partNamed('more-panel'), this.partNamed('legend-more')],
     offset: 6,
     onDismiss: () => this.closeLegend(),
     open: () => this.legendOpen,
     padding: 8,
     placement: () => 'top-start',
-    surface: () => this.partNamed('legend-more-panel'),
+    surface: () => this.partNamed('more-panel'),
   })
 
   /** Whether the next change of the list's rows is one a reader asked for by the legend, whose count is then said. */
@@ -1151,7 +1151,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
       return
     }
     this.legendOpen = true
-    void this.updateComplete.then(() => this.partNamed('legend-more-find')?.focus())
+    void this.updateComplete.then(() => this.partNamed('more-find')?.focus())
   }
 
   /** Closes the legend's panel and empties its field, giving focus back to "+N more" where it was inside. */
@@ -1159,9 +1159,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     if (!this.legendOpen) {
       return
     }
-    const inside = this.partNamed('legend-more-panel')?.contains(
-      this.shadowRoot?.activeElement ?? null,
-    )
+    const inside = this.partNamed('more-panel')?.contains(this.shadowRoot?.activeElement ?? null)
     this.legendOpen = false
     this.legendQuery = ''
     if (inside) {
@@ -1223,7 +1221,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
           ? html`<button
               part="legend-more"
               type="button"
-              aria-controls="legend-more-panel"
+              aria-controls="more-panel"
               aria-expanded=${this.legendOpen ? 'true' : 'false'}
               aria-haspopup="dialog"
               ?hidden=${left <= 0}
@@ -1260,8 +1258,8 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     }))
     const shown = entries.filter((entry) => !entry.hidden).length
     return html`<div
-      part="legend-more-panel"
-      id="legend-more-panel"
+      part="more-panel"
+      id="more-panel"
       role="dialog"
       aria-label=${this.legendLabel}
       popover="manual"
@@ -1275,7 +1273,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     >
       ${
         this.legendOpen
-          ? renderList({
+          ? drawMoreList({
               button: this.tag('button'),
               checkbox: this.tag('checkbox'),
               counted: formatWords(this, 'legendShownLabel', { shown, total: entries.length }),
@@ -1288,10 +1286,9 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
                 this.legendQuery = query
               },
               onHide: (names) => this.hideGroups([...names]),
-              prefix: 'legend-more',
               query: this.legendQuery,
               showAllLabel: this.legendShowAllLabel,
-              swatch: () => html`<span part="legend-more-swatch" aria-hidden="true"></span>`,
+              swatch: () => html`<span part="more-swatch" aria-hidden="true"></span>`,
               toggles: true,
             })
           : nothing
