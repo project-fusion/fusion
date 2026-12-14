@@ -30,6 +30,13 @@ use crate::{
 /// The most facts one `POST facts/known` asks about.
 pub const KNOWN: usize = 500;
 
+/// The most scopes one `GET graph` names.
+pub const GRAPH_SCOPES: usize = 200;
+
+/// The most facts and episodes one `GET graph` sends, superseded facts
+/// included: past it the route refuses, for the caller to name fewer scopes.
+pub const GRAPH_MOST: usize = 50_000;
+
 /// An organization's route, as its method and path name it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Route {
@@ -216,8 +223,35 @@ fn query(request: &Request<Bytes>) -> HashMap<String, String> {
         .unwrap_or_default()
         .split('&')
         .filter_map(|pair| pair.split_once('='))
-        .map(|(key, value)| (key.to_owned(), value.to_owned()))
+        .map(|(key, value)| (decoded(key), decoded(value)))
         .collect()
+}
+
+/// `text` from a query string, as a form encodes it: `+` is a space and
+/// `%XX` a byte, so `project%3Aweb` reads as `project:web`. A `%` that
+/// starts no pair of hex digits stays as it is, and bytes that are not
+/// UTF-8 read as the replacement character.
+fn decoded(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let hex = |byte: u8| char::from(byte).to_digit(16);
+        match bytes[at] {
+            b'+' => out.push(b' '),
+            b'%' if at + 2 < bytes.len() => match (hex(bytes[at + 1]), hex(bytes[at + 2])) {
+                (Some(high), Some(low)) => {
+                    out.push(u8::try_from(high * 16 + low).unwrap_or(b'?'));
+                    at += 3;
+                    continue;
+                }
+                _ => out.push(b'%'),
+            },
+            byte => out.push(byte),
+        }
+        at += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 #[derive(Deserialize)]
@@ -508,44 +542,76 @@ impl Server {
     /// the caller reads: the current and held facts, each fact's lineage in
     /// `why`, the episodes as summaries, and the edges between them, read in
     /// one snapshot. `scopes` is a comma-separated list of `organization`
-    /// and `project:<name>`, and every scope the organization holds where it
-    /// is left out. Every untrusted fact is held, as `GET facts` holds it.
-    /// `seq` is the newest change the snapshot includes: a view follows
+    /// and `project:<name>`, at most [`GRAPH_SCOPES`] of them, and every
+    /// scope the organization holds where it is left out, which the same
+    /// snapshot reads. Every untrusted fact is held, as `GET facts` holds
+    /// it. `seq` is the newest change the snapshot includes: a view follows
     /// `GET changes?after=<seq>` from it. The change log and the requests
     /// waiting for a yes are their own routes, so the snapshot leaves out
-    /// `changes` and `requests`.
+    /// `changes` and `requests`. A graph of more than [`GRAPH_MOST`] facts
+    /// and episodes is refused, for the caller to name fewer scopes.
     async fn graph(on: &On<'_>) -> Answered {
         let asked = query(on.request);
-        let scopes = match asked.get("scopes").map(String::as_str) {
-            None | Some("") => on.store.scopes().await.map_err(stored)?,
-            Some(listed) => listed
-                .split(',')
-                .map(|named| match named.trim() {
-                    "organization" => Ok(Scope::Organization),
-                    named => match named.strip_prefix("project:") {
-                        Some(project) if !project.is_empty() => {
-                            Ok(Scope::Project(project.to_owned()))
-                        }
-                        _ => Err(bad("A scope is organization or project:<name>.")),
-                    },
-                })
-                .collect::<Result<Vec<_>, _>>()?,
-        };
-        if scopes.len() > 200 {
-            return Err(bad("Read at most 200 scopes at a time."));
+        let reading = match asked.get("scopes").map(String::as_str) {
+            None | Some("") => Reading::every(),
+            Some(listed) => {
+                let mut scopes: Vec<Scope> = Vec::new();
+                for named in listed.split(',') {
+                    let scope = match named {
+                        "organization" => Scope::Organization,
+                        named => match named.strip_prefix("project:") {
+                            Some(project) if requests::plain_project(project) => {
+                                Scope::Project(project.to_owned())
+                            }
+                            _ => return Err(bad("A scope is organization or project:<name>.")),
+                        },
+                    };
+                    if !scopes.contains(&scope) {
+                        scopes.push(scope);
+                    }
+                }
+                if scopes.len() > GRAPH_SCOPES {
+                    return Err(bad(format!(
+                        "Name at most {GRAPH_SCOPES} scopes at a time."
+                    )));
+                }
+                Reading::new(scopes)
+            }
         }
-        let graph = on
-            .store
-            .graph(&Reading::hosted(scopes.iter().cloned()))
-            .await
-            .map_err(stored)?;
-        let projects: Vec<&str> = scopes
-            .iter()
-            .filter_map(|scope| match scope {
-                Scope::Project(name) => Some(name.as_str()),
-                _ => None,
-            })
-            .collect();
+        .quarantine();
+        let graph = on.store.graph(&reading).await.map_err(stored)?;
+        if graph.facts.len() + graph.superseded.len() + graph.episodes.len() > GRAPH_MOST {
+            return Err(Refusal::new(
+                413,
+                "too_large",
+                "The graph holds too much to send at once. Name fewer scopes.",
+            ));
+        }
+        let mut projects: Vec<&str> = if reading.every {
+            graph
+                .facts
+                .iter()
+                .map(|fact| &fact.scope)
+                .chain(graph.episodes.iter().map(|episode| &episode.scope))
+                .filter_map(|scope| match scope {
+                    Scope::Project(name) => Some(name.as_str()),
+                    _ => None,
+                })
+                .collect()
+        } else {
+            reading
+                .scopes
+                .iter()
+                .filter_map(|scope| match scope {
+                    Scope::Project(name) => Some(name.as_str()),
+                    _ => None,
+                })
+                .collect()
+        };
+        if reading.every {
+            projects.sort_unstable();
+            projects.dedup();
+        }
         Ok(answer(
             StatusCode::OK,
             json!({
@@ -851,4 +917,23 @@ fn chosen(body: &[u8], found: &Pending) -> Result<Vec<Uuid>, Refusal> {
         return Err(bad("Leave out fewer items, or decline the request."));
     }
     Ok(leave_out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decoded;
+
+    #[test]
+    fn a_query_value_is_read_as_a_form_encodes_it() {
+        assert_eq!(
+            decoded("organization%2Cproject%3Aweb"),
+            "organization,project:web"
+        );
+        assert_eq!(decoded("project:a%2Fb"), "project:a/b");
+        assert_eq!(decoded("a+b"), "a b");
+        assert_eq!(decoded("caf%C3%A9"), "café");
+        assert_eq!(decoded("100%"), "100%");
+        assert_eq!(decoded("%zz%4"), "%zz%4");
+        assert_eq!(decoded("%FF"), "\u{fffd}");
+    }
 }

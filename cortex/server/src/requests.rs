@@ -167,7 +167,7 @@ fn hidden_characters(text: &str) -> bool {
 
 /// Whether `name` may name a project: 1 to 100 letters, digits, hyphens,
 /// underscores, dots and slashes, as a repository's name is.
-fn plain_project(name: &str) -> bool {
+pub(crate) fn plain_project(name: &str) -> bool {
     (1..=100).contains(&name.len())
         && name
             .bytes()

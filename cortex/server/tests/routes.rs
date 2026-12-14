@@ -1387,12 +1387,35 @@ async fn a_graph_holds_one_organizations_memory_and_nothing_left_out_or_forgotte
     .await;
 }
 
+/// A fact the organization holds in its own scope, from `who`'s share of
+/// `text`.
+async fn an_organization_fact(world: &World, who: &str, text: &str) -> Fact {
+    let (status, asked) = world
+        .call(
+            &format!("cli-{who}"),
+            Method::POST,
+            "requests",
+            json!({ "purpose": "share", "items": [{ "text": text, "scope": { "kind": "organization" } }] }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{asked}");
+    let request: Uuid = asked["request"]["id"].as_str().unwrap().parse().unwrap();
+    let (_, approved) = world.approve(&format!("page-{who}"), request).await;
+    let episode: Uuid = approved["episodes"][0].as_str().unwrap().parse().unwrap();
+    let store = world.stores.store(world.organization).await.unwrap();
+    let fact = Fact::new(text, vec![Id(episode)], 0.8);
+    store.assert_fact(&fact, None).await.unwrap();
+    store.fact(fact.id).await.unwrap().unwrap()
+}
+
 #[tokio::test]
 async fn the_graph_route_serves_the_snapshot_of_what_the_caller_reads() {
     within(|world| async move {
         let kept = a_fact(&world, "alice", "share", "Reviews happen before noon.").await;
         let ingested = a_fact(&world, "bob", "ingest", "A page says reviews are at five.").await;
         let forgotten = a_fact(&world, "alice", "share", "Staging resets nightly.").await;
+        let long = format!("{}{}", "é".repeat(150), "ü".repeat(150));
+        let whole = an_organization_fact(&world, "carol", &long).await;
         world
             .call(
                 "cli-alice",
@@ -1408,14 +1431,19 @@ async fn the_graph_route_serves_the_snapshot_of_what_the_caller_reads() {
         assert_eq!(status, StatusCode::OK, "{graph}");
         assert_eq!(graph["format"], "cortex.brain/1");
         assert_eq!(graph["projects"], json!(["web"]));
-        let ids: Vec<&str> = graph["facts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|fact| fact["id"].as_str().unwrap())
-            .collect();
-        assert_eq!(ids.len(), 2, "{graph}");
-        assert!(ids.contains(&kept.id.0.to_string().as_str()));
+        let ids = |graph: &Value| -> Vec<String> {
+            graph["facts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|fact| fact["id"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        let all = ids(&graph);
+        assert_eq!(all.len(), 3, "{graph}");
+        for fact in [&kept, &ingested, &whole] {
+            assert!(all.contains(&fact.id.0.to_string()), "{graph}");
+        }
         let seq = graph["seq"].as_i64().unwrap();
         for fact in graph["facts"].as_array().unwrap() {
             let held = fact["id"] == json!(ingested.id.0);
@@ -1424,8 +1452,29 @@ async fn the_graph_route_serves_the_snapshot_of_what_the_caller_reads() {
             assert!(touched > 0 && touched <= seq, "{fact}");
             assert!(graph["why"][fact["id"].as_str().unwrap()].is_object());
         }
-        assert_eq!(length(&graph, "episodes"), 2);
-        assert_eq!(length(&graph, "edges"), 2);
+        let (_, facts) = world
+            .call("page-bob", Method::GET, "facts", json!({}))
+            .await;
+        assert_eq!(
+            graph["seq"], facts["changes"],
+            "the stream resumes where both stand"
+        );
+        assert_eq!(length(&graph, "episodes"), 3);
+        let summary = graph["episodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|episode| episode["scope"]["kind"] == "organization")
+            .unwrap()["summary"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert_eq!(
+            summary,
+            format!("{}{}", "é".repeat(150), "ü".repeat(50)),
+            "200 characters"
+        );
+        assert_eq!(length(&graph, "edges"), 3);
         let text = graph.to_string();
         assert!(!text.contains("nightly") && !text.contains(&forgotten.id.0.to_string()));
         assert!(graph.get("changes").is_none() && graph.get("requests").is_none());
@@ -1435,7 +1484,26 @@ async fn the_graph_route_serves_the_snapshot_of_what_the_caller_reads() {
             .await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(member["facts"], graph["facts"]);
+    })
+    .await;
+}
 
+#[tokio::test]
+async fn the_graph_route_reads_the_scopes_named_as_a_client_encodes_them() {
+    within(|world| async move {
+        a_fact(&world, "alice", "share", "Reviews happen before noon.").await;
+        let whole = an_organization_fact(&world, "carol", "The office closes at six.").await;
+        let (_, graph) = world
+            .call("page-bob", Method::GET, "graph", json!({}))
+            .await;
+        let ids = |graph: &Value| -> Vec<String> {
+            graph["facts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|fact| fact["id"].as_str().unwrap().to_owned())
+                .collect()
+        };
         let (_, organization) = world
             .call(
                 "page-bob",
@@ -1445,25 +1513,91 @@ async fn the_graph_route_serves_the_snapshot_of_what_the_caller_reads() {
             )
             .await;
         assert_eq!(
-            length(&organization, "facts"),
-            0,
-            "a project's facts stay in it"
+            ids(&organization),
+            [whole.id.0.to_string()],
+            "only the organization's own"
         );
-        assert_eq!(length(&organization, "episodes"), 0);
+        assert_eq!(length(&organization, "episodes"), 1);
         assert_eq!(organization["projects"], json!([]));
-        let (_, web) = world
+        for listed in [
+            "scopes=organization,project:web",
+            "scopes=organization%2Cproject%3Aweb",
+            "scopes=project:web,organization,project:web",
+        ] {
+            let (status, read) = world
+                .call(
+                    "page-bob",
+                    Method::GET,
+                    &format!("graph?{listed}"),
+                    json!({}),
+                )
+                .await;
+            assert_eq!(status, StatusCode::OK, "{listed}: {read}");
+            assert_eq!(read["facts"], graph["facts"], "{listed}");
+            assert_eq!(read["projects"], json!(["web"]), "{listed}");
+        }
+        let (status, other) = world
             .call(
                 "page-bob",
                 Method::GET,
-                "graph?scopes=organization,project:web",
+                "graph?scopes=project:web%2Fold",
                 json!({}),
             )
             .await;
-        assert_eq!(web["facts"], graph["facts"]);
-        let (status, _) = world
-            .call("page-bob", Method::GET, "graph?scopes=team:core", json!({}))
+        assert_eq!(status, StatusCode::OK, "a project named with a slash");
+        assert_eq!(length(&other, "facts"), 0);
+        for refused in [
+            "scopes=team:core",
+            "scopes=%20organization",
+            "scopes=project:%20web",
+            "scopes=project:",
+        ] {
+            let (status, _) = world
+                .call(
+                    "page-bob",
+                    Method::GET,
+                    &format!("graph?{refused}"),
+                    json!({}),
+                )
+                .await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_confirmation_moves_the_graphs_seq_and_its_facts() {
+    within(|world| async move {
+        let ingested = a_fact(&world, "bob", "ingest", "A page says reviews are at five.").await;
+        let (_, graph) = world
+            .call("page-bob", Method::GET, "graph", json!({}))
             .await;
-        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let seq = graph["seq"].as_i64().unwrap();
+        let (status, confirmed) = world
+            .call(
+                "page-alice",
+                Method::POST,
+                &format!("facts/{}/confirm", ingested.id.0),
+                json!({}),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{confirmed}");
+        let (_, after) = world
+            .call("page-bob", Method::GET, "graph", json!({}))
+            .await;
+        assert!(
+            after["seq"].as_i64().unwrap() > seq,
+            "a confirmation is a change"
+        );
+        let again = after["facts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|fact| fact["id"] == json!(ingested.id.0))
+            .unwrap();
+        assert!(again["seq"].as_i64().unwrap() > seq, "{again}");
+        assert_eq!(again["held"], false, "{again}");
     })
     .await;
 }
