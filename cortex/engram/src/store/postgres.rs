@@ -21,7 +21,10 @@ use fusion_cortex_core::{embed::Embedding, postgres::Database, storage, Error, I
 use sqlx::{postgres::PgRow, PgConnection, Row};
 
 use super::Store;
-use crate::{Episode, Fact, Scope, Trust};
+use crate::{
+    graph::{Graph, Reading},
+    Episode, Fact, Scope, Trust,
+};
 
 /// The episodes, the facts, and the rows between them, with everything scopes
 /// and consolidation added.
@@ -1729,6 +1732,52 @@ impl Store for Postgres {
              ORDER BY seq",
         )
         .await
+    }
+
+    /// Reads the facts, the episodes and the pending ones in one
+    /// repeatable-read transaction, which sees one snapshot: Postgres's
+    /// default, read committed, takes a new snapshot for each statement, so
+    /// a fact read before a forget could appear beside episodes read after
+    /// it. A pending episode is one no fact rests on and no pass has marked,
+    /// claimed or not, so a shared store's graph needs no worker.
+    async fn graph(&self, reading: &Reading) -> Result<Graph> {
+        let mut transaction = self.database.snapshot().await?;
+        let rows = self
+            .database
+            .query(concat!(
+                "SELECT ",
+                fact_columns!(),
+                " FROM facts ORDER BY seq"
+            ))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let facts = self.read(&mut transaction, rows).await?;
+        let episodes = self
+            .database
+            .query("SELECT * FROM episodes ORDER BY seq")
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?
+            .iter()
+            .map(episode)
+            .collect::<Result<Vec<_>>>()?;
+        let pending: Vec<uuid::Uuid> = self
+            .database
+            .scalar(
+                "SELECT id FROM episodes
+                 WHERE consolidated_at IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM sources WHERE sources.episode = episodes.id)
+                   AND NOT EXISTS (
+                       SELECT 1 FROM reinforcements WHERE reinforcements.episode = episodes.id
+                   )",
+            )
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        let pending: Vec<Id> = pending.into_iter().map(Id).collect();
+        Ok(Graph::of(facts, episodes, &pending, reading))
     }
 
     async fn forget(&self, trace: Id) -> Result<Vec<Id>> {

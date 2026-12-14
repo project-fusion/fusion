@@ -24,6 +24,7 @@ use fusion_cortex_core::{
 use fusion_cortex_engram::{
     consolidate::{consolidate_with, Options},
     embed::backfill,
+    graph::{Graph as MemoryGraph, Reading},
     store::Store as Engram,
     Episode, Fact, Scope, Trust,
 };
@@ -515,6 +516,26 @@ impl Memory {
             self.engram.episodes().await.map_err(read)?,
             self.engram.facts().await.map_err(read)?,
         ))
+    }
+
+    /// The memory in `read` as a graph: its current facts and those they
+    /// replaced, its episodes without their text, and the edges between
+    /// them. With `quarantine`, every untrusted fact is held.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`] if the store fails.
+    pub async fn graph(&self, read: &[Scope], quarantine: bool) -> Outcome<MemoryGraph> {
+        let reading = Reading::new(read.iter().cloned());
+        let reading = if quarantine {
+            reading.quarantine()
+        } else {
+            reading
+        };
+        self.engram
+            .graph(&reading)
+            .await
+            .map_err(|error| storage("cannot read memory", &error))
     }
 
     /// The node `id`, where the trace holds it.

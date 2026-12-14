@@ -300,7 +300,33 @@ impl Database {
     /// [`Error::Storage`] if no connection can be had, the role cannot be
     /// taken, or the schema does not exist or the role may not use it.
     pub async fn begin(&self) -> Result<sqlx::Transaction<'static, sqlx::Postgres>> {
-        let mut transaction = self.pool.begin().await.map_err(storage_error)?;
+        self.begin_with("BEGIN").await
+    }
+
+    /// Starts a read-only transaction that reads one snapshot from its first
+    /// query to its end, switched as [`Database::begin`] switches it.
+    /// Postgres's default isolation takes a new snapshot for each statement,
+    /// so a read of several tables could see a write commit between two of
+    /// them. The level is set by the `BEGIN`, because the role and schema
+    /// are set by statements, and none may come before `SET TRANSACTION`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Database::begin`].
+    pub async fn snapshot(&self) -> Result<sqlx::Transaction<'static, sqlx::Postgres>> {
+        self.begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            .await
+    }
+
+    async fn begin_with(
+        &self,
+        statement: &'static str,
+    ) -> Result<sqlx::Transaction<'static, sqlx::Postgres>> {
+        let mut transaction = self
+            .pool
+            .begin_with(statement)
+            .await
+            .map_err(storage_error)?;
         if let Some(Within {
             schema,
             role,
@@ -548,6 +574,49 @@ mod tests {
         assert!(names_ssl_mode("postgres://h/d?ssl-mode=require"));
         assert!(!names_ssl_mode("postgres://h/d?sslrootcert=/ca.pem"));
         assert!(!names_ssl_mode("postgres://h/sslmode"));
+    }
+
+    #[tokio::test]
+    async fn a_snapshot_reads_none_of_what_commits_after_its_first_query() {
+        super::in_scratch_schema(|location| async move {
+            let database = super::Database::connect(&location).await.unwrap();
+            let count = "SELECT count(*) FROM notes";
+            let mut setup = database.begin().await.unwrap();
+            sqlx::raw_sql("CREATE TABLE notes (body text)")
+                .execute(&mut *setup)
+                .await
+                .unwrap();
+            setup.commit().await.unwrap();
+
+            let mut snapshot = database.snapshot().await.unwrap();
+            let before: i64 = database
+                .scalar(count)
+                .fetch_one(&mut *snapshot)
+                .await
+                .unwrap();
+            let mut write = database.begin().await.unwrap();
+            sqlx::raw_sql("INSERT INTO notes VALUES ('later')")
+                .execute(&mut *write)
+                .await
+                .unwrap();
+            write.commit().await.unwrap();
+            let after: i64 = database
+                .scalar(count)
+                .fetch_one(&mut *snapshot)
+                .await
+                .unwrap();
+            assert_eq!(before, after, "one snapshot from the first query");
+            let refused = sqlx::raw_sql("INSERT INTO notes VALUES ('no')")
+                .execute(&mut *snapshot)
+                .await;
+            assert!(refused.is_err(), "a snapshot is read-only");
+            drop(snapshot);
+
+            let mut fresh = database.begin().await.unwrap();
+            let now: i64 = database.scalar(count).fetch_one(&mut *fresh).await.unwrap();
+            assert_eq!(now, before + 1);
+        })
+        .await;
     }
 
     #[test]

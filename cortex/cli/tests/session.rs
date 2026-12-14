@@ -297,6 +297,63 @@ fn the_scripted_session_answers_from_three_notes_and_forgets_one() {
 }
 
 #[test]
+fn the_graph_holds_what_you_read_and_nothing_forgotten() {
+    let scratch = Scratch::new("graph");
+    let run = Run::scripted(&scratch.store());
+    for (day, at) in &WEEK[..3] {
+        run.day(day, at);
+    }
+
+    let graph = run.json(&["graph"]);
+    let facts = graph["facts"].as_array().unwrap();
+    assert!(!facts.is_empty(), "{graph}");
+    for fact in facts {
+        assert_eq!(fact["scope"]["kind"], "personal");
+        assert!(
+            fact["trust"].is_string() && fact["held"].is_boolean(),
+            "{fact}"
+        );
+        for source in fact["sources"].as_array().unwrap() {
+            assert!(
+                graph["edges"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|edge| { edge["from"] == fact["id"] && edge["to"] == source["episode"] }),
+                "each source is an edge: {graph}"
+            );
+        }
+    }
+    let episodes = graph["episodes"].as_array().unwrap().len();
+    assert!(episodes >= 3, "{graph}");
+    assert!(graph["episodes"][0]["summary"].is_string());
+    assert!(
+        graph["episodes"][0].get("content").is_none(),
+        "no episode's text in full"
+    );
+
+    let elsewhere = run.json(&["graph", "--read", "project:elsewhere"]);
+    assert_eq!(elsewhere["facts"], serde_json::json!([]));
+    assert_eq!(elsewhere["episodes"], serde_json::json!([]));
+
+    let forgot = run.json(&["forget", "notes/wednesday.md"]);
+    let after = run.json(&["graph"]);
+    let text = after.to_string();
+    for fact in forgot["facts"].as_array().unwrap() {
+        assert!(!text.contains(fact["id"].as_str().unwrap()), "{text}");
+        assert!(!text.contains(fact["content"].as_str().unwrap()), "{text}");
+    }
+    for episode in forgot["episodes"].as_array().unwrap() {
+        assert!(!text.contains(episode["id"].as_str().unwrap()), "{text}");
+    }
+    assert_eq!(after["episodes"].as_array().unwrap().len(), episodes - 2);
+
+    let human = run.cortex(&["graph"]);
+    assert!(human.status.success());
+    assert!(String::from_utf8_lossy(&human.stdout).contains(" edges."));
+}
+
+#[test]
 fn the_scripted_session_runs_a_whole_week_on_sqlite() {
     let scratch = Scratch::new("week");
     scripted_session(&Run::scripted(&scratch.store()));

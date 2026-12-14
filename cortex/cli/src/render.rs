@@ -3,6 +3,7 @@
 use std::fmt::Write as _;
 
 use chrono::{DateTime, Local, Utc};
+use fusion_cortex_engram::graph::Graph;
 use fusion_cortex_recall::label;
 use fusion_rules::style::Paint;
 
@@ -487,5 +488,44 @@ pub fn replayed(report: &Replayed, paint: Paint) -> String {
             diff::line(&report.changes)
         );
     }
+    out
+}
+
+/// The graph `cortex graph` read: each current fact with its trust, then
+/// what else the graph holds.
+pub fn graph(graph: &Graph, paint: Paint) -> String {
+    let mut out = String::new();
+    if graph.facts.is_empty() {
+        out.push_str("No facts in the scopes you read.\n");
+    }
+    for fact in &graph.facts {
+        let id = fact.id.0.simple().to_string();
+        let mut marks = vec![fact.trust.as_str()];
+        if fact.held {
+            marks.push("held");
+        }
+        if fact.contested {
+            marks.push("contested");
+        }
+        let _ = writeln!(
+            out,
+            "{}  {}  {}",
+            paint.dim(&id[..8]),
+            label::printable(&fact.content),
+            paint.dim(&format!(
+                "({}, {})",
+                marks.join(", "),
+                scope_text(&fact.scope)
+            ))
+        );
+    }
+    let _ = write!(
+        out,
+        "\n{}, {} they replaced, {} and {}.",
+        plural(graph.facts.len(), "fact", "facts"),
+        plural(graph.superseded.len(), "fact", "facts"),
+        plural(graph.episodes.len(), "episode", "episodes"),
+        plural(graph.edges.len(), "edge", "edges"),
+    );
     out
 }

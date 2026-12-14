@@ -10,7 +10,10 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use fusion_cortex_core::{embed::Embedding, Error, Id, Result};
 
-use crate::{Episode, Fact, Memory, Scope, Trust};
+use crate::{
+    graph::{Graph, Reading},
+    Episode, Fact, Memory, Scope, Trust,
+};
 
 /// Keeps episodes and the facts distilled from them.
 ///
@@ -216,6 +219,40 @@ pub trait Store: Send + Sync {
     async fn unassessed(&self) -> Result<Vec<Episode>> {
         Ok(Vec::new())
     }
+
+    /// Memory as `reading` may see it: its current facts and the facts they
+    /// replaced, its episodes without their text, and the edges between
+    /// them, all in the reading's scopes, as [`Graph::of`] builds it. A
+    /// forgotten fact or episode is gone, and so is every edge to it.
+    ///
+    /// The default reads the facts, then the episodes, then the pending
+    /// ones, each on its own, and leaves out a fact none of whose episodes
+    /// it read, which a forget between two reads leaves behind. A store
+    /// overrides it to read all three in one snapshot.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the backend fails.
+    async fn graph(&self, reading: &Reading) -> Result<Graph> {
+        let facts = self.facts().await?;
+        let episodes = self.episodes().await?;
+        let held: std::collections::HashSet<Id> =
+            episodes.iter().map(|episode| episode.id).collect();
+        let facts = facts
+            .into_iter()
+            .filter(|fact| {
+                let listed = fact.derived_from.iter().chain(&fact.reinforced_by);
+                fact.derived_from.is_empty() || listed.clone().any(|id| held.contains(id))
+            })
+            .collect();
+        let pending: Vec<Id> = self
+            .unconsolidated()
+            .await?
+            .iter()
+            .map(|episode| episode.id)
+            .collect();
+        Ok(Graph::of(facts, episodes, &pending, reading))
+    }
 }
 
 /// The reference store: a [`Memory`] behind a lock.
@@ -343,6 +380,21 @@ impl Store for InMemory {
         Ok(self.lock()?.delete_fact(fact))
     }
 
+    async fn graph(&self, reading: &Reading) -> Result<Graph> {
+        let memory = self.lock()?;
+        let pending: Vec<Id> = memory
+            .unconsolidated()
+            .iter()
+            .map(|episode| episode.id)
+            .collect();
+        Ok(Graph::of(
+            memory.facts().to_vec(),
+            memory.episodes().to_vec(),
+            &pending,
+            reading,
+        ))
+    }
+
     async fn set_trust(&self, episode: Id, trust: Trust) -> Result<bool> {
         Ok(self.lock()?.set_trust(episode, trust))
     }
@@ -434,7 +486,10 @@ mod sqlite {
     };
 
     use super::Store;
-    use crate::{Episode, Fact, Scope, Trust};
+    use crate::{
+        graph::{Graph, Reading},
+        Episode, Fact, Scope, Trust,
+    };
     use fusion_cortex_core::embed::Embedding;
 
     /// An episode and a fact are rows, and each source of a fact is a row of
@@ -1363,6 +1418,38 @@ mod sqlite {
             Ok(true)
         }
 
+        /// Reads the facts, the episodes and the pending ones in one
+        /// transaction, which reads one snapshot of the file.
+        async fn graph(&self, reading: &Reading) -> Result<Graph> {
+            let mut transaction = self.pool.begin().await.map_err(storage)?;
+            let rows = sqlx::query("SELECT * FROM facts ORDER BY rowid")
+                .fetch_all(&mut *transaction)
+                .await
+                .map_err(storage)?;
+            let facts = Self::read(&mut transaction, rows).await?;
+            let episodes = sqlx::query("SELECT * FROM episodes ORDER BY rowid")
+                .fetch_all(&mut *transaction)
+                .await
+                .map_err(storage)?
+                .iter()
+                .map(episode)
+                .collect::<Result<Vec<_>>>()?;
+            let pending = sqlx::query_scalar::<_, String>(
+                "SELECT id FROM episodes
+                 WHERE consolidated_at IS NULL
+                   AND id NOT IN (SELECT episode FROM sources)
+                   AND id NOT IN (SELECT episode FROM reinforcements)",
+            )
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage)?
+            .iter()
+            .map(|id| parse(id))
+            .collect::<Result<Vec<_>>>()?;
+            transaction.commit().await.map_err(storage)?;
+            Ok(Graph::of(facts, episodes, &pending, reading))
+        }
+
         async fn episodes(&self) -> Result<Vec<Episode>> {
             sqlx::query("SELECT * FROM episodes ORDER BY rowid")
                 .fetch_all(&self.pool)
@@ -1575,10 +1662,15 @@ mod sqlite {
 /// The behavior every store must have, run against each one.
 #[cfg(test)]
 pub(crate) mod conformance {
+    use std::collections::HashSet;
+
     use fusion_cortex_core::{embed::Embedding, Id};
 
     use super::Store;
-    use crate::{Episode, Fact, Scope, Trust};
+    use crate::{
+        graph::{Edge, Graph, Kind, Node, Reading, Role},
+        Episode, Fact, Scope, Trust,
+    };
 
     pub(crate) async fn run(store: &dyn Store) {
         an_episode_keeps_its_trust_and_author(store).await;
@@ -1610,6 +1702,9 @@ pub(crate) mod conformance {
         a_new_embedding_replaces_another_models(store).await;
         a_vector_that_cannot_be_compared_is_refused(store).await;
         a_fact_and_an_episode_read_by_their_id(store).await;
+        a_graph_holds_only_what_its_reader_may_read(store).await;
+        a_forgotten_fact_leaves_the_graph_with_its_edges(store).await;
+        a_replaced_contester_contests_nothing(store).await;
     }
 
     /// The vectors a scripted model gives the facts and questions below. The
@@ -1913,6 +2008,402 @@ pub(crate) mod conformance {
         );
         store.forget(trace).await.unwrap();
         store.delete_fact(unsourced.id).await.unwrap();
+    }
+
+    /// An episode recorded in `scope` at `trust`, by `author`.
+    async fn said(
+        store: &dyn Store,
+        content: &str,
+        trace: Id,
+        scope: &Scope,
+        trust: Trust,
+    ) -> Episode {
+        let episode = Episode::new(content, trace)
+            .within(scope.clone())
+            .trusted(trust)
+            .by("person:dana");
+        store.record(&episode).await.unwrap();
+        episode
+    }
+
+    fn edge(from: Id, to: Id, kind: Kind) -> Edge {
+        Edge { from, to, kind }
+    }
+
+    fn ids<'a>(nodes: impl IntoIterator<Item = &'a Node>) -> HashSet<Id> {
+        nodes.into_iter().map(|node| node.id).collect()
+    }
+
+    /// A project and a team no other case writes to, so a graph of them
+    /// holds this case's memory alone.
+    fn own_scopes() -> (Scope, Scope) {
+        let tag = Id::new().0.simple().to_string();
+        (
+            Scope::Project(format!("graph-web-{tag}")),
+            Scope::Team(format!("graph-core-{tag}")),
+        )
+    }
+
+    /// What the graph cases below read: a lineage of three facts in `web`,
+    /// the newest reinforced and contested by an untrusted fact, an episode
+    /// no fact rests on, and a fact in `core`.
+    struct Seeded {
+        first: Id,
+        said_again: Id,
+        page: Id,
+        echo: Id,
+        waiting: Id,
+        team: Id,
+        oldest: Id,
+        current: Id,
+        poison: Id,
+        reviews: Id,
+    }
+
+    async fn seed(store: &dyn Store, web: &Scope, core: &Scope, trace: Id) -> Seeded {
+        let first = said(
+            store,
+            "graph: deploys on mondays",
+            trace,
+            web,
+            Trust::Person,
+        )
+        .await;
+        let said_again = said(
+            store,
+            "graph: deploys on tuesdays",
+            trace,
+            web,
+            Trust::Person,
+        )
+        .await;
+        let page = said(
+            store,
+            "graph: deploys on fridays",
+            trace,
+            web,
+            Trust::Untrusted,
+        )
+        .await;
+        let echo = said(
+            store,
+            "graph: tuesdays, as before",
+            trace,
+            web,
+            Trust::Person,
+        )
+        .await;
+        let waiting = said(
+            store,
+            "graph: nothing distilled yet",
+            trace,
+            web,
+            Trust::Tool,
+        )
+        .await;
+        let team = said(
+            store,
+            "graph: the core team reviews",
+            trace,
+            core,
+            Trust::Workspace,
+        )
+        .await;
+
+        let oldest = Fact::new("graph: deploys on mondays", vec![first.id], 0.9);
+        store.assert_fact(&oldest, None).await.unwrap();
+        let current = Fact::new("graph: deploys on tuesdays", vec![said_again.id], 0.9);
+        store.assert_fact(&current, Some(oldest.id)).await.unwrap();
+        store.reinforce(current.id, echo.id).await.unwrap();
+        let poison = Fact::new("graph: deploys on fridays", vec![page.id], 1.0);
+        store.assert_fact(&poison, Some(current.id)).await.unwrap();
+        let reviews = Fact::new("graph: the core team reviews", vec![team.id], 0.8);
+        store.assert_fact(&reviews, None).await.unwrap();
+        store
+            .mark_consolidated(&[first.id, said_again.id, page.id, echo.id, team.id])
+            .await
+            .unwrap();
+
+        Seeded {
+            first: first.id,
+            said_again: said_again.id,
+            page: page.id,
+            echo: echo.id,
+            waiting: waiting.id,
+            team: team.id,
+            oldest: oldest.id,
+            current: current.id,
+            poison: poison.id,
+            reviews: reviews.id,
+        }
+    }
+
+    async fn a_web_graph_holds_its_lineage_and_edges(
+        store: &dyn Store,
+        web: &Scope,
+        seeded: &Seeded,
+    ) {
+        let graph = store.graph(&Reading::new([web.clone()])).await.unwrap();
+        assert_eq!(
+            ids(&graph.facts),
+            HashSet::from([seeded.current, seeded.poison])
+        );
+        assert_eq!(ids(&graph.superseded), HashSet::from([seeded.oldest]));
+        let episodes: HashSet<Id> = graph.episodes.iter().map(|moment| moment.id).collect();
+        assert_eq!(
+            episodes,
+            HashSet::from([
+                seeded.first,
+                seeded.said_again,
+                seeded.page,
+                seeded.echo,
+                seeded.waiting
+            ]),
+            "another scope's episode is left out"
+        );
+        let mut edges = vec![
+            edge(seeded.current, seeded.said_again, Kind::Derived),
+            edge(seeded.current, seeded.echo, Kind::Reinforced),
+            edge(seeded.current, seeded.oldest, Kind::Supersedes),
+            edge(seeded.oldest, seeded.first, Kind::Derived),
+            edge(seeded.poison, seeded.page, Kind::Derived),
+            edge(seeded.poison, seeded.current, Kind::Contests),
+        ];
+        edges.sort();
+        assert_eq!(graph.edges, edges);
+
+        let node = |id: Id| {
+            graph
+                .facts
+                .iter()
+                .chain(&graph.superseded)
+                .find(|node| node.id == id)
+                .unwrap()
+        };
+        assert!(node(seeded.current).contested);
+        assert_eq!(node(seeded.current).trust, Trust::Person);
+        assert_eq!(node(seeded.poison).trust, Trust::Untrusted);
+        assert_eq!(node(seeded.poison).contests, Some(seeded.current));
+        assert!(
+            !node(seeded.poison).held,
+            "a project places an untrusted fact, labeled"
+        );
+        assert_eq!(node(seeded.oldest).superseded_by, Some(seeded.current));
+        assert_eq!(
+            node(seeded.current)
+                .sources
+                .iter()
+                .map(|source| (source.episode, source.role))
+                .collect::<Vec<_>>(),
+            [
+                (seeded.said_again, Role::Derived),
+                (seeded.echo, Role::Reinforced)
+            ]
+        );
+        assert_eq!(
+            node(seeded.current).sources[0].author.as_deref(),
+            Some("person:dana")
+        );
+        let moment = |id: Id| {
+            graph
+                .episodes
+                .iter()
+                .find(|moment| moment.id == id)
+                .unwrap()
+        };
+        assert!(moment(seeded.waiting).pending);
+        assert!(!moment(seeded.first).pending);
+        assert_eq!(moment(seeded.page).trust, Trust::Untrusted);
+        assert_eq!(moment(seeded.page).summary, "graph: deploys on fridays");
+
+        let why = graph.why();
+        assert_eq!(
+            ids(&why[&seeded.current].supersedes),
+            HashSet::from([seeded.oldest])
+        );
+        assert_eq!(why[&seeded.current].contested_by, [seeded.poison]);
+        assert_eq!(
+            why[&seeded.current].sources[1].summary,
+            "graph: tuesdays, as before"
+        );
+        assert!(
+            !why.contains_key(&seeded.oldest),
+            "a replaced fact is in its successor's lineage"
+        );
+    }
+
+    async fn a_graph_holds_only_what_its_reader_may_read(store: &dyn Store) {
+        let (web, core) = own_scopes();
+        let trace = Id::new();
+        let seeded = seed(store, &web, &core, trace).await;
+        a_web_graph_holds_its_lineage_and_edges(store, &web, &seeded).await;
+
+        let quarantined = store
+            .graph(&Reading::new([web.clone()]).quarantine())
+            .await
+            .unwrap();
+        let held: Vec<Id> = quarantined
+            .facts
+            .iter()
+            .filter(|node| node.held)
+            .map(|node| node.id)
+            .collect();
+        assert_eq!(
+            held,
+            [seeded.poison],
+            "quarantine holds every untrusted fact"
+        );
+
+        let team_only = store.graph(&Reading::new([core.clone()])).await.unwrap();
+        assert_eq!(ids(&team_only.facts), HashSet::from([seeded.reviews]));
+        assert!(team_only.superseded.is_empty());
+        assert_eq!(team_only.episodes.len(), 1);
+        assert_eq!(
+            team_only.edges,
+            [edge(seeded.reviews, seeded.team, Kind::Derived)]
+        );
+
+        let neither = store
+            .graph(&Reading::new([Scope::Team("graph-nobody".into())]))
+            .await
+            .unwrap();
+        assert_eq!(neither, Graph::default());
+
+        store.forget(trace).await.unwrap();
+        assert_eq!(
+            store.graph(&Reading::new([web, core])).await.unwrap(),
+            Graph::default()
+        );
+    }
+
+    async fn a_replaced_contester_contests_nothing(store: &dyn Store) {
+        let (web, _) = own_scopes();
+        let trace = Id::new();
+        let file = said(
+            store,
+            "contester: reviews by noon",
+            trace,
+            &web,
+            Trust::Workspace,
+        )
+        .await;
+        let page = said(
+            store,
+            "contester: reviews by five",
+            trace,
+            &web,
+            Trust::Untrusted,
+        )
+        .await;
+        let later = said(
+            store,
+            "contester: reviews by six",
+            trace,
+            &web,
+            Trust::Untrusted,
+        )
+        .await;
+        let trusted = Fact::new("contester: reviews by noon", vec![file.id], 0.9);
+        store.assert_fact(&trusted, None).await.unwrap();
+        let contester = Fact::new("contester: reviews by five", vec![page.id], 0.9);
+        store
+            .assert_fact(&contester, Some(trusted.id))
+            .await
+            .unwrap();
+        let newer = Fact::new("contester: reviews by six", vec![later.id], 0.9);
+        store.assert_fact(&newer, Some(contester.id)).await.unwrap();
+
+        let graph = store.graph(&Reading::new([web])).await.unwrap();
+        let current = store.fact(newer.id).await.unwrap().unwrap();
+        let replaced = graph
+            .superseded
+            .iter()
+            .find(|node| node.id == contester.id)
+            .unwrap();
+        assert_eq!(replaced.contests, None, "a replaced fact contests nothing");
+        let contesters: Vec<Id> = graph
+            .edges
+            .iter()
+            .filter(|edge| edge.kind == Kind::Contests)
+            .map(|edge| edge.from)
+            .collect();
+        let expected: Vec<Id> = current.contests.map(|_| newer.id).into_iter().collect();
+        assert_eq!(contesters, expected, "only a current fact contests");
+        let node = graph
+            .facts
+            .iter()
+            .find(|node| node.id == trusted.id)
+            .unwrap();
+        assert_eq!(node.contested, !expected.is_empty());
+        store.forget(trace).await.unwrap();
+    }
+
+    async fn a_forgotten_fact_leaves_the_graph_with_its_edges(store: &dyn Store) {
+        let (web, _) = own_scopes();
+        let trace = Id::new();
+        let older = said(
+            store,
+            "forgotten graph: staging is shared",
+            trace,
+            &web,
+            Trust::Person,
+        )
+        .await;
+        let newer = said(
+            store,
+            "forgotten graph: staging is per branch",
+            Id::new(),
+            &web,
+            Trust::Person,
+        )
+        .await;
+        let page = said(
+            store,
+            "forgotten graph: staging is gone",
+            Id::new(),
+            &web,
+            Trust::Untrusted,
+        )
+        .await;
+        let first = Fact::new("forgotten graph: staging is shared", vec![older.id], 0.9);
+        store.assert_fact(&first, None).await.unwrap();
+        let second = Fact::new(
+            "forgotten graph: staging is per branch",
+            vec![newer.id],
+            0.9,
+        );
+        store.assert_fact(&second, Some(first.id)).await.unwrap();
+        let poison = Fact::new("forgotten graph: staging is gone", vec![page.id], 0.9);
+        store.assert_fact(&poison, Some(second.id)).await.unwrap();
+
+        store.forget_episode(page.id).await.unwrap();
+        let graph = store.graph(&Reading::new([web.clone()])).await.unwrap();
+        assert_eq!(
+            ids(&graph.facts),
+            HashSet::from([second.id]),
+            "the contesting fact went with its source"
+        );
+        assert!(!graph.facts[0].contested);
+        assert!(graph.edges.iter().all(|edge| edge.kind != Kind::Contests));
+        assert!(graph.episodes.iter().all(|moment| moment.id != page.id));
+
+        store.forget_episode(newer.id).await.unwrap();
+        let graph = store.graph(&Reading::new([web.clone()])).await.unwrap();
+        assert_eq!(
+            ids(&graph.facts),
+            HashSet::from([first.id]),
+            "what it replaced is current again"
+        );
+        assert!(graph.superseded.is_empty());
+        assert_eq!(graph.facts[0].superseded_by, None);
+        assert_eq!(graph.edges, [edge(first.id, older.id, Kind::Derived)]);
+        let text = serde_json::to_string(&graph).unwrap();
+        assert!(
+            !text.contains("per branch") && !text.contains("is gone"),
+            "{text}"
+        );
+
+        store.forget(trace).await.unwrap();
     }
 
     async fn record_trusted(store: &dyn Store, content: &str, trace: Id, trust: Trust) -> Episode {

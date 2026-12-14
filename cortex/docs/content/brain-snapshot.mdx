@@ -39,6 +39,8 @@ token.
 | `why` | object | `GET facts/{id}/why` | The lineage of each fact, by fact id, including the superseded facts a listed fact replaced. |
 | `changes` | Change[] | `GET changes?after=` | The change log in ascending `seq`, from a starting point the server chooses. |
 | `requests` | Request[] | `GET requests` | What waits for this reader's yes. |
+| `episodes` | Episode[] | `Store::graph` | Optional, and no route serves it yet. The episodes in the reader's scopes, without their text. |
+| `edges` | Edge[] | `Store::graph` | Optional, and no route serves it yet. Every edge between two items the document holds. |
 
 ## A Fact
 
@@ -56,6 +58,10 @@ token.
 | `updated_at` | ISO time | The fact's last change. |
 | `sources` | Source[] | Its episodes, each `{episode, author, at, role}`, where `role` is `derived` or `reinforced`. |
 | `seq` | integer | The newest change that touched the fact. |
+
+A fact from a store's graph leaves `seq` out, because only a shared store
+keeps a change log, and a server that builds the document from a graph fills
+it from that log.
 
 ## A Fact's Lineage
 
@@ -86,6 +92,76 @@ Each request is `{id, kind, author, trust, scope, text, expires_at}`:
 - `kind` is `share` or `ingest`.
 - `text` is exactly what will be stored when the reader approves it.
 - `expires_at` is 24 hours after the request was made.
+
+## An Episode
+
+Each episode is `{id, author, at, scope, trust, summary, pending}`:
+
+- `summary` is the first 200 characters of its content. A view never
+  receives an episode's text in full.
+- `pending` is whether it waits for a consolidation pass: no fact rests on
+  it and no pass has read it.
+
+## An Edge
+
+Each edge is `{from, to, kind}`, between two items the document holds:
+
+| `kind` | From | To |
+|---|---|---|
+| `derived` | a fact | an episode it was distilled from |
+| `reinforced` | a fact | an episode that said it again |
+| `supersedes` | a fact | the fact it replaced |
+| `contests` | a fact | the more trusted fact it contests |
+
+A reader draws an edge kind it does not know as a plain line.
+
+## Read a Graph from a Store
+
+Engram's `Store::graph` reads a store's memory for one reader, from SQLite,
+Postgres or memory, and one conformance suite holds every store to it. It
+takes a `Reading`: the scopes the reader may read, the time confidence decays
+to, and whether every untrusted fact is held. It returns:
+
+| Field | Holds |
+|---|---|
+| `facts` | The current facts, held ones included. |
+| `superseded` | The facts those replaced, as far back as each lineage stays in the reader's scopes. |
+| `episodes` | The episodes in the reader's scopes. |
+| `edges` | The edges between them. |
+
+`Graph::why` gives the document's `why`. A server can write `facts`, `why`,
+`episodes` and `edges` from a graph, and add `seq`, `changes` and `requests`
+from its own routes. `Reading::hosted` reads as hosted team memory does.
+
+The graph keeps the document's rules:
+
+- **A reader sees only the scopes it names.** A scope matches only itself.
+  An edge to an item in another scope goes with that item: a fact contested
+  only from another scope reads as uncontested, and a lineage stops where it
+  leaves the reader's scopes.
+- **Forgotten memory is gone.** Forgetting an episode removes it and every
+  fact that rests on it alone, so no graph holds either, or an edge to them.
+  A fact the forgotten one replaced is current again.
+- **What a person left out was never written.** An item left out of an
+  approval never becomes an episode, and a request's items wait outside
+  Engram's tables, so a graph holds neither.
+- **Trust travels with every item.** Each fact and episode carries its trust.
+  An untrusted fact is held in a team or organization scope, and in every
+  scope when the reading holds every untrusted fact, as hosted team memory
+  does.
+- **One read is one snapshot.** SQLite reads the graph in one transaction,
+  and Postgres in one repeatable-read transaction, so a fact forgotten during
+  the read never appears beside its missing sources. A store that keeps the
+  trait's default reads three times and leaves out a fact none of whose
+  episodes it read.
+- **A replaced fact contests nothing.** Only a current fact contests another,
+  as each store counts it.
+- **One organization's schema is one store.** Hosted team memory opens each
+  organization's schema as its own store, so a graph read from it holds
+  nothing of another organization.
+
+`cortex graph --json` prints the graph of the scopes `--read` names, from the
+store the command uses.
 
 ## An Author
 

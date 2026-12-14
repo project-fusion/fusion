@@ -11,7 +11,11 @@ use fusion_cortex_core::{
     postgres::{Database, TEST_DATABASE},
     storage, Id,
 };
-use fusion_cortex_engram::{store::Store, Fact, Trust};
+use fusion_cortex_engram::{
+    graph::{Kind, Reading},
+    store::Store,
+    Episode, Fact, Scope, Trust,
+};
 use fusion_cortex_server::{
     Authorizer, Keys, Member, Organization, Pass, Refusal, Role, Server, Stores, Unmetered, Worker,
     APPROVALS,
@@ -1222,6 +1226,12 @@ async fn a_person_leaves_an_item_out_and_reads_what_became_of_the_request() {
         let episodes = store.episodes().await.unwrap();
         assert_eq!(episodes.len(), 1, "the item left out is never written");
         assert_eq!(episodes[0].content, "Deploys go out on Fridays.");
+        let graph = store
+            .graph(&Reading::hosted([Scope::Organization]))
+            .await
+            .unwrap();
+        assert_eq!(graph.episodes.len(), 1, "a graph holds no item left out");
+        assert!(!serde_json::to_string(&graph).unwrap().contains("staging"));
 
         let (status, read) = world.call("page-alice", Method::GET, &path, json!({})).await;
         assert_eq!(status, StatusCode::OK);
@@ -1297,6 +1307,82 @@ async fn an_approval_resumed_after_a_leave_out_writes_only_what_was_kept() {
         let episodes = store.episodes().await.unwrap();
         assert_eq!(episodes.len(), 1);
         assert_eq!(episodes[0].content, "Kept.");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_graph_holds_one_organizations_memory_and_nothing_left_out_or_forgotten() {
+    within(|world| async move {
+        let other = Uuid::now_v7();
+        world.stores.provision(other).await.unwrap();
+        let theirs = world.stores.store(other).await.unwrap();
+        let elsewhere = Episode::new("Their launch is in March.", Id::new())
+            .within(Scope::Organization)
+            .trusted(Trust::Tool)
+            .by("person:zed");
+        theirs.record(&elsewhere).await.unwrap();
+
+        let kept = a_fact(&world, "alice", "share", "Reviews happen before noon.").await;
+        let forgotten = a_fact(&world, "bob", "share", "Staging resets nightly.").await;
+        let ingested = a_fact(
+            &world,
+            "alice",
+            "ingest",
+            "A page says deploys are on Sundays.",
+        )
+        .await;
+        let ours = world.stores.store(world.organization).await.unwrap();
+        let web = Scope::Project("web".into());
+        let reading = Reading::hosted([Scope::Organization, web.clone()]);
+
+        let graph = ours.graph(&reading).await.unwrap();
+        let facts: Vec<Id> = graph.facts.iter().map(|node| node.id).collect();
+        assert_eq!(facts.len(), 3, "{graph:?}");
+        assert!(facts.contains(&kept.id) && facts.contains(&forgotten.id));
+        let held: Vec<Id> = graph
+            .facts
+            .iter()
+            .filter(|node| node.held)
+            .map(|node| node.id)
+            .collect();
+        assert_eq!(
+            held,
+            [ingested.id],
+            "a hosted reading holds an untrusted project fact"
+        );
+        assert_eq!(graph.episodes.len(), 3);
+        assert!(graph.edges.iter().all(|edge| edge.kind == Kind::Derived));
+        let text = serde_json::to_string(&graph).unwrap();
+        assert!(
+            !text.contains("March") && !text.contains(&elsewhere.id.0.to_string()),
+            "{text}"
+        );
+
+        let (status, _) = world
+            .call(
+                "cli-bob",
+                Method::DELETE,
+                &format!("episodes/{}", forgotten.derived_from[0].0),
+                json!({}),
+            )
+            .await;
+        assert!(status.is_success(), "{status}");
+        let graph = ours.graph(&reading).await.unwrap();
+        let facts: Vec<Id> = graph.facts.iter().map(|node| node.id).collect();
+        assert_eq!(facts.len(), 2, "{facts:?}");
+        assert!(facts.contains(&kept.id) && !facts.contains(&forgotten.id));
+        assert_eq!(graph.episodes.len(), 2);
+        assert_eq!(graph.edges.len(), 2);
+        assert!(!serde_json::to_string(&graph).unwrap().contains("nightly"));
+
+        let theirs_read = theirs
+            .graph(&Reading::new([Scope::Organization]))
+            .await
+            .unwrap();
+        assert_eq!(theirs_read.episodes.len(), 1);
+        assert!(theirs_read.facts.is_empty());
+        world.stores.remove(other).await.unwrap();
     })
     .await;
 }

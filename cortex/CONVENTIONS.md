@@ -116,6 +116,15 @@ spine, not a module.
   invisible characters are printed as escapes, so a record cannot close its
   own block, reach a terminal as an escape sequence, or hide text from the
   person.
+- **A graph is one reader's memory, read in one snapshot.** Engram's
+  `Store::graph` holds only the scopes its `Reading` names, an edge only
+  between two items it holds, and an episode's first 200 characters, never
+  its text. A forgotten item is gone from the store, so no graph holds it or
+  an edge to it. SQLite reads it in one transaction and Postgres in one
+  repeatable-read transaction, `Database::snapshot`, because read committed
+  takes a new snapshot for each statement. The fields are those of the
+  `cortex.brain/1` snapshot, and the conformance suite holds every backend
+  to them.
 - **Consolidation reads each scope apart.** The pass batches a scope's
   episodes and shows the model only that scope's current facts, so a fact never
   rests on an episode some of its readers may not read. A batch is one scope
