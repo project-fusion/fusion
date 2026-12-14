@@ -237,6 +237,8 @@ interface View {
  * search, and keys work as they do with every driver, and on a narrow screen
  * the list is the way in. Drag to pan and use the wheel to zoom, as the
  * frame's `gestures` allows.
+ *
+ * **Experimental**: its API and its drawing can change.
  */
 export const radialDriver = (
   container: HTMLElement,
