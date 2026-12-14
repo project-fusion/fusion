@@ -37,6 +37,9 @@ pub(crate) const STEP: &str = "
         repository TEXT,
         workflow TEXT,
         environment TEXT,
+        last_commit TEXT,
+        seen_hash TEXT,
+        known_hash TEXT,
         hourly INTEGER NOT NULL,
         daily INTEGER NOT NULL,
         paused BOOLEAN NOT NULL DEFAULT FALSE,
@@ -154,6 +157,12 @@ pub struct Grant {
     pub paused: bool,
     pub approved_by: String,
     pub approved_at: DateTime<Utc>,
+    /// The commit a GitHub run last signed in from, for an audit.
+    pub last_commit: Option<String>,
+    /// Whether a run reported a workflow file other than the first one after
+    /// the approval: a flag for a person to look at, since a run reports it
+    /// itself.
+    pub workflow_changed: bool,
 }
 
 /// One item a writer sends.
@@ -170,7 +179,9 @@ pub struct Item {
     pub at: DateTime<Utc>,
     /// The project it is about, one of the source's scopes.
     pub scope: String,
-    /// Who it came from, such as a pull request's author's login.
+    /// Who it came from, its principal: `github:<login>` for a pull
+    /// request's author, `account:<id>` for a platform account, or
+    /// `person:<name>`. Forgetting that principal forgets the item.
     pub author: String,
 }
 
@@ -206,9 +217,14 @@ pub fn author(name: &str) -> String {
     format!("{}{name}", fusion_cortex_engram::SOURCE_AUTHOR)
 }
 
-/// The principal an item's author is recorded as, as an account reads.
-fn principal(author: &str) -> String {
-    format!("account:{author}")
+/// Whether `principal` names who an item came from as `<kind>:<id>`: a
+/// platform account (`account:`), a GitHub login (`github:`), or a person
+/// with no account here (`person:`).
+#[must_use]
+pub fn plain_principal(principal: &str) -> bool {
+    principal.split_once(':').is_some_and(|(kind, id)| {
+        matches!(kind, "account" | "github" | "person") && crate::http::plain_account(id)
+    })
 }
 
 /// Checks an approval, answering why it cannot be taken.
@@ -295,7 +311,7 @@ pub async fn approve(
          ON CONFLICT (name) DO UPDATE SET
              scopes = $2, kinds = $3, writer = $4, repository = $5, workflow = $6,
              hourly = $7, daily = $8, paused = $9, approved_by = $10, approved_at = $11,
-             environment = $12",
+             environment = $12, known_hash = NULL, seen_hash = NULL",
     )
     .bind(name)
     .bind(&approval.scopes)
@@ -333,6 +349,12 @@ fn grant_of(row: &sqlx::postgres::PgRow) -> Result<Grant, Refusal> {
         paused: row.try_get("paused").map_err(failed)?,
         approved_by: row.try_get("approved_by").map_err(failed)?,
         approved_at: row.try_get("approved_at").map_err(failed)?,
+        last_commit: row.try_get("last_commit").map_err(failed)?,
+        workflow_changed: {
+            let seen: Option<String> = row.try_get("seen_hash").map_err(failed)?;
+            let known: Option<String> = row.try_get("known_hash").map_err(failed)?;
+            seen.is_some() && seen != known
+        },
     })
 }
 
@@ -426,7 +448,8 @@ pub fn secret_like(text: &str) -> bool {
 pub const EVENTS: &[&str] = &["schedule", "push", "workflow_dispatch"];
 
 /// Whether `run` is the one `grant` pins: its repository, its workflow file
-/// run from `main`, its environment, and an event of [`EVENTS`].
+/// run from `main` on `main` and not called from another workflow, its
+/// environment, and an event of [`EVENTS`].
 #[must_use]
 pub fn pinned(grant: &Grant, run: &crate::Workflow) -> bool {
     grant.writer == Writer::Github
@@ -435,6 +458,8 @@ pub fn pinned(grant: &Grant, run: &crate::Workflow) -> bool {
             .workflow
             .as_deref()
             .is_some_and(|workflow| run.workflow_ref == format!("{workflow}@refs/heads/main"))
+        && run.git_ref == "refs/heads/main"
+        && run.caller_ref == run.workflow_ref
         && grant.environment.is_some()
         && grant.environment == run.environment
         && EVENTS.contains(&run.event.as_str())
@@ -487,8 +512,8 @@ pub fn admitted(grant: &Grant, items: &[Item]) -> Result<(), Refusal> {
         if item.text.trim().is_empty() || item.text.chars().count() > TEXT {
             return bad("its text is empty or over 4000 characters.");
         }
-        if !crate::http::plain_account(&item.author) {
-            return bad("its author is not a plain account name.");
+        if !plain_principal(&item.author) {
+            return bad("its author is not account:, github: or person: and a plain name.");
         }
         if let Some(url) = &item.url {
             if !url.starts_with("https://") || url.len() > 500 {
@@ -527,6 +552,8 @@ pub fn hash(item: &Item) -> String {
     digest.update(item.scope.as_bytes());
     digest.update(&[0]);
     digest.update(item.kind.as_bytes());
+    digest.update(&[0]);
+    digest.update(item.author.as_bytes());
     digest.update(&[0]);
     digest.update(content(item).as_bytes());
     digest
@@ -590,34 +617,147 @@ pub async fn within_limits(held: &Database, grant: &Grant, adding: usize) -> Res
     Ok(())
 }
 
-/// What the source already holds for `key`: its hash and its episode.
+/// One key's row, as the source holds it.
+#[derive(Clone, Debug)]
+pub struct Held {
+    pub hash: String,
+    pub episode: Uuid,
+    pub replaces: Option<Uuid>,
+    pub principal: String,
+    pub batch: Uuid,
+    pub written_at: DateTime<Utc>,
+}
+
+/// What the source already holds for `key`.
 ///
 /// # Errors
 ///
 /// A refusal where the table cannot be read.
-pub async fn held_item(
+pub async fn held_item(held: &Database, source: &str, key: &str) -> Result<Option<Held>, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let row = sqlx::query("SELECT * FROM source_items WHERE source = $1 AND key = $2")
+        .bind(source)
+        .bind(key)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    row.map(|row| {
+        Ok(Held {
+            hash: row.try_get("hash").map_err(failed)?,
+            episode: row.try_get("episode").map_err(failed)?,
+            replaces: row.try_get("replaces").map_err(failed)?,
+            principal: row.try_get("principal").map_err(failed)?,
+            batch: row.try_get("batch").map_err(failed)?,
+            written_at: row.try_get("written_at").map_err(failed)?,
+        })
+    })
+    .transpose()
+}
+
+/// Puts `key`'s row back as `before` held it, or removes it where it held
+/// none: how a call that failed part way undoes what it wrote.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+pub async fn restore(
     held: &Database,
     source: &str,
     key: &str,
-) -> Result<Option<(String, Uuid, Option<Uuid>)>, Refusal> {
+    before: Option<&Held>,
+) -> Result<(), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
-    let row = sqlx::query(
-        "SELECT hash, episode, replaces FROM source_items WHERE source = $1 AND key = $2",
+    match before {
+        None => {
+            sqlx::query("DELETE FROM source_items WHERE source = $1 AND key = $2")
+                .bind(source)
+                .bind(key)
+                .execute(&mut *tx)
+                .await
+        }
+        Some(row) => {
+            sqlx::query(
+                "UPDATE source_items SET hash = $3, episode = $4, replaces = $5, principal = $6,
+                     batch = $7, written_at = $8
+                 WHERE source = $1 AND key = $2",
+            )
+            .bind(source)
+            .bind(key)
+            .bind(&row.hash)
+            .bind(row.episode)
+            .bind(row.replaces)
+            .bind(&row.principal)
+            .bind(row.batch)
+            .bind(row.written_at)
+            .execute(&mut *tx)
+            .await
+        }
+    }
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(())
+}
+
+/// A lock on one source's items, held until it is dropped: one call at a
+/// time writes, removes or settles a source's items, so two cannot both pass
+/// its limits, nor leave an episode without its row.
+pub struct Lock(sqlx::Transaction<'static, sqlx::Postgres>);
+
+impl Lock {
+    /// Releases the lock.
+    ///
+    /// # Errors
+    ///
+    /// A refusal where the transaction cannot end.
+    pub async fn release(self) -> Result<(), Refusal> {
+        self.0.commit().await.map_err(failed)
+    }
+}
+
+/// Waits for, then takes, the lock on `source`'s items.
+///
+/// # Errors
+///
+/// A refusal where the lock cannot be taken.
+pub async fn lock(held: &Database, source: &str) -> Result<Lock, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!("cortex-source:{source}"))
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    Ok(Lock(tx))
+}
+
+/// Records what a GitHub run's sign-in said of its workflow: the commit it
+/// ran at, for an audit, and the file's own hash the run sent. The first
+/// hash after an approval is the one known; a later different one is
+/// flagged, never trusted: the run reports it itself.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+pub async fn saw_run(
+    held: &Database,
+    source: &str,
+    commit: &str,
+    hash: Option<&str>,
+) -> Result<(), Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    sqlx::query(
+        "UPDATE source_grants SET last_commit = $2, seen_hash = $3,
+             known_hash = COALESCE(known_hash, $3)
+         WHERE name = $1",
     )
     .bind(source)
-    .bind(key)
-    .fetch_optional(&mut *tx)
+    .bind(commit)
+    .bind(hash)
+    .execute(&mut *tx)
     .await
     .map_err(failed)?;
     tx.commit().await.map_err(failed)?;
-    row.map(|row| {
-        Ok((
-            row.try_get("hash").map_err(failed)?,
-            row.try_get("episode").map_err(failed)?,
-            row.try_get("replaces").map_err(failed)?,
-        ))
-    })
-    .transpose()
+    Ok(())
 }
 
 /// Keeps `key` as written to `episode`, replacing an earlier episode if it
@@ -650,7 +790,7 @@ pub async fn keep(
     .bind(hash)
     .bind(episode.0)
     .bind(replaces)
-    .bind(principal(&item.author))
+    .bind(&item.author)
     .bind(batch)
     .bind(Utc::now())
     .execute(&mut *tx)
@@ -744,22 +884,18 @@ pub enum Which<'a> {
     All,
     Key(&'a str),
     Batch(Uuid),
-    /// Every source's items from one person, as `account:<id>`.
+    /// Every source's items from one principal, such as `github:<login>`.
     Principal(&'a str),
 }
 
-/// Forgets the source `name`'s approval and its write log.
+/// Forgets the source `name`'s approval. Its write log stays, so forgetting
+/// and approving again does not reset its limits.
 ///
 /// # Errors
 ///
 /// A refusal where the tables cannot be written.
 pub async fn drop_grant(held: &Database, name: &str) -> Result<(), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
-    sqlx::query("DELETE FROM source_writes WHERE source = $1")
-        .bind(name)
-        .execute(&mut *tx)
-        .await
-        .map_err(failed)?;
     sqlx::query("DELETE FROM source_grants WHERE name = $1")
         .bind(name)
         .execute(&mut *tx)
@@ -804,14 +940,22 @@ pub async fn settling(held: &Database) -> Result<Vec<(String, String, Uuid, Uuid
 /// # Errors
 ///
 /// A refusal where the table cannot be written.
-pub async fn settled(held: &Database, source: &str, key: &str) -> Result<(), Refusal> {
+pub async fn settled(
+    held: &Database,
+    source: &str,
+    key: &str,
+    episode: Uuid,
+) -> Result<(), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
-    sqlx::query("UPDATE source_items SET replaces = NULL WHERE source = $1 AND key = $2")
-        .bind(source)
-        .bind(key)
-        .execute(&mut *tx)
-        .await
-        .map_err(failed)?;
+    sqlx::query(
+        "UPDATE source_items SET replaces = NULL WHERE source = $1 AND key = $2 AND episode = $3",
+    )
+    .bind(source)
+    .bind(key)
+    .bind(episode)
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
     tx.commit().await.map_err(failed)?;
     Ok(())
 }
