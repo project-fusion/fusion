@@ -163,10 +163,12 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
    * that overrode it had to restate the drop below the bar, which only the
    * controller measures. A band ignores it, since a band already spans the page.
    *
-   * Not reflected: nothing selects on it, and a reflected attribute is markup
-   * the consumer's server never sent.
+   * Reflected, because `elements.css` selects every Helix element by an
+   * `align` attribute to cancel the legacy `text-align` hint a browser gives
+   * it, and React assigns the property without writing the attribute. It has
+   * no default, so a server sends only the attribute the consumer wrote.
    */
-  @property()
+  @property({ reflect: true })
   align?: 'page'
 
   /**

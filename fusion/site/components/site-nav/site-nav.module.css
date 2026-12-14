@@ -596,3 +596,13 @@
     );
   }
 }
+
+/* Still under reduced motion: the fades follow the scroll and change nothing
+   else, but a scroll-driven animation is motion all the same, so the hard
+   edges come back. */
+@media (prefers-reduced-motion: reduce) {
+  .siteDrawer::part(content) {
+    animation: none;
+    mask-image: none;
+  }
+}
