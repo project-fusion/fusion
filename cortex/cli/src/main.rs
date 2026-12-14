@@ -347,6 +347,15 @@ enum Verb {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Print the memory in the scopes you read as a graph.
+    ///
+    /// Lists each current fact with its trust, and counts the facts it
+    /// replaced, the episodes and the edges. With `--json`, prints the whole
+    /// graph: the facts, the facts they replaced, the episodes with the first
+    /// 200 characters of each, and the edges between them, in the fields of
+    /// the cortex.brain/1 snapshot. A forgotten fact or episode is never in
+    /// it, and nothing in a scope you do not read is.
+    Graph,
     /// Answer a recorded question again on another model, and print what
     /// changed.
     ///
@@ -974,6 +983,11 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
         } => {
             let report = memory.distrust(&target, prefix, dry_run).await?;
             emit(&report, json, |report| render::distrusted(report, paint));
+            Ok(Code::Ok)
+        }
+        Verb::Graph => {
+            let graph = memory.graph(&settings.read, settings.quarantine).await?;
+            emit(&graph, json, |graph| render::graph(graph, paint));
             Ok(Code::Ok)
         }
         Verb::Replay { target } => {

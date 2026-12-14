@@ -379,6 +379,17 @@ cortex --scope project:checkout ingest notes/standup.md
 cortex --read project:checkout ask "When is the checkout freeze?"
 ```
 
+## Print Memory as a Graph
+
+`cortex graph` lists each current fact in the scopes you read, with its trust.
+With `--json` it prints the facts, the facts they replaced, the episodes with
+the first 200 characters of each, and the edges between them, in the fields
+[the brain snapshot](/cortex/docs/brain-snapshot) names.
+
+```bash
+cortex --read project:checkout graph --json
+```
+
 ## Read the Output in a Script
 
 Every command takes `--json` and prints one JSON document on stdout. An error

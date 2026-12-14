@@ -877,6 +877,7 @@ pub(crate) fn past(mut next: Option<Id>, doomed: &HashMap<Id, Option<Id>>) -> Op
 #[cfg(feature = "consolidate")]
 pub mod consolidate;
 pub mod embed;
+pub mod graph;
 mod scope;
 #[cfg(feature = "shared")]
 pub mod shared;
