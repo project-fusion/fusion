@@ -16,6 +16,22 @@
   --_navigation-item-target: none;
 }
 
+/* **A collapsed column draws its items as square tiles** at a control's size:
+   the icon alone, centered, with the name out of sight but still the link's
+   name, a count over the tile's corner, and anything else at the end hidden. */
+:host([orientation="vertical"][collapsed]) {
+  --_navigation-item-aside: hidden;
+  --_navigation-item-corner: var(--helix-space-2xs);
+  --_navigation-item-end-position: absolute;
+  --_navigation-item-floor: var(--helix-size-control);
+  --_navigation-item-justify: center;
+  --_navigation-item-label-clip: inset(50%);
+  --_navigation-item-label-max: 1px;
+  --_navigation-item-label-position: absolute;
+  --_navigation-item-padding-inline: 0;
+  --_navigation-item-tile: var(--helix-size-control);
+}
+
 /* Inside a segmented track the items take the track's height, which is under
    the floor an item keeps in a bar. */
 :host([marker="segmented"]) {

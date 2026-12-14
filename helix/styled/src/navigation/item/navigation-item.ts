@@ -22,6 +22,7 @@ import { styles } from './navigation-item.css.js'
  * @cssproperty --navigation-item-current-font-weight - Weight of the current destination's text.
  * @cssproperty --navigation-item-font-size - Size of a destination's text.
  * @cssproperty --navigation-item-font-weight - Weight of a destination's text.
+ * @cssproperty --navigation-item-gap - Space between the icon, the name, and what follows it.
  * @cssproperty --navigation-item-hover-background-color - Background of a destination under the pointer.
  * @cssproperty --navigation-item-hover-color - Text color of a destination under the pointer.
  * @cssproperty --navigation-item-padding-inline - Space either side of a destination's text.

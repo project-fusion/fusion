@@ -33,3 +33,14 @@ describe('nav bar server output', () => {
     expect(hostAttributes(ssr(bar), 'helix-headless-navigation')).toEqual(['label'])
   })
 })
+
+describe('a collapsed column server output', () => {
+  test('serves collapsed on the host, so the tiles are drawn before hydration', () => {
+    const column = html`<helix-headless-navigation collapsed label="Workspace" orientation="vertical"></helix-headless-navigation>`
+    expect(hostAttributes(ssr(column), 'helix-headless-navigation')).toEqual([
+      'collapsed',
+      'label',
+      'orientation',
+    ])
+  })
+})

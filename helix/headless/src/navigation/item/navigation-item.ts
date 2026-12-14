@@ -37,16 +37,25 @@ const currentFromAttribute = (value: string | null): NavigationItemCurrent | und
  *
  * Without `href`, the item draws its words in a `<span>`, with no link.
  *
+ * **An icon before the name, and a count or a key after it.** Slot an icon
+ * into `start`, and a `Badge`, a `Kbd`, or both into `end`. Down a column the
+ * `end` content sits at the row's end and a long name ends in an ellipsis
+ * before it. All of it is inside the link, so the whole row takes the press
+ * and shows the pointer.
+ *
  * @since 0.275.0
  * @status experimental
  * @aliases NavLink
  * @documentation https://fusion.dev/design/components/navigation
  *
  * @slot - The destination's name.
+ * @slot start - An icon before the name.
+ * @slot end - What follows the name at the row's end, such as a count or a key.
  *
  * @event {HelixBeforeSelectEvent} helix-before-select - A plain press on the link, with its `href` as the value, before the browser follows it. Cancelable: cancel it to keep the browser from following, as a client-side router does.
  * @event {HelixSelectEvent} helix-select - Fired after a plain press on the link stood, with its `href` as the value, before the browser follows it.
  *
+ * @csspart label - The destination's name, which ends in an ellipsis where the row is too narrow.
  * @csspart link - The destination, an `<a>` where `href` is set and a `<span>` where it is not.
  */
 @customElement('helix-headless-navigation-item')
@@ -105,8 +114,9 @@ export class HelixHeadlessNavigationItem extends HelixElement {
   }
 
   protected override render(): TemplateResult {
+    const body = html`<slot name="start"></slot><span part="label"><slot></slot></span><slot name="end"></slot>`
     if (this.href === '') {
-      return html`<span part="link" aria-current=${this.current ?? nothing}><slot></slot></span>`
+      return html`<span part="link" aria-current=${this.current ?? nothing}>${body}</span>`
     }
     return html`<a
       part="link"
@@ -115,8 +125,8 @@ export class HelixHeadlessNavigationItem extends HelixElement {
       rel=${this.rel || nothing}
       target=${this.target || nothing}
       @click=${this.handleClick}
-      ><slot></slot
-    ></a>`
+      >${body}</a
+    >`
   }
 }
 
