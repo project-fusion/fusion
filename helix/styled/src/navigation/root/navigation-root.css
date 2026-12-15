@@ -13,6 +13,7 @@
 :host([orientation="vertical"]) {
   --_navigation-item-display: flex;
   --_navigation-item-justify: start;
+  --_navigation-item-label-push: auto;
   --_navigation-item-target: none;
 }
 

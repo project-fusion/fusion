@@ -86,10 +86,11 @@ a[part="link"]:active {
 /* **The name takes the free space, so what follows it sits together at the
    row's end**, down a column where the link fills it. An auto margin on each
    end child split the space between a count and a key, and left the count
-   floating mid-row. Along a row the link is as wide as what is in it, and the
-   margin is nothing. */
+   floating mid-row. **Only down a column**, where the navigation sets the
+   private value: along a row an auto margin would take the free space of an
+   item made wider than its words before `justify-content` could center them. */
 [part="label"] {
-  margin-inline-end: auto;
+  margin-inline-end: var(--_navigation-item-label-push, 0);
 }
 
 ::slotted([slot="start"]) {
