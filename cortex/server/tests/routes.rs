@@ -2260,13 +2260,13 @@ async fn a_changed_workflow_stays_flagged_through_a_pause_until_a_person_acknowl
         paused["paused"] = json!(true);
         world.call("page-carol", Method::PUT, "sources/feed", paused).await;
         let (_, listed) = world.call("page-carol", Method::GET, "sources", json!({})).await;
-        assert!(flagged(&listed), "pausing with the same pins is no acknowledgement");
+        assert!(flagged(&listed), "pausing with the same pins is no acknowledgment");
 
         let mut acknowledged = pins;
         acknowledged["acknowledge"] = json!(true);
         world.call("page-carol", Method::PUT, "sources/feed", acknowledged).await;
         let (_, listed) = world.call("page-carol", Method::GET, "sources", json!({})).await;
-        assert!(!flagged(&listed), "a person's acknowledgement clears it");
+        assert!(!flagged(&listed), "a person's acknowledgment clears it");
     })
     .await;
 }
