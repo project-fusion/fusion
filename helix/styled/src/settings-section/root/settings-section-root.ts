@@ -1,6 +1,6 @@
 import { customElement, HelixElement, numberConverter } from '@fusion.dev/helix-core'
-import { type CSSResultGroup, html, isServer, nothing, type TemplateResult } from 'lit'
-import { property, state } from 'lit/decorators.js'
+import { type CSSResultGroup, html, nothing, type PropertyValues, type TemplateResult } from 'lit'
+import { property } from 'lit/decorators.js'
 import { styles } from './settings-section-root.css.js'
 
 /**
@@ -16,6 +16,14 @@ import { styles } from './settings-section-root.css.js'
  * narrow for two columns, the name and its line sit over the fields, so a
  * section in a narrow pane stacks as it does on a phone. `stacked` keeps them
  * stacked at every width, for a body that is a wide table.
+ *
+ * **Its width comes from where it sits, not from what it holds**, since the
+ * host is the container it stacks by. Give it a block's width, as a column of
+ * a settings page does; inside a flex row or a grid track sized to content it
+ * has no width of its own to measure.
+ *
+ * The last section draws no hairline when it is its parent's last child, so
+ * end a settings column with its last section.
  *
  * **It is a section landmark named by its heading**, so a screen reader lists
  * each section by its name, and its heading is at `heading-level`, 2 unless
@@ -39,7 +47,7 @@ import { styles } from './settings-section-root.css.js'
  *
  * @slot - The fields, in a column.
  * @slot description - Replaces `description`, for a line with a link or more than one line.
- * @slot heading - Replaces `heading`, for a name with more than words in it.
+ * @slot heading - Replaces `heading`, for a name with more than words in it. Inline content only, since it already sits in a heading.
  *
  * @csspart body - The column that holds the fields.
  * @csspart description - The line under the name.
@@ -52,8 +60,8 @@ import { styles } from './settings-section-root.css.js'
  * @cssproperty --settings-section-border-color - The hairline under the section.
  * @cssproperty --settings-section-column-gap - The space between the name's column and the fields'.
  * @cssproperty --settings-section-head-inline-size - The width of the name's column.
+ * @cssproperty --settings-section-heading-font-size - The size of the section's name.
  * @cssproperty --settings-section-padding-block - The space above and below the section.
- * @cssproperty --settings-section-stack-below - The section's own width under which it stacks. Read once, as the container query's size.
  */
 @customElement('helix-settings-section')
 export class HelixSettingsSection extends HelixElement {
@@ -75,30 +83,33 @@ export class HelixSettingsSection extends HelixElement {
   @property({ reflect: true, type: Boolean })
   stacked = false
 
-  /** Whether a line of the page's own is in the `description` slot. */
-  @state()
-  private slottedDescription = false
-
-  /* A slot filled from the start sends no `slotchange`, so the browser reads
-     the children once before the first draw. A server draws the line only
-     where `description` has words, and the slot is read as it upgrades. */
-  protected override willUpdate(): void {
-    if (!isServer && !this.hasUpdated) {
-      this.slottedDescription = this.querySelector(':scope > [slot="description"]') !== null
-    }
+  /**
+   * Whether the line under the name is drawn: where `description` has words,
+   * or a line of the page's own is slotted. **Not knowing is not "none"**, so
+   * a server, and a render hydrating what it sent, draw it, and only a render
+   * that can see the children leaves it out.
+   */
+  private get describes(): boolean {
+    return (
+      Boolean(this.description) ||
+      !this.childrenKnown ||
+      this.knownChildren.some((child) => child.slot === 'description')
+    )
   }
 
-  private handleDescriptionChange(event: Event): void {
-    this.slottedDescription =
-      (event.target as HTMLSlotElement).assignedNodes({ flatten: true }).length > 0
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed)
+    this.finishHydration()
   }
 
   protected override render(): TemplateResult {
-    const level = Math.min(Math.max(Math.round(this.headingLevel) || 2, 1), 6)
+    const level = Number.isFinite(this.headingLevel)
+      ? Math.min(Math.max(Math.round(this.headingLevel), 1), 6)
+      : 2
     return html`<section part="section" aria-labelledby="heading">
       <div part="head">
         <div part="heading" id="heading" role="heading" aria-level=${level}><slot name="heading">${this.heading}</slot></div>
-        <p part="description" ?hidden=${!this.description && !this.slottedDescription}><slot name="description" @slotchange=${this.handleDescriptionChange}>${this.description || nothing}</slot></p>
+        <p part="description" ?hidden=${!this.describes}><slot name="description" @slotchange=${() => this.requestUpdate()}>${this.description || nothing}</slot></p>
       </div>
       <div part="body"><slot></slot></div>
     </section>`

@@ -26,7 +26,7 @@
 /* **The last section closes the page**, so no rule dangles under it with
    nothing after. */
 :host(:last-child) [part="section"] {
-  border-block-end-color: transparent;
+  border-block-end-width: 0;
 }
 
 [part="head"] {
@@ -36,7 +36,7 @@
 [part="heading"] {
   color: var(--helix-color-foreground);
   font-family: var(--helix-font-sans);
-  font-size: var(--helix-text-md);
+  font-size: var(--settings-section-heading-font-size, var(--helix-text-md));
   font-weight: var(--helix-weight-semibold);
   line-height: var(--helix-leading-tight);
 }
@@ -84,18 +84,10 @@
   [part="section"] {
     border-block-end-color: currentColor;
   }
-
-  :host(:last-child) [part="section"] {
-    border-block-end-color: transparent;
-  }
 }
 
 @media (forced-colors: active) {
   [part="section"] {
     border-block-end-color: CanvasText;
-  }
-
-  :host(:last-child) [part="section"] {
-    border-block-end-color: transparent;
   }
 }
