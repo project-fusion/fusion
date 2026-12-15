@@ -1,0 +1,70 @@
+/* One row at one height: what the pane shows, then its controls. */
+:host {
+  --icon-button-size: var(--pane-bar-control-size, var(--helix-size-control-tight));
+  align-items: center;
+  background-color: var(--pane-bar-background-color, transparent);
+  block-size: var(--pane-bar-block-size, calc(var(--helix-size-control) + var(--helix-space-xs)));
+  border-block-end: var(--helix-border-thin) solid
+    var(--pane-bar-border-color, var(--helix-color-border));
+  box-sizing: border-box;
+  color: var(--helix-color-foreground);
+  display: flex;
+  font-family: var(--helix-font-sans);
+  font-size: var(--helix-text-sm);
+  font-weight: var(--helix-weight-semibold);
+  gap: var(--pane-bar-gap, var(--helix-space-xs));
+  min-inline-size: 0;
+  padding-inline: var(--pane-bar-padding-start, var(--helix-space-lg))
+    var(--pane-bar-padding-end, var(--helix-space-xs));
+}
+
+:host([separation="plain"]) {
+  border-block-end-color: transparent;
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+[part="start"],
+[part="end"] {
+  align-items: center;
+  display: flex;
+  gap: var(--pane-bar-gap, var(--helix-space-xs));
+  min-inline-size: 0;
+}
+
+/* **The start gives way, the end never does.** A long title ends in an
+   ellipsis before the controls rather than pushing them out of the bar. */
+[part="start"] {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[part="end"] {
+  flex: none;
+}
+
+/* Printed, the bar keeps its line in ink, since a printed page has no surface
+   for the border token to stand against. */
+@media print {
+  :host {
+    border-block-end-color: currentColor;
+  }
+
+  :host([separation="plain"]) {
+    border-block-end-color: transparent;
+  }
+}
+
+@media (forced-colors: active) {
+  :host {
+    border-block-end-color: CanvasText;
+  }
+
+  :host([separation="plain"]) {
+    border-block-end-color: transparent;
+  }
+}
