@@ -109,6 +109,7 @@
           - treeitem "Orb" [level=2]
           - treeitem "Outline" [level=2]
           - treeitem "Pagination" [level=2]
+          - treeitem "Pane Bar" [level=2]
           - treeitem "Pattern" [level=2]
           - treeitem "Pin Input" [level=2]
           - treeitem "Popover" [level=2]

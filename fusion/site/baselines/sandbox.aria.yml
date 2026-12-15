@@ -391,6 +391,11 @@
       - text: Pagination
       - link "Pagination documentation":
         - /url: /design/components/pagination
+    - treeitem "Pane Bar Pane Bar documentation Experimental" [level=1]:
+      - text: Pane Bar
+      - link "Pane Bar documentation":
+        - /url: /design/components/pane-bar
+      - img "Experimental"
     - treeitem "Pattern Pattern documentation Experimental" [level=1]:
       - text: Pattern
       - link "Pattern documentation":
