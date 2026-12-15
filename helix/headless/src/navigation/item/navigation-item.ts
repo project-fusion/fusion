@@ -49,8 +49,8 @@ const currentFromAttribute = (value: string | null): NavigationItemCurrent | und
  * @documentation https://fusion.dev/design/components/navigation
  *
  * @slot - The destination's name.
- * @slot start - An icon before the name.
  * @slot end - What follows the name at the row's end, such as a count or a key.
+ * @slot start - An icon before the name.
  *
  * @event {HelixBeforeSelectEvent} helix-before-select - A plain press on the link, with its `href` as the value, before the browser follows it. Cancelable: cancel it to keep the browser from following, as a client-side router does.
  * @event {HelixSelectEvent} helix-select - Fired after a plain press on the link stood, with its `href` as the value, before the browser follows it.
