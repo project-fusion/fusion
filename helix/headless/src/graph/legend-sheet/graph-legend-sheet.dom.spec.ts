@@ -1,0 +1,68 @@
+import '@fusion.dev/helix-testing/dom/register'
+import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
+import { hasState, mount, part, registerDom, settle } from '@fusion.dev/helix-testing/dom'
+import type { GraphNode } from '../root/graph-model.js'
+
+/* happy-dom before the element, for the reason the root's own spec gives. The
+   legend's sheet is an entry of its own, imported beside the frame's. */
+beforeAll(async () => {
+  registerDom()
+  await import('../index.js')
+  await import('./index.js')
+})
+
+afterEach(() => {
+  document.documentElement.style.overflow = ''
+})
+
+type Graph = HTMLElement & {
+  legendPanelShown: boolean
+  legendPresentation: string
+  nodes: GraphNode[]
+  updateComplete: Promise<boolean>
+}
+
+const grouped: GraphNode[] = [
+  { group: 'work', id: 'a', label: 'Alpha' },
+  { group: 'home', id: 'b', label: 'Bravo' },
+  { group: 'work', id: 'c', label: 'Charlie' },
+  { group: 'alerts', id: 'd', label: 'Delta' },
+]
+
+/** A frame with these attributes, its legend's panel opened from "+N more". */
+const opened = async (attributes: string): Promise<Graph> => {
+  const host = (await mount(
+    `<helix-headless-graph label="Notes" legend legend-overflow="more" ${attributes}><canvas></canvas></helix-headless-graph>`,
+  )) as Graph
+  host.nodes = grouped
+  await settle(host)
+  ;(part(host, 'legend-more') as HTMLElement).click()
+  await settle(host)
+  return host
+}
+
+describe("the legend's panel as a sheet", () => {
+  test('`legend-presentation="sheet"` opens it as a sheet, over a scrim, with a grip', async () => {
+    const host = await opened('legend-presentation="sheet"')
+    expect(host.legendPanelShown).toBe(true)
+    expect(hasState(host, 'sheet')).toBe(true)
+    expect(part(host, 'backdrop')?.getAttribute('popover')).toBe('manual')
+    expect(part(host, 'grip')?.hasAttribute('hidden')).toBe(false)
+    expect(part(host, 'more-panel')?.getAttribute('role')).toBe('dialog')
+  })
+
+  test('a press on the scrim closes it', async () => {
+    const host = await opened('legend-presentation="sheet"')
+    ;(part(host, 'backdrop') as HTMLElement).click()
+    await settle(host)
+    expect(host.legendPanelShown).toBe(false)
+    expect(part(host, 'legend-more')?.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  test('the default opens a popover, with no sheet', async () => {
+    const host = await opened('')
+    expect(host.legendPresentation).toBe('popover')
+    expect(host.legendPanelShown).toBe(true)
+    expect(hasState(host, 'sheet')).toBe(false)
+  })
+})
