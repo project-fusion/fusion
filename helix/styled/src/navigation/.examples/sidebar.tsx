@@ -3,7 +3,7 @@ import './sidebar.css'
 export function Example() {
   return (
     <helix-flex
-      align="start"
+      align-items="start"
       gap="lg"
     >
       <helix-navigation
