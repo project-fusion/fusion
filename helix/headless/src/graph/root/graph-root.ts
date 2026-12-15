@@ -164,7 +164,7 @@ const LONG_LAYOUT = 5000
  * @event {HelixGraphZoomEvent} helix-graph-zoom - A zoom button or key was pressed. `connectGraph` zooms the drawing, then calls `moved()`.
  *
  * @csspart after - The room the notes after those drawn would take, so the list scrolls its whole length.
- * @csspart backdrop - With the legend's sheet imported and `legend-presentation` set, the box that covers the page behind the legend's open sheet. A press on it closes the panel.
+ * @csspart backdrop - With the legend's sheet imported and `legend-presentation` set to `sheet` or `auto`, the box that covers the page behind the legend's open sheet. A press on it closes the panel.
  * @csspart before - The room the notes before those drawn would take.
  * @csspart body - The drawing beside the list, or above it where the frame is narrow.
  * @csspart controls - The toolbar the pan and zoom buttons sit in, one tab stop.
@@ -274,6 +274,10 @@ const LONG_LAYOUT = 5000
  * @csspart zoom-out-live - `zoom-out`'s live region, which speaks while it is pending.
  * @csspart zoom-out-spinner - The ring `zoom-out` turns while it is pending.
  * @csspart zoom-out-text - The box `zoom-out`'s glyph sits in.
+ *
+ * @cssproperty --graph-legend-drag-progress - How far a drag, and the glide after it, has taken the legend's sheet toward the bottom edge, from `0` to `1` at its own height. Written on the backdrop only while the host has `:state(dragging)`.
+ * @cssproperty --graph-legend-release-duration - The longest the legend's released sheet takes to go, or to go back to rest. Unset, it lands at once.
+ * @cssproperty --graph-legend-release-easing - The curve the legend's released sheet goes back to rest along, with the speed it was let go carried in.
  *
  * @cssstate dragging - From the moment a finger starts dragging the legend's sheet until its release has come to rest.
  * @cssstate empty - The list holds no notes: the graph has none, or a search or the groups hid them all.
@@ -720,16 +724,6 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     return this.sheeter?.active ?? false
   }
 
-  /** Closes the legend's panel, as Escape does: what its sheet's drag and backdrop call. */
-  hideLegendPanel(): void {
-    this.closeLegend()
-  }
-
-  /** Whether the legend's panel is open. */
-  get legendPanelShown(): boolean {
-    return this.legendOpen
-  }
-
   /** The panel "+N more" opens, in the top layer against the button. */
   protected readonly legendPanel = new PopoverController(this, {
     anchor: () => this.partNamed('legend-more'),
@@ -1003,6 +997,15 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     }
     if (changed.has('nodes')) {
       this.groups = groupsOf(this.nodes)
+    }
+    /* **An open legend panel that stops being drawn closes**, so a sheet does
+       not hold the page still behind nothing: notes of one group, or the
+       legend or its overflow turned off, leave no "+N more" to close it from. */
+    if (
+      this.legendOpen &&
+      (!this.legend || this.legendOverflow !== 'more' || this.groups.length < 2)
+    ) {
+      this.closeLegend()
     }
     if (['nodes', 'links', 'active', 'depth', 'hiddenGroups'].some((name) => changed.has(name))) {
       /* A selection whose note the graph no longer holds keeps nothing out,
@@ -1330,6 +1333,19 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
         if (event.key === 'Escape') {
           event.stopPropagation()
           this.closeLegend()
+        } else if (event.key === 'Tab') {
+          /* **Out, and the panel goes with it**, as Menu's does: nothing
+             else closes it when focus leaves, and a sheet left up would hold
+             the page still behind where the reader tabbed to. Not prevented,
+             so focus carries on outward, and not a trap, since Tab is a way
+             out. Asked once the move has landed, so Tab between the field and
+             the boxes keeps it open. */
+          const panel = event.currentTarget as HTMLElement
+          setTimeout(() => {
+            if (!panel.contains(this.shadowRoot?.activeElement ?? null)) {
+              this.closeLegend()
+            }
+          })
         }
       }}
     >
