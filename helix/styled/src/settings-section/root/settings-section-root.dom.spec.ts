@@ -108,9 +108,9 @@ describe('settings section', () => {
       const body = (part(last as HTMLElement, 'body') as HTMLElement).getBoundingClientRect()
       expect(body.top).toBeGreaterThanOrEqual(head.bottom)
       const edge = (one: HTMLElement): string =>
-        getComputedStyle(part(one, 'section') as HTMLElement).borderBottomColor
-      expect(edge(first as HTMLElement)).not.toBe('rgba(0, 0, 0, 0)')
-      expect(edge(last as HTMLElement)).toBe('rgba(0, 0, 0, 0)')
+        getComputedStyle(part(one, 'section') as HTMLElement).borderBottomWidth
+      expect(edge(first as HTMLElement)).not.toBe('0px')
+      expect(edge(last as HTMLElement)).toBe('0px')
     },
   )
 })
