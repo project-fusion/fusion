@@ -19,7 +19,7 @@ describe('navigation item server output', () => {
   })
 })
 
-describe('navigation item with an icon and an end', () => {
+describe('navigation item slots', () => {
   test('serves the icon, the name and the end inside the link, so the whole row takes the press', () => {
     const link = rendered(ssr(item), 'helix-headless-navigation-item')
     expect(link).toMatch(

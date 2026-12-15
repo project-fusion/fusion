@@ -92,6 +92,10 @@ a[part="link"]:active {
 ::slotted([slot="end"]) {
   flex: none;
   margin-inline-start: auto;
+  /* **Collapsed, everything at the end leaves the flow**, a hidden key as
+     well as the count: in flow, a hidden key kept its width and its auto
+     margin, and pushed the icon to the tile's start edge. */
+  position: var(--_navigation-item-end-position, static);
 }
 
 /* Collapsed, a count sits over the tile's corner, as a Badge does over an
@@ -99,7 +103,6 @@ a[part="link"]:active {
 ::slotted(helix-badge[slot="end"]) {
   inset-block-start: var(--_navigation-item-corner, auto);
   inset-inline-end: var(--_navigation-item-corner, auto);
-  position: var(--_navigation-item-end-position, static);
 }
 
 ::slotted([slot="end"]:not(helix-badge)) {
