@@ -3,9 +3,18 @@ import type { CSSResult } from 'lit'
 import { startsSwipe } from '../../drawer/swipe-start.js'
 import type { HelixHeadlessLegend } from '../root/legend-root.js'
 
-/** The panel "+N more" opens, which the legend keeps to itself. */
+/** What of the legend the sheet reads, which the legend keeps to itself rather than publish for one entry. */
+interface Held {
+  closeList(): void
+  listOpen: boolean
+  partNamed(name: string): HTMLElement | null
+}
+
+const held = (legend: HelixHeadlessLegend): Held => legend as unknown as Held
+
+/** The panel "+N more" opens. */
 const surfaceOf = (legend: HelixHeadlessLegend): HTMLElement | null =>
-  (legend as unknown as { partNamed(name: string): HTMLElement | null }).partNamed('more-panel')
+  held(legend).partNamed('more-panel')
 
 /**
  * Gives every legend of a class what `presentation` turns on: the panel "+N
@@ -31,11 +40,11 @@ export const sheetLegend = (
     element,
     (legend) => ({
       close: () => {
-        legend.hideList()
-        return !legend.listShown
+        held(legend).closeList()
+        return !held(legend).listOpen
       },
       moved: (backdrop, progress) => backdrop.style.setProperty('--legend-drag-progress', progress),
-      open: () => legend.listShown,
+      open: () => held(legend).listOpen,
       presentation: () => legend.presentation,
       start: (target, event) => startsSwipe(target, event.pointerType, 'y', surfaceOf(legend)),
       surface: () => surfaceOf(legend),

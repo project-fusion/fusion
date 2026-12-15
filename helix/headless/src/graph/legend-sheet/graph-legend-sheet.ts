@@ -3,9 +3,18 @@ import type { CSSResult } from 'lit'
 import { startsSwipe } from '../../drawer/swipe-start.js'
 import type { HelixHeadlessGraph } from '../root/graph-root.js'
 
-/** The panel the legend's "+N more" opens, which the frame keeps to itself. */
+/** What of the frame the sheet reads, which the frame keeps to itself rather than publish for one entry. */
+interface Held {
+  closeLegend(): void
+  legendOpen: boolean
+  partNamed(name: string): HTMLElement | null
+}
+
+const held = (graph: HelixHeadlessGraph): Held => graph as unknown as Held
+
+/** The panel the legend's "+N more" opens. */
 const surfaceOf = (graph: HelixHeadlessGraph): HTMLElement | null =>
-  (graph as unknown as { partNamed(name: string): HTMLElement | null }).partNamed('more-panel')
+  held(graph).partNamed('more-panel')
 
 /**
  * Gives every graph frame of a class what `legend-presentation` turns on: the
@@ -27,12 +36,12 @@ export const sheetGraphLegend = (
     element,
     (graph) => ({
       close: () => {
-        graph.hideLegendPanel()
-        return !graph.legendPanelShown
+        held(graph).closeLegend()
+        return !held(graph).legendOpen
       },
       moved: (backdrop, progress) =>
         backdrop.style.setProperty('--graph-legend-drag-progress', progress),
-      open: () => graph.legendPanelShown,
+      open: () => held(graph).legendOpen,
       presentation: () => graph.legendPresentation,
       start: (target, event) => startsSwipe(target, event.pointerType, 'y', surfaceOf(graph)),
       surface: () => surfaceOf(graph),

@@ -1086,9 +1086,9 @@ slot[name="filter-icon"]::slotted(*) {
 }
 
 [part="more-header"] {
-  flex: none;
   align-items: baseline;
   display: flex;
+  flex: none;
   gap: var(--helix-space-sm);
   justify-content: space-between;
   padding: var(--helix-space-sm) var(--helix-space-sm) var(--helix-space-xs);
@@ -1107,7 +1107,6 @@ slot[name="filter-icon"]::slotted(*) {
 }
 
 [part="more-find"] {
-  flex: none;
   appearance: none;
   background-color: var(--graph-legend-find-background-color, var(--helix-color-background));
   block-size: var(--helix-size-control);
@@ -1115,6 +1114,7 @@ slot[name="filter-icon"]::slotted(*) {
   border-radius: var(--helix-radii-sm);
   box-sizing: border-box;
   color: var(--helix-color-foreground);
+  flex: none;
   font-family: inherit;
   font-size: max(var(--helix-text-field-min), var(--helix-text-sm));
   margin: 0 var(--helix-space-sm) var(--helix-space-xs);
@@ -1134,8 +1134,8 @@ slot[name="filter-icon"]::slotted(*) {
 [part="more-entries"] {
   flex: 1 1 auto;
   list-style: none;
-  min-block-size: 0;
   margin: 0;
+  min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 var(--helix-space-2xs) var(--helix-space-2xs);
@@ -1217,9 +1217,9 @@ slot[name="filter-icon"]::slotted(*) {
 }
 
 [part="more-footer"] {
-  flex: none;
   border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
   display: grid;
+  flex: none;
   gap: var(--helix-space-xs);
   grid-template-columns: 1fr 1fr;
   padding: var(--helix-space-xs) var(--helix-space-sm);

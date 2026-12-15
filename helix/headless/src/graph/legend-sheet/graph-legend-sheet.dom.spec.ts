@@ -16,11 +16,14 @@ afterEach(() => {
 })
 
 type Graph = HTMLElement & {
-  legendPanelShown: boolean
   legendPresentation: string
   nodes: GraphNode[]
   updateComplete: Promise<boolean>
 }
+
+/** Whether the legend's panel is open, as "+N more" says. */
+const shown = (host: Graph): boolean =>
+  part(host, 'legend-more')?.getAttribute('aria-expanded') === 'true'
 
 const grouped: GraphNode[] = [
   { group: 'work', id: 'a', label: 'Alpha' },
@@ -44,8 +47,9 @@ const opened = async (attributes: string): Promise<Graph> => {
 describe("the legend's panel as a sheet", () => {
   test('`legend-presentation="sheet"` opens it as a sheet, over a scrim, with a grip', async () => {
     const host = await opened('legend-presentation="sheet"')
-    expect(host.legendPanelShown).toBe(true)
+    expect(shown(host)).toBe(true)
     expect(hasState(host, 'sheet')).toBe(true)
+    expect(document.documentElement.style.overflow).toBe('hidden')
     expect(part(host, 'backdrop')?.getAttribute('popover')).toBe('manual')
     expect(part(host, 'grip')?.hasAttribute('hidden')).toBe(false)
     expect(part(host, 'more-panel')?.getAttribute('role')).toBe('dialog')
@@ -55,14 +59,32 @@ describe("the legend's panel as a sheet", () => {
     const host = await opened('legend-presentation="sheet"')
     ;(part(host, 'backdrop') as HTMLElement).click()
     await settle(host)
-    expect(host.legendPanelShown).toBe(false)
-    expect(part(host, 'legend-more')?.getAttribute('aria-expanded')).toBe('false')
+    expect(shown(host)).toBe(false)
+    expect(document.documentElement.style.overflow).toBe('')
+  })
+
+  test('Escape closes it and lets the page go', async () => {
+    const host = await opened('legend-presentation="sheet"')
+    part(host, 'more-panel')?.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }),
+    )
+    await settle(host)
+    expect(shown(host)).toBe(false)
+    expect(document.documentElement.style.overflow).toBe('')
+  })
+
+  test('closes, and lets the page go, when the notes come back in one group', async () => {
+    const host = await opened('legend-presentation="sheet"')
+    host.nodes = [{ group: 'work', id: 'a', label: 'Alpha' }]
+    await settle(host)
+    expect(part(host, 'more-panel')).toBeNull()
+    expect(document.documentElement.style.overflow).toBe('')
   })
 
   test('the default opens a popover, with no sheet', async () => {
     const host = await opened('')
     expect(host.legendPresentation).toBe('popover')
-    expect(host.legendPanelShown).toBe(true)
+    expect(shown(host)).toBe(true)
     expect(hasState(host, 'sheet')).toBe(false)
   })
 })

@@ -62,7 +62,7 @@ import '../../checkbox/index.js'
  * **A sheet on a phone.** With `@fusion.dev/helix/legend/sheet` imported and
  * `presentation` set to `sheet`, the panel opens from the bottom of the
  * window over a scrim, with a grip at its top that a finger drags down to
- * close, as Menu's sheet does. `auto` opens it so where the window is
+ * close, as Menu's sheet does. `auto` opens a sheet where the window is
  * narrower than 640 pixels with a coarse pointer, and as a popover elsewhere.
  *
  * @since 0.1.0
@@ -81,7 +81,7 @@ import '../../checkbox/index.js'
  * @event {Event} change - Fired once a toggle has hidden or shown a series.
  * @event {HelixBeforeChangeEvent} helix-before-change - Fired before a toggle hides or shows a series, with the `hidden-series` it would leave. Cancelable.
  *
- * @csspart backdrop - With the sheet imported and `presentation` set, the box that covers the page behind an open sheet. A press on it closes the panel.
+ * @csspart backdrop - With the sheet imported and `presentation` set to `sheet` or `auto`, the box that covers the page behind an open sheet. A press on it closes the panel.
  * @csspart entry - One name and its swatch. Draw the swatch with
  * `::part(entry)::before` in your stylesheet. The entry holds its series color
  * as `--chart-series`, and this tier ships no CSS.
@@ -370,6 +370,12 @@ export class HelixHeadlessLegend extends HelixElement {
    * one lamp do.
    */
   protected override willUpdate(changed: PropertyValues<this>): void {
+    /* **An open panel that stops being drawn closes**, so a sheet does not
+       hold the page still behind nothing: `overflow` changed while it was
+       open leaves no "+N more" to close it from. */
+    if (this.listOpen && this.overflow !== 'more') {
+      this.closeList()
+    }
     if (changed.has('for')) {
       this.source.watch()
     }
@@ -432,16 +438,6 @@ export class HelixHeadlessLegend extends HelixElement {
         () => this.presentation !== 'popover' && !this.sheeter,
       )
     }
-  }
-
-  /** Closes the panel "+N more" opens, as Escape does: what a sheet's drag and backdrop call. */
-  hideList(): void {
-    this.closeList()
-  }
-
-  /** Whether the panel "+N more" opens is open. */
-  get listShown(): boolean {
-    return this.listOpen
   }
 
   /**
@@ -681,6 +677,19 @@ export class HelixHeadlessLegend extends HelixElement {
         if (event.key === 'Escape') {
           event.stopPropagation()
           this.closeList()
+        } else if (event.key === 'Tab') {
+          /* **Out, and the panel goes with it**, as Menu's does: nothing
+             else closes it when focus leaves, and a sheet left up would hold
+             the page still behind where the reader tabbed to. Not prevented,
+             so focus carries on outward, and not a trap, since Tab is a way
+             out. Asked once the move has landed, so Tab between the field and
+             the boxes keeps it open. */
+          const panel = event.currentTarget as HTMLElement
+          setTimeout(() => {
+            if (!panel.contains(this.shadowRoot?.activeElement ?? null)) {
+              this.closeList()
+            }
+          })
         }
       }}
     >
