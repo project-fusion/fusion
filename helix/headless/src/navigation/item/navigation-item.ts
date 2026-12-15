@@ -43,13 +43,17 @@ const currentFromAttribute = (value: string | null): NavigationItemCurrent | und
  * before it. All of it is inside the link, so the whole row takes the press
  * and shows the pointer.
  *
+ * Everything in `end` is read as part of the link's name, so a key would
+ * make it "Home 1". Put a `Kbd` in a `<span slot="end" aria-hidden="true">`,
+ * and the name stays the destination's own, open or collapsed.
+ *
  * @since 0.275.0
  * @status experimental
  * @aliases NavLink
  * @documentation https://fusion.dev/design/components/navigation
  *
  * @slot - The destination's name.
- * @slot end - What follows the name at the row's end, such as a count or a key.
+ * @slot end - What follows the name at the row's end, such as a count, or a key inside a `<span aria-hidden="true">`.
  * @slot start - An icon before the name.
  *
  * @event {HelixBeforeSelectEvent} helix-before-select - A plain press on the link, with its `href` as the value, before the browser follows it. Cancelable: cancel it to keep the browser from following, as a client-side router does.

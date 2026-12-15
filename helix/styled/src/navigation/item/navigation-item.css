@@ -83,15 +83,21 @@ a[part="link"]:active {
   text-overflow: ellipsis;
 }
 
+/* **The name takes the free space, so what follows it sits together at the
+   row's end**, down a column where the link fills it. An auto margin on each
+   end child split the space between a count and a key, and left the count
+   floating mid-row. Along a row the link is as wide as what is in it, and the
+   margin is nothing. */
+[part="label"] {
+  margin-inline-end: auto;
+}
+
 ::slotted([slot="start"]) {
   flex: none;
 }
 
-/* At the row's end, down a column, where the link fills the column. Along a
-   row the link is as wide as what is in it, and the margin is nothing. */
 ::slotted([slot="end"]) {
   flex: none;
-  margin-inline-start: auto;
   /* **Collapsed, everything at the end leaves the flow**, a hidden key as
      well as the count: in flow, a hidden key kept its width and its auto
      margin, and pushed the icon to the tile's start edge. */

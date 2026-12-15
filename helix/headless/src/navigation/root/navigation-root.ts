@@ -46,8 +46,22 @@ const WRAPPED = `${ITEM}, a[href], [data-navigation-item], button`
  * Navigation Item or a link of your own alike. A Tooltip draws no box, so the
  * marker measured it at nothing.
  */
-const destinationOf = (element: Element): Element =>
-  element.matches(TOOLTIP) ? (element.querySelector(WRAPPED) ?? element) : element
+const destinationOf = (element: Element): Element => {
+  if (!element.matches(TOOLTIP)) {
+    return element
+  }
+  /* The tooltip's trigger, never a link in its own rich `content`. */
+  for (const child of element.children) {
+    if (child.slot === 'content') {
+      continue
+    }
+    const found = child.matches(WRAPPED) ? child : child.querySelector(WRAPPED)
+    if (found) {
+      return found
+    }
+  }
+  return element
+}
 
 /**
  * A Tooltip placed beside its destination with `for`, rather than around it,
