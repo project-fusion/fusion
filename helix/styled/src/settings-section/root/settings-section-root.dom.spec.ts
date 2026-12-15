@@ -29,7 +29,7 @@ describe('settings section', () => {
       landmark.getAttribute('aria-labelledby') ?? '',
     )
     expect(landmark.localName).toBe('section')
-    expect(heading).toBe(part(section, 'heading'))
+    expect(heading).toBe(part(section, 'heading') as HTMLElement | null)
     expect(heading?.getAttribute('role')).toBe('heading')
     expect(heading?.getAttribute('aria-level')).toBe('2')
     expect(heading?.textContent?.trim()).toBe('Name')

@@ -12,12 +12,12 @@ import { styles } from './settings-section-root.css.js'
  * them, at most a field's comfortable width. A hairline separates it from the
  * next, and the last on a page draws none, since nothing follows it.
  *
- * **It stacks by its own width, not the window's.** Where the section is too
+ * **It stacks by its own width, whatever the window's.** Where the section is too
  * narrow for two columns, the name and its line sit over the fields, so a
  * section in a narrow pane stacks as it does on a phone. `stacked` keeps them
  * stacked at every width, for a body that is a wide table.
  *
- * **Its width comes from where it sits, not from what it holds**, since the
+ * **Its width comes from where it sits**, since the
  * host is the container it stacks by. Give it a block's width, as a column of
  * a settings page does; inside a flex row or a grid track sized to content it
  * has no width of its own to measure.
@@ -34,9 +34,9 @@ import { styles } from './settings-section-root.css.js'
  * @category layout
  * @aliases Form section, Settings group, Preference section, Setting row
  * @use A section of a settings page or a long form, its name and its purpose beside the fields it holds.
- * @instead card - A bounded surface of its own, for content that stands apart rather than one part of a page.
+ * @instead card - A bounded surface of its own, for content that stands apart from the page.
  * @instead accordion - Sections a reader opens one at a time.
- * @instead description-list - Values to read, each named, rather than fields to change.
+ * @instead description-list - Values to read, each named, with no fields to change.
  * @anatomy head
  * @anatomy heading
  * @anatomy description
