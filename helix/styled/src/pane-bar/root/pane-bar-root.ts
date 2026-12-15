@@ -1,6 +1,6 @@
 import { customElement, HelixElement } from '@fusion.dev/helix-core'
 import { type CSSResultGroup, html, type TemplateResult } from 'lit'
-import { property } from 'lit/decorators.js'
+import { property, state } from 'lit/decorators.js'
 import { styles } from './pane-bar-root.css.js'
 
 /**
@@ -15,6 +15,10 @@ import { styles } from './pane-bar-root.css.js'
  *
  * **Every Icon Button in the bar is one size**, the tight control size, so a
  * bar of several reads as one row. `--pane-bar-control-size` sets another.
+ *
+ * **One element in the start, or words alone.** The start ends in an
+ * ellipsis as one line. Where it holds more than one thing, such as a trail
+ * and a line of the page's own, put them in one `Flex` and give it the room.
  *
  * **It is not a landmark.** A pane bar is chrome inside a page, so it renders
  * no `<header>` or `role`. Where its title is the pane's heading, slot a
@@ -34,6 +38,7 @@ import { styles } from './pane-bar-root.css.js'
  * @anatomy end
  * @practice Give the sidebar's bar and the pane's bar the same height. - The top of the window then reads as one line across both.
  * @practice Put a pane's controls in `end`, and its title or trail in the default slot. - The title can shrink to an ellipsis, and the controls stay whole.
+ * @practice Give a title that can be cut short its whole text in a `Tooltip` or a `title`. - An ellipsis hides the end of the name from a reader who needs it.
  * @documentation https://fusion.dev/design/components/pane-bar
  *
  * @slot - What the pane shows: a title, a trail, or a way back. It ends in an ellipsis where there is no room.
@@ -43,8 +48,9 @@ import { styles } from './pane-bar-root.css.js'
  * @csspart end - The region that holds the `end` slot.
  *
  * @cssproperty --pane-bar-background-color - Fill behind the bar. None by default.
- * @cssproperty --pane-bar-block-size - The bar's height. A control and a small space by default.
+ * @cssproperty --pane-bar-block-size - The bar's height. A control and a step more than a small space by default, 50 pixels at the middle density.
  * @cssproperty --pane-bar-border-color - The hairline under the bar.
+ * @cssproperty --pane-bar-control-color - The color of every Icon Button in the bar. Each keeps its own by default.
  * @cssproperty --pane-bar-control-size - The size of every Icon Button in the bar. The tight control size by default.
  * @cssproperty --pane-bar-gap - The space between items in each region.
  * @cssproperty --pane-bar-padding-end - Space after the end region, small by default for the icon buttons there.
@@ -63,8 +69,27 @@ export class HelixPaneBar extends HelixElement {
   @property({ reflect: true })
   separation?: 'plain'
 
+  /** Whether anything is in the `end` slot. Empty until the browser has read it, so a server draws the region. */
+  @state()
+  private endEmpty = false
+
+  private handleEndChange(event: Event): void {
+    this.readEnd(event.target as HTMLSlotElement)
+  }
+
+  private readEnd(slot: HTMLSlotElement | null): void {
+    if (slot) {
+      this.endEmpty = slot.assignedNodes({ flatten: true }).length === 0
+    }
+  }
+
+  /* A slot empty from the start sends no `slotchange`, so the first draw reads it once. */
+  protected override firstUpdated(): void {
+    this.readEnd(this.renderRoot.querySelector('slot[name="end"]'))
+  }
+
   protected override render(): TemplateResult {
-    return html`<div part="start"><slot></slot></div><div part="end"><slot name="end"></slot></div>`
+    return html`<div part="start"><slot></slot></div><div part="end" ?data-empty=${this.endEmpty}><slot name="end" @slotchange=${this.handleEndChange}></slot></div>`
   }
 }
 
