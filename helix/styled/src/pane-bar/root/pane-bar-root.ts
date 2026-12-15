@@ -45,13 +45,13 @@ import { styles } from './pane-bar-root.css.js'
  * @slot - What the pane shows: a title, a trail, or a way back. It ends in an ellipsis where there is no room.
  * @slot end - The pane's controls, such as Icon Buttons.
  *
- * @csspart start - The region that holds the default slot.
  * @csspart end - The region that holds the `end` slot.
+ * @csspart start - The region that holds the default slot.
  *
  * @cssproperty --pane-bar-background-color - Fill behind the bar. None by default.
  * @cssproperty --pane-bar-block-size - The bar's height. A control and a step more than a small space by default, 50 pixels at the middle density.
  * @cssproperty --pane-bar-border-color - The hairline under the bar.
- * @cssproperty --pane-bar-control-color - The color of every Icon Button in the bar. Each keeps its own by default, and the bar sets `--icon-button-foreground-color` from this hook, so set the color here rather than on that property above the bar.
+ * @cssproperty --pane-bar-control-color - The color of every Icon Button in the bar. Each keeps its own by default, and the bar sets `--icon-button-foreground-color` from this hook, so set the color with this hook and leave that property unset above the bar.
  * @cssproperty --pane-bar-control-size - The size of every Icon Button in the bar. The tight control size by default.
  * @cssproperty --pane-bar-gap - The space between items in each region.
  * @cssproperty --pane-bar-padding-end - Space after the end region, small by default for the icon buttons there.

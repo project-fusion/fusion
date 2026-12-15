@@ -83,6 +83,7 @@ import { optionArt } from './art/option'
 import { orbArt } from './art/orb'
 import { outlineArt } from './art/outline'
 import { paginationArt } from './art/pagination'
+import { paneBarArt } from './art/pane-bar'
 import { patternArt } from './art/pattern'
 import { pinInputArt } from './art/pin-input'
 import { popoverArt } from './art/popover'
@@ -273,6 +274,7 @@ const art: Record<string, ReactNode> = {
   orb: orbArt,
   outline: outlineArt,
   pagination: paginationArt,
+  'pane-bar': paneBarArt,
   pattern: patternArt,
   'pin-input': pinInputArt,
   popover: popoverArt,
