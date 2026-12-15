@@ -101,6 +101,7 @@ import { scrollAreaArt } from './art/scroll-area'
 import { scrollProgressArt } from './art/scroll-progress'
 import { selectArt } from './art/select'
 import { selectionBarArt } from './art/selection-bar'
+import { settingsSectionArt } from './art/settings-section'
 import { shimmerTextArt } from './art/shimmer-text'
 import { shineArt } from './art/shine'
 import { shortcutOverlayArt } from './art/shortcut-overlay'
@@ -292,6 +293,7 @@ const art: Record<string, ReactNode> = {
   'scroll-progress': scrollProgressArt,
   select: selectArt,
   'selection-bar': selectionBarArt,
+  'settings-section': settingsSectionArt,
   'shimmer-text': shimmerTextArt,
   shine: shineArt,
   'shortcut-overlay': shortcutOverlayArt,
