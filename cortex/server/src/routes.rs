@@ -726,7 +726,9 @@ impl Server {
         // owner or admin may confirm it: one member's click is not the gate.
         let owner = on.store.owner(Id(id)).await.map_err(stored)?;
         if owner.as_deref().is_some_and(from_source) && !on.caller.role.decides() {
-            return Err(Refusal::forbidden(
+            return Err(Refusal::new(
+                403,
+                "source_only",
                 "Only an owner or admin of the organization confirms what a source wrote.",
             ));
         }
@@ -963,6 +965,13 @@ impl Server {
         if !on.caller.role.decides() {
             return Err(Refusal::forbidden(
                 "Only an owner or admin forgets a source.",
+            ));
+        }
+        if Utc::now() - on.caller.signed_in_at > CONFIRM_WITHIN {
+            return Err(Refusal::new(
+                403,
+                "step_up",
+                "Forgetting a source needs a sign-in in the last ten minutes: sign in again.",
             ));
         }
         let author = sources::author(name);
