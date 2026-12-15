@@ -18,6 +18,7 @@ export function PageStrands({ className }: { className: string }) {
       class={className}
       dust={1.3}
       quiet={`hero-words ${MASTHEAD_QUIET}`}
+      softness={0.7}
       speed={motion === 'off' ? 0 : 1.2}
       travel
     >
