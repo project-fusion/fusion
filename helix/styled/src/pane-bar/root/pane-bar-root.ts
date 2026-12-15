@@ -1,6 +1,6 @@
 import { customElement, HelixElement } from '@fusion.dev/helix-core'
-import { type CSSResultGroup, html, isServer, type TemplateResult } from 'lit'
-import { property, state } from 'lit/decorators.js'
+import { type CSSResultGroup, html, type PropertyValues, type TemplateResult } from 'lit'
+import { property } from 'lit/decorators.js'
 import { styles } from './pane-bar-root.css.js'
 
 /**
@@ -70,30 +70,23 @@ export class HelixPaneBar extends HelixElement {
   @property({ reflect: true })
   separation?: 'plain'
 
-  /** Whether nothing is in the `end` slot. Filled until the browser has read it, so a server draws the region. */
-  @state()
-  private endEmpty = false
-
-  private handleEndChange(event: Event): void {
-    this.readEnd(event.target as HTMLSlotElement)
+  /**
+   * Whether the `end` slot holds nothing, so its region and the gap before it
+   * are dropped. **Not knowing is not "none"**, so a server, and a render
+   * hydrating what it sent, draw the region, and only a render that can see the
+   * children drops it.
+   */
+  private get endEmpty(): boolean {
+    return this.childrenKnown && !this.knownChildren.some((child) => child.slot === 'end')
   }
 
-  private readEnd(slot: HTMLSlotElement | null): void {
-    if (slot) {
-      this.endEmpty = slot.assignedNodes({ flatten: true }).length === 0
-    }
-  }
-
-  /* A slot empty from the start sends no `slotchange`, so the browser reads the
-     children once before the first draw, which needs no second update. */
-  protected override willUpdate(): void {
-    if (!isServer && !this.hasUpdated) {
-      this.endEmpty = !this.querySelector(':scope > [slot="end"]')
-    }
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed)
+    this.finishHydration()
   }
 
   protected override render(): TemplateResult {
-    return html`<div part="start"><slot></slot></div><div part="end" ?data-empty=${this.endEmpty}><slot name="end" @slotchange=${this.handleEndChange}></slot></div>`
+    return html`<div part="start"><slot></slot></div><div part="end" ?data-empty=${this.endEmpty}><slot name="end" @slotchange=${() => this.requestUpdate()}></slot></div>`
   }
 }
 
