@@ -1,5 +1,5 @@
 import { customElement, HelixElement } from '@fusion.dev/helix-core'
-import { type CSSResultGroup, html, type TemplateResult } from 'lit'
+import { type CSSResultGroup, html, isServer, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { styles } from './pane-bar-root.css.js'
 
@@ -22,7 +22,8 @@ import { styles } from './pane-bar-root.css.js'
  *
  * **It is not a landmark.** A pane bar is chrome inside a page, so it renders
  * no `<header>` or `role`. Where its title is the pane's heading, slot a
- * heading, such as `<helix-text as="h1">`.
+ * heading, such as `<helix-text as="h1" lines="1">`, whose `lines` ends it in
+ * an ellipsis of its own.
  *
  * A hairline under the bar separates it from the pane. `separation="plain"`
  * leaves it out, for a bar over content that draws its own edge.
@@ -50,7 +51,7 @@ import { styles } from './pane-bar-root.css.js'
  * @cssproperty --pane-bar-background-color - Fill behind the bar. None by default.
  * @cssproperty --pane-bar-block-size - The bar's height. A control and a step more than a small space by default, 50 pixels at the middle density.
  * @cssproperty --pane-bar-border-color - The hairline under the bar.
- * @cssproperty --pane-bar-control-color - The color of every Icon Button in the bar. Each keeps its own by default.
+ * @cssproperty --pane-bar-control-color - The color of every Icon Button in the bar. Each keeps its own by default, and the bar sets `--icon-button-foreground-color` from this hook, so set the color here rather than on that property above the bar.
  * @cssproperty --pane-bar-control-size - The size of every Icon Button in the bar. The tight control size by default.
  * @cssproperty --pane-bar-gap - The space between items in each region.
  * @cssproperty --pane-bar-padding-end - Space after the end region, small by default for the icon buttons there.
@@ -69,7 +70,7 @@ export class HelixPaneBar extends HelixElement {
   @property({ reflect: true })
   separation?: 'plain'
 
-  /** Whether anything is in the `end` slot. Empty until the browser has read it, so a server draws the region. */
+  /** Whether nothing is in the `end` slot. Filled until the browser has read it, so a server draws the region. */
   @state()
   private endEmpty = false
 
@@ -83,9 +84,12 @@ export class HelixPaneBar extends HelixElement {
     }
   }
 
-  /* A slot empty from the start sends no `slotchange`, so the first draw reads it once. */
-  protected override firstUpdated(): void {
-    this.readEnd(this.renderRoot.querySelector('slot[name="end"]'))
+  /* A slot empty from the start sends no `slotchange`, so the browser reads the
+     children once before the first draw, which needs no second update. */
+  protected override willUpdate(): void {
+    if (!isServer && !this.hasUpdated) {
+      this.endEmpty = !this.querySelector(':scope > [slot="end"]')
+    }
   }
 
   protected override render(): TemplateResult {

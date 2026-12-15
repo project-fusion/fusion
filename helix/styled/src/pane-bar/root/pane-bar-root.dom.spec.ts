@@ -5,6 +5,7 @@ import { hasLayout, mount, part, registerDom, type Updatable } from '@fusion.dev
 beforeAll(async () => {
   registerDom()
   await import('../index.js')
+  await import('../../text/index.js')
 })
 
 type Bar = Updatable & { separation?: string }
@@ -48,28 +49,52 @@ describe('pane bar', () => {
     expect(bar.shadowRoot?.querySelector('header, [role]')).toBeNull()
   })
 
+  /** How wide the title's words are laid out, whatever clips them. */
+  const wordsWidth = (bar: Element): number => {
+    const range = document.createRange()
+    range.selectNodeContents(bar)
+    const end = bar.querySelector('[slot="end"]')
+    if (end) {
+      range.setEndBefore(end)
+    }
+    return range.getBoundingClientRect().width
+  }
+
   for (const [kind, title] of [
     ['words alone', LONG],
     ['a heading', `<h1 style="font: inherit; margin: 0">${LONG}</h1>`],
+    ['Text with one line', `<helix-text as="h1" lines="1">${LONG}</helix-text>`],
   ]) {
     geometry(
-      `a long title in ${kind} ends in an ellipsis, and the controls keep their size`,
+      `a long title in ${kind} is cut short before the controls, which keep their size`,
       async () => {
         const bar = await mount(
           `<helix-pane-bar style="inline-size: 240px">${title}<button slot="end" style="inline-size: 64px">Filter</button></helix-pane-bar>`,
         )
-        const slot = part(bar, 'start')?.querySelector('slot') as HTMLSlotElement
+        await customElements.whenDefined('helix-text')
+        const start = part(bar, 'start') as HTMLElement
         const button = bar.querySelector('button') as HTMLElement
-        const clipping = (slot.assignedElements()[0] as HTMLElement | undefined) ?? slot
         expect(button.getBoundingClientRect().width).toBe(64)
-        expect(getComputedStyle(clipping).textOverflow).toBe('ellipsis')
-        expect(clipping.scrollWidth).toBeGreaterThan(clipping.clientWidth)
-        expect(part(bar, 'start')?.getBoundingClientRect().right ?? 0).toBeLessThanOrEqual(
+        expect(start.getBoundingClientRect().right).toBeLessThanOrEqual(
           button.getBoundingClientRect().left,
         )
+        // The words are longer than the room, so what shows of them is cut short.
+        expect(wordsWidth(bar)).toBeGreaterThan(start.getBoundingClientRect().width)
       },
     )
   }
+
+  geometry('the cut is an ellipsis, for words alone and for a heading', async () => {
+    for (const title of [LONG, `<h1 style="font: inherit; margin: 0">${LONG}</h1>`]) {
+      const bar = await mount(
+        `<helix-pane-bar style="inline-size: 240px">${title}</helix-pane-bar>`,
+      )
+      const slot = part(bar, 'start')?.querySelector('slot') as HTMLSlotElement
+      const clipping = (slot.assignedElements()[0] as HTMLElement | undefined) ?? slot
+      expect(getComputedStyle(clipping).textOverflow).toBe('ellipsis')
+      expect(getComputedStyle(clipping).overflowX).toBe('clip')
+    }
+  })
 
   test('every Icon Button in it takes one size, the tight control', async () => {
     const bar = await mount('<helix-pane-bar>Inbox</helix-pane-bar>')
