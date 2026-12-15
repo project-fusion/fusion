@@ -49,15 +49,19 @@ describe('pane bar', () => {
     expect(bar.shadowRoot?.querySelector('header, [role]')).toBeNull()
   })
 
-  /** How wide the title's words are laid out, whatever clips them. */
-  const wordsWidth = (bar: Element): number => {
+  /**
+   * Whether the title's words are laid out past the room they show in: wider
+   * on one line, or onto lines past the first where a line count hides them.
+   */
+  const overflows = (bar: Element, room: DOMRect): boolean => {
     const range = document.createRange()
     range.selectNodeContents(bar)
     const end = bar.querySelector('[slot="end"]')
     if (end) {
       range.setEndBefore(end)
     }
-    return range.getBoundingClientRect().width
+    const laid = range.getBoundingClientRect()
+    return laid.width > room.width + 1 || laid.height > room.height + 1
   }
 
   for (const [kind, title] of [
@@ -79,7 +83,7 @@ describe('pane bar', () => {
           button.getBoundingClientRect().left,
         )
         // The words are longer than the room, so what shows of them is cut short.
-        expect(wordsWidth(bar)).toBeGreaterThan(start.getBoundingClientRect().width)
+        expect(overflows(bar, start.getBoundingClientRect())).toBe(true)
       },
     )
   }
