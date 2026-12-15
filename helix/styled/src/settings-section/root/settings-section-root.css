@@ -1,0 +1,101 @@
+/* The host is the container the section stacks by, so a section in a narrow
+   pane stacks as one on a phone does, whatever the window's width. */
+:host {
+  container-type: inline-size;
+  display: block;
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+/* The name's column, then the fields', with a hairline under the section. */
+[part="section"] {
+  border-block-end: var(--helix-border-thin) solid
+    var(--settings-section-border-color, var(--helix-color-border));
+  column-gap: var(--settings-section-column-gap, var(--helix-space-xl));
+  display: grid;
+  grid-template-columns: var(--settings-section-head-inline-size, 17.5rem) minmax(0, 1fr);
+  padding-block: var(
+    --settings-section-padding-block,
+    calc(var(--helix-space-lg) + var(--helix-space-2xs))
+  );
+  row-gap: var(--helix-space-md);
+}
+
+/* **The last section closes the page**, so no rule dangles under it with
+   nothing after. */
+:host(:last-child) [part="section"] {
+  border-block-end-color: transparent;
+}
+
+[part="head"] {
+  min-inline-size: 0;
+}
+
+[part="heading"] {
+  color: var(--helix-color-foreground);
+  font-family: var(--helix-font-sans);
+  font-size: var(--helix-text-md);
+  font-weight: var(--helix-weight-semibold);
+  line-height: var(--helix-leading-tight);
+}
+
+[part="description"] {
+  color: var(--helix-color-foreground-muted);
+  font-family: var(--helix-font-sans);
+  font-size: var(--helix-text-sm);
+  line-height: var(--helix-leading-normal);
+  margin: calc(var(--helix-space-2xs) / 2) 0 0;
+  overflow-wrap: anywhere;
+}
+
+[part="body"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--settings-section-body-gap, var(--helix-space-md));
+  max-inline-size: var(--settings-section-body-max-inline-size, 32.5rem);
+  min-inline-size: 0;
+}
+
+/* **Stacked, the name sits over the fields**, at every width under
+   `stacked`, and by the section's own width otherwise: under 40rem there is
+   no room for a column of names beside a column of fields. */
+:host([stacked]) [part="section"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:host([stacked]) [part="body"] {
+  max-inline-size: none;
+}
+
+@container (width < 40rem) {
+  [part="section"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [part="body"] {
+    max-inline-size: none;
+  }
+}
+
+/* Printed, the hairline keeps its line in ink. */
+@media print {
+  [part="section"] {
+    border-block-end-color: currentColor;
+  }
+
+  :host(:last-child) [part="section"] {
+    border-block-end-color: transparent;
+  }
+}
+
+@media (forced-colors: active) {
+  [part="section"] {
+    border-block-end-color: CanvasText;
+  }
+
+  :host(:last-child) [part="section"] {
+    border-block-end-color: transparent;
+  }
+}
