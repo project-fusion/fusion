@@ -2116,6 +2116,8 @@ async fn a_github_run_writes_only_as_its_source_pins_it() {
         assert_eq!(status, StatusCode::FORBIDDEN, "a run's token ends when its source pins another repository");
         let (_, listed) = world.call("page-carol", Method::GET, "sources", json!({})).await;
         assert_eq!(listed["sources"][0]["last_run_commit"], "abc123", "the commit of the run is kept for an audit");
+        assert_eq!(listed["sources"][0]["repository"], "456", "the pins read back, so a page can pause it as it stands");
+        assert_eq!(listed["sources"][0]["environment"], "memory-feed");
 
         let owner = json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "owner" });
         world.call("page-carol", Method::PUT, "sources/fusion-work", owner).await;
