@@ -1,0 +1,48 @@
+import { presentAsSheet } from '@fusion.dev/helix-core'
+import type { CSSResult } from 'lit'
+import { startsSwipe } from '../../drawer/swipe-start.js'
+import type { HelixHeadlessGraph } from '../root/graph-root.js'
+
+/** The panel the legend's "+N more" opens, which the frame keeps to itself. */
+const surfaceOf = (graph: HelixHeadlessGraph): HTMLElement | null =>
+  (graph as unknown as { partNamed(name: string): HTMLElement | null }).partNamed('more-panel')
+
+/**
+ * Gives every graph frame of a class what `legend-presentation` turns on: the
+ * panel its legend's "+N more" opens is a sheet from the bottom of the window,
+ * over a backdrop, which a touch or a pen drags down to close.
+ * `SheetController` in core holds the sheet; this says what of the frame it
+ * reads.
+ *
+ * **Its own entry**, `@fusion.dev/helix-headless/graph/legend-sheet`, so a
+ * frame whose legend panel always opens as a popover carries none of this.
+ * The headless entry calls it for `HelixHeadlessGraph`, and the styled one for
+ * `HelixGraph`, with the stylesheets that draw the sheet.
+ */
+export const sheetGraphLegend = (
+  element: typeof HelixHeadlessGraph,
+  styles: readonly CSSResult[] = [],
+): void =>
+  presentAsSheet(
+    element,
+    (graph) => ({
+      close: () => {
+        graph.hideLegendPanel()
+        return !graph.legendPanelShown
+      },
+      moved: (backdrop, progress) =>
+        backdrop.style.setProperty('--graph-legend-drag-progress', progress),
+      open: () => graph.legendPanelShown,
+      presentation: () => graph.legendPresentation,
+      start: (target, event) => startsSwipe(target, event.pointerType, 'y', surfaceOf(graph)),
+      surface: () => surfaceOf(graph),
+      timing: () => {
+        const style = getComputedStyle(graph)
+        return {
+          duration: style.getPropertyValue('--graph-legend-release-duration'),
+          easing: style.getPropertyValue('--graph-legend-release-easing'),
+        }
+      },
+    }),
+    styles,
+  )

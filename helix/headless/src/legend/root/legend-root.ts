@@ -1,10 +1,12 @@
 import {
+  auditEntry,
   customElement,
   formatWords,
   HelixElement,
   PopoverController,
   requestValue,
   type Series,
+  type SheetController,
   SourceController,
   seriesIndex,
   seriesKey,
@@ -57,6 +59,12 @@ import '../../checkbox/index.js'
  * it where a chart can have more than about a dozen series or groups, so the
  * legend never covers the chart.
  *
+ * **A sheet on a phone.** With `@fusion.dev/helix/legend/sheet` imported and
+ * `presentation` set to `sheet`, the panel opens from the bottom of the
+ * window over a scrim, with a grip at its top that a finger drags down to
+ * close, as Menu's sheet does. `auto` opens it so where the window is
+ * narrower than 640 pixels with a coarse pointer, and as a popover elsewhere.
+ *
  * @since 0.1.0
  * @status stable
  * @category charts
@@ -73,10 +81,12 @@ import '../../checkbox/index.js'
  * @event {Event} change - Fired once a toggle has hidden or shown a series.
  * @event {HelixBeforeChangeEvent} helix-before-change - Fired before a toggle hides or shows a series, with the `hidden-series` it would leave. Cancelable.
  *
+ * @csspart backdrop - With the sheet imported and `presentation` set, the box that covers the page behind an open sheet. A press on it closes the panel.
  * @csspart entry - One name and its swatch. Draw the swatch with
  * `::part(entry)::before` in your stylesheet. The entry holds its series color
  * as `--chart-series`, and this tier ships no CSS.
  * @csspart entry-hidden - An entry whose series is hidden. Set alongside `entry`.
+ * @csspart grip - With the sheet imported, the bar at the top of an open sheet that a finger drags down. Hidden from screen readers, and hidden while the panel opens as a popover.
  * @csspart list - The list of entries, a `toolbar` under `toggles`.
  * @csspart more - With `overflow="more"`, the "+N more" button after the entries that fit, which opens `more-panel`. Hidden while every entry fits.
  * @csspart more-checkbox - Under `toggles`, the `Checkbox` that shows or hides an entry's series. Its own parts are forwarded as `more-checkbox-box`, `more-checkbox-control`, `more-checkbox-field`, `more-checkbox-label`, `more-checkbox-mark` and `more-checkbox-mark-checked`.
@@ -106,6 +116,13 @@ import '../../checkbox/index.js'
  * @csspart more-title - The panel's heading: the legend's name.
  * @csspart name - One series name.
  * @csspart toggle - The button around a name under `toggles`, which hides or shows its series.
+ *
+ * @cssproperty --legend-drag-progress - How far a drag, and the glide after it, has taken a sheet toward the bottom edge, from `0` to `1` at its own height. Written on the backdrop only while the host has `:state(dragging)`.
+ * @cssproperty --legend-release-duration - The longest a released sheet takes to go, or to go back to rest. Unset, it lands at once.
+ * @cssproperty --legend-release-easing - The curve a released sheet goes back to rest along, with the speed it was let go carried in.
+ *
+ * @cssstate dragging - From the moment a finger starts dragging a sheet until its release has come to rest.
+ * @cssstate sheet - The panel opened as a sheet, from the moment it opens until it next opens, so a closing sheet leaves as one.
  */
 @customElement('helix-headless-legend')
 export class HelixHeadlessLegend extends HelixElement {
@@ -223,6 +240,18 @@ export class HelixHeadlessLegend extends HelixElement {
   @property({ reflect: true })
   overflow?: 'more' | 'wrap'
 
+  /**
+   * How the panel "+N more" opens: `popover`, against the button, or
+   * `sheet`, from the bottom of the window over a scrim. `auto` opens a sheet
+   * where the window is narrower than 640 pixels with a coarse pointer.
+   *
+   * `sheet` and `auto` need `@fusion.dev/helix/legend/sheet` (or
+   * `@fusion.dev/helix-headless/legend/sheet`) imported. Without that import
+   * the panel opens as a popover, and a development build says so once.
+   */
+  @property()
+  presentation: 'auto' | 'popover' | 'sheet' = 'popover'
+
   /** The Show All button's words, under `toggles`. */
   @words
   @property({ attribute: 'show-all-label' })
@@ -252,6 +281,18 @@ export class HelixHeadlessLegend extends HelixElement {
   @state()
   protected listOpen = false
 
+  /**
+   * The sheet `legend/sheet` gives this legend, which `presentation` turns
+   * on. Declared and never initialized, so an initializer here does not
+   * overwrite the one the entry's class initializer set.
+   */
+  declare private sheeter: SheetController | undefined
+
+  /** Whether the panel opened as a sheet, which holds until it next opens. */
+  private get sheeted(): boolean {
+    return this.sheeter?.active ?? false
+  }
+
   /** What the panel's field holds. */
   @state()
   protected query = ''
@@ -274,6 +315,9 @@ export class HelixHeadlessLegend extends HelixElement {
     onDismiss: () => this.closeList(),
     open: () => this.listOpen,
     padding: 8,
+    /* Not against the button while it is a sheet, which its stylesheet pins
+       to the bottom edge. */
+    place: () => !this.sheeted,
     placement: () => 'bottom-start',
     surface: () => this.partNamed('more-panel'),
   })
@@ -376,6 +420,28 @@ export class HelixHeadlessLegend extends HelixElement {
       this.wroteTo = this.source.hide(namesIn(this.hiddenSeries), this.names()) ?? this.wroteTo
     }
     this.fit()
+    /* Recorded here, from what `legend/sheet` decided as the panel opened. */
+    this.toggleState('sheet', this.sheeted)
+    this.toggleState('dragging', this.sheeter?.dragging ?? false)
+    if (this.presentation !== 'popover' && !this.sheeter) {
+      auditEntry(
+        this,
+        'presentation',
+        'legend/sheet',
+        'its panel opens as a popover',
+        () => this.presentation !== 'popover' && !this.sheeter,
+      )
+    }
+  }
+
+  /** Closes the panel "+N more" opens, as Escape does: what a sheet's drag and backdrop call. */
+  hideList(): void {
+    this.closeList()
+  }
+
+  /** Whether the panel "+N more" opens is open. */
+  get listShown(): boolean {
+    return this.listOpen
   }
 
   /**
@@ -604,7 +670,7 @@ export class HelixHeadlessLegend extends HelixElement {
       name,
     }))
     const shown = entries.filter((entry) => !entry.hidden).length
-    return html`<div
+    return html`${this.sheeter?.drawSheet('backdrop') ?? nothing}<div
       part="more-panel"
       id="more-panel"
       role="dialog"
@@ -618,7 +684,7 @@ export class HelixHeadlessLegend extends HelixElement {
         }
       }}
     >
-      ${
+      ${this.sheeter?.drawSheet('grip') ?? nothing}${
         this.listOpen
           ? drawMoreList({
               button: this.tag('button'),

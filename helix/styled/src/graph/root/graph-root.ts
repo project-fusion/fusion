@@ -43,9 +43,13 @@ import '../../tooltip/index.js'
  * @cssproperty --graph-background-color - The color behind the drawing while it loads.
  * @cssproperty --graph-block-size - The frame's height, as a length.
  * @cssproperty --graph-border-color - The frame's border color.
+ * @cssproperty --graph-legend-drag-progress - How far a drag, and the glide after it, has taken the legend's sheet toward the bottom edge, from `0` to `1` at its own height. Written on the backdrop only while the host has `:state(dragging)`.
  * @cssproperty --graph-legend-find-background-color - The fill of the field in the panel `legend-overflow="more"` opens. Defaults to the page's color.
  * @cssproperty --graph-legend-panel-background-color - The fill of the panel the legend's "+N more" opens. Defaults to the surface a menu opens on.
  * @cssproperty --graph-legend-panel-size - The width of the panel the legend's "+N more" opens. Defaults to 18rem, and never wider than the window.
+ * @cssproperty --graph-legend-release-duration - The longest the legend's released sheet takes to go, or to go back to rest.
+ * @cssproperty --graph-legend-release-easing - The curve the legend's released sheet goes back to rest along, with the speed it was let go carried in.
+ * @cssproperty --graph-legend-scrim-color - With the legend's sheet imported, the color of the scrim behind its open sheet. Defaults to `--helix-color-overlay`, as Menu's scrim does.
  * @cssproperty --graph-note-hover-color - The wash over a note in the list while the pointer is over it, and over the note the keyboard is on.
  * @cssproperty --graph-note-padding-inline - The space at either end of a note in the list.
  * @cssproperty --graph-note-relation-color - The color of how a note stands to the selected one, such as "Linked from Alpha".

@@ -1,0 +1,18 @@
+/* What a graph frame adopts beside `shared/sheet` while its
+   `legend-presentation` is `sheet` or `auto`: the frame's own hooks, pointed
+   at the shared sheet's privates. */
+
+/* **A released sheet goes back on the spring**, over at most the slow step, as
+   Menu's does. Core's `SheetController` reads these from its script, and a
+   page setting either on the element wins over this rule. Reduced motion
+   takes the token to 0.01ms, and a release then lands at once. */
+:host {
+  --graph-legend-release-duration: var(--helix-duration-slow);
+  --graph-legend-release-easing: var(--helix-easing-spring);
+  --_sheet-scrim: var(--graph-legend-scrim-color, var(--helix-color-overlay));
+}
+
+/* Written on the backdrop by the script while a drag runs. */
+#backdrop {
+  --_sheet-progress: var(--graph-legend-drag-progress, 0);
+}

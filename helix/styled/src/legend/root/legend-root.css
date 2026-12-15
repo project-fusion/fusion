@@ -245,9 +245,12 @@
   box-shadow: var(--helix-shadow-floating);
   box-sizing: border-box;
   color: var(--helix-color-foreground);
-  display: grid;
+  /* A column, the entries taking what the heading, the field and the footer
+     leave: a grid of four rows put the field in the scrolling row once a
+     sheet drew its grip first. */
+  display: flex;
+  flex-direction: column;
   font-family: var(--helix-font-sans);
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
   inline-size: min(var(--legend-panel-size, 18rem), calc(100vw - var(--helix-space-md) * 2));
   inset: auto;
   margin: 0;
@@ -261,6 +264,7 @@
 }
 
 [part="more-header"] {
+  flex: none;
   align-items: baseline;
   display: flex;
   gap: var(--helix-space-sm);
@@ -281,6 +285,7 @@
 }
 
 [part="more-find"] {
+  flex: none;
   appearance: none;
   background-color: var(--legend-find-background-color, var(--helix-color-background));
   block-size: var(--helix-size-control);
@@ -305,7 +310,9 @@
 }
 
 [part="more-entries"] {
+  flex: 1 1 auto;
   list-style: none;
+  min-block-size: 0;
   margin: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -390,6 +397,7 @@
 }
 
 [part="more-footer"] {
+  flex: none;
   border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
   display: grid;
   gap: var(--helix-space-xs);

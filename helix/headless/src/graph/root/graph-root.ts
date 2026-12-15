@@ -1,4 +1,5 @@
 import {
+  auditEntry,
   auditName,
   customElement,
   formatWords,
@@ -9,6 +10,7 @@ import {
   numberConverter,
   PopoverController,
   SCROLLER_RULE,
+  type SheetController,
   scrollRoom,
   scrollWithin,
   stopPress,
@@ -107,7 +109,10 @@ const LONG_LAYOUT = 5000
  * With `legend-overflow="more"` the legend keeps to `legend-lines` lines,
  * one by default, and a "+N more" button after the groups that fit opens
  * every group in a panel: a field that finds a group by name, a checkbox and
- * a count of notes for each, and Show All and Hide All. The legend is a toolbar and one tab
+ * a count of notes for each, and Show All and Hide All. With
+ * `@fusion.dev/helix/graph/legend-sheet` imported, `legend-presentation`
+ * opens that panel as a sheet from the bottom of the window on a phone, as
+ * Menu's sheet does. The legend is a toolbar and one tab
  * stop: the arrow keys, Home, End and a group's first letters move between
  * its buttons, and Space or Enter presses one. The pan and zoom buttons are
  * a toolbar and one tab stop too, the arrow keys moving between them by where
@@ -159,6 +164,7 @@ const LONG_LAYOUT = 5000
  * @event {HelixGraphZoomEvent} helix-graph-zoom - A zoom button or key was pressed. `connectGraph` zooms the drawing, then calls `moved()`.
  *
  * @csspart after - The room the notes after those drawn would take, so the list scrolls its whole length.
+ * @csspart backdrop - With the legend's sheet imported and `legend-presentation` set, the box that covers the page behind the legend's open sheet. A press on it closes the panel.
  * @csspart before - The room the notes before those drawn would take.
  * @csspart body - The drawing beside the list, or above it where the frame is narrow.
  * @csspart controls - The toolbar the pan and zoom buttons sit in, one tab stop.
@@ -174,6 +180,7 @@ const LONG_LAYOUT = 5000
  * @csspart fullscreen-text - The box `fullscreen`'s glyph sits in.
  * @csspart gesture-hint - Words over the graph for a moment when it lets a gesture pass to the page, such as how to zoom it.
  * @csspart gesture-status - The line shown while a graph with `gestures="activate"` has the gestures.
+ * @csspart grip - With the legend's sheet imported, the bar at the top of its open sheet that a finger drags down. Hidden from screen readers, and hidden while the panel opens as a popover.
  * @csspart header - The strip above the graph.
  * @csspart legend - The groups over the drawing, with `legend`: a toolbar of buttons, each showing or hiding its notes, which is one tab stop.
  * @csspart legend-item - One group in the legend, pressed while its notes are shown. Carries `data-tone` where every note in the group has the same tone, which colors the notes over the group's own color.
@@ -268,6 +275,7 @@ const LONG_LAYOUT = 5000
  * @csspart zoom-out-spinner - The ring `zoom-out` turns while it is pending.
  * @csspart zoom-out-text - The box `zoom-out`'s glyph sits in.
  *
+ * @cssstate dragging - From the moment a finger starts dragging the legend's sheet until its release has come to rest.
  * @cssstate empty - The list holds no notes: the graph has none, or a search or the groups hid them all.
  * @cssstate fullscreen - The graph fills the screen.
  * @cssstate idle - The user has been still long enough for the header and footer to fade.
@@ -280,6 +288,7 @@ const LONG_LAYOUT = 5000
  * @cssstate settling - A layout is running.
  * @cssstate settling-unseen - A layout is running with the drawing hidden, where the reader asked for less motion or the page paused its motion.
  * @cssstate sharing - The page keeps the plain wheel and one finger, with `gestures="cooperative"` or while a graph with `gestures="activate"` waits to be pressed.
+ * @cssstate sheet - The legend's panel opened as a sheet, from the moment it opens until it next opens, so a closing sheet leaves as one.
  * @cssstate using - A graph with `gestures="activate"` has been pressed and has the gestures.
  */
 @customElement('helix-headless-graph')
@@ -406,6 +415,18 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
    */
   @property({ attribute: 'legend-overflow', reflect: true })
   legendOverflow?: 'more' | 'wrap'
+
+  /**
+   * How the legend's panel opens: `popover`, against "+N more", or `sheet`,
+   * from the bottom of the window over a scrim. `auto` opens a sheet where
+   * the window is narrower than 640 pixels with a coarse pointer.
+   *
+   * `sheet` and `auto` need `@fusion.dev/helix/graph/legend-sheet` (or
+   * `@fusion.dev/helix-headless/graph/legend-sheet`) imported. Without that
+   * import the panel opens as a popover, and a development build says so once.
+   */
+  @property({ attribute: 'legend-presentation' })
+  legendPresentation: 'auto' | 'popover' | 'sheet' = 'popover'
 
   /** The Show All button's words in the legend's panel. */
   @words
@@ -687,6 +708,28 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
   /** The width and groups the legend was last fitted at, so its own change of height does not fit it again. */
   private legendFitted = ''
 
+  /**
+   * The sheet `graph/legend-sheet` gives this frame's legend, which
+   * `legend-presentation` turns on. Declared and never initialized, so an
+   * initializer here does not overwrite the one the entry set.
+   */
+  declare private sheeter: SheetController | undefined
+
+  /** Whether the legend's panel opened as a sheet, which holds until it next opens. */
+  private get legendSheeted(): boolean {
+    return this.sheeter?.active ?? false
+  }
+
+  /** Closes the legend's panel, as Escape does: what its sheet's drag and backdrop call. */
+  hideLegendPanel(): void {
+    this.closeLegend()
+  }
+
+  /** Whether the legend's panel is open. */
+  get legendPanelShown(): boolean {
+    return this.legendOpen
+  }
+
   /** The panel "+N more" opens, in the top layer against the button. */
   protected readonly legendPanel = new PopoverController(this, {
     anchor: () => this.partNamed('legend-more'),
@@ -695,6 +738,9 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     onDismiss: () => this.closeLegend(),
     open: () => this.legendOpen,
     padding: 8,
+    /* Not against "+N more" while it is a sheet, which its stylesheet pins
+       to the bottom edge. */
+    place: () => !this.legendSheeted,
     placement: () => 'top-start',
     surface: () => this.partNamed('more-panel'),
   })
@@ -1028,6 +1074,18 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
        many rows there are, and the window is the list's to settle. */
     this.virtualize.measure()
     this.fitLegend()
+    /* Recorded here, from what `graph/legend-sheet` decided as the panel opened. */
+    this.toggleState('sheet', this.legendSheeted)
+    this.toggleState('dragging', this.sheeter?.dragging ?? false)
+    if (this.legendPresentation !== 'popover' && !this.sheeter) {
+      auditEntry(
+        this,
+        'legend-presentation',
+        'graph/legend-sheet',
+        'its legend panel opens as a popover',
+        () => this.legendPresentation !== 'popover' && !this.sheeter,
+      )
+    }
     /* **The group a renderer has moved in on scrolls into the legend's view**,
        where the legend is one row that scrolls, so the mark that says what is
        open is never under its fade (radial review, December 13, 2026). */
@@ -1261,7 +1319,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
       tone,
     }))
     const shown = entries.filter((entry) => !entry.hidden).length
-    return html`<div
+    return html`${this.sheeter?.drawSheet('backdrop') ?? nothing}<div
       part="more-panel"
       id="more-panel"
       role="dialog"
@@ -1275,7 +1333,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
         }
       }}
     >
-      ${
+      ${this.sheeter?.drawSheet('grip') ?? nothing}${
         this.legendOpen
           ? drawMoreList({
               button: this.tag('button'),

@@ -56,6 +56,7 @@ import '../../checkbox/index.js'
  * @cssproperty --legend-more-color - The color of the "+N more" button's words.
  * @cssproperty --legend-panel-background-color - The fill of the panel "+N more" opens. Defaults to the surface a menu opens on.
  * @cssproperty --legend-panel-size - The width of the panel "+N more" opens. Defaults to 18rem, and never wider than the window.
+ * @cssproperty --legend-scrim-color - With the sheet imported, the color of the scrim behind an open sheet. Defaults to `--helix-color-overlay`, as Menu's scrim does.
  * @cssproperty --legend-swatch-radius - The corner of the color swatch.
  * @cssproperty --legend-swatch-size - The size of the color swatch.
  * @cssproperty --legend-swatch-stroke - The width of the edge an `outlined` or
