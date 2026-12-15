@@ -20,10 +20,12 @@ export function Example() {
             slot="start"
           ></helix-icon>
           Home
-          <helix-kbd
-            keys="1"
+          <span
+            aria-hidden="true"
             slot="end"
-          ></helix-kbd>
+          >
+            <helix-kbd keys="1" />
+          </span>
         </helix-navigation-item>
         <helix-navigation-item href="#inbox">
           <helix-icon
@@ -44,10 +46,12 @@ export function Example() {
             slot="start"
           ></helix-icon>
           Work in Progress Across Every Team
-          <helix-kbd
-            keys="3"
+          <span
+            aria-hidden="true"
             slot="end"
-          ></helix-kbd>
+          >
+            <helix-kbd keys="3" />
+          </span>
         </helix-navigation-item>
       </helix-navigation>
 
@@ -69,6 +73,12 @@ export function Example() {
               slot="start"
             ></helix-icon>
             Home
+            <span
+              aria-hidden="true"
+              slot="end"
+            >
+              <helix-kbd keys="1" />
+            </span>
           </helix-navigation-item>
         </helix-tooltip>
         <helix-tooltip
@@ -99,6 +109,12 @@ export function Example() {
               slot="start"
             ></helix-icon>
             Work
+            <span
+              aria-hidden="true"
+              slot="end"
+            >
+              <helix-kbd keys="3" />
+            </span>
           </helix-navigation-item>
         </helix-tooltip>
       </helix-navigation>

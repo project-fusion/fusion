@@ -22,10 +22,18 @@
         slot="start"
       ></helix-icon>
       Home
-      <helix-kbd
-        keys="1"
+      <span
+        aria-hidden="true"
         slot="end"
-      ></helix-kbd>
+      >
+        <helix-kbd keys="1"></helix-kbd>
+      </span>
+      <span
+        aria-hidden="true"
+        slot="end"
+      >
+        <helix-kbd keys="1"></helix-kbd>
+      </span>
     </helix-navigation-item>
     <helix-navigation-item href="#inbox">
       <helix-icon
@@ -46,10 +54,12 @@
         slot="start"
       ></helix-icon>
       Work in Progress Across Every Team
-      <helix-kbd
-        keys="3"
+      <span
+        aria-hidden="true"
         slot="end"
-      ></helix-kbd>
+      >
+        <helix-kbd keys="3"></helix-kbd>
+      </span>
     </helix-navigation-item>
   </helix-navigation>
 
@@ -101,6 +111,12 @@
           slot="start"
         ></helix-icon>
         Work
+        <span
+          aria-hidden="true"
+          slot="end"
+        >
+          <helix-kbd keys="3"></helix-kbd>
+        </span>
       </helix-navigation-item>
     </helix-tooltip>
   </helix-navigation>

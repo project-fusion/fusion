@@ -247,4 +247,46 @@ describe('a collapsed column', () => {
     ).indicator.options
     expect(placing.active()?.getAttribute('href')).toBe('/inbox')
   })
+
+  const down = (from: Element): void => {
+    from.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        key: 'ArrowDown',
+      }),
+    )
+  }
+
+  test('reads a link of your own inside a tooltip too, and the arrow keys walk through the tooltips', async () => {
+    const nav =
+      await mount(`<helix-headless-navigation arrows collapsed label="Own" orientation="vertical">
+      <helix-headless-tooltip content="Home"><a href="/home">Home</a></helix-headless-tooltip>
+      <helix-headless-tooltip content="Inbox"><a aria-current="page" href="/inbox">Inbox</a></helix-headless-tooltip>
+    </helix-headless-navigation>`)
+    const items = (nav as unknown as { items: HTMLElement[] }).items
+    expect(items.map((item) => item.getAttribute('href'))).toEqual(['/home', '/inbox'])
+    const [home, inbox] = items as [HTMLElement, HTMLElement]
+    home.focus()
+    down(home)
+    expect(document.activeElement).toBe(inbox)
+  })
+
+  /* A Tooltip set beside its destination with `for` is no destination: counted,
+     the arrow keys stopped on it and the fold measured it. */
+  test('skips a tooltip set beside its destination with `for`', async () => {
+    const nav =
+      await mount(`<helix-headless-navigation arrows label="Beside" orientation="vertical">
+      <a href="/home" id="home-link">Home</a>
+      <helix-headless-tooltip content="Home" for="home-link"></helix-headless-tooltip>
+      <a href="/inbox">Inbox</a>
+    </helix-headless-navigation>`)
+    const items = (nav as unknown as { items: HTMLElement[] }).items
+    expect(items.map((item) => item.getAttribute('href'))).toEqual(['/home', '/inbox'])
+    const [home, inbox] = items as [HTMLElement, HTMLElement]
+    home.focus()
+    down(home)
+    expect(document.activeElement).toBe(inbox)
+  })
 })

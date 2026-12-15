@@ -37,13 +37,25 @@ const ITEM = 'helix-navigation-item, helix-headless-navigation-item'
 /** A Tooltip, which draws no box of its own, so a destination inside one is measured in its place. */
 const TOOLTIP = 'helix-tooltip, helix-headless-tooltip'
 
+/** What can stand as a destination inside a Tooltip: a Navigation Item, or a link of your own. */
+const WRAPPED = `${ITEM}, a[href], [data-navigation-item], button`
+
 /**
- * The destination a slotted element stands for: itself, or the Navigation
- * Item inside a Tooltip that wraps it, as a collapsed column names each icon.
- * A Tooltip draws no box, so the marker measured it at nothing.
+ * The destination a slotted element stands for: itself, or the destination
+ * inside a Tooltip that wraps it, as a collapsed column names each icon, a
+ * Navigation Item or a link of your own alike. A Tooltip draws no box, so the
+ * marker measured it at nothing.
  */
 const destinationOf = (element: Element): Element =>
-  element.matches(TOOLTIP) ? (element.querySelector(ITEM) ?? element) : element
+  element.matches(TOOLTIP) ? (element.querySelector(WRAPPED) ?? element) : element
+
+/**
+ * A Tooltip placed beside its destination with `for`, rather than around it,
+ * which is no destination of its own: counted, the arrow keys stopped on it
+ * and the fold measured it.
+ */
+const isBesideTip = (element: Element): boolean =>
+  element.matches(TOOLTIP) && element.hasAttribute('for')
 
 /**
  * What says a destination is current: a link's `aria-current`, or the
@@ -145,8 +157,19 @@ const warned = new WeakSet<HelixHeadlessNavigation>()
  * on a square tile, its name kept as the link's accessible name, and a count
  * in its `end` slot moves to the tile's corner. Wrap each item in a `Tooltip`
  * with its name, as an icon-only `Icon Button` is named: the navigation reads
- * the item inside the tooltip as the destination. The page sets and clears
- * `collapsed`, as a sidebar that opens under the pointer does.
+ * the destination inside the tooltip, a Navigation Item or a link of your
+ * own, and a Tooltip set beside its destination with `for` is no destination
+ * at all. Disable the tooltips while the column is open, where each would
+ * repeat the name beside it. The page sets and clears `collapsed`, as a
+ * sidebar that opens under the pointer does.
+ *
+ * An item with no `start` icon collapses to an empty tile, so give every item
+ * one. A link of your own, drawn by the `data-navigation-item` recipe, does
+ * not collapse: use Navigation Items in a column that does.
+ *
+ * A key in an item's `end`, such as a `Kbd`, is read as part of the link's
+ * name unless it is hidden from it. Put the Kbd in a `<span slot="end"
+ * aria-hidden="true">`, so the name is the same open and collapsed.
  *
  * **A row too narrow for its destinations folds them into a menu.** The
  * destinations fold from the end, one at a time, into a menu behind a button
@@ -617,9 +640,13 @@ export class HelixHeadlessNavigation extends HelixElement {
    */
   private get items(): HTMLElement[] {
     const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot:not([name])')
-    return (slot?.assignedElements() ?? []).flatMap((one) =>
-      isList(one) ? [...one.children].map(destinationOf) : [destinationOf(one)],
-    ) as HTMLElement[]
+    return (slot?.assignedElements() ?? [])
+      .filter((one) => !isBesideTip(one))
+      .flatMap((one) =>
+        isList(one)
+          ? [...one.children].filter((child) => !isBesideTip(child)).map(destinationOf)
+          : [destinationOf(one)],
+      ) as HTMLElement[]
   }
 
   /** Re-measures when the links change or hand over the current page. */

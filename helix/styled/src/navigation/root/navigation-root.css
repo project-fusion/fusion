@@ -50,6 +50,13 @@
     --_navigation-item-floor: var(--helix-size-target);
   }
 
+  /* A collapsed tile grows to the target as well: the collapsed rule above is
+     the more specific, so it kept the tile at a control's size. */
+  :host([orientation="vertical"][collapsed]) {
+    --_navigation-item-floor: var(--helix-size-target);
+    --_navigation-item-tile: var(--helix-size-target);
+  }
+
   :host(:not([orientation="vertical"], [marker="segmented"])) {
     --_navigation-item-block-size: var(--helix-size-control-sm);
   }
