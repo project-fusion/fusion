@@ -141,6 +141,11 @@ pub struct Approval {
     pub daily: Option<i32>,
     #[serde(default)]
     pub paused: bool,
+    /// A person looked at the workflow a run reported changed: the flag
+    /// clears. Approving with other pins clears it too; pausing or resuming
+    /// with the same pins never does.
+    #[serde(default)]
+    pub acknowledge: bool,
 }
 
 /// A source as its approval left it.
@@ -312,8 +317,11 @@ pub async fn approve(
          ON CONFLICT (name) DO UPDATE SET
              scopes = $2, kinds = $3, writer = $4, repository = $5, workflow = $6,
              hourly = $7, daily = $8, paused = $9, approved_by = $10, approved_at = $11,
-             environment = $12, known_hash = NULL, seen_hash = NULL,
-             workflow_changed = FALSE",
+             environment = $12,
+             known_hash = CASE WHEN $13 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN NULL ELSE source_grants.known_hash END,
+             seen_hash = CASE WHEN $13 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN NULL ELSE source_grants.seen_hash END,
+             workflow_changed = CASE WHEN $13 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN FALSE
+                                     ELSE source_grants.workflow_changed END",
     )
     .bind(name)
     .bind(&approval.scopes)
@@ -327,6 +335,7 @@ pub async fn approve(
     .bind(by)
     .bind(now)
     .bind(&approval.environment)
+    .bind(approval.acknowledge)
     .execute(&mut *tx)
     .await
     .map_err(failed)?;

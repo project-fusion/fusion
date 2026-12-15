@@ -932,7 +932,7 @@ async fn only_an_owner_or_admin_confirms_a_sources_fact_and_it_still_only_contes
         let (status, answer) = world.call("page-bob", Method::POST, &path, json!({})).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "{answer}");
         assert_eq!(
-            answer["error"]["code"], "forbidden",
+            answer["error"]["code"], "source_only",
             "a member's click is not the gate"
         );
         let (status, answer) = world
@@ -2235,6 +2235,38 @@ async fn forgetting_a_sources_item_takes_its_confirmed_fact_and_racing_calls_kee
             1,
             "no text without its row"
         );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_changed_workflow_stays_flagged_through_a_pause_until_a_person_acknowledges_it() {
+    within(|world| async move {
+        let workflow = "project-fusion/console/.github/workflows/feed.yml";
+        let pins = json!({
+            "scopes": ["helix"], "kinds": ["pr"], "writer": "github",
+            "repository": "123", "workflow": workflow, "environment": "memory-feed",
+        });
+        world.call("page-carol", Method::PUT, "sources/feed", pins.clone()).await;
+        let run = format!("gh|123|{workflow}@refs/heads/main|schedule|memory-feed");
+        let with_hash = |hash: &str| json!({ "organization": world.organization, "source": "feed", "via": "github", "workflow_hash": hash });
+        world.exchanged(&run, with_hash("aaaaaaa")).await.unwrap();
+        world.exchanged(&run, with_hash("bbbbbbb")).await.unwrap();
+        let flagged = |listed: &Value| listed["sources"][0]["workflow_changed"].as_bool().unwrap();
+        let (_, listed) = world.call("page-carol", Method::GET, "sources", json!({})).await;
+        assert!(flagged(&listed), "a different file than the first is flagged");
+
+        let mut paused = pins.clone();
+        paused["paused"] = json!(true);
+        world.call("page-carol", Method::PUT, "sources/feed", paused).await;
+        let (_, listed) = world.call("page-carol", Method::GET, "sources", json!({})).await;
+        assert!(flagged(&listed), "pausing with the same pins is no acknowledgement");
+
+        let mut acknowledged = pins;
+        acknowledged["acknowledge"] = json!(true);
+        world.call("page-carol", Method::PUT, "sources/feed", acknowledged).await;
+        let (_, listed) = world.call("page-carol", Method::GET, "sources", json!({})).await;
+        assert!(!flagged(&listed), "a person's acknowledgement clears it");
     })
     .await;
 }
