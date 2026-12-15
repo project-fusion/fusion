@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { mount, part, registerDom, type Updatable } from '@fusion.dev/helix-testing/dom'
+import { hasLayout, mount, part, registerDom, type Updatable } from '@fusion.dev/helix-testing/dom'
 
 beforeAll(async () => {
   registerDom()
@@ -15,15 +15,31 @@ const sheet = (bar: HTMLElement): string =>
     .flatMap((one) => [...one.cssRules].map((rule) => rule.cssText))
     .join('\n')
 
+/* Browser only: happy-dom lays nothing out. */
+const geometry = hasLayout() ? test : (): void => {}
+
+const LONG = 'A title far too long for the narrow bar it has been given here'
+
 describe('pane bar', () => {
   test('puts what the pane shows at the start and its controls at the end', async () => {
     const bar = await mount(
-      '<helix-pane-bar>Inbox<button slot="end">Filter</button></helix-pane-bar>',
+      '<helix-pane-bar><span>Inbox</span><button slot="end">Filter</button></helix-pane-bar>',
     )
     const start = part(bar, 'start')?.querySelector('slot') as HTMLSlotElement
     const end = part(bar, 'end')?.querySelector('slot') as HTMLSlotElement
-    expect(start.name).toBe('')
-    expect(end.name).toBe('end')
+    expect(start.assignedElements().map((one) => one.textContent)).toEqual(['Inbox'])
+    expect(end.assignedElements().map((one) => one.textContent)).toEqual(['Filter'])
+  })
+
+  test('an empty end takes no room, and one that fills takes it back', async () => {
+    const bar = (await mount('<helix-pane-bar>Inbox</helix-pane-bar>')) as Bar
+    expect(part(bar, 'end')?.hasAttribute('data-empty')).toBe(true)
+    const button = document.createElement('button')
+    button.slot = 'end'
+    bar.append(button)
+    await new Promise((settle) => setTimeout(settle, 0))
+    await bar.updateComplete
+    expect(part(bar, 'end')?.hasAttribute('data-empty')).toBe(false)
   })
 
   test('is no landmark: a pane bar is chrome inside a page', async () => {
@@ -32,12 +48,28 @@ describe('pane bar', () => {
     expect(bar.shadowRoot?.querySelector('header, [role]')).toBeNull()
   })
 
-  test('the start gives way with an ellipsis, and the end keeps its size', async () => {
-    const bar = await mount('<helix-pane-bar>Inbox</helix-pane-bar>')
-    const css = sheet(bar)
-    expect(css).toMatch(/\[part="start"\] \{[^}]*text-overflow: ellipsis/)
-    expect(css).toMatch(/\[part="end"\] \{[^}]*flex: none/)
-  })
+  for (const [kind, title] of [
+    ['words alone', LONG],
+    ['a heading', `<h1 style="font: inherit; margin: 0">${LONG}</h1>`],
+  ]) {
+    geometry(
+      `a long title in ${kind} ends in an ellipsis, and the controls keep their size`,
+      async () => {
+        const bar = await mount(
+          `<helix-pane-bar style="inline-size: 240px">${title}<button slot="end" style="inline-size: 64px">Filter</button></helix-pane-bar>`,
+        )
+        const slot = part(bar, 'start')?.querySelector('slot') as HTMLSlotElement
+        const button = bar.querySelector('button') as HTMLElement
+        const clipping = (slot.assignedElements()[0] as HTMLElement | undefined) ?? slot
+        expect(button.getBoundingClientRect().width).toBe(64)
+        expect(getComputedStyle(clipping).textOverflow).toBe('ellipsis')
+        expect(clipping.scrollWidth).toBeGreaterThan(clipping.clientWidth)
+        expect(part(bar, 'start')?.getBoundingClientRect().right ?? 0).toBeLessThanOrEqual(
+          button.getBoundingClientRect().left,
+        )
+      },
+    )
+  }
 
   test('every Icon Button in it takes one size, the tight control', async () => {
     const bar = await mount('<helix-pane-bar>Inbox</helix-pane-bar>')
