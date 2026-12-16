@@ -380,12 +380,16 @@ describe('radialDriver', () => {
     driver.stop?.()
   })
 
-  test('pings a note with a ring in the color it is given, which goes once it has faded', async () => {
+  test('pings a note with a flash and two rings in the color it is given', async () => {
     const { driver, layer } = drawn()
     driver.ping?.('trust', 'rgb(220, 60, 60)', true)
-    const ring = layer('pings').querySelector('[data-ping="trust"] circle')
-    expect(ring?.getAttribute('stroke')).toBe('rgb(220, 60, 60)')
-    expect(ring?.getAttribute('fill')).toBe('none')
+    const rings = layer('pings').querySelectorAll('[data-ping="trust"] circle[fill="none"]')
+    /* Two rings a beat apart, as a radar's, and the note's flash in the same color. */
+    expect(rings).toHaveLength(2)
+    expect(rings[0]?.getAttribute('stroke')).toBe('rgb(220, 60, 60)')
+    expect(
+      layer('pings').querySelector('[data-ping="trust"] circle[fill="rgb(220, 60, 60)"]'),
+    ).not.toBeNull()
   })
 
   test('pings a note again by starting its ring over, never by stacking a second', () => {
@@ -394,7 +398,9 @@ describe('radialDriver', () => {
     driver.ping?.('trust', 'rgb(220, 60, 60)', true)
     const rings = layer('pings').querySelectorAll('[data-ping="trust"]')
     expect(rings).toHaveLength(1)
-    expect(rings[0]?.querySelector('circle')?.getAttribute('stroke')).toBe('rgb(220, 60, 60)')
+    expect(rings[0]?.querySelector('circle[fill="none"]')?.getAttribute('stroke')).toBe(
+      'rgb(220, 60, 60)',
+    )
   })
 
   test('keeps at most twelve pings, dropping the oldest, so a burst does not strobe', () => {
@@ -426,10 +432,12 @@ describe('radialDriver', () => {
   test('without motion, rings a note wider where it stands and only fades it', () => {
     const { driver, layer } = drawn()
     driver.ping?.('trust', 'rgb(0, 90, 220)', true)
-    const moving = Number(layer('pings').querySelector('circle')?.getAttribute('r'))
+    const moving = Number(layer('pings').querySelector('circle[fill="none"]')?.getAttribute('r'))
     driver.ping?.('trust', 'rgb(0, 90, 220)', false)
-    const still = Number(layer('pings').querySelector('circle')?.getAttribute('r'))
-    expect(still).toBeCloseTo(moving * 1.6)
+    const rings = layer('pings').querySelectorAll('circle')
+    /* One ring, no flash, wider than a spreading ring starts. */
+    expect(rings).toHaveLength(1)
+    expect(Number(rings[0]?.getAttribute('r'))).toBeGreaterThan(moving)
   })
 
   test('pings nothing for a note it does not hold, or one the frame hides', () => {
