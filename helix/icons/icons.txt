@@ -14,8 +14,10 @@ arrow-left
 arrow-right
 arrow-square-out
 arrow-up
+arrows-in
 arrows-in-line-vertical
 arrows-left-right
+arrows-out
 arrows-out-line-vertical
 asterisk
 bed
