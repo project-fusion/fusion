@@ -1101,7 +1101,7 @@ export const radialDriver = (
         !look.selected && look.raised && selecting && (!isNarrow() || focus !== undefined)
       const ring =
         ringed > 0
-          ? `<circle cx="${node.x}" cy="${node.y}" r="${r + 5 / view.scale}" fill="none" stroke="${current.ink}" stroke-width="${ringed}" vector-effect="non-scaling-stroke"/>`
+          ? `<circle cx="${node.x}" cy="${node.y}" r="${r + 5 / view.scale}" fill="none" stroke="${look.selected ? (current.mark ?? current.ink) : current.ink}" stroke-width="${ringed}" vector-effect="non-scaling-stroke"/>`
           : linked
             ? `<circle cx="${node.x}" cy="${node.y}" r="${r + 4 / view.scale}" fill="none" stroke="${look.color}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`
             : ''

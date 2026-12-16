@@ -623,3 +623,68 @@ describe('the names in the drawing', () => {
     ).toEqual(['Inter Variable', 'ui-sans-serif', 'system-ui', 'sans-serif'])
   })
 })
+
+/* Browser only: happy-dom resolves a token through `var()` and yet reads an
+   inherited one as empty, so a connection there never has its colors. */
+const inBrowser = hasLayout() ? test : (): void => {}
+
+describe('the ink palette', () => {
+  /* Every token the connection reads, so it can color the notes in a DOM with no stylesheet. */
+  const TOKENS = [
+    '--helix-color-accent: rgb(0, 90, 220)',
+    '--helix-color-danger: rgb(220, 0, 0)',
+    '--helix-color-background: rgb(255, 255, 255)',
+    '--helix-color-info: rgb(0, 120, 220)',
+    '--helix-color-foreground: rgb(10, 10, 10)',
+    '--helix-color-border: rgb(230, 230, 230)',
+    '--helix-color-foreground-muted: rgb(120, 120, 120)',
+    '--helix-color-surface-overlay: rgb(250, 250, 250)',
+    '--helix-color-primary: rgb(10, 10, 10)',
+    '--helix-color-success: rgb(0, 160, 0)',
+    '--helix-color-warning: rgb(220, 160, 0)',
+    '--helix-color-series-1: rgb(255, 0, 0)',
+    '--helix-color-series-2: rgb(0, 200, 0)',
+  ].join('; ')
+
+  const connected = async (palette?: 'ink' | 'series') => {
+    const host = (await mount(
+      `<helix-headless-graph label="Notes" style="${TOKENS}"><div></div></helix-headless-graph>`,
+    )) as Frame
+    host.nodes = [
+      { emphasis: 'outlined', group: 'work', id: 'held', label: 'Held' },
+      { group: 'work', id: 'a', label: 'Alpha' },
+      { group: 'home', id: 'b', label: 'Bravo' },
+    ] as Frame['nodes']
+    host.links = []
+    await host.updateComplete
+    const { driver } = recording()
+    let hubs: { color: string; name: string }[] = []
+    let looks: Parameters<NonNullable<GraphDriver['look']>>[0] | undefined
+    driver.groups = (groups) => {
+      hubs = groups.map((group) => ({ color: group.color, name: group.name }))
+    }
+    driver.look = (drawn) => {
+      looks = drawn
+    }
+    connectGraph(host, driver, palette ? { palette } : {})
+    await settled(host)
+    return { hubs, looks: looks as NonNullable<typeof looks> }
+  }
+
+  inBrowser(
+    'draws the notes in the ink, a held one in the accent, and each hub in the ink',
+    async () => {
+      const { hubs, looks } = await connected('ink')
+      expect(looks.node('a').color).toBe('rgb(10, 10, 10)')
+      expect(looks.node('held').color).toBe('rgb(0, 90, 220)')
+      /* The hub reads a note without an outline, so a held note first in its group does not turn it blue. */
+      expect(hubs.map((hub) => hub.color)).toEqual(['rgb(10, 10, 10)', 'rgb(10, 10, 10)'])
+    },
+  )
+
+  inBrowser('is off unless asked: the groups keep their series colors', async () => {
+    const { hubs, looks } = await connected()
+    expect(looks.node('a').color).not.toBe('rgb(10, 10, 10)')
+    expect(new Set(hubs.map((hub) => hub.color)).size).toBe(2)
+  })
+})

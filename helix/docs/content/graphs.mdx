@@ -391,6 +391,16 @@ from it. Where each link runs from what a note was derived from to the note,
 connectGraph(frame, sigmaDriver(sigma), { reach: 'upstream' })
 ```
 
+Pass `palette: 'ink'` to draw every note in the page's ink, for a graph whose
+groups are told apart by place and name. The accent is then the one signal:
+the selected note, the links it lights, and every note with a tone other than
+`neutral` or an `outlined` emphasis. Each group keeps its own series color
+unless a page asks for ink:
+
+```ts
+connectGraph(frame, radialDriver(box), { palette: 'ink' })
+```
+
 ## Draw the Notes in a Shape
 
 Pass a `stencil` and the connector places the notes in its shape from the first
