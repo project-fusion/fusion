@@ -401,6 +401,13 @@ unless a page asks for ink:
 connectGraph(frame, radialDriver(box), { palette: 'ink' })
 ```
 
+Under `ink` every tone at rest is the accent, so a `danger` note reads as one
+to look at rather than as danger. Give the moment its own color with
+`connection.ping(id, tone)`, a ring that spreads from the note in the tone's
+color and fades. Set an accent seed in the theme: without one the accent is a
+gray close to the muted ink. The legend keeps its series colors; style its
+swatches with `::part(legend-swatch)` to draw them in ink.
+
 ## Draw the Notes in a Shape
 
 Pass a `stencil` and the connector places the notes in its shape from the first

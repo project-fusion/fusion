@@ -380,6 +380,65 @@ describe('radialDriver', () => {
     driver.stop?.()
   })
 
+  test('pings a note with a ring in the color it is given, which goes once it has faded', async () => {
+    const { driver, layer } = drawn()
+    driver.ping?.('trust', 'rgb(220, 60, 60)', true)
+    const ring = layer('pings').querySelector('[data-ping="trust"] circle')
+    expect(ring?.getAttribute('stroke')).toBe('rgb(220, 60, 60)')
+    expect(ring?.getAttribute('fill')).toBe('none')
+  })
+
+  test('pings a note again by starting its ring over, never by stacking a second', () => {
+    const { driver, layer } = drawn()
+    driver.ping?.('trust', 'rgb(0, 90, 220)', true)
+    driver.ping?.('trust', 'rgb(220, 60, 60)', true)
+    const rings = layer('pings').querySelectorAll('[data-ping="trust"]')
+    expect(rings).toHaveLength(1)
+    expect(rings[0]?.querySelector('circle')?.getAttribute('stroke')).toBe('rgb(220, 60, 60)')
+  })
+
+  test('keeps at most twelve pings, dropping the oldest, so a burst does not strobe', () => {
+    const box = document.createElement('div')
+    document.body.append(box)
+    const driver = radialDriver(box, { center: 'Company' })
+    const many = Array.from({ length: 20 }, (_, at) => ({
+      id: `n${at}`,
+      label: `n${at}`,
+      size: 1,
+      x: 0,
+      y: 0,
+    }))
+    driver.groups?.([
+      { color: 'rgb(10, 10, 10)', faded: false, ids: many.map((one) => one.id), name: 'Company' },
+    ])
+    driver.draw({ links: [], nodes: many })
+    driver.look(looksOf())
+    for (const one of many) {
+      driver.ping?.(one.id, 'rgb(0, 90, 220)', true)
+    }
+    const pings = box.querySelector('[data-layer="pings"]') as SVGGElement
+    expect(pings.children).toHaveLength(12)
+    expect(pings.querySelector('[data-ping="n0"]')).toBeNull()
+    expect(pings.querySelector('[data-ping="n19"]')).not.toBeNull()
+    driver.stop?.()
+  })
+
+  test('without motion, rings a note wider where it stands and only fades it', () => {
+    const { driver, layer } = drawn()
+    driver.ping?.('trust', 'rgb(0, 90, 220)', true)
+    const moving = Number(layer('pings').querySelector('circle')?.getAttribute('r'))
+    driver.ping?.('trust', 'rgb(0, 90, 220)', false)
+    const still = Number(layer('pings').querySelector('circle')?.getAttribute('r'))
+    expect(still).toBeCloseTo(moving * 1.6)
+  })
+
+  test('pings nothing for a note it does not hold, or one the frame hides', () => {
+    const { driver, layer } = drawn({ border: { hidden: true } })
+    driver.ping?.('missing', 'rgb(0, 90, 220)', true)
+    driver.ping?.('border', 'rgb(0, 90, 220)', true)
+    expect(layer('pings').children).toHaveLength(0)
+  })
+
   test('never focuses the center group, which is the ring’s middle', () => {
     const { driver } = drawn()
     driver.focus('Company', false)

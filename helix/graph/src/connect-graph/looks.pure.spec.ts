@@ -217,6 +217,19 @@ describe('the ink palette', () => {
     expect(drawn.node('c').color).toBe(mixRgb(colors.ink, colors.ground, 0.42))
   })
 
+  test('marks a note that asks for a look as toned, so a renderer that grays the rest keeps its color', () => {
+    expect(inked().node('held').toned).toBe(true)
+    expect(inked().node('contested').toned).toBe(true)
+    expect(inked().node('a').toned).toBeUndefined()
+    expect(inked().node('quiet').toned).toBeUndefined()
+  })
+
+  test('draws a selected neutral note in the accent too, and fades the rest from their own', () => {
+    const drawn = inked('quiet')
+    expect(drawn.node('quiet').color).toBe(colors.accent)
+    expect(drawn.node('held').color).toBe(mixRgb(colors.accent, colors.ground, 0.42))
+  })
+
   test('is not the default: a graph that names no palette keeps its groups in their series', () => {
     expect(looks().node('b').color).toBe(RED)
     expect(looks('a').node('a').color).toBe(GREEN)

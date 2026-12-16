@@ -148,6 +148,16 @@ series color unless a page asks for ink.
 connectGraph(frame, radialDriver(box), { palette: 'ink' })
 ```
 
+Under `ink` every tone at rest is the accent, so give a moment its own color
+with `connection.ping(id, tone)`: a ring that spreads from the note in the
+tone's color and fades over a second and a half, or fades where it stands for a
+reader who asks for less motion. A note pinged again starts over, and at most
+twelve ring at once. The accent is the theme's, so set an accent seed: without
+one it is a gray close to the muted ink. The frame's `legend` keeps its series
+colors, and a page drawing in ink styles its swatches with
+`::part(legend-swatch)`. A driver rings the selected note in the looks' `mark`,
+the ink or under `ink` the accent, and draws `ping` where it can.
+
 **Data without groups can take them from its links.** `groupByCommunity(notes,
 links)` gives each note without a `group` the community its links form, found
 by Louvain and named after its most linked note, so the drawing colors the
