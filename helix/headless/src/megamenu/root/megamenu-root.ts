@@ -125,9 +125,9 @@ const CHOSEN =
  * @csspart trigger-indicator - The caret on the default trigger, turned while the panel is open.
  *
  * @cssproperty --megamenu-edge - How far the card keeps from the window's edge, which is as far as the row it sits in starts from it, between 8 and 32 pixels. Written on the card while it is placed, and read there.
- * @cssproperty --megamenu-origin - Where the trigger's middle falls across the card, from the card's left edge, so a card can grow out of the word that opened it. Written on the card while it is placed, and read there.
  * @cssproperty --megamenu-from-block-size - The height of the panel this one took over from, written on the surface while it is open.
  * @cssproperty --megamenu-from-inline-size - The width of the panel this one took over from, written on the surface while it is open.
+ * @cssproperty --megamenu-origin - Where the trigger's middle falls across the card, from the card's left edge, so a card can grow out of the word that opened it. Written on the card while it is placed, and read there.
  * @cssproperty --megamenu-surface-block-size - The panel's own height, written on the surface while it is open.
  * @cssproperty --megamenu-surface-inline-size - The panel's own width, written on the surface while it is open.
  * @cssproperty --megamenu-top - Where the panel starts, measured from the bar above it.
