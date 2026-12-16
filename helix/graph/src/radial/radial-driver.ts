@@ -166,6 +166,15 @@ const along = (from: Point, bend: Bend, to: Point, at: number): Point => {
 }
 
 /** A note's dot, in pixels across its radius, from its size: a leaf about three, a hub about seven. */
+/** How long a ping spreads and fades, in milliseconds. */
+const PING_MS = 1500
+
+/**
+ * The most pings drawn at once. A burst past it, such as a page catching up
+ * on a backlog, drops the oldest rather than strobing the drawing.
+ */
+const PINGS_MOST = 12
+
 const radiusOf = (size: number): number => 2.6 + Math.min(Math.max(size, 0), 10) * 0.45
 
 /** A hub's circle, in pixels across its radius. */
@@ -321,6 +330,7 @@ export const radialDriver = (
   const spokes = layer('spokes')
   const lines = layer('links')
   const notes = layer('notes')
+  const pings = layer('pings')
   const hubs = layer('hubs')
   const names = layer('names')
   /* A hidden name the drawing measures each name with, in its own face and units. */
@@ -1913,6 +1923,67 @@ export const radialDriver = (
     }
   }
 
+  /** The pings in flight, by note, oldest first. */
+  const pinging = new Map<string, SVGGElement>()
+
+  /**
+   * A ring that spreads from a note and fades, in `color`, where it is drawn:
+   * none for a note out of view, hidden, or under a phone's legend at rest.
+   * **A note pinged again starts over** rather than wearing two rings, and
+   * past `PINGS_MOST` the oldest goes, so a burst reads as a few rings and
+   * not a strobe. Without motion, a ring that fades where it stands.
+   */
+  const ping = (id: string, color: string, animate: boolean): void => {
+    const node = nodes.get(id)
+    if (!node || !looks || resting() || awayNote(id) || looks.node(id).hidden) {
+      return
+    }
+    pinging.get(id)?.remove()
+    pinging.delete(id)
+    while (pinging.size >= PINGS_MOST) {
+      const [oldest] = pinging
+      if (!oldest) {
+        break
+      }
+      oldest[1].remove()
+      pinging.delete(oldest[0])
+    }
+    const r = radiusOf(node.size) / view.scale + 3 / view.scale
+    const group = document.createElementNS(SVG, 'g')
+    group.setAttribute('data-ping', id)
+    group.setAttribute('transform', `translate(${node.x} ${node.y})`)
+    const ring = document.createElementNS(SVG, 'circle')
+    ring.setAttribute('r', String(animate ? r : r * 1.6))
+    ring.setAttribute('fill', 'none')
+    ring.setAttribute('stroke', color)
+    ring.setAttribute('stroke-width', '2')
+    ring.setAttribute('vector-effect', 'non-scaling-stroke')
+    ring.style.transformBox = 'fill-box'
+    ring.style.transformOrigin = 'center'
+    group.append(ring)
+    pings.append(group)
+    pinging.set(id, group)
+    const gone = (): void => {
+      if (pinging.get(id) === group) {
+        pinging.delete(id)
+      }
+      group.remove()
+    }
+    const keyframes = animate
+      ? [
+          { opacity: 0.95, transform: 'scale(1)' },
+          { opacity: 0, transform: 'scale(4)' },
+        ]
+      : [{ opacity: 0.95 }, { opacity: 0 }]
+    if (typeof ring.animate === 'function') {
+      ring
+        .animate(keyframes, { duration: PING_MS, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
+        .finished.then(gone, gone)
+    } else {
+      setTimeout(gone, PING_MS)
+    }
+  }
+
   const driver: RadialDriver = {
     /* **A selection is lit, never zoomed to**: the ring stays whole, or the
        focused group stays in focus, and the view moves only to bring a note
@@ -2014,6 +2085,7 @@ export const radialDriver = (
     panBy: (x, y, animate) => {
       go({ ...view, x: view.x + x / view.scale, y: view.y + y / view.scale }, animate)
     },
+    ping,
     settle: (_unplaced, placed) => {
       /* **The layout is the driver's own**: every note sits in its group's
          fan whether or not it came with a place, so the ring reads the same
@@ -2033,6 +2105,10 @@ export const radialDriver = (
       return () => clearTimeout(told)
     },
     stop: () => {
+      for (const group of pinging.values()) {
+        group.remove()
+      }
+      pinging.clear()
       focus = undefined
       tellFrame()
       cancelAnimationFrame(gliding)

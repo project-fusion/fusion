@@ -25,6 +25,7 @@ import {
   type GraphColors,
   type GraphLooks,
   type GraphPalette,
+  type GraphTone,
   graphColorsFrom,
   looksOf,
   type NoteFacts,
@@ -75,6 +76,12 @@ export interface GraphDriver {
     colors: { from: string; to: string } | undefined,
     animate: boolean,
   ): void
+  /**
+   * Marks that something just happened to a note, in `color`: a ring that
+   * spreads from it and fades, or, where `animate` is false, a ring that
+   * fades where it stands. A renderer that cannot draws nothing.
+   */
+  ping?(id: string, color: string, animate: boolean): void
   /**
    * How each note and link is drawn from now on, asked one at a time as the
    * renderer draws them: a selection or a theme changed.
@@ -168,12 +175,20 @@ export interface ConnectGraphOptions {
    */
   center?: boolean | undefined
   /**
-   * Which colors the notes are drawn in: `series`, the default, each group in
-   * its own series color; or `ink`, every note in the page's ink, with the
-   * accent kept for the selected note, the links it lights, and the notes
-   * that ask for a look: a tone other than `neutral`, or an `outlined`
-   * emphasis. For a graph whose groups are told apart by place and name, as
-   * a radial one's are, and that should read as one quiet object.
+   * Which colors the notes are drawn in. `series`, the default, draws each
+   * group in its own series color. `ink` draws every note in the page's ink
+   * and keeps the accent for the selected note, the links it lights, and the
+   * notes that ask for a look, by a tone other than `neutral` or an
+   * `outlined` emphasis. It is for a graph whose groups are told apart by
+   * place and name, as a radial one's are, and that rests as one quiet
+   * object.
+   *
+   * **Under `ink` every tone at rest is the accent**, so a `danger` note
+   * reads as one to look at and not as danger: give the moment its color
+   * with `ping` or `signal`, which keep their tones. The accent is the
+   * theme's, and a theme without an accent seed draws it in a gray close to
+   * the muted ink, so set one. The frame's `legend` keeps its series colors;
+   * a page drawing in ink styles its swatches with `::part(legend-swatch)`.
    */
   palette?: GraphPalette | undefined
   /**
@@ -207,6 +222,17 @@ export interface GraphConnection {
    * layout put each note and the places the page gave its notes.
    */
   relayout(): void
+  /**
+   * Marks that something just happened to a note, in a tone's color: the
+   * accent where no tone is given. **Color at the moment it happens**, for a
+   * graph that rests in one ink, such as one drawn with `palette: 'ink'`: a
+   * fact confirmed in the accent, one contested in `warning`, one removed in
+   * `danger`. Drawn by a renderer that can, as the radial driver does, and
+   * never said: a screen reader does not hear it, so say what happened in the
+   * page's own words where it matters to a reader. Nothing while the page's
+   * colors cannot be read.
+   */
+  ping(id: string, tone?: GraphTone): void
   /**
    * Reads the page's colors again. The connection hears a theme that changes
    * by a class, a mode or the reader's preference on its own; call this after
@@ -412,17 +438,12 @@ export const connectGraph = (
       driver.groups(
         [...members].map(([name, ids]) => ({
           /* A group's color is its notes' own, read from the first without a
-             tone or an outline, since either colors a note over its group
-             under `ink`. */
-          color: looks.colorOf(
-            ids.find((id) => {
-              const note = notes.get(id)
-              return note?.tone === undefined && note?.emphasis !== 'outlined'
-            }) ??
-              ids.find((id) => notes.get(id)?.tone === undefined) ??
-              ids[0] ??
-              '',
-          ),
+             tone, since a tone colors a note over its group. Under `ink`
+             every group is the ink, whatever its notes ask for. */
+          color:
+            options.palette === 'ink'
+              ? looks.ink
+              : looks.colorOf(ids.find((id) => notes.get(id)?.tone === undefined) ?? ids[0] ?? ''),
           /* Not a group that holds a note the selection reaches: its hub stays as clear as the note. */
           faded: selected !== undefined && own !== name && !ids.some((id) => looks.node(id).raised),
           ids,
@@ -825,6 +846,15 @@ export const connectGraph = (
       driver.gestures?.('free')
       driver.stop?.()
       graph.drawn?.(false)
+    },
+    ping: (id, tone = 'accent') => {
+      if (!connected || !driver.ping) {
+        return
+      }
+      colors ??= graphColorsFrom(frame)
+      if (colors) {
+        driver.ping(id, toneColor(colors, tone), !still())
+      }
     },
     relayout: () => {
       if (!connected) {

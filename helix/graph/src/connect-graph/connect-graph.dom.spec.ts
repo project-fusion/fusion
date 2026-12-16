@@ -682,6 +682,28 @@ describe('the ink palette', () => {
     },
   )
 
+  inBrowser('pings a note in its tone’s color, the accent where none is given', async () => {
+    const host = (await mount(
+      `<helix-headless-graph label="Notes" style="${TOKENS}"><div></div></helix-headless-graph>`,
+    )) as Frame
+    host.nodes = [{ group: 'work', id: 'a', label: 'Alpha' }]
+    host.links = []
+    await host.updateComplete
+    const { driver } = recording()
+    const pinged: [string, string][] = []
+    driver.ping = (id, color) => {
+      pinged.push([id, color])
+    }
+    const connection = connectGraph(host, driver)
+    await settled(host)
+    connection.ping('a')
+    connection.ping('a', 'danger')
+    expect(pinged).toEqual([
+      ['a', 'rgb(0, 90, 220)'],
+      ['a', 'rgb(220, 0, 0)'],
+    ])
+  })
+
   inBrowser('is off unless asked: the groups keep their series colors', async () => {
     const { hubs, looks } = await connected()
     expect(looks.node('a').color).not.toBe('rgb(10, 10, 10)')

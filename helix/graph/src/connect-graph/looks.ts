@@ -162,8 +162,9 @@ export interface NodeLook {
   /** Its shape, where the note says. */
   shape?: 'circle' | 'diamond' | 'ring' | 'square' | undefined
   /**
-   * Its color is a tone's, such as `danger`, which says something about the
-   * note, where a group's color only says which group it is in.
+   * Its color says something about the note, where a group's color only says
+   * which group it is in: a tone's, such as `danger`, or under the `ink`
+   * palette the accent a note that asks for a look is drawn in.
    */
   toned?: boolean | undefined
 }
@@ -287,32 +288,34 @@ export const looksOf = (options: {
   groups: readonly string[]
   /** The note the keys are on in the frame's list or search field, where they are on one. */
   keyed?: string | undefined
-  /**
-   * `ink` draws every note in the ink, and in the accent the notes that ask
-   * for a look (a tone other than `neutral`, or an `outlined` emphasis) and
-   * the selected note, with the links it lights. `series`, the default,
-   * draws each group in its own color.
-   */
-  palette?: GraphPalette | undefined
   /** How many links the graph draws, which sets how far a link at rest steps back. */
   links?: number | undefined
   near: ReadonlySet<string>
   noteOf: (id: string) => NoteFacts | undefined
+  /**
+   * `ink` draws every note in the ink, and in the accent the selected note,
+   * the links it lights, and the notes that ask for a look, by a tone other
+   * than `neutral` or an `outlined` emphasis. `series`, the default, draws
+   * each group in its own color.
+   */
+  palette?: GraphPalette | undefined
   selected: string | undefined
   shown: ReadonlySet<string> | undefined
 }): GraphLooks => {
   const { colors, keyed, near, noteOf, selected, shown } = options
   const inked = options.palette === 'ink'
+  /** Whether a note asks for a look: a tone other than `neutral`, or an outline. */
+  const signals = (id: string): boolean => {
+    const note = noteOf(id)
+    return (note?.tone !== undefined && note.tone !== 'neutral') || note?.emphasis === 'outlined'
+  }
   const order = new Map([...new Set(options.groups)].sort().map((group, at) => [group, at]))
   const own = (id: string): string => {
     const note = noteOf(id)
     /* **One ink and one signal**: the groups told apart by place and name
-       alone, and the accent kept for the notes that ask for a look, as the
-       Fusion brain draws its memory (owner's call, December 15, 2026). */
+       alone, and the accent kept for the notes that ask for a look. */
     if (inked) {
-      const signals =
-        (note?.tone !== undefined && note.tone !== 'neutral') || note?.emphasis === 'outlined'
-      return signals ? colors.accent : note?.tone === 'neutral' ? colors.muted : colors.ink
+      return signals(id) ? colors.accent : note?.tone === 'neutral' ? colors.muted : colors.ink
     }
     if (note?.tone) {
       return toneColor(colors, note.tone)
@@ -372,7 +375,7 @@ export const looksOf = (options: {
         emphasis: note?.emphasis,
         material: note?.material,
         shape: note?.shape,
-        toned: note?.tone ? true : undefined,
+        toned: (inked ? signals(id) : note?.tone) ? true : undefined,
       }
       /* **The selected note keeps its own color**, its tone or its group's,
          and is told apart by its glow, its size and its name: drawn in the
