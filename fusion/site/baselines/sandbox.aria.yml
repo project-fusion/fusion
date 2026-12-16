@@ -470,6 +470,11 @@
       - link "Selection Bar documentation":
         - /url: /design/components/selection-bar
       - img "Experimental"
+    - treeitem "Settings Section Settings Section documentation Experimental" [level=1]:
+      - text: Settings Section
+      - link "Settings Section documentation":
+        - /url: /design/components/settings-section
+      - img "Experimental"
     - treeitem "Shimmer Text Shimmer Text documentation Experimental" [level=1]:
       - text: Shimmer Text
       - link "Shimmer Text documentation":

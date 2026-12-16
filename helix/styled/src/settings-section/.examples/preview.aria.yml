@@ -1,0 +1,10 @@
+- region "Name":
+  - heading "Name" [level=2]
+  - paragraph: Shown to everyone in the workspace and on invitations.
+  - text: Workspace name
+  - textbox "Workspace name": Fusion Demo
+- region "Address":
+  - heading "Address" [level=2]
+  - paragraph: Where people find the workspace.
+  - text: Workspace address
+  - textbox "Workspace address": fusion-demo

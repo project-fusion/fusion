@@ -127,6 +127,7 @@
           - treeitem "Scroll Progress" [level=2]
           - treeitem "Select" [level=2]
           - treeitem "Selection Bar" [level=2]
+          - treeitem "Settings Section" [level=2]
           - treeitem "Shimmer Text" [level=2]
           - treeitem "Shine" [level=2]
           - treeitem "Shortcut Overlay" [level=2]
