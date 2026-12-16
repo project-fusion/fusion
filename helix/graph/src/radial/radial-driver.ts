@@ -165,16 +165,16 @@ const along = (from: Point, bend: Bend, to: Point, at: number): Point => {
   }
 }
 
-/** A note's dot, in pixels across its radius, from its size: a leaf about three, a hub about seven. */
 /** How long a ping spreads and fades, in milliseconds. */
 const PING_MS = 1500
 
 /**
  * The most pings drawn at once. A burst past it, such as a page catching up
- * on a backlog, drops the oldest rather than strobing the drawing.
+ * on a backlog, drops the oldest, so the drawing never strobes.
  */
 const PINGS_MOST = 12
 
+/** A note's dot, in pixels across its radius, from its size: a leaf about three, a hub about seven. */
 const radiusOf = (size: number): number => 2.6 + Math.min(Math.max(size, 0), 10) * 0.45
 
 /** A hub's circle, in pixels across its radius. */
@@ -370,6 +370,9 @@ export const radialDriver = (
   names.setAttribute('paint-order', 'stroke')
   names.setAttribute('stroke-linejoin', 'round')
   names.setAttribute('pointer-events', 'none')
+  /* A ping is drawn over the notes and never takes a press: a reader pressing
+     a note while it rings selects the note. */
+  pings.setAttribute('pointer-events', 'none')
   container.append(svg)
   /* **A way back from a focused group on the canvas itself**, beside where
      the reader is looking: the legend's chip was the only one, and a reader
@@ -1927,12 +1930,21 @@ export const radialDriver = (
   /** The pings in flight, by note, oldest first. */
   const pinging = new Map<string, SVGGElement>()
 
+  /** Takes every ping away at once. */
+  const clearPings = (): void => {
+    for (const group of pinging.values()) {
+      group.remove()
+    }
+    pinging.clear()
+  }
+
   /**
-   * A ring that spreads from a note and fades, in `color`, where it is drawn:
-   * none for a note out of view, hidden, or under a phone's legend at rest.
-   * **A note pinged again starts over** rather than wearing two rings, and
-   * past `PINGS_MOST` the oldest goes, so a burst reads as a few rings and
-   * not a strobe. Without motion, a ring that fades where it stands.
+   * A flash and two rings that spread from a note and fade, in `color`:
+   * nothing for a note the drawing does not hold, a hidden one, one away
+   * from an opened group, or any while a phone rests on its legend. **A note
+   * pinged again starts over**, with one ring at a time, and past
+   * `PINGS_MOST` the oldest goes, so a burst reads as a few rings. Without
+   * motion, one ring that fades where it stands.
    */
   const ping = (id: string, color: string, animate: boolean): void => {
     const node = nodes.get(id)
@@ -1979,6 +1991,8 @@ export const radialDriver = (
     }
     const easing = 'cubic-bezier(0.2, 0, 0, 1)'
     const runs: Promise<unknown>[] = []
+    /* `backwards` holds the second ring at its first frame through its delay,
+       which is how it is drawn anyway: no jump as it starts. */
     const run = (one: SVGCircleElement, keyframes: Keyframe[], delay = 0): void => {
       if (typeof one.animate === 'function') {
         runs.push(
@@ -2024,6 +2038,7 @@ export const radialDriver = (
       }
     },
     draw: (graph) => {
+      clearPings()
       nodes.clear()
       links.clear()
       set(graph.nodes)
@@ -2040,6 +2055,8 @@ export const radialDriver = (
       }
     },
     focus: (group, animate = !still()) => {
+      /* The notes move, and a ring left where one was would mark another. */
+      clearPings()
       const next =
         group !== undefined && hubAt.has(group) && (group !== options.center || isNarrow())
           ? group
@@ -2134,10 +2151,7 @@ export const radialDriver = (
       return () => clearTimeout(told)
     },
     stop: () => {
-      for (const group of pinging.values()) {
-        group.remove()
-      }
-      pinging.clear()
+      clearPings()
       focus = undefined
       tellFrame()
       cancelAnimationFrame(gliding)
