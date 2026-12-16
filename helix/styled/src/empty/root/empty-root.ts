@@ -23,6 +23,7 @@ import { styles } from './empty-root.css.js'
  * @practice {heading} Set `heading` for a view rendered from data or on a server. - It draws a heading at `heading-level` that you find in the outline, with no element of yours to write.
  * @documentation https://fusion.dev/design/components/empty
  *
+ * @cssproperty --empty-action-min-inline-size - The least width of a Button in the actions, 8rem by default. A label longer than that keeps its own width.
  * @cssproperty --empty-actions-gap - Space added above the actions.
  * @cssproperty --empty-gap - Space between the icon, the heading, the message and the actions.
  * @cssproperty --empty-heading-color - Color of the heading.
