@@ -50,6 +50,11 @@ slot:not([name])::slotted(*) {
   max-inline-size: var(--empty-message-measure, 46ch);
 }
 slot[name="actions"]::slotted(*) {
+  /* **An action is at least a set width, and as wide as its words above it**,
+     so a short label such as "Start a Task" does not sit stubby under a line
+     twice its width. A Button reads it as its least width; anything else
+     slotted here ignores it. */
+  --button-inline-size: var(--empty-action-min-inline-size, 8rem);
   margin-block-start: var(--empty-actions-gap, var(--helix-space-sm));
 }
 
