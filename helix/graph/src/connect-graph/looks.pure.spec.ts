@@ -168,3 +168,57 @@ describe('looksOf', () => {
     expect(looks().node('a').toned).toBeUndefined()
   })
 })
+
+describe('the ink palette', () => {
+  const notes: Record<
+    string,
+    { emphasis?: 'outlined'; group?: string; tone?: 'neutral' | 'warning' | 'danger' }
+  > = {
+    a: { group: 'work' },
+    b: { group: 'home' },
+    c: {},
+    contested: { group: 'home', tone: 'warning' },
+    held: { emphasis: 'outlined', group: 'work' },
+    quiet: { group: 'work', tone: 'neutral' },
+  }
+  const inked = (selected?: string, near: string[] = []) =>
+    looksOf({
+      colors,
+      groups: ['work', 'home', 'work'],
+      near: new Set(near),
+      noteOf: (id: string) => notes[id],
+      palette: 'ink',
+      selected,
+      shown: undefined,
+    })
+
+  test('draws every note in the ink, whatever its group, and one in no group too', () => {
+    expect(inked().node('a').color).toBe(colors.ink)
+    expect(inked().node('b').color).toBe(colors.ink)
+    expect(inked().node('c').color).toBe(colors.ink)
+  })
+
+  test('draws the notes that ask for a look in the accent: a tone, or an outline', () => {
+    expect(inked().node('held').color).toBe(colors.accent)
+    expect(inked().node('contested').color).toBe(colors.accent)
+    /* `neutral` asks for less, not more, and keeps the muted ink. */
+    expect(inked().node('quiet').color).toBe(colors.muted)
+  })
+
+  test('draws the selected note, and the links it lights, in the accent', () => {
+    const drawn = inked('a', ['b'])
+    expect(drawn.node('a')).toMatchObject({ color: colors.accent, glow: 1, selected: true })
+    expect(drawn.link('a', 'b')).toMatchObject({ color: colors.accent, raised: true })
+    /* And the ring a renderer draws round it is the accent, where under `series` it is the ink. */
+    expect(drawn.mark).toBe(colors.accent)
+    expect(looks('a').mark).toBe(colors.ink)
+    /* Its neighbors keep the ink, and the rest fade from the ink toward the ground. */
+    expect(drawn.node('b').color).toBe(colors.ink)
+    expect(drawn.node('c').color).toBe(mixRgb(colors.ink, colors.ground, 0.42))
+  })
+
+  test('is not the default: a graph that names no palette keeps its groups in their series', () => {
+    expect(looks().node('b').color).toBe(RED)
+    expect(looks('a').node('a').color).toBe(GREEN)
+  })
+})

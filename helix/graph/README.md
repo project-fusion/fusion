@@ -137,6 +137,17 @@ light. Each catches a glint from a light fixed in the scene, so the glint moves
 as the reader turns the graph. The selected note keeps its own color and is told apart by
 a ring and a glow in that color.
 
+**`palette: 'ink'` draws every note in the page's ink**, for a graph whose
+groups are told apart by place and name, as a radial one's are. The accent is
+then the one signal: the selected note and the links it lights, and every note
+that asks for a look, by a tone other than `neutral` or an `outlined`
+emphasis. A `neutral` note keeps the muted ink. Each group is drawn in its own
+series color unless a page asks for ink.
+
+```js
+connectGraph(frame, radialDriver(box), { palette: 'ink' })
+```
+
 **Data without groups can take them from its links.** `groupByCommunity(notes,
 links)` gives each note without a `group` the community its links form, found
 by Louvain and named after its most linked note, so the drawing colors the

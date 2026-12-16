@@ -210,6 +210,12 @@ export interface GraphLooks {
   ink: string
   /** The note the keys are on in the frame's list or search field, which a renderer marks as it marks the note under the pointer. */
   keyed?: string | undefined
+  /**
+   * The color a renderer rings the selected note in: the ink, or the accent
+   * under the `ink` palette, where the ink is every note's color and a ring
+   * in it would not stand out. Where absent, the ink.
+   */
+  mark?: string | undefined
   /** What a name is drawn on while the pointer is over its note. */
   overlay: string
   /** The quieter ink a name at rest is drawn in, beside the selected note's and its neighbors'. */
@@ -252,6 +258,12 @@ export const TEMPER = 0.3
 export const COOL = 0.14
 
 /**
+ * Which colors the notes are drawn in: `series`, each group in its own, or
+ * `ink`, every note in the page's ink with the accent as the one signal.
+ */
+export type GraphPalette = 'ink' | 'series'
+
+/**
  * How the graph is drawn for one selection.
  *
  * **The neighborhood stands out and the rest steps back**, which is what
@@ -275,6 +287,13 @@ export const looksOf = (options: {
   groups: readonly string[]
   /** The note the keys are on in the frame's list or search field, where they are on one. */
   keyed?: string | undefined
+  /**
+   * `ink` draws every note in the ink, and in the accent the notes that ask
+   * for a look (a tone other than `neutral`, or an `outlined` emphasis) and
+   * the selected note, with the links it lights. `series`, the default,
+   * draws each group in its own color.
+   */
+  palette?: GraphPalette | undefined
   /** How many links the graph draws, which sets how far a link at rest steps back. */
   links?: number | undefined
   near: ReadonlySet<string>
@@ -283,9 +302,18 @@ export const looksOf = (options: {
   shown: ReadonlySet<string> | undefined
 }): GraphLooks => {
   const { colors, keyed, near, noteOf, selected, shown } = options
+  const inked = options.palette === 'ink'
   const order = new Map([...new Set(options.groups)].sort().map((group, at) => [group, at]))
   const own = (id: string): string => {
     const note = noteOf(id)
+    /* **One ink and one signal**: the groups told apart by place and name
+       alone, and the accent kept for the notes that ask for a look, as the
+       Fusion brain draws its memory (owner's call, December 15, 2026). */
+    if (inked) {
+      const signals =
+        (note?.tone !== undefined && note.tone !== 'neutral') || note?.emphasis === 'outlined'
+      return signals ? colors.accent : note?.tone === 'neutral' ? colors.muted : colors.ink
+    }
     if (note?.tone) {
       return toneColor(colors, note.tone)
     }
@@ -300,6 +328,9 @@ export const looksOf = (options: {
         )
   }
   const focused = selected !== undefined
+  /* The selected note's color, which the links it lights take: its own, or
+     the accent under `ink`, where its own is the ink every note shares. */
+  const lit = selected !== undefined && !inked ? own(selected) : colors.accent
   const hidden = (id: string): boolean => shown !== undefined && !shown.has(id)
   /* **A link at rest steps back as far as the graph is dense**: thousands of
      links drawn plainly cover the notes in a web, and a few dozen drawn as
@@ -326,7 +357,7 @@ export const looksOf = (options: {
          links take its color, and every other steps back. */
       return {
         color: touches
-          ? own(selected as string)
+          ? lit
           : focused
             ? mixRgb(colors.line, colors.ground, 0.6)
             : mixRgb(own(source), colors.ground, rest),
@@ -334,6 +365,7 @@ export const looksOf = (options: {
         raised: touches,
       }
     },
+    mark: inked ? colors.accent : colors.ink,
     node: (id) => {
       const note = noteOf(id)
       const facts = {
@@ -348,7 +380,7 @@ export const looksOf = (options: {
       if (id === selected) {
         return {
           ...facts,
-          color: own(id),
+          color: lit,
           glow: 1,
           hidden: hidden(id),
           keyed: id === keyed,

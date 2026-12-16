@@ -18,6 +18,7 @@ export { diffGraph, linkKey } from './connect-graph/diff.js'
 export {
   type GraphColors,
   type GraphLooks,
+  type GraphPalette,
   type GraphTone,
   graphColorsFrom,
   type LinkLook,

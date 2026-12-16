@@ -24,6 +24,7 @@ import {
 import {
   type GraphColors,
   type GraphLooks,
+  type GraphPalette,
   graphColorsFrom,
   looksOf,
   type NoteFacts,
@@ -166,6 +167,15 @@ export interface ConnectGraphOptions {
    * reader is already looking at it.
    */
   center?: boolean | undefined
+  /**
+   * Which colors the notes are drawn in: `series`, the default, each group in
+   * its own series color; or `ink`, every note in the page's ink, with the
+   * accent kept for the selected note, the links it lights, and the notes
+   * that ask for a look: a tone other than `neutral`, or an `outlined`
+   * emphasis. For a graph whose groups are told apart by place and name, as
+   * a radial one's are, and that should read as one quiet object.
+   */
+  palette?: GraphPalette | undefined
   /**
    * How far a selection reaches, which the drawing lights and a selection
    * made in the list frames: `links`, the notes it links to and from, which
@@ -376,6 +386,7 @@ export const connectGraph = (
       links: links.length,
       near: reached?.near ?? new Set(),
       noteOf: (id) => notes.get(id),
+      palette: options.palette,
       selected,
       shown: graph.shown,
     })
@@ -401,8 +412,17 @@ export const connectGraph = (
       driver.groups(
         [...members].map(([name, ids]) => ({
           /* A group's color is its notes' own, read from the first without a
-             tone, since a tone colors a note over its group. */
-          color: looks.colorOf(ids.find((id) => notes.get(id)?.tone === undefined) ?? ids[0] ?? ''),
+             tone or an outline, since either colors a note over its group
+             under `ink`. */
+          color: looks.colorOf(
+            ids.find((id) => {
+              const note = notes.get(id)
+              return note?.tone === undefined && note?.emphasis !== 'outlined'
+            }) ??
+              ids.find((id) => notes.get(id)?.tone === undefined) ??
+              ids[0] ??
+              '',
+          ),
           /* Not a group that holds a note the selection reaches: its hub stays as clear as the note. */
           faded: selected !== undefined && own !== name && !ids.some((id) => looks.node(id).raised),
           ids,

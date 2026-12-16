@@ -135,6 +135,17 @@ describe('radialDriver', () => {
     expect(layer('names').textContent).toContain('Only a person raises trust')
   })
 
+  test('rings the selected note in the looks’ mark, where they give one, as the ink palette does', () => {
+    const { driver, layer } = drawn({ trust: { label: 'always', selected: true } })
+    driver.look({
+      ...looksOf({ trust: { label: 'always', selected: true } }),
+      mark: 'rgb(0, 90, 220)',
+    })
+    const dot = layer('notes').querySelector('[data-id="trust"]')
+    expect(dot?.querySelector('circle[stroke="rgb(0, 90, 220)"][fill="none"]')).not.toBeNull()
+    expect(dot?.querySelector('circle[stroke="rgb(10, 10, 10)"][fill="none"]')).toBeNull()
+  })
+
   test('measures a name as the drawing draws it, so each plate is as wide as its text', () => {
     /* A browser draws a name at a fraction of a pixel wider than any estimate by its characters: here, 0.9 of its size a character, against the estimate's 0.56. */
     const text = Object.getPrototypeOf(
