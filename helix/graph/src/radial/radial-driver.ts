@@ -330,9 +330,10 @@ export const radialDriver = (
   const spokes = layer('spokes')
   const lines = layer('links')
   const notes = layer('notes')
-  const pings = layer('pings')
   const hubs = layer('hubs')
   const names = layer('names')
+  /* Over the names, for the second and a half a ping lasts, so it is seen. */
+  const pings = layer('pings')
   /* A hidden name the drawing measures each name with, in its own face and units. */
   const probe = document.createElementNS(SVG, 'text')
   probe.setAttribute('visibility', 'hidden')
@@ -1948,19 +1949,26 @@ export const radialDriver = (
       oldest[1].remove()
       pinging.delete(oldest[0])
     }
-    const r = radiusOf(node.size) / view.scale + 3 / view.scale
+    const r = radiusOf(node.size) / view.scale
     const group = document.createElementNS(SVG, 'g')
     group.setAttribute('data-ping', id)
     group.setAttribute('transform', `translate(${node.x} ${node.y})`)
-    const ring = document.createElementNS(SVG, 'circle')
-    ring.setAttribute('r', String(animate ? r : r * 1.6))
-    ring.setAttribute('fill', 'none')
-    ring.setAttribute('stroke', color)
-    ring.setAttribute('stroke-width', '2')
-    ring.setAttribute('vector-effect', 'non-scaling-stroke')
-    ring.style.transformBox = 'fill-box'
-    ring.style.transformOrigin = 'center'
-    group.append(ring)
+    /* **A radar's ping**: the note flashes in the color, and two rings
+       spread from it a beat apart, each holding its strength for a third of
+       the way before it fades. Without motion, one ring wider where the
+       note stands, fading. */
+    const circle = (radius: number, filled: boolean): SVGCircleElement => {
+      const one = document.createElementNS(SVG, 'circle')
+      one.setAttribute('r', String(radius))
+      one.setAttribute('fill', filled ? color : 'none')
+      one.setAttribute('stroke', filled ? 'none' : color)
+      one.setAttribute('stroke-width', '2.5')
+      one.setAttribute('vector-effect', 'non-scaling-stroke')
+      one.style.transformBox = 'fill-box'
+      one.style.transformOrigin = 'center'
+      group.append(one)
+      return one
+    }
     pings.append(group)
     pinging.set(id, group)
     const gone = (): void => {
@@ -1969,16 +1977,37 @@ export const radialDriver = (
       }
       group.remove()
     }
-    const keyframes = animate
-      ? [
-          { opacity: 0.95, transform: 'scale(1)' },
-          { opacity: 0, transform: 'scale(4)' },
-        ]
-      : [{ opacity: 0.95 }, { opacity: 0 }]
-    if (typeof ring.animate === 'function') {
-      ring
-        .animate(keyframes, { duration: PING_MS, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
-        .finished.then(gone, gone)
+    const easing = 'cubic-bezier(0.2, 0, 0, 1)'
+    const runs: Promise<unknown>[] = []
+    const run = (one: SVGCircleElement, keyframes: Keyframe[], delay = 0): void => {
+      if (typeof one.animate === 'function') {
+        runs.push(
+          one.animate(keyframes, { delay, duration: PING_MS - delay, easing, fill: 'backwards' })
+            .finished,
+        )
+      }
+    }
+    if (animate) {
+      const spread: Keyframe[] = [
+        { opacity: 1, transform: 'scale(1)' },
+        { offset: 0.3, opacity: 0.85 },
+        { opacity: 0, transform: 'scale(5)' },
+      ]
+      run(circle(r * 1.15, true), [
+        { opacity: 0.9, transform: 'scale(1.6)' },
+        { opacity: 0, transform: 'scale(1)' },
+      ])
+      run(circle(r + 3 / view.scale, false), spread)
+      run(circle(r + 3 / view.scale, false), spread, PING_MS / 5)
+    } else {
+      run(circle(r * 1.6 + 3 / view.scale, false), [
+        { opacity: 1 },
+        { offset: 0.4, opacity: 0.85 },
+        { opacity: 0 },
+      ])
+    }
+    if (runs.length > 0) {
+      Promise.all(runs).then(gone, gone)
     } else {
       setTimeout(gone, PING_MS)
     }
