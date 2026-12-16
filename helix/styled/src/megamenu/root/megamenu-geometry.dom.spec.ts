@@ -531,7 +531,11 @@ if (hasLayout()) {
       const panel = part(host, 'surface') as HTMLElement
       const trigger = (part(host, 'trigger') as HTMLElement).getBoundingClientRect()
       expect(Math.abs(origin(panel) - middle(trigger))).toBeLessThanOrEqual(1)
-      expect(origin(panel) - panel.getBoundingClientRect().left).toBeGreaterThan(40)
+      /* Well off the card's middle, so the spec is not passing because the
+         trigger happens to sit under the card's center. The point can be past
+         the card's edge: here the trigger is at the bar's start and the card
+         is centered on the window. */
+      expect(Math.abs(origin(panel) - middle(panel.getBoundingClientRect()))).toBeGreaterThan(40)
     })
 
     test('and so does a card hung from its trigger', async () => {
