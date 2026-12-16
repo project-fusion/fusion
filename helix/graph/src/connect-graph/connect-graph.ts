@@ -77,9 +77,9 @@ export interface GraphDriver {
     animate: boolean,
   ): void
   /**
-   * Marks that something just happened to a note, in `color`: a ring that
-   * spreads from it and fades, or, where `animate` is false, a ring that
-   * fades where it stands. A renderer that cannot draws nothing.
+   * Marks that something just happened to a note, in `color`: a mark that
+   * spreads from it and fades, or, where `animate` is false, one that fades
+   * where it stands. A renderer that cannot draws nothing.
    */
   ping?(id: string, color: string, animate: boolean): void
   /**
@@ -183,8 +183,8 @@ export interface ConnectGraphOptions {
    * place and name, as a radial one's are, and that rests as one quiet
    * object.
    *
-   * **Under `ink` every tone at rest is the accent**, so a `danger` note
-   * reads as one to look at and not as danger: give the moment its color
+   * **Under `ink` every tone at rest is the accent**: a `danger` note reads as
+   * one to look at, with no color of its own. Give the moment its color
    * with `ping` or `signal`, which keep their tones. The accent is the
    * theme's, and a theme without an accent seed draws it in a gray close to
    * the muted ink, so set one. The frame's `legend` keeps its series colors;

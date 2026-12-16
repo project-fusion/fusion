@@ -690,18 +690,31 @@ describe('the ink palette', () => {
     host.links = []
     await host.updateComplete
     const { driver } = recording()
-    const pinged: [string, string][] = []
-    driver.ping = (id, color) => {
-      pinged.push([id, color])
+    const pinged: [string, string, boolean][] = []
+    driver.ping = (id, color, animate) => {
+      pinged.push([id, color, animate])
     }
     const connection = connectGraph(host, driver)
     await settled(host)
     connection.ping('a')
     connection.ping('a', 'danger')
     expect(pinged).toEqual([
-      ['a', 'rgb(0, 90, 220)'],
-      ['a', 'rgb(220, 0, 0)'],
+      ['a', 'rgb(0, 90, 220)', true],
+      ['a', 'rgb(220, 0, 0)', true],
     ])
+    /* A reader who asks for less motion gets a ring that fades where it stands. */
+    const matchMediaWas = globalThis.matchMedia
+    globalThis.matchMedia = ((query: string) =>
+      ({ matches: query.includes('reduce') }) as MediaQueryList) as typeof matchMedia
+    try {
+      connection.ping('a')
+    } finally {
+      globalThis.matchMedia = matchMediaWas
+    }
+    expect(pinged.at(-1)).toEqual(['a', 'rgb(0, 90, 220)', false])
+    connection.disconnect()
+    connection.ping('a')
+    expect(pinged).toHaveLength(3)
   })
 
   inBrowser('is off unless asked: the groups keep their series colors', async () => {

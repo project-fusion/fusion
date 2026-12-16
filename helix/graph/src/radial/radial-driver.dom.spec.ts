@@ -447,6 +447,56 @@ describe('radialDriver', () => {
     expect(layer('pings').children).toHaveLength(0)
   })
 
+  test('a press on a note while it rings still selects the note', () => {
+    const { driver, layer } = drawn()
+    const pressed: (string | undefined)[] = []
+    driver.onPress?.((id) => pressed.push(id))
+    driver.ping?.('border', 'rgb(0, 90, 220)', true)
+    expect(layer('pings').getAttribute('pointer-events')).toBe('none')
+    const dot = layer('notes').querySelector('[data-id="border"] circle')
+    dot?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }))
+    dot?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 }))
+    expect(pressed).toEqual(['border'])
+  })
+
+  test('takes its pings away when it draws again, opens a group, or stops', () => {
+    const { driver, layer } = drawn()
+    driver.ping?.('trust', 'rgb(0, 90, 220)', true)
+    driver.draw({ links, nodes })
+    expect(layer('pings').children).toHaveLength(0)
+    driver.ping?.('trust', 'rgb(0, 90, 220)', true)
+    driver.focus('Cortex', false)
+    expect(layer('pings').children).toHaveLength(0)
+    driver.ping?.('trust', 'rgb(0, 90, 220)', true)
+    driver.stop?.()
+    expect(layer('pings').children).toHaveLength(0)
+  })
+
+  test('pings nothing while a phone rests on its legend and list', () => {
+    const box = document.createElement('div')
+    document.body.append(box)
+    const driver = radialDriver(box, { center: 'Company', phoneRingUpTo: 1 })
+    const svg = box.querySelector('svg') as SVGSVGElement
+    svg.getBoundingClientRect = () => new DOMRect(0, 0, 390, 300)
+    driver.groups?.(groups)
+    driver.draw({ links, nodes })
+    driver.look(looksOf())
+    driver.ping?.('trust', 'rgb(0, 90, 220)', true)
+    expect(svg.querySelector('[data-layer="pings"]')?.children).toHaveLength(0)
+    driver.stop?.()
+  })
+
+  test('pings nothing before it knows how the notes look', () => {
+    const box = document.createElement('div')
+    document.body.append(box)
+    const driver = radialDriver(box, { center: 'Company' })
+    driver.groups?.(groups)
+    driver.draw({ links, nodes })
+    driver.ping?.('trust', 'rgb(0, 90, 220)', true)
+    expect(box.querySelector('[data-layer="pings"]')?.children).toHaveLength(0)
+    driver.stop?.()
+  })
+
   test('never focuses the center group, which is the ring’s middle', () => {
     const { driver } = drawn()
     driver.focus('Company', false)
