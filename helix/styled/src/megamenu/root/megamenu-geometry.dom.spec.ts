@@ -513,6 +513,34 @@ if (hasLayout()) {
       expect(Math.abs(middle(panel) - document.documentElement.clientWidth / 2)).toBeGreaterThan(40)
     })
 
+    /* Where `--megamenu-origin` puts the point the card grows from, in the
+       window's pixels: the property is a length or `calc(50% - Npx)` from the
+       card's left edge, which a computed style hands back unresolved. */
+    const origin = (panel: HTMLElement): number => {
+      const box = panel.getBoundingClientRect()
+      const value = panel.style.getPropertyValue('--megamenu-origin')
+      const centered = /calc\(50% - (-?[\d.]+)px\)/.exec(value)
+      if (centered) {
+        return box.left + box.width / 2 - Number(centered[1])
+      }
+      return box.left + Number.parseFloat(value)
+    }
+
+    test('a page-centered card grows from its trigger', async () => {
+      const host = await centered('align="page"')
+      const panel = part(host, 'surface') as HTMLElement
+      const trigger = (part(host, 'trigger') as HTMLElement).getBoundingClientRect()
+      expect(Math.abs(origin(panel) - middle(trigger))).toBeLessThanOrEqual(1)
+      expect(origin(panel) - panel.getBoundingClientRect().left).toBeGreaterThan(40)
+    })
+
+    test('and so does a card hung from its trigger', async () => {
+      const host = await centered('')
+      const panel = part(host, 'surface') as HTMLElement
+      const trigger = (part(host, 'trigger') as HTMLElement).getBoundingClientRect()
+      expect(Math.abs(origin(panel) - middle(trigger))).toBeLessThanOrEqual(1)
+    })
+
     test('the host takes a box, so a nav can measure its marker against it', async () => {
       /* `Navigation` measures against every element assigned to its slot, and
          `display: contents` generates none: a section holding the current page

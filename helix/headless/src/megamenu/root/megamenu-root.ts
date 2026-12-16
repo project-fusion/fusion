@@ -125,6 +125,7 @@ const CHOSEN =
  * @csspart trigger-indicator - The caret on the default trigger, turned while the panel is open.
  *
  * @cssproperty --megamenu-edge - How far the card keeps from the window's edge, which is as far as the row it sits in starts from it, between 8 and 32 pixels. Written on the card while it is placed, and read there.
+ * @cssproperty --megamenu-origin - Where the trigger's middle falls across the card, from the card's left edge, so a card can grow out of the word that opened it. Written on the card while it is placed, and read there.
  * @cssproperty --megamenu-from-block-size - The height of the panel this one took over from, written on the surface while it is open.
  * @cssproperty --megamenu-from-inline-size - The width of the panel this one took over from, written on the surface while it is open.
  * @cssproperty --megamenu-surface-block-size - The panel's own height, written on the surface while it is open.
@@ -521,12 +522,33 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
    * toward the start.
    */
   private centering(): number {
+    const box = this.trigger.getBoundingClientRect()
+    const rtl = getComputedStyle(this).direction === 'rtl'
     if (this.align !== 'page') {
+      this.origin(rtl ? `calc(100% - ${box.width / 2}px)` : `${box.width / 2}px`)
       return 0
     }
-    const box = this.trigger.getBoundingClientRect()
     const slide = document.documentElement.clientWidth / 2 - (box.left + box.width / 2)
-    return getComputedStyle(this).direction === 'rtl' ? -slide : slide
+    this.origin(`calc(50% - ${slide}px)`)
+    return rtl ? -slide : slide
+  }
+
+  /**
+   * Where the trigger's middle falls across the card, from its left edge, as
+   * `--megamenu-origin`, so a card grows out of the word that opened it.
+   *
+   * Under `align="page"` the card is centered on the window and the trigger can
+   * be anywhere along it: the first of four words in a centered bar sat 330
+   * pixels left of the card's middle at 1440, and a card that grew from its own
+   * corner opened from empty space. A card at the trigger's start edge has the
+   * trigger's middle half its width in. Written on every placing pass, with the
+   * slide, so it follows a resize. On the card and not the host, as
+   * `--megamenu-edge` is, so hydration never finds it.
+   *
+   * @param at - The point, as a CSS length from the card's left edge
+   */
+  private origin(at: string): void {
+    this.partNamed('surface')?.style.setProperty('--megamenu-origin', at)
   }
 
   /**
@@ -812,6 +834,10 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
     }
     if (this.open) {
       this.from = HelixHeadlessMegamenu.bar.open(this)?.size
+      /* The point the card grows from, before it is shown. The placing pass
+         writes it too, but that pass runs after the card is in the top layer,
+         and the first frame of the reveal is drawn from whatever was there. */
+      this.centering()
       return
     }
     HelixHeadlessMegamenu.bar.close(this)
