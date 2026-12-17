@@ -358,6 +358,57 @@ impl Graph {
         }
     }
 
+    /// Keeps the newest `most` current facts, in the order they were made,
+    /// and what they reach: the facts they replaced, as far back as the
+    /// graph holds, and the episodes they and those rest on or were said
+    /// again in. An edge stays where both its ends do, so a contest with a
+    /// current fact left out is left out too. Returns how many current facts
+    /// the graph held before.
+    pub fn newest(&mut self, most: usize) -> usize {
+        let total = self.facts.len();
+        if total <= most {
+            return total;
+        }
+        self.facts.drain(..total - most);
+        let mut kept: HashSet<Id> = self.facts.iter().map(|node| node.id).collect();
+        let older: HashSet<Id> = self.superseded.iter().map(|node| node.id).collect();
+        loop {
+            let before = kept.len();
+            for edge in &self.edges {
+                if edge.kind == Kind::Supersedes
+                    && kept.contains(&edge.from)
+                    && older.contains(&edge.to)
+                {
+                    kept.insert(edge.to);
+                }
+            }
+            if kept.len() == before {
+                break;
+            }
+        }
+        self.superseded.retain(|node| kept.contains(&node.id));
+        let episodes: HashSet<Id> = self
+            .edges
+            .iter()
+            .filter(|edge| {
+                matches!(edge.kind, Kind::Derived | Kind::Reinforced) && kept.contains(&edge.from)
+            })
+            .map(|edge| edge.to)
+            .chain(
+                self.facts
+                    .iter()
+                    .chain(&self.superseded)
+                    .flat_map(|node| node.sources.iter().map(|source| source.episode)),
+            )
+            .collect();
+        self.episodes.retain(|moment| episodes.contains(&moment.id));
+        self.edges.retain(|edge| {
+            kept.contains(&edge.from) && (kept.contains(&edge.to) || episodes.contains(&edge.to))
+        });
+        self.owners.retain(|fact, _| kept.contains(fact));
+        total
+    }
+
     /// Each current fact's lineage, by its id: the snapshot's `why`. A
     /// source or a replaced fact the graph no longer holds, such as one a
     /// caller removed after the read, is left out of it.

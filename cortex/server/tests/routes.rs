@@ -3085,3 +3085,122 @@ async fn a_graph_names_each_source_items_kind_and_link() {
     })
     .await;
 }
+
+#[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one map's read, end to end")]
+async fn a_map_reads_the_newest_facts_compactly_and_an_owner_reads_every_contest() {
+    within(|world| async move {
+        world
+            .call(
+                "page-carol",
+                Method::PUT,
+                "sources/feed",
+                json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "owner" }),
+            )
+            .await;
+        let token = world.source_token("cli-carol", "feed").await.unwrap();
+        let items: Vec<Value> = (1..=3)
+            .map(|n| {
+                item(
+                    &format!("pr:fusion#{n}"),
+                    "pr",
+                    "helix",
+                    &format!("Change number {n}."),
+                    "github:alice",
+                )
+            })
+            .collect();
+        let (status, answer) = world
+            .call_with(
+                &token,
+                Method::POST,
+                "sources/feed/episodes",
+                json!({ "items": items }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        let episodes: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT episode FROM source_items WHERE source = 'feed' ORDER BY key",
+        )
+        .fetch_all(&mut *transaction)
+        .await
+        .unwrap();
+        transaction.commit().await.unwrap();
+        let store = world.stores.store(world.organization).await.unwrap();
+        let mut facts = Vec::new();
+        for (n, episode) in episodes.iter().enumerate() {
+            let fact = Fact::new(
+                format!("The legend sits in place {n}."),
+                vec![fusion_cortex_core::Id(*episode)],
+                0.8,
+            )
+            .within(Scope::Project("helix".to_owned()))
+            .trusted(Trust::Untrusted);
+            store.assert_fact(&fact, None).await.unwrap();
+            facts.push(fact.id);
+        }
+        assert!(store.contest(facts[2], facts[0]).await.unwrap());
+
+        let (status, whole) = world
+            .call("page-carol", Method::GET, "graph", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{whole}");
+        assert_eq!(whole["facts"].as_array().unwrap().len(), 3);
+        assert_eq!(
+            whole.get("total"),
+            None,
+            "without the parameters the read is as before"
+        );
+
+        let (status, newest) = world
+            .call(
+                "page-carol",
+                Method::GET,
+                "graph?most=1&compact=1",
+                json!({}),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{newest}");
+        let kept = newest["facts"].as_array().unwrap();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0]["id"], json!(facts[2].0), "the newest fact");
+        assert_eq!(
+            (newest["total"].clone(), newest["capped"].clone()),
+            (json!(3), json!(true))
+        );
+        assert_eq!(
+            newest["episodes"].as_array().unwrap().len(),
+            1,
+            "only the episodes it rests on"
+        );
+        let source = &newest["why"][facts[2].0.to_string()]["sources"][0];
+        assert_eq!(
+            source.get("summary"),
+            None,
+            "a compact read leaves summaries to the episodes"
+        );
+        assert_eq!(source["kind"], "pr");
+
+        let (status, contested) = world
+            .call("page-carol", Method::GET, "facts?contested=true", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{contested}");
+        let mut ids: Vec<String> = contested["facts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|fact| fact["id"].as_str().unwrap().to_owned())
+            .collect();
+        ids.sort();
+        let mut want = vec![facts[0].0.to_string(), facts[2].0.to_string()];
+        want.sort();
+        assert_eq!(ids, want, "the fact that contests and the fact it contests");
+        let (status, _) = world
+            .call("page-alice", Method::GET, "facts?contested=true", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a member reads no contests");
+    })
+    .await;
+}
