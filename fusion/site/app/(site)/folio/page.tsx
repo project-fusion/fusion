@@ -12,7 +12,7 @@ export const metadata = pageMetadata({
 })
 
 /**
- * Folio: what a reader does in it, and its actions to folio.fusion.dev.
+ * Folio: what a reader does in it, and its actions to app.fusion.dev.
  * Its pictures wait for a demo workspace the preview robot can open.
  */
 export default function Page() {

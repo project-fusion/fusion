@@ -1,3 +1,5 @@
+import { APP } from '@/utils/site/site'
+
 /**
  * Where a product stands for a reader deciding whether to use it, said plainly
  * (the owner, December 13, 2026: "if we need to say 'coming soon' or 'alpha'
@@ -219,8 +221,8 @@ export const PRODUCTS: Product[] = [
      without writing code: the order of the Products menu, the drawer and the
      footer (launch plan D9, December 11, 2026). Folio is "Folio" (the owner,
      December 13, 2026, in place of D12's interim name). Its actions go to
-     folio.fusion.dev, and the app a workspace lives in is reached by Sign In
-     and never marketed (D8). */
+     app.fusion.dev, the one app, which the site reaches and never markets
+     (D8). */
   {
     body: 'A smart, easy CMS. Edit your site in forms or by clicking the page itself, ask the assistant for a change and approve it, and every published change is a commit in your site’s own repository.',
     destinations: [],
@@ -229,7 +231,7 @@ export const PRODUCTS: Product[] = [
     mark: 'folio',
     name: 'Folio',
     places: [
-      { href: 'https://folio.fusion.dev', title: 'Join the Waitlist' },
+      { href: APP, title: 'Join the Waitlist' },
       { href: '/folio#content', title: 'Content Forms' },
     ],
     role: 'The CMS',
