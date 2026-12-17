@@ -254,6 +254,32 @@ async fn quoted(on: &On<'_>, facts: &[Id]) -> Result<HashMap<Uuid, String>, Refu
         .collect())
 }
 
+/// `why`, each fact's lineage as the graph gives it, with the kind and the
+/// link of each source episode a source item wrote, and null for the rest.
+fn with_origins(mut why: Value, origins: &HashMap<Uuid, sources::Origin>) -> Value {
+    if let Value::Object(facts) = &mut why {
+        for lineage in facts.values_mut() {
+            let Some(Value::Array(sources)) = lineage.get_mut("sources") else {
+                continue;
+            };
+            for source in sources {
+                let origin = source["episode"]
+                    .as_str()
+                    .and_then(|id| id.parse::<Uuid>().ok())
+                    .and_then(|id| origins.get(&id));
+                if let Value::Object(fields) = source {
+                    fields.insert("kind".to_owned(), json!(origin.and_then(|one| one.kind)));
+                    fields.insert(
+                        "url".to_owned(),
+                        json!(origin.and_then(|one| one.url.clone())),
+                    );
+                }
+            }
+        }
+    }
+    why
+}
+
 /// `value`, a fact as an answer gives it, with the source it came from.
 fn with_source(mut value: Value, sources: &HashMap<Uuid, String>) -> Value {
     let id = value["id"].as_str().and_then(|id| id.parse::<Uuid>().ok());
@@ -699,7 +725,11 @@ impl Server {
             }
         }
         .quarantine();
-        let graph = on.store.graph(&reading).await.map_err(stored)?;
+        // Where each source item came from is read beside the graph, on its
+        // own connection, so it adds no wait; a map without it still draws.
+        let (graph, origins) = tokio::join!(on.store.graph(&reading), sources::origins(&on.held));
+        let graph = graph.map_err(stored)?;
+        let origins = origins.unwrap_or_default();
         if graph.facts.len() + graph.superseded.len() + graph.episodes.len() > GRAPH_MOST {
             return Err(Refusal::new(
                 413,
@@ -732,8 +762,16 @@ impl Server {
             projects.sort_unstable();
             projects.dedup();
         }
-        let ids: Vec<Id> = graph.facts.iter().map(|node| node.id).collect();
-        let sources = quoted(on, &ids).await?;
+        // The owners came in the graph's own snapshot, in no second read.
+        let sources: HashMap<Uuid, String> = graph
+            .owners
+            .iter()
+            .filter_map(|(fact, owner)| {
+                owner
+                    .strip_prefix(fusion_cortex_engram::SOURCE_AUTHOR)
+                    .map(|name| (fact.0, name.to_owned()))
+            })
+            .collect();
         let nodes: Vec<Value> = graph
             .facts
             .iter()
@@ -747,7 +785,7 @@ impl Server {
                 "generated": Utc::now(),
                 "seq": graph.seq.unwrap_or(0),
                 "projects": projects,
-                "why": graph.why(),
+                "why": with_origins(json!(graph.why()), &origins),
                 "facts": nodes,
                 "episodes": graph.episodes,
                 "edges": graph.edges,

@@ -281,6 +281,11 @@ pub struct Graph {
     /// is unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seq: Option<i64>,
+    /// Each current fact's owner, in a shared store, read in the same
+    /// snapshot as the facts: who a reader is told a fact came from, such as
+    /// a source. Empty in a store that keeps no owners.
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub owners: HashMap<Id, String>,
 }
 
 impl Graph {
@@ -347,6 +352,7 @@ impl Graph {
                 .collect(),
             edges,
             seq: None,
+            owners: HashMap::new(),
         }
     }
 

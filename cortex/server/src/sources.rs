@@ -17,6 +17,8 @@
 //! or admin can forget whole, and each item records the person it came
 //! from, its principal, so forgetting that person forgets it too.
 
+use std::collections::HashMap;
+
 use chrono::{DateTime, Duration, Utc};
 use fusion_cortex_core::Id;
 use fusion_cortex_engram::{Scope, Trust};
@@ -1009,6 +1011,56 @@ pub async fn drop_grant(held: &Database, name: &str) -> Result<(), Refusal> {
     .map_err(failed)?;
     tx.commit().await.map_err(failed)?;
     Ok(())
+}
+
+/// Where a source item came from, for a graph's sources: its kind, read
+/// from the item's key (`pr:`, `decision:` or `answer:`, `queue:`), and its
+/// link, the last paragraph of its episode's text where that is one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Origin {
+    pub kind: Option<&'static str>,
+    pub url: Option<String>,
+}
+
+/// The kind of item a source item's key names, where it names one.
+#[must_use]
+pub fn kind_of(key: &str) -> Option<&'static str> {
+    match key.split(':').next() {
+        Some("pr") => Some("pr"),
+        Some("decision" | "answer") => Some("decision"),
+        Some("queue") => Some("queue"),
+        _ => None,
+    }
+}
+
+/// Every source item's origin, by its episode.
+///
+/// # Errors
+///
+/// A refusal where the tables cannot be read.
+pub async fn origins(held: &Database) -> Result<HashMap<Uuid, Origin>, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let rows: Vec<(Uuid, String, Option<String>)> = sqlx::query_as(
+        "SELECT si.episode, si.key,
+                substring(e.content from E'\\n\\n(https?://[^[:space:]]+)[[:space:]]*$')
+             FROM source_items si JOIN episodes e ON e.id = si.episode",
+    )
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(rows
+        .into_iter()
+        .map(|(episode, key, url)| {
+            (
+                episode,
+                Origin {
+                    kind: kind_of(&key),
+                    url,
+                },
+            )
+        })
+        .collect())
 }
 
 /// The replaced episodes whose new text is now consolidated, with the

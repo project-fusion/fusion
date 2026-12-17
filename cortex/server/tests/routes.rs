@@ -2993,3 +2993,95 @@ async fn a_run_asks_to_become_an_approved_sources_writer_and_approving_moves_the
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_graph_names_each_source_items_kind_and_link() {
+    within(|world| async move {
+        world
+            .call(
+                "page-carol",
+                Method::PUT,
+                "sources/feed",
+                json!({ "scopes": ["helix"], "kinds": ["pr", "decision"], "writer": "owner" }),
+            )
+            .await;
+        let token = world.source_token("cli-carol", "feed").await.unwrap();
+        let pr = item(
+            "pr:fusion#7",
+            "pr",
+            "helix",
+            "Moves the legend under the map.",
+            "github:alice",
+        );
+        let mut decision = item(
+            "decision:d1",
+            "decision",
+            "helix",
+            "The legend stays under the map.",
+            "person:owner",
+        );
+        decision.as_object_mut().unwrap().remove("url");
+        let (status, answer) = world
+            .call_with(
+                &token,
+                Method::POST,
+                "sources/feed/episodes",
+                json!({ "items": [pr, decision] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        let episodes: Vec<(String, Uuid)> = sqlx::query_as(
+            "SELECT key, episode FROM source_items WHERE source = 'feed' ORDER BY key",
+        )
+        .fetch_all(&mut *transaction)
+        .await
+        .unwrap();
+        transaction.commit().await.unwrap();
+        let store = world.stores.store(world.organization).await.unwrap();
+        for (_, episode) in &episodes {
+            let fact = Fact::new(
+                "The legend sits under the map.",
+                vec![fusion_cortex_core::Id(*episode)],
+                0.8,
+            )
+            .within(Scope::Project("helix".to_owned()))
+            .trusted(Trust::Untrusted);
+            store.assert_fact(&fact, None).await.unwrap();
+        }
+
+        let (status, graph) = world
+            .call("page-carol", Method::GET, "graph", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{graph}");
+        let sources: Vec<&Value> = graph["why"]
+            .as_object()
+            .unwrap()
+            .values()
+            .flat_map(|why| why["sources"].as_array().unwrap())
+            .collect();
+        let of = |kind: &str| {
+            sources
+                .iter()
+                .find(|source| source["kind"] == kind)
+                .copied()
+                .unwrap()
+        };
+        assert_eq!(
+            of("pr")["url"],
+            "https://github.com/project-fusion/fusion/pull/1"
+        );
+        assert_eq!(
+            of("decision")["url"],
+            Value::Null,
+            "an item with no link has none"
+        );
+        assert_eq!(
+            graph["facts"][0]["source"], "feed",
+            "the owner read in the graph's own snapshot"
+        );
+    })
+    .await;
+}
