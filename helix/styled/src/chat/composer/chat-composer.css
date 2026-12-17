@@ -395,6 +395,19 @@
   justify-content: flex-end;
 }
 
+/* The composer has the room to say where the voice goes in words, small and
+   muted beside the cloud, after the dictation button it belongs to. */
+[part="voice-where"] {
+  font-size: var(--helix-text-xs);
+}
+
+[part="voice-where"] > span {
+  block-size: auto;
+  clip-path: none;
+  inline-size: auto;
+  position: static;
+}
+
 /* A dense row declares the size once, so nothing slotted has to be told. The
    tools are chrome beside the thing being written, not controls in their own
    right, and at the full step two of them are taller than the line of text

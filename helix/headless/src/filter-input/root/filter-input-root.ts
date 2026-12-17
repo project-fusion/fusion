@@ -276,9 +276,11 @@ const isOption = (node: Element): node is SuggestionOption => 'active' in node &
  * @csspart voice-level-canvas - The canvas the dictation meter draws on.
  * @csspart voice-listening - The dictation button while it listens. Set alongside `voice`.
  * @csspart voice-status - What a screen reader hears as dictation starts and stops, drawn for no one else.
+ * @csspart voice-where - Where the voice is sent while the engine sends it off the device: a cloud and "Your voice is sent to {company} while you speak." Set alongside `voice`.
  *
  * @cssstate invalid - The field has an error to show, from the browser's validation or from your `feedback`.
  * @cssstate listening - While the field listens for dictation. The element sets `--dictation-level` on itself meanwhile, from 0 to 1, for a meter.
+ * @cssstate voice-sent - While the field listens through an engine that sends the voice off the device, when `voice-where` shows.
  * @cssstate loading - While `loading` is set, or a request to `source` is out.
  * @cssstate no-results - `filter-suggestions` hid every suggestion, and `no-results-text` or the `no-results` slot says so.
  * @cssstate open - The suggestions are open.

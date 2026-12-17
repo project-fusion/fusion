@@ -107,3 +107,23 @@ describe('fallbackSpeech', () => {
     expect(second.stops()).toBe(1)
   })
 })
+
+describe('where the voice goes through a fallback', () => {
+  test("is the listening engine's: its hosts, then what it reports", () => {
+    const first = engine()
+    const cloud = { ...engine(), hosts: ['api.deepgram.com'] }
+    const second: SpeechEngine = { ...cloud.fake, company: 'Deepgram', hosts: cloud.hosts }
+    const told: string[] = []
+    const listener: SpeechListener = {
+      end: () => {},
+      final: () => {},
+      partial: () => {},
+      where: (company, hosts) => told.push(`${company ?? 'device'} ${hosts.join(' ')}`.trim()),
+    }
+    fallbackSpeech(first.fake, second).listen({ lang: 'en-US', listener })
+    first.listeners[0]?.where?.(undefined, [])
+    expect(told).toEqual(['device'])
+    first.listeners[0]?.end('error', 'language-not-supported')
+    expect(told).toEqual(['device', 'Deepgram api.deepgram.com'])
+  })
+})

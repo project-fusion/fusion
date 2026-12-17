@@ -203,6 +203,7 @@ const isInsertion = (event: Event): boolean =>
  * @csspart listbox-voice-level-canvas - The canvas the dictation meter draws on.
  * @csspart listbox-voice-listening - The dictation button while it listens.
  * @csspart listbox-voice-status - What a screen reader hears as dictation starts and stops.
+ * @csspart listbox-voice-where - Where the voice is sent while an engine sends it off the device: a cloud and the sentence that names the company.
  * @csspart live - The region VoiceOver hears the highlight, the count and a choice from on Apple devices, drawn once there is one to say. Visually hidden in the styled tier.
  * @csspart rest - The count of choices held beyond `max-tags`. A `<button>` with `expandable`, a `<span>` without it.
  * @csspart surface - The floating panel.
@@ -1675,7 +1676,7 @@ export class HelixHeadlessCombobox extends MixinControllerOpen(
         filter-icon: listbox-filter-icon, filter-mark: listbox-filter-mark, hint: listbox-hint,
         items: listbox-items, label: listbox-label, live: listbox-live, loading: listbox-loading,
         search: listbox-search, search-field: listbox-search-field,
-        voice: listbox-voice, voice-level: listbox-voice-level, voice-level-canvas: listbox-voice-level-canvas, voice-listening: listbox-voice-listening, voice-status: listbox-voice-status"
+        voice: listbox-voice, voice-level: listbox-voice-level, voice-level-canvas: listbox-voice-level-canvas, voice-listening: listbox-voice-listening, voice-status: listbox-voice-status, voice-where: listbox-voice-where"
       aria-label=${this.listLabel}
       empty-text=${this.emptyText}
       error-text=${this.loadError || this.errorText}

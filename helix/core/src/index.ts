@@ -799,13 +799,29 @@ export {
   TIMBRES,
 } from './utils/sonify/sonify.js'
 export {
+  HOLD_DELAY,
+  type HoldKey,
+  type HoldKeyFacts,
+  type HoldPhase,
+  type HoldPlace,
+  type HoldStep,
+  holdDelay,
+  holdElapsed,
+  holdLeft,
+  holdPressed,
+  holdReleased,
+  isHoldKey,
+} from './utils/speech/hold.js'
+export {
   browserSpeech,
+  onDevice,
   pageSpeechEngine,
   recognizeSpeech,
   registerSpeechEngine,
   type SpeechEngine,
   type SpeechListener,
   type SpeechSession,
+  speechService,
 } from './utils/speech/speech.js'
 export { splitValues } from './utils/split-values/split-values.js'
 export {

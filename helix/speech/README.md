@@ -36,6 +36,25 @@ import { fallbackSpeech, moonshineSpeech } from '@fusion.dev/helix-speech'
 registerSpeechEngine(fallbackSpeech(browserSpeech, moonshineSpeech()))
 ```
 
+**To keep the audio on the device, wrap the browser's recognizer in
+`onDevice`.** Where the language is not installed on the device, Chrome
+listens through Google's service, Edge through Microsoft's and Safari through
+Apple's. `onDevice(browserSpeech)` listens on the device or not at all: a
+press where the language is missing starts the install and listens through
+Moonshine, so nothing said leaves the computer.
+
+```js
+import { browserSpeech, onDevice, registerSpeechEngine } from '@fusion.dev/helix-core'
+import { fallbackSpeech, moonshineSpeech } from '@fusion.dev/helix-speech'
+
+registerSpeechEngine(fallbackSpeech(onDevice(browserSpeech), moonshineSpeech()))
+```
+
+**A field says where the voice goes.** While a field listens through an engine
+that sends audio off the device, it draws its `voice-where` part, a cloud and
+"Your voice is sent to Google while you speak.", from the engine's `company`
+and `hosts`. Moonshine and `onDevice` draw nothing.
+
 A Helix sandbox preview listens through the engine its page registered, so
 its examples dictate the same way.
 

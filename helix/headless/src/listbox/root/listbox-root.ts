@@ -199,11 +199,13 @@ type Entry = HelixHeadlessOption | (DataOption & { href?: undefined })
  * @csspart voice-level-canvas - The canvas the dictation meter draws on.
  * @csspart voice-listening - The dictation button while it listens. Set alongside `voice`.
  * @csspart voice-status - What a screen reader hears as dictation starts and stops, drawn for no one else.
+ * @csspart voice-where - Where the voice is sent while the engine sends it off the device: a cloud and "Your voice is sent to {company} while you speak." Set alongside `voice`.
  *
  * @cssstate empty - The list has no options to show: none were given, or the filter hid every one.
  * @cssstate error - While `error-text` is set.
  * @cssstate invalid - The control has an error to show, from the browser's validation or from your `feedback`.
  * @cssstate listening - While the field listens for dictation. The element sets `--dictation-level` on itself meanwhile, from 0 to 1, for a meter.
+ * @cssstate voice-sent - While the field listens through an engine that sends the voice off the device, when `voice-where` shows.
  * @cssstate loading - While `loading` is set.
  * @cssstate no-results - A filter hid every option of a list that has some.
  */
