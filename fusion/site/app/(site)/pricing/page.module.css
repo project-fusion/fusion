@@ -35,10 +35,28 @@
    The shared hero holds 28rem and pads 64 under its content; on this page the
    plans are the answer the heading promises, so they start under it. Doubled
    to win over the shared rule whichever sheet the bundler emits last. */
+/* **A soft blue glow in place of the dots** (the owner, December 16, 2026: mock
+   C). Three washes of the accent: two over the title, one rising behind the
+   jump links, faded out before the first section. */
 .hero.hero {
+  --page-hero-lattice:
+    radial-gradient(ellipse 45% 60% at 30% 10%, var(--pricing-glow-strong), transparent 70%),
+    radial-gradient(ellipse 40% 55% at 75% 0%, var(--pricing-glow), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 50% 100%, var(--pricing-glow-faint), transparent 75%);
+  --page-hero-lattice-size: auto;
+  --pricing-glow-strong: color-mix(in oklab, var(--helix-color-accent) 40%, transparent);
+  --pricing-glow: color-mix(in oklab, var(--helix-color-accent) 28%, transparent);
+  --pricing-glow-faint: color-mix(in oklab, var(--helix-color-accent) 14%, transparent);
+  --site-lattice-mask: linear-gradient(#000 55%, transparent 100%);
   min-block-size: 0;
   padding-block: calc(var(--helix-space-xl) + var(--helix-size-header))
     clamp(var(--helix-space-2xl), 5vw, 4.5rem);
+}
+
+/* Blurred, as in the mock: the gradients alone leave a visible rim where each
+   ellipse ends. Page Hero sets no filter, so there is nothing to win against. */
+.hero.hero::before {
+  filter: blur(8px);
 }
 
 .lede {
@@ -668,9 +686,8 @@
 
 /* ======================================================= closing ========= */
 
-/* **The page's last ask, on the hero's own lattice**, so the page ends where
-   it began: the heading at the page title's size, a line, and the two ways
-   in. */
+/* **The page's last ask, in the hero's own glow**, so the page ends where it
+   began: the heading at the page title's size, a line, and the two ways in. */
 .closing {
   isolation: isolate;
   padding-block: clamp(var(--helix-space-3xl), 8vw, 7.5rem);
@@ -678,12 +695,14 @@
 }
 
 .closing::before {
-  background-image: radial-gradient(var(--site-lattice) 1px, transparent 1px);
-  background-position: center;
-  background-size: var(--site-lattice-pitch) var(--site-lattice-pitch);
+  background-image: radial-gradient(
+    ellipse 60% 70% at 50% 50%,
+    color-mix(in oklab, var(--helix-color-accent) 20%, transparent),
+    transparent 80%
+  );
   content: "";
+  filter: blur(8px);
   inset: 0;
-  mask-image: radial-gradient(ellipse 60% 70% at 50% 50%, #000 0%, transparent 100%);
   pointer-events: none;
   position: absolute;
   z-index: var(--helix-layer-base);
