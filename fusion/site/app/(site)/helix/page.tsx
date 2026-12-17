@@ -12,7 +12,6 @@ import { HERO } from '@/content/landing/helix-landing'
 import { PRODUCTS } from '@/content/products/products'
 import { findVertical } from '@/content/verticals/verticals'
 import { pageMetadata } from '@/utils/metadata/metadata'
-import { getFamilies } from '../../../content/catalog/catalog'
 import { HelixStrands } from './helix-strands'
 import styles from './page.module.css'
 
@@ -37,7 +36,6 @@ export default function Page() {
   if (!vertical || !product) {
     return null
   }
-  const families = getFamilies().length
   const places = product.destinations.filter((destination) => destination.picture)
   /* The rows, less the one that is this page. */
   const reads = product.destinations.filter(
@@ -64,9 +62,7 @@ export default function Page() {
               Web components, <span className={hero.tDisplayAccent}>themed from your brand.</span>
             </h1>
 
-            <Lede balance>
-              {`${families} component families, from a form field to a 3D chart and a live map, in one system.`}
-            </Lede>
+            <Lede balance>From form fields to 3D charts and live maps, in one system.</Lede>
 
             <helix-flex class={hero.heroActions} direction="column" gap="md">
               <helix-flex
