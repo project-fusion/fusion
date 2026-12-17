@@ -845,9 +845,10 @@ impl Server {
 
     /// `POST facts/confirm`: an owner or admin, from their own session and a
     /// sign-in in the last ten minutes, as one confirm needs, vouches for up
-    /// to [`MANY`] facts sources wrote. A fact that contradicts one the
-    /// organization trusts more is refused here, and every other with it:
-    /// confirming it ends a contest, which its own page shows first. Every
+    /// to [`MANY`] facts sources wrote. A fact that contests another, one
+    /// the organization trusts more or, at one trust, one written before it,
+    /// is refused here, and every other with it: confirming it ends a
+    /// contest, which its own page shows first. Every
     /// fact is checked before any is confirmed; then each is confirmed in
     /// turn, and one this person already confirmed is skipped, so a call
     /// tried again finishes.
@@ -869,7 +870,7 @@ impl Server {
             return Err(Refusal::new(
                 409,
                 "contests",
-                "One of the facts contradicts a fact your organization trusts more: confirm it on its own page.",
+                "One of the facts contradicts another fact your organization holds: confirm it on its own page.",
             ));
         }
         let author = on.caller.author();

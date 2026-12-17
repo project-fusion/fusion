@@ -2,20 +2,34 @@
 //! fact of their scope, so each is checked once: new facts as they are
 //! drawn, and every fact from before the check existed over the passes after
 //! it ships.
+//!
+//! **A worker claims the facts it checks**, for [`LEASE`], so two workers
+//! never check, and pay for, the same fact at once. **A fact whose check
+//! keeps failing is parked** after [`ATTEMPTS`] tries, so it cannot hold the
+//! backfill back or be paid for again and again.
 
+use chrono::Duration;
 use fusion_cortex_core::postgres::Database;
 use uuid::Uuid;
 
 use crate::Refusal;
 
-/// The server's table of checked facts. A fact forgotten or replaced leaves
-/// its row, which names nothing and is never read again.
+/// The server's table of checks. A fact forgotten or replaced leaves its
+/// row, which names nothing and is never read again.
 pub(crate) const STEP: &str = "
     CREATE TABLE IF NOT EXISTS contest_checks (
         fact UUID PRIMARY KEY,
-        checked_at TIMESTAMPTZ NOT NULL
+        checked_at TIMESTAMPTZ,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        claimed_until TIMESTAMPTZ
     );
 ";
+
+/// How long a claim holds a fact for the worker that took it.
+pub const LEASE: Duration = Duration::minutes(5);
+
+/// How many failed checks park a fact.
+pub const ATTEMPTS: i32 = 3;
 
 fn failed(error: impl std::fmt::Display) -> Refusal {
     // The detail stays out: it names tables and columns.
@@ -23,20 +37,33 @@ fn failed(error: impl std::fmt::Display) -> Refusal {
     Refusal::new(500, "storage", "The contest checks could not be read.")
 }
 
-/// The current facts no pass has checked, oldest first, at most `most`.
+/// Claims at most `most` current facts no pass has checked, nor parked, nor
+/// another worker holds, the earliest written first.
 ///
 /// # Errors
 ///
-/// A refusal where the tables cannot be read.
-pub async fn unchecked(held: &Database, most: i64) -> Result<Vec<Uuid>, Refusal> {
+/// A refusal where the tables cannot be written.
+pub async fn claim(held: &Database, most: i64) -> Result<Vec<Uuid>, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     let ids: Vec<Uuid> = sqlx::query_scalar(
-        "SELECT f.id FROM facts f
-             WHERE f.superseded_by IS NULL
-               AND NOT EXISTS (SELECT 1 FROM contest_checks c WHERE c.fact = f.id)
-             ORDER BY f.updated_at, f.id LIMIT $1",
+        "WITH wanted AS (
+             SELECT f.id, f.seq FROM facts f
+                 LEFT JOIN contest_checks c ON c.fact = f.id
+                 WHERE f.superseded_by IS NULL
+                   AND (c.fact IS NULL OR (c.checked_at IS NULL AND c.attempts < $2
+                        AND (c.claimed_until IS NULL OR c.claimed_until < now())))
+                 ORDER BY f.seq LIMIT $1
+         )
+         INSERT INTO contest_checks (fact, claimed_until)
+             SELECT id, now() + $3 FROM wanted ORDER BY seq
+         ON CONFLICT (fact) DO UPDATE SET claimed_until = EXCLUDED.claimed_until
+             WHERE contest_checks.checked_at IS NULL AND contest_checks.attempts < $2
+               AND (contest_checks.claimed_until IS NULL OR contest_checks.claimed_until < now())
+         RETURNING fact",
     )
     .bind(most)
+    .bind(ATTEMPTS)
+    .bind(LEASE)
     .fetch_all(&mut *tx)
     .await
     .map_err(failed)?;
@@ -44,24 +71,46 @@ pub async fn unchecked(held: &Database, most: i64) -> Result<Vec<Uuid>, Refusal>
     Ok(ids)
 }
 
-/// Records `facts` checked.
+/// Records `checked` checked, and one more failed try for each of `failing`,
+/// and lets every claim go.
 ///
 /// # Errors
 ///
 /// A refusal where the table cannot be written.
-pub async fn mark(held: &Database, facts: &[Uuid]) -> Result<(), Refusal> {
-    if facts.is_empty() {
-        return Ok(());
-    }
+pub async fn finish(held: &Database, checked: &[Uuid], failing: &[Uuid]) -> Result<(), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     sqlx::query(
-        "INSERT INTO contest_checks (fact, checked_at)
-             SELECT unnest($1::uuid[]), now() ON CONFLICT (fact) DO NOTHING",
+        "UPDATE contest_checks SET checked_at = now(), claimed_until = NULL
+             WHERE fact = ANY($1::uuid[])",
     )
-    .bind(facts)
+    .bind(checked)
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
+    sqlx::query(
+        "UPDATE contest_checks SET attempts = attempts + 1, claimed_until = NULL
+             WHERE fact = ANY($1::uuid[]) AND checked_at IS NULL",
+    )
+    .bind(failing)
     .execute(&mut *tx)
     .await
     .map_err(failed)?;
     tx.commit().await.map_err(failed)?;
     Ok(())
+}
+
+/// Every current fact's id, in the order they were written.
+///
+/// # Errors
+///
+/// A refusal where the facts cannot be read.
+pub async fn written(held: &Database) -> Result<Vec<Uuid>, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let ids: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM facts WHERE superseded_by IS NULL ORDER BY seq")
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(ids)
 }

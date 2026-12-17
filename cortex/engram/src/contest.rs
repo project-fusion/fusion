@@ -14,9 +14,14 @@
 //! pair outside the shortlist is set aside, so the model cannot tie two facts
 //! it was not shown together.
 //!
-//! **Earlier, by the time each fact was written.** A fact is compared with the
-//! facts written before it, so a pair is found once, from the later fact, and
-//! two facts never contest each other.
+//! **Earlier, in the order the facts were written.** `current` comes in that
+//! order, and a fact is compared only with the facts before it, so a pair is
+//! found once, from the later fact. A fact's own update time moves when a
+//! person confirms it, so it is not used.
+//!
+//! **One call reads one kind of fact.** A caller that lets a pair replace one
+//! fact with another passes one person's facts alone in `facts` and
+//! `current`, so no source's words are in the prompt that decides it.
 //!
 //! **It finds and writes nothing.** [`check`] returns each pair it found and
 //! the trace nodes of its calls; the caller decides what a pair does, and
@@ -130,16 +135,16 @@ fn words(text: &str) -> HashSet<String> {
 }
 
 /// The earlier facts of `fact`'s scope that share the most words with it, at
-/// most `most`, most shared first. `current` is every current fact.
+/// most `most`, most shared first. `current` is every current fact, in the
+/// order they were written; a fact not in it has nothing earlier.
 fn shortlist<'a>(fact: &Fact, current: &'a [Fact], most: usize) -> Vec<&'a Fact> {
+    let Some(at) = current.iter().position(|other| other.id == fact.id) else {
+        return Vec::new();
+    };
     let mine = words(&fact.content);
-    let mut scored: Vec<(usize, &Fact)> = current
+    let mut scored: Vec<(usize, &Fact)> = current[..at]
         .iter()
-        .filter(|other| {
-            other.id != fact.id
-                && other.scope == fact.scope
-                && (other.updated_at, other.id.0) < (fact.updated_at, fact.id.0)
-        })
+        .filter(|other| other.scope == fact.scope)
         .map(|other| (words(&other.content).intersection(&mine).count(), other))
         .filter(|(shared, _)| *shared > 1)
         .collect();
@@ -168,7 +173,8 @@ fn letter(index: usize) -> String {
 }
 
 /// Finds where each fact in `facts` contradicts an earlier current fact of
-/// its scope, among `current`, every current fact held and placed alike.
+/// its scope, among `current`, the current facts held and placed alike, in
+/// the order they were written.
 ///
 /// # Errors
 ///
