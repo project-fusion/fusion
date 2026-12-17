@@ -3012,6 +3012,33 @@ impl Postgres {
         }
     }
 
+    /// How many current facts sources wrote are held, untrusted until a
+    /// person confirms them: the count of what `page` lists with `held`, as
+    /// the review shows it, in one read. Nothing in a store that is not shared.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the read fails.
+    pub async fn held_from_sources(&self) -> Result<i64> {
+        if !self.shared {
+            return Ok(0);
+        }
+        let mut transaction = self.database.begin().await?;
+        let count: i64 = self
+            .database
+            .scalar(
+                "SELECT COUNT(*) FROM facts
+                 WHERE superseded_by IS NULL AND trust = 'untrusted'
+                   AND owner LIKE $1",
+            )
+            .bind(format!("{}%", crate::SOURCE_AUTHOR))
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(count)
+    }
+
     /// The owner of each of `facts` the store holds with one, in a shared
     /// store: who a reader is told a fact came from, such as a source.
     ///

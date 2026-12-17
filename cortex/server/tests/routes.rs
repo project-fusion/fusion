@@ -2690,3 +2690,52 @@ async fn an_owner_or_admin_answers_many_held_facts_at_once_or_none() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn the_held_count_is_what_the_review_lists_from_sources() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let stated = a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let mut ids = Vec::new();
+        for text in [
+            "Images are served at two widths.",
+            "Invoices go out on the first.",
+        ] {
+            let episode = Episode::new(text, Id::new())
+                .within(stated.scope.clone())
+                .trusted(Trust::Untrusted)
+                .by("source:fusion-work");
+            store.record(&episode).await.unwrap();
+            let fact = Fact::new(text, vec![episode.id], 0.5);
+            store.assert_fact(&fact, None).await.unwrap();
+            ids.push(fact.id);
+        }
+        let held = || async {
+            let (status, answer) = world
+                .call("page-bob", Method::GET, "facts/held", json!({}))
+                .await;
+            assert_eq!(status, StatusCode::OK, "{answer}");
+            answer["held"].as_i64().unwrap()
+        };
+        assert_eq!(held().await, 2, "a person's own fact is not counted");
+        let (status, _) = world
+            .call("cli-bob", Method::GET, "facts/held", json!({}))
+            .await;
+        assert_eq!(
+            status,
+            StatusCode::OK,
+            "a member's client reads the count too"
+        );
+        let (status, _) = world
+            .call(
+                "page-carol",
+                Method::POST,
+                &format!("facts/{}/confirm", ids[0].0),
+                json!({}),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(held().await, 1, "a confirmed fact is no longer held");
+    })
+    .await;
+}
