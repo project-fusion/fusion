@@ -1192,6 +1192,16 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   rowParts?: (row: DataRow, index: number) => string
 
   /**
+   * Whether a row can be selected, in a `selectable` table. A row it answers
+   * `false` for has no checkbox, and a click, Space, Shift and the box in the
+   * heading pass it by: a row that has to be answered on its own, such as a
+   * fact that contradicts another (the owner, December 17, 2026). Unset,
+   * every row can be.
+   */
+  @property({ attribute: false })
+  rowSelectable?: (row: DataRow) => boolean
+
+  /**
    * Every row of the result, in the order it arrived.
    *
    * A property and not an attribute: it is an array. Left alone this element
@@ -2613,15 +2623,28 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * is all it holds.
    */
   private get everyKey(): string[] {
+    const allowed = this.rowSelectable
     if (this.childField) {
-      return this.tree().every.map((row, place) => this.keyOf(row, place))
+      return this.tree().every.flatMap((row, place) =>
+        !allowed || allowed(row) ? [this.keyOf(row, place)] : [],
+      )
     }
     const rows = this.grouped
       ? this.flat().rows
       : this.mode === 'server'
         ? this.rows
         : this.arrange().rows
-    return rows.map((row, place) => this.keyOf(row, place))
+    return rows.flatMap((row, place) => (!allowed || allowed(row) ? [this.keyOf(row, place)] : []))
+  }
+
+  /** The keys of the rows `rowSelectable` refuses, which no way of selecting reaches. */
+  private get lockedKeys(): Set<string> {
+    const allowed = this.rowSelectable
+    if (!allowed) {
+      return new Set()
+    }
+    const rows = this.mode === 'server' ? this.rows : this.arrange().rows
+    return new Set(rows.flatMap((row, place) => (allowed(row) ? [] : [this.keyOf(row, place)])))
   }
 
   /**
@@ -2731,7 +2754,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     this.anchorKey = anchorKey
     const next = rangeAdd([...this.chosen], keys, anchor, to)
     if (next) {
-      this.requestSelected(new Set(next))
+      const locked = this.lockedKeys
+      this.requestSelected(new Set(next.filter((key) => !locked.has(key))))
     }
   }
 
@@ -2778,6 +2802,9 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
 
   /** Asks for one row to be chosen or let go, and makes it where a range runs from. */
   private chooseRow(key: string, checked: boolean): void {
+    if (checked && this.lockedKeys.has(key)) {
+      return
+    }
     this.anchorKey = key
     const keys = this.chosen
     if (checked) {
@@ -4541,6 +4568,9 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const line = ({ index, row }: { index: number; row: DataRow }): TemplateResult => {
       const key = chosen ? this.keyOf(row, this.rowIndex(index) - 2) : ''
       const picked = chosen?.has(key) ?? false
+      /* A row `rowSelectable` refuses keeps its cell, so the columns line up, with no box in it. */
+      const lockedRow =
+        chosen !== undefined && this.rowSelectable !== undefined && !this.rowSelectable(row)
       const placed = this.childField ? this.tree().placed.get(row) : undefined
       const stop = (place: number): boolean => index === stopRow && place === stopColumn
       /* Selected is said on the row for the accessibility tree and on each of
@@ -4567,8 +4597,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
           data-row=${index}
         >
           ${grips ? this.renderGrip(this.rowName(row, moveKey), stop(0), still) : nothing}${
-            chosen
-              ? html`<span
+            chosen && lockedRow
+              ? html`<span part="select" role="gridcell" data-column=${this.selectAt}></span>`
+              : chosen
+                ? html`<span
                   part="select${picked ? ' select-selected' : ''}"
                   role="gridcell"
                   tabindex=${stop(this.selectAt) ? '0' : '-1'}
@@ -4580,7 +4612,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
                     (event) => this.toggleRow(key, event),
                   )}</span
                 >`
-              : nothing
+                : nothing
           }${columns.map((column, place) =>
             this.renderCell(
               column,
