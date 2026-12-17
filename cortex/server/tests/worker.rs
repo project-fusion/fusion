@@ -731,6 +731,10 @@ async fn a_fact_that_contradicts_an_earlier_one_contests_it_or_replaces_its_own_
         r#"{"contradictions": [{"fact": 1, "earlier": "a"}]}"#,
         r#"{"facts": [{"statement": "Deploys go out every Friday afternoon.", "confidence": 0.9, "episodes": [1]}]}"#,
         r#"{"facts": [{"statement": "Deploys go out every Thursday afternoon.", "confidence": 0.9, "episodes": [1]}]}"#,
+        // Alice's own call, then the shared one, which finds the pair again.
+        r#"{"contradictions": [{"fact": 1, "earlier": "a"}]}"#,
+        r#"{"contradictions": [{"fact": 1, "earlier": "a"}]}"#,
+        r#"{"facts": [{"statement": "Deploys go out every Tuesday afternoon.", "confidence": 0.9, "episodes": [1]}]}"#,
         r#"{"contradictions": [{"fact": 1, "earlier": "a"}]}"#,
     ]);
     within(Arc::clone(&models), |world| async move {
@@ -804,6 +808,25 @@ async fn a_fact_that_contradicts_an_earlier_one_contests_it_or_replaces_its_own_
         let thursday = asserted[0];
         let replaced = store.fact(friday).await.unwrap().unwrap();
         assert_eq!(replaced.superseded_by, Some(thursday));
+        let standing = store.fact(thursday).await.unwrap().unwrap();
+        assert_eq!(
+            standing.contests, None,
+            "the pair found again in the shared call is no contest"
+        );
+
+        // Another person's later word is checked against alice's too, and
+        // contests it: only one person's own facts replace each other.
+        world.share("bob", "We deploy on Tuesday afternoons.").await;
+        let Pass::Consolidated { asserted, .. } = worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("bob's");
+        };
+        let tuesday = store.fact(asserted[0]).await.unwrap().unwrap();
+        assert_eq!(tuesday.contests, Some(thursday));
+        assert_eq!(
+            store.fact(thursday).await.unwrap().unwrap().superseded_by,
+            None
+        );
 
         // Every fact is checked once, and each check that called the model
         // is charged once on the ledger.
@@ -816,7 +839,7 @@ async fn a_fact_that_contradicts_an_earlier_one_contests_it_or_replaces_its_own_
                 .await
                 .unwrap();
         transaction.commit().await.unwrap();
-        assert_eq!(checked, 4);
+        assert_eq!(checked, 5);
         ledger.each_once();
         let settled = ledger
             .terminal()
@@ -824,8 +847,8 @@ async fn a_fact_that_contradicts_an_earlier_one_contests_it_or_replaces_its_own_
             .filter(|calls| calls.contains(&"settle"))
             .count();
         assert_eq!(
-            settled, 6,
-            "four passes that drew, and two checks that called the model"
+            settled, 8,
+            "five passes that drew, and three checks that called the model"
         );
     })
     .await;

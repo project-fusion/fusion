@@ -198,6 +198,16 @@ const LOOK_EVERY: Duration = Duration::from_secs(300);
 /// before it is left to expire.
 const SETTLE_TRIES: usize = 3;
 
+/// What writing one pair a check found came to.
+enum Recorded {
+    /// The pair is written now.
+    New,
+    /// The pair stood already, or one side is no longer current.
+    Already,
+    /// The store set it aside: the fact that would contest contests another.
+    Dropped,
+}
+
 /// The most facts one pass checks for a contest with an earlier fact of their
 /// scope: the facts it drew, and those from before the check existed, a step
 /// at a time.
@@ -415,12 +425,12 @@ impl Worker {
     /// the earlier current facts of their scope, held facts included, and
     /// records what it finds. Returns how many pairs it recorded.
     ///
-    /// **One person's facts are checked against that person's alone**, in
-    /// calls of their own, and a pair found there lets the later replace the
-    /// earlier, as the store allows. Every other fact, a source's or one of
-    /// no known owner, is checked against every earlier fact, and a pair
-    /// found in a call that read a source's words is only ever a contest a
-    /// person settles: a source's text never decides a replacement.
+    /// **One person's facts are also checked against that person's alone**,
+    /// in calls of their own, and a pair found there lets the later replace
+    /// the earlier, as the store allows. Every fact, a person's included, is
+    /// checked against every earlier fact in a shared call, and a pair found
+    /// there is only ever a contest a person settles: a source's text never
+    /// decides a replacement.
     ///
     /// **The ledger carries the calls**, under a reservation of their own
     /// settled for the calls made, whatever goes wrong after them. Checks
@@ -478,19 +488,26 @@ impl Worker {
                 }
             }
         }
-        let finished = crate::contests::finish(&held, &checked, &failing).await;
+        // A person's own pair is written first, so it replaces where it may
+        // before the shared call's pair would contest.
+        found.sort_by_key(|(one_persons, _)| !*one_persons);
         let mut recorded = 0;
         let mut applied = Ok(());
         for (one_persons, pair) in &found {
             match self.record_pair(store, *one_persons, *pair).await {
-                Ok(true) => recorded += 1,
-                Ok(false) => {}
+                Ok(Recorded::New) => recorded += 1,
+                Ok(Recorded::Already) => {}
+                // A pair the store set aside is tried again on a later pass,
+                // up to the fact's tries, rather than lost.
+                Ok(Recorded::Dropped) => failing.push(pair.fact.0),
                 Err(error) => {
+                    failing.push(pair.fact.0);
                     applied = Err(error);
-                    break;
                 }
             }
         }
+        checked.retain(|fact| !failing.contains(fact));
+        let finished = crate::contests::finish(&held, &checked, &failing).await;
         if calls == 0 {
             let _ = self.ledger.cancel(organization, &reservation).await;
         } else {
@@ -514,7 +531,7 @@ impl Worker {
     }
 
     /// The facts `claimed` names, grouped for [`Worker::contests`]: each
-    /// person's own facts with that person's current facts, and every other
+    /// person's own facts with that person's current facts, and every claimed
     /// fact with every current fact, each list in the order written.
     async fn contest_groups(
         &self,
@@ -540,45 +557,69 @@ impl Worker {
                 .cloned()
         };
         let mut groups: Vec<(Option<String>, Vec<Fact>, Vec<Fact>)> = Vec::new();
+        // Every claimed fact goes to the shared call, which only ever
+        // contests, and a person's fact also to that person's own call.
+        let mut shared: Vec<Fact> = Vec::new();
         for fact in current.iter().filter(|fact| claimed.contains(&fact.id.0)) {
+            shared.push(fact.clone());
             let owner = person(fact);
+            if owner.is_none() {
+                continue;
+            }
             if let Some((_, facts, _)) = groups.iter_mut().find(|(who, _, _)| *who == owner) {
                 facts.push(fact.clone());
                 continue;
             }
-            let theirs: Vec<Fact> = if owner.is_some() {
-                current
-                    .iter()
-                    .filter(|other| person(other) == owner)
-                    .cloned()
-                    .collect()
-            } else {
-                current.clone()
-            };
+            let theirs: Vec<Fact> = current
+                .iter()
+                .filter(|other| person(other) == owner)
+                .cloned()
+                .collect();
             groups.push((owner, vec![fact.clone()], theirs));
+        }
+        if !shared.is_empty() {
+            groups.push((None, shared, current));
         }
         Ok(groups)
     }
 
     /// Writes one pair a check found. From one person's own facts, the later
     /// replaces the earlier unless the earlier is more trusted; from any
-    /// other call, it is a contest. Whether it wrote one.
+    /// other call, it is a contest.
     async fn record_pair(
         &self,
         store: &Postgres,
         one_persons: bool,
         pair: contest::Found,
-    ) -> Result<bool> {
-        if one_persons {
-            let later = store.fact(pair.fact).await?;
-            let earlier = store.fact(pair.earlier).await?;
-            if let (Some(later), Some(earlier)) = (later, earlier) {
-                if earlier.trust <= later.trust {
-                    return store.supersede(pair.earlier, pair.fact).await;
-                }
-            }
+    ) -> Result<Recorded> {
+        let later = store.fact(pair.fact).await?;
+        let earlier = store.fact(pair.earlier).await?;
+        let (Some(later), Some(earlier)) = (later, earlier) else {
+            return Ok(Recorded::Already);
+        };
+        let written = if one_persons && earlier.trust <= later.trust {
+            store.supersede(pair.earlier, pair.fact).await?
+        } else {
+            store.contest(pair.fact, pair.earlier).await?
+        };
+        if written {
+            return Ok(Recorded::New);
         }
-        store.contest(pair.fact, pair.earlier).await
+        // Not written: the pair stands already, one side is no longer
+        // current, or the fact that would contest contests another.
+        let later = store.fact(pair.fact).await?;
+        let earlier = store.fact(pair.earlier).await?;
+        Ok(match (later, earlier) {
+            (Some(later), Some(earlier))
+                if later.superseded_by.is_none()
+                    && earlier.superseded_by.is_none()
+                    && later.contests != Some(earlier.id)
+                    && earlier.contests != Some(later.id) =>
+            {
+                Recorded::Dropped
+            }
+            _ => Recorded::Already,
+        })
     }
 
     /// Forgets each source item's old episode whose new text is now

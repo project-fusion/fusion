@@ -724,7 +724,11 @@ impl Postgres {
         let mut transaction = self.write().await?;
         let rows = self
             .database
-            .query("SELECT id, seq, trust FROM facts WHERE id = ANY($1::uuid[]) AND superseded_by IS NULL")
+            .query(
+                "SELECT id, seq, trust FROM facts
+                     WHERE id = ANY($1::uuid[]) AND superseded_by IS NULL
+                     ORDER BY id FOR UPDATE",
+            )
             .bind(vec![fact.0, earlier.0])
             .fetch_all(&mut *transaction)
             .await
@@ -755,6 +759,7 @@ impl Postgres {
                      FROM facts AS held
                      WHERE challenger.id = $1 AND held.id = $2
                        AND challenger.contests IS NULL
+                       AND challenger.superseded_by IS NULL AND held.superseded_by IS NULL
                        AND challenger.scope IS NOT DISTINCT FROM held.scope
                        AND challenger.scope_name IS NOT DISTINCT FROM held.scope_name
                        AND held.contests IS DISTINCT FROM challenger.id",

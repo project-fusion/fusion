@@ -25,8 +25,9 @@ pub(crate) const STEP: &str = "
     );
 ";
 
-/// How long a claim holds a fact for the worker that took it.
-pub const LEASE: Duration = Duration::minutes(5);
+/// How long a claim holds a fact for the worker that took it: longer than a
+/// pass of the most facts, each in calls of its own, takes.
+pub const LEASE: Duration = Duration::minutes(30);
 
 /// How many failed checks park a fact.
 pub const ATTEMPTS: i32 = 3;
