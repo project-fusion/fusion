@@ -2827,7 +2827,9 @@ async fn a_trust_policy_raises_only_an_answers_source_and_turning_it_off_holds_t
             .trusted(Trust::Untrusted)
             .by("session:abc");
         store.record(&said).await.unwrap();
-        let mixed = fact("The gallery goes with the old legend.", vec![old.id, said.id]);
+        // A shared fact rests on one author's episodes; another's reinforce it.
+        let mut mixed = fact("The gallery goes with the old legend.", vec![old.id]);
+        mixed.reinforced_by = vec![said.id];
         for one in [&ships, &legend, &template, &mixed] {
             store.assert_fact(one, None).await.unwrap();
         }

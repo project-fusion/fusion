@@ -88,7 +88,14 @@ pub(crate) const STEP: &str = "
         forgotten_at TIMESTAMPTZ
     );
     CREATE INDEX IF NOT EXISTS policy_trusted_by_time ON policy_trusted (raised_at);
+    ALTER TABLE policy_trusted ADD COLUMN IF NOT EXISTS key TEXT NOT NULL DEFAULT '';
     CREATE INDEX IF NOT EXISTS policy_trusted_by_key ON policy_trusted (source, key);
+    CREATE TABLE IF NOT EXISTS trust_keys (
+        source TEXT NOT NULL,
+        key TEXT NOT NULL,
+        episode UUID NOT NULL,
+        PRIMARY KEY (source, key)
+    );
 ";
 
 /// The kinds of item a policy can trust: a decision's answer, sent as its
@@ -247,19 +254,20 @@ struct Item {
     source: String,
     key: String,
     kind: Option<String>,
-    /// Whether it replaced an earlier text under the same key.
-    replaced: bool,
-    /// Whether a policy ever raised an earlier text under the same key.
-    trusted_before: bool,
+    /// Whether it is the first text ever written under its key: not an
+    /// edit, nor a removal sent again.
+    first: bool,
+    /// Whether a person, not an agent, is named as its author.
+    by_a_person: bool,
 }
 
 async fn item_of(held: &Database, episode: Id) -> Result<Option<Item>, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     let row = sqlx::query(
-        "SELECT source, key, kind, replaces IS NOT NULL AS replaced,
-                EXISTS (SELECT 1 FROM policy_trusted p
-                        WHERE p.source = source_items.source AND p.key = source_items.key
-                          AND p.episode <> source_items.episode) AS trusted_before
+        "SELECT source, key, kind,
+                COALESCE((SELECT t.episode = source_items.episode FROM trust_keys t
+                          WHERE t.source = source_items.source AND t.key = source_items.key), FALSE) AS first,
+                (principal LIKE 'person:%' OR principal LIKE 'account:%') AS by_a_person
          FROM source_items WHERE episode = $1",
     )
     .bind(episode.0)
@@ -272,8 +280,8 @@ async fn item_of(held: &Database, episode: Id) -> Result<Option<Item>, Refusal> 
             source: row.try_get("source").map_err(failed)?,
             key: row.try_get("key").map_err(failed)?,
             kind: row.try_get("kind").map_err(failed)?,
-            replaced: row.try_get("replaced").map_err(failed)?,
-            trusted_before: row.try_get("trusted_before").map_err(failed)?,
+            first: row.try_get("first").map_err(failed)?,
+            by_a_person: row.try_get("by_a_person").map_err(failed)?,
         })
     })
     .transpose()
@@ -366,10 +374,9 @@ pub async fn raise(
         let Ok(Some(item)) = item_of(held, episode).await else {
             continue;
         };
-        // An answer is trusted once, as first sent: an edited or resent one
-        // waits for a person.
-        let (Some(kind), false, false) = (item.kind.clone(), item.replaced, item.trusted_before)
-        else {
+        // An answer is trusted once, as first sent, and only one a person
+        // is named as writing: an edited or resent one, or an agent's, waits.
+        let (Some(kind), true, true) = (item.kind.clone(), item.first, item.by_a_person) else {
             continue;
         };
         let name = item.source.clone();
@@ -457,8 +464,9 @@ async fn decides(
     let decides = match by.strip_prefix("account:") {
         Some(account) => match authorizer.still(account, organization).await {
             Ok(role) => Some(role.decides()),
-            // Not a member is an answer; anything else is the platform not answering.
-            Err(refusal) if refusal.status == 403 => Some(false),
+            // Not a member, or no such account, is an answer; anything else
+            // is the platform not answering.
+            Err(refusal) if matches!(refusal.status, 401 | 403 | 404) => Some(false),
             Err(_) => None,
         },
         None => Some(false),
@@ -514,7 +522,11 @@ pub async fn rehold(
             }
         }
         // An item forgotten or removed by any path is no longer raised.
-        let present = matches!(store.episode(Id(one.episode)).await, Ok(Some(_)));
+        let present = match store.episode(Id(one.episode)).await {
+            Ok(found) => found.is_some(),
+            // The store did not answer: asked again next pass.
+            Err(_) => continue,
+        };
         if !present {
             if reheld(held, one.episode, "its item is gone").await.is_ok() {
                 lowered += 1;

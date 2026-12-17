@@ -882,6 +882,21 @@ pub async fn keep(
     .execute(&mut *tx)
     .await
     .map_err(failed)?;
+    // The first text ever written under a key a trust policy can raise,
+    // never cleared: an edit, or a removal and resend, is not it, so a
+    // policy trusts an answer once, as first sent (`crate::trusted`).
+    if crate::trusted::TRUSTABLE.contains(&item.kind.as_str()) {
+        sqlx::query(
+            "INSERT INTO trust_keys (source, key, episode) VALUES ($1, $2, $3)
+             ON CONFLICT (source, key) DO NOTHING",
+        )
+        .bind(source)
+        .bind(&item.key)
+        .bind(episode.0)
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    }
     tx.commit().await.map_err(failed)?;
     Ok(())
 }
