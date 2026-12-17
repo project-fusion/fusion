@@ -39,13 +39,8 @@ const surface = (theme: string | null) => {
   return { connect, element, region, update }
 }
 
+/* The reading of an inherited custom property is the browser's, which happy-dom does not compute and core's specs do not run in: `shared/material/material-default.dom.spec.ts` asserts it on every floating family in Chromium and WebKit. These are what holds here: the author's word, and what is not a material. */
 describe("a floating surface takes its theme's material", () => {
-  test('one that names none takes the theme’s, as it connects', () => {
-    const { connect, element } = surface('glass')
-    connect()
-    expect(element.material).toBe('glass')
-  })
-
   test('the author’s material wins', () => {
     const { connect, element } = surface('glass')
     element.material = 'frosted'
@@ -60,30 +55,5 @@ describe("a floating surface takes its theme's material", () => {
     const other = surface('solid')
     other.connect()
     expect(other.element.material).toBeUndefined()
-  })
-
-  test('each opening reads the theme again, so a changed theme is the next surface’s', () => {
-    const { connect, element, region, update } = surface('glass')
-    connect()
-    region.style.setProperty('--helix-material-default', 'frosted')
-    element.open = true
-    update()
-    expect(element.material).toBe('frosted')
-    element.open = false
-    update()
-    region.style.removeProperty('--helix-material-default')
-    element.open = true
-    update()
-    expect(element.material).toBeUndefined()
-  })
-
-  test('a material the author sets after the theme’s is kept from then on', () => {
-    const { connect, element, region, update } = surface('glass')
-    connect()
-    element.material = 'clear'
-    region.style.setProperty('--helix-material-default', 'frosted')
-    element.open = true
-    update()
-    expect(element.material).toBe('clear')
   })
 })

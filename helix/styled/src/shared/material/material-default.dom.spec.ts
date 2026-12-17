@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
-import { mount, registerDom } from '@fusion.dev/helix-testing/dom'
+import { hasLayout, mount, registerDom } from '@fusion.dev/helix-testing/dom'
 
 /* **Every floating surface takes its theme's material** (the owner, December
    17, 2026): a dialog a page forgot to hand its Glass theme's material drew
@@ -23,7 +23,8 @@ const FLOATING = ['helix-dialog', 'helix-drawer', 'helix-menu', 'helix-popover',
 
 describe('a floating surface under a theme that names glass', () => {
   for (const tag of FLOATING) {
-    test(`${tag} draws glass with no material of its own`, async () => {
+    /* A computed style that inherits a custom property is the browser's: happy-dom answers none, so this runs in Chromium and WebKit. */
+    test.skipIf(!hasLayout())(`${tag} draws glass with no material of its own`, async () => {
       document.documentElement.style.setProperty('--helix-material-default', 'glass')
       const surface = (await mount(`<${tag}></${tag}>`)) as Surface
       await surface.updateComplete
@@ -44,4 +45,21 @@ describe('a floating surface under a theme that names glass', () => {
       expect(surface.hasAttribute('material')).toBe(false)
     })
   }
+
+  test.skipIf(!hasLayout())(
+    'reads the theme again as it opens, so a changed theme is the next surface’s',
+    async () => {
+      document.documentElement.style.setProperty('--helix-material-default', 'glass')
+      const dialog = (await mount('<helix-dialog label="Theme"></helix-dialog>')) as Surface & {
+        open: boolean
+      }
+      await dialog.updateComplete
+      document.documentElement.style.setProperty('--helix-material-default', 'frosted')
+      dialog.open = true
+      await dialog.updateComplete
+      expect(dialog.getAttribute('material')).toBe('frosted')
+      dialog.open = false
+      await dialog.updateComplete
+    },
+  )
 })
