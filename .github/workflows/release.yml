@@ -10,6 +10,9 @@ on:
   push:
     branches: [main]
 
+# One release at a time, never cancelled once running. GitHub keeps one run
+# waiting and cancels it for a newer push, so a burst of merges ships as one
+# release: [RELEASING.md](../RELEASING.md#a-burst-of-merges-ships-as-one-release).
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -145,7 +148,7 @@ jobs:
     if: ${{ !cancelled() && needs.intent.result == 'success' && needs.intent.outputs.domains != '[]' && contains(fromJSON('["experimental", "on"]'), vars.PUBLISHING) }}  # dialect:quoted, GitHub's function
     runs-on: ubuntu-26.04
     # The proof waits up to 30 minutes for the registry to serve every tarball,
-    # and reaches that wait about 8 minutes in (measured December 8, 2026).
+    # and reaches that wait about 5 minutes in (measured December 17, 2026).
     timeout-minutes: 55
     strategy:
       # One domain must not take another down with it, and two domains must

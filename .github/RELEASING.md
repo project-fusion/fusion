@@ -263,6 +263,20 @@ picked up by the next push and a release that succeeds closes the window behind
 it. `fetch-depth: 0` and the tags, because the range is the point: a shallow
 clone reports no tags and every domain looks like its first release.
 
+## A burst of merges ships as one release
+
+Releases run one at a time, in one `concurrency` group with
+`cancel-in-progress: false`. GitHub keeps at most one run waiting in a group: a
+newer push cancels the run already waiting, before any of its jobs start, and
+takes its place. So a release in progress is never cancelled, and of a burst of
+merges behind it only the newest runs. The range above is what makes that safe:
+the newest run reads everything since the last release tag, the cancelled run's
+commits included, and spends one number for all of them.
+
+Measured December 17, 2026: run 49997949324, for `289da34f`, was cancelled with
+no job started when `ca85daf3` was pushed, and run 49999142286 released Helix
+and Cortex with that commit in both ranges.
+
 ## The App that writes to `main`
 
 **A GitHub App, because the push has to be allowed and has to be seen.**
