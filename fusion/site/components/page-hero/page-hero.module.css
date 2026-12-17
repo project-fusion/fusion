@@ -39,7 +39,12 @@
     radial-gradient(var(--site-lattice) 1px, transparent 1px)
   );
   background-position: center;
-  background-size: var(--site-lattice-pitch) var(--site-lattice-pitch);
+  /* A property too, for the same reason: a page that draws a field rather than
+     a tile, as Pricing's glow does, sizes it to the hero. */
+  background-size: var(
+    --page-hero-lattice-size,
+    var(--site-lattice-pitch) var(--site-lattice-pitch)
+  );
   content: "";
   inset: 0;
   mask-image: var(--site-lattice-mask);
