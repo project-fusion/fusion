@@ -407,14 +407,14 @@
   position: absolute;
 }
 
-/* **A group's color by its place in the legend**, which is the order of the
-   groups' names: the order `connectGraph` hands out the series in, so each
-   mark is the color its notes are drawn in, in either mode, under the
-   `series` palette. **The mixes are in
+/* **A group's color by its palette slot**, `data-series`: its place in the
+   order of the groups' names, the order `connectGraph` hands out the series
+   in, so each mark is the color its notes are drawn in, in either mode, under
+   the `series` palette, wherever `groupOrder` lists it. **The mixes are in
    sRGB** because the notes are: `mixRgb` in `connect-graph/looks.ts` moves a
    series toward the muted ink and then the primary in RGB, and a swatch mixed
    in oklab would not match the note beside it. */
-[part~="legend-item"]:nth-child(24n + 1),
+[part~="legend-item"][data-series="1"],
 [part~="more-entry"][data-series="1"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -423,7 +423,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 2),
+[part~="legend-item"][data-series="2"],
 [part~="more-entry"][data-series="2"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -432,7 +432,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 3),
+[part~="legend-item"][data-series="3"],
 [part~="more-entry"][data-series="3"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -441,7 +441,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 4),
+[part~="legend-item"][data-series="4"],
 [part~="more-entry"][data-series="4"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -450,7 +450,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 5),
+[part~="legend-item"][data-series="5"],
 [part~="more-entry"][data-series="5"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -459,7 +459,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 6),
+[part~="legend-item"][data-series="6"],
 [part~="more-entry"][data-series="6"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -468,7 +468,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 7),
+[part~="legend-item"][data-series="7"],
 [part~="more-entry"][data-series="7"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -477,7 +477,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 8),
+[part~="legend-item"][data-series="8"],
 [part~="more-entry"][data-series="8"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -486,7 +486,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 9),
+[part~="legend-item"][data-series="9"],
 [part~="more-entry"][data-series="9"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -495,7 +495,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 10),
+[part~="legend-item"][data-series="10"],
 [part~="more-entry"][data-series="10"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -504,7 +504,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 11),
+[part~="legend-item"][data-series="11"],
 [part~="more-entry"][data-series="11"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -513,7 +513,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 12),
+[part~="legend-item"][data-series="12"],
 [part~="more-entry"][data-series="12"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -522,7 +522,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 13),
+[part~="legend-item"][data-series="13"],
 [part~="more-entry"][data-series="13"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -531,7 +531,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 14),
+[part~="legend-item"][data-series="14"],
 [part~="more-entry"][data-series="14"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -540,7 +540,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 15),
+[part~="legend-item"][data-series="15"],
 [part~="more-entry"][data-series="15"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -549,7 +549,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 16),
+[part~="legend-item"][data-series="16"],
 [part~="more-entry"][data-series="16"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -558,7 +558,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 17),
+[part~="legend-item"][data-series="17"],
 [part~="more-entry"][data-series="17"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -567,7 +567,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 18),
+[part~="legend-item"][data-series="18"],
 [part~="more-entry"][data-series="18"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -576,7 +576,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 19),
+[part~="legend-item"][data-series="19"],
 [part~="more-entry"][data-series="19"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -585,7 +585,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 20),
+[part~="legend-item"][data-series="20"],
 [part~="more-entry"][data-series="20"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -594,7 +594,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 21),
+[part~="legend-item"][data-series="21"],
 [part~="more-entry"][data-series="21"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -603,7 +603,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 22),
+[part~="legend-item"][data-series="22"],
 [part~="more-entry"][data-series="22"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -612,7 +612,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 23),
+[part~="legend-item"][data-series="23"],
 [part~="more-entry"][data-series="23"] {
   --_graph-swatch: color-mix(
     in srgb,
@@ -621,7 +621,7 @@
   );
 }
 
-[part~="legend-item"]:nth-child(24n + 24),
+[part~="legend-item"][data-series="24"],
 [part~="more-entry"][data-series="24"] {
   --_graph-swatch: color-mix(
     in srgb,
