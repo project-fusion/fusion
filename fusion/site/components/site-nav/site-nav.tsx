@@ -7,11 +7,13 @@ import { usePathname } from 'next/navigation'
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { PreferencesDrawer } from '@/components/preferences/preferences'
 import { hasMark, ProductMark } from '@/components/product-mark/product-mark'
+import { useAccount } from '@/components/site-account/site-account'
+import { type Account, AccountButton, AccountRows } from '@/components/site-account/site-account-ui'
 import { type Findable, SiteFind } from '@/components/site-find/site-find'
 import { Wordmark } from '@/components/wordmark/wordmark'
 import { CONVERSATION } from '@/content/hartley/hartley'
 import { GROUPS, PRODUCTS, showsState, stateAppearance } from '@/content/products/products'
-import { APP, MAILTO } from '@/utils/site/site'
+import { MAILTO } from '@/utils/site/site'
 import styles from './site-nav.module.css'
 
 /** The id of the box under the bar that each page's strands go quiet behind. */
@@ -181,12 +183,15 @@ function Featured() {
  * The site's destinations in a drawer, wherever a header has no room for them.
  */
 export function SiteMenu({
+  account: given,
   onOpenChange,
   onPreferences,
   open,
   path,
   placement = 'end',
 }: {
+  /** The account, where the bar already asks after it; the tools' menus ask for their own. */
+  account?: Account
   onOpenChange: (open: boolean) => void
   /**
    * Opens the preferences drawer, where the bar has no room to show its own
@@ -211,6 +216,8 @@ export function SiteMenu({
 }) {
   const address = usePathname()
   const pathname = path ?? address
+  const own = useAccount()
+  const account = given ?? own
 
   return (
     <helix-drawer
@@ -218,7 +225,10 @@ export function SiteMenu({
       dismissible
       label="Site navigation"
       onhelix-before-close={() => onOpenChange(false)}
-      onhelix-before-open={() => onOpenChange(true)}
+      onhelix-before-open={() => {
+        account.ask()
+        onOpenChange(true)
+      }}
       open={open}
       placement={placement}
     >
@@ -226,6 +236,10 @@ export function SiteMenu({
         <Wordmark />
       </span>
       <div className={styles.navMenu}>
+        {/* **The account first** (the owner, December 17, 2026): Sign In, or
+            the person and the account's ways into the app, above the
+            products. */}
+        <AccountRows account={account} />
         {/* **Products, as the bar's panel has them**: the two sides, each
             product a link to its page with its mark, its state where it is
             not released, and its places under it. A list and not the tree's
@@ -285,17 +299,6 @@ export function SiteMenu({
         >
           Get in Touch
         </a>
-        {/* The app, which the site reaches and never markets (launch plan
-              D8): a workspace's owner signs in to it from here. */}
-        <a
-          className={styles.navAction}
-          data-button="outlined"
-          data-button-tone="primary"
-          data-density="lg"
-          href={APP}
-        >
-          Sign In
-        </a>
       </helix-flex>
     </helix-drawer>
   )
@@ -320,6 +323,7 @@ export function SiteNav({
   const address = usePathname()
   const pathname = path ?? address
   const [open, setOpen] = useState(false)
+  const account = useAccount()
 
   const [prefsOpen, setPrefsOpen] = useState(false)
   /* The panel that is down, or none. The element itself and never a flag,
@@ -488,23 +492,19 @@ export function SiteNav({
           </helix-icon-button>
         </helix-tooltip>
 
-        {/* **Sign In, as the last thing on the bar** before the menu: the app
-            is reached from here and never marketed (launch plan D8). A quiet
-            link, since the bar's one ask is to read on. On a phone it is in
-            the drawer. */}
-        <a
-          className={`${styles.wideOnly} ${styles.signIn}`}
-          data-button="ghost"
-          href={APP}
-          slot="end"
-        >
-          Sign In
-        </a>
+        {/* **The account, as the last thing on the bar** before the menu
+            (owner item 22, December 16, 2026): the sign-in glyph, or the
+            person, whose menu leads into the app. The app is reached from
+            here and never marketed (launch plan D8). On a phone it heads the
+            drawer. */}
+        <AccountButton account={account} className={styles.wideOnly} />
 
         <helix-button
           class={styles.narrowOnly}
           emphasis="ghost"
           onClick={() => setOpen(true)}
+          onPointerDown={account.ask}
+          onPointerEnter={account.ask}
           slot="end"
         >
           Menu
@@ -518,6 +518,7 @@ export function SiteNav({
           the disclosure, so nesting another one would be two things to open
           before reading a link. */}
       <SiteMenu
+        account={account}
         onOpenChange={setOpen}
         onPreferences={() => {
           setOpen(false)

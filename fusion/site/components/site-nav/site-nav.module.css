@@ -152,13 +152,6 @@
 
 /* ------------------------------------------------------------ the band ---- */
 
-/* Sign In on the bar, at the size of the bar's other words, its text ending
-   on the page's inset as the wordmark starts on it. */
-.signIn {
-  font-size: var(--helix-text-sm);
-  margin-inline-end: calc(var(--helix-space-sm) * -1);
-}
-
 .group {
   display: flex;
   flex-direction: column;
@@ -505,9 +498,23 @@
 }
 
 /* A finger's reach in the drawer, wherever it is: each place a full target
-   tall. */
+   tall, **and a full target wide** (the owner, December 17, 2026). "Docs" is
+   30 pixels of text. The width is a press area past the word's end, so the
+   words keep their spacing: the area reaches 44 into the 16-pixel gap after
+   a short word, as a negative end margin would take back the space a wider
+   box added. */
 .navMenu .places a {
   min-block-size: var(--helix-size-target);
+  position: relative;
+}
+
+.navMenu .places a::after {
+  content: "";
+  inset-block: 0;
+  inset-inline-start: 0;
+  min-inline-size: var(--helix-size-target);
+  inline-size: 100%;
+  position: absolute;
 }
 
 /* The places' targets reach up into the name's row, so the links sit under
