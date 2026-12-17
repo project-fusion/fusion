@@ -315,8 +315,9 @@ pub async fn approve(
         .ok_or_else(|| Refusal::new(500, "storage", "The source was not kept."))
 }
 
-/// Writes `name`'s grant as `approval` says, for `by` at `now`, in `tx`:
-/// approving by hand and approving a source's request both write it.
+/// Writes `name`'s grant as `approval` says, for `by` at `now`, in `tx`, and
+/// closes any request still open for the name: approving by hand and
+/// approving a source's request both write it.
 ///
 /// # Errors
 ///
@@ -355,6 +356,17 @@ pub(crate) async fn write_grant(
     .bind(now)
     .bind(&approval.environment)
     .bind(approval.acknowledge)
+    .execute(&mut **tx)
+    .await
+    .map_err(failed)?;
+    // A request still open for the name is answered by this grant.
+    sqlx::query(
+        "UPDATE source_requests SET state = 'superseded', decided_by = $2, decided_at = $3
+             WHERE name = $1 AND state = 'open'",
+    )
+    .bind(name)
+    .bind(by)
+    .bind(now)
     .execute(&mut **tx)
     .await
     .map_err(failed)?;
