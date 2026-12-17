@@ -3013,8 +3013,9 @@ impl Postgres {
     }
 
     /// How many current facts sources wrote are held, untrusted until a
-    /// person confirms them: the count of what `page` lists with `held`, as
-    /// the review shows it, in one read. Nothing in a store that is not shared.
+    /// person confirms them: the held facts a source wrote, of those `page`
+    /// lists with `held`, as the review shows them, in one read. Nothing in a
+    /// store that is not shared.
     ///
     /// # Errors
     ///

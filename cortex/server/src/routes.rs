@@ -787,9 +787,9 @@ impl Server {
         ))
     }
 
-    /// `GET facts/held`: how many facts sources wrote wait for a person's
-    /// yes, as `GET facts?held=true` lists them for the review, counted in
-    /// one read, for a page that polls what waits.
+    /// `GET facts/held`: how many held facts a source wrote wait for a
+    /// person's yes, those of `GET facts?held=true` that the review lists,
+    /// counted in one read, for a page that polls what waits.
     async fn held_count(on: &On<'_>) -> Answered {
         let held = on.store.held_from_sources().await.map_err(stored)?;
         Ok(answer(StatusCode::OK, json!({ "held": held })))
