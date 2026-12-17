@@ -117,7 +117,21 @@ const INDEXES: &[&str] = &[
 ///
 /// The `pgvector` column is no step, because it exists only where the server
 /// has the extension: [`Postgres::over`] adds it when it opens a database.
-const STEPS: &[&str] = &[MEMORY, MODEL, TRUST];
+/// The contests past a fact's first, added on December 17, 2026. A fact's
+/// `contests` column holds its first open contest; each further one is a row
+/// here, and [`Postgres::settle_contests`] promotes a row into the column when
+/// the column's contest ends, so the column is set whenever any is open.
+const CONTESTS: &str = "
+    CREATE TABLE IF NOT EXISTS fact_contests (
+        fact UUID NOT NULL REFERENCES facts (id) ON DELETE CASCADE,
+        contested UUID NOT NULL REFERENCES facts (id) ON DELETE CASCADE,
+        recorded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (fact, contested)
+    );
+    CREATE INDEX IF NOT EXISTS fact_contests_by_contested ON fact_contests (contested);
+";
+
+const STEPS: &[&str] = &[MEMORY, MODEL, TRUST, CONTESTS];
 
 /// The columns a fact is read from. `SELECT *` would also read the generated
 /// `vector` column, whose type a schema without `pgvector` does not have.
@@ -706,13 +720,52 @@ impl Postgres {
         self
     }
 
+    /// Each contest past a fact's first: the fact, and the fact it
+    /// contests.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the database fails.
+    pub async fn further_contests(&self) -> Result<Vec<(Id, Id)>> {
+        let mut transaction = self.database.begin().await?;
+        let pairs = self
+            .database
+            .query("SELECT fact, contested FROM fact_contests ORDER BY recorded_at, fact")
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?
+            .iter()
+            .map(|row| -> Result<(Id, Id)> {
+                Ok((
+                    Id(row.try_get("fact").map_err(storage_error)?),
+                    Id(row.try_get("contested").map_err(storage_error)?),
+                ))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(pairs)
+    }
+
+    /// Whether the facts `a` and `b` are in contest, either way, in a
+    /// column or a row.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the database fails.
+    pub async fn contested_pair(&self, a: Id, b: Id) -> Result<bool> {
+        let mut transaction = self.database.begin().await?;
+        let found = self.in_contest(&mut transaction, a.0, b.0).await?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(found)
+    }
+
     /// Records a contest between the current facts `fact` and `earlier`, as
     /// `contest::check` found them, where both are of one scope and
     /// neither contests the other: the less trusted contests the more
     /// trusted, as consolidation points a contest, and at one trust the
-    /// later written contests the earlier. The fact that contests must
-    /// contest nothing yet. It replaces neither: a person settles it. Whether
-    /// it recorded one.
+    /// later written contests the earlier. A fact's first contest goes in
+    /// its `contests` column and each further one in `fact_contests`. It
+    /// replaces neither: a person settles it. Whether it recorded one.
     ///
     /// # Errors
     ///
@@ -752,6 +805,15 @@ impl Postgres {
         } else {
             (b.2, a.2)
         };
+        // A pair already in contest, either way, in a column or a row, stays
+        // as it is.
+        if self.in_contest(&mut transaction, challenger, held).await? {
+            transaction.commit().await.map_err(storage_error)?;
+            return Ok(false);
+        }
+        // Its first contest goes in its column, which every reader reads;
+        // each further one is a row, which the column takes when its own
+        // contest ends.
         let contested = self
             .database
             .query(
@@ -761,8 +823,7 @@ impl Postgres {
                        AND challenger.contests IS NULL
                        AND challenger.superseded_by IS NULL AND held.superseded_by IS NULL
                        AND challenger.scope IS NOT DISTINCT FROM held.scope
-                       AND challenger.scope_name IS NOT DISTINCT FROM held.scope_name
-                       AND held.contests IS DISTINCT FROM challenger.id",
+                       AND challenger.scope_name IS NOT DISTINCT FROM held.scope_name",
             )
             .bind(challenger)
             .bind(held)
@@ -770,7 +831,26 @@ impl Postgres {
             .await
             .map_err(storage_error)?
             .rows_affected()
-            == 1;
+            == 1
+            || self
+                .database
+                .query(
+                    "INSERT INTO fact_contests (fact, contested)
+                         SELECT challenger.id, held.id FROM facts AS challenger, facts AS held
+                         WHERE challenger.id = $1 AND held.id = $2
+                           AND challenger.contests IS NOT NULL
+                           AND challenger.superseded_by IS NULL AND held.superseded_by IS NULL
+                           AND challenger.scope IS NOT DISTINCT FROM held.scope
+                           AND challenger.scope_name IS NOT DISTINCT FROM held.scope_name
+                     ON CONFLICT DO NOTHING",
+                )
+                .bind(challenger)
+                .bind(held)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?
+                .rows_affected()
+                == 1;
         if contested {
             self.log_facts(&mut transaction, "fact.contested", &[challenger])
                 .await?;
@@ -972,13 +1052,7 @@ impl Postgres {
             }
         }
         if let Some((_, older)) = best {
-            self.database
-                .query("UPDATE facts SET contests = $1 WHERE id = $2")
-                .bind(older)
-                .bind(fact)
-                .execute(&mut *connection)
-                .await
-                .map_err(storage_error)?;
+            self.add_contest(connection, fact, older).await?;
         }
         Ok(revived)
     }
@@ -1171,17 +1245,7 @@ impl Postgres {
             .map(|id| (Id(*id), links.get(&Id(*id)).copied().flatten()))
             .collect();
         let reinstated = self.repoint(&mut transaction, &doomed_links).await?;
-        let uncontested: Vec<uuid::Uuid> = self
-            .database
-            .scalar(
-                "UPDATE facts SET contests = NULL
-                 WHERE contests = ANY($1::uuid[]) AND NOT (id = ANY($1::uuid[]))
-                 RETURNING id",
-            )
-            .bind(&doomed)
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
+        let uncontested = self.settle_contests(&mut transaction, &doomed).await?;
         // The facts, and the reverse index over them with the rows.
         for sql in [
             "DELETE FROM facts WHERE id = ANY($1::uuid[])",
@@ -1557,13 +1621,7 @@ impl Store for Postgres {
             .may_supersede(&mut transaction, head, owner.as_deref())
             .await?;
         if old > new || !allowed {
-            self.database
-                .query("UPDATE facts SET contests = $1 WHERE id = $2")
-                .bind(head.0)
-                .bind(target.0)
-                .execute(&mut *transaction)
-                .await
-                .map_err(storage_error)?;
+            self.add_contest(&mut transaction, target.0, head.0).await?;
             self.log_facts(&mut transaction, "fact.contested", &[target.0])
                 .await?;
             transaction.commit().await.map_err(storage_error)?;
@@ -1919,30 +1977,21 @@ impl Store for Postgres {
             let (newest, touched) = self.touched(&mut transaction, &ids).await?;
             // The owners in the same snapshot as the facts, so a reader is
             // told where each came from as it stood, in no second read.
-            let owners: HashMap<Id, String> = self
-                .database
-                .query(
-                    "SELECT id, owner FROM facts WHERE id = ANY($1::uuid[]) AND owner IS NOT NULL",
-                )
-                .bind(&ids)
-                .fetch_all(&mut *transaction)
-                .await
-                .map_err(storage_error)?
-                .iter()
-                .map(|row| -> Result<(Id, String)> {
-                    Ok((
-                        Id(row.try_get("id").map_err(storage_error)?),
-                        row.try_get("owner").map_err(storage_error)?,
-                    ))
-                })
-                .collect::<Result<_>>()?;
+            let owners = self.owners_in(&mut transaction, &ids).await?;
             (Some(newest), touched, owners)
         } else {
             (None, HashMap::new(), HashMap::new())
         };
+        // Each contest past a fact's first, read in the same snapshot.
+        let further = self.further_in(&mut transaction).await?;
         transaction.commit().await.map_err(storage_error)?;
         let pending: Vec<Id> = pending.into_iter().map(Id).collect();
         let mut graph = Graph::of(facts, episodes, &pending, reading);
+        graph.add_contests(
+            further
+                .into_iter()
+                .map(|(fact, contested)| (Id(fact), Id(contested))),
+        );
         for node in graph.facts.iter_mut().chain(graph.superseded.iter_mut()) {
             node.seq = touched.get(&node.id).copied();
         }
@@ -1990,13 +2039,7 @@ impl Store for Postgres {
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?;
-        let uncontested: Vec<uuid::Uuid> = self
-            .database
-            .scalar("UPDATE facts SET contests = NULL WHERE contests = $1 RETURNING id")
-            .bind(fact.0)
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
+        let uncontested = self.settle_contests(&mut transaction, &[fact.0]).await?;
         self.consolidate(&mut transaction, &sources).await?;
         self.log_forgotten(&mut transaction, &[fact.0], &[]).await?;
         self.log_side_effects(&mut transaction, &reinstated, &[], &uncontested)
@@ -2335,6 +2378,184 @@ impl Postgres {
     /// (current again because what superseded them lost trust) as
     /// `fact.reinstated`, and `uncontested` (the fact they contested went) as
     /// `fact.uncontested`.
+    /// Ends every contest that `facts` take part in, made by them or
+    /// against them, in the column and in `fact_contests` alike, and then
+    /// promotes the oldest remaining row of each fact whose column is empty
+    /// into it, so a fact's column is set whenever any contest of its is
+    /// open. Every way a contest ends goes through here. Returns the facts
+    /// left contesting nothing, for the log.
+    async fn settle_contests(
+        &self,
+        connection: &mut PgConnection,
+        facts: &[uuid::Uuid],
+    ) -> Result<Vec<uuid::Uuid>> {
+        if facts.is_empty() {
+            return Ok(Vec::new());
+        }
+        let cleared: Vec<uuid::Uuid> = self
+            .database
+            .scalar(
+                "UPDATE facts SET contests = NULL
+                 WHERE contests IS NOT NULL
+                   AND (contests = ANY($1::uuid[]) OR id = ANY($1::uuid[]))
+                 RETURNING id",
+            )
+            .bind(facts)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        self.database
+            .query(
+                "DELETE FROM fact_contests
+                 WHERE fact = ANY($1::uuid[]) OR contested = ANY($1::uuid[])",
+            )
+            .bind(facts)
+            .execute(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        let promoted = self.promote(connection, &cleared).await?;
+        Ok(cleared
+            .into_iter()
+            .filter(|id| !promoted.contains(id) && !facts.contains(id))
+            .collect())
+    }
+
+    /// Moves the oldest row of each of `facts` whose column is empty into
+    /// the column. Returns the facts it promoted a row for.
+    async fn promote(
+        &self,
+        connection: &mut PgConnection,
+        facts: &[uuid::Uuid],
+    ) -> Result<Vec<uuid::Uuid>> {
+        if facts.is_empty() {
+            return Ok(Vec::new());
+        }
+        let promoted: Vec<uuid::Uuid> = self
+            .database
+            .scalar(
+                "WITH oldest AS (
+                     SELECT DISTINCT ON (fc.fact) fc.fact, fc.contested
+                         FROM fact_contests fc JOIN facts f ON f.id = fc.fact
+                         WHERE fc.fact = ANY($1::uuid[]) AND f.contests IS NULL
+                           AND f.superseded_by IS NULL
+                         ORDER BY fc.fact, fc.recorded_at, fc.contested
+                 ),
+                 moved AS (
+                     DELETE FROM fact_contests fc USING oldest
+                         WHERE fc.fact = oldest.fact AND fc.contested = oldest.contested
+                         RETURNING fc.fact, fc.contested
+                 )
+                 UPDATE facts SET contests = moved.contested
+                     FROM moved WHERE facts.id = moved.fact
+                 RETURNING facts.id",
+            )
+            .bind(facts)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        Ok(promoted)
+    }
+
+    /// Records that `fact` contests `held`, unguarded, for a write that has
+    /// decided it: in `fact`'s column where it is empty, else as a row, so a
+    /// contest already open is never overwritten.
+    async fn add_contest(
+        &self,
+        connection: &mut PgConnection,
+        fact: uuid::Uuid,
+        held: uuid::Uuid,
+    ) -> Result<()> {
+        let set = self
+            .database
+            .query("UPDATE facts SET contests = $2 WHERE id = $1 AND (contests IS NULL OR contests = $2)")
+            .bind(fact)
+            .bind(held)
+            .execute(&mut *connection)
+            .await
+            .map_err(storage_error)?
+            .rows_affected()
+            == 1;
+        if !set {
+            self.database
+                .query(
+                    "INSERT INTO fact_contests (fact, contested) VALUES ($1, $2)
+                     ON CONFLICT DO NOTHING",
+                )
+                .bind(fact)
+                .bind(held)
+                .execute(&mut *connection)
+                .await
+                .map_err(storage_error)?;
+        }
+        Ok(())
+    }
+
+    /// The owner of each of `facts` that has one, read on `connection`.
+    async fn owners_in(
+        &self,
+        connection: &mut PgConnection,
+        facts: &[uuid::Uuid],
+    ) -> Result<HashMap<Id, String>> {
+        self.database
+            .query("SELECT id, owner FROM facts WHERE id = ANY($1::uuid[]) AND owner IS NOT NULL")
+            .bind(facts)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(storage_error)?
+            .iter()
+            .map(|row| -> Result<(Id, String)> {
+                Ok((
+                    Id(row.try_get("id").map_err(storage_error)?),
+                    row.try_get("owner").map_err(storage_error)?,
+                ))
+            })
+            .collect()
+    }
+
+    /// Each contest past a fact's first, read on `connection`.
+    async fn further_in(
+        &self,
+        connection: &mut PgConnection,
+    ) -> Result<Vec<(uuid::Uuid, uuid::Uuid)>> {
+        self.database
+            .query("SELECT fact, contested FROM fact_contests")
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(storage_error)?
+            .iter()
+            .map(|row| -> Result<(uuid::Uuid, uuid::Uuid)> {
+                Ok((
+                    row.try_get("fact").map_err(storage_error)?,
+                    row.try_get("contested").map_err(storage_error)?,
+                ))
+            })
+            .collect()
+    }
+
+    /// Whether `a` and `b` are in contest either way, in the column or a row.
+    async fn in_contest(
+        &self,
+        connection: &mut PgConnection,
+        a: uuid::Uuid,
+        b: uuid::Uuid,
+    ) -> Result<bool> {
+        self.database
+            .scalar(
+                "SELECT EXISTS (
+                     SELECT 1 FROM facts
+                         WHERE (id = $1 AND contests = $2) OR (id = $2 AND contests = $1)
+                     UNION ALL
+                     SELECT 1 FROM fact_contests
+                         WHERE (fact = $1 AND contested = $2) OR (fact = $2 AND contested = $1)
+                 )",
+            )
+            .bind(a)
+            .bind(b)
+            .fetch_one(&mut *connection)
+            .await
+            .map_err(storage_error)
+    }
+
     async fn log_side_effects(
         &self,
         connection: &mut PgConnection,
@@ -3303,32 +3524,41 @@ impl Postgres {
         // Confirming one side of a contest ends it: the confirmed fact stands,
         // and the one it contested, and every one that contested it, are
         // superseded by it.
-        let contested: Option<uuid::Uuid> = self
+        // What it contests, in its column and its rows.
+        let contested: Vec<uuid::Uuid> = self
             .database
-            .scalar("SELECT contests FROM facts WHERE id = $1")
-            .bind(fact.0)
-            .fetch_one(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        let mut rivals: Vec<uuid::Uuid> = self
-            .database
-            .scalar("SELECT id FROM facts WHERE contests = $1 AND superseded_by IS NULL")
+            .scalar(
+                "SELECT contests FROM facts WHERE id = $1 AND contests IS NOT NULL
+                 UNION SELECT contested FROM fact_contests WHERE fact = $1",
+            )
             .bind(fact.0)
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
-        if let Some(contested) = contested {
-            let links = self.chain(&mut *transaction, Id(contested)).await?;
-            if let Some(head) = super::head(&links, Id(contested)) {
-                if head != fact {
+        // And what contests it, in their columns and their rows.
+        let mut rivals: Vec<uuid::Uuid> = self
+            .database
+            .scalar(
+                "SELECT id FROM facts WHERE contests = $1 AND superseded_by IS NULL
+                 UNION SELECT fc.fact FROM fact_contests fc JOIN facts f ON f.id = fc.fact
+                     WHERE fc.contested = $1 AND f.superseded_by IS NULL",
+            )
+            .bind(fact.0)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        for older in &contested {
+            let links = self.chain(&mut *transaction, Id(*older)).await?;
+            if let Some(head) = super::head(&links, Id(*older)) {
+                if head != fact && !rivals.contains(&head.0) {
                     rivals.push(head.0);
                 }
             }
         }
-        if !rivals.is_empty() || contested.is_some() {
+        if !rivals.is_empty() || !contested.is_empty() {
             self.database
                 .query(
-                    "UPDATE facts SET superseded_by = $1, contests = NULL
+                    "UPDATE facts SET superseded_by = $1
                      WHERE id = ANY($2::uuid[]) AND superseded_by IS NULL",
                 )
                 .bind(fact.0)
@@ -3336,12 +3566,13 @@ impl Postgres {
                 .execute(&mut *transaction)
                 .await
                 .map_err(storage_error)?;
-            self.database
-                .query("UPDATE facts SET contests = NULL WHERE id = $1")
-                .bind(fact.0)
-                .execute(&mut *transaction)
-                .await
-                .map_err(storage_error)?;
+            // The contests end in one place: the confirmed fact's own, and
+            // every one its rivals and the facts it contested took part in.
+            let ended: Vec<uuid::Uuid> = std::iter::once(fact.0)
+                .chain(rivals.iter().copied())
+                .chain(contested.iter().copied())
+                .collect();
+            self.settle_contests(&mut *transaction, &ended).await?;
         }
         Ok(rivals)
     }
@@ -3619,39 +3850,41 @@ impl Postgres {
         if rows.len() != 2 || scope(&rows[0])? != scope(&rows[1])? {
             return Ok(false);
         }
+        // A contest between the two, in a column or a row, either way, where
+        // what one contests leads by its successors to the other. `ended`
+        // gathers each fact a contest between them names.
+        let mut ended: Vec<uuid::Uuid> = vec![other.0];
         let mut in_contest = false;
-        for row in &rows {
-            let id = Id(row.try_get("id").map_err(storage_error)?);
-            let contests: Option<uuid::Uuid> = row.try_get("contests").map_err(storage_error)?;
-            let rival = if id == standing { other } else { standing };
-            if let Some(contested) = contests {
-                let links = self.chain(&mut transaction, Id(contested)).await?;
-                in_contest |= super::head(&links, Id(contested)) == Some(rival);
+        for (id, rival) in [(standing, other), (other, standing)] {
+            let contested: Vec<uuid::Uuid> = self
+                .database
+                .scalar(
+                    "SELECT contests FROM facts WHERE id = $1 AND contests IS NOT NULL
+                     UNION SELECT contested FROM fact_contests WHERE fact = $1",
+                )
+                .bind(id.0)
+                .fetch_all(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+            for older in contested {
+                let links = self.chain(&mut transaction, Id(older)).await?;
+                if super::head(&links, Id(older)) == Some(rival) {
+                    in_contest = true;
+                    ended.push(older);
+                }
             }
         }
         if !in_contest {
             return Ok(false);
         }
-        for (sql, first, second) in [
-            (
-                "UPDATE facts SET superseded_by = $1 WHERE id = $2",
-                standing,
-                other,
-            ),
-            (
-                "UPDATE facts SET contests = NULL WHERE id = $1 OR id = $2",
-                standing,
-                other,
-            ),
-        ] {
-            self.database
-                .query(sql)
-                .bind(first.0)
-                .bind(second.0)
-                .execute(&mut *transaction)
-                .await
-                .map_err(storage_error)?;
-        }
+        self.database
+            .query("UPDATE facts SET superseded_by = $1 WHERE id = $2")
+            .bind(standing.0)
+            .bind(other.0)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        self.settle_contests(&mut transaction, &ended).await?;
         self.log_facts(&mut transaction, "fact.superseded", &[other.0])
             .await?;
         self.log_facts(&mut transaction, "fact.resolved", &[standing.0])
@@ -4600,6 +4833,127 @@ mod tests {
             assert_eq!((earlier.contests, earlier.superseded_by), (None, None));
             let log = store.changes(0, 100).await.unwrap();
             assert_eq!(log.last().unwrap().kind, "fact.contested");
+        })
+        .await;
+    }
+
+    /// Three facts of one scope by one author, written in order: x, y, z.
+    async fn three(store: &Postgres) -> (Id, Id, Id) {
+        let mut ids = Vec::new();
+        for text in [
+            "the addendum is signed",
+            "the addendum is pending",
+            "the addendum is void",
+        ] {
+            let said = by("alice", "web", text);
+            store.record(&said).await.unwrap();
+            let fact = Fact::new(text, vec![said.id], 0.8);
+            store.assert_fact(&fact, None).await.unwrap();
+            ids.push(fact.id);
+        }
+        (ids[0], ids[1], ids[2])
+    }
+
+    #[tokio::test]
+    async fn a_fact_contests_many_and_settling_the_first_promotes_the_next() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let (y, z, x) = three(&store).await;
+            // x, the latest, contests y in its column and z in a row.
+            assert!(store.contest(x, y).await.unwrap());
+            assert!(store.contest(x, z).await.unwrap());
+            assert!(
+                !store.contest(y, x).await.unwrap(),
+                "never back, column or row"
+            );
+            assert!(
+                !store.contest(z, x).await.unwrap(),
+                "never back, column or row"
+            );
+            assert!(!store.contest(x, z).await.unwrap(), "once");
+            assert_eq!(store.fact(x).await.unwrap().unwrap().contests, Some(y));
+            assert_eq!(store.further_contests().await.unwrap(), vec![(x, z)]);
+            let graph = store.graph(&Reading::every()).await.unwrap();
+            let contested: Vec<Id> = graph
+                .facts
+                .iter()
+                .filter(|node| node.contested)
+                .map(|node| node.id)
+                .collect();
+            assert!(
+                contested.contains(&y) && contested.contains(&z),
+                "the graph sees both"
+            );
+
+            // x stands over y: the column's contest ends, and z's row takes
+            // the column in the same write.
+            assert!(store.resolve(x, y).await.unwrap());
+            assert_eq!(
+                store.fact(x).await.unwrap().unwrap().contests,
+                Some(z),
+                "promoted"
+            );
+            assert_eq!(store.further_contests().await.unwrap(), Vec::new());
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn confirming_a_fact_ends_every_contest_it_takes_part_in() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let (y, z, x) = three(&store).await;
+            assert!(store.contest(x, y).await.unwrap());
+            assert!(store.contest(x, z).await.unwrap());
+            store.confirm(x, "person:alice").await.unwrap();
+            let standing = store.fact(x).await.unwrap().unwrap();
+            assert_eq!(
+                standing.contests, None,
+                "the confirmed fact contests nothing after"
+            );
+            assert_eq!(
+                store.further_contests().await.unwrap(),
+                Vec::new(),
+                "nor in a row"
+            );
+            for rival in [y, z] {
+                assert_eq!(
+                    store.fact(rival).await.unwrap().unwrap().superseded_by,
+                    Some(x)
+                );
+            }
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn settling_a_rows_contest_leaves_the_column_and_forgetting_promotes() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let (y, z, v) = three(&store).await;
+            let said = by("alice", "web", "the addendum is lost");
+            store.record(&said).await.unwrap();
+            let x = Fact::new("the addendum is lost", vec![said.id], 0.8);
+            store.assert_fact(&x, None).await.unwrap();
+            let x = x.id;
+            // x, the latest, contests y in its column, and z and v in rows.
+            assert!(store.contest(x, y).await.unwrap());
+            assert!(store.contest(x, z).await.unwrap());
+            assert!(store.contest(x, v).await.unwrap());
+
+            // x stands over z, a row's: the column's contest with y stays.
+            assert!(store.resolve(x, z).await.unwrap());
+            assert_eq!(store.fact(x).await.unwrap().unwrap().contests, Some(y));
+            assert_eq!(store.further_contests().await.unwrap(), vec![(x, v)]);
+
+            // y forgotten: its contest ends, and v's row takes the column.
+            assert!(store.delete_fact(y).await.unwrap());
+            assert_eq!(
+                store.fact(x).await.unwrap().unwrap().contests,
+                Some(v),
+                "promoted"
+            );
+            assert_eq!(store.further_contests().await.unwrap(), Vec::new());
         })
         .await;
     }

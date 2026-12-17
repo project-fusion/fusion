@@ -204,7 +204,7 @@ enum Recorded {
     New,
     /// The pair stood already, or one side is no longer current.
     Already,
-    /// The store set it aside: the fact that would contest contests another.
+    /// The store set it aside, as across scopes.
     Dropped,
 }
 
@@ -605,21 +605,16 @@ impl Worker {
         if written {
             return Ok(Recorded::New);
         }
-        // Not written: the pair stands already, one side is no longer
-        // current, or the fact that would contest contests another.
+        // Not written: the pair stands already, in a column or a row, one
+        // side is no longer current, or the store set it aside.
         let later = store.fact(pair.fact).await?;
         let earlier = store.fact(pair.earlier).await?;
-        Ok(match (later, earlier) {
-            (Some(later), Some(earlier))
-                if later.superseded_by.is_none()
-                    && earlier.superseded_by.is_none()
-                    && later.contests != Some(earlier.id)
-                    && earlier.contests != Some(later.id) =>
-            {
-                Recorded::Dropped
-            }
-            _ => Recorded::Already,
-        })
+        let current = matches!((&later, &earlier), (Some(later), Some(earlier))
+            if later.superseded_by.is_none() && earlier.superseded_by.is_none());
+        if !current || store.contested_pair(pair.fact, pair.earlier).await? {
+            return Ok(Recorded::Already);
+        }
+        Ok(Recorded::Dropped)
     }
 
     /// Forgets each source item's old episode whose new text is now

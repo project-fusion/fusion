@@ -713,9 +713,11 @@ impl Server {
     /// 17, 2026); only an owner or admin settles a contest.
     async fn contested(on: &On<'_>) -> Answered {
         let current = on.store.current_facts().await.map_err(stored)?;
+        let further = on.store.further_contests().await.map_err(stored)?;
         let named: std::collections::HashSet<Id> = current
             .iter()
             .filter_map(|fact| fact.contests.map(|other| [fact.id, other]))
+            .chain(further.iter().map(|(fact, other)| [*fact, *other]))
             .flatten()
             .collect();
         let chosen: Vec<&fusion_cortex_engram::Fact> = current

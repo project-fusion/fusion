@@ -358,6 +358,34 @@ impl Graph {
         }
     }
 
+    /// Adds each of `pairs`, a fact and a fact it contests past its first,
+    /// where the graph holds both: a `contests` edge, and the contested fact
+    /// marked contested, so `why` and a reader see every open contest.
+    pub fn add_contests(&mut self, pairs: impl IntoIterator<Item = (Id, Id)>) {
+        let held: HashSet<Id> = self
+            .facts
+            .iter()
+            .chain(&self.superseded)
+            .map(|node| node.id)
+            .collect();
+        let mut contested = HashSet::new();
+        for (from, to) in pairs {
+            if held.contains(&from) && held.contains(&to) {
+                self.edges.push(Edge {
+                    from,
+                    to,
+                    kind: Kind::Contests,
+                });
+                contested.insert(to);
+            }
+        }
+        for node in self.facts.iter_mut().chain(self.superseded.iter_mut()) {
+            node.contested |= contested.contains(&node.id);
+        }
+        self.edges.sort();
+        self.edges.dedup();
+    }
+
     /// Keeps the newest `most` current facts, in the order they were made,
     /// and what they reach: the facts they replaced, as far back as the
     /// graph holds, and the episodes they and those rest on or were said
