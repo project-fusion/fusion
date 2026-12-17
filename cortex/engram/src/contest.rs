@@ -299,7 +299,7 @@ mod tests {
         );
         let done = check(
             &provider,
-            &[unsigned.clone()],
+            std::slice::from_ref(&unsigned),
             &current,
             &Options::default(),
         )
@@ -330,7 +330,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(done.calls, 0);
-        assert!(done.found.is_empty());
+        assert_eq!(done.found, Vec::<Found>::new());
         assert_eq!(done.checked.len(), 2);
     }
 
@@ -347,14 +347,10 @@ mod tests {
             2,
         );
         let provider = Scripted::new("scripted/1", vec![]);
-        let done = check(
-            &provider,
-            &[signed.clone()],
-            &[signed, unsigned],
-            &Options::default(),
-        )
-        .await
-        .unwrap();
+        let both = [signed, unsigned];
+        let done = check(&provider, &both[..1], &both, &Options::default())
+            .await
+            .unwrap();
         assert_eq!(done.calls, 0, "the earlier fact has nothing before it");
     }
 
@@ -369,13 +365,13 @@ mod tests {
         let provider = Scripted::new("scripted/1", vec![Ok(reply("not json"))]);
         let done = check(
             &provider,
-            &[unsigned.clone()],
-            &[signed, unsigned.clone()],
+            std::slice::from_ref(&unsigned),
+            &[signed, unsigned.clone()][..],
             &Options::default(),
         )
         .await
         .unwrap();
         assert_eq!(done.failed, vec![unsigned.id]);
-        assert!(done.checked.is_empty());
+        assert_eq!(done.checked, Vec::<Id>::new());
     }
 }
