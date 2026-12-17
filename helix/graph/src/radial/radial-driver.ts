@@ -423,6 +423,33 @@ export const radialDriver = (
     container.style.position = 'relative'
   }
   container.append(back)
+  /**
+   * The way back's box in the drawing's box, in pixels, while a group is
+   * focused, so no name runs under it: a column framed again by a legend's
+   * filter put its top name under the button (the owner's map, December 17,
+   * 2026). Before the button has a layout, its size from its own text.
+   */
+  const backBox = (): Box | undefined => {
+    if (focus === undefined) {
+      return undefined
+    }
+    const at = back.getBoundingClientRect()
+    const origin = container.getBoundingClientRect()
+    if (at.width > 0 && at.height > 0) {
+      return {
+        bottom: at.bottom - origin.top,
+        left: at.left - origin.left,
+        right: at.right - origin.left,
+        top: at.top - origin.top,
+      }
+    }
+    return {
+      bottom: BACK_INSET + BACK_HEIGHT,
+      left: BACK_INSET,
+      right: BACK_INSET + pixelsOf(back.textContent ?? '', 13) + 26,
+      top: BACK_INSET,
+    }
+  }
 
   const nodes = new Map<string, DrawnNode>()
   /* Each drawn link's chosen curve, kept until the layout or the scale moves. */
@@ -1329,7 +1356,8 @@ export const radialDriver = (
       right: view.x + (box.right - width / 2) / view.scale,
       top: view.y + (box.top - height / 2) / view.scale,
     })
-    const chrome = chromeOver(container).map(toDrawing)
+    const way = backBox()
+    const chrome = [...chromeOver(container), ...(way ? [way] : [])].map(toDrawing)
     const inside = (box: Box): boolean => {
       const edge = toDrawing({ bottom: height - 4, left: 4, right: width - 4, top: 4 })
       return (
@@ -1353,13 +1381,14 @@ export const radialDriver = (
       font = size,
       faint = false,
     ): void => {
-      /* A plate of the ground behind the name, so no line crosses its text. */
+      /* **A halo of the ground behind the glyphs, and no plate**, so a line
+         that passes under a name never crosses its text, and on a glass or
+         transparent frame no box shows round each name (the owner's map,
+         December 17, 2026). The names layer paints the stroke first. */
       const wide = widthOf(text, font)
       const left = anchor === 'start' ? x : anchor === 'end' ? x - wide : x - wide / 2
-      const pad = 3 / view.scale
       drawn.push({ bottom: y + font * 0.32, left, right: left + wide, top: y - font * 0.92 })
       marks.push(
-        `<rect x="${left - pad}" y="${y - font * 0.92}" width="${wide + pad * 2}" height="${font * 1.24}" rx="${3 / view.scale}" fill="${current.ground}" stroke="none"/>`,
         `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${font}" font-weight="${strong ? 600 : 500}" fill="${strong ? current.ink : current.quiet}" fill-opacity="${faint ? 0.7 : 1}" stroke="${current.ground}" stroke-width="${halo * 2}">${escaped(text)}</text>`,
       )
     }
@@ -1425,7 +1454,7 @@ export const radialDriver = (
       const font = width >= 900 ? OPENED_NAME : NAME
       const big = font / view.scale
       const line = big * 1.25
-      const controls = chromeOver(container)
+      const controls = [...chromeOver(container), ...(way ? [way] : [])]
       /* **A crowded column names each note in one line**, and more as the
          view moves in: the rows a name takes are the rows its place holds,
          a unit of the drawing apart, after a gap, so 44 notes of two lines
@@ -1440,12 +1469,13 @@ export const radialDriver = (
         const look = current.node(node.id)
         return (groupOf(node.id) === focus || guest(node.id)) && !look.hidden
       })
-      /* The named in full last, so their plates sit over the rows beside them. */
+      /* The named in full first, and a row beside one that its lines would cover is left unnamed, since no plate hides it. */
       const whole = (id: string): boolean => {
         const look = current.node(id)
         return look.selected || look.keyed === true || id === hovered
       }
-      column.sort((one, other) => Number(whole(one.id)) - Number(whole(other.id)))
+      column.sort((one, other) => Number(whole(other.id)) - Number(whole(one.id)))
+      const covered: Box[] = []
       for (const node of column) {
         const look = current.node(node.id)
         const lines = whole(node.id) ? (narrow ? 2 : 3) : most
@@ -1458,22 +1488,37 @@ export const radialDriver = (
         /* Only controls level with the name's own lines, as many as it takes at full width, cut it short. */
         const full = rowsOf(node.label, onLeft ? screenX - 12 : width - 12 - screenX, font, lines)
         const half = (font * 1.25 * (full.length - 1)) / 2 + font * 0.6
+        const level = controls.filter(
+          (one) => one.top < screenY + half && one.bottom > screenY - half,
+        )
         const stop = Math.min(
           width - 12,
-          ...controls
-            .filter(
-              (one) =>
-                one.top < screenY + half && one.bottom > screenY - half && one.left > screenX,
-            )
-            .map((one) => one.left - 10),
+          ...level.filter((one) => one.left > screenX).map((one) => one.left - 10),
+        )
+        const start = Math.max(
+          12,
+          ...level.filter((one) => one.right < screenX).map((one) => one.right + 10),
         )
         /* A box with no layout yet gives each name the widest column. */
-        const room = onLeft ? screenX - 12 : stop - screenX
+        const room = onLeft ? screenX - start : stop - screenX
         const rows =
           lines === 1
             ? [fitted(node.label, width < 2 ? COLUMN : room, font)]
             : rowsOf(node.label, width < 2 ? COLUMN : room, font, lines)
         const top = node.y - ((rows.length - 1) * line) / 2
+        const reach = Math.max(...rows.map((row) => widthOf(row, big)))
+        const box: Box = {
+          bottom: top + (rows.length - 1) * line + big * 0.5,
+          left: onLeft ? x - reach : x,
+          right: onLeft ? x : x + reach,
+          top: top - big * 0.9,
+        }
+        if (!whole(node.id) && !clearOf(box, covered)) {
+          continue
+        }
+        if (whole(node.id)) {
+          covered.push(box)
+        }
         const strong = look.selected || look.raised || node.id === hovered
         rows.forEach((row, index) => {
           name(row, x, top + index * line + big * 0.35, onLeft ? 'end' : 'start', strong, big)

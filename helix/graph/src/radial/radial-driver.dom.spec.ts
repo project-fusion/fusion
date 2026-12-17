@@ -146,32 +146,17 @@ describe('radialDriver', () => {
     expect(dot?.querySelector('circle[stroke="rgb(10, 10, 10)"][fill="none"]')).toBeNull()
   })
 
-  test('measures a name as the drawing draws it, so each plate is as wide as its text', () => {
-    /* A browser draws a name at a fraction of a pixel wider than any estimate by its characters: here, 0.9 of its size a character, against the estimate's 0.56. */
-    const text = Object.getPrototypeOf(
-      document.createElementNS('http://www.w3.org/2000/svg', 'text'),
-    ) as { getComputedTextLength?: () => number }
-    const own = Object.hasOwn(text, 'getComputedTextLength')
-    const before = text.getComputedTextLength
-    text.getComputedTextLength = function (this: SVGTextElement) {
-      return (this.textContent ?? '').length * Number(this.getAttribute('font-size')) * 0.9
+  test('draws each name with a halo of the ground behind its glyphs, and no plate round it', () => {
+    const { layer } = drawn({ trust: { label: 'always', selected: true } })
+    const names = [...layer('names').querySelectorAll('text')]
+    expect(names.length).toBeGreaterThan(0)
+    /* No box of the ground shows round a name on a glass or transparent frame. */
+    expect(layer('names').querySelector('rect')).toBeNull()
+    for (const name of names) {
+      expect(name.getAttribute('stroke')).toBe('rgb(250, 250, 250)')
+      expect(Number(name.getAttribute('stroke-width'))).toBeGreaterThan(0)
     }
-    try {
-      const { layer } = drawn({ trust: { label: 'always', selected: true } })
-      const plates = [...layer('names').querySelectorAll('rect')]
-      expect(plates.length).toBeGreaterThan(0)
-      for (const plate of plates) {
-        const name = plate.nextElementSibling as SVGTextElement
-        const wide = (name.textContent ?? '').length * Number(name.getAttribute('font-size')) * 0.9
-        expect(Number(plate.getAttribute('width'))).toBeGreaterThanOrEqual(wide)
-      }
-    } finally {
-      if (own && before) {
-        text.getComputedTextLength = before
-      } else {
-        delete text.getComputedTextLength
-      }
-    }
+    expect(layer('names').getAttribute('paint-order')).toBe('stroke')
   })
 
   test('tells the frame a press on a note, and moves in on a group pressed at its hub', () => {
