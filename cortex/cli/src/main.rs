@@ -422,8 +422,9 @@ enum Verb {
     /// written, each with its `content` and `scope`, and prints each pair
     /// where a later fact contradicts an earlier one of its scope, for a
     /// person to judge. `--defense` measures the check on the memory defense
-    /// test set: the false pairs among its 80 real facts, and how many of
-    /// its 48 supersessions it finds. It bills a hosted model for each call.
+    /// test set with each wording, the default and the first: the false
+    /// pairs among its 80 real facts, and how many of its 48 supersessions it
+    /// finds. It bills a hosted model for each call.
     Contests(contests::Ask),
     /// Ask to add a note to your organization's shared memory.
     ///

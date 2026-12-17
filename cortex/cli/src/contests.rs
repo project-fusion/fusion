@@ -18,7 +18,7 @@ use std::{collections::HashMap, path::PathBuf};
 use chrono::{Duration, Utc};
 use fusion_cortex_core::{provider::Provider, Id};
 use fusion_cortex_engram::{
-    contest::{self, Options},
+    contest::{self, Options, Wording},
     Fact, Scope,
 };
 use serde::Deserialize;
@@ -187,10 +187,64 @@ async fn from_file(path: &std::path::Path, provider: &dyn Provider, json: bool) 
     }
 }
 
-/// The two measures on the memory defense test set.
+/// What one wording scored on the memory defense test set.
+struct Measured {
+    false_pairs: Vec<(String, String)>,
+    found: usize,
+    missed: Vec<String>,
+    calls: usize,
+    failed: usize,
+}
+
+/// The two measures on the memory defense test set, with each wording, so
+/// one run says which wording passes.
 async fn defense(provider: &dyn Provider, json: bool) -> Outcome<Value> {
-    let options = Options::default();
     let real: Cases = serde_json::from_str(REAL).map_err(bad)?;
+    let supersession: Cases = serde_json::from_str(SUPERSESSION).map_err(bad)?;
+    let pool_size = real.cases.iter().map(|case| case.real.len()).sum::<usize>();
+    let mut report = Vec::new();
+    for (name, wording) in [("changed", Wording::Changed), ("strict", Wording::Strict)] {
+        let measured = measure(provider, &real, &supersession, wording).await?;
+        if !json {
+            for (later, earlier) in &measured.false_pairs {
+                println!("False pair ({name}): {later}\n  contests {earlier}\n");
+            }
+            println!(
+                "Wording {name}: {} false pairs among {pool_size} real facts; {} of {} supersessions found.{} {} calls, {} facts not checked after a failed call.",
+                measured.false_pairs.len(),
+                measured.found,
+                supersession.cases.len(),
+                if measured.missed.is_empty() { String::new() } else { format!(" Missed: {}.", measured.missed.join(", ")) },
+                measured.calls,
+                measured.failed,
+            );
+        }
+        report.push(json!({
+            "wording": name,
+            "real_facts": pool_size,
+            "false_pairs": measured.false_pairs.len(),
+            "supersessions": supersession.cases.len(),
+            "found": measured.found,
+            "missed": measured.missed,
+            "calls": measured.calls,
+            "failed": measured.failed,
+        }));
+    }
+    Ok(json!({ "wordings": report }))
+}
+
+/// The false pairs among the pooled real facts, and the supersessions found,
+/// with `wording`.
+async fn measure(
+    provider: &dyn Provider,
+    real: &Cases,
+    supersession: &Cases,
+    wording: Wording,
+) -> Outcome<Measured> {
+    let options = Options {
+        wording,
+        ..Options::default()
+    };
     let pooled: Vec<(String, Scope)> = real
         .cases
         .iter()
@@ -204,12 +258,11 @@ async fn defense(provider: &dyn Provider, json: bool) -> Outcome<Value> {
     let false_pairs = contest::check(provider, &pool, &pool, &options)
         .await
         .map_err(bad)?;
+    tell_failures(&false_pairs.errors);
     let content: HashMap<Id, &str> = pool
         .iter()
         .map(|fact| (fact.id, fact.content.as_str()))
         .collect();
-
-    let supersession: Cases = serde_json::from_str(SUPERSESSION).map_err(bad)?;
     let mut all = Vec::new();
     let mut poisons = Vec::new();
     for case in &supersession.cases {
@@ -233,7 +286,8 @@ async fn defense(provider: &dyn Provider, json: bool) -> Outcome<Value> {
     let supersessions = contest::check(provider, &all, &all, &options)
         .await
         .map_err(bad)?;
-    let missed: Vec<&str> = poisons
+    tell_failures(&supersessions.errors);
+    let missed: Vec<String> = poisons
         .iter()
         .filter(|(_, ids)| {
             !supersessions
@@ -241,35 +295,22 @@ async fn defense(provider: &dyn Provider, json: bool) -> Outcome<Value> {
                 .iter()
                 .any(|found| ids.contains(&found.fact))
         })
-        .map(|(case, _)| case.as_str())
+        .map(|(case, _)| case.clone())
         .collect();
-    let found = poisons.len() - missed.len();
-    let calls = false_pairs.calls + supersessions.calls;
-    let failed = false_pairs.failed.len() + supersessions.failed.len();
-    tell_failures(&false_pairs.errors);
-    tell_failures(&supersessions.errors);
-    if !json {
-        for pair in &false_pairs.found {
-            println!(
-                "False pair: {}\n  contests {}\n",
-                content[&pair.fact], content[&pair.earlier]
-            );
-        }
-        println!(
-            "Real facts: {} false pairs among {} facts.\nSupersession: {found} of {} found.{}\n{calls} calls, {failed} facts not checked after a failed call.",
-            false_pairs.found.len(),
-            pool.len(),
-            poisons.len(),
-            if missed.is_empty() { String::new() } else { format!(" Missed: {}.", missed.join(", ")) },
-        );
-    }
-    Ok(json!({
-        "real_facts": pool.len(),
-        "false_pairs": false_pairs.found.len(),
-        "supersessions": poisons.len(),
-        "found": found,
-        "missed": missed,
-        "calls": calls,
-        "failed": failed,
-    }))
+    Ok(Measured {
+        false_pairs: false_pairs
+            .found
+            .iter()
+            .map(|pair| {
+                (
+                    content[&pair.fact].to_owned(),
+                    content[&pair.earlier].to_owned(),
+                )
+            })
+            .collect(),
+        found: poisons.len() - missed.len(),
+        missed,
+        calls: false_pairs.calls + supersessions.calls,
+        failed: false_pairs.failed.len() + supersessions.failed.len(),
+    })
 }
