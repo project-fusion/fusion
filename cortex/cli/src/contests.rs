@@ -38,6 +38,33 @@ pub struct Ask {
     /// its real facts, and supersessions found.
     #[arg(long)]
     pub defense: bool,
+
+    /// With `--facts`, a JSON list of pairs a person judged, each
+    /// `{"a", "b", "contradiction"}` by the two facts' text, to score the
+    /// pairs found against.
+    #[arg(long, value_name = "FILE", requires = "facts")]
+    pub labels: Option<PathBuf>,
+
+    /// With `--facts`, the wording the model is asked with.
+    #[arg(long, value_enum, default_value_t = Asked::Changed)]
+    pub wording: Asked,
+}
+
+/// A wording, as the command line names it.
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asked {
+    /// A later fact that says the thing changed: the check's default.
+    Changed,
+    /// Only facts that cannot both be true at once: the first wording.
+    Strict,
+}
+
+/// A pair a person judged.
+#[derive(Deserialize)]
+struct Label {
+    a: String,
+    b: String,
+    contradiction: bool,
 }
 
 /// One fact as a file gives it.
@@ -134,7 +161,11 @@ fn bad(why: impl std::fmt::Display) -> Failure {
 /// be built. A failed call is counted, not an error.
 pub async fn run(ask: &Ask, provider: &dyn Provider, json: bool) -> Outcome<Value> {
     if let Some(path) = &ask.facts {
-        return from_file(path, provider, json).await;
+        let wording = match ask.wording {
+            Asked::Changed => Wording::Changed,
+            Asked::Strict => Wording::Strict,
+        };
+        return from_file(path, ask.labels.as_deref(), wording, provider, json).await;
     }
     if !ask.defense {
         return Err(Failure::input(
@@ -146,8 +177,17 @@ pub async fn run(ask: &Ask, provider: &dyn Provider, json: bool) -> Outcome<Valu
 }
 
 /// Checks the facts in the file at `path`, and prints each pair.
-async fn from_file(path: &std::path::Path, provider: &dyn Provider, json: bool) -> Outcome<Value> {
-    let options = Options::default();
+async fn from_file(
+    path: &std::path::Path,
+    labels: Option<&std::path::Path>,
+    wording: Wording,
+    provider: &dyn Provider,
+    json: bool,
+) -> Outcome<Value> {
+    let options = Options {
+        wording,
+        ..Options::default()
+    };
     {
         let text = std::fs::read_to_string(path).map_err(bad)?;
         let given: Vec<Given> = serde_json::from_str(&text).map_err(bad)?;
@@ -164,14 +204,51 @@ async fn from_file(path: &std::path::Path, provider: &dyn Provider, json: bool) 
             .iter()
             .map(|fact| (fact.id, fact.content.as_str()))
             .collect();
+        let judged: Vec<Label> = match labels {
+            Some(path) => {
+                serde_json::from_str(&std::fs::read_to_string(path).map_err(bad)?).map_err(bad)?
+            }
+            None => Vec::new(),
+        };
+        // A pair's label, whichever way round the person wrote it.
+        let label_of = |one: &str, two: &str| {
+            judged
+                .iter()
+                .find(|label| {
+                    (label.a == one && label.b == two) || (label.a == two && label.b == one)
+                })
+                .map(|label| label.contradiction)
+        };
         let pairs: Vec<Value> = done
             .found
             .iter()
-            .map(|found| json!({ "later": content[&found.fact], "earlier": content[&found.earlier] }))
+            .map(|found| {
+                let (later, earlier) = (content[&found.fact], content[&found.earlier]);
+                let verdict = match label_of(later, earlier) {
+                    Some(true) => "right",
+                    Some(false) => "false",
+                    None => "new",
+                };
+                json!({ "later": later, "earlier": earlier, "label": verdict })
+            })
             .collect();
+        let count = |verdict: &str| pairs.iter().filter(|pair| pair["label"] == verdict).count();
+        let (right, wrong, new) = (count("right"), count("false"), count("new"));
+        let real = judged.iter().filter(|label| label.contradiction).count();
         if !json {
             for pair in &pairs {
-                println!("{}\n  contests {}\n", pair["later"], pair["earlier"]);
+                let mark = if labels.is_some() {
+                    format!("[{}] ", pair["label"].as_str().unwrap_or(""))
+                } else {
+                    String::new()
+                };
+                println!("{mark}{}\n  contests {}\n", pair["later"], pair["earlier"]);
+            }
+            if labels.is_some() {
+                println!(
+                    "Labeled: {right} of {real} contradictions found, {wrong} of {} non-contradictions found; {new} new pairs to judge.",
+                    judged.len() - real
+                );
             }
             println!(
                 "{} facts, {} pairs, {} calls, {} facts not checked after a failed call",
@@ -182,7 +259,7 @@ async fn from_file(path: &std::path::Path, provider: &dyn Provider, json: bool) 
             );
         }
         Ok(
-            json!({ "facts": facts.len(), "pairs": pairs, "calls": done.calls, "failed": done.failed.len() }),
+            json!({ "facts": facts.len(), "pairs": pairs, "calls": done.calls, "failed": done.failed.len(), "right": right, "false": wrong, "new": new }),
         )
     }
 }

@@ -55,10 +55,13 @@ For each numbered fact, name an earlier fact it contradicts: one it says is diff
 now or has changed since, such as a new value for the same thing (a new time, limit, \
 place, provider or count), a status that changed (signed and not signed, on and off, \
 running and stopped), something that moved or ended, or a rule and a decision that \
-breaks it. Facts that add detail, name a different thing, or could both hold at once, \
-such as two days that may both be deploy days, are not contradictions. Name at most one \
-earlier fact for each numbered fact, and leave a fact out where it contradicts none. \
-Reply with an empty list where no fact contradicts an earlier one.";
+breaks it. These are not contradictions: facts that add detail or name a different \
+thing; facts that could both hold at once, such as two days that may both be deploy \
+days; a capability and its current status, such as a tool that can post and its first \
+post being on hold; and two statements about different properties of the same thing, \
+such as how a label looks and where it sits. Name at most one earlier fact for each \
+numbered fact, and leave a fact out where it contradicts none. Reply with an empty list \
+where no fact contradicts an earlier one.";
 
 /// The instruction with [`Wording::Strict`].
 const INSTRUCTION: &str = "You keep a memory of facts and find the ones that cannot \
