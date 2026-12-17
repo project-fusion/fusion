@@ -997,6 +997,15 @@ pub async fn drop_grant(held: &Database, name: &str) -> Result<(), Refusal> {
         .execute(&mut *tx)
         .await
         .map_err(failed)?;
+    // A request to replace the writer it had has nothing left to replace.
+    sqlx::query(
+        "UPDATE source_requests SET state = 'superseded'
+             WHERE name = $1 AND state = 'open' AND replaces_writer IS NOT NULL",
+    )
+    .bind(name)
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
     tx.commit().await.map_err(failed)?;
     Ok(())
 }
