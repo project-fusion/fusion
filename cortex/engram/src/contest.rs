@@ -42,7 +42,7 @@ use crate::Fact;
 
 /// The name and version every output of the check records, with
 /// [`Wording::Changed`], the check's default.
-pub const PROMPT_VERSION: &str = "contest/v2";
+pub const PROMPT_VERSION: &str = "contest/v3";
 
 /// The version every output of the check records with [`Wording::Strict`].
 pub const STRICT_VERSION: &str = "contest/v1";
@@ -58,8 +58,11 @@ running and stopped), something that moved or ended, or a rule and a decision th
 breaks it. These are not contradictions: facts that add detail or name a different \
 thing; facts that could both hold at once, such as two days that may both be deploy \
 days; a capability and its current status, such as a tool that can post and its first \
-post being on hold; and two statements about different properties of the same thing, \
-such as how a label looks and where it sits. Name at most one earlier fact for each \
+post being on hold; a recommendation, review or proposal beside the current state, such \
+as a review that recommends a change to how something works today; and two statements \
+about different properties of the same thing, such as how a label looks and where it \
+sits, or what material a surface takes and whether it has a frame. Name at most one \
+earlier fact for each \
 numbered fact, and leave a fact out where it contradicts none. Reply with an empty list \
 where no fact contradicts an earlier one.";
 
@@ -417,7 +420,7 @@ mod tests {
             1,
             "schema, migration and review match"
         );
-        assert_eq!(prompt(Wording::Changed).version, "contest/v2");
+        assert_eq!(prompt(Wording::Changed).version, "contest/v3");
         assert_eq!(prompt(Wording::Strict).version, "contest/v1");
     }
 
