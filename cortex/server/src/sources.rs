@@ -169,6 +169,12 @@ pub struct Grant {
     /// the approval: a flag for a person to look at, since a run reports it
     /// itself.
     pub workflow_changed: bool,
+    /// The kinds of item whose facts are confirmed as they are drawn, by
+    /// `trusted_by`'s word: empty unless an owner or admin turned Trusted on
+    /// (`crate::trusted`).
+    pub trusted_kinds: Vec<String>,
+    /// `account:<id>` of the owner or admin who turned Trusted on.
+    pub trusted_by: Option<String>,
 }
 
 /// One item a writer sends.
@@ -341,7 +347,9 @@ pub(crate) async fn write_grant(
              known_hash = CASE WHEN $13 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN NULL ELSE source_grants.known_hash END,
              seen_hash = CASE WHEN $13 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN NULL ELSE source_grants.seen_hash END,
              workflow_changed = CASE WHEN $13 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN FALSE
-                                     ELSE source_grants.workflow_changed END",
+                                     ELSE source_grants.workflow_changed END,
+             trusted_kinds = CASE WHEN source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN '{}'::TEXT[]
+                                  ELSE ARRAY(SELECT kind FROM unnest(source_grants.trusted_kinds) AS kind WHERE kind = ANY($3)) END",
     )
     .bind(name)
     .bind(&approval.scopes)
@@ -390,6 +398,8 @@ fn grant_of(row: &sqlx::postgres::PgRow) -> Result<Grant, Refusal> {
         approved_at: row.try_get("approved_at").map_err(failed)?,
         last_commit: row.try_get("last_commit").map_err(failed)?,
         workflow_changed: row.try_get("workflow_changed").map_err(failed)?,
+        trusted_kinds: row.try_get("trusted_kinds").map_err(failed)?,
+        trusted_by: row.try_get("trusted_by").map_err(failed)?,
     })
 }
 
@@ -831,12 +841,12 @@ pub async fn keep(
 ) -> Result<(), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     sqlx::query(
-        "INSERT INTO source_items (source, key, hash, episode, replaces, principal, batch, written_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        "INSERT INTO source_items (source, key, hash, episode, replaces, principal, batch, written_at, kind)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          ON CONFLICT (source, key) DO UPDATE SET
              hash = $3, episode = $4,
              replaces = $5,
-             principal = $6, batch = $7, written_at = $8",
+             principal = $6, batch = $7, written_at = $8, kind = $9",
     )
     .bind(source)
     .bind(&item.key)
@@ -846,6 +856,7 @@ pub async fn keep(
     .bind(&item.author)
     .bind(batch)
     .bind(Utc::now())
+    .bind(&item.kind)
     .execute(&mut *tx)
     .await
     .map_err(failed)?;

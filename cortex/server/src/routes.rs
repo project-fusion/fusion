@@ -26,7 +26,7 @@ use crate::{
     requests::{self, marks, Asked, Pending},
     source_requests, sources,
     tokens::{Caller, Kind},
-    Refusal, CONFIRM_WITHIN,
+    trusted, Refusal, CONFIRM_WITHIN,
 };
 
 /// The most facts one `POST facts/known` asks about.
@@ -74,6 +74,12 @@ pub(crate) enum Route {
     Confirm(Uuid),
     /// `GET facts/held`: how many facts sources wrote are held for review.
     HeldCount,
+    /// `PUT sources/{name}/trusted`: the kinds of a source's items confirmed as they are drawn.
+    TrustSource(String),
+    /// `GET auto-confirmed`: the facts trust confirmed in the last day.
+    AutoConfirmed,
+    /// `POST auto-confirmed/{fact}/forget`: forgets one, and the items it rests on.
+    ForgetAutoConfirmed(Uuid),
     /// `POST facts/confirm`: an owner's or admin's yes to up to [`MANY`] facts sources wrote.
     ConfirmMany,
     /// `POST facts/forget`: an owner's or admin's no to up to [`MANY`] held facts sources wrote.
@@ -139,6 +145,11 @@ impl Route {
             (&Method::POST, ["nearest"]) => Self::Nearest,
             (&Method::POST, ["facts", "known"]) => Self::Known,
             (&Method::GET, ["facts", "held"]) => Self::HeldCount,
+            (&Method::PUT, ["sources", name, "trusted"]) => Self::TrustSource(named(name)?),
+            (&Method::GET, ["auto-confirmed"]) => Self::AutoConfirmed,
+            (&Method::POST, ["auto-confirmed", fact, "forget"]) => {
+                Self::ForgetAutoConfirmed(id(fact)?)
+            }
             (&Method::POST, ["facts", "confirm"]) => Self::ConfirmMany,
             (&Method::POST, ["facts", "forget"]) => Self::ForgetMany,
             (&Method::GET, ["sources"]) => Self::Sources,
@@ -172,6 +183,8 @@ impl Route {
             | Self::Confirm(_)
             | Self::ConfirmMany
             | Self::ForgetMany
+            | Self::TrustSource(_)
+            | Self::ForgetAutoConfirmed(_)
             | Self::Resolve(_)
             | Self::ForgetAuthor(_)
             | Self::ApproveSource(_)
@@ -192,6 +205,7 @@ impl Route {
             | Self::Withdraw(_)
             | Self::Facts
             | Self::HeldCount
+            | Self::AutoConfirmed
             | Self::Why(_)
             | Self::Graph
             | Self::Usage
@@ -419,6 +433,9 @@ impl Server {
             Route::Graph => Self::graph(&on).await,
             Route::Confirm(id) => Self::confirm(&on, id).await,
             Route::HeldCount => Self::held_count(&on).await,
+            Route::TrustSource(name) => Self::trust_source(&on, &name).await,
+            Route::AutoConfirmed => Self::auto_confirmed(&on).await,
+            Route::ForgetAutoConfirmed(fact) => Self::forget_auto_confirmed(&on, fact).await,
             Route::ConfirmMany => Self::confirm_many(&on).await,
             Route::ForgetMany => Self::forget_many(&on).await,
             Route::Resolve(id) => Self::resolve(&on, id).await,
@@ -795,6 +812,127 @@ impl Server {
         Ok(answer(StatusCode::OK, json!({ "held": held })))
     }
 
+    /// `PUT sources/{name}/trusted` with `{"kinds": [...]}`: an owner or
+    /// admin, from their own session and a sign-in in the last ten minutes,
+    /// trusts the source's items of those kinds, so the facts they alone
+    /// support are confirmed as they are drawn, in their name. No kinds turns
+    /// it off. Only kinds whose words are a person's own can be trusted
+    /// (`trusted::TRUSTABLE`).
+    async fn trust_source(on: &On<'_>, name: &str) -> Answered {
+        if !on.caller.decides_from_a_session() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin, in their own session, trusts a source.",
+            ));
+        }
+        if Utc::now() - on.caller.signed_in_at > CONFIRM_WITHIN {
+            return Err(Refusal::new(
+                403,
+                "step_up",
+                "Trusting a source needs a sign-in in the last ten minutes: sign in again.",
+            ));
+        }
+        let trusting: trusted::Trusting = serde_json::from_slice(on.request.body())
+            .map_err(|_| bad("Name the kinds to trust as {\"kinds\": [...]}."))?;
+        let grant = trusted::set(&on.held, name, &trusting, &on.caller.author()).await?;
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "source": grant.name, "trusted_kinds": grant.trusted_kinds }),
+        ))
+    }
+
+    /// `GET auto-confirmed`: the facts a trusted source's word confirmed in
+    /// the last day, newest first, each with its words, for an owner or admin
+    /// to look over.
+    async fn auto_confirmed(on: &On<'_>) -> Answered {
+        if !on.caller.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin sees what trusted sources confirmed.",
+            ));
+        }
+        let mut listed = Vec::new();
+        for one in trusted::recent(&on.held).await? {
+            let content = on
+                .store
+                .fact(Id(one.fact))
+                .await
+                .map_err(stored)?
+                .map(|fact| fact.content);
+            if let Some(content) = content {
+                listed.push(json!({
+                    "fact": one.fact, "content": content, "source": one.source,
+                    "by": one.by, "at": one.at,
+                }));
+            }
+        }
+        Ok(answer(StatusCode::OK, json!({ "facts": listed })))
+    }
+
+    /// `POST auto-confirmed/{fact}/forget`: an owner or admin, from their
+    /// own session, forgets a fact a trusted source's word confirmed: the
+    /// confirmation, and the source items it rests on, as `facts/forget`
+    /// does for a held fact. An item that also supports a current fact not
+    /// this one refuses it, so nothing else goes unseen.
+    async fn forget_auto_confirmed(on: &On<'_>, fact: Uuid) -> Answered {
+        if !on.caller.decides_from_a_session() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin, in their own session, forgets a confirmed fact.",
+            ));
+        }
+        let Some(one) = trusted::one(&on.held, fact).await? else {
+            return Err(Refusal::not_found(
+                "No fact a trusted source confirmed has that id.",
+            ));
+        };
+        let found = on
+            .store
+            .fact(Id(fact))
+            .await
+            .map_err(stored)?
+            .ok_or_else(|| Refusal::not_found("The fact is gone."))?;
+        let mut episodes: Vec<Uuid> = Vec::new();
+        for episode in found.derived_from.iter().chain(found.reinforced_by.iter()) {
+            if episode.0 == one.confirmation || episodes.contains(&episode.0) {
+                continue;
+            }
+            let quoted = on
+                .store
+                .episode(*episode)
+                .await
+                .map_err(stored)?
+                .and_then(|found| found.author)
+                .is_some_and(|author| from_source(&author));
+            if quoted {
+                episodes.push(episode.0);
+            }
+        }
+        let quoted: Vec<Id> = episodes.iter().copied().map(Id).collect();
+        for other in on.store.derived_from(&quoted).await.map_err(stored)? {
+            if other.0 != fact
+                && on
+                    .store
+                    .fact(other)
+                    .await
+                    .map_err(stored)?
+                    .is_some_and(|other| other.superseded_by.is_none())
+            {
+                return Err(Refusal::new(
+                    409,
+                    "shared",
+                    "A source item behind the fact also supports another fact: forget it on its own page.",
+                ));
+            }
+        }
+        let mut gone = on
+            .store
+            .forget_episode(Id(one.confirmation))
+            .await
+            .map_err(stored)?;
+        gone.extend(Self::forget_items(on, episodes).await?);
+        trusted::forgotten(&on.held, fact).await?;
+        let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
+        Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))
+    }
+
     /// The facts `POST facts/confirm` or `POST facts/forget` names: 1 to
     /// [`MANY`], each once, each current and each one a source wrote. One
     /// that is not refuses them all, before anything changes, so a person
@@ -1129,6 +1267,7 @@ impl Server {
                     "last_written": last,
                     "last_run_commit": grant.last_commit,
                     "workflow_changed": grant.workflow_changed,
+                    "trusted_kinds": grant.trusted_kinds,
                 })
             })
             .collect();

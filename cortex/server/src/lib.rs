@@ -26,6 +26,7 @@ pub mod sources;
 mod stores;
 mod stream;
 mod tokens;
+pub mod trusted;
 mod worker;
 
 pub use authorize::{Authorizer, Member, Organization, Refusal, Role, Workflow, CONFIRM_WITHIN};

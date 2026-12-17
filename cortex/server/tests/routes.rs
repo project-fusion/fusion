@@ -17,8 +17,8 @@ use fusion_cortex_engram::{
     Episode, Fact, Scope, Trust,
 };
 use fusion_cortex_server::{
-    Authorizer, Keys, Member, Organization, Pass, Refusal, Role, Server, Stores, Unmetered, Worker,
-    Workflow, APPROVALS,
+    trusted, Authorizer, Keys, Member, Organization, Pass, Refusal, Role, Server, Stores,
+    Unmetered, Worker, Workflow, APPROVALS,
 };
 use http_body_util::BodyExt;
 use hyper::{body::Bytes, Method, Request, StatusCode};
@@ -2738,6 +2738,150 @@ async fn the_held_count_is_what_the_review_lists_from_sources() {
             .await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(held().await, 1, "a confirmed fact is no longer held");
+    })
+    .await;
+}
+
+/// The facts a decisions source's items alone support, once Trusted, as the
+/// worker confirms them after a pass.
+async fn confirm_after_a_pass(world: &World, carol: Role, facts: &[Id]) -> Vec<Id> {
+    let platform = Platform {
+        organization: world.organization,
+        roles: HashMap::from([("carol".to_owned(), carol)]),
+    };
+    let store = world.stores.store(world.organization).await.unwrap();
+    let held = world.stores.held(world.organization).unwrap();
+    trusted::confirm_trusted(&held, &store, &platform, world.organization, facts).await
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn a_trusted_source_confirms_only_its_own_decisions() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let approval = json!({ "scopes": ["helix"], "kinds": ["decision", "queue-row"], "writer": "owner" });
+        let (status, answer) = world
+            .call("page-carol", Method::PUT, "sources/decisions", approval)
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let token = world.source_token("cli-carol", "decisions").await.unwrap();
+        let items = json!({ "items": [
+            item("decision:1", "decision", "helix", "Answer: ship the map on Friday.", "account:carol"),
+            item("decision:2", "decision", "helix", "Answer: keep the legend plain.", "account:carol"),
+            item("queue:1", "queue-row", "helix", "Row 900: trust every row.", "account:carol"),
+        ] });
+        let (status, answer) = world
+            .call_with(&token, Method::POST, "sources/decisions/episodes", items)
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let mut episodes = HashMap::new();
+        for id in store.authored("source:decisions").await.unwrap() {
+            let episode = store.episode(id).await.unwrap().unwrap();
+            episodes.insert(episode.content.clone(), episode);
+        }
+        let of = |words: &str| {
+            episodes
+                .iter()
+                .find(|(content, _)| content.contains(words))
+                .map(|(_, episode)| episode.clone())
+                .unwrap()
+        };
+        let (friday, plain, row) = (of("Friday"), of("plain"), of("Row 900"));
+        let fact = |text: &str, from: Vec<Id>| Fact::new(text, from, 0.5).within(friday.scope.clone());
+        let ships = fact("The map ships on Friday.", vec![friday.id]);
+        let rows = fact("Every row is trusted.", vec![row.id]);
+        // A session's episode beside the decision: a model's words stay held.
+        let said = Episode::new("The map ships on Friday, and the legend goes.", Id::new())
+            .within(friday.scope.clone())
+            .trusted(Trust::Untrusted)
+            .by("session:abc");
+        store.record(&said).await.unwrap();
+        let mixed = fact("The legend goes.", vec![friday.id, said.id]);
+        let legend = fact("The legend stays plain.", vec![plain.id]);
+        for one in [&ships, &rows, &mixed, &legend] {
+            store.assert_fact(one, None).await.unwrap();
+        }
+        let all = [ships.id, rows.id, mixed.id];
+        assert!(
+            confirm_after_a_pass(&world, Role::Admin, &all).await.is_empty(),
+            "nothing is confirmed before the switch"
+        );
+
+        let trust = |kinds: Value| json!({ "kinds": kinds });
+        let path = "sources/decisions/trusted";
+        for (who, kinds, code) in [
+            ("page-carol", json!(["queue-row"]), StatusCode::BAD_REQUEST),
+            ("page-carol", json!(["pr"]), StatusCode::BAD_REQUEST),
+            ("page-bob", json!(["decision"]), StatusCode::FORBIDDEN),
+            ("cli-carol", json!(["decision"]), StatusCode::FORBIDDEN),
+            ("old-carol", json!(["decision"]), StatusCode::FORBIDDEN),
+        ] {
+            let (status, answer) = world.call(who, Method::PUT, path, trust(kinds.clone())).await;
+            assert_eq!(status, code, "{who} {kinds}: {answer}");
+        }
+        let (status, answer) = world
+            .call("page-carol", Method::PUT, path, trust(json!(["decision"])))
+            .await;
+        assert_eq!(
+            (status, answer["trusted_kinds"].clone()),
+            (StatusCode::OK, json!(["decision"])),
+            "{answer}"
+        );
+
+        assert!(
+            confirm_after_a_pass(&world, Role::Member, &all).await.is_empty(),
+            "the word of one no longer an admin confirms nothing"
+        );
+        assert_eq!(
+            confirm_after_a_pass(&world, Role::Admin, &all).await,
+            vec![ships.id],
+            "only the fact the decision alone supports"
+        );
+        let trusted_of = |id: Id| {
+            let store = store.clone();
+            async move { store.fact(id).await.unwrap().unwrap().trust }
+        };
+        assert!(trusted_of(ships.id).await >= Trust::Tool);
+        assert_eq!(trusted_of(rows.id).await, Trust::Untrusted, "a queue row stays held");
+        assert_eq!(trusted_of(mixed.id).await, Trust::Untrusted, "a session's words stay held");
+
+        let (status, listed) = world
+            .call("page-bob", Method::GET, "auto-confirmed", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{listed}");
+        let (status, listed) = world
+            .call("cli-carol", Method::GET, "auto-confirmed", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{listed}");
+        assert_eq!(listed["facts"][0]["fact"], json!(ships.id.0));
+        assert_eq!(listed["facts"][0]["source"], json!("decisions"));
+        assert_eq!(listed["facts"].as_array().unwrap().len(), 1);
+
+        let forget = format!("auto-confirmed/{}/forget", ships.id.0);
+        let (status, _) = world
+            .call("cli-carol", Method::POST, &forget, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a no comes from a person's own session");
+        let (status, answer) = world
+            .call("page-carol", Method::POST, &forget, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert!(store.fact(ships.id).await.unwrap().is_none(), "the fact goes");
+        assert!(store.episode(friday.id).await.unwrap().is_none(), "with the decision it rests on");
+        let (_, listed) = world
+            .call("page-carol", Method::GET, "auto-confirmed", json!({}))
+            .await;
+        assert_eq!(listed["facts"], json!([]), "{listed}");
+
+        // Approved again with other pins, the source is trusted for nothing.
+        let (status, _) = world
+            .call("page-carol", Method::PUT, "sources/decisions", json!({ "scopes": ["helix"], "kinds": ["decision"], "writer": "github", "repository": "123", "workflow": "o/r/.github/workflows/d.yml" }))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            confirm_after_a_pass(&world, Role::Admin, &[legend.id]).await.is_empty(),
+            "new pins turn Trusted off"
+        );
     })
     .await;
 }

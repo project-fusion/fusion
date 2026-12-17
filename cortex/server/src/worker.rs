@@ -384,8 +384,7 @@ impl Worker {
             .await;
         self.settle(&store, organization, &reservation, episodes.len())
             .await?;
-        self.settle_replaced(&store, organization, consolidated)
-            .await;
+        self.after(&store, organization, &outcome).await;
         outcome
     }
 
@@ -404,6 +403,29 @@ impl Worker {
         if let Some(embedder) = embedder.filter(|_| consolidated) {
             self.reembed(store, embedder, REEMBED).await;
         }
+    }
+
+    /// After a pass: forgets the old episodes of source items consolidated
+    /// again, then confirms the facts a trusted source's items alone support
+    /// as they are drawn (`crate::trusted`).
+    async fn after(&self, store: &Postgres, organization: Uuid, outcome: &Result<Pass>) {
+        let consolidated = matches!(outcome, Ok(Pass::Consolidated { .. }));
+        self.settle_replaced(store, organization, consolidated)
+            .await;
+        let Ok(Pass::Consolidated { asserted, .. }) = outcome else {
+            return;
+        };
+        let Ok(held) = self.stores.held(organization) else {
+            return;
+        };
+        crate::trusted::confirm_trusted(
+            &held,
+            store,
+            self.authorizer.as_ref(),
+            organization,
+            asserted,
+        )
+        .await;
     }
 
     async fn settle_replaced(&self, store: &Postgres, organization: Uuid, consolidated: bool) {
