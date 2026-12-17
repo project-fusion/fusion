@@ -2,9 +2,19 @@ import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
+/** How long the readout waits for the keys to rest, read from core once the DOM is up. */
+let speakAfter = 0
+
+/** Waits for the keys to rest, which is when the readout says the reading. */
+const rested = async (host: Element): Promise<void> => {
+  await new Promise((done) => setTimeout(done, speakAfter))
+  await (host as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
+}
+
 beforeAll(async () => {
   registerDom()
   await import('../index.js')
+  speakAfter = (await import('@fusion.dev/helix-core')).SPEAK_AFTER
 })
 
 const spark = async (attributes: string): Promise<HTMLElement> =>
@@ -276,8 +286,10 @@ describe('reading a sparkline', () => {
     expect(part(host, 'live')?.textContent).toBe('')
     await press(host, 'ArrowRight')
     await press(host, 'ArrowRight')
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('1,318 (2 of 3)')
     await press(host, 'End')
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('1,102 (3 of 3)')
     expect(part(host, 'readout')?.textContent).toBe('1,102')
     await press(host, 'Escape')
@@ -291,6 +303,7 @@ describe('reading a sparkline', () => {
     const host = document.querySelector('helix-headless-sparkline') as Spark
     await host.updateComplete
     await press(host, 'Home')
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('Mon: $4k (1 of 2)')
   })
 
@@ -365,16 +378,30 @@ describe('what a named sparkline says of itself', () => {
       overview.hidden,
       overview.textContent,
     ]).toEqual([
-      'sparkline-overview',
+      'sparkline-overview sparkline-keys',
       'sparkline-overview',
       true,
       'From 12 to 20, highest 30, lowest 8',
     ])
   })
 
+  /* A screen reader heard "application" and nothing about which keys did
+     anything. */
+  test('is called a chart, and is described by what the keys do', async () => {
+    const host = await spark('label="Sessions" values="12 30 8 20"')
+    const keys = part(host, 'keys') as HTMLElement
+    expect(svgOf(host)?.getAttribute('aria-roledescription')).toBe('chart')
+    expect([keys.id, keys.hidden]).toEqual(['sparkline-keys', true])
+    const plain = await spark('values="12 30 8 20"')
+    expect(svgOf(plain)?.hasAttribute('aria-roledescription')).toBe(false)
+    expect(part(plain, 'keys')).toBeNull()
+  })
+
   test('says nothing more where it is decorative, or `overview-label` is empty', async () => {
     const plain = await spark('values="12 30 8 20"')
-    const quiet = await spark('label="Sessions" overview-label="" values="12 30 8 20"')
+    const quiet = await spark(
+      'label="Sessions" overview-label="" keys-label="" values="12 30 8 20"',
+    )
     expect([part(plain, 'overview'), part(quiet, 'overview')]).toEqual([null, null])
     expect(svgOf(quiet)?.hasAttribute('aria-describedby')).toBe(false)
   })

@@ -67,6 +67,92 @@ const isGrid = (element: Element): boolean =>
   element.getAttribute('role') === 'grid' ||
   /^helix-(headless-)?table$/i.test(element.tagName)
 
+/** The minus sign, U+2212, which typography prefers and `Number()` does not read. */
+const MINUS = /\u2212/g
+
+/** A cell that only marks a blank, such as a dash, which is no number and no mistake. */
+const BLANK_MARK = /^[-\u2010-\u2015\u2212]+$/
+
+/**
+ * The number a cell's text or `data-value` holds, or nothing.
+ *
+ * `Number()` rather than `parseFloat`, because the second reads `12abc` as 12:
+ * a value that is nearly a number is a mistake worth dropping rather than
+ * rounding off. The minus sign, U+2212, reads as a hyphen-minus, since
+ * `−14` is how a typeset table writes a negative and `Number()` read it as
+ * none.
+ *
+ * **No locale is guessed.** `1.240` is one and a quarter in English and one
+ * thousand two hundred and forty in German, and nothing in the text says which:
+ * it reads as JavaScript reads it, 1.24. A cell that has to be an exact number
+ * written some other way carries it in `data-value`.
+ */
+export const cellNumber = (raw: string): number | undefined => {
+  const trimmed = raw.trim()
+  if (trimmed === '') {
+    return undefined
+  }
+  const value = Number(trimmed.replace(MINUS, '-'))
+  return Number.isFinite(value) ? value : undefined
+}
+
+/**
+ * Whether a cell holds words where its column holds numbers: not empty, not a
+ * dash marking a blank, and no number.
+ */
+const unread = (raw: string): boolean => {
+  const trimmed = raw.trim()
+  return trimmed !== '' && !BLANK_MARK.test(trimmed) && cellNumber(trimmed) === undefined
+}
+
+/**
+ * Hears the first cell of a column with numbers in it that did not read as a
+ * number, such as `1,240` or `$1.2k` with no `data-value`.
+ */
+export type UnreadCell = (text: string, column: string) => void
+
+/**
+ * One column read as a series, and the first of its cells that held words
+ * told to `heard` where the column holds numbers.
+ */
+const columnOf = (
+  name: string,
+  cells: Array<{ cell: Element | undefined; head: Element | undefined }>,
+  heard: UnreadCell | undefined,
+): Series => {
+  let missed: string | undefined
+  const points = cells.flatMap(({ cell, head }, at) => {
+    if (!cell) {
+      return []
+    }
+    const raw = (cell as HTMLElement).dataset?.value ?? cell.textContent ?? ''
+    const value = cellNumber(raw)
+    if (value === undefined) {
+      if (missed === undefined && unread(raw)) {
+        missed = raw.trim()
+      }
+      return []
+    }
+    const when = head?.querySelector('time')?.getAttribute('datetime')
+    const tone = (cell as HTMLElement).dataset?.tone
+    return [
+      {
+        at,
+        label: head?.textContent?.trim() ?? '',
+        value,
+        ...(tone ? { tone } : {}),
+        ...(when ? { when } : {}),
+      },
+    ]
+  })
+  /* A column of notes is no series and no mistake, so a cell of words is
+     heard only where the column's other cells read as numbers. */
+  if (missed !== undefined && points.length > 0) {
+    heard?.(missed, name)
+  }
+  return { name, points }
+}
+
 /**
  * Reads a grid built from roles rather than from table markup.
  *
@@ -81,39 +167,23 @@ const isGrid = (element: Element): boolean =>
  * grid may be holding twenty of two thousand. The chart is not wrong, the
  * question was.
  */
-const readGrid = (grid: Element): Series[] => {
+const readGrid = (grid: Element, heard?: UnreadCell): Series[] => {
   const columns = [...grid.querySelectorAll(COLUMNS)]
   const rows = gridRows(grid)
   const names = columns.slice(1).map((cell) => cell.textContent?.trim() ?? '')
   const cellsOf = (row: Element): Element[] => [...row.querySelectorAll(CELLS)]
   const count = widest(rows.map((row) => cellsOf(row).length - 1))
 
-  return Array.from({ length: count }, (_, column) => ({
-    name: names[column] ?? grid.getAttribute('label') ?? '',
-    points: rows.flatMap((row, at) => {
-      const cells = cellsOf(row)
-      const head = cells[0]
-      const cell = cells[column + 1]
-      if (!cell) {
-        return []
-      }
-      const raw = (cell as HTMLElement).dataset?.value ?? cell.textContent ?? ''
-      const value = Number(raw.trim())
-      const when = head?.querySelector('time')?.getAttribute('datetime')
-      const tone = (cell as HTMLElement).dataset?.tone
-      return Number.isFinite(value) && raw.trim() !== ''
-        ? [
-            {
-              at,
-              label: head?.textContent?.trim() ?? '',
-              value,
-              ...(tone ? { tone } : {}),
-              ...(when ? { when } : {}),
-            },
-          ]
-        : []
-    }),
-  }))
+  return Array.from({ length: count }, (_, column) =>
+    columnOf(
+      names[column] ?? grid.getAttribute('label') ?? '',
+      rows.map((row) => {
+        const cells = cellsOf(row)
+        return { cell: cells[column + 1], head: cells[0] }
+      }),
+      heard,
+    ),
+  )
 }
 
 /* A grid's rows that hold readings, which leaves out a header row.
@@ -151,10 +221,12 @@ const plotted = (series: Series[]): Series[] => series.filter((one) => one.point
  * absent.
  *
  * `data-value` wins over the cell's text, because `$1.2k` is what a reader
- * should see and is not a number. `Number()` rather than `parseFloat`, because
- * the second reads `12abc` as 12: a value that is nearly a number is a mistake
- * worth dropping rather than rounding off, and a dropped point is visible where
- * a silently truncated one is not.
+ * should see and is not a number. The text is read by `cellNumber`, which
+ * takes `Number()`'s reading of it and guesses no locale: a value that is
+ * nearly a number is a mistake worth dropping rather than rounding off, and a
+ * dropped point is visible where a silently truncated one is not. `heard` is
+ * told of the first cell of words in each column of numbers, which is how a
+ * chart warns that `1,240` drew nothing.
  *
  * **A dropped point keeps its place.** Each point carries `at`, the row it was
  * read from, and a chart draws it at that row's category. Counted by position
@@ -162,9 +234,9 @@ const plotted = (series: Series[]): Series[] => series.filter((one) => one.point
  * blank in the first column took a category off the axis for every series.
  * `byRow` lays a series out one slot per row with the blanks left empty.
  */
-export const readSeries = (table: Element): Series[] => {
+export const readSeries = (table: Element, heard?: UnreadCell): Series[] => {
   if (isGrid(table)) {
-    return plotted(readGrid(table))
+    return plotted(readGrid(table, heard))
   }
   const element = table as HTMLTableElement
   const names = [...(element.tHead?.rows[0]?.cells ?? [])]
@@ -174,31 +246,13 @@ export const readSeries = (table: Element): Series[] => {
   const columns = widest(rows.map((row) => row.cells.length - 1))
 
   return plotted(
-    Array.from({ length: columns }, (_, column) => ({
-      name: names[column] ?? element.caption?.textContent?.trim() ?? '',
-      points: rows.flatMap((row, at) => {
-        const head = row.cells[0]
-        const cell = row.cells[column + 1]
-        if (!cell) {
-          return []
-        }
-        const raw = cell.dataset.value ?? cell.textContent ?? ''
-        const value = Number(raw.trim())
-        const when = head?.querySelector('time')?.getAttribute('datetime')
-        const tone = cell.dataset.tone
-        return Number.isFinite(value) && raw.trim() !== ''
-          ? [
-              {
-                at,
-                label: head?.textContent?.trim() ?? '',
-                value,
-                ...(tone ? { tone } : {}),
-                ...(when ? { when } : {}),
-              },
-            ]
-          : []
-      }),
-    })),
+    Array.from({ length: columns }, (_, column) =>
+      columnOf(
+        names[column] ?? element.caption?.textContent?.trim() ?? '',
+        rows.map((row) => ({ cell: row.cells[column + 1], head: row.cells[0] })),
+        heard,
+      ),
+    ),
   )
 }
 
@@ -299,12 +353,11 @@ export const readRows = (table: Element): Row[] => {
       return undefined
     }
     const text = element.textContent?.trim() ?? ''
-    const raw = (element as HTMLElement).dataset?.value ?? text
-    const value = Number(raw.trim())
+    const value = cellNumber((element as HTMLElement).dataset?.value ?? text)
     return {
       name,
       text,
-      ...(Number.isFinite(value) && raw.trim() !== '' ? { value } : {}),
+      ...(value === undefined ? {} : { value }),
     }
   }
 
@@ -373,4 +426,44 @@ export const extremesOf = (slots: readonly (number | undefined)[]): Extremes => 
     }
   })
   return found
+}
+
+/** Where an overview's readings stand, by place, and how many readings there are. */
+export interface OverviewPlaces {
+  /** How many readings there are, the blanks left out. */
+  count: number
+  /** The place of the first reading. */
+  first: number
+  /** The place of the highest reading, the first where several tie. */
+  high: number
+  /** The place of the last reading. */
+  last: number
+  /** The place of the lowest reading, the first where several tie. */
+  low: number
+}
+
+/**
+ * Where the readings an overview names stand: the first and the last, the
+ * highest and the lowest, and how many there are. A blank slot is passed
+ * over, and fewer than two readings make no overview.
+ *
+ * Line Chart's and Area Chart's overviews, which say what each series came to
+ * as Sparkline's says what its one series did.
+ */
+export const overviewOf = (slots: readonly (number | undefined)[]): OverviewPlaces | undefined => {
+  let count = 0
+  let first = -1
+  let last = -1
+  for (let at = 0; at < slots.length; at += 1) {
+    if (slots[at] !== undefined) {
+      count += 1
+      first = first < 0 ? at : first
+      last = at
+    }
+  }
+  const { high, low } = extremesOf(slots)
+  if (count < 2 || high === undefined || low === undefined) {
+    return undefined
+  }
+  return { count, first, high, last, low }
 }

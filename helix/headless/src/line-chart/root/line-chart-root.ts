@@ -1,6 +1,7 @@
 import {
   byRow,
   CategoryAxisController,
+  CHART_KEYS,
   CHART_PLOT,
   type Curve,
   columnPoints,
@@ -9,6 +10,7 @@ import {
   drawTooltip,
   drawValueAxis,
   formatNumbers,
+  formatWords,
   HelixElement,
   HelixReadingChangeEvent,
   HelixReadingPressEvent,
@@ -20,8 +22,10 @@ import {
   MIRROR_RULE,
   MixinChartSource,
   MixinChartStatus,
+  overviewOf,
   PLOT_HEIGHT,
   PLOT_WIDTH,
+  PlotLevelsController,
   type Point,
   ScaleMemory,
   type Series,
@@ -29,6 +33,7 @@ import {
   seriesIndex,
   seriesKey,
   unbroken,
+  words,
   wordsLocale,
 } from '@fusion.dev/helix-core'
 import { html, nothing, svg, type TemplateResult } from 'lit'
@@ -38,6 +43,23 @@ import '../../tooltip/index.js'
 
 /** Two decimals, as a line's path is written, which is more than a 100 unit view box can show. */
 const round = (value: number): number => Math.round(value * 100) / 100
+
+/** The id of the `overview` part, which the plot names with `aria-describedby`. */
+const CHART_OVERVIEW = 'helix-chart-overview'
+
+/**
+ * Where zero stands down the plot, for a wash to close along: at zero where
+ * the scale has it, and at the edge nearest zero where it does not.
+ *
+ * A flat scale draws every value halfway up, zero too, so `sample`, one of
+ * its values, says which side of zero the series is on.
+ */
+const zeroIn = (y: (value: number) => number, sample: number): number => {
+  if (y(0) === y(1)) {
+    return sample > 0 ? PLOT_HEIGHT : sample < 0 ? 0 : y(0)
+  }
+  return Math.min(PLOT_HEIGHT, Math.max(0, y(0)))
+}
 
 /**
  * The `labels` row a chart with readings draws under its plot, kept empty
@@ -64,9 +86,10 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * target beside the readings: `dashed="Forecast"`. Each takes a
  * `line-dashed` part beside `line`.
  *
- * `area` fills each series down to the floor on its own, so the fills overlap.
- * For a total made of parts, use `Area Chart`, which stacks the series so the
- * top edge is the total and each band is a share.
+ * `area` fills each series to zero on its own, so the fills overlap, and a
+ * reading below zero is filled down to it from zero, as a reading above is
+ * filled up. For a total made of parts, use `Area Chart`, which stacks the
+ * series so the top edge is the total and each band is a share.
  *
  * The labels are HTML beside the drawing, as in `BarChart`. Text inside an
  * `<svg>` that fills its box scales with the box, so the same `font-size` can
@@ -79,13 +102,23 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  *
  * The table is the accessible representation, and the drawing is hidden from
  * screen readers, who get the numbers. The `summary` part names the chart, from
- * `label` or the table's caption, and gives each series' latest reading.
+ * `label` or the table's caption, and gives each series' latest reading. The
+ * `overview` part says what each series came to, in `overview-label`: its
+ * first and last readings, its highest and lowest, and how many there are.
  *
- * **The plot is read by key.** It takes focus, named by `label` or the caption.
- * The left and right arrows move from reading to reading, Home and End go to
- * the first and the last, and the up and down arrows move among the series of
- * a reading. The tooltip follows, the `live` part says the reading in words,
- * and Escape puts the tooltip away.
+ * **The scale has as many levels as the plot has room for**: one for every
+ * two and a half lines of the axis' numbers, so a short chart draws two or
+ * three and its numbers never stand on each other, and five at most. A
+ * series with one value throughout is drawn halfway up, with that value as
+ * its one level.
+ *
+ * **The plot is read by key.** It takes focus, named by `label` or the caption,
+ * and a screen reader calls it a chart, from `role-description-label`, and
+ * reads the `keys` part after its summary. The left and right arrows move from
+ * reading to reading, Home and End go to the first and the last, and the up
+ * and down arrows move among the series of a reading. The tooltip follows,
+ * the `live` part says the reading in words once the keys rest, and Escape
+ * puts the tooltip away.
  *
  * **A tap shows the reading under it**, and keeps it until a tap lands
  * elsewhere. `helix-reading-change` says each move of the reading, by pointer,
@@ -150,6 +183,7 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @csspart gridline - One rule across the plot, unless `gridlines` is `none`.
  * @csspart gridline-leaving - A rule at a level the scale no longer has, kept hidden at its place on the new scale, so a stylesheet can fade it out as it moves. Set alongside `gridline`.
  * @csspart guide - A rule down the reading a pointer is resting on, moved to it with `translate`, so a stylesheet can glide it from one to the next.
+ * @csspart keys - What the keys do on the plot, in `keys-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart label - One reading's name, placed along the row by `--chart-label-start` and `--chart-label-size` with its text centered. Only the names that fit are drawn, the first and the last always.
  * @csspart labels - The row of reading names, which the names share: lay it out as one grid cell they all stand in.
  * @csspart line - The line for one series.
@@ -163,6 +197,7 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @csspart marker-lone - The `marker` path of one series' readings with a blank on either side, which no line reaches and which are marked without `markers`. Set alongside `marker`.
  * @csspart marker-ring - The same marks again under each series' `marker` paths, to stroke a little wider in the page's color, so a mark reads over the line it sits on.
  * @csspart marker-ring-hidden - The `marker-ring` of a series a legend hid. Set alongside `marker-ring`.
+ * @csspart overview - What each series came to, in `overview-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart plot - The drawing, which takes focus to be read by key. With nothing to draw, a group named as the chart is, holding the `empty` or `loading` part.
  * @csspart sonify - The button that plays the chart as sound, under `sonify`.
  * @csspart summary - The chart's name and each series' latest reading, written as a sentence for screen readers. Hide it visually.
@@ -228,7 +263,9 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
   }
 
   /**
-   * Draws a wash under each line, down to the floor of the plot. The washes
+   * Draws a wash between each line and zero, so a reading above zero is
+   * filled down to it and one below is filled up to it. Where zero is off the
+   * scale, the wash stops at the edge of the plot nearest zero. The washes
    * overlap and do not add up, so for parts that make a total, use
    * `Area Chart`, which stacks them.
    *
@@ -325,6 +362,18 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
   markers = false
 
   /**
+   * What each series came to, the `overview` part, which describes the plot
+   * after the summary. `{series}` is the series' name, `{count}` how many
+   * readings it has, and `{first}`, `{last}`, `{high}` and `{low}` its first,
+   * last, highest and lowest readings, each written as the table writes it.
+   * A series of fewer than two readings is left out.
+   */
+  @words
+  @property({ attribute: 'overview-label' })
+  overviewLabel =
+    '{series}: {count, plural, one {# reading} other {# readings}}, from {first} to {last}, highest {high}, lowest {low}'
+
+  /**
    * The shape of the mark on each series' last reading.
    *
    * Absent is a dot, and absent rather than defaulted because a reflecting
@@ -386,7 +435,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
   private range(series: Series[]): [number, number] {
     /* Over the series drawn, so hiding one from a legend fits the scale to
        the rest, which is what hiding a series in a chart is for. */
-    const key = `${this.zero} ${this.drawsAxis || this.rulesValue} ${series.map((one) => (this.showsSeries(one.name) ? 1 : 0)).join('')}`
+    const key = `${this.zero} ${this.drawsAxis || this.rulesValue} ${this.levels.count} ${series.map((one) => (this.showsSeries(one.name) ? 1 : 0)).join('')}`
     if (this.ranged?.series === series && this.ranged.key === key) {
       return this.ranged.domain
     }
@@ -410,7 +459,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     /* Room above the peak wherever the scale is drawn, so the top edge is a
        numbered level and the highest reading stands clear of it. A chart with
        no axis and no rules is read as a shape, and keeps the whole height. */
-    const domain = this.drawsAxis || this.rulesValue ? headroom(extent) : extent
+    const domain = this.drawsAxis || this.rulesValue ? headroom(extent, this.levels.count) : extent
     this.ranged = { domain, key, series }
     return domain
   }
@@ -541,6 +590,9 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
    */
   private readonly names = new CategoryAxisController(this)
 
+  /** Measures the plot and says how many levels its scale has room for. */
+  private readonly levels = new PlotLevelsController(this)
+
   /**
    * Whether the range always includes zero.
    *
@@ -653,7 +705,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
       }
     }
 
-    return html`${this.drawsAxis ? this.renderAxis(y, domain) : nothing}${this.renderPlot(series, x, y, domain)} ${this.renderLabels(readings)}${this.renderSummary(series)}${this.renderSonify()}${this.renderTable()}`
+    return html`${this.drawsAxis ? this.renderAxis(y, domain) : nothing}${this.renderPlot(series, x, y, domain)} ${this.renderLabels(readings)}${this.renderSummary(series)}${this.renderOverview(series)}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
   }
 
   /**
@@ -668,6 +720,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
       formatNumbers(wordsLocale(this)),
       (widest) => `--line-chart-axis: ${widest}ch`,
       this.domainBefore,
+      this.levels.count,
     )
   }
 
@@ -704,6 +757,66 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     return html`<p id="helix-chart-summary" part="summary">${named}${body}.</p>`
   }
 
+  /** The overview's words last written, held while the series, the hidden ones and the words are the same. */
+  private overviewed: { key: string; series: Series[]; words: string } | undefined
+
+  /**
+   * What each series shown came to, as `overview-label` says it, joined into
+   * one description. Held, since the pointer renders on every move and the
+   * highest and the lowest are a walk over every reading.
+   */
+  private overviewWords(series: Series[]): string {
+    const key = [
+      this.overviewLabel,
+      wordsLocale(this),
+      series.map((one) => (this.showsSeries(one.name) ? 1 : 0)).join(''),
+    ].join(' ')
+    if (this.overviewed?.series === series && this.overviewed.key === key) {
+      return this.overviewed.words
+    }
+    const rows = this.sourceRows
+    const columns = this.plottedColumns
+    const said = series.flatMap((one, depth) => {
+      if (!this.showsSeries(one.name)) {
+        return []
+      }
+      const slots = byRow(one, rows.length).map((point) => point?.value)
+      const places = overviewOf(slots)
+      if (places === undefined) {
+        return []
+      }
+      /* Written as the table writes it, as the summary is. */
+      const write = (at: number): string =>
+        rows[at]?.cells[columns[depth] ?? -1]?.text ?? String(slots[at] ?? '')
+      return [
+        formatWords(this, 'overviewLabel', {
+          count: places.count,
+          first: write(places.first),
+          high: write(places.high),
+          last: write(places.last),
+          low: write(places.low),
+          series: one.name,
+        }),
+      ]
+    })
+    const words = said.length === 0 ? '' : `${said.join('; ')}.`
+    this.overviewed = { key, series, words }
+    return words
+  }
+
+  /**
+   * The `overview` part: what each series came to, which the plot names with
+   * `aria-describedby` after the summary. `hidden`, as Sparkline's is, since
+   * it is read through the description. Nothing where no series has two
+   * readings.
+   */
+  protected renderOverview(series: Series[]): TemplateResult | typeof nothing {
+    const words = this.overviewWords(series)
+    return words === ''
+      ? nothing
+      : html`<p hidden id=${CHART_OVERVIEW} part="overview">${words}</p>`
+  }
+
   /**
    * The lines themselves, behind a seam the styled tier can move.
    *
@@ -737,10 +850,16 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
             .join(', ')
         : undefined
 
+    const described = [
+      this.named ? 'helix-chart-summary' : '',
+      this.overviewWords(series) === '' ? '' : CHART_OVERVIEW,
+      this.keysLabel === '' ? '' : CHART_KEYS,
+    ].filter(Boolean)
     return html`<div
-      aria-describedby=${this.named ? 'helix-chart-summary' : nothing}
+      aria-describedby=${described.length > 0 ? described.join(' ') : nothing}
       aria-label=${this.named || nothing}
       aria-labelledby=${this.named ? nothing : 'helix-chart-summary'}
+      aria-roledescription=${this.roleDescriptionLabel || nothing}
       id=${CHART_PLOT}
       part="plot"
       role="application"
@@ -815,7 +934,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
        moves to its new level, and one it drops stays hidden for its fade. */
     const across = this.rulesValue
       ? repeat(
-          levelsOf(domain, this.domainBefore),
+          levelsOf(domain, this.domainBefore, this.levels.count),
           (one) => one.level,
           ({ leaving, level }) =>
             svg`<line
@@ -1054,16 +1173,23 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     }
     const index = seriesIndex(depth)
     const path = runs.map((run) => run.path).join('')
-    /* Closed along the floor of the box and back, which is what makes it
-       fillable: a `<path>` is filled between its own ends, so an open line
-       fills the region between the stroke and the straight line joining its
-       first point to its last. One closed shape per run, so a gap is not
-       washed either. */
+    /* Closed along zero and back, which is what makes it fillable: a
+       `<path>` is filled between its own ends, so an open line fills the
+       region between the stroke and the straight line joining its first point
+       to its last. One closed shape per run, so a gap is not washed either.
+     *
+       **Along zero and not the floor of the box.** Closed along the floor, a
+       reading of -40 was washed from the bottom up to it like a reading of
+       +40, and the wash read as an amount above nothing. Zero off the scale
+       is the edge nearest it, which is the floor for a series above zero and
+       the top for one below. A path that crosses zero fills on both sides of
+       it, each part toward zero. */
+    const base = round(zeroIn(scales.y, one.points[0]?.value ?? 0))
     const wash = runs
       .map((run) => {
         const first = run.points[0] as Point
         const last = run.points.at(-1) as Point
-        return `${run.path}L${last[0]},${PLOT_HEIGHT}L${first[0]},${PLOT_HEIGHT}Z`
+        return `${run.path}L${last[0]},${base}L${first[0]},${base}Z`
       })
       .join('')
     if (piece === 'area') {

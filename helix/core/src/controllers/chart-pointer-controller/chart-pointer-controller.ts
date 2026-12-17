@@ -20,6 +20,13 @@ import { stepReading } from './reading-step.js'
  */
 export const CHART_PLOT = 'helix-chart-plot'
 
+/**
+ * How long the readout waits after the last key that moved the reading before
+ * it says the reading, in milliseconds: longer than the gap between presses
+ * of a held arrow, and short enough to sound like an answer to the last one.
+ */
+export const SPEAK_AFTER = 250
+
 /** What the controller needs of its host, which is a Lit element and a count. */
 export interface ChartPointerHost extends ReactiveControllerHost, HTMLElement {
   /**
@@ -150,6 +157,22 @@ export class ChartPointerController implements ReactiveController {
   keyed = false
 
   /**
+   * Whether the keys have rested for `SPEAK_AFTER` since they last moved the
+   * reading, which is when the readout writes its words.
+   *
+   * **A burst of arrow presses is said once.** Each press wrote the readout,
+   * and a polite region queues what it is given, so a reader holding an arrow
+   * across twenty readings heard twenty of them after the keys had stopped.
+   * The words are written once the keys rest, which says the reading they
+   * rested on. Reaching the plot from the keyboard is no burst, and is said
+   * at once.
+   */
+  settled = true
+
+  /** The wait for the keys to rest, while one is running. */
+  private settling: ReturnType<typeof setTimeout> | undefined
+
+  /**
    * The series the keyboard is reading within a reading, as its place among
    * the plotted columns, or -1 while the whole reading is read.
    */
@@ -224,6 +247,9 @@ export class ChartPointerController implements ReactiveController {
     this.host.removeEventListener('pointerup', this.tap)
     this.host.removeEventListener('click', this.press)
     this.untap()
+    clearTimeout(this.settling)
+    this.settling = undefined
+    this.settled = true
     this.at = -1
     this.series = -1
     this.keyed = false
@@ -620,6 +646,7 @@ export class ChartPointerController implements ReactiveController {
         this.at = paged
         this.keyed = true
         this.moved = true
+        this.unsettle()
         this.host.requestUpdate()
       }
       return
@@ -651,7 +678,19 @@ export class ChartPointerController implements ReactiveController {
     this.series = series
     this.keyed = true
     this.moved = true
+    this.unsettle()
     this.host.requestUpdate()
+  }
+
+  /** Holds the readout's words until the keys have rested for `SPEAK_AFTER`. */
+  private unsettle(): void {
+    this.settled = false
+    clearTimeout(this.settling)
+    this.settling = setTimeout(() => {
+      this.settling = undefined
+      this.settled = true
+      this.host.requestUpdate()
+    }, SPEAK_AFTER)
   }
 
   /**

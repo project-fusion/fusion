@@ -1,7 +1,9 @@
 import {
   CategoryAxisController,
+  CHART_KEYS,
   CHART_PLOT,
   type Curve,
+  columnPoints,
   customElement,
   drawTooltip,
   drawValueAxis,
@@ -18,8 +20,10 @@ import {
   MIRROR_RULE,
   MixinChartSource,
   MixinChartStatus,
+  overviewOf,
   PLOT_HEIGHT,
   PLOT_WIDTH,
+  PlotLevelsController,
   type Point,
   type Row,
   reportRuntime,
@@ -91,6 +95,9 @@ export interface AreaStack {
  * tall while loading or empty and 196 once drawn, so the page under them
  * moved 22 pixels when the data came.
  */
+/** The id of the `overview` part, which the plot names with `aria-describedby`. */
+const CHART_OVERVIEW = 'helix-chart-overview'
+
 const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label" style="visibility: hidden">&nbsp;</span></div>`
 
 /**
@@ -132,15 +139,27 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * scale is a level above the highest total. `value-axis="none"` and
  * `gridlines="none"` take them away, for bands read as a composition.
  *
- * The drawing is hidden from screen readers. The text summary gives the latest
- * reading's total and each part's share of it, and the table beside the chart
- * has every number.
+ * The scale has as many levels as the plot has room for: one for every two
+ * and a half lines of the axis' numbers, so a short chart draws two or three
+ * and its numbers never stand on each other, and five at most.
  *
- * **The plot is read by key.** It takes focus, named by `label` or the caption.
- * The left and right arrows move from reading to reading, Home and End go to
- * the first and the last, and the up and down arrows move among the series of
- * a reading. The tooltip follows, the `live` part says the reading in words,
- * and Escape puts the tooltip away.
+ * The drawing is hidden from screen readers. The text summary gives the latest
+ * reading's total and each part's share of it, the `overview` part says what
+ * each part came to, in `overview-label`, and the table beside the chart has
+ * every number.
+ *
+ * **A band's edge is drawn through as many readings as the plot has pixels
+ * across**, as `LineChart` draws a line: past that, each pixel column keeps
+ * its first, last, highest and lowest reading, so a chart of 100,000
+ * readings draws the same picture from a path a fraction of the length.
+ *
+ * **The plot is read by key.** It takes focus, named by `label` or the caption,
+ * and a screen reader calls it a chart, from `role-description-label`, and
+ * reads the `keys` part after its summary. The left and right arrows move from
+ * reading to reading, Home and End go to the first and the last, and the up
+ * and down arrows move among the series of a reading. The tooltip follows,
+ * the `live` part says the reading in words once the keys rest, and Escape
+ * puts the tooltip away.
  *
  * A negative reading is drawn as zero.
  *
@@ -205,6 +224,7 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @csspart gridline - One rule across the plot, unless `gridlines` is `none`.
  * @csspart gridline-leaving - A rule at a level the scale no longer has, kept hidden at its place on the new scale, so a stylesheet can fade it out as it moves. Set alongside `gridline`.
  * @csspart guide - A rule down the reading a pointer is resting on, moved to it with `translate`, so a stylesheet can glide it from one to the next.
+ * @csspart keys - What the keys do on the plot, in `keys-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart label - One reading's name, placed along the row by `--chart-label-start` and `--chart-label-size` with its text centered. Only the names that fit are drawn, the first and the last always.
  * @csspart labels - The row of reading names, which the names share: lay it out as one grid cell they all stand in.
  * @csspart line - The top edge of one part's band.
@@ -212,6 +232,7 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @csspart live - The readout: a polite live region that says the reading the keys moved to. Hide it visually.
  * @csspart loading - The words in place of the drawing while `loading` is set and there are no readings: the `loading` slot, falling back to `loading-text`.
  * @csspart mark - The invisible point the tooltip is anchored to.
+ * @csspart overview - What each part came to, in `overview-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart plot - The drawing, which takes focus to be read by key. With nothing to draw, a group named as the chart is, holding the `empty` or `loading` part.
  * @csspart sonify - The button that plays the chart as sound, under `sonify`.
  * @csspart summary - The total and each part's share at the latest reading, written as a sentence for screen readers.
@@ -318,6 +339,18 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
   overlap = false
 
   /**
+   * What each part came to, the `overview` part, which describes the plot
+   * after the summary. `{series}` is the part's name, `{count}` how many
+   * readings it has, and `{first}`, `{last}`, `{high}` and `{low}` its first,
+   * last, highest and lowest readings, each written as the table writes it.
+   * A part of fewer than two readings is left out.
+   */
+  @words
+  @property({ attribute: 'overview-label' })
+  overviewLabel =
+    '{series}: {count, plural, one {# reading} other {# readings}}, from {first} to {last}, highest {high}, lowest {low}'
+
+  /**
    * Draws each reading as a hundred percent, so each band shows its share of
    * the total.
    *
@@ -375,6 +408,9 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
    */
   private readonly names = new CategoryAxisController(this)
 
+  /** Measures the plot and says how many levels its scale has room for. */
+  private readonly levels = new PlotLevelsController(this)
+
   /** Whether the levels are ruled, which is every value but `category` and `none`. */
   protected get rulesValue(): boolean {
     return this.gridlines !== 'category' && this.gridlines !== 'none'
@@ -395,7 +431,26 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
    * none of that part, which is what a blank in a breakdown means.
    */
   protected get stack(): AreaStack {
+    /* **Held against the rows, the parts shown and the two modes**, since the
+       pointer renders on every move and the stack is a sum over every row: at
+       100,000 rows it was rebuilt on each move of the pointer. */
     const rows = this.sourceRows
+    const key = `${this.share} ${this.overlap} ${this.plottedColumns
+      .map((column) => (this.showsSeries(this.columnName(column)) ? 1 : 0))
+      .join('')}`
+    if (this.stacked?.rows === rows && this.stacked.key === key) {
+      return this.stacked.stack
+    }
+    const stack = this.stackOf(rows)
+    this.stacked = { key, rows, stack }
+    return stack
+  }
+
+  /** The stack last worked out, and the rows and the key it was worked out for. */
+  private stacked: { key: string; rows: Row[]; stack: AreaStack } | undefined
+
+  /** The stack of these rows, worked out afresh. */
+  private stackOf(rows: Row[]): AreaStack {
     /* The mixin's, rather than a third copy of the same filter: the tooltip
        reads it too, through `seriesOf`, and a chart whose bands and whose
        bubble disagreed about which column is which is the fault that made it
@@ -476,25 +531,86 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     if (rows.length === 0 || stack.columns.length === 0) {
       return html`${this.renderEmpty()}${LABELS_KEPT}`
     }
-    const top = this.overlap
-      ? Math.max(0, ...stack.layers.map(highest))
-      : this.share
-        ? 1
-        : highest(stack.totals)
+    const top = this.topOf(stack)
     /* Room above the highest total wherever the scale is drawn, for the
        reason `LineChart` gives. A share fills the height by definition, and
        its top is 100 percent, already a level. */
     const extent: [number, number] = [0, top > 0 ? top : 1]
-    const domain = !this.share && (this.drawsAxis || this.rulesValue) ? headroom(extent) : extent
-    const y = linear(domain, [PLOT_HEIGHT, 0])
+    const domain =
+      !this.share && (this.drawsAxis || this.rulesValue)
+        ? headroom(extent, this.levels.count)
+        : extent
+    const { x, y } = this.scalesOf(domain, rows.length)
     this.domainBefore = this.scaleBefore.before(domain)
+    return html`${this.drawsAxis ? this.renderAxis(y, domain) : nothing}${this.renderPlot(stack, rows.length, x, y, domain)}
+      ${this.renderLabels(this.labelsOf(rows))} ${this.renderSummary(stack, rows)}${this.renderOverview(stack, rows)}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
+  }
+
+  /** The highest edge of each stack, held by stack, since it is a walk over every reading. */
+  private readonly tops = new WeakMap<AreaStack, number>()
+
+  /** The highest a stack reaches: its largest part under `overlap`, all of it under `share`, and its largest total otherwise. */
+  private topOf(stack: AreaStack): number {
+    let top = this.tops.get(stack)
+    if (top === undefined) {
+      top = this.overlap
+        ? Math.max(0, ...stack.layers.map(highest))
+        : this.share
+          ? 1
+          : highest(stack.totals)
+      this.tops.set(stack, top)
+    }
+    return top
+  }
+
+  /** The reading names, held by rows, which a render the pointer asks for would map again. */
+  private labelled: { labels: string[]; rows: Row[] } | undefined
+
+  private labelsOf(rows: Row[]): string[] {
+    if (this.labelled?.rows !== rows) {
+      this.labelled = { labels: rows.map((row) => row.label), rows }
+    }
+    return this.labelled.labels
+  }
+
+  /**
+   * The two scales, held while the domain and the count are the same, so a
+   * render the pointer asks for draws with the scales the bands were made
+   * with and every band's path is held.
+   */
+  private scales:
+    | {
+        count: number
+        domain: [number, number]
+        x: (value: number) => number
+        y: (value: number) => number
+      }
+    | undefined
+
+  private scalesOf(
+    domain: [number, number],
+    count: number,
+  ): { x: (value: number) => number; y: (value: number) => number } {
+    const held = this.scales
+    if (
+      held &&
+      held.count === count &&
+      held.domain[0] === domain[0] &&
+      held.domain[1] === domain[1]
+    ) {
+      return held
+    }
     /* In the middle of each reading's slot, for the reason `LineChart` gives:
        the names underneath are a row of equal columns, and a reading at the
        edge of the box sits half a slot away from its own name. */
-    const slot = PLOT_WIDTH / rows.length
-    const x = linear([0, Math.max(rows.length - 1, 1)], [slot / 2, PLOT_WIDTH - slot / 2])
-    return html`${this.drawsAxis ? this.renderAxis(y, domain) : nothing}${this.renderPlot(stack, rows.length, x, y, domain)}
-      ${this.renderLabels(rows.map((row) => row.label))} ${this.renderSummary(stack, rows)}${this.renderSonify()}${this.renderTable()}`
+    const slot = PLOT_WIDTH / count
+    this.scales = {
+      count,
+      domain,
+      x: linear([0, Math.max(count - 1, 1)], [slot / 2, PLOT_WIDTH - slot / 2]),
+      y: linear(domain, [PLOT_HEIGHT, 0]),
+    }
+    return this.scales
   }
 
   /**
@@ -511,6 +627,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
       this.share ? (value) => percent.format(value) : formatNumbers(locale),
       (widest) => `--area-chart-axis: ${widest}ch`,
       this.domainBefore,
+      this.levels.count,
     )
   }
 
@@ -532,10 +649,16 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     domain: [number, number],
   ): TemplateResult {
     const order = stack.layers.map((_, depth) => depth).reverse()
+    const described = [
+      this.named ? 'helix-chart-summary' : '',
+      this.overviewWords(stack, this.sourceRows) === '' ? '' : CHART_OVERVIEW,
+      this.keysLabel === '' ? '' : CHART_KEYS,
+    ].filter(Boolean)
     return html`<div
-      aria-describedby=${this.named ? 'helix-chart-summary' : nothing}
+      aria-describedby=${described.length > 0 ? described.join(' ') : nothing}
       aria-label=${this.named || nothing}
       aria-labelledby=${this.named ? nothing : 'helix-chart-summary'}
+      aria-roledescription=${this.roleDescriptionLabel || nothing}
       id=${CHART_PLOT}
       part="plot"
       role="application"
@@ -580,15 +703,11 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     y: (value: number) => number,
     hidden = false,
   ): TemplateResult | typeof nothing {
-    const points: Point[] = layer.map((value, index) => [x(index), y(value)])
-    const path = linePath(points, this.curve ?? 'straight')
+    const { path, wash } = this.edgeOf(layer, x, y)
     if (path === '') {
       return nothing
     }
     const index = seriesIndex(depth)
-    const first = points[0] as Point
-    const last = points.at(-1) as Point
-    const wash = `${path}L${last[0]},${PLOT_HEIGHT}L${first[0]},${PLOT_HEIGHT}Z`
     return svg`<path
         d=${wash}
         data-series=${index}
@@ -603,6 +722,57 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
         style="--chart-series: var(--chart-series-${index})"
         visibility=${hidden ? 'hidden' : nothing}
       />`
+  }
+
+  /**
+   * Each band's edge and wash, held against the layer, the scales, the curve
+   * and the plot's width they were drawn with, so a render the pointer asks
+   * for draws no path again.
+   */
+  private readonly edges = new WeakMap<
+    number[],
+    {
+      columns: number
+      curve: Curve
+      path: string
+      wash: string
+      x: (value: number) => number
+      y: (value: number) => number
+    }
+  >()
+
+  /**
+   * A band's top edge as a path, and the wash under it closed along the floor.
+   *
+   * **Through the readings the plot's pixels can show**, as `LineChart`'s
+   * lines are: `columnPoints` keeps the first, the last, the highest and the
+   * lowest reading of each pixel column, so the edge looks the same and a
+   * band of 100,000 readings is a path of a few thousand points.
+   */
+  private edgeOf(
+    layer: number[],
+    x: (value: number) => number,
+    y: (value: number) => number,
+  ): { path: string; wash: string } {
+    const curve = this.curve ?? 'straight'
+    /* The device's pixels across the plot, or the window's before the plot
+       is measured, for the reason `LineChart` gives. */
+    const across = this.names.measured || globalThis.innerWidth || 0
+    const columns = Math.round(across * (globalThis.devicePixelRatio || 1))
+    const held = this.edges.get(layer)
+    if (held && held.x === x && held.y === y && held.curve === curve && held.columns === columns) {
+      return held
+    }
+    const points: Point[] = layer.map((value, index) => [x(index), y(value)])
+    const path = linePath(columnPoints(points, columns, PLOT_WIDTH), curve)
+    const first = points[0]
+    const last = points.at(-1)
+    const wash =
+      path === '' || !first || !last
+        ? ''
+        : `${path}L${last[0]},${PLOT_HEIGHT}L${first[0]},${PLOT_HEIGHT}Z`
+    this.edges.set(layer, { columns, curve, path, wash, x, y })
+    return { path, wash }
   }
 
   /** The grid, or nothing, at the levels `ticks` picks and through each reading whose name is drawn. */
@@ -630,7 +800,9 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
        moves to its new level, and one it drops stays hidden for its fade. */
     const across = this.rulesValue
       ? repeat(
-          levelsOf(domain, this.domainBefore).filter(({ level }) => level > domain[0]),
+          levelsOf(domain, this.domainBefore, this.levels.count).filter(
+            ({ level }) => level > domain[0],
+          ),
           (one) => one.level,
           ({ leaving, level }) =>
             svg`<line
@@ -720,6 +892,59 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     return html`<p id="helix-chart-summary" part="summary">${said}</p>`
   }
 
+  /** The overview's words last written, held against the stack, the rows and the words. */
+  private overviewed: { key: string; rows: Row[]; stack: AreaStack; words: string } | undefined
+
+  /**
+   * What each part shown came to, as `overview-label` says it, from the
+   * part's own readings as the table holds them.
+   * Held, since the highest and the lowest are a walk over every reading.
+   */
+  private overviewWords(stack: AreaStack, rows: Row[]): string {
+    const key = [this.overviewLabel, wordsLocale(this)].join(' ')
+    const held = this.overviewed
+    if (held?.stack === stack && held.rows === rows && held.key === key) {
+      return held.words
+    }
+    const said = stack.columns.flatMap((column, depth) => {
+      const name = stack.names[depth] ?? ''
+      if (!this.showsSeries(name)) {
+        return []
+      }
+      const slots = rows.map((row) => row.cells[column]?.value)
+      const places = overviewOf(slots)
+      if (places === undefined) {
+        return []
+      }
+      const write = (at: number): string => rows[at]?.cells[column]?.text ?? ''
+      return [
+        formatWords(this, 'overviewLabel', {
+          count: places.count,
+          first: write(places.first),
+          high: write(places.high),
+          last: write(places.last),
+          low: write(places.low),
+          series: name,
+        }),
+      ]
+    })
+    const words = said.length === 0 ? '' : `${said.join('; ')}.`
+    this.overviewed = { key, rows, stack, words }
+    return words
+  }
+
+  /**
+   * The `overview` part: what each part came to, which the plot names with
+   * `aria-describedby` after the summary. `hidden`, since it is read through
+   * the description. Nothing where no part has two readings.
+   */
+  protected renderOverview(stack: AreaStack, rows: Row[]): TemplateResult | typeof nothing {
+    const words = this.overviewWords(stack, rows)
+    return words === ''
+      ? nothing
+      : html`<p hidden id=${CHART_OVERVIEW} part="overview">${words}</p>`
+  }
+
   /**
    * The rows the tooltip reads, with each part's share and the total added.
    *
@@ -727,6 +952,22 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
    * no series color: it is the sum of the bands, not a band.
    */
   private tallied(rows: Row[], stack: AreaStack): Row[] {
+    /* Held, since the pointer renders on every move and this is a new row
+       for every reading. */
+    const key = [wordsLocale(this), this.totalLabel].join(' ')
+    const held = this.tallies
+    if (held?.rows === rows && held.stack === stack && held.key === key) {
+      return held.tallied
+    }
+    const tallied = this.tally(rows, stack)
+    this.tallies = { key, rows, stack, tallied }
+    return tallied
+  }
+
+  /** The rows the tooltip last read, and the rows, stack and words they were made from. */
+  private tallies: { key: string; rows: Row[]; stack: AreaStack; tallied: Row[] } | undefined
+
+  private tally(rows: Row[], stack: AreaStack): Row[] {
     const locale = wordsLocale(this)
     const format = formatNumbers(locale)
     return rows.map((row, index) => {

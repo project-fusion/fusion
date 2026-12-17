@@ -1,6 +1,7 @@
 import {
   AriaForwardController,
   type Camera,
+  CHART_KEYS,
   CHART_PLOT,
   customElement,
   drawTooltip,
@@ -129,6 +130,7 @@ const TURNS: Record<string, { across: number; up: number }> = {
  * @csspart error - The words while `error-text` is set and there are no readings, followed by the `error` slot. Announced as it appears.
  * @csspart fallback - The box the chart's own drawing fills, shown until a renderer has drawn and where none is connected. Hidden from screen readers.
  * @csspart grid - The box's edges and its grid at the ticks, in the chart's own drawing.
+ * @csspart keys - What the keys do on the plot, in `keys-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart live - The readout: a polite live region that says the point the keys moved to. Hide it visually.
  * @csspart loading - The words while `loading` is set and there are no points.
  * @csspart mark - The invisible point the tooltip is anchored to, where the renderer draws the reading.
@@ -498,10 +500,17 @@ export class HelixHeadlessSpatialScatterChart extends MixinChartStatus(
     const readable = points.length > 0
     const at = this.pointer.at
     return html`<div
-        aria-describedby=${readable ? 'helix-chart-summary' : nothing}
+        aria-describedby=${
+          readable
+            ? this.keysLabel === ''
+              ? 'helix-chart-summary'
+              : `helix-chart-summary ${CHART_KEYS}`
+            : nothing
+        }
         aria-label=${this.named || this.plotLabel}
         id=${CHART_PLOT}
         part="plot"
+        aria-roledescription=${readable ? this.roleDescriptionLabel || nothing : nothing}
         role=${readable ? 'application' : 'img'}
         tabindex=${readable ? '0' : nothing}
         @keydown=${this.onPlotKeydown}
@@ -511,7 +520,7 @@ export class HelixHeadlessSpatialScatterChart extends MixinChartStatus(
         ${this.renderLive(points, at)}
         ${this.renderTooltip(points[at]?.row)}
       </div>
-      ${readable ? this.renderSummary(field) : this.renderStatus()}${this.renderSonify()}${this.renderTable()}`
+      ${readable ? html`${this.renderSummary(field)}${this.renderKeys()}` : this.renderStatus()}${this.renderSonify()}${this.renderTable()}`
   }
 
   /**

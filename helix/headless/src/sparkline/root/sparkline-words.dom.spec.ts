@@ -6,6 +6,15 @@ import type {
 } from '@fusion.dev/helix-core'
 import { part, registerDom, settle, type Updatable } from '@fusion.dev/helix-testing/dom'
 
+/** How long the readout waits for the keys to rest, read from core once the DOM is up. */
+let speakAfter = 0
+
+/** Waits for the keys to rest, which is when the readout says the reading. */
+const rested = async (host: Element): Promise<void> => {
+  await new Promise((done) => setTimeout(done, speakAfter))
+  await (host as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
+}
+
 /* Imported once the DOM is registered: core reads the globals it finds as
    it is evaluated, and a static import breaks the DOM when this file runs
    first. */
@@ -21,6 +30,7 @@ beforeAll(async () => {
   registerDom()
   ;({ clearWords, registerWords } = await import('@fusion.dev/helix-core'))
   await import('../index.js')
+  speakAfter = (await import('@fusion.dev/helix-core')).SPEAK_AFTER
 })
 
 afterEach(() => {
@@ -61,6 +71,7 @@ describe('sparkline words', () => {
     registerWords('de', GERMAN)
     const host = await spark('lang="de"')
     await press(host, 'End')
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('1.102 (3 von 3)')
   })
 

@@ -25,10 +25,41 @@ describe('ticks', () => {
     expect(ticks([3, 17]).every((one) => one >= 3 && one <= 17)).toBe(true)
   })
 
-  test('a flat domain has no levels to name', () => {
-    /* Zero and not one: a rule lying exactly under a flat line is invisible,
-       and the line is what a reader would then take for the grid. */
-    expect(ticks([7, 7])).toEqual([])
+  test('a flat domain has one level, its own value', () => {
+    /* A flat series is drawn halfway up, and the axis beside it was empty.
+       Its value is the number a reader reads it against. */
+    expect(ticks([7, 7])).toEqual([7])
+    expect(ticks([0, 0])).toEqual([0])
+    expect(ticks([-3.5, -3.5])).toEqual([-3.5])
+    expect(ticks(headroom([7, 7]))).toEqual([7])
+  })
+
+  test('a domain the wrong way round or not finite has no levels', () => {
+    expect(ticks([8, 7])).toEqual([])
+    expect(ticks([0, Number.NaN])).toEqual([])
+    expect(ticks([0, Number.POSITIVE_INFINITY])).toEqual([])
+  })
+
+  /* Each of these counted the same step forever: past 2^53 adding one to the
+     count of steps changes nothing, and the page hung. */
+  test('a span finer than a double can count returns its ends instead of hanging', () => {
+    expect(ticks([1e15, 1e15 + 0.125])).toEqual([1e15, 1e15 + 0.125])
+    expect(ticks([1e16, 1e16 + 2])).toEqual([1e16, 1e16 + 2])
+    expect(ticks([1e14, 1e14 + 0.01])).toEqual([1e14, 1e14 + 0.01])
+    expect(ticks([1e12, 1e12 + 0.001])).toEqual([1e12, 1e12 + 0.001])
+    expect(ticks([-1e16 - 2, -1e16])).toEqual([-1e16 - 2, -1e16])
+  })
+
+  test('large numbers with a span that still resolves step evenly', () => {
+    const found = ticks([1e12, 1e12 + 1000])
+    expect(found).toEqual([1e12, 1e12 + 200, 1e12 + 400, 1e12 + 600, 1e12 + 800, 1e12 + 1000])
+    const steps = ticks([1e9, 1e9 + 0.01]).map((one, index, all) => one - (all[index - 1] ?? one))
+    expect(new Set(steps.slice(1).map((one) => one.toFixed(6))).size).toBe(1)
+  })
+
+  test('no count gives more than a thousand levels', () => {
+    expect(ticks([0, 1], 1e9).length).toBeLessThanOrEqual(1000)
+    expect(ticks([0, 1e-300])).toHaveLength(6)
   })
 
   test('the tenths are tenths, not floating point', () => {
@@ -89,5 +120,16 @@ describe('headroom', () => {
   test('a top at zero stays, and a flat domain is left alone', () => {
     expect(headroom([-40, 0])).toEqual([-50, 0])
     expect(headroom([7, 7])).toEqual([7, 7])
+  })
+
+  test('fewer levels asked for round to a coarser step', () => {
+    expect(headroom([0, 140], 2)).toEqual([0, 200])
+    expect(ticks(headroom([0, 140], 2), 2)).toEqual([0, 100, 200])
+  })
+
+  test('a span finer than a double can count comes back', () => {
+    const [low, high] = headroom([1e16, 1e16 + 2])
+    expect(low).toBeLessThanOrEqual(1e16)
+    expect(high).toBeGreaterThanOrEqual(1e16 + 2)
   })
 })

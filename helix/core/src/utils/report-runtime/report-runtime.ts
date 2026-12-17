@@ -128,6 +128,11 @@ export type RuntimeKind =
   | 'unlinked-trigger'
   /** A Text is rendered as a label, a deprecated value whose shadow root reaches no control. */
   | 'unreachable-label'
+  /**
+   * A chart read a cell of words in a column of numbers, such as `1,240` or `$1.2k` with no
+   * `data-value`, and drew nothing there.
+   */
+  | 'unread-number'
   /** A part with an entry of its own is in the page and its entry was never imported, so it does nothing. */
   | 'unregistered-part'
   /** A QR code holds a logo at a correction level below `H`, so it may not scan. */

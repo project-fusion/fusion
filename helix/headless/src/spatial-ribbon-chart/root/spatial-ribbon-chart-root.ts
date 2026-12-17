@@ -1,6 +1,7 @@
 import {
   AriaForwardController,
   type Camera,
+  CHART_KEYS,
   CHART_PLOT,
   customElement,
   drawTooltip,
@@ -142,6 +143,7 @@ const SERIES = 24
  * @csspart face - One face of a ribbon the view shows: a piece of its top, an end, or its side, shaded by how far it turns from the light.
  * @csspart fallback - The box the chart's own drawing fills, shown until a renderer has drawn and where none is connected. Hidden from screen readers.
  * @csspart grid - The box's edges and its grid, in the chart's own drawing.
+ * @csspart keys - What the keys do on the plot, in `keys-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart live - The readout: a polite live region that says the reading the keys moved to. Hide it visually.
  * @csspart loading - The words while `loading` is set and there are no readings.
  * @csspart mark - The invisible point the tooltip is anchored to, where the renderer draws the reading.
@@ -505,10 +507,17 @@ export class HelixHeadlessSpatialRibbonChart extends MixinChartStatus(
     const at = this.pointer.at
     const cell = field.cells[at]
     return html`<div
-        aria-describedby=${readable ? 'helix-chart-summary' : nothing}
+        aria-describedby=${
+          readable
+            ? this.keysLabel === ''
+              ? 'helix-chart-summary'
+              : `helix-chart-summary ${CHART_KEYS}`
+            : nothing
+        }
         aria-label=${this.named || this.plotLabel}
         id=${CHART_PLOT}
         part="plot"
+        aria-roledescription=${readable ? this.roleDescriptionLabel || nothing : nothing}
         role=${readable ? 'application' : 'img'}
         tabindex=${readable ? '0' : nothing}
         @keydown=${this.onPlotKeydown}
@@ -518,7 +527,7 @@ export class HelixHeadlessSpatialRibbonChart extends MixinChartStatus(
         ${readable ? this.renderLive(field, at) : nothing}
         ${this.renderTooltip(cell?.value === undefined ? undefined : cell.row)}
       </div>
-      ${readable ? this.renderSummary(field) : this.renderStatus()}${this.renderSonify()}${this.renderTable()}`
+      ${readable ? html`${this.renderSummary(field)}${this.renderKeys()}` : this.renderStatus()}${this.renderSonify()}${this.renderTable()}`
   }
 
   /**

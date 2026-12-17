@@ -267,3 +267,61 @@ describe('reading a grid built from roles', () => {
     expect(series[0]?.points[0]?.value).toBe(7)
   })
 })
+
+describe('a cell written as a typeset number', () => {
+  const heard = (markup: string): Array<[string, string]> => {
+    const found: Array<[string, string]> = []
+    readSeries(table(markup), (text, column) => found.push([text, column]))
+    return found
+  }
+
+  test('a minus sign, U+2212, reads as a negative', () => {
+    const series = readSeries(
+      table(`<table>
+        <thead><tr><th>Month</th><th>Net</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Jan</th><td>−14</td></tr>
+          <tr><th scope="row">Feb</th><td data-value="−2.5">minus two and a half</td></tr>
+        </tbody>
+      </table>`),
+    )
+    expect(series[0]?.points.map((one) => one.value)).toEqual([-14, -2.5])
+  })
+
+  test('no locale is guessed: a point is a decimal point', () => {
+    const series = readSeries(
+      table(`<table>
+        <thead><tr><th>Month</th><th>Sales</th></tr></thead>
+        <tbody><tr><th scope="row">Jan</th><td>1.240</td></tr></tbody>
+      </table>`),
+    )
+    expect(series[0]?.points[0]?.value).toBe(1.24)
+  })
+
+  test('the first cell of words in a column of numbers is heard, with its column', () => {
+    expect(
+      heard(`<table>
+        <thead><tr><th>Month</th><th>Sales</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Jan</th><td>1,240</td></tr>
+          <tr><th scope="row">Feb</th><td>980</td></tr>
+          <tr><th scope="row">Mar</th><td>$1.2k</td></tr>
+        </tbody>
+      </table>`),
+    ).toEqual([['1,240', 'Sales']])
+  })
+
+  test('a column of notes, a blank and a dash are not heard', () => {
+    expect(
+      heard(`<table>
+        <thead><tr><th>Month</th><th>Sales</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Jan</th><td>1240</td><td>Launch</td></tr>
+          <tr><th scope="row">Feb</th><td></td><td>Quiet</td></tr>
+          <tr><th scope="row">Mar</th><td>—</td><td></td></tr>
+          <tr><th scope="row">Apr</th><td>-</td><td></td></tr>
+        </tbody>
+      </table>`),
+    ).toEqual([])
+  })
+})

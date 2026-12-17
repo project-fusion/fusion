@@ -111,6 +111,7 @@ const STRIP_HEIGHT = 32
  * @csspart empty - The words in place of the line when there are no readings: the `empty` slot, falling back to `empty-text`. Not drawn while a table named by `for` cannot be read yet, on the server and during hydration.
  * @csspart error - The words in place of the line while `error-text` is set and there are no readings, followed by the `error` slot. Announced as it appears.
  * @csspart high - The mark on the highest reading, under `marks="high"`. Placed as `cursor` is.
+ * @csspart keys - What the keys do on the drawing, in `keys-label`, which describes it. Rendered `hidden` with a name and readings, since it is read through the description and not shown.
  * @csspart line - The line's path.
  * @csspart live - A polite region that says the reading a key moved to, rendered only with a `label`. Hide it visually.
  * @csspart loading - The words in place of the line while `loading` is set and there are no readings: the `loading` slot, falling back to `loading-text`.
@@ -203,6 +204,17 @@ export class HelixHeadlessSparkline extends HelixElement {
    */
   @property()
   for = ''
+
+  /**
+   * What the keys do on the drawing, said after its name and its overview
+   * when it takes focus with a `label`. A screen reader hands an application
+   * every key and says nothing about which ones do something. Set it to the
+   * words of the page's language, or to nothing to say nothing.
+   */
+  @words
+  @property({ attribute: 'keys-label' })
+  keysLabel =
+    'The arrow keys move from reading to reading, and Home and End go to the first and the last.'
 
   /**
    * A sentence that describes what the line shows.
@@ -319,6 +331,15 @@ export class HelixHeadlessSparkline extends HelixElement {
    */
   @property()
   range = ''
+
+  /**
+   * What a screen reader calls the drawing in place of its role, where it is
+   * read by key: its role is `application`, which passes the arrows to it,
+   * and "application" says nothing about what is there.
+   */
+  @words
+  @property({ attribute: 'role-description-label' })
+  roleDescriptionLabel = 'chart'
 
   /**
    * The numbers, separated by whitespace or by commas.
@@ -581,10 +602,16 @@ export class HelixHeadlessSparkline extends HelixElement {
        `application` so a screen reader passes the arrows through, one tab
        stop, the readings walked by `pointer`. Decorative, it is hidden and
        takes no stop. */
+    const reads = named && points.length > 0
+    const described = [
+      overview === '' ? '' : 'sparkline-overview',
+      reads && this.keysLabel !== '' ? 'sparkline-keys' : '',
+    ].filter(Boolean)
     return html`<svg
-        aria-describedby=${overview === '' ? nothing : 'sparkline-overview'}
+        aria-describedby=${described.length > 0 ? described.join(' ') : nothing}
         aria-hidden=${named ? nothing : 'true'}
         aria-label=${named ? name : nothing}
+        aria-roledescription=${reads ? this.roleDescriptionLabel || nothing : nothing}
         data-mirror
         id=${CHART_PLOT}
         part="svg"
@@ -674,6 +701,10 @@ export class HelixHeadlessSparkline extends HelixElement {
         overview === ''
           ? nothing
           : html`<span hidden id="sparkline-overview" part="overview">${overview}</span>`
+      }${
+        reads && this.keysLabel !== ''
+          ? html`<span hidden id="sparkline-keys" part="keys">${this.keysLabel}</span>`
+          : nothing
       }`
   }
 
@@ -758,12 +789,18 @@ export class HelixHeadlessSparkline extends HelixElement {
 
   /**
    * The polite region that says a reading the keys moved to, in words and
-   * with where it stands. Rendered from the first drawing and empty until a
-   * key moves the reading, so it is heard when its words change.
+   * with where it stands, once the keys have rested. Rendered from the first
+   * drawing and empty until a key moves the reading, so it is heard when its
+   * words change.
    */
   protected renderLive(slots: (number | undefined)[]): TemplateResult {
     const index = this.pointer.at
-    const said = this.pointer.keyed && index >= 0 ? this.reading(index, slots[index]) : undefined
+    /* Once the keys rest, as every chart's readout, so a burst of presses is
+       said once. */
+    const said =
+      this.pointer.keyed && this.pointer.settled && index >= 0
+        ? this.reading(index, slots[index])
+        : undefined
     return html`<span aria-live="polite" part="live" role="status"
       >${said ? readingWords(said.label, said.text, this.pointer.position) : ''}</span
     >`

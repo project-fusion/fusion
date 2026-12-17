@@ -1,6 +1,7 @@
 import {
   AriaForwardController,
   byRow,
+  CHART_KEYS,
   CHART_PLOT,
   commaList,
   customElement,
@@ -190,6 +191,7 @@ const dayOf = (when: string | undefined, locale: string): string | undefined => 
  * @csspart end - The trailing slot's box.
  * @csspart error - The words in place of the cells while `error-text` is set and there are no readings, followed by the `error` slot. Announced as it appears.
  * @csspart footer - The three-slot row under the strip.
+ * @csspart keys - What the keys do on the plot, in `keys-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart legend - The legend under the footer, unless `no-legend`: the first threshold, a swatch for each tone, and the last threshold. Hidden from screen readers.
  * @csspart legend-high - The last threshold in the legend, with a plus.
  * @csspart legend-low - The first threshold in the legend.
@@ -1092,9 +1094,16 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
         : ''
     return html`<div
         aria-activedescendant=${grid && at >= 0 ? `cell-${at}` : nothing}
-        aria-describedby=${readable ? 'helix-chart-summary' : nothing}
+        aria-describedby=${
+          readable
+            ? !grid && this.keysLabel !== ''
+              ? `helix-chart-summary ${CHART_KEYS}`
+              : 'helix-chart-summary'
+            : nothing
+        }
         aria-label=${this.named || this.stripLabel}
         aria-multiselectable=${grid && this.selectionMode === 'multiple' ? 'true' : nothing}
+        aria-roledescription=${!grid && readable ? this.roleDescriptionLabel || nothing : nothing}
         part="strip plot"
         id=${CHART_PLOT}
         role=${grid ? 'grid' : readable ? 'application' : 'img'}
@@ -1114,7 +1123,7 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
         <span part="start"><slot ?hidden=${drawnStart !== ''} name="start" @slotchange=${() => this.requestUpdate()}></slot>${drawnStart}</span>
         <span part="summary"><slot name="summary"></slot></span>
         <span part="end"><slot name="end"></slot></span>
-      </div>${this.renderLegend(bounds, palette)}${readable ? this.renderOverview(cells) : nothing}${
+      </div>${this.renderLegend(bounds, palette)}${readable ? this.renderOverview(cells) : nothing}${readable && !grid ? this.renderKeys() : nothing}${
         this.status.spoken
           ? html`<span part="selection" role="status">${this.status.said}</span>`
           : nothing

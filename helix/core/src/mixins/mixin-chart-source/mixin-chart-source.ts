@@ -152,6 +152,11 @@ export declare class MixinChartSourceInterface {
    */
   for: string
   /**
+   * What the keys do on the plot, said after the chart's name and its
+   * summary when the plot takes focus.
+   */
+  keysLabel: string
+  /**
    * The chart's name, which starts the chart's text summary.
    *
    * Absent falls back to the table's own caption, which is usually the right
@@ -191,6 +196,11 @@ export declare class MixinChartSourceInterface {
    * are replaced with the numbers, written in `locale`.
    */
   readingsLabel: string
+  /**
+   * What a screen reader calls the plot in place of its role, which is an
+   * application to it so that the arrows reach the chart.
+   */
+  roleDescriptionLabel: string
   /**
    * Whether the readings have been looked for: false on the server and while
    * hydrating, where no table is resolved and no data is read.
@@ -269,6 +279,8 @@ export declare class MixinChartSourceInterface {
   stopReadings(): void
   /** The Listen button, under `sonify`, behind a seam a chart places. */
   protected renderSonify(): TemplateResult | typeof nothing
+  /** The `keys` part, the words `keysLabel` holds, which the plot names with `aria-describedby`. */
+  protected renderKeys(): TemplateResult
 }
 
 /**
@@ -291,6 +303,13 @@ export const READINGS_PAGE = 200
  * shows as the default; a spec holds the two together.
  */
 export const POSITION_LABEL = '{position} of {count}'
+
+/**
+ * The id of the `keys` part, which every chart's plot names with
+ * `aria-describedby` beside its summary. Fixed, as the summary's is: it is
+ * scoped to the chart's shadow root, where it is the only one.
+ */
+export const CHART_KEYS = 'helix-chart-keys'
 
 /**
  * The half of a chart that is about finding its numbers rather than drawing.
@@ -454,6 +473,18 @@ export const MixinChartSource = <T extends Constructor<HelixElement>>(
       ])
     }
 
+    /**
+     * The `keys` part: the words `keysLabel` holds, which the plot names with
+     * `aria-describedby` beside the summary.
+     *
+     * `hidden`, because a description is read from an element it names
+     * whether or not the element is drawn, and the words are for a reader the
+     * keys reach. Nothing is drawn for a sighted reader, who has the tooltip.
+     */
+    protected renderKeys(): TemplateResult {
+      return html`<p hidden id=${CHART_KEYS} part="keys">${this.keysLabel}</p>`
+    }
+
     protected renderSonify(): TemplateResult | typeof nothing {
       if (!this.sonify || !this.readingsKnown || !ChartSound.available) {
         return nothing
@@ -513,6 +544,20 @@ export const MixinChartSource = <T extends Constructor<HelixElement>>(
     for = ''
 
     /**
+     * What the keys do on the plot, said after the chart's name and its
+     * summary when the plot takes focus.
+     *
+     * **A screen reader hands an application every key**, and says nothing
+     * about which ones do something, so a reader arriving at the plot was not
+     * told the arrows move through the readings. Set it to the words of the
+     * page's language, or to nothing to say nothing.
+     */
+    @words
+    @property({ attribute: 'keys-label' })
+    keysLabel =
+      'The arrow keys move from reading to reading, and Home and End go to the first and the last.'
+
+    /**
      * The chart's name, which starts the chart's text summary.
      *
      * Absent falls back to the table's own caption, which is usually the right
@@ -569,6 +614,18 @@ export const MixinChartSource = <T extends Constructor<HelixElement>>(
     @words
     @property({ attribute: 'readings-label' })
     readingsLabel = 'Readings {first} to {last} of {count}'
+
+    /**
+     * What a screen reader calls the plot in place of its role.
+     *
+     * The plot's role is `application`, which is what passes the arrow keys
+     * to the chart rather than to the reader's own reading commands. Said as
+     * it is, "application" tells a reader nothing about what is there, so the
+     * plot carries `aria-roledescription` with these words.
+     */
+    @words
+    @property({ attribute: 'role-description-label' })
+    roleDescriptionLabel = 'chart'
 
     /**
      * Draws a Listen button that plays the chart as sound: each series in

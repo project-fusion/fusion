@@ -440,6 +440,7 @@ diagnostics counts it by kind and tag. None fails a CI job.
 | `unknown-language` | A sandbox editor's `language` is not a language it reads, so its source is drawn plain |
 | `unlinked-trigger` | A tooltip's trigger does not name it in `aria-describedby` |
 | `unreachable-label` | A text is rendered as a label, a deprecated value that labels no control |
+| `unread-number` | A chart read a cell of words in a column of numbers, such as `1,240` or `$1.2k` with no `data-value`, and drew nothing there |
 | `unregistered-part` | A part with an entry of its own, such as a filter menu, is in the page and its entry was never imported |
 | `unscannable-logo` | A QR code holds a logo at a correction level below `H`, so it may not scan |
 | `unsettled-window` | A virtualized list's box has no height of its own |
