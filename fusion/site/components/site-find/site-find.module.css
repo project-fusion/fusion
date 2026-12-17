@@ -135,7 +135,12 @@
    a 460-pixel box over a dimmed page. Opaque, because nothing of the page is
    left to show through, and square, because the panel has no edge to round. */
 @media (max-width: 40rem) {
-  .siteCommand::part(dialog-surface) {
+  /* **`:modal`, only while open.** The surface is a native `<dialog>`, which
+     the browser hides when closed with `display: none`; a `display` here
+     without `:modal` overrode that, and the shut panel stood in the page,
+     800 tall from 28 down, which made the theme builder and sandbox 828
+     tall on a phone. */
+  .siteCommand::part(dialog-surface):modal {
     backdrop-filter: none;
     background-color: var(--helix-color-background);
     block-size: 100dvh;
