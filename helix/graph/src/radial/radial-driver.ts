@@ -2211,7 +2211,11 @@ export const radialDriver = (
          each time the graph is drawn. */
       layout()
       show()
-      if (framed || focus === undefined) {
+      /* **A change keeps what the reader chose**: the whole ring is framed
+         again only while the view is the driver's own framing. A fact
+         arriving reset a reader's zoom and pan (the owner's map, December 17,
+         2026). A graph drawn whole is framed afresh by `draw`. */
+      if (framed) {
         fitAll(false)
       }
       const told = setTimeout(() => {

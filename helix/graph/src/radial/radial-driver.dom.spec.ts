@@ -371,6 +371,43 @@ describe('radialDriver', () => {
     driver.stop?.()
   })
 
+  test('a fact added keeps a zoom the reader chose, and frames the ring again while it is the driver’s own', () => {
+    const box = document.createElement('div')
+    document.body.append(box)
+    const driver = radialDriver(box, { center: 'Company' })
+    const svg = box.querySelector('svg') as SVGSVGElement
+    svg.getBoundingClientRect = () => new DOMRect(0, 0, 1440, 900)
+    driver.groups?.(groups)
+    driver.draw({ links, nodes })
+    driver.look(looksOf())
+    const framedBox = svg.getAttribute('viewBox')
+    /* As connectGraph adds a note: update with it, then settle where it goes. */
+    const add = (id: string) => {
+      driver.update?.(
+        {
+          addLinks: [],
+          addNodes: [{ id, label: id, size: 1, x: 0, y: 0 }],
+          changeNodes: [],
+          removeLinks: [],
+          removeNodes: [],
+        },
+        false,
+      )
+      driver.settle?.(new Set([id]), () => {})
+      driver.look(looksOf())
+    }
+    add('late')
+    expect(svg.getAttribute('viewBox'), 'at rest the ring is framed again').toBe(framedBox)
+    driver.zoomBy?.(1, false)
+    const zoomed = svg.getAttribute('viewBox')
+    expect(zoomed).not.toBe(framedBox)
+    add('later')
+    expect(svg.getAttribute('viewBox'), 'a reader’s zoom is kept').toBe(zoomed)
+    driver.draw({ links, nodes })
+    expect(svg.getAttribute('viewBox'), 'a graph drawn whole is framed afresh').toBe(framedBox)
+    driver.stop?.()
+  })
+
   test('at sixty groups, draws a pill only where it fits, from the most notes down, and a dot for the rest', () => {
     const box = document.createElement('div')
     document.body.append(box)
