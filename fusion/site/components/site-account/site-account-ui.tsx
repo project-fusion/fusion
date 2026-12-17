@@ -55,7 +55,9 @@ export function AccountRows({ account }: { account: Account }) {
     return (
       <div className={styles.rows}>
         <a className={styles.signInRow} href={APP}>
-          <helix-icon name="sign-in"></helix-icon>
+          <span className={styles.signInMark}>
+            <helix-icon name="sign-in"></helix-icon>
+          </span>
           Sign In
         </a>
       </div>
