@@ -205,6 +205,26 @@ describe('radialDriver', () => {
     expect([at('trust'), at('hosted')]).toEqual(ringed)
   })
 
+  test('highlights a group where the view is: the others step back, and nothing moves', () => {
+    const { driver, layer, svg } = drawn()
+    const before = svg.getAttribute('viewBox')
+    driver.highlight('Cortex')
+    expect(driver.highlighted()).toBe('Cortex')
+    expect(driver.focused()).toBeUndefined()
+    expect(svg.getAttribute('viewBox')).toBe(before)
+    const opacity = (id: string) =>
+      layer('notes').querySelector(`[data-id="${id}"]`)?.getAttribute('opacity') ?? null
+    expect(opacity('trust')).toBeNull()
+    expect(opacity('border')).toBe('0.25')
+    /* The picked group's pill is filled in its color, as an opened group's is. */
+    expect(layer('hubs').querySelector('[data-hub="Cortex"] rect')?.getAttribute('fill')).toBe(
+      'rgb(200, 60, 60)',
+    )
+    driver.highlight(undefined)
+    expect(opacity('border')).toBeNull()
+    expect(svg.getAttribute('viewBox')).toBe(before)
+  })
+
   test('offers a way back to every group on the canvas while a group is focused', () => {
     const { box, driver } = drawn()
     const back = box.querySelector('[data-radial-back]') as HTMLButtonElement

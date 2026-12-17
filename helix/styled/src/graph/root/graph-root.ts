@@ -1,6 +1,7 @@
 import { customElement, type ViewportControlAxes } from '@fusion.dev/helix-core'
 import { HelixHeadlessGraph } from '@fusion.dev/helix-headless/graph'
 import type { CSSResultGroup } from 'lit'
+import { property } from 'lit/decorators.js'
 import { styles as liveStyles } from '../../shared/live/live.css.js'
 import { styles as viewportStyles } from '../../shared/viewport/viewport.css.js'
 import { styles } from './graph-root.css.js'
@@ -77,9 +78,23 @@ import '../../tooltip/index.js'
 export class HelixGraph extends HelixHeadlessGraph {
   static override tier = 'helix-'
 
-  /** The controls float over the drawing, so they are raised. */
+  /**
+   * The background of the zoom, zoom out and fit buttons. Leave unset for
+   * solid. `glass` shows the drawing through a blur, `frosted` blurs more,
+   * and `transparent` has no background. Your theme sets how see-through
+   * each one is. A page whose floating surfaces are glass gives its graph
+   * `glass`, so the buttons match its other controls.
+   *
+   * `clear` is for controls over a photo or a video: the most see-through
+   * ground, over a dim that keeps a light icon at 3:1 over a white picture,
+   * with light ink.
+   */
+  @property({ reflect: true })
+  material?: 'clear' | 'frosted' | 'glass' | 'transparent'
+
+  /** The controls float over the drawing, so they are raised in its `material`. */
   protected override get controlAxes(): ViewportControlAxes {
-    return { raised: true }
+    return { material: this.material, raised: true }
   }
 
   /* The live region's clip first, as that sheet asks, then the surface's,
