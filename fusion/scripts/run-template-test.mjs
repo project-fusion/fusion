@@ -258,6 +258,7 @@ const notVisible = async (names) => {
     names.map(async (name) => {
       const answer = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}`, {
         headers: { accept: 'application/vnd.npm.install-v1+json' },
+        signal: AbortSignal.timeout(15_000),
       }).catch(() => undefined)
       const versions = answer?.ok ? (await answer.json()).versions : {}
       return versions?.[expected] !== undefined
