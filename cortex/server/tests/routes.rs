@@ -2781,6 +2781,19 @@ async fn a_vercel_function_writes_only_the_source_that_pins_its_team_project_and
             )
             .await;
         assert_eq!(status, StatusCode::FORBIDDEN, "a preview runs a branch's code");
+        // A function asks as a run does, within the same caps: three open at most.
+        for name in ["ingress-2", "ingress-3", "ingress-4"] {
+            let (status, _) = world
+                .ask_source(
+                    &function("prj_feed", "production"),
+                    json!({ "organization": world.organization, "source": name, "scopes": ["helix"], "kinds": ["pr"], "via": "vercel" }),
+                )
+                .await;
+            assert_eq!(status, StatusCode::ACCEPTED, "a function is told the same whatever");
+        }
+        let (_, open) = world.call("page-carol", Method::GET, "source-requests", json!({})).await;
+        let theirs = open["requests"].as_array().unwrap().iter().filter(|one| one["writer"] == "vercel").count();
+        assert_eq!(theirs, 3, "the fourth is not kept: {open}");
         let (_, listed) = world.call("page-carol", Method::GET, "source-requests", json!({})).await;
         let request = listed["requests"].as_array().unwrap().iter().find(|one| one["name"] == "ingress").unwrap().clone();
         assert_eq!(

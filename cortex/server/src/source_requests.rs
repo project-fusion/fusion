@@ -205,7 +205,7 @@ async fn within_caps(
     }
     let (mine, runs): (i64, i64) = sqlx::query_as(
         "SELECT COUNT(*) FILTER (WHERE asked_by = $1), COUNT(*)
-             FROM source_requests WHERE state = 'open' AND writer = 'github'",
+             FROM source_requests WHERE state = 'open' AND writer IN ('github', 'vercel')",
     )
     .bind(asked_by)
     .fetch_one(&mut **tx)

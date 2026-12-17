@@ -97,8 +97,10 @@ pub enum Writer {
     Github,
     /// A Vercel function, such as a webhook receiver, through its OIDC
     /// token, pinned to the team, the project and the `production`
-    /// environment, which runs only what the main branch deployed. The
-    /// approval keeps the team in `repository`, the project in `workflow`.
+    /// environment. Production is what the project's members deploy to it,
+    /// not proven to be the main branch: Vercel's token names no git ref, so
+    /// the project should deploy production from Git alone. The approval
+    /// keeps the team in `repository`, the project in `workflow`.
     Vercel,
 }
 
@@ -526,7 +528,8 @@ pub fn pinned(grant: &Grant, run: &crate::Workflow) -> bool {
 }
 
 /// The one Vercel environment a writer signs in from: a preview runs a
-/// branch's code, which anyone who can push a branch writes.
+/// branch's code, which anyone who can push a branch writes. Production
+/// runs what the project's members deploy or promote to it.
 pub const VERCEL_ENVIRONMENT: &str = "production";
 
 /// Whether `run` is the Vercel function `grant` pins: its team, its project
