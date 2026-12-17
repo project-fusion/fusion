@@ -26,6 +26,9 @@ import { property, state } from 'lit/decorators.js'
  * @csspart heading - The words that name the section.
  * @csspart section - The group that holds the heading and the rows.
  *
+ * @cssstate leading - The section opens its menu's page, with no row or
+ * divider above it, so its heading sits under the menu's top edge as close as
+ * a row's words do. The menu decides it.
  * @cssstate start - A row in the section has content before its label, so
  * every row in it keeps the leading column. The menu decides it for each
  * section, apart from the rows outside one.
@@ -53,6 +56,13 @@ export class HelixHeadlessMenuSection extends HelixElement {
   @property({ attribute: false })
   startColumn = false
 
+  /**
+   * @internal Set by the menu: whether the section opens the page, with no
+   * row or divider above it.
+   */
+  @property({ attribute: false })
+  leading = false
+
   /** @internal What a menu reads to tell a section from a row. */
   readonly isMenuSection = true
 
@@ -75,6 +85,9 @@ export class HelixHeadlessMenuSection extends HelixElement {
     super.updated(changed)
     if (changed.has('startColumn')) {
       this.toggleState('start', this.startColumn)
+    }
+    if (changed.has('leading')) {
+      this.toggleState('leading', this.leading)
     }
   }
 

@@ -27,3 +27,14 @@
   padding-inline: var(--helix-space-field) var(--helix-space-sm);
   user-select: none;
 }
+
+/* **The section that opens the menu sits as close under its top as a row.**
+   The heading's own step above stacked on the surface's padding, so a menu
+   that opens on a section started its heading a step lower than a menu that
+   opens on a row starts a row's words, 13 pixels down (the owner, December
+   17, 2026, as the workbench's switcher had already done for itself on
+   December 14). Only the first: a later section's step above is what parts
+   it from the rows before. */
+:host(:state(leading)) [part="heading"] {
+  padding-block-start: var(--helix-space-2xs);
+}
