@@ -881,6 +881,8 @@ impl Server {
                         skipped.push(fact.id.0);
                     }
                 }
+                // Forgotten since the check: it is gone, as a replaced one is.
+                Err(Error::NotFound(_)) => replaced.push(fact.id.0),
                 Err(error) => return Err(stored(error)),
             }
         }
@@ -896,7 +898,9 @@ impl Server {
     /// source's text supports after. A fact a person vouched for is not
     /// held, and refuses them all, as does a source episode that also supports
     /// a fact not chosen. The source keeps each item's key, so the same text
-    /// sent again is skipped and stays forgotten.
+    /// sent again is skipped and stays forgotten. The checks and the forget
+    /// take no lock: a fact consolidation draws from those episodes in
+    /// between goes with them, as with one episode's forget.
     async fn forget_many(on: &On<'_>) -> Answered {
         if !on.caller.decides_from_a_session() {
             return Err(Refusal::forbidden(

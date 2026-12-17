@@ -2599,6 +2599,44 @@ async fn an_owner_or_admin_answers_many_held_facts_at_once_or_none() {
             .call("page-bob", Method::POST, "facts/forget", ids(&[three]))
             .await;
         assert_eq!(status, StatusCode::FORBIDDEN, "a member forgets no batch");
+        let (status, _) = world
+            .call("cli-carol", Method::POST, "facts/forget", ids(&[three]))
+            .await;
+        assert_eq!(
+            status,
+            StatusCode::FORBIDDEN,
+            "a no comes from a person's own session"
+        );
+        // One item, two facts, one of them confirmed: forgetting the held one
+        // alone would take the confirmed one with it, so it is refused.
+        let both_said =
+            quoted("The status page moves on Friday, and support answers within a day.");
+        store.record(&both_said).await.unwrap();
+        let moves = Fact::new("The status page moves on Friday.", vec![both_said.id], 0.5);
+        let answers = Fact::new("Support answers within a day.", vec![both_said.id], 0.5);
+        store.assert_fact(&moves, None).await.unwrap();
+        store.assert_fact(&answers, None).await.unwrap();
+        let (status, _) = world
+            .call(
+                "page-carol",
+                Method::POST,
+                "facts/confirm",
+                ids(&[answers.id]),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, answer) = world
+            .call("page-carol", Method::POST, "facts/forget", ids(&[moves.id]))
+            .await;
+        assert_eq!(
+            (status, answer["error"]["code"].clone()),
+            (StatusCode::CONFLICT, json!("shared")),
+            "{answer}"
+        );
+        assert!(
+            store.fact(answers.id).await.unwrap().is_some(),
+            "the confirmed fact stands"
+        );
         let (status, answer) = world
             .call(
                 "page-carol",
