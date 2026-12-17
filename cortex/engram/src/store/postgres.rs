@@ -2141,6 +2141,20 @@ impl Postgres {
         Ok(format!("cortex_changes_{oid}"))
     }
 
+    /// The channel a recorded episode alone notifies, at commit:
+    /// `cortex_episodes_<schema oid>`, which a consolidation worker listens
+    /// on to start a pass as soon as there is something to consolidate.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the schema cannot be read.
+    pub async fn episodes_channel(&self) -> Result<String> {
+        Ok(self
+            .channel()
+            .await?
+            .replacen("cortex_changes_", "cortex_episodes_", 1))
+    }
+
     /// Makes the change log and the lease columns where Cortex's mark says
     /// they are missing, and sets the mark.
     async fn mark_shared(&self) -> Result<()> {
@@ -2255,6 +2269,16 @@ impl Postgres {
             )
             .bind(episode.0)
             .bind(SUMMARY)
+            .execute(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        // A channel of its own, which only a recorded episode notifies, so
+        // a consolidation worker woken by it is not woken by its own facts.
+        self.database
+            .query(
+                "SELECT pg_notify('cortex_episodes_' || oid::text, oid::text)
+                 FROM pg_namespace WHERE nspname = current_schema()",
+            )
             .execute(&mut *connection)
             .await
             .map_err(storage_error)?;
@@ -4581,6 +4605,48 @@ mod tests {
             assert!(
                 heard(Duration::from_secs(10)).await,
                 "a commit tells listeners"
+            );
+            drop(listener);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn only_a_recorded_episode_notifies_the_episodes_channel() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let oid: String =
+                sqlx::query_scalar("SELECT oid::text FROM pg_namespace WHERE nspname = $1")
+                    .bind(&organizations[0].schema)
+                    .fetch_one(admin.pool())
+                    .await
+                    .unwrap();
+            let channel = store.episodes_channel().await.unwrap();
+            assert_eq!(channel, format!("cortex_episodes_{oid}"));
+            let mut listener = sqlx::postgres::PgListener::connect_with(admin.pool())
+                .await
+                .unwrap();
+            listener.listen(&channel).await.unwrap();
+            let mut heard = async |wait: Duration| {
+                let until = tokio::time::Instant::now() + wait;
+                while let Ok(note) = tokio::time::timeout_at(until, listener.recv()).await {
+                    if note.unwrap().payload() == oid {
+                        return true;
+                    }
+                }
+                false
+            };
+            let said = by("alice", "web", "deploys are on Fridays");
+            store.record(&said).await.unwrap();
+            assert!(
+                heard(Duration::from_secs(10)).await,
+                "a recorded episode wakes a worker"
+            );
+            let fact = Fact::new("deploys are on Fridays", vec![said.id], 0.8);
+            store.assert_fact(&fact, None).await.unwrap();
+            assert!(
+                !heard(Duration::from_millis(500)).await,
+                "a fact, as a pass writes, does not"
             );
             drop(listener);
         })
