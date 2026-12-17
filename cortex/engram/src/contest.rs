@@ -9,7 +9,7 @@
 //!
 //! **A shortlist first, then the model.** A fact is compared only with the
 //! [`Options::shortlist`] earlier facts of its scope that share the most
-//! words with it, and the model is shown those alone. A fact that shares
+//! words with it, each word matched on its first five letters, and the model is shown those alone. A fact that shares
 //! fewer than two words with every earlier one is not sent. A reply naming a
 //! pair outside the shortlist is set aside, so the model cannot tie two facts
 //! it was not shown together.
@@ -40,10 +40,27 @@ use serde::Deserialize;
 
 use crate::Fact;
 
-/// The name and version every output of the check records.
-pub const PROMPT_VERSION: &str = "contest/v1";
+/// The name and version every output of the check records, with
+/// [`Wording::Changed`], the check's default.
+pub const PROMPT_VERSION: &str = "contest/v2";
 
-/// The instruction the check gives the model.
+/// The version every output of the check records with [`Wording::Strict`].
+pub const STRICT_VERSION: &str = "contest/v1";
+
+/// The instruction with [`Wording::Changed`]: a later fact that says the
+/// thing is different now, or changed since, contradicts the earlier one.
+const CHANGED: &str = "You keep a memory of facts and find the ones a later fact \
+makes no longer true. Each numbered fact below is followed by earlier facts, lettered. \
+For each numbered fact, name an earlier fact it contradicts: one it says is different \
+now or has changed since, such as a new value for the same thing (a new time, limit, \
+place, provider or count), a status that changed (signed and not signed, on and off, \
+running and stopped), something that moved or ended, or a rule and a decision that \
+breaks it. Facts that add detail, name a different thing, or could both hold at once, \
+such as two days that may both be deploy days, are not contradictions. Name at most one \
+earlier fact for each numbered fact, and leave a fact out where it contradicts none. \
+Reply with an empty list where no fact contradicts an earlier one.";
+
+/// The instruction with [`Wording::Strict`].
 const INSTRUCTION: &str = "You keep a memory of facts and find the ones that cannot \
 both be true. Each numbered fact below is followed by earlier facts, lettered. For each \
 numbered fact, name an earlier fact it contradicts: one that cannot be true at the same \
@@ -68,6 +85,18 @@ pub struct Contradiction {
     pub earlier: String,
 }
 
+/// What the check asks the model to call a contradiction.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Wording {
+    /// A later fact that says the thing is different now, or changed since:
+    /// a new value, a changed status, a move or an end. The default.
+    #[default]
+    Changed,
+    /// Only facts that cannot be true at the same time: the first wording,
+    /// kept to measure the other against.
+    Strict,
+}
+
 /// How much one check asks of the model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Options {
@@ -75,6 +104,8 @@ pub struct Options {
     pub batch: usize,
     /// The most earlier facts each fact is compared with.
     pub shortlist: usize,
+    /// What the model is asked to call a contradiction.
+    pub wording: Wording,
 }
 
 impl Default for Options {
@@ -82,6 +113,7 @@ impl Default for Options {
         Self {
             batch: 10,
             shortlist: 6,
+            wording: Wording::Changed,
         }
     }
 }
@@ -113,12 +145,16 @@ pub struct Checked {
     pub nodes: Vec<Node>,
 }
 
-/// The prompt the check sends.
+/// The prompt the check sends with `wording`.
 #[must_use]
-pub fn prompt() -> Prompt {
+pub fn prompt(wording: Wording) -> Prompt {
+    let (text, version) = match wording {
+        Wording::Changed => (CHANGED, PROMPT_VERSION),
+        Wording::Strict => (INSTRUCTION, STRICT_VERSION),
+    };
     Prompt {
-        text: INSTRUCTION.to_owned(),
-        version: PROMPT_VERSION.to_owned(),
+        text: text.to_owned(),
+        version: version.to_owned(),
     }
 }
 
@@ -129,11 +165,17 @@ const COMMON: &[&str] = &[
     "will", "with", "yet",
 ];
 
-/// A fact's words, lowercase, with common words left out.
+/// The letters a word is matched on: its first five, so the forms of one
+/// word match (migration and migrations, escalate and escalates).
+const STEM: usize = 5;
+
+/// A fact's words, lowercase, each cut to its first [`STEM`] letters, with
+/// common words left out.
 fn words(text: &str) -> HashSet<String> {
     text.split(|letter: char| !letter.is_alphanumeric() && letter != '#' && letter != '.')
         .map(|word| word.trim_matches('.').to_lowercase())
         .filter(|word| word.len() > 1 && !COMMON.contains(&word.as_str()))
+        .map(|word| word.chars().take(STEM).collect())
         .collect()
 }
 
@@ -191,7 +233,7 @@ pub async fn check(
 ) -> Result<Checked> {
     let schema = Schema::of::<Contradictions>("contradictions")
         .map_err(|error| Error::InvalidOutput(error.to_string()))?;
-    let prompt = prompt();
+    let prompt = prompt(options.wording);
     let mut done = Checked::default();
     let lists: Vec<(&Fact, Vec<&Fact>)> = facts
         .iter()
@@ -356,6 +398,24 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(done.calls, 0, "the earlier fact has nothing before it");
+    }
+
+    #[test]
+    fn the_forms_of_one_word_match_on_their_first_five_letters() {
+        let review = fact(
+            "Every schema migration needs two reviewers.",
+            Scope::Organization,
+            1,
+        );
+        let none = fact("Schema migrations need no review.", Scope::Organization, 2);
+        let both = [review, none];
+        assert_eq!(
+            shortlist(&both[1], &both, 6).len(),
+            1,
+            "schema, migration and review match"
+        );
+        assert_eq!(prompt(Wording::Changed).version, "contest/v2");
+        assert_eq!(prompt(Wording::Strict).version, "contest/v1");
     }
 
     #[tokio::test]
