@@ -245,7 +245,7 @@ describe('the drag preview of a reorderable list', () => {
       'border: var(--list-drag-preview-border-width, var(--helix-border-floating)) solid',
     )
     expect(preview).toContain(
-      'border-radius: var(--list-drag-preview-radius, var(--helix-radii-sm))',
+      'border-radius: var(--list-drag-preview-radius, var(--helix-radii-floating))',
     )
     expect(preview).toContain(
       'box-shadow: var(--list-drag-preview-shadow, var(--helix-shadow-floating))',

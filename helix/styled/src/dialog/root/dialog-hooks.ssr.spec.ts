@@ -10,6 +10,6 @@ describe('dialog hooks', () => {
     const sheet = styles(ssr(html`<helix-dialog label="Rename"></helix-dialog>`))
     expect(sheet).toContain('var(--dialog-background-color, var(--helix-color-surface-overlay))')
     expect(sheet).toContain('var(--dialog-color, var(--helix-color-foreground))')
-    expect(sheet).toContain('var(--dialog-radius, var(--helix-radii-sm))')
+    expect(sheet).toContain('var(--dialog-radius, var(--helix-radii-floating))')
   })
 })

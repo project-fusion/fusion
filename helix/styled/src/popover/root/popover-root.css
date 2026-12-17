@@ -55,7 +55,7 @@
       var(--_popover-ground)
     )
   );
-  --helix-radii-md: min(var(--_popover-md), var(--helix-radii-sm));
+  --helix-radii-md: min(var(--_popover-md), var(--helix-radii-floating));
   overflow: visible;
   background-color: var(--_popover-ground);
   /* The edge, said in full rather than left out: the UA stylesheet gives

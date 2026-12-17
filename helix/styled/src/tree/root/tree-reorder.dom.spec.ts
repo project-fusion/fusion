@@ -100,7 +100,7 @@ describe('the drag preview of a reorderable tree', () => {
       'border: var(--tree-drag-preview-border-width, var(--helix-border-floating)) solid',
     )
     expect(preview).toContain(
-      'border-radius: var(--tree-drag-preview-radius, var(--helix-radii-sm))',
+      'border-radius: var(--tree-drag-preview-radius, var(--helix-radii-floating))',
     )
     expect(preview).toContain(
       'box-shadow: var(--tree-drag-preview-shadow, var(--helix-shadow-floating))',

@@ -122,7 +122,7 @@ describe('the drag preview of a reorderable styled listbox', () => {
       'border: var(--listbox-drag-preview-border-width, var(--helix-border-floating)) solid',
     )
     expect(preview).toContain(
-      'border-radius: var(--listbox-drag-preview-radius, var(--helix-radii-sm))',
+      'border-radius: var(--listbox-drag-preview-radius, var(--helix-radii-floating))',
     )
     expect(preview).toContain(
       'box-shadow: var(--listbox-drag-preview-shadow, var(--helix-shadow-floating))',

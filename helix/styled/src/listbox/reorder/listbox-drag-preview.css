@@ -11,7 +11,7 @@
   background-color: var(--listbox-drag-preview-background-color, var(--helix-color-surface-raised));
   border: var(--listbox-drag-preview-border-width, var(--helix-border-floating)) solid
     var(--listbox-drag-preview-border-color, var(--helix-color-border));
-  border-radius: var(--listbox-drag-preview-radius, var(--helix-radii-sm));
+  border-radius: var(--listbox-drag-preview-radius, var(--helix-radii-floating));
   box-shadow: var(--listbox-drag-preview-shadow, var(--helix-shadow-floating));
   opacity: var(--listbox-drag-preview-opacity, 0.9);
 }
