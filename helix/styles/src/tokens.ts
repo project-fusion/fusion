@@ -1130,6 +1130,15 @@ export const TOKENS: Token[] = [
      solid. The glass and frosted fills below take it as well, capped at 100%;
      before November 3, 2026 it reached chart marks and no surface. */
   ['material-opacity', '1', 'How opaque a translucent surface is.'],
+  /* *The material a theme names once for every floating surface* (December
+     17, 2026): a Dialog, Drawer, Menu, Popover or Tooltip that names no
+     material of its own takes it as it opens. None, which is no material,
+     leaves them solid; a theme sets glass, frosted or clear. */
+  [
+    'material-default',
+    'none',
+    'The material every floating surface that names none takes: glass, frosted or clear. None leaves them solid.',
+  ],
   /* *How much a glass modal brightens the page it samples*, decided by the
      color mode in `_modes.css`, since a filter takes no `light-dark()`: 1 / 0.6
      in light, which hands the filter the page as it stands under the 40%

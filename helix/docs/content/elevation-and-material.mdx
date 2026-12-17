@@ -71,6 +71,7 @@ These tokens describe translucency:
 | --- | --- | --- |
 | `--helix-material-backdrop` | `blur(var(--helix-material-blur-md)) saturate(1.25) brightness(var(--_helix-material-luminosity))` | The blur, saturation and brightness behind a glass surface. |
 | `--helix-material-opacity` | `1` | How opaque a translucent surface is. |
+| `--helix-material-default` | `none` | The material every floating surface that names none takes: glass, frosted or clear. None leaves them solid. |
 | `--helix-material-scrim-lift` | `var(--_helix-material-scrim-lift)` | How much a glass Dialog or Drawer brightens the page behind its scrim. |
 | `--helix-material-glass-opacity` | `calc(0.72 * var(--helix-material-opacity))` | How much of a mark a glass material covers. |
 | `--helix-material-frosted-opacity` | `calc(0.8 * var(--helix-material-opacity))` | How much of a mark a frosted material covers. |
@@ -152,6 +153,11 @@ Liquid Glass for controls and navigation and its plainer materials for content.
 Read it as guidance, and decide surface by surface. A Stage Panel can sit
 between the two layers, such as a list of layers with a checkbox each: choose
 by what it mostly holds.
+
+A theme names the material of everything that floats once, with
+`--helix-material-default`. A Dialog, Drawer, Menu, Popover, or Tooltip with no
+`material` of its own takes it as it opens, so a new dialog cannot forget it.
+A `material` you set on the element wins.
 
 ## Clear
 
