@@ -87,7 +87,7 @@
   /* Nothing inside is rounder than the panel. A Card takes `md`, 8px, and drew
      it inside this 4px corner; inside, `md` is at most the panel's own. Decided
      by the owner on November 3, 2026: a card follows its container. */
-  --helix-radii-md: min(var(--_dialog-md), var(--dialog-radius, var(--helix-radii-sm)));
+  --helix-radii-md: min(var(--_dialog-md), var(--dialog-radius, var(--helix-radii-floating)));
   background-color: var(--_dialog-ground);
   border: var(--dialog-border-width, var(--helix-border-floating)) solid
     var(--dialog-border-color, var(--helix-color-border-floating));

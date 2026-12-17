@@ -124,7 +124,7 @@ describe('the drag preview of a reorderable data table', () => {
       'border: var(--data-table-drag-preview-border-width, var(--helix-border-floating)) solid',
     )
     expect(preview).toContain(
-      'border-radius: var(--data-table-drag-preview-radius, var(--helix-radii-sm))',
+      'border-radius: var(--data-table-drag-preview-radius, var(--helix-radii-floating))',
     )
     expect(preview).toContain(
       'box-shadow: var(--data-table-drag-preview-shadow, var(--helix-shadow-floating))',
