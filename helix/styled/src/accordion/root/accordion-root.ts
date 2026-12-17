@@ -28,6 +28,7 @@ import { styles } from './accordion-root.css.js'
  *
  * @slot - The accordion's items.
  *
+ * @cssproperty --accordion-bleed - How far a heading's fill reaches past its words with `bleed`. Defaults to `--helix-space-row-bleed`, which follows the density.
  * @cssproperty --accordion-border-color - The color of the lines between items, and of each item's border when outlined.
  * @cssproperty --accordion-gap - The space between items when outlined. Otherwise items share an edge.
  * @cssproperty --accordion-radius - The corner radius of each item when outlined.
@@ -60,6 +61,22 @@ export class HelixAccordion extends HelixHeadlessAccordion {
    */
   @property({ reflect: true })
   separation?: 'outlined' | 'plain'
+
+  /**
+   * Sets each heading's words and each body on the accordion's own edge, with
+   * the heading's hover and open fill reaching past it.
+   *
+   * The words line up with a field, a heading or a list beside the accordion,
+   * and the fill is drawn `--accordion-bleed` wider on each side, by a negative
+   * margin and the same padding, so nothing moves. With no bleed and no inset,
+   * a fill ended exactly at the words (the owner, December 17, 2026).
+   *
+   * **Asked for rather than the default**, as List's is: an accordion set flush
+   * in a pane that clips has its fill and focus ring cut at the pane's edge, so
+   * the parent leaves the room. Off while `outlined`, whose frame is the edge.
+   */
+  @property({ reflect: true, type: Boolean })
+  bleed = false
 
   static override styles: CSSResultGroup = styles
 }

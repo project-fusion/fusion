@@ -24,7 +24,6 @@
   font-weight: var(--accordion-item-font-weight, var(--helix-weight-medium));
   grid-auto-flow: column;
   grid-template-columns: minmax(0, 1fr) auto;
-  inline-size: 100%;
   column-gap: var(--helix-space-xs);
   /* The current step, not the fixed `md` one, less the seam above it. */
   min-block-size: calc(var(--helix-size-control) - var(--_accordion-rule, 0px));
@@ -38,8 +37,12 @@
         min(calc(var(--helix-space-control) * 0.5), calc((var(--helix-size-control) - 1lh) / 2)),
         1px
       )
-      calc(var(--helix-space-field) + var(--helix-space-2xs))
+      var(--_accordion-bleed, calc(var(--helix-space-field) + var(--helix-space-2xs)))
   );
+  /* Out by the accordion's `bleed`, with the inset above the same amount, so
+     the words stay on its edge and the fill reaches past it. None by default. */
+  margin-inline: calc(var(--_accordion-bleed, var(--helix-space-none)) * -1);
+  inline-size: calc(100% + var(--_accordion-bleed, var(--helix-space-none)) * 2);
   transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
 }
 
@@ -162,9 +165,12 @@
   overflow-wrap: break-word;
   padding: var(
     --accordion-item-padding,
-    var(--helix-space-sm) calc(var(--helix-space-field) + var(--helix-space-2xs))
+    var(--helix-space-sm)
+      var(--_accordion-bleed, calc(var(--helix-space-field) + var(--helix-space-2xs)))
   );
   padding-block-start: 0;
+  /* The body takes the heading's bleed too, so its words sit on the same edge. */
+  margin-inline: calc(var(--_accordion-bleed, var(--helix-space-none)) * -1);
 }
 
 /* **With the chevron at the start, the content lines up with the heading's

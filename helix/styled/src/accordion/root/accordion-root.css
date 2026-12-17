@@ -3,6 +3,15 @@
   display: block;
 }
 
+/* **The words on the accordion's own edge, and the fills past it.** Each item
+   reads this as a negative margin and as its inline inset, so a heading's words
+   and its body sit on the column a field or a heading beside the accordion is
+   set on, and a hover or an open heading is drawn this much wider. The parent
+   leaves the room, as for List's `bleed`. */
+:host([bleed]:not([separation="outlined"])) {
+  --_accordion-bleed: var(--accordion-bleed, var(--helix-space-row-bleed));
+}
+
 /* **Framed per item, not around the stack.**
  *
  * One frame around the whole list says the items are one set, which is the thing
