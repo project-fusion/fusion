@@ -268,12 +268,12 @@ clone reports no tags and every domain looks like its first release.
 Releases run one at a time, in one `concurrency` group with
 `cancel-in-progress: false`. GitHub keeps at most one run waiting in a group: a
 newer push cancels the run already waiting, before any of its jobs start, and
-takes its place. So a release in progress is never cancelled, and of a burst of
+takes its place. So a release in progress is never canceled, and of a burst of
 merges behind it only the newest runs. The range above is what makes that safe:
-the newest run reads everything since the last release tag, the cancelled run's
+the newest run reads everything since the last release tag, the canceled run's
 commits included, and spends one number for all of them.
 
-Measured December 17, 2026: run 49997949324, for `289da34f`, was cancelled with
+Measured December 17, 2026: run 49997949324, for `289da34f`, was canceled with
 no job started when `ca85daf3` was pushed, and run 49999142286 released Helix
 and Cortex with that commit in both ranges.
 

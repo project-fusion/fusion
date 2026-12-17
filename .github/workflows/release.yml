@@ -10,7 +10,7 @@ on:
   push:
     branches: [main]
 
-# One release at a time, never cancelled once running. GitHub keeps one run
+# One release at a time, never canceled once running. GitHub keeps one run
 # waiting and cancels it for a newer push, so a burst of merges ships as one
 # release: [RELEASING.md](../RELEASING.md#a-burst-of-merges-ships-as-one-release).
 concurrency:
