@@ -201,9 +201,9 @@ const pillOf = (
     height: (middle ? 30 : 26) * shrink,
     // Bold names run wider than the plain measure; the count sits 6px after the name.
     width:
-      widthOf(name, font) * 1.1 +
+      pixelsOf(name, font) * 1.1 +
       6 +
-      widthOf(String(count), COUNT * shrink) +
+      pixelsOf(String(count), COUNT * shrink) +
       (middle ? 30 : 26) * shrink,
   }
 }
@@ -229,6 +229,15 @@ const escaped = (text: string): string =>
  */
 let measure: (text: string, size: number) => number | undefined = () => undefined
 
+/**
+ * How many pixels a unit of the drawing that last measured is, so a width
+ * asked in pixels is measured at the size the drawing draws it: measured at
+ * a whole pixel size, an opened group's names ran a tenth wider than their
+ * room, off the frame's edge and under its controls (the owner's map,
+ * December 17, 2026).
+ */
+let drawnScale = 1
+
 /** The most widths a drawing keeps before the oldest are let go. */
 const MEASURED_MOST = 4000
 
@@ -236,9 +245,13 @@ const MEASURED_MOST = 4000
 const widthOf = (text: string, size: number): number =>
   measure(text, size) ?? text.length * size * 0.56
 
+/** How wide a name of `size` pixels is drawn, in pixels, measured at the size the drawing draws it. */
+const pixelsOf = (text: string, size: number): number =>
+  widthOf(text, size / drawnScale) * drawnScale
+
 /** A name cut at a word to fit `width`, with an ellipsis where it was cut. */
 const fitted = (text: string, width: number, size: number): string => {
-  if (widthOf(text, size) <= width) {
+  if (pixelsOf(text, size) <= width) {
     return text
   }
   let room = Math.max(1, Math.floor(width / (size * 0.56)) - 1)
@@ -247,7 +260,7 @@ const fitted = (text: string, width: number, size: number): string => {
     const space = cut.lastIndexOf(' ')
     const shown = `${(space > 0 ? cut.slice(0, space) : cut).replace(/[,;:.]$/, '').trimEnd()}…`
     /* The estimate's cut can still run wide in a wide face: shorter, a word at a time, until it fits. */
-    if (room <= 1 || widthOf(shown, size) <= width) {
+    if (room <= 1 || pixelsOf(shown, size) <= width) {
       return shown
     }
     room = space > 0 ? space : room - 1
@@ -260,7 +273,7 @@ export const rowsOf = (text: string, width: number, size = NAME, most = 2): stri
   let first = ''
   while (
     words.length > 0 &&
-    widthOf(first ? `${first} ${words[0]}` : (words[0] as string), size) <= width
+    pixelsOf(first ? `${first} ${words[0]}` : (words[0] as string), size) <= width
   ) {
     first = first ? `${first} ${words.shift()}` : (words.shift() as string)
   }
@@ -1266,6 +1279,7 @@ export const radialDriver = (
     }
     const current = looks
     measure = measureIn(current.font)
+    drawnScale = view.scale
     const marks: string[] = []
     const plan = pillPlan()
     /* The groups whose pills do not fit, a dot apiece under the pills, which a press opens as a pill does. */
@@ -1304,6 +1318,7 @@ export const radialDriver = (
     }
     const current = looks
     measure = measureIn(current.font)
+    drawnScale = view.scale
     const size = NAME / view.scale
     const halo = 3 / view.scale
     /* The frame's own controls and panel, in the drawing's units, so a name never runs under them. */
@@ -1411,11 +1426,29 @@ export const radialDriver = (
       const big = font / view.scale
       const line = big * 1.25
       const controls = chromeOver(container)
-      for (const node of nodes.values()) {
+      /* **A crowded column names each note in one line**, and more as the
+         view moves in: the rows a name takes are the rows its place holds,
+         a unit of the drawing apart, after a gap, so 44 notes of two lines
+         at once no longer read as a wall of text (the owner's map, December
+         17, 2026). The note under the pointer, keyed or selected is named in
+         full, over its neighbors. */
+      const most = Math.max(
+        1,
+        Math.min(narrow ? 2 : 3, Math.floor((view.scale - font * 0.8) / (font * 1.25))),
+      )
+      const column = [...nodes.values()].filter((node) => {
         const look = current.node(node.id)
-        if ((groupOf(node.id) !== focus && !guest(node.id)) || look.hidden) {
-          continue
-        }
+        return (groupOf(node.id) === focus || guest(node.id)) && !look.hidden
+      })
+      /* The named in full last, so their plates sit over the rows beside them. */
+      const whole = (id: string): boolean => {
+        const look = current.node(id)
+        return look.selected || look.keyed === true || id === hovered
+      }
+      column.sort((one, other) => Number(whole(one.id)) - Number(whole(other.id)))
+      for (const node of column) {
+        const look = current.node(node.id)
+        const lines = whole(node.id) ? (narrow ? 2 : 3) : most
         /* Clear of the ring a selected or linked note wears. */
         const gap = (radiusOf(node.size) + 11) / view.scale
         const onLeft = node.x < (hubAt.get(focus as string)?.x ?? node.x)
@@ -1423,12 +1456,7 @@ export const radialDriver = (
         const screenX = (x - view.x) * view.scale + width / 2
         const screenY = (node.y - view.y) * view.scale + height / 2
         /* Only controls level with the name's own lines, as many as it takes at full width, cut it short. */
-        const full = rowsOf(
-          node.label,
-          onLeft ? screenX - 12 : width - 12 - screenX,
-          font,
-          narrow ? 2 : 3,
-        )
+        const full = rowsOf(node.label, onLeft ? screenX - 12 : width - 12 - screenX, font, lines)
         const half = (font * 1.25 * (full.length - 1)) / 2 + font * 0.6
         const stop = Math.min(
           width - 12,
@@ -1441,7 +1469,10 @@ export const radialDriver = (
         )
         /* A box with no layout yet gives each name the widest column. */
         const room = onLeft ? screenX - 12 : stop - screenX
-        const rows = rowsOf(node.label, width < 2 ? COLUMN : room, font, narrow ? 2 : 3)
+        const rows =
+          lines === 1
+            ? [fitted(node.label, width < 2 ? COLUMN : room, font)]
+            : rowsOf(node.label, width < 2 ? COLUMN : room, font, lines)
         const top = node.y - ((rows.length - 1) * line) / 2
         const strong = look.selected || look.raised || node.id === hovered
         rows.forEach((row, index) => {
@@ -1548,7 +1579,7 @@ export const radialDriver = (
         const roomRight = (edges.right - node.x - gap) * view.scale
         const roomLeft = (node.x - gap - edges.left) * view.scale
         const outward = node.x >= hub.x
-        const want = widthOf(node.label, NAME)
+        const want = pixelsOf(node.label, NAME)
         const first =
           width < 2
             ? outward
@@ -1614,7 +1645,7 @@ export const radialDriver = (
           const across = Math.min(limit, room) * attempt.cut
           /* Whole where it fits, else in two rows broken between words, and only then cut. */
           const rows =
-            widthOf(node.label, NAME) <= across || width < 2
+            pixelsOf(node.label, NAME) <= across || width < 2
               ? [node.label]
               : attempt.cut === 1
                 ? rowsOf(node.label, across, NAME, narrow ? 3 : 2)
@@ -1828,7 +1859,7 @@ export const radialDriver = (
       COLUMN,
       Math.max(
         0,
-        ...ids.map((id) => widthOf(nodes.get(id)?.label ?? '', width >= 900 ? OPENED_NAME : NAME)),
+        ...ids.map((id) => pixelsOf(nodes.get(id)?.label ?? '', width >= 900 ? OPENED_NAME : NAME)),
       ),
     )
     const atY = clear.top + (height - clear.top - clear.bottom) / 2
