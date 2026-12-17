@@ -128,6 +128,45 @@
   }
 }
 
+/* **The whole screen on a phone** (the owner, December 17, 2026): the field at
+   the top, the results under it to the bottom edge, and the keyboard over the
+   end of the list. Helix keeps its palette a card pinned under the top edge,
+   with the list held to 40% of the screen; at 390 by 844 that left results in
+   a 460-pixel box over a dimmed page. Opaque, because nothing of the page is
+   left to show through, and square, because the panel has no edge to round. */
+@media (max-width: 40rem) {
+  .siteCommand::part(dialog-surface) {
+    backdrop-filter: none;
+    background-color: var(--helix-color-background);
+    block-size: 100dvh;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    inline-size: 100vw;
+    margin: 0;
+    max-block-size: none;
+    max-inline-size: none;
+    padding-block-start: env(safe-area-inset-top, 0px);
+  }
+
+  /* The list takes every pixel the field and the footer leave. */
+  .siteCommand::part(dialog-body),
+  .siteCommand::part(listbox) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  .siteCommand::part(listbox-items) {
+    flex: 1;
+    max-block-size: none;
+    min-block-size: 0;
+  }
+}
+
 /* The field the search button focuses as it is pressed, so a phone raises its
    keyboard. Out of sight and out of the way of the pointer, and fixed, so
    focusing it scrolls nothing. **16px**, because iOS zooms the page into a
