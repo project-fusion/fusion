@@ -134,6 +134,11 @@ pub struct VercelRun {
     /// `environment`: `production`, `preview` or `development`. Only
     /// `production` runs code from the main branch alone.
     pub environment: String,
+    /// `owner`: the team's slug, which a person reads; a rename changes it,
+    /// so nothing is pinned to it.
+    pub team_name: Option<String>,
+    /// `project`: the project's name, read as `team_name` is.
+    pub project_name: Option<String>,
 }
 
 /// The host's word on who is asking and what their organization holds.

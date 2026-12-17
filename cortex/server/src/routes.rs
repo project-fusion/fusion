@@ -1283,6 +1283,14 @@ impl Server {
         if grant.paused {
             return Err(Refusal::forbidden("This source is paused."));
         }
+        // A token signed before the source was last approved holds what
+        // that approval said: a writer moved or a pin changed since stops it
+        // at once, not when it runs out.
+        if on.caller.issued_at < grant.approved_at {
+            return Err(Refusal::forbidden(
+                "This source's approval changed since the token was signed: ask for another.",
+            ));
+        }
         let account = on.caller.account.as_str();
         let holds = match grant.writer {
             sources::Writer::Github => account

@@ -118,6 +118,8 @@ impl Authorizer for Platform {
     async fn vercel(&self, token: &str) -> Result<VercelRun, Refusal> {
         match token.split('|').collect::<Vec<_>>()[..] {
             ["vc", team, project, environment] => Ok(VercelRun {
+                team_name: Some(team.trim_start_matches("team_").to_owned()),
+                project_name: Some(project.trim_start_matches("prj_").to_owned()),
                 team: team.to_owned(),
                 project: project.to_owned(),
                 environment: environment.to_owned(),
@@ -2894,6 +2896,13 @@ async fn a_run_asks_to_become_an_approved_sources_writer_and_approving_moves_the
             request["replaces"],
             json!({ "writer": "github", "repository": "123", "workflow": workflow, "environment": "memory-feed" }),
         );
+        assert_eq!(
+            (request["scopes"].clone(), request["kinds"].clone(), request["hourly"].clone(), request["daily"].clone()),
+            (Value::Null, Value::Null, Value::Null, Value::Null),
+            "a request to replace a writer shows nothing approving it would not apply"
+        );
+        assert_eq!(request["asked_from"], "abc/feed", "where it asked from, in words");
+        assert_eq!(request["foreign"], true, "a Vercel team is never a GitHub owner");
         world.run_token(&run, "fusion-work").await.expect("a waiting request changes nothing");
 
         let approve = format!("source-requests/{}/approve", request["id"].as_str().unwrap());
@@ -2907,6 +2916,7 @@ async fn a_run_asks_to_become_an_approved_sources_writer_and_approving_moves_the
             (source["writer"].clone(), source["repository"].clone(), source["workflow"].clone(), source["environment"].clone()),
             (json!("vercel"), json!("team_abc"), json!("prj_feed"), json!("production")),
         );
+        assert_eq!(source["last_run_commit"], Value::Null, "another kind of writer has no run of the old one's");
         assert_eq!(
             (source["scopes"].clone(), source["kinds"].clone(), source["hourly"].clone(), source["daily"].clone()),
             (json!(["helix"]), json!(["pr"]), json!(7), json!(50)),
@@ -2914,10 +2924,31 @@ async fn a_run_asks_to_become_an_approved_sources_writer_and_approving_moves_the
         );
         let (status, _) = world.run_token(&run, "fusion-work").await.unwrap_err();
         assert_eq!(status, StatusCode::FORBIDDEN, "the old writer writes no more");
+        let exchange = json!({ "organization": world.organization, "source": "fusion-work", "via": "vercel" });
+        let token = world.exchanged(function, exchange.clone()).await.expect("the new writer signs in");
+        let one = item("pr:fusion#2", "pr", "helix", "Moves the legend under the map.", "github:alice");
+        let (status, answer) = world
+            .call_with(&token, Method::POST, "sources/fusion-work/episodes", json!({ "items": [one.clone()] }))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        // A token signed before the source was approved again writes nothing.
         world
-            .exchanged(function, json!({ "organization": world.organization, "source": "fusion-work", "via": "vercel" }))
-            .await
-            .expect("the new writer signs in");
+            .call(
+                "page-carol",
+                Method::PUT,
+                "sources/fusion-work",
+                json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "vercel", "repository": "team_abc", "workflow": "prj_feed", "environment": "production" }),
+            )
+            .await;
+        let (status, _) = world
+            .call_with(&token, Method::POST, "sources/fusion-work/episodes", json!({ "items": [one.clone()] }))
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a token older than the approval stops at once");
+        let token = world.exchanged(function, exchange).await.unwrap();
+        let (status, answer) = world
+            .call_with(&token, Method::POST, "sources/fusion-work/episodes", json!({ "items": [one] }))
+            .await;
+        assert_eq!(status, StatusCode::OK, "a new one writes: {answer}");
 
         // A request shows the writer it replaces when it asked: a source
         // changed since closes it, and approving it then approves nothing.
@@ -2927,6 +2958,14 @@ async fn a_run_asks_to_become_an_approved_sources_writer_and_approving_moves_the
         let waiting = open().await;
         assert_eq!(waiting.len(), 1, "{waiting:?}");
         assert_eq!(waiting[0]["replaces"]["workflow"], "prj_feed");
+        assert_eq!(waiting[0]["foreign"], false, "the same team moves its own source");
+        // A stranger's request waits beside it and holds nothing back.
+        let stranger = "vc|team_evil|prj_x|production";
+        let (status, _) = world.ask_source(stranger, ask_other.clone()).await;
+        assert_eq!(status, StatusCode::ACCEPTED);
+        let waiting = open().await;
+        assert_eq!(waiting.len(), 2, "{waiting:?}");
+        assert!(waiting.iter().any(|one| one["asked_from"] == "evil/x" && one["foreign"] == true));
         let (status, answer) = world
             .call(
                 "page-carol",
