@@ -30,7 +30,9 @@ use fusion_cortex_core::{
 };
 use fusion_cortex_engram::{
     consolidate::{consolidate_with, Options},
+    contest,
     store::{Postgres, Store},
+    Fact,
 };
 use uuid::Uuid;
 
@@ -196,6 +198,11 @@ const LOOK_EVERY: Duration = Duration::from_secs(300);
 /// before it is left to expire.
 const SETTLE_TRIES: usize = 3;
 
+/// The most facts one pass checks for a contest with an earlier fact of their
+/// scope: the facts it drew, and those from before the check existed, a step
+/// at a time.
+pub const CONTESTS: i64 = 20;
+
 impl Worker {
     /// A worker named `id`, unique among the service's instances, over
     /// `stores`, asking `authorizer` for each organization's settings,
@@ -302,7 +309,7 @@ impl Worker {
         let episodes: Vec<Id> = claim.episodes.iter().map(|episode| episode.id).collect();
         if episodes.is_empty() {
             return self
-                .embed_only(&store, organization, embedder.as_deref())
+                .idle(&store, organization, provider.as_ref(), embedder.as_deref())
                 .await;
         }
         // Whether this pass opened the reservation, rather than taking over
@@ -384,9 +391,125 @@ impl Worker {
             .await;
         self.settle(&store, organization, &reservation, episodes.len())
             .await?;
-        self.settle_replaced(&store, organization, consolidated)
+        self.settle_replaced(&store, organization, provider.as_ref(), consolidated)
             .await;
         outcome
+    }
+
+    /// A pass with nothing to consolidate: facts not yet checked for a
+    /// contest are checked, then facts waiting for vectors are embedded.
+    async fn idle(
+        &self,
+        store: &Postgres,
+        organization: Uuid,
+        provider: &dyn Provider,
+        embedder: Option<&dyn Embedder>,
+    ) -> Result<Pass> {
+        self.contests(store, organization, provider).await?;
+        self.embed_only(store, organization, embedder).await
+    }
+
+    /// Checks up to [`CONTESTS`] current facts no pass has checked against
+    /// the earlier current facts of their scope, held facts included, under
+    /// a reservation of its own, so the ledger carries what the calls cost.
+    /// A pair found where either fact rests on a source's words is a contest
+    /// a person settles; where both are one person's, the later replaces the
+    /// earlier, as the store allows. Returns how many pairs it recorded.
+    async fn contests(
+        &self,
+        store: &Postgres,
+        organization: Uuid,
+        provider: &dyn Provider,
+    ) -> Result<usize> {
+        let held = self.stores.held(organization)?;
+        let storage = |refusal: Refusal| Error::Storage(refusal.message);
+        let ids = crate::contests::unchecked(&held, CONTESTS)
+            .await
+            .map_err(storage)?;
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        let current = store.current_facts().await?;
+        let facts: Vec<Fact> = current
+            .iter()
+            .filter(|fact| ids.contains(&fact.id.0))
+            .cloned()
+            .collect();
+        let options = contest::Options::default();
+        // Facts that share nothing with an earlier one are checked with no
+        // call, and no reservation.
+        if !contest::asks(&facts, &current, &options) {
+            let checked: Vec<Uuid> = facts.iter().map(|fact| fact.id.0).collect();
+            crate::contests::mark(&held, &checked)
+                .await
+                .map_err(storage)?;
+            return Ok(0);
+        }
+        let Ok(reservation) = self.ledger.reserve(organization, facts.len()).await else {
+            return Ok(0);
+        };
+        let done = contest::check(provider, &facts, &current, &options).await;
+        let done = match done {
+            Ok(done) => done,
+            Err(error) => {
+                let _ = self.ledger.cancel(organization, &reservation).await;
+                return Err(error);
+            }
+        };
+        let mut recorded = 0;
+        for found in &done.found {
+            let quoted =
+                self.quoted(store, found.fact).await? || self.quoted(store, found.earlier).await?;
+            let marked = if quoted {
+                store.contest(found.fact, found.earlier).await?
+            } else {
+                store.supersede(found.earlier, found.fact).await?
+                    || store
+                        .fact(found.fact)
+                        .await?
+                        .is_some_and(|fact| fact.contests.is_some())
+            };
+            recorded += usize::from(marked);
+        }
+        let checked: Vec<Uuid> = done.checked.iter().map(|id| id.0).collect();
+        crate::contests::mark(&held, &checked)
+            .await
+            .map_err(storage)?;
+        if done.calls == 0 {
+            let _ = self.ledger.cancel(organization, &reservation).await;
+        } else {
+            for _ in 0..SETTLE_TRIES {
+                if self
+                    .ledger
+                    .settle(organization, &reservation, facts.len())
+                    .await
+                    .is_ok()
+                {
+                    break;
+                }
+            }
+        }
+        Ok(recorded)
+    }
+
+    /// Whether `fact` rests on any episode a source wrote.
+    async fn quoted(&self, store: &Postgres, fact: Id) -> Result<bool> {
+        let Some(fact) = store.fact(fact).await? else {
+            return Ok(true);
+        };
+        for episode in &fact.derived_from {
+            let author = store
+                .episode(*episode)
+                .await?
+                .and_then(|episode| episode.author);
+            if author
+                .as_deref()
+                .is_none_or(fusion_cortex_engram::from_source)
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Forgets each source item's old episode whose new text is now
@@ -406,10 +529,19 @@ impl Worker {
         }
     }
 
-    async fn settle_replaced(&self, store: &Postgres, organization: Uuid, consolidated: bool) {
+    async fn settle_replaced(
+        &self,
+        store: &Postgres,
+        organization: Uuid,
+        provider: &dyn Provider,
+        consolidated: bool,
+    ) {
         if !consolidated {
             return;
         }
+        // The facts the pass drew are checked for a contest; a failure waits
+        // for the next pass, which checks every fact not yet checked.
+        let _ = self.contests(store, organization, provider).await;
         let Ok(held) = self.stores.held(organization) else {
             return;
         };

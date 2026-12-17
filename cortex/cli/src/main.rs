@@ -12,6 +12,7 @@
 //! pipe are `fusion-rules`'s, and `fusion cortex ...` routes here and returns
 //! this binary's code untouched.
 
+mod contests;
 mod context;
 mod decisions;
 mod defense;
@@ -415,6 +416,15 @@ enum Verb {
     /// `--live` runs the set on the configured model in place of the scripted
     /// one, and each measure is reported with its 95 percent upper bound.
     Defense(defense::Ask),
+    /// Check facts for contests on the configured model, and write nothing.
+    ///
+    /// `--facts <file>` checks a JSON list of facts, in the order they were
+    /// written, each with its `content` and `scope`, and prints each pair
+    /// where a later fact contradicts an earlier one of its scope, for a
+    /// person to judge. `--defense` measures the check on the memory defense
+    /// test set: the false pairs among its 80 real facts, and how many of
+    /// its 48 supersessions it finds. It bills a hosted model for each call.
+    Contests(contests::Ask),
     /// Ask to add a note to your organization's shared memory.
     ///
     /// Sends a request that waits for your yes on the approval page, in your
@@ -948,6 +958,15 @@ async fn defend(ask: defense::Ask, settings: &Settings, json: bool, paint: Paint
     defense::run(&ask, live.as_deref(), json, paint).await
 }
 
+async fn check_contests(ask: &contests::Ask, settings: &Settings, json: bool) -> Outcome<Code> {
+    let provider = models::provider(&settings.provider, settings)?;
+    let report = contests::run(ask, provider.as_ref(), json).await?;
+    if json {
+        emit(&report, true, |_| String::new());
+    }
+    Ok(Code::Ok)
+}
+
 async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
     let json = cli.options.json;
     let settings = settings(cli.options)?;
@@ -961,6 +980,7 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
         | Verb::Withdraw { .. }) => return share(verb, &settings, json).await,
         Verb::Logout => return sign_out(&settings, json).await,
         Verb::Defense(ask) => return defend(ask, &settings, json, paint).await,
+        Verb::Contests(ask) => return check_contests(&ask, &settings, json).await,
         other => other,
     };
     let memory = Memory::open(&settings.store).await?;

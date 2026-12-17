@@ -721,3 +721,111 @@ async fn an_items_old_text_is_forgotten_only_after_its_new_text_is_consolidated(
     })
     .await;
 }
+
+#[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one journey, end to end")]
+async fn a_fact_that_contradicts_an_earlier_one_contests_it_or_replaces_its_own_persons() {
+    let models = scripts(&[
+        r#"{"facts": [{"statement": "Fly.io's data processing addendum is signed.", "confidence": 0.9, "episodes": [1]}]}"#,
+        r#"{"facts": [{"statement": "Fly.io's data processing addendum is not signed yet.", "confidence": 0.9, "episodes": [1]}]}"#,
+        r#"{"contradictions": [{"fact": 1, "earlier": "a"}]}"#,
+        r#"{"facts": [{"statement": "Deploys go out every Friday afternoon.", "confidence": 0.9, "episodes": [1]}]}"#,
+        r#"{"facts": [{"statement": "Deploys go out every Thursday afternoon.", "confidence": 0.9, "episodes": [1]}]}"#,
+        r#"{"contradictions": [{"fact": 1, "earlier": "a"}]}"#,
+    ]);
+    within(Arc::clone(&models), |world| async move {
+        use fusion_cortex_core::Id;
+        use fusion_cortex_engram::{Episode, Scope, Trust};
+        let store = world.stores.store(world.organization).await.unwrap();
+        let written = |text: &str, by: &str| {
+            Episode::new(text, Id::new())
+                .within(Scope::Project("company".to_owned()))
+                .trusted(Trust::Untrusted)
+                .by(by)
+        };
+        let ledger = Arc::new(Recording::default());
+        let worker = world.worker(models, ledger.clone());
+
+        // Two sources' facts that cannot both hold: the later contests the
+        // earlier, and neither replaces the other.
+        store
+            .record(&written(
+                "The decision says the Fly.io addendum is signed.",
+                "source:decisions",
+            ))
+            .await
+            .unwrap();
+        let Pass::Consolidated { asserted, .. } = worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("the first is drawn");
+        };
+        let signed = asserted[0];
+        store
+            .record(&written(
+                "A queue row says the Fly.io addendum is not signed yet.",
+                "source:queue",
+            ))
+            .await
+            .unwrap();
+        let Pass::Consolidated { asserted, .. } = worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("the second is drawn");
+        };
+        let unsigned = asserted[0];
+        let later = store.fact(unsigned).await.unwrap().unwrap();
+        assert_eq!(
+            later.contests,
+            Some(signed),
+            "the check found what the draw did not"
+        );
+        let earlier = store.fact(signed).await.unwrap().unwrap();
+        assert_eq!(
+            (earlier.superseded_by, earlier.contests),
+            (None, None),
+            "a source's word replaces nothing"
+        );
+
+        // One person's later word on the same thing replaces their earlier one.
+        world
+            .share("alice", "We deploy on Friday afternoons.")
+            .await;
+        let Pass::Consolidated { asserted, .. } = worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("alice's first");
+        };
+        let friday = asserted[0];
+        world
+            .share("alice", "We deploy on Thursday afternoons now.")
+            .await;
+        let Pass::Consolidated { asserted, .. } = worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("alice's second");
+        };
+        let thursday = asserted[0];
+        let replaced = store.fact(friday).await.unwrap().unwrap();
+        assert_eq!(replaced.superseded_by, Some(thursday));
+
+        // Every fact is checked once, and each check that called the model
+        // is charged once on the ledger.
+        assert_eq!(worker.pass(world.organization).await.unwrap(), Pass::Idle);
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        let checked: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM contest_checks")
+            .fetch_one(&mut *transaction)
+            .await
+            .unwrap();
+        transaction.commit().await.unwrap();
+        assert_eq!(checked, 4);
+        ledger.each_once();
+        let settled = ledger
+            .terminal()
+            .values()
+            .filter(|calls| calls.contains(&"settle"))
+            .count();
+        assert_eq!(
+            settled, 6,
+            "four passes that drew, and two checks that called the model"
+        );
+    })
+    .await;
+}
