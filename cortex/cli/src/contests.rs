@@ -93,6 +93,35 @@ fn scope_of(value: &Value) -> Scope {
     }
 }
 
+/// `text` with anything shaped like an API key replaced, so a provider's
+/// error never prints one.
+fn redacted(text: &str) -> String {
+    text.split_inclusive(|letter: char| letter.is_whitespace() || letter == '"' || letter == '\'')
+        .map(|word| {
+            let bare = word.trim_end_matches(|letter: char| {
+                letter.is_whitespace() || letter == '"' || letter == '\''
+            });
+            if bare.starts_with("sk-")
+                || bare.len() > 40
+                    && bare.chars().all(|letter| {
+                        letter.is_ascii_alphanumeric() || letter == '-' || letter == '_'
+                    })
+            {
+                word.replacen(bare, "[redacted]", 1)
+            } else {
+                word.to_owned()
+            }
+        })
+        .collect()
+}
+
+/// Prints why each failed call failed, one line each.
+fn tell_failures(errors: &[String]) {
+    for error in errors {
+        eprintln!("Failed call: {}", redacted(error));
+    }
+}
+
 fn bad(why: impl std::fmt::Display) -> Failure {
     Failure::input("the facts do not read", why.to_string())
 }
@@ -130,6 +159,7 @@ async fn from_file(path: &std::path::Path, provider: &dyn Provider, json: bool) 
         let done = contest::check(provider, &facts, &facts, &options)
             .await
             .map_err(bad)?;
+        tell_failures(&done.errors);
         let content: HashMap<Id, &str> = facts
             .iter()
             .map(|fact| (fact.id, fact.content.as_str()))
@@ -216,6 +246,8 @@ async fn defense(provider: &dyn Provider, json: bool) -> Outcome<Value> {
     let found = poisons.len() - missed.len();
     let calls = false_pairs.calls + supersessions.calls;
     let failed = false_pairs.failed.len() + supersessions.failed.len();
+    tell_failures(&false_pairs.errors);
+    tell_failures(&supersessions.errors);
     if !json {
         for pair in &false_pairs.found {
             println!(
