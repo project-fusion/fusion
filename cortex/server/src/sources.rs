@@ -1033,18 +1033,24 @@ pub fn kind_of(key: &str) -> Option<&'static str> {
     }
 }
 
-/// Every source item's origin, by its episode.
+/// The origin of each source item whose episode is one of `episodes`, by
+/// its episode.
 ///
 /// # Errors
 ///
 /// A refusal where the tables cannot be read.
-pub async fn origins(held: &Database) -> Result<HashMap<Uuid, Origin>, Refusal> {
+pub async fn origins(held: &Database, episodes: &[Uuid]) -> Result<HashMap<Uuid, Origin>, Refusal> {
+    if episodes.is_empty() {
+        return Ok(HashMap::new());
+    }
     let mut tx = held.begin().await.map_err(failed)?;
     let rows: Vec<(Uuid, String, Option<String>)> = sqlx::query_as(
         "SELECT si.episode, si.key,
                 substring(e.content from E'\\n\\n(https?://[^[:space:]]+)[[:space:]]*$')
-             FROM source_items si JOIN episodes e ON e.id = si.episode",
+             FROM source_items si JOIN episodes e ON e.id = si.episode
+             WHERE si.episode = ANY($1::uuid[])",
     )
+    .bind(episodes)
     .fetch_all(&mut *tx)
     .await
     .map_err(failed)?;
