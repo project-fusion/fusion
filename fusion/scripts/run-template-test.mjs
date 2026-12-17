@@ -247,34 +247,50 @@ const NOT_VISIBLE_YET = /No version matching|with tag "[^"]+" not found|\.tgz - 
 const VISIBLE_WITHIN_MS = 30 * 60 * 1000
 const installStarted = Date.now()
 
-const notVisible = async () => {
-  const missing = []
-  for (const [name] of published) {
-    const answer = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}`, {
-      headers: { accept: 'application/vnd.npm.install-v1+json' },
-    })
-    const versions = answer.ok ? (await answer.json()).versions : {}
-    if (versions?.[expected] === undefined) {
-      missing.push(`${name}@${expected}`)
-    }
-  }
-  return missing
+/* **The wait is almost all of this proof.** Measured over the releases of
+   December 17, 2026: once every package shows, the install and the three type
+   passes take 22 to 30 seconds, and the wait before it took 3 to 15 minutes, for
+   whichever package the registry listed last, a different one each time. So the
+   names are asked all at once, a name once shown is not asked again, and the
+   question is repeated every five seconds rather than twenty. */
+const notVisible = async (names) => {
+  const shown = await Promise.all(
+    names.map(async (name) => {
+      const answer = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}`, {
+        headers: { accept: 'application/vnd.npm.install-v1+json' },
+      }).catch(() => undefined)
+      const versions = answer?.ok ? (await answer.json()).versions : {}
+      return versions?.[expected] !== undefined
+    }),
+  )
+  return names.filter((_, index) => !shown[index])
 }
 
 if (expected !== undefined) {
-  let missing = await notVisible()
+  let missing = await notVisible(published.map(([name]) => name))
+  let said = ''
   while (missing.length > 0) {
     if (Date.now() - installStarted > VISIBLE_WITHIN_MS) {
       console.error(
         `The registry did not show ${missing.length} packages within ${VISIBLE_WITHIN_MS / 60_000} ` +
-          `minutes of asking:\n\n  ${missing.join('\n  ')}`,
+          `minutes of asking:\n\n  ${missing.map((name) => `${name}@${expected}`).join('\n  ')}`,
       )
       process.exit(1)
     }
-    console.log(`Waiting for the registry to show: ${missing.join(', ')}`)
-    await new Promise((resolve) => setTimeout(resolve, 20_000))
-    missing = await notVisible()
+    /* Said when it changes, so a ten-minute wait is a few lines rather than a hundred. */
+    const now = missing.map((name) => `${name}@${expected}`).join(', ')
+    if (now !== said) {
+      const waited = Math.round((Date.now() - installStarted) / 1000)
+      console.log(`Waiting for the registry to show (${waited}s): ${now}`)
+      said = now
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5_000))
+    missing = await notVisible(missing)
   }
+  console.log(
+    `The registry shows all ${published.length} packages at ${expected}, ` +
+      `${Math.round((Date.now() - installStarted) / 1000)}s after asking.`,
+  )
 }
 
 const installFromRegistry = (again = false) => {

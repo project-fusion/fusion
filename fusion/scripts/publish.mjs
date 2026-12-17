@@ -119,19 +119,32 @@ const canExchange = Boolean(process.env.ACTIONS_ID_TOKEN_REQUEST_URL)
 /**
  * `work` for each package, six at a time.
  *
- * **Tags only, and `npm publish` stays one at a time.** A tag moves in about two
- * seconds and can be moved again, so most of the time a release spends on one is
- * waiting for the one before. A publish that stops partway leaves versions that
- * cannot be taken back, and publishing them in order keeps that simple to read.
+ * Tags, and under OIDC the publishes too. A tag moves in about two seconds, and
+ * a publish in about five, so most of the time a release spent on either was
+ * waiting for the one before. **Once `work` throws, no further package starts**,
+ * and the ones already running finish, so a publish that stops partway stops as
+ * soon as it can.
  */
-const eachOfThem = async (work) => {
-  const waiting = [...packages]
+const eachOfThem = async (work, list = packages) => {
+  const waiting = [...list]
+  let stopped = false
   const worker = async () => {
-    while (waiting.length > 0) {
-      await work(waiting.shift())
+    while (waiting.length > 0 && !stopped) {
+      try {
+        await work(waiting.shift())
+      } catch (error) {
+        stopped = true
+        throw error
+      }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(6, waiting.length) }, worker))
+  const settled = await Promise.allSettled(
+    Array.from({ length: Math.min(6, waiting.length) }, worker),
+  )
+  const failed = settled.find(({ status }) => status === 'rejected')
+  if (failed !== undefined) {
+    throw failed.reason
+  }
 }
 
 /**
@@ -167,56 +180,59 @@ function npm(args, doing) {
         error = again
       }
     }
-    const output = `${error.stderr ?? ''}${error.stdout ?? ''}`.trim()
-    console.error(`\nnpm could not ${doing}.\n`)
-    const empty = error === first ? '  (npm said nothing)' : '  (npm printed its reason above)'
-    console.error(output === '' ? empty : `  ${output.split('\n').join('\n  ')}`)
-
-    if (/cannot publish over|EPUBLISHCONFLICT|previously published/i.test(output)) {
-      console.error(
-        '\n  That version is already on the registry, which means a previous run published it ' +
-          'and did not finish. The release should have allocated a new number instead: check ' +
-          `that the \`${domain}-attempt-v*\` tag was pushed before publishing, because that is ` +
-          'what stops a number being handed out twice.',
-      )
-    }
-    /* `EOTP` and the sentence npm prints beside it, and nothing looser. A
-       pattern matching `bypass 2fa` catches the deprecation notice npm prints
-       on every token-authenticated command, so every failure under a token
-       arrives wearing two-factor advice whatever its cause. */
-    if (/EOTP|one-time password/i.test(output)) {
-      console.error(
-        '\n  npm wants a one-time password, which means two-factor is set to "authorization and ' +
-          'writes". Two-factor is already on: this is not a prompt to enable it.\n\n' +
-          '  Three ways past it, and the first is usually the one wanted here.\n\n' +
-          '    A token in the environment. A granular or automation token publishes with no ' +
-          'one-time password:\n\n' +
-          '      env "npm_config_//registry.npmjs.org/:_authToken=$NPM_ADMIN_TOKEN" \\\n' +
-          '        node fusion/scripts/publish.mjs --domain <domain> --tag exp-0\n\n' +
-          '    A token cannot do `npm trust`, so it finishes the first publish and none of the ' +
-          'registrations that follow it.\n\n' +
-          '    Two-factor on "authorization only", set in the web settings and set back after. ' +
-          'Login stays behind whatever guards it.\n\n' +
-          '    `--otp 123456`, if the account has an authenticator app. A passkey account has no ' +
-          'code to pass: npm offers a browser challenge instead, and this script cannot present ' +
-          'one, because it pipes stdio and the prompt reaches no terminal.\n\n' +
-          '  CI meets none of this. Trusted publishing authenticates by OIDC and is exempt, which ' +
-          'is the whole reason it is worth having.',
-      )
-    }
-    if (promote !== undefined && /\b40[13]\b|ENEEDAUTH|dist-tag/i.test(output)) {
-      const name = args[2].slice(0, args[2].lastIndexOf('@'))
-      console.error(
-        `\n  The trusted publisher may not allow moving tags.\n\n${allowDistTag([name])}`,
-      )
-    }
-    if (/payment required|402|paid|private packages/i.test(output)) {
-      console.error(
-        '\n  Restricted packages need a paid organization. Either upgrade the org, or set ' +
-          '`publishConfig.access` to `public` across every published package at once.',
-      )
-    }
+    explain(error, args, doing, error !== first)
     process.exit(1)
+  }
+}
+
+/** Why npm refused, in its own words and then in ours. */
+function explain(error, args, doing, printed = false) {
+  const output = `${error.stderr ?? ''}${error.stdout ?? ''}`.trim()
+  console.error(`\nnpm could not ${doing}.\n`)
+  const empty = printed ? '  (npm printed its reason above)' : '  (npm said nothing)'
+  console.error(output === '' ? empty : `  ${output.split('\n').join('\n  ')}`)
+
+  if (/cannot publish over|EPUBLISHCONFLICT|previously published/i.test(output)) {
+    console.error(
+      '\n  That version is already on the registry, which means a previous run published it ' +
+        'and did not finish. The release should have allocated a new number instead: check ' +
+        `that the \`${domain}-attempt-v*\` tag was pushed before publishing, because that is ` +
+        'what stops a number being handed out twice.',
+    )
+  }
+  /* `EOTP` and the sentence npm prints beside it, and nothing looser. A
+     pattern matching `bypass 2fa` catches the deprecation notice npm prints
+     on every token-authenticated command, so every failure under a token
+     arrives wearing two-factor advice whatever its cause. */
+  if (/EOTP|one-time password/i.test(output)) {
+    console.error(
+      '\n  npm wants a one-time password, which means two-factor is set to "authorization and ' +
+        'writes". Two-factor is already on: this is not a prompt to enable it.\n\n' +
+        '  Three ways past it, and the first is usually the one wanted here.\n\n' +
+        '    A token in the environment. A granular or automation token publishes with no ' +
+        'one-time password:\n\n' +
+        '      env "npm_config_//registry.npmjs.org/:_authToken=$NPM_ADMIN_TOKEN" \\\n' +
+        '        node fusion/scripts/publish.mjs --domain <domain> --tag exp-0\n\n' +
+        '    A token cannot do `npm trust`, so it finishes the first publish and none of the ' +
+        'registrations that follow it.\n\n' +
+        '    Two-factor on "authorization only", set in the web settings and set back after. ' +
+        'Login stays behind whatever guards it.\n\n' +
+        '    `--otp 123456`, if the account has an authenticator app. A passkey account has no ' +
+        'code to pass: npm offers a browser challenge instead, and this script cannot present ' +
+        'one, because it pipes stdio and the prompt reaches no terminal.\n\n' +
+        '  CI meets none of this. Trusted publishing authenticates by OIDC and is exempt, which ' +
+        'is the whole reason it is worth having.',
+    )
+  }
+  if (promote !== undefined && /\b40[13]\b|ENEEDAUTH|dist-tag/i.test(output)) {
+    const name = args[2].slice(0, args[2].lastIndexOf('@'))
+    console.error(`\n  The trusted publisher may not allow moving tags.\n\n${allowDistTag([name])}`)
+  }
+  if (/payment required|402|paid|private packages/i.test(output)) {
+    console.error(
+      '\n  Restricted packages need a paid organization. Either upgrade the org, or set ' +
+        '`publishConfig.access` to `public` across every published package at once.',
+    )
   }
 }
 
@@ -605,7 +621,10 @@ if (refusals.length > 0) {
 
 const version = packages[0][1].manifest.version
 const staging = mkdtempSync(join(tmpdir(), `${domain}-publish-`))
-const published = []
+/* **Every package is packed and checked before the first one publishes.** A
+   refusal below then stops the release with nothing on the registry, where it
+   used to stop after the packages ahead of it in the list had gone. */
+const ready = []
 
 for (const [name, { directory, manifest }] of packages) {
   if (manifest.version !== version) {
@@ -656,21 +675,57 @@ for (const [name, { directory, manifest }] of packages) {
     `  ${name}@${version} (${file}, ${dropped} source maps stripped, ` +
       `${squeezed.saved.toLocaleString('en-US')} bytes of JSON whitespace removed)`,
   )
-  if (!dry) {
-    npm(
-      [
-        'publish',
-        join(into, file),
-        '--tag',
-        tag,
-        '--access',
-        manifest.publishConfig.access,
-        ...(otp === undefined ? [] : ['--otp', otp]),
-      ],
-      `publish ${name}@${version}`,
+  ready.push([
+    name,
+    [
+      'publish',
+      join(into, file),
+      '--tag',
+      tag,
+      '--access',
+      manifest.publishConfig.access,
+      ...(otp === undefined ? [] : ['--otp', otp]),
+    ],
+  ])
+}
+
+/* **Under OIDC, six at a time.** Each publish is about five seconds of upload and
+   exchange, and in a row they took two minutes of a Helix release. It also starts
+   the registry's own clock sooner: a version is listed minutes after it is
+   accepted (two to eleven, measured December 17, 2026), and the proof waits for
+   the last of them. Order buys no safety. A publish that stops partway has spent
+   the number either way, since the attempt tag was pushed first, and `next` is
+   all it touched. On a laptop npm may stop to ask for a one-time password, which
+   only one package at a time can answer, so there it stays in a row. */
+const published = []
+if (dry) {
+  published.push(...ready.map(([name]) => name))
+} else if (canExchange) {
+  const refused = []
+  await eachOfThem(async ([name, args]) => {
+    try {
+      await runLater('npm', args, root)
+      published.push(name)
+    } catch (error) {
+      refused.push([name, args, error])
+      throw error
+    }
+  }, ready).catch(() => {})
+  if (refused.length > 0) {
+    for (const [name, args, error] of refused) {
+      explain(error, args, `publish ${name}@${version}`)
+    }
+    console.error(
+      `\nPublished under \`${tag}\` before stopping (${published.length}): ` +
+        `${published.join(', ') || 'none'}`,
     )
+    process.exit(1)
   }
-  published.push(name)
+} else {
+  for (const [name, args] of ready) {
+    npm(args, `publish ${name}@${version}`)
+    published.push(name)
+  }
 }
 
 console.log(
