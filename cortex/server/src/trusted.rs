@@ -77,6 +77,7 @@ pub(crate) const STEP: &str = "
     CREATE TABLE IF NOT EXISTS policy_trusted (
         episode UUID PRIMARY KEY,
         source TEXT NOT NULL,
+        key TEXT NOT NULL,
         kind TEXT NOT NULL,
         enabled_by TEXT NOT NULL,
         enabled_at TIMESTAMPTZ NOT NULL,
@@ -87,6 +88,7 @@ pub(crate) const STEP: &str = "
         forgotten_at TIMESTAMPTZ
     );
     CREATE INDEX IF NOT EXISTS policy_trusted_by_time ON policy_trusted (raised_at);
+    CREATE INDEX IF NOT EXISTS policy_trusted_by_key ON policy_trusted (source, key);
 ";
 
 /// The kinds of item a policy can trust: a decision's answer, sent as its
@@ -156,6 +158,7 @@ fn refused(line: &str) -> Refusal {
 fn stands(grant: &sources::Grant, kind: &str) -> bool {
     grant.writer == sources::Writer::Github
         && !grant.paused
+        && !grant.workflow_changed
         && TRUSTABLE.contains(&kind)
         && grant.trusted_kinds.iter().any(|one| one == kind)
         && grant.kinds.len() == 1
@@ -239,24 +242,39 @@ pub async fn set(
         .ok_or_else(|| Refusal::not_found("No such source."))
 }
 
-/// The source item an episode is, by its name and kind, or none for an
-/// episode no source wrote.
-async fn item_of(
-    held: &Database,
-    episode: Id,
-) -> Result<Option<(String, Option<String>)>, Refusal> {
+/// The source item an episode is, or none for an episode no source wrote.
+struct Item {
+    source: String,
+    key: String,
+    kind: Option<String>,
+    /// Whether it replaced an earlier text under the same key.
+    replaced: bool,
+    /// Whether a policy ever raised an earlier text under the same key.
+    trusted_before: bool,
+}
+
+async fn item_of(held: &Database, episode: Id) -> Result<Option<Item>, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
-    let row = sqlx::query("SELECT source, kind FROM source_items WHERE episode = $1")
-        .bind(episode.0)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(failed)?;
+    let row = sqlx::query(
+        "SELECT source, key, kind, replaces IS NOT NULL AS replaced,
+                EXISTS (SELECT 1 FROM policy_trusted p
+                        WHERE p.source = source_items.source AND p.key = source_items.key
+                          AND p.episode <> source_items.episode) AS trusted_before
+         FROM source_items WHERE episode = $1",
+    )
+    .bind(episode.0)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(failed)?;
     tx.commit().await.map_err(failed)?;
     row.map(|row| -> Result<_, Refusal> {
-        Ok((
-            row.try_get("source").map_err(failed)?,
-            row.try_get("kind").map_err(failed)?,
-        ))
+        Ok(Item {
+            source: row.try_get("source").map_err(failed)?,
+            key: row.try_get("key").map_err(failed)?,
+            kind: row.try_get("kind").map_err(failed)?,
+            replaced: row.try_get("replaced").map_err(failed)?,
+            trusted_before: row.try_get("trusted_before").map_err(failed)?,
+        })
     })
     .transpose()
 }
@@ -308,10 +326,9 @@ async fn clean_facts(
 ) -> Option<Vec<Id>> {
     let mut clean = Vec::new();
     for fact in store.derived_from(&[episode]).await.ok()? {
+        // Every fact on the episode is raised with it, a replaced one too,
+        // which a later change could bring back: each must pass.
         let found = store.fact(fact).await.ok()??;
-        if found.superseded_by.is_some() {
-            continue;
-        }
         let in_scope = matches!(&found.scope, Scope::Project(name) if grant.scopes.contains(name));
         let read_apart = found
             .derived_from
@@ -321,7 +338,9 @@ async fn clean_facts(
         if !in_scope || !read_apart || found.contests.is_some() || always_held(&found.content) {
             return None;
         }
-        clean.push(fact);
+        if found.superseded_by.is_none() {
+            clean.push(fact);
+        }
     }
     (!clean.is_empty()).then_some(clean)
 }
@@ -342,11 +361,18 @@ pub async fn raise(
     let Ok(mut today) = raised_today(held).await else {
         return raised;
     };
-    let mut roles: HashMap<String, bool> = HashMap::new();
+    let mut roles: HashMap<String, Option<bool>> = HashMap::new();
     for &episode in consolidated.iter().filter(|one| apart.contains(one)) {
-        let Ok(Some((name, Some(kind)))) = item_of(held, episode).await else {
+        let Ok(Some(item)) = item_of(held, episode).await else {
             continue;
         };
+        // An answer is trusted once, as first sent: an edited or resent one
+        // waits for a person.
+        let (Some(kind), false, false) = (item.kind.clone(), item.replaced, item.trusted_before)
+        else {
+            continue;
+        };
+        let name = item.source.clone();
         let Ok(Some(grant)) = sources::grant(held, &name).await else {
             continue;
         };
@@ -356,7 +382,7 @@ pub async fn raise(
         let (Some(by), Some(at)) = (grant.trusted_by.clone(), grant.trusted_at) else {
             continue;
         };
-        if !decides(authorizer, organization, &by, &mut roles).await {
+        if decides(authorizer, organization, &by, &mut roles).await != Some(true) {
             continue;
         }
         let Some(facts) = clean_facts(store, &grant, episode, apart).await else {
@@ -372,10 +398,10 @@ pub async fn raise(
         let recorded = async {
             let mut tx = held.begin().await.map_err(failed)?;
             sqlx::query(
-                "INSERT INTO policy_trusted (episode, source, kind, enabled_by, enabled_at, raised_at, facts)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7)
+                "INSERT INTO policy_trusted (episode, source, kind, enabled_by, enabled_at, raised_at, facts, key)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                  ON CONFLICT (episode) DO UPDATE SET source = $2, kind = $3, enabled_by = $4,
-                     enabled_at = $5, raised_at = $6, facts = $7,
+                     enabled_at = $5, raised_at = $6, facts = $7, key = $8,
                      reheld_at = NULL, reheld_why = NULL, forgotten_at = NULL"
             )
             .bind(episode.0)
@@ -385,6 +411,7 @@ pub async fn raise(
             .bind(at)
             .bind(Utc::now())
             .bind(&ids)
+            .bind(&item.key)
             .execute(&mut *tx)
             .await
             .map_err(failed)?;
@@ -396,6 +423,19 @@ pub async fn raise(
             let _ = store.set_trust(episode, Trust::Untrusted).await;
             continue;
         }
+        // Turned off or changed while this was raised: the turn-off's own
+        // rehold ran before this row existed, so this one lowers it now.
+        let still = sources::grant(held, &name)
+            .await
+            .ok()
+            .flatten()
+            .is_some_and(|grant| stands(&grant, &kind) && grant.trusted_at == Some(at));
+        if !still {
+            if store.set_trust(episode, Trust::Untrusted).await.is_ok() {
+                let _ = reheld(held, episode.0, "the policy changed as it raised this").await;
+            }
+            continue;
+        }
         today += facts.len();
         raised.push(episode);
     }
@@ -403,22 +443,25 @@ pub async fn raise(
 }
 
 /// Whether `by` (`account:<id>`) is an owner or admin of `organization` now,
-/// asked once a pass for each.
+/// asked once a pass for each: none where the platform did not answer, so an
+/// outage neither raises nor lowers anything.
 async fn decides(
     authorizer: &dyn Authorizer,
     organization: Uuid,
     by: &str,
-    roles: &mut HashMap<String, bool>,
-) -> bool {
+    roles: &mut HashMap<String, Option<bool>>,
+) -> Option<bool> {
     if let Some(known) = roles.get(by) {
         return *known;
     }
     let decides = match by.strip_prefix("account:") {
-        Some(account) => authorizer
-            .still(account, organization)
-            .await
-            .is_ok_and(crate::Role::decides),
-        None => false,
+        Some(account) => match authorizer.still(account, organization).await {
+            Ok(role) => Some(role.decides()),
+            // Not a member is an answer; anything else is the platform not answering.
+            Err(refusal) if refusal.status == 403 => Some(false),
+            Err(_) => None,
+        },
+        None => Some(false),
     };
     roles.insert(by.to_owned(), decides);
     decides
@@ -448,7 +491,7 @@ pub async fn rehold(
         return 0;
     };
     let mut grants: HashMap<String, Option<sources::Grant>> = HashMap::new();
-    let mut roles: HashMap<String, bool> = HashMap::new();
+    let mut roles: HashMap<String, Option<bool>> = HashMap::new();
     let mut lowered = 0;
     for one in standing {
         if !grants.contains_key(&one.source) {
@@ -463,8 +506,20 @@ pub async fn rehold(
         });
         if still {
             if let Some(authorizer) = authorizer {
-                still = decides(authorizer, organization, &one.enabled_by, &mut roles).await;
+                match decides(authorizer, organization, &one.enabled_by, &mut roles).await {
+                    Some(answer) => still = answer,
+                    // The platform did not answer: asked again next pass.
+                    None => continue,
+                }
             }
+        }
+        // An item forgotten or removed by any path is no longer raised.
+        let present = matches!(store.episode(Id(one.episode)).await, Ok(Some(_)));
+        if !present {
+            if reheld(held, one.episode, "its item is gone").await.is_ok() {
+                lowered += 1;
+            }
+            continue;
         }
         if still {
             continue;

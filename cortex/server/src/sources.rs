@@ -241,8 +241,7 @@ pub fn author(name: &str) -> String {
 #[must_use]
 pub fn plain_principal(principal: &str) -> bool {
     principal.split_once(':').is_some_and(|(kind, id)| {
-        matches!(kind, "account" | "github" | "person" | "agent")
-            && crate::http::plain_account(id)
+        matches!(kind, "account" | "github" | "person" | "agent") && crate::http::plain_account(id)
     })
 }
 
@@ -591,9 +590,14 @@ pub fn admitted(grant: &Grant, items: &[Item]) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// The text an item is recorded as: its title, its text and its link.
+/// The text an item is recorded as: its title, its text and its link. An
+/// item of a kind a trust policy can raise (`crate::trusted::TRUSTABLE`) is
+/// its text alone: a sender's title and link are not the person's words.
 #[must_use]
 pub fn content(item: &Item) -> String {
+    if crate::trusted::TRUSTABLE.contains(&item.kind.as_str()) {
+        return item.text.trim().to_owned();
+    }
     let mut content = format!("{}\n\n{}", item.title.trim(), item.text.trim());
     if let Some(url) = &item.url {
         content.push_str("\n\n");
