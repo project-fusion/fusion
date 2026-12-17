@@ -1,4 +1,4 @@
-import { customElement } from '@fusion.dev/helix-core'
+import { customElement, MaterialDefaultController } from '@fusion.dev/helix-core'
 import { HelixHeadlessMenu } from '@fusion.dev/helix-headless/menu'
 import type { CSSResultGroup } from 'lit'
 import { property } from 'lit/decorators.js'
@@ -78,9 +78,19 @@ export class HelixMenu extends HelixHeadlessMenu {
    * ground, over a dim that keeps a light icon at 3:1 over a white picture,
    * with light ink. It holds text, so given `clear` it draws `glass`,
    * and a development build says so.
+   *
+   * Unset, it takes the theme's `--helix-material-default`, when the
+   * surface connects and each time it opens, so a theme names its floating
+   * surfaces' material once.
    */
   @property({ reflect: true })
   material?: 'clear' | 'frosted' | 'glass'
+
+  constructor() {
+    super()
+    /* The theme's `--helix-material-default` where no `material` is set: see `MaterialDefaultController`. */
+    new MaterialDefaultController(this)
+  }
 
   static override styles: CSSResultGroup = [
     liveStyles,

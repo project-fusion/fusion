@@ -121,6 +121,10 @@ export {
 } from './controllers/layout-motion-controller/layout-motion-controller.js'
 export { ListedController } from './controllers/listed-controller/listed-controller.js'
 export {
+  MATERIAL_DEFAULT_PROPERTY,
+  MaterialDefaultController,
+} from './controllers/material-default-controller/material-default-controller.js'
+export {
   MediaSessionController,
   type SessionHandlers,
   SKIP_SECONDS,
