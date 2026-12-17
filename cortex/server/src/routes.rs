@@ -725,11 +725,11 @@ impl Server {
             }
         }
         .quarantine();
-        // Where each source item came from is read beside the graph, on its
-        // own connection, so it adds no wait; a map without it still draws.
-        let (graph, origins) = tokio::join!(on.store.graph(&reading), sources::origins(&on.held));
-        let graph = graph.map_err(stored)?;
-        let origins = origins.unwrap_or_default();
+        let graph = on.store.graph(&reading).await.map_err(stored)?;
+        // Where each episode the graph holds came from, for those a source
+        // item wrote; a map without it still draws.
+        let cited: Vec<Uuid> = graph.episodes.iter().map(|moment| moment.id.0).collect();
+        let origins = sources::origins(&on.held, &cited).await.unwrap_or_default();
         if graph.facts.len() + graph.superseded.len() + graph.episodes.len() > GRAPH_MOST {
             return Err(Refusal::new(
                 413,
