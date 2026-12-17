@@ -72,6 +72,8 @@ pub(crate) enum Route {
     Graph,
     /// `POST facts/{id}/confirm`.
     Confirm(Uuid),
+    /// `GET facts/held`: how many facts sources wrote are held for review.
+    HeldCount,
     /// `POST facts/confirm`: an owner's or admin's yes to up to [`MANY`] facts sources wrote.
     ConfirmMany,
     /// `POST facts/forget`: an owner's or admin's no to up to [`MANY`] held facts sources wrote.
@@ -136,6 +138,7 @@ impl Route {
             (&Method::GET, ["changes"]) => Self::Changes,
             (&Method::POST, ["nearest"]) => Self::Nearest,
             (&Method::POST, ["facts", "known"]) => Self::Known,
+            (&Method::GET, ["facts", "held"]) => Self::HeldCount,
             (&Method::POST, ["facts", "confirm"]) => Self::ConfirmMany,
             (&Method::POST, ["facts", "forget"]) => Self::ForgetMany,
             (&Method::GET, ["sources"]) => Self::Sources,
@@ -188,6 +191,7 @@ impl Route {
             | Self::One(_)
             | Self::Withdraw(_)
             | Self::Facts
+            | Self::HeldCount
             | Self::Why(_)
             | Self::Graph
             | Self::Usage
@@ -414,6 +418,7 @@ impl Server {
             Route::Why(id) => Self::why(&on, id).await,
             Route::Graph => Self::graph(&on).await,
             Route::Confirm(id) => Self::confirm(&on, id).await,
+            Route::HeldCount => Self::held_count(&on).await,
             Route::ConfirmMany => Self::confirm_many(&on).await,
             Route::ForgetMany => Self::forget_many(&on).await,
             Route::Resolve(id) => Self::resolve(&on, id).await,
@@ -780,6 +785,14 @@ impl Server {
             StatusCode::OK,
             json!({ "confirmed": id, "episode": episode.0 }),
         ))
+    }
+
+    /// `GET facts/held`: how many facts sources wrote wait for a person's
+    /// yes, as `GET facts?held=true` lists them for the review, counted in
+    /// one read, for a page that polls what waits.
+    async fn held_count(on: &On<'_>) -> Answered {
+        let held = on.store.held_from_sources().await.map_err(stored)?;
+        Ok(answer(StatusCode::OK, json!({ "held": held })))
     }
 
     /// The facts `POST facts/confirm` or `POST facts/forget` names: 1 to
