@@ -26,6 +26,7 @@ pub mod sources;
 mod stores;
 mod stream;
 mod tokens;
+mod wake;
 mod worker;
 
 pub use authorize::{Authorizer, Member, Organization, Refusal, Role, Workflow, CONFIRM_WITHIN};
@@ -35,6 +36,7 @@ pub use routes::{GRAPH_MOST, GRAPH_SCOPES, KNOWN, MANY};
 pub use stores::{Stores, DELETED_ACCOUNT};
 pub use stream::KEEPALIVE;
 pub use tokens::{Caller, Claims, Keys, Kind, LIFETIME, SKEW};
+pub use wake::{Wakes, MOST as WAKE_MOST, QUIET as WAKE_QUIET};
 pub use worker::{Ledger, Models, Pass, Unmetered, Worker, REEMBED, REEMBED_IDLE};
 
 /// The version of `/v1` responses this release writes. It rises when a

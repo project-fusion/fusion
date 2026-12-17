@@ -29,7 +29,8 @@ uuid.workspace = true
 fusion-cortex-engram = { workspace = true, features = ["postgres", "shared"] }
 aws-lc-rs.workspace = true
 base64.workspace = true
-tokio.workspace = true
+# The wake's timing is tested on a paused clock.
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true
