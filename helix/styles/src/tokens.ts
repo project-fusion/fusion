@@ -957,6 +957,16 @@ export const TOKENS: Token[] = [
   ['radii-md', 'var(--_helix-seed-radii)'],
   ['radii-lg', 'calc(var(--_helix-seed-radii) * 1.5)'],
   ['radii-full', '9999px'],
+  /* **One corner for everything that floats over the page** (the owner,
+     December 17, 2026): a Menu, the list of a Select or Combobox, a Popover
+     and a Megamenu read it, so a theme rounds every overlay in one place
+     where it rounded each family by its own hook. The `sm` corner, which each
+     of them drew before. Tooltip keeps its own: it is a label, not a panel. */
+  [
+    'radii-floating',
+    'var(--helix-radii-sm)',
+    'The corner of a surface that floats over content: a menu, the list of a select, a popover, a megamenu.',
+  ],
   /* ======================================================== type ======== */
   ['font-sans', 'var(--_helix-family-sans)', 'All text except code and display headings.'],
   ['font-mono', 'var(--_helix-family-mono)', 'Code, and text that needs to line up in columns.'],

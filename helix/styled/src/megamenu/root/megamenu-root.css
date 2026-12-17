@@ -81,14 +81,15 @@
     --megamenu-background-color,
     var(--_app-header-panel-fill, var(--helix-color-background))
   );
-  /* A hairline in the dark, nothing in the light: a shadow darkens what is
-     behind it, and in the dark that is `oklch(0 0 0)` on `oklch(0 0 0)`.
+  /* **The floating edge every other panel draws** (the owner, December 17,
+     2026: every overlay one surface). It was a hairline in the dark and
+     nothing in the light, so a Megamenu and the Menu beside it had two edges.
      Written out in full, because the UA gives `[popover]` a border of its own
      and deleting this drew a three pixel black box. */
   border: var(--megamenu-border-width, var(--helix-border-floating)) solid
-    light-dark(transparent, var(--helix-color-border));
-  /* The house corner: a radius reads against the one beside it. */
-  border-radius: var(--helix-radii-sm);
+    var(--megamenu-border-color, var(--helix-color-border-floating));
+  /* The floating corner, which a theme sets once for every overlay. */
+  border-radius: var(--helix-radii-floating);
   box-shadow: var(--megamenu-shadow, var(--helix-shadow-floating));
   box-sizing: border-box;
   /*

@@ -66,9 +66,9 @@
   /* The same edge, for the point to draw on its two outer sides. */
   --_popover-edge: var(--popover-border-width, var(--helix-border-floating)) solid
     var(--popover-border-color, var(--helix-color-border-floating));
-  /* The house radius, so a menu and the dialog it opens from draw the same
-     corner. */
-  border-radius: var(--helix-radii-sm);
+  /* The floating corner, so a popover and a menu beside it draw the same one,
+     and a theme rounds both in one place. */
+  border-radius: var(--helix-radii-floating);
   box-shadow: var(--popover-shadow, var(--helix-shadow-floating));
   box-sizing: border-box;
   color: var(--helix-color-foreground);
