@@ -129,5 +129,9 @@
 .menu .who {
   --mark-size: 32px;
 
-  padding-block: var(--helix-space-xs);
+  /* **No inset of its own here**: the section's heading already holds it off
+     the menu's top and its first row, and the 44-pixel row the phone menu
+     needs for a finger centered the avatar in 6 more pixels on each side
+     (the owner, December 17, 2026: an empty band over the person). */
+  min-block-size: 0;
 }
