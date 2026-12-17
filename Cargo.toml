@@ -82,11 +82,11 @@ uuid = { version = "1", features = ["serde", "v4", "v7"] }
 # interpreter does not already give, and the artifact stays the same on every
 # platform.
 wasmtime = { version = "51", default-features = false, features = [
-  "component-model",
-  "cranelift",
-  "pulley",
-  "runtime",
-  "std",
+	"component-model",
+	"cranelift",
+	"pulley",
+	"runtime",
+	"std",
 ] }
 # Encodes a core module into a component, which is what a plugin author's
 # toolchain does for them. The plugin tests build each example the long way
