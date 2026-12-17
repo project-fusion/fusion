@@ -9,7 +9,7 @@
 //! a request cannot say it comes from somewhere it does not.
 //!
 //! **A request is cheap to make and cheap to refuse.** Any GitHub run can
-//! sign a request, so one name has one open request at a time, a run's
+//! sign a request, so a new source's name has one open request at a time, a run's
 //! repository has at most [`PER_ASKER`] open and all runs at most [`OPEN`], a
 //! run declined waits [`EXPIRY`] to ask for that name again, each request
 //! closes after [`EXPIRY`], and declining needs no fresh sign-in. A run's
@@ -22,7 +22,11 @@
 //! source already approved for another writer: the request shows the writer
 //! it would replace, and approving it changes the writer and its pins alone.
 //! The source keeps the projects, kinds, limits and pause its owner or admin
-//! approved, so a request cannot widen what a source writes.
+//! approved, so a request cannot widen what a source writes, and such a
+//! request shows none of its own. It names where it was asked from, and
+//! whether that is another owner or team than the writer's; one from
+//! elsewhere holds no name and has smaller caps of its own, and one from the
+//! writer's own owner or team takes no caps.
 
 use chrono::{DateTime, Duration, Utc};
 use fusion_cortex_core::postgres::Database;
@@ -56,10 +60,30 @@ pub(crate) const STEP: &str = "
     );
     CREATE UNIQUE INDEX IF NOT EXISTS source_requests_one_open
         ON source_requests (name) WHERE state = 'open';
-    ALTER TABLE source_requests ADD COLUMN IF NOT EXISTS replaces_writer TEXT;
-    ALTER TABLE source_requests ADD COLUMN IF NOT EXISTS replaces_repository TEXT;
-    ALTER TABLE source_requests ADD COLUMN IF NOT EXISTS replaces_workflow TEXT;
-    ALTER TABLE source_requests ADD COLUMN IF NOT EXISTS replaces_environment TEXT;
+";
+
+/// The step that lets a run ask to replace an approved source's writer. A
+/// request to replace one keeps the writer it would replace and where it was
+/// asked from, and no projects, kinds or limits: approving it keeps the
+/// source's own. It does not hold the source's name, so a stranger's request
+/// cannot keep its real writer from asking: each asker has one open for a
+/// name.
+pub(crate) const REPLACING_STEP: &str = "
+    ALTER TABLE source_requests
+        ADD COLUMN IF NOT EXISTS replaces_writer TEXT,
+        ADD COLUMN IF NOT EXISTS replaces_repository TEXT,
+        ADD COLUMN IF NOT EXISTS replaces_workflow TEXT,
+        ADD COLUMN IF NOT EXISTS replaces_environment TEXT,
+        ADD COLUMN IF NOT EXISTS asked_from TEXT,
+        ADD COLUMN IF NOT EXISTS foreign_asker BOOLEAN NOT NULL DEFAULT FALSE,
+        ALTER COLUMN scopes DROP NOT NULL,
+        ALTER COLUMN kinds DROP NOT NULL;
+    DROP INDEX IF EXISTS source_requests_one_open;
+    CREATE UNIQUE INDEX IF NOT EXISTS source_requests_one_new
+        ON source_requests (name) WHERE state = 'open' AND replaces_writer IS NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS source_requests_one_replacing
+        ON source_requests (name, asked_by)
+        WHERE state = 'open' AND replaces_writer IS NOT NULL;
 ";
 
 /// How long a request waits for an owner or admin.
@@ -70,6 +94,11 @@ pub const EXPIRY: Duration = Duration::days(7);
 pub const OPEN: i64 = 10;
 /// The most requests one run's repository has open at once.
 pub const PER_ASKER: i64 = 3;
+/// The most requests to replace a source's writer that runs from other
+/// owners or teams than the writer's have open in an organization at once.
+pub const REPLACING: i64 = 5;
+/// The most such requests one asker has open at once.
+pub const REPLACING_PER_ASKER: i64 = 1;
 
 /// `POST /v1/source-requests`'s body: what a writer asks for, and nothing
 /// about who it is.
@@ -95,8 +124,10 @@ pub struct Asked {
 pub struct SourceRequest {
     pub id: Uuid,
     pub name: String,
-    pub scopes: Vec<String>,
-    pub kinds: Vec<String>,
+    /// What the source would write: `None` for a request to replace a
+    /// writer, which keeps the source's own.
+    pub scopes: Option<Vec<String>>,
+    pub kinds: Option<Vec<String>>,
     pub writer: Writer,
     /// For a GitHub writer, from the run's token: the repository's number.
     pub repository: Option<String>,
@@ -119,6 +150,13 @@ pub struct SourceRequest {
     /// made. Approving it is refused where the grant names another since.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub replaces: Option<Replaced>,
+    /// Where a run asked from, as its signed token names it in words:
+    /// `owner/repository` for GitHub, `team/project` for Vercel.
+    pub asked_from: Option<String>,
+    /// For a request to replace a writer, whether it was asked from another
+    /// GitHub owner, another Vercel team, or another kind of writer than the
+    /// one it would replace.
+    pub foreign: bool,
 }
 
 /// The writer an approved source has now, which a request would replace.
@@ -135,8 +173,8 @@ impl SourceRequest {
     #[must_use]
     pub fn approval(&self) -> Approval {
         Approval {
-            scopes: self.scopes.clone(),
-            kinds: self.kinds.clone(),
+            scopes: self.scopes.clone().unwrap_or_default(),
+            kinds: self.kinds.clone().unwrap_or_default(),
             writer: self.writer,
             repository: self.repository.clone(),
             workflow: self.workflow.clone(),
@@ -151,6 +189,15 @@ impl SourceRequest {
     /// Whether `other` asks for the same thing from the same writer.
     fn same(&self, approval: &Approval, asked_by: &str) -> bool {
         self.asked_by == asked_by && self.approval() == *approval
+    }
+
+    /// Whether a request to replace a writer asks for the same writer.
+    fn same_writer(&self, approval: &Approval, asked_by: &str) -> bool {
+        self.asked_by == asked_by
+            && self.writer == approval.writer
+            && self.repository == approval.repository
+            && self.workflow == approval.workflow
+            && self.environment == approval.environment
     }
 }
 
@@ -182,6 +229,8 @@ fn request_of(row: &sqlx::postgres::PgRow) -> Result<SourceRequest, Refusal> {
         expires_at: row.try_get("expires_at").map_err(failed)?,
         state: row.try_get("state").map_err(failed)?,
         replaces: replaced_of(row)?,
+        asked_from: row.try_get("asked_from").map_err(failed)?,
+        foreign: row.try_get("foreign_asker").map_err(failed)?,
     })
 }
 
@@ -214,6 +263,69 @@ async fn current(
         .await
         .map_err(failed)?;
     row.as_ref().map(crate::sources::grant_of).transpose()
+}
+
+/// The grant `name` has now, read without a lock: `ask` holds the requests
+/// table and never waits on a grant a decision holds.
+async fn read(
+    tx: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    name: &str,
+) -> Result<Option<crate::sources::Grant>, Refusal> {
+    let row = sqlx::query("SELECT * FROM source_grants WHERE name = $1")
+        .bind(name)
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(failed)?;
+    row.as_ref().map(crate::sources::grant_of).transpose()
+}
+
+/// Whose a writer is: a GitHub workflow's owner, from its file's path, or a
+/// Vercel function's team id. Two writers of different kinds are never the
+/// same owner's.
+fn owner_of(writer: Writer, repository: Option<&str>, workflow: Option<&str>) -> Option<String> {
+    match writer {
+        Writer::Github => workflow
+            .and_then(|path| path.split('/').next())
+            .map(|owner| format!("github:{}", owner.to_ascii_lowercase())),
+        Writer::Vercel => repository.map(|team| format!("vercel:{team}")),
+        Writer::Owner => None,
+    }
+}
+
+/// Whether `approval` asks from another GitHub owner, another Vercel team,
+/// or another kind of writer than `replaced`.
+fn foreign_to(replaced: &Replaced, approval: &Approval) -> bool {
+    let theirs = owner_of(
+        replaced.writer,
+        replaced.repository.as_deref(),
+        replaced.workflow.as_deref(),
+    );
+    let mine = owner_of(
+        approval.writer,
+        approval.repository.as_deref(),
+        approval.workflow.as_deref(),
+    );
+    theirs.is_none() || theirs != mine
+}
+
+/// The open request a new ask for `name` meets: a new source's name has one,
+/// and a request to replace a writer holds only its asker's own place.
+async fn waiting(
+    tx: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    name: &str,
+    replacing: bool,
+    asked_by: &str,
+) -> Result<Option<sqlx::postgres::PgRow>, Refusal> {
+    sqlx::query(
+        "SELECT * FROM source_requests WHERE name = $1 AND state = 'open'
+             AND (replaces_writer IS NOT NULL) = $2 AND ($2 = FALSE OR asked_by = $3)",
+    )
+    .bind(name)
+    .bind(replacing)
+    .bind(asked_by)
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(failed)
 }
 
 /// Whether `approval` names the writer and pins `grant` has already.
@@ -258,6 +370,7 @@ async fn within_caps(
     tx: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     name: &str,
     asked_by: &str,
+    replacing: bool,
     now: DateTime<Utc>,
 ) -> Result<(), Refusal> {
     let declined: bool = sqlx::query_scalar(
@@ -277,15 +390,25 @@ async fn within_caps(
             "This source's request was declined: it can ask again seven days after.",
         ));
     }
+    // A request to replace a writer counts against its own, smaller caps,
+    // so runs anywhere asking to take approved sources cannot keep new ones
+    // from asking, nor the other way around.
     let (mine, runs): (i64, i64) = sqlx::query_as(
         "SELECT COUNT(*) FILTER (WHERE asked_by = $1), COUNT(*)
-             FROM source_requests WHERE state = 'open' AND writer IN ('github', 'vercel')",
+             FROM source_requests WHERE state = 'open' AND writer IN ('github', 'vercel')
+             AND (replaces_writer IS NOT NULL) = $2",
     )
     .bind(asked_by)
+    .bind(replacing)
     .fetch_one(&mut **tx)
     .await
     .map_err(failed)?;
-    if mine >= PER_ASKER || runs >= OPEN {
+    let (per_asker, open) = if replacing {
+        (REPLACING_PER_ASKER, REPLACING)
+    } else {
+        (PER_ASKER, OPEN)
+    };
+    if mine >= per_asker || runs >= open {
         return Err(Refusal::new(
             429,
             "too_many",
@@ -310,6 +433,7 @@ pub async fn ask(
     name: &str,
     approval: &Approval,
     asked_by: &str,
+    asked_from: Option<&str>,
 ) -> Result<(SourceRequest, bool), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     // One ask at a time in the organization, so the caps hold under
@@ -322,7 +446,7 @@ pub async fn ask(
     expire(&mut tx, now).await?;
     // An approved source takes a run's request to change its writer, and
     // nothing else: a person changes a source on its own page.
-    let grant = current(&mut tx, name).await?;
+    let grant = read(&mut tx, name).await?;
     if let Some(grant) = &grant {
         if same_writer(grant, approval) || matches!(approval.writer, Writer::Owner) {
             return Err(Refusal::new(
@@ -333,14 +457,19 @@ pub async fn ask(
         }
     }
     let replaces = grant.as_ref().map(replaced_by);
-    let open = sqlx::query("SELECT * FROM source_requests WHERE name = $1 AND state = 'open'")
-        .bind(name)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(failed)?;
+    let replacing = replaces.is_some();
+    let foreign = replaces
+        .as_ref()
+        .is_some_and(|one| foreign_to(one, approval));
+    let open = waiting(&mut tx, name, replacing, asked_by).await?;
     if let Some(open) = open.as_ref().map(request_of).transpose()? {
+        let same = if replacing {
+            open.same_writer(approval, asked_by)
+        } else {
+            open.same(approval, asked_by)
+        };
         tx.commit().await.map_err(failed)?;
-        return if open.same(approval, asked_by) {
+        return if same {
             Ok((open, false))
         } else {
             Err(Refusal::new(
@@ -350,27 +479,43 @@ pub async fn ask(
             ))
         };
     }
-    if matches!(approval.writer, Writer::Github | Writer::Vercel) {
-        within_caps(&mut tx, name, asked_by, now).await?;
+    // The writer's own owner or team moving it, such as a renamed workflow
+    // file, takes no caps: strangers' requests cannot keep it from asking.
+    if matches!(approval.writer, Writer::Github | Writer::Vercel) && (!replacing || foreign) {
+        within_caps(&mut tx, name, asked_by, replacing, now).await?;
     }
+    // A request to replace a writer keeps no projects, kinds or limits, so
+    // nothing shows what approving it would not apply.
+    let (scopes, kinds, hourly, daily) = if replacing {
+        (None, None, None, None)
+    } else {
+        (
+            Some(&approval.scopes),
+            Some(&approval.kinds),
+            approval.hourly,
+            approval.daily,
+        )
+    };
     let row = sqlx::query(
         "INSERT INTO source_requests
              (id, name, scopes, kinds, writer, repository, workflow, environment,
               hourly, daily, asked_by, asked_at, expires_at, replaces_writer,
-              replaces_repository, replaces_workflow, replaces_environment)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+              replaces_repository, replaces_workflow, replaces_environment,
+              asked_from, foreign_asker)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
+                 $18, $19)
          RETURNING *",
     )
     .bind(Uuid::now_v7())
     .bind(name)
-    .bind(&approval.scopes)
-    .bind(&approval.kinds)
+    .bind(scopes)
+    .bind(kinds)
     .bind(approval.writer.as_str())
     .bind(&approval.repository)
     .bind(&approval.workflow)
     .bind(&approval.environment)
-    .bind(approval.hourly)
-    .bind(approval.daily)
+    .bind(hourly)
+    .bind(daily)
     .bind(asked_by)
     .bind(now)
     .bind(now + EXPIRY)
@@ -378,6 +523,8 @@ pub async fn ask(
     .bind(replaces.as_ref().and_then(|one| one.repository.clone()))
     .bind(replaces.as_ref().and_then(|one| one.workflow.clone()))
     .bind(replaces.as_ref().and_then(|one| one.environment.clone()))
+    .bind(asked_from)
+    .bind(foreign)
     .fetch_one(&mut *tx)
     .await
     .map_err(failed)?;

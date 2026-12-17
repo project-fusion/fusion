@@ -216,6 +216,9 @@ pub struct Caller {
     /// signed.
     pub role: Role,
     pub signed_in_at: DateTime<Utc>,
+    /// When the service signed the token: a source's writer token signed
+    /// before the source was last approved writes nothing.
+    pub issued_at: DateTime<Utc>,
     /// When the token runs out: a stream it opened closes then, and the
     /// client opens another with a new token.
     pub expires_at: DateTime<Utc>,
