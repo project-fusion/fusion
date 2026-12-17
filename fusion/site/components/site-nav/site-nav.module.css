@@ -42,32 +42,24 @@
   }
 }
 
-/* **The Products panel floats under the bar, a card of its own glass**, not a
-   band joined to the bar (the owner's lead, H, December 13, 2026): the site's
-   glass and blur, a hairline, the landing page's lit top edge and a cast. */
+/* **The Products panel floats under the bar, a card of its own** (the owner's
+   lead, H, December 13, 2026), not a band joined to the bar. Its corner, edge
+   and lift are every overlay's, set once in `site.css` in the floating
+   tokens; this says only what is the panel's alone. */
 /* Room for three columns. */
 .navPanel {
   --megamenu-size: 64rem;
 }
 
 .navPanel::part(surface) {
-  backdrop-filter: var(--site-glass-backdrop);
-  /* Dense, as the bar's own glass is: the panel hangs over every page's hero,
-     and at the site's 30% glass a bright band under it took muted text below
-     its contrast and showed the headline through as a smudge. */
-  background: var(--helix-color-surface);
-  /* A step stronger in dark, where the hairline went into the black. */
-  border: var(--helix-border-thin) solid
-    light-dark(
-      color-mix(in oklab, var(--helix-color-foreground) 12%, transparent),
-      color-mix(in oklab, var(--helix-color-foreground) 18%, transparent)
-    );
+  /* **Solid, as every overlay is**, where the App Header would hand it the
+     bar's glass: the panel hangs over every page's hero, and at the site's
+     glass a bright band under it took muted text below its contrast. */
+  --megamenu-backdrop: none;
+  --megamenu-background-color: var(--helix-color-surface-overlay);
+
   /* Hung below the bar with a gap, not laid over its lower edge. */
   margin-block-start: var(--helix-space-lg);
-  border-radius: var(--helix-radii-lg);
-  box-shadow:
-    0 1px 0 0 color-mix(in oklab, var(--helix-color-foreground) 6%, transparent) inset,
-    0 24px 48px -24px rgb(0 0 0 / light-dark(0.25, 0.6));
   padding: var(--helix-space-lg);
 }
 
