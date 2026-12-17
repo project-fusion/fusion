@@ -26,8 +26,8 @@ export interface RadialDriverOptions {
   namesUpTo?: number | undefined
   /**
    * Past `namesUpTo`, whether zooming in names more notes: the further in,
-   * the more, up to `namesUpTo` times the square of how far the view is in
-   * from the whole ring, the largest notes first, among the notes in view.
+   * the more, up to `namesUpTo` times how far the view is in from the whole
+   * ring, the largest notes first, among the notes in view.
    * A name that would cover one already drawn is left out, as at rest.
    * Off by default.
    */
@@ -427,8 +427,9 @@ export const radialDriver = (
   let framed = false
   /* The scale the whole ring was last framed at, which `namesByZoom` measures zooming in from. */
   let wholeScale: number | undefined
-  /* Whether the view is gliding, when `namesByZoom` names nothing more: a glide back to the ring would name a burst on its way out. */
+  /* Whether the view is gliding, when `namesByZoom` keeps the notes it named last: a glide back to the ring would name a burst on its way out, and a zoom button's glide would make them flicker. */
   let moving = false
+  let zoomNamed = new Set<string>()
   let measured: { height: number; width: number } | undefined
   /* Where the names were last drawn, which a link keeps off: they hold their places through a selection. */
   let nameBoxes: Box[] = []
@@ -1471,9 +1472,11 @@ export const radialDriver = (
       const quiet =
         !focused && !narrow && options.namesUpTo !== undefined && nodes.size > options.namesUpTo
       /* **Zooming in names more** (`namesByZoom`): a budget that grows with
-         the square of how far in the view is, spent on the largest notes in
-         view; the placing below still drops a name that would cover one. */
-      const zoomed = new Set<string>()
+         how far in the view is, spent on the largest notes in view; the
+         placing below still drops a name that would cover one. The square
+         named nearly every note in view by the fourth step, a wall of text
+         again (the owner's map, December 17, 2026). */
+      const zoomed = moving ? zoomNamed : new Set<string>()
       if (
         quiet &&
         options.namesByZoom &&
@@ -1482,7 +1485,7 @@ export const radialDriver = (
         !moving &&
         view.scale > wholeScale * 1.05
       ) {
-        const budget = Math.floor(options.namesUpTo * (view.scale / wholeScale) ** 2)
+        const budget = Math.floor(options.namesUpTo * (view.scale / wholeScale))
         /* Only notes a name could be placed beside: inside the edge, and off the frame's controls. */
         const seen = toDrawing({ bottom: height - 4, left: 4, right: width - 4, top: 4 })
         const candidates = [...nodes.values()]
@@ -1508,6 +1511,9 @@ export const radialDriver = (
         for (const node of candidates.slice(0, budget)) {
           zoomed.add(node.id)
         }
+      }
+      if (!moving) {
+        zoomNamed = zoomed
       }
       const order = [...nodes.values()]
         .filter((node) => {
@@ -1719,7 +1725,6 @@ export const radialDriver = (
     cancelAnimationFrame(gliding)
     moving = false
     if (!animate) {
-      moving = false
       view = next
       show()
       return
