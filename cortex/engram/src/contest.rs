@@ -104,6 +104,9 @@ pub struct Checked {
     pub found: Vec<Found>,
     /// The facts of a batch whose call failed, to check again.
     pub failed: Vec<Id>,
+    /// Why each failed call failed, as the extraction says it, one line for
+    /// each call.
+    pub errors: Vec<String>,
     /// How many calls it made to the model.
     pub calls: usize,
     /// Every trace node its calls wrote, for the caller to append.
@@ -237,6 +240,7 @@ pub async fn check(
             }
             Err(error) => {
                 done.nodes.extend(error.nodes().iter().cloned());
+                done.errors.push(error.to_string());
                 done.failed.extend(ids);
             }
         }
