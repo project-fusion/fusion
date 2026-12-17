@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { at, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import { at, hasState, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
 beforeAll(async () => {
   registerDom()
@@ -51,6 +51,46 @@ describe('a menu section', () => {
       )
     }
     expect(host.ownerDocument.activeElement).toBe(at(rows, 2))
+  })
+
+  /* The owner, December 17, 2026: a menu that opens on a section put its
+     heading's step on top of the surface's padding. */
+  test('the section that opens the menu, past the trigger, is leading, and no other is', async () => {
+    const host = (await mount(`<helix-headless-menu label="Account">
+      <button slot="trigger">Account</button>
+      <helix-headless-menu-section label="Avery Lee">
+        <helix-headless-menu-item value="app">Open the App</helix-headless-menu-item>
+      </helix-headless-menu-section>
+      <helix-headless-menu-section label="More">
+        <helix-headless-menu-item value="help">Help</helix-headless-menu-item>
+      </helix-headless-menu-section>
+    </helix-headless-menu>`)) as Menu
+    host.open = true
+    await host.updateComplete
+    for (const one of host.querySelectorAll<Updatable>('*')) {
+      await one.updateComplete
+    }
+    const [first, second] = host.querySelectorAll<HTMLElement>('helix-headless-menu-section')
+    expect(hasState(first as HTMLElement, 'leading')).toBe(true)
+    expect(hasState(second as HTMLElement, 'leading')).toBe(false)
+  })
+
+  test('a section under a row does not lead', async () => {
+    const host = (await mount(`<helix-headless-menu label="Edit">
+      <button slot="trigger">Edit</button>
+      <helix-headless-menu-item value="cut">Cut</helix-headless-menu-item>
+      <helix-headless-menu-section label="History">
+        <helix-headless-menu-item value="undo">Undo</helix-headless-menu-item>
+      </helix-headless-menu-section>
+    </helix-headless-menu>`)) as Menu
+    host.open = true
+    await host.updateComplete
+    for (const one of host.querySelectorAll<Updatable>('*')) {
+      await one.updateComplete
+    }
+    expect(
+      hasState(host.querySelector('helix-headless-menu-section') as HTMLElement, 'leading'),
+    ).toBe(false)
   })
 
   test('a section with no heading draws none', async () => {

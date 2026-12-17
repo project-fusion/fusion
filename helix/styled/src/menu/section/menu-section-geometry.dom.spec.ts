@@ -49,3 +49,36 @@ describe('menu section heading geometry', () => {
     )
   })
 })
+
+/* A menu that opens on a section sits its heading as close under the top as
+   a row's words, and a later section keeps its step above (the owner,
+   December 17, 2026). */
+describe('menu section heading at the top of a menu', () => {
+  geometry(
+    'the opening section takes a short step above its heading, and the next a full one',
+    async () => {
+      const host = (await mount(`<helix-menu label="Account" open>
+      <button slot="trigger">Account</button>
+      <helix-menu-section label="Avery Lee">
+        <helix-menu-item value="app">Open the App</helix-menu-item>
+      </helix-menu-section>
+      <helix-menu-section label="More">
+        <helix-menu-item value="help">Help</helix-menu-item>
+      </helix-menu-section>
+    </helix-menu>`)) as HTMLElement & { updateComplete: Promise<unknown> }
+      await host.updateComplete
+      for (const one of host.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(
+        '*',
+      )) {
+        await one.updateComplete
+      }
+      const [first, second] = host.querySelectorAll<HTMLElement>('helix-menu-section')
+      const stepAbove = (section: HTMLElement | undefined): number =>
+        Number.parseFloat(
+          getComputedStyle(part(section as HTMLElement, 'heading') as HTMLElement)
+            .paddingBlockStart,
+        )
+      expect(stepAbove(first)).toBeLessThan(stepAbove(second))
+    },
+  )
+})

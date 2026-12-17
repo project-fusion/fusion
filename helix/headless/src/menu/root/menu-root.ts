@@ -1800,8 +1800,13 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
       }
     }
     this.toggleState('start', loose)
+    /* The first of the menu's own children that draws in the list, past the
+       trigger and anything else slotted elsewhere: a section there opens the
+       page, and its heading is pulled up to a row's inset. */
+    const first = [...this.children].find((child) => !child.slot)
     for (const [section, marked] of sections) {
       ;(section as { startColumn?: boolean }).startColumn = marked
+      ;(section as { leading?: boolean }).leading = section === first
     }
     /* Checkable and checked both, not just checked. A row that can be ticked
        holds the column open while it is not, or the labels on a filter page step
