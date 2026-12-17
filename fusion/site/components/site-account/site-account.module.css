@@ -1,0 +1,132 @@
+/* The account, at the head of the phone menu and in the bar's account menu.
+   **On the products' grid**: the person's circle the size of a product's
+   mark, and every line of text starting where a product's name starts. */
+
+.rows {
+  --mark-size: 32px;
+
+  border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
+  display: grid;
+  padding-block-end: var(--helix-space-sm);
+}
+
+.who {
+  align-items: center;
+  display: flex;
+  gap: var(--helix-space-md);
+  min-block-size: var(--helix-size-target);
+}
+
+/* **The app's own avatar**, the same blue and white initials the account
+   menu at app.fusion.dev draws (`AccountAvatar`), so the person looks the
+   same on both sides of the link. */
+.avatar {
+  --avatar-background-color: oklch(0.5 0.09 262);
+  --avatar-color: #ffffff;
+  --avatar-size: var(--mark-size, 32px);
+
+  flex: none;
+}
+
+.names {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.name {
+  color: var(--helix-color-foreground);
+  font-weight: var(--helix-weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.email {
+  color: var(--helix-color-foreground-muted);
+  font-size: var(--helix-text-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* While the app is asked: the block at its full height, so nothing under it
+   moves when the name arrives. */
+.placeholderAvatar {
+  background-color: var(--helix-color-surface-raised);
+  block-size: var(--mark-size, 32px);
+  border-radius: var(--helix-radii-full);
+  inline-size: var(--mark-size, 32px);
+}
+
+.placeholder {
+  background-color: var(--helix-color-surface-raised);
+  block-size: 0.75em;
+  border-radius: var(--helix-radii-sm);
+  inline-size: 9rem;
+  margin-block: 0.3em;
+}
+
+.placeholderShort {
+  inline-size: 12rem;
+}
+
+/* **The account's ways in, one to a row** (the owner, December 17, 2026):
+   inline, Sign Out wrapped alone onto a second line under a wide gap. Each
+   row a finger's reach, its text where the name's is. */
+.links {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 calc(var(--mark-size) + var(--helix-space-md));
+}
+
+.links a,
+.signInRow {
+  align-items: center;
+  border-radius: var(--helix-radii-sm);
+  /* Quiet beside the person's name, as the products' places are beside
+     theirs. Sign In, alone at the top, takes the full ink below. */
+  color: var(--helix-color-foreground-muted);
+  display: flex;
+  min-block-size: var(--helix-size-target);
+  text-decoration: none;
+}
+
+/* Signed out: the glyph in the marks' column, and Sign In where a name starts. */
+.signInRow {
+  color: var(--helix-color-foreground);
+  font-weight: var(--helix-weight-semibold);
+  gap: var(--helix-space-md);
+}
+
+.signInRow helix-icon {
+  --icon-size: 1.375rem;
+
+  color: var(--helix-color-foreground-muted);
+  flex: none;
+  inline-size: var(--mark-size);
+}
+
+.links a:hover,
+.signInRow:hover {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.links a:focus-visible,
+.signInRow:focus-visible {
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: var(--helix-size-focus-offset);
+}
+
+/* The bar's menu: the person at its head, on the rows' edge. */
+.menu::part(surface) {
+  min-inline-size: 16rem;
+}
+
+.menu .who {
+  --mark-size: 32px;
+
+  padding-block: var(--helix-space-xs);
+}
