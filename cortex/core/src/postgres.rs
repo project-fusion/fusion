@@ -322,41 +322,41 @@ impl Database {
         &self,
         statement: &'static str,
     ) -> Result<sqlx::Transaction<'static, sqlx::Postgres>> {
-        let mut transaction = self
-            .pool
-            .begin_with(statement)
-            .await
-            .map_err(storage_error)?;
-        if let Some(Within {
+        let Some(Within {
             schema,
             role,
             lock_wait,
         }) = &self.within
-        {
-            // `plain` admits no quote, so quoting a name cannot be escaped,
-            // and the wait is a number of milliseconds.
-            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                "SET LOCAL ROLE \"{role}\"; SET LOCAL search_path = \"{schema}\", pg_temp; \
-                 SET LOCAL lock_timeout = {}",
-                lock_wait.as_millis().max(1)
-            )))
-            .execute(&mut *transaction)
+        else {
+            return self.pool.begin_with(statement).await.map_err(storage_error);
+        };
+        // One round trip: the BEGIN, the switch, and the check that the
+        // schema is the one the role reaches, as one simple query. A
+        // schema the role may not use is left out of the path, as one that
+        // does not exist is, and the next would be written in, so the check
+        // fails the begin there, by dividing by the comparison, which is zero
+        // where it fails (a constant `1 / 0` would be folded and fail every
+        // time), and the connection is
+        // rolled back before it goes back to the pool. `plain` admits no
+        // quote, so quoting a name cannot be escaped, and the wait is a
+        // number of milliseconds.
+        let switched = format!(
+            "{statement}; SET LOCAL ROLE \"{role}\"; SET LOCAL search_path = \"{schema}\", pg_temp; \
+             SET LOCAL lock_timeout = {}; \
+             SELECT 1 / (current_schema() IS NOT DISTINCT FROM '{schema}')::int",
+            lock_wait.as_millis().max(1)
+        );
+        self.pool
+            .begin_with(sqlx::AssertSqlSafe(switched))
             .await
-            .map_err(storage_error)?;
-            // A schema the role may not use is left out of the path, as one
-            // that does not exist is, and the next would be written in.
-            let current: Option<String> = self
-                .scalar("SELECT current_schema()::text")
-                .fetch_one(&mut *transaction)
-                .await
-                .map_err(storage_error)?;
-            if current.as_deref() != Some(schema.as_str()) {
-                return Err(Error::Storage(format!(
-                    "the schema {schema} does not exist or the role {role} may not use it"
-                )));
-            }
-        }
-        Ok(transaction)
+            .map_err(|error| match &error {
+                sqlx::Error::Database(database) if database.code().as_deref() == Some("22012") => {
+                    Error::Storage(format!(
+                        "the schema {schema} does not exist or the role {role} may not use it"
+                    ))
+                }
+                _ => storage_error(error),
+            })
     }
 
     /// Brings the schema of `component` up to date: runs each of `steps` past

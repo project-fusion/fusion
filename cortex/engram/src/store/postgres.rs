@@ -1914,12 +1914,31 @@ impl Store for Postgres {
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
-        let (newest, touched) = if self.shared {
+        let (newest, touched, owners) = if self.shared {
             let ids: Vec<uuid::Uuid> = facts.iter().map(|fact| fact.id.0).collect();
             let (newest, touched) = self.touched(&mut transaction, &ids).await?;
-            (Some(newest), touched)
+            // The owners in the same snapshot as the facts, so a reader is
+            // told where each came from as it stood, in no second read.
+            let owners: HashMap<Id, String> = self
+                .database
+                .query(
+                    "SELECT id, owner FROM facts WHERE id = ANY($1::uuid[]) AND owner IS NOT NULL",
+                )
+                .bind(&ids)
+                .fetch_all(&mut *transaction)
+                .await
+                .map_err(storage_error)?
+                .iter()
+                .map(|row| -> Result<(Id, String)> {
+                    Ok((
+                        Id(row.try_get("id").map_err(storage_error)?),
+                        row.try_get("owner").map_err(storage_error)?,
+                    ))
+                })
+                .collect::<Result<_>>()?;
+            (Some(newest), touched, owners)
         } else {
-            (None, HashMap::new())
+            (None, HashMap::new(), HashMap::new())
         };
         transaction.commit().await.map_err(storage_error)?;
         let pending: Vec<Id> = pending.into_iter().map(Id).collect();
@@ -1928,6 +1947,7 @@ impl Store for Postgres {
             node.seq = touched.get(&node.id).copied();
         }
         graph.seq = newest;
+        graph.owners = owners;
         Ok(graph)
     }
 
