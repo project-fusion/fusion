@@ -275,7 +275,7 @@ pub async fn ask(
             ))
         };
     }
-    if approval.writer == Writer::Github {
+    if matches!(approval.writer, Writer::Github | Writer::Vercel) {
         within_caps(&mut tx, name, asked_by, now).await?;
     }
     let row = sqlx::query(

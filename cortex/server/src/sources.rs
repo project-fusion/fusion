@@ -95,6 +95,11 @@ pub enum Writer {
     /// A GitHub Actions workflow, through its OIDC token, pinned to the
     /// repository and the workflow file.
     Github,
+    /// A Vercel function, such as a webhook receiver, through its OIDC
+    /// token, pinned to the team, the project and the `production`
+    /// environment, which runs only what the main branch deployed. The
+    /// approval keeps the team in `repository`, the project in `workflow`.
+    Vercel,
 }
 
 impl Writer {
@@ -102,6 +107,7 @@ impl Writer {
         match self {
             Self::Owner => "owner",
             Self::Github => "github",
+            Self::Vercel => "vercel",
         }
     }
 
@@ -109,6 +115,7 @@ impl Writer {
         match text {
             "owner" => Some(Self::Owner),
             "github" => Some(Self::Github),
+            "vercel" => Some(Self::Vercel),
             _ => None,
         }
     }
@@ -280,6 +287,24 @@ pub fn checked(approval: &Approval) -> Result<(), Refusal> {
             {
                 return bad(
                     "A GitHub writer names its repository's numeric id, its workflow file and its environment.",
+                );
+            }
+        }
+        Writer::Vercel => {
+            let team = approval.repository.as_deref().unwrap_or_default();
+            let project = approval.workflow.as_deref().unwrap_or_default();
+            let plain = |id: &str, prefix: &str| {
+                id.strip_prefix(prefix).is_some_and(|rest| {
+                    (1..=64).contains(&rest.len())
+                        && rest.bytes().all(|byte| byte.is_ascii_alphanumeric())
+                })
+            };
+            if !plain(team, "team_")
+                || !plain(project, "prj_")
+                || approval.environment.as_deref() != Some(VERCEL_ENVIRONMENT)
+            {
+                return bad(
+                    "A Vercel writer names its team id, its project id and the production environment.",
                 );
             }
         }
@@ -498,6 +523,21 @@ pub fn pinned(grant: &Grant, run: &crate::Workflow) -> bool {
         && grant.environment.is_some()
         && grant.environment == run.environment
         && EVENTS.contains(&run.event.as_str())
+}
+
+/// The one Vercel environment a writer signs in from: a preview runs a
+/// branch's code, which anyone who can push a branch writes.
+pub const VERCEL_ENVIRONMENT: &str = "production";
+
+/// Whether `run` is the Vercel function `grant` pins: its team, its project
+/// and the production environment.
+#[must_use]
+pub fn pinned_vercel(grant: &Grant, run: &crate::VercelRun) -> bool {
+    grant.writer == Writer::Vercel
+        && grant.repository.as_deref() == Some(run.team.as_str())
+        && grant.workflow.as_deref() == Some(run.project.as_str())
+        && run.environment == VERCEL_ENVIRONMENT
+        && grant.environment.as_deref() == Some(VERCEL_ENVIRONMENT)
 }
 
 /// Checks a call's items against `grant`, answering why it is refused. A
