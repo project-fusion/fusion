@@ -544,6 +544,10 @@ export const radialDriver = (
   let sourceAt = new Map<string, Point>()
   let pickedSource: string | undefined
   let sourcePress: ((id: string) => void) | undefined
+  /* What the sources were last drawn from, so a pan or a zoom leaves their markup alone and moves only their size. */
+  let sourcesDrawn = ''
+  let sourcesVersion = 0
+  let looksVersion = 0
   let mode: ViewportGestureMode = 'free'
   let view: View = { scale: 24, x: 0, y: 0 }
   let framed = false
@@ -680,6 +684,7 @@ export const radialDriver = (
    * of one fact do not stack. One that backs no drawn note is not drawn.
    */
   const placeSources = (): void => {
+    sourcesVersion += 1
     sourceAt = new Map()
     for (const source of sourceList) {
       const backed = source.backs.flatMap((id) => {
@@ -1286,10 +1291,21 @@ export const radialDriver = (
     const current = looks
     if (!current || focus !== undefined || pillsOnly() || sourceList.length === 0) {
       backers.innerHTML = ''
+      sourcesDrawn = ''
       return
     }
+    /* **A few thousand sources keep their pace**: each dot's size is a
+       number of pixels times `--u`, a unit in pixels, so a pan or a zoom sets
+       `--u` and the markup stays; it is written again only when what it is
+       drawn from changes, or while one is picked and named. */
+    backers.style.setProperty('--u', String(1 / view.scale))
+    const key = `${sourcesVersion}|${looksVersion}|${lit}|${pickedSource}|${isNarrow()}`
+    if (pickedSource === undefined && key === sourcesDrawn) {
+      return
+    }
+    sourcesDrawn = key
     const marks: string[] = []
-    const reach = (isNarrow() ? 12 : 7) / view.scale
+    const reach = isNarrow() ? 12 : 7
     let picked: { at: Point; source: RadialSource } | undefined
     for (const source of sourceList) {
       const at = sourceAt.get(source.id)
@@ -1303,17 +1319,18 @@ export const radialDriver = (
       const hollow = source.shape === 'ring'
       const accent = source.tone === 'accent'
       const color = accent ? (current.mark ?? current.ink) : hollow ? current.quiet : current.ink
-      const r = ((accent || hollow ? SOURCE_DOT : DECISION_DOT) + (chosen ? 2 : 0)) / view.scale
+      const r = (accent || hollow ? SOURCE_DOT : DECISION_DOT) + (chosen ? 2 : 0)
       const opacity = chosen ? 1 : hollow ? 0.55 : accent ? 0.6 : 0.4
+      const size = (px: number) => `style="r:calc(var(--u) * ${px}px)"`
       const dot = hollow
-        ? `<circle cx="${at.x}" cy="${at.y}" r="${r}" fill="none" stroke="${color}" stroke-opacity="${opacity}" stroke-width="1" vector-effect="non-scaling-stroke"/>`
-        : `<circle cx="${at.x}" cy="${at.y}" r="${r}" fill="${color}" fill-opacity="${opacity}"/>`
+        ? `<circle cx="${at.x}" cy="${at.y}" ${size(r)} fill="none" stroke="${color}" stroke-opacity="${opacity}" stroke-width="1" vector-effect="non-scaling-stroke"/>`
+        : `<circle cx="${at.x}" cy="${at.y}" ${size(r)} fill="${color}" fill-opacity="${opacity}"/>`
       const ring = chosen
-        ? `<circle cx="${at.x}" cy="${at.y}" r="${r + 4 / view.scale}" fill="none" stroke="${current.mark ?? current.ink}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`
+        ? `<circle cx="${at.x}" cy="${at.y}" ${size(r + 4)} fill="none" stroke="${current.mark ?? current.ink}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`
         : ''
       const faded = dim(groupOf(source.backs[0] ?? '') ?? options.center)
       marks.push(
-        `<g data-source="${escaped(source.id)}" style="cursor:pointer"${faded ? ' opacity="0.25"' : ''}><circle cx="${at.x}" cy="${at.y}" r="${r + reach}" fill="transparent"/>${dot}${ring}</g>`,
+        `<g data-source="${escaped(source.id)}" style="cursor:pointer"${faded ? ' opacity="0.25"' : ''}><circle cx="${at.x}" cy="${at.y}" ${size(r + reach)} fill="transparent"/>${dot}${ring}</g>`,
       )
     }
     /* The picked source's links to the notes it backs, under the dots, and its name beside it. */
@@ -2469,6 +2486,7 @@ export const radialDriver = (
     highlighted: () => lit,
     look: (next) => {
       looks = remembered(next)
+      looksVersion += 1
       /* On a phone a selection opens its note's group, where it is named. */
       if (isNarrow()) {
         const chosen = [...nodes.keys()].find((id) => next.node(id).selected)
