@@ -100,13 +100,18 @@ const run = (command, args, cwd) =>
 /** `run`, for the steps that go through the packages a few at a time. */
 const runLater = (command, args, cwd) =>
   new Promise((resolve, reject) => {
-    execFile(command, args, { cwd, encoding: 'utf8' }, (error, stdout, stderr) => {
+    /* No stdin, so an npm that stops to ask fails instead of waiting for the job's
+       timeout, and room for a publish's file listing, which for `helix` runs to
+       1,400 lines: past the default buffer the child is killed after its upload. */
+    const options = { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+    const child = execFile(command, args, options, (error, stdout, stderr) => {
       if (error) {
         reject(Object.assign(error, { stderr, stdout }))
       } else {
         resolve(stdout)
       }
     })
+    child.stdin?.end()
   })
 
 /**
