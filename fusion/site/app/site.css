@@ -166,6 +166,17 @@
   max-inline-size: 62ch;
 }
 
+/* **Every jump target lands below the sticky header.** A fragment scrolls its
+   target to the top of the viewport, under the header, so Pricing's product
+   links put each heading behind the bar. The offset sits on whatever carries
+   the id, because a margin on the section around a heading does nothing when
+   the link names the heading. **Headings only**: a band that carries an id
+   already pads its heading clear of the header. Zero specificity, so a page's
+   own offset wins. */
+:where(main :is(h1, h2, h3, h4, helix-text)[id]) {
+  scroll-margin-block-start: calc(var(--helix-size-header) + var(--helix-space-lg));
+}
+
 [data-band] {
   padding-block: var(--site-band);
 }
