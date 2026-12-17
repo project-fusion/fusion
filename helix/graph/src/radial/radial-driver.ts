@@ -60,6 +60,17 @@ export interface RadialDriver extends GraphDriver {
   focus(group: string | undefined, animate?: boolean): void
   /** The group the view is in now, if any. */
   focused(): string | undefined
+  /**
+   * Picks a group out where the view already is, by name: the other groups'
+   * notes, spokes and hubs step back, and nothing moves. No name, or
+   * `undefined`, brings every group back. A list beside the drawing opens a
+   * group with it, so reading the list never moves the drawing (the owner's
+   * map, December 17, 2026). A focused group shows alone, so the pick waits
+   * until the view is on the whole ring again.
+   */
+  highlight(group: string | undefined): void
+  /** The group picked out now, if any. */
+  highlighted(): string | undefined
 }
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -462,6 +473,8 @@ export const radialDriver = (
   /* The group whose pill or dot is under the pointer, whose pill is then drawn whole. */
   let hoveredHub: string | undefined
   let focus: string | undefined
+  /* The group `highlight` picked out, which the others step back from while the view is on the whole ring. */
+  let lit: string | undefined
   let mode: ViewportGestureMode = 'free'
   let view: View = { scale: 24, x: 0, y: 0 }
   let framed = false
@@ -707,6 +720,10 @@ export const radialDriver = (
   /** Whether a note is out of view: outside the opened group, unless it joins it as a guest. */
   const awayNote = (id: string): boolean => away(groupOf(id) ?? options.center) && !guest(id)
 
+  /** Whether a group steps back for the one `highlight` picked out. */
+  const dim = (group: string | undefined): boolean =>
+    lit !== undefined && focus === undefined && group !== lit
+
   /** The notes a phone's opened column holds below its own, by name. */
   const guests = (): DrawnNode[] =>
     [...nodes.values()]
@@ -855,7 +872,7 @@ export const radialDriver = (
         continue
       }
       /* A linked note's spoke steps back too, so the link is the one strong line that reaches it. */
-      const faded = selecting && !look.selected
+      const faded = (selecting && !look.selected) || dim(groupOf(node.id) ?? options.center)
       /* In an opened column every spoke leaves the pill's end, one anchor for all, not its middle. */
       const end =
         focus !== undefined && groupOf(node.id) === focus
@@ -1176,7 +1193,7 @@ export const radialDriver = (
       /* A hit area wider than the dot, so a small note is easy to press: wider on a phone, where a finger presses it. */
       const reach = (isNarrow() ? 14 : 8) / view.scale
       marks.push(
-        `<g data-id="${escaped(node.id)}" style="cursor:pointer"><circle cx="${node.x}" cy="${node.y}" r="${r + reach}" fill="transparent"/><circle cx="${node.x}" cy="${node.y}" r="${r}" fill="${fill}" stroke="${look.color}" stroke-width="${look.emphasis === 'outlined' ? 1.5 : 0}" vector-effect="non-scaling-stroke"/>${ring}</g>`,
+        `<g data-id="${escaped(node.id)}" style="cursor:pointer"${dim(groupOf(node.id) ?? options.center) ? ' opacity="0.25"' : ''}><circle cx="${node.x}" cy="${node.y}" r="${r + reach}" fill="transparent"/><circle cx="${node.x}" cy="${node.y}" r="${r}" fill="${fill}" stroke="${look.color}" stroke-width="${look.emphasis === 'outlined' ? 1.5 : 0}" vector-effect="non-scaling-stroke"/>${ring}</g>`,
       )
     }
     notes.innerHTML = marks.join('')
@@ -1314,19 +1331,20 @@ export const radialDriver = (
       const group = groups.find((one) => one.name === name)
       const color = group?.color ?? current.ink
       marks.push(
-        `<g data-hub="${escaped(name)}" data-hub-dot="" style="cursor:pointer"><circle cx="${at.x}" cy="${at.y}" r="${HUB_DOT / view.scale}" fill="${color}" fill-opacity="${group?.faded ? 0.45 : 1}" stroke="${current.ground}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></g>`,
+        `<g data-hub="${escaped(name)}" data-hub-dot="" style="cursor:pointer"><circle cx="${at.x}" cy="${at.y}" r="${HUB_DOT / view.scale}" fill="${color}" fill-opacity="${group?.faded || dim(name) ? 0.45 : 1}" stroke="${current.ground}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></g>`,
       )
     }
     for (const { box, name } of plan.pills) {
       const group = groups.find((one) => one.name === name)
       const middle = name === options.center && !isNarrow()
-      const on = focus === name
+      /* The opened group's pill, or on the whole ring the one `highlight` picked out, filled in its color. */
+      const on = focus === name || (focus === undefined && lit === name)
       const color = group?.color ?? current.ink
       const small = shrink()
       const font = ((middle ? HUB_NAME + 1 : HUB_NAME) * small) / view.scale
       const y = (box.top + box.bottom) / 2
       marks.push(
-        `<g data-hub="${escaped(name)}" style="cursor:pointer"><rect x="${box.left}" y="${box.top}" width="${box.right - box.left}" height="${box.bottom - box.top}" rx="${(box.bottom - box.top) / 2}" fill="${on ? color : current.ground}" stroke="${color}" stroke-opacity="${group?.faded ? 0.55 : 1}" stroke-width="${middle ? 1.75 : 1.5}" vector-effect="non-scaling-stroke"/><text fill-opacity="${group?.faded ? 0.68 : 1}" x="${(box.left + box.right) / 2}" y="${y}" dy="0.35em" text-anchor="middle" font-family="${current.font}" font-size="${font}" font-weight="600" fill="${on ? current.ground : current.ink}">${escaped(name)}<tspan data-count="" dx="${(6 * small) / view.scale}" font-size="${(COUNT * small) / view.scale}" font-weight="500" fill="${on ? current.ground : current.quiet}">${countOf(name)}</tspan></text></g>`,
+        `<g data-hub="${escaped(name)}" style="cursor:pointer"><rect x="${box.left}" y="${box.top}" width="${box.right - box.left}" height="${box.bottom - box.top}" rx="${(box.bottom - box.top) / 2}" fill="${on ? color : current.ground}" stroke="${color}" stroke-opacity="${group?.faded || dim(name) ? 0.55 : 1}" stroke-width="${middle ? 1.75 : 1.5}" vector-effect="non-scaling-stroke"/><text fill-opacity="${group?.faded || dim(name) ? 0.68 : 1}" x="${(box.left + box.right) / 2}" y="${y}" dy="0.35em" text-anchor="middle" font-family="${current.font}" font-size="${font}" font-weight="600" fill="${on ? current.ground : current.ink}">${escaped(name)}<tspan data-count="" dx="${(6 * small) / view.scale}" font-size="${(COUNT * small) / view.scale}" font-weight="500" fill="${on ? current.ground : current.quiet}">${countOf(name)}</tspan></text></g>`,
       )
     }
     hubs.innerHTML = marks.join('')
@@ -2232,6 +2250,9 @@ export const radialDriver = (
     groups: (next) => {
       groups = next
       layout()
+      if (lit !== undefined && !hubAt.has(lit)) {
+        lit = undefined
+      }
       if (focus !== undefined && !hubAt.has(focus)) {
         focus = undefined
         tellFrame()
@@ -2248,6 +2269,15 @@ export const radialDriver = (
         show()
       }
     },
+    highlight: (group) => {
+      const next = group !== undefined && hubAt.has(group) ? group : undefined
+      if (next === lit) {
+        return
+      }
+      lit = next
+      render()
+    },
+    highlighted: () => lit,
     look: (next) => {
       looks = next
       /* On a phone a selection opens its note's group, where it is named. */
