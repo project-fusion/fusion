@@ -41,9 +41,11 @@ pub const MOST: Duration = Duration::from_secs(5);
 pub struct Wakes {
     watch: mpsc::UnboundedSender<Uuid>,
     heard: mpsc::UnboundedReceiver<Uuid>,
-    /// Each organization waiting to be due: when it was first heard and
-    /// when last.
-    pending: HashMap<Uuid, (Instant, Instant)>,
+    /// Each organization waiting to be due: when it was first heard, when
+    /// last, and the order it was first heard in, which breaks a tie.
+    pending: HashMap<Uuid, (Instant, Instant, u64)>,
+    /// How many organizations have been heard first, for that order.
+    heard_first: u64,
 }
 
 impl Wakes {
@@ -58,6 +60,7 @@ impl Wakes {
             watch,
             heard,
             pending: HashMap::new(),
+            heard_first: 0,
         }
     }
 
@@ -69,20 +72,27 @@ impl Wakes {
 
     /// Records that `organization` was heard at `now`.
     fn heard(&mut self, organization: Uuid, now: Instant) {
-        self.pending
+        let order = self.heard_first;
+        let pending = self
+            .pending
             .entry(organization)
-            .and_modify(|(_, last)| *last = now)
-            .or_insert((now, now));
+            .and_modify(|(_, last, _)| *last = now)
+            .or_insert((now, now, order));
+        if pending.2 == order {
+            self.heard_first += 1;
+        }
     }
 
-    /// The organization due soonest, and when.
+    /// The organization due soonest, and when: of two due at once, the one
+    /// heard first.
     fn next(&self) -> Option<(Uuid, Instant)> {
         self.pending
             .iter()
-            .map(|(organization, (first, last))| {
-                (*organization, (*last + QUIET).min(*first + MOST))
+            .map(|(organization, (first, last, order))| {
+                (*organization, (*last + QUIET).min(*first + MOST), *order)
             })
-            .min_by_key(|(_, at)| *at)
+            .min_by_key(|(_, at, order)| (*at, *order))
+            .map(|(organization, at, _)| (organization, at))
     }
 
     /// The next organization due a pass, waiting until one is. Pending
@@ -175,6 +185,7 @@ mod tests {
                 watch,
                 heard: rx,
                 pending: std::collections::HashMap::new(),
+                heard_first: 0,
             },
             heard,
         )
@@ -210,10 +221,27 @@ mod tests {
     async fn the_organization_heard_first_is_due_first() {
         let (mut wakes, heard) = wakes();
         let (first, second) = (Uuid::now_v7(), Uuid::now_v7());
-        heard.send(first).unwrap();
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        heard.send(second).unwrap();
+        // Heard while the worker waits, a moment apart.
+        let sending = tokio::spawn(async move {
+            heard.send(first).unwrap();
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            heard.send(second).unwrap();
+            heard
+        });
         assert_eq!(wakes.due().await, first);
         assert_eq!(wakes.due().await, second);
+        drop(sending.await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn of_two_heard_at_once_the_one_heard_first_is_due_first() {
+        let (mut wakes, heard) = wakes();
+        let ids: Vec<Uuid> = (0..8).map(|_| Uuid::now_v7()).collect();
+        for id in &ids {
+            heard.send(*id).unwrap();
+        }
+        for id in &ids {
+            assert_eq!(wakes.due().await, *id);
+        }
     }
 }
