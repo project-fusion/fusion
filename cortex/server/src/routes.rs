@@ -712,18 +712,9 @@ impl Server {
     /// as they read held facts in the graph (the owner's decision, December
     /// 17, 2026); only an owner or admin settles a contest.
     async fn contested(on: &On<'_>) -> Answered {
-        let current = on.store.current_facts().await.map_err(stored)?;
-        let further = on.store.further_contests().await.map_err(stored)?;
-        let named: std::collections::HashSet<Id> = current
-            .iter()
-            .filter_map(|fact| fact.contests.map(|other| [fact.id, other]))
-            .chain(further.iter().map(|(fact, other)| [*fact, *other]))
-            .flatten()
-            .collect();
-        let chosen: Vec<&fusion_cortex_engram::Fact> = current
-            .iter()
-            .filter(|fact| named.contains(&fact.id))
-            .collect();
+        // One snapshot: the facts in an open contest, made by a current fact.
+        let found = on.store.facts_in_contest().await.map_err(stored)?;
+        let chosen: Vec<&fusion_cortex_engram::Fact> = found.iter().collect();
         let ids: Vec<Id> = chosen.iter().map(|fact| fact.id).collect();
         let sources = quoted(on, &ids).await?;
         let facts: Vec<Value> = chosen

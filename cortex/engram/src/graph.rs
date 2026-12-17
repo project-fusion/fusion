@@ -359,9 +359,13 @@ impl Graph {
     }
 
     /// Adds each of `pairs`, a fact and a fact it contests past its first,
-    /// where the graph holds both: a `contests` edge, and the contested fact
-    /// marked contested, so `why` and a reader see every open contest.
+    /// by the rules `Graph::of` keeps for a fact's first: a replaced fact
+    /// contests nothing, so the fact that contests must be current; a held
+    /// fact marks nothing and draws no edge until a person confirms it; and
+    /// the fact it contests must be one the graph holds.
     pub fn add_contests(&mut self, pairs: impl IntoIterator<Item = (Id, Id)>) {
+        let current: HashMap<Id, bool> =
+            self.facts.iter().map(|node| (node.id, node.held)).collect();
         let held: HashSet<Id> = self
             .facts
             .iter()
@@ -370,7 +374,8 @@ impl Graph {
             .collect();
         let mut contested = HashSet::new();
         for (from, to) in pairs {
-            if held.contains(&from) && held.contains(&to) {
+            let marks = current.get(&from).is_some_and(|held| !held) && held.contains(&to);
+            if marks {
                 self.edges.push(Edge {
                     from,
                     to,
