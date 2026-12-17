@@ -456,3 +456,14 @@ describe('growing in again', () => {
     expect(faces(element)).toEqual([3, 3, 3, 3])
   })
 })
+
+describe('the plot, to a screen reader', () => {
+  test('is called a chart, and is described by its summary and what the keys do', async () => {
+    const element = await plot()
+    const drawn = part(element, 'plot') as HTMLElement
+    expect(drawn.getAttribute('role')).toBe('application')
+    expect(drawn.getAttribute('aria-roledescription')).toBe('chart')
+    expect(drawn.getAttribute('aria-describedby')).toBe('helix-chart-summary helix-chart-keys')
+    expect((part(element, 'keys') as HTMLElement).hidden).toBe(true)
+  })
+})

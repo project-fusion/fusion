@@ -3,6 +3,15 @@ import { beforeAll, describe, expect, test } from 'bun:test'
 import { hasState, mount, part, registerDom, role } from '@fusion.dev/helix-testing/dom'
 import type { HelixHeadlessHeatmap } from './heatmap-root.js'
 
+/** How long the readout waits for the keys to rest, read from core once the DOM is up. */
+let speakAfter = 0
+
+/** Waits for the keys to rest, which is when the readout says the reading. */
+const rested = async (host: Element): Promise<void> => {
+  await new Promise((done) => setTimeout(done, speakAfter))
+  await (host as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
+}
+
 /* The strip, after hydration.
  *
  * The bucketing and the fitting arithmetic are held by `buckets.pure.spec.ts`.
@@ -14,6 +23,7 @@ import type { HelixHeadlessHeatmap } from './heatmap-root.js'
 beforeAll(async () => {
   registerDom()
   await import('../index.js')
+  speakAfter = (await import('@fusion.dev/helix-core')).SPEAK_AFTER
 })
 
 interface Strip extends HTMLElement {
@@ -416,6 +426,7 @@ describe('reading by key', () => {
     ])
     press(element, 'End')
     await element.updateComplete
+    await rested(element)
     expect(part(element, 'live')?.textContent).toBe('Tue: 2 (2 of 2)')
     expect(cells(element).map((one) => one.getAttribute('part'))).toEqual([
       'cell',
@@ -430,6 +441,7 @@ describe('reading by key', () => {
     press(element, 'Home')
     press(element, 'ArrowRight')
     await element.updateComplete
+    await rested(element)
     expect(part(element, 'live')?.textContent).toBe('Day 8: 7 (8 of 14)')
   })
 })
@@ -444,7 +456,11 @@ describe('the overview', () => {
       ['Wed', 40],
     ])
     expect(part(element, 'overview')?.textContent).toBe('Busiest: Tue, 1200; Total 1,243.')
-    expect(part(element, 'strip')?.getAttribute('aria-describedby')).toBe('helix-chart-summary')
+    expect(part(element, 'strip')?.getAttribute('aria-describedby')).toBe(
+      'helix-chart-summary helix-chart-keys',
+    )
+    expect(part(element, 'strip')?.getAttribute('aria-roledescription')).toBe('chart')
+    expect((part(element, 'keys') as HTMLElement).hidden).toBe(true)
     expect(part(element, 'overview')?.id).toBe('helix-chart-summary')
   })
 
@@ -472,6 +488,7 @@ describe('a page of cells by key', () => {
       )
     }
     await element.updateComplete
+    await rested(element)
     expect(part(element, 'live')?.textContent).toBe('Day 29: 28 (29 of 70)')
   })
 })
@@ -501,6 +518,15 @@ describe('selecting cells', () => {
     cells(element)
       .filter((one) => (one.getAttribute('part') ?? '').includes('cell-selected'))
       .map((one) => one.getAttribute('data-index') ?? '')
+
+  /* A grid's cells are its own to name, and a description of the arrow keys
+     on a grid repeats what the role already tells a reader. */
+  test('a grid keeps its role, with no role description or key words', async () => {
+    const element = await strip('selection-mode="single"', WEEK)
+    expect(part(element, 'strip')?.getAttribute('role')).toBe('grid')
+    expect(part(element, 'strip')?.hasAttribute('aria-roledescription')).toBe(false)
+    expect(part(element, 'keys')).toBeNull()
+  })
 
   test('Space selects the cell the keys rest on, asking first and telling after', async () => {
     const element = (await strip('selection-mode="single"', WEEK)) as Selecting
@@ -632,6 +658,7 @@ describe('a month by key', () => {
       )
     }
     await element.updateComplete
+    await rested(element)
     expect(part(element, 'live')?.textContent).toBe('2026-02-02: 32 (33 of 70)')
   })
 })

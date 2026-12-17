@@ -1,5 +1,5 @@
 import { formatNumbers } from '../format-numbers/format-numbers.js'
-import type { Row, RowCell, Series } from '../read-series/read-series.js'
+import { cellNumber, type Row, type RowCell, type Series } from '../read-series/read-series.js'
 
 /**
  * One cell of a chart's `data`: a number, words, a blank, or a number with
@@ -90,10 +90,9 @@ const numberIn = (datum: ChartDatum): number | undefined => {
   if (typeof datum === 'number') {
     return Number.isFinite(datum) ? datum : undefined
   }
-  /* Words are read as a table cell's text is: `Number()` and not
-     `parseFloat`, so `12abc` is words and not 12. */
-  const value = Number(datum.trim())
-  return Number.isFinite(value) && datum.trim() !== '' ? value : undefined
+  /* Words are read as a table cell's text is, by `cellNumber`: `12abc` is
+     words and not 12, and `−14` with a minus sign is -14. */
+  return cellNumber(datum)
 }
 
 /**

@@ -29,13 +29,18 @@ export interface Level {
  *
  * @param domain The scale's lowest and highest values.
  * @param before The scale before this one, which `ScaleMemory` holds, or nothing.
+ * @param count How many levels to aim for, as `ticks` takes it: five where a
+ *   chart has not measured its plot, and what `PlotLevelsController` says fits
+ *   once it has.
  */
 export const levelsOf = (
   domain: readonly [number, number],
   before?: readonly [number, number],
+  count = 5,
 ): Level[] => {
-  const now = ticks(domain)
-  const gone = before === undefined ? [] : ticks(before).filter((level) => !now.includes(level))
+  const now = ticks(domain, count)
+  const gone =
+    before === undefined ? [] : ticks(before, count).filter((level) => !now.includes(level))
   return [
     ...now.map((level) => ({ leaving: false, level })),
     ...gone.map((level) => ({ leaving: true, level })),

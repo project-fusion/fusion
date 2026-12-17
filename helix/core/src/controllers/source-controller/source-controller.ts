@@ -13,7 +13,9 @@ import {
   readSeries,
   type Series,
   seriesKey,
+  type UnreadCell,
 } from '../../utils/read-series/read-series.js'
+import { reportRuntime } from '../../utils/report-runtime/report-runtime.js'
 import { wordsLocale } from '../../words/words-locale.js'
 
 /** A parse, and the table and edit it was made from. */
@@ -137,6 +139,34 @@ export class SourceController implements ReactiveController {
   private heldRows: Parsed<Row[]> | undefined
   private heldSeries: Parsed<Series[]> | undefined
 
+  /** Whether a cell of words in a column of numbers has been reported, which it is once. */
+  private warnedUnread = false
+
+  /**
+   * Says once that a cell in a column of numbers did not read as a number,
+   * and how to give it one.
+   *
+   * Once per chart, and in a browser only, as every chart warning is: a
+   * server render warning per request is one nobody can act on.
+   */
+  private readonly unread: UnreadCell = (text, column) => {
+    if (this.warnedUnread || typeof window === 'undefined') {
+      return
+    }
+    this.warnedUnread = true
+    const tag = (this.host as Partial<Element>).localName ?? ''
+    const where = column === '' ? 'a column of numbers' : `the ${column} column`
+    reportRuntime({
+      kind: 'unread-number',
+      message:
+        `<${tag}> read "${text}" in ${where} as no number and drew nothing there. A cell is ` +
+        'read as JavaScript reads a number, with no locale guessed, so "1,240" and "$1.2k" are ' +
+        'words and "1.240" is 1.24. Give the exact number in the cell\'s data-value, such as ' +
+        'data-value="1240", and keep the text the reader sees.',
+      tag,
+    })
+  }
+
   constructor(host: SourceHost) {
     this.host = host
     host.addController(this)
@@ -258,7 +288,7 @@ export class SourceController implements ReactiveController {
    */
   get series(): Series[] {
     this.heldSeries = this.parsed(this.heldSeries, (table, data) =>
-      table ? readSeries(table) : data ? seriesFromData(data) : [],
+      table ? readSeries(table, this.unread) : data ? seriesFromData(data) : [],
     )
     return this.heldSeries.value
   }

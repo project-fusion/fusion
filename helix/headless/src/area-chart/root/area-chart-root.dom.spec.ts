@@ -2,9 +2,19 @@ import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
+/** How long the readout waits for the keys to rest, read from core once the DOM is up. */
+let speakAfter = 0
+
+/** Waits for the keys to rest, which is when the readout says the reading. */
+const rested = async (host: Element): Promise<void> => {
+  await new Promise((done) => setTimeout(done, speakAfter))
+  await (host as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
+}
+
 beforeAll(async () => {
   registerDom()
   await import('../index.js')
+  speakAfter = (await import('@fusion.dev/helix-core')).SPEAK_AFTER
 })
 
 /** The readings in a path, as `[x, y]` pairs: the last pair of each command. */
@@ -154,7 +164,27 @@ describe('what a reader is told', () => {
     const host = await chart(SOURCES, 'for="sources"')
     expect(part(host, 'svg')?.getAttribute('aria-hidden')).toBe('true')
     expect(part(host, 'summary')?.hasAttribute('aria-hidden')).toBe(false)
-    expect(part(host, 'plot')?.getAttribute('aria-describedby')).toBe('helix-chart-summary')
+    expect(part(host, 'plot')?.getAttribute('aria-describedby')).toBe(
+      'helix-chart-summary helix-chart-overview helix-chart-keys',
+    )
+  })
+
+  test('the plot is called a chart, and the keys part says what the keys do', async () => {
+    const host = await chart(SOURCES, 'for="sources"')
+    expect(part(host, 'plot')?.getAttribute('role')).toBe('application')
+    expect(part(host, 'plot')?.getAttribute('aria-roledescription')).toBe('chart')
+    const keys = part(host, 'keys') as HTMLElement
+    expect(keys.id).toBe('helix-chart-keys')
+    expect(keys.hidden).toBe(true)
+  })
+
+  test('the overview says what each part came to, its own readings and not the stack', async () => {
+    const host = await chart(SOURCES, 'for="sources"')
+    const overview = part(host, 'overview') as HTMLElement
+    expect(overview.hidden).toBe(true)
+    expect(overview.textContent?.trim()).toBe(
+      'Search: 3 readings, from 10 to 25, highest 25, lowest 10; Direct: 3 readings, from 6 to 15, highest 15, lowest 6; Social: 3 readings, from 4 to 10, highest 10, lowest 4.',
+    )
   })
 
   test('the summary is the latest total and each part’s share of it', async () => {
@@ -235,6 +265,7 @@ describe('reading by key', () => {
       new KeyboardEvent('keydown', { bubbles: true, cancelable: true, composed: true, key: 'End' }),
     )
     await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe(
       'Mar: Search 25, Direct 15, Social 10, Total 50 (3 of 3)',
     )
@@ -258,6 +289,7 @@ describe('a band a legend hid', () => {
       )
     }
     await host.updateComplete
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('Jan, Direct 6 (1 of 3)')
   })
 
@@ -509,5 +541,48 @@ describe('from data', () => {
     await chart.updateComplete
     expect(chart.readings).toBe(1)
     expect(part(chart, 'plot')?.getAttribute('aria-label')).toBe('From the table')
+  })
+})
+
+/* Every reading was a point on every band's path, and the stack was summed
+   again on each move of the pointer: at 100,000 readings a move took 90
+   milliseconds under happy-dom, and 2 once both were held and thinned. */
+describe('more readings than pixels', () => {
+  const many = async (count: number): Promise<Chart & { data: unknown; stack: unknown }> => {
+    const rows: Array<[string, number, number]> = []
+    for (let at = 0; at < count; at += 1) {
+      rows.push([`r${at}`, 10 + (at % 7), 5 + (at % 3)])
+    }
+    await mount('<helix-headless-area-chart label="Load"></helix-headless-area-chart>')
+    const host = document.querySelector('helix-headless-area-chart') as unknown as Chart & {
+      data: unknown
+      stack: unknown
+    }
+    host.data = { columns: ['Row', 'A', 'B'], rows }
+    await host.updateComplete
+    await host.updateComplete
+    return host
+  }
+
+  test('a band is drawn through the readings the pixels can show, its first and last kept', async () => {
+    const host = await many(20_000)
+    const top = anchors(part(host, 'line')?.getAttribute('d') ?? '')
+    /* Four readings a pixel column at most: first, last, highest, lowest. */
+    const columns = Math.round((globalThis.innerWidth || 0) * (globalThis.devicePixelRatio || 1))
+    expect(top.length).toBeLessThanOrEqual(columns * 4)
+    expect(top.length).toBeLessThan(20_000)
+    const slot = 100 / 20_000
+    expect(top[0]?.[0]).toBeCloseTo(slot / 2, 2)
+    expect(top.at(-1)?.[0]).toBeCloseTo(100 - slot / 2, 2)
+  })
+
+  test('a move of the pointer keeps the stack and every path', async () => {
+    const host = await many(2_000)
+    const stack = host.stack
+    const path = part(host, 'area')?.getAttribute('d')
+    host.pointer.set(500)
+    await host.updateComplete
+    expect(host.stack).toBe(stack)
+    expect(part(host, 'area')?.getAttribute('d')).toBe(path)
   })
 })

@@ -156,12 +156,27 @@ reading a chart is usually read for:
 
 `Heatmap` and `Spatial Heatmap` are each an image with that name. `Sparkline` takes a `label` of its own.
 
+`Line Chart` and `Area Chart` also say what each series came to: its first
+and last readings, its highest and lowest, and how many readings it has, in
+`overview-label`.
+
+A chart whose plot takes focus is read by key. A screen reader calls the plot a
+chart, from `role-description-label`, and reads what the keys do after the
+summary, from `keys-label`. The readout says the reading the keys moved to once
+they have rested for a quarter of a second, so holding an arrow down is heard
+once, as the reading it stopped on.
+
 ## The Scale Beside the Plot
 
 `Line Chart`, `Area Chart`, and `Bar Chart` draw the numbers of their scale
 beside the plot, with a rule across the plot at each number. The top of the
 scale is a round number above the highest reading, so the peak stands clear of
 the top edge.
+
+The scale has as many numbers as the plot has room for: one for every two and
+a half lines of them, and five at most. A short chart draws two or three, so
+its numbers never stand on each other. A series that holds one value throughout
+is drawn halfway up, with that value as the one number on the scale.
 
 - `gridlines="both"` also rules each reading whose name is drawn, and
   `gridlines="category"` rules those readings alone.
@@ -184,9 +199,12 @@ bar there, and a heatmap draws the cell with no tone. The readings after the gap
 stay under their own labels, and the tooltip for that row still shows the
 row's cells.
 
-A cell holds a number when its whole text reads as one, such as `1200` or
-`-3.5`. A formatted number, such as `1,200` or `$1.2k`, is a gap. To chart a
-formatted cell, write its number in `data-value`:
+A cell holds a number when its whole text reads as one, such as `1200`,
+`-3.5`, or `−3.5` with a minus sign. A formatted number, such as `1,200` or
+`$1.2k`, is a gap, and the chart says so once in the console. The chart reads
+a number as JavaScript does, whatever the page's language, so `1.240` is 1.24.
+To chart a formatted cell, or to give a number exactly, write it in
+`data-value`:
 
 ```html
 <tr><th>Q1</th><td data-value="1200">$1.2k</td><td data-value="800">$800</td></tr>

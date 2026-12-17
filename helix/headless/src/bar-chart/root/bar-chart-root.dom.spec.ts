@@ -2,9 +2,19 @@ import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
+/** How long the readout waits for the keys to rest, read from core once the DOM is up. */
+let speakAfter = 0
+
+/** Waits for the keys to rest, which is when the readout says the reading. */
+const rested = async (host: Element): Promise<void> => {
+  await new Promise((done) => setTimeout(done, speakAfter))
+  await (host as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
+}
+
 beforeAll(async () => {
   registerDom()
   await import('../index.js')
+  speakAfter = (await import('@fusion.dev/helix-core')).SPEAK_AFTER
 })
 
 const REVENUE = `<table id="revenue">
@@ -321,6 +331,7 @@ describe('reading by key', () => {
     expect(part(host, 'live')?.textContent).toBe('')
     press(host, 'ArrowRight')
     await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('Q1: Revenue $100k (1 of 3)')
     expect(part(host, 'tooltip-label')?.textContent).toBe('Q1')
   })
@@ -359,6 +370,7 @@ describe('a series a legend hid', () => {
     await (host as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
     /* One series is left, so the down arrow walks the readings, as it does on
        a chart of one series, and never rests on the hidden one. */
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('Mar: Referral 9 (2 of 2)')
     /* Its columns stay, of no length on the baseline and hidden, so a
        stylesheet can shrink and fade them, and the one left takes the room. */
@@ -803,6 +815,7 @@ describe('more columns than pixels', () => {
     press('Home')
     press('ArrowRight')
     await host.updateComplete
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('p1: Load 2 (2 of 1,500)')
     const bar = host.shadowRoot?.querySelector('[part~="group-active"] [part~="bar"]')
     const middle = Number(bar?.getAttribute('x')) + Number(bar?.getAttribute('width')) / 2
@@ -880,5 +893,21 @@ describe('the tooltip', () => {
     const { bubble, mark } = await point('orientation="horizontal"')
     expect(bubble?.getAttribute('placement')).toBe('right')
     expect(mark?.style.insetBlockStart).toBe('25%')
+  })
+})
+
+/* A screen reader heard "application" and nothing about which keys did
+   anything. */
+describe('the plot, to a screen reader', () => {
+  test('is called a chart, and is described by what the keys do', async () => {
+    const host = await chart(REVENUE, 'for="revenue"')
+    const plot = part(host, 'plot') as HTMLElement
+    expect(plot.getAttribute('role')).toBe('application')
+    expect(plot.getAttribute('aria-roledescription')).toBe('chart')
+    expect(plot.getAttribute('aria-describedby')?.split(' ')).toContain('helix-chart-keys')
+    const keys = part(host, 'keys') as HTMLElement
+    expect(keys.id).toBe('helix-chart-keys')
+    expect(keys.hidden).toBe(true)
+    expect(keys.textContent).not.toBe('')
   })
 })

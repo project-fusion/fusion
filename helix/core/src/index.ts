@@ -30,6 +30,7 @@ export {
   ChartPointerController,
   type ChartPointerHost,
   type ReadingHeard,
+  SPEAK_AFTER,
 } from './controllers/chart-pointer-controller/chart-pointer-controller.js'
 export { ChildrenController } from './controllers/children-controller/children-controller.js'
 export {
@@ -151,6 +152,12 @@ export {
   type PaintGateOptions,
 } from './controllers/paint-gate-controller/paint-gate-controller.js'
 export { PlacementController } from './controllers/placement-controller/placement-controller.js'
+export {
+  levelsThatFit,
+  PlotLevelsController,
+  type PlotLevelsHost,
+  RESTING_LEVELS,
+} from './controllers/plot-levels-controller/plot-levels-controller.js'
 export {
   PointerFollowController,
   type PointerFollowOptions,
@@ -300,6 +307,7 @@ export { untilReactHydrated } from './helix-element/react-bridge.js'
 export { HelixFormElement } from './helix-form-element/helix-form-element.js'
 export { HelixFormElementBase } from './helix-form-element/helix-form-element-base.js'
 export {
+  CHART_KEYS,
   MixinChartSource,
   type MixinChartSourceInterface,
   PALETTE,
@@ -676,8 +684,11 @@ export {
 } from './utils/read-data/read-data.js'
 export {
   byRow,
+  cellNumber,
   type Extremes,
   extremesOf,
+  type OverviewPlaces,
+  overviewOf,
   type Row,
   type RowCell,
   readRows,
@@ -685,6 +696,7 @@ export {
   type Series,
   type SeriesPoint,
   seriesKey,
+  type UnreadCell,
   unbroken,
 } from './utils/read-series/read-series.js'
 export {

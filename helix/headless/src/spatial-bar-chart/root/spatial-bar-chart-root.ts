@@ -1,6 +1,7 @@
 import {
   AriaForwardController,
   type Camera,
+  CHART_KEYS,
   CHART_PLOT,
   customElement,
   drawTooltip,
@@ -210,6 +211,7 @@ const around = (frame: Frame, points: readonly { x: number; y: number }[]): Fram
  * @csspart floor - One place on the floor of a `row`, under a bar or where one would stand, drawn as its outline.
  * @csspart glow - The outline of a bar whose cell names a tone, blurred by 8 CSS pixels and painted under the bar, with no fill until a stylesheet gives it one: a soft glow in the bar's tone.
  * @csspart grid - The box's edges and its grid, in the chart's own drawing.
+ * @csspart keys - What the keys do on the plot, in `keys-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart live - The readout: a polite live region that says the bar the keys moved to. Hide it visually.
  * @csspart loading - The words while `loading` is set and there are no readings.
  * @csspart mark - The invisible point the tooltip is anchored to, where the renderer draws the reading.
@@ -755,10 +757,17 @@ export class HelixHeadlessSpatialBarChart extends MixinChartStatus(MixinChartSou
     const at = this.pointer.at
     const cell = field.cells[at]
     return html`<div
-        aria-describedby=${readable ? 'helix-chart-summary' : nothing}
+        aria-describedby=${
+          readable
+            ? this.keysLabel === ''
+              ? 'helix-chart-summary'
+              : `helix-chart-summary ${CHART_KEYS}`
+            : nothing
+        }
         aria-label=${this.named || this.plotLabel}
         id=${CHART_PLOT}
         part="plot"
+        aria-roledescription=${readable ? this.roleDescriptionLabel || nothing : nothing}
         role=${readable ? 'application' : 'img'}
         tabindex=${readable ? '0' : nothing}
         @keydown=${this.onPlotKeydown}
@@ -768,7 +777,7 @@ export class HelixHeadlessSpatialBarChart extends MixinChartStatus(MixinChartSou
         ${readable ? this.renderLive(field, at) : nothing}
         ${this.renderTooltip(cell?.value === undefined ? undefined : cell.row)}
       </div>
-      ${readable ? this.renderSummary(field) : this.renderStatus()}${this.renderSonify()}${this.renderTable()}`
+      ${readable ? html`${this.renderSummary(field)}${this.renderKeys()}` : this.renderStatus()}${this.renderSonify()}${this.renderTable()}`
   }
 
   /**

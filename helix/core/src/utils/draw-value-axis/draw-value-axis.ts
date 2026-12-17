@@ -28,6 +28,7 @@ import { heldInside, levelsOf } from '../scale/levels.js'
  * @param format How a value is written, such as a number in the chart's locale.
  * @param width The style the axis carries, from the number of characters in its widest number.
  * @param before The scale drawn before this one, which `ScaleMemory` holds.
+ * @param count How many levels to aim for, as `levelsOf` takes it.
  */
 export const drawValueAxis = (
   domain: readonly [number, number],
@@ -35,8 +36,9 @@ export const drawValueAxis = (
   format: (value: number) => string,
   width: (widest: number) => string,
   before?: readonly [number, number],
+  count = 5,
 ): TemplateResult => {
-  const levels = levelsOf(domain, before)
+  const levels = levelsOf(domain, before, count)
   const widest = Math.max(
     1,
     ...levels.filter((one) => !one.leaving).map((one) => format(one.level).length),

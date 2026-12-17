@@ -93,7 +93,7 @@ export interface TooltipAt {
  * "selected" said after where the reading stands.
  */
 export type ReadingCursor = Pick<ChartPointerController, 'column' | 'keyed'> &
-  Partial<Pick<ChartPointerController, 'position' | 'shows'>> & {
+  Partial<Pick<ChartPointerController, 'position' | 'settled' | 'shows'>> & {
     /** A word said after the reading's position, such as "selected", or nothing. */
     state?: string
   }
@@ -135,7 +135,8 @@ export type ReadingCursor = Pick<ChartPointerController, 'column' | 'keyed'> &
  * heard.** The bubble carries `aria-hidden`, and so does the mark, because a
  * bubble of figures announced on every move is noise. Given `reading`, which
  * is the chart's `pointer`, this also renders the `live` part: a polite region
- * that says the reading in words when a key moves it, and is empty otherwise.
+ * that says the reading in words once the keys that moved it have rested for
+ * `SPEAK_AFTER`, so a burst of presses is said once, and is empty otherwise.
  * The cell the series keys rest on is named `tooltip-cell-current` as well.
  */
 export const drawTooltip = (
@@ -156,7 +157,7 @@ export const drawTooltip = (
     reading === undefined || rows.length === 0
       ? nothing
       : html`<span aria-live="polite" part="live" role="status">${
-          reading.keyed && row
+          reading.keyed && reading.settled !== false && row
             ? spokenReading(
                 row,
                 reading.column,

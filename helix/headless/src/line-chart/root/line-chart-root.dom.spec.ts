@@ -2,9 +2,19 @@ import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { hasLayout, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
+/** How long the readout waits for the keys to rest, read from core once the DOM is up. */
+let speakAfter = 0
+
+/** Waits for the keys to rest, which is when the readout says the reading. */
+const rested = async (host: Element): Promise<void> => {
+  await new Promise((done) => setTimeout(done, speakAfter))
+  await (host as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
+}
+
 beforeAll(async () => {
   registerDom()
   await import('../index.js')
+  speakAfter = (await import('@fusion.dev/helix-core')).SPEAK_AFTER
 })
 
 /**
@@ -398,7 +408,25 @@ describe('reading by key', () => {
     expect(part(host, 'live')?.textContent).toBe('')
     press(host, 'End')
     await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('Feb: Direct 20, Referral 8 (2 of 2)')
+    expect(part(host, 'tooltip-label')?.textContent).toBe('Feb')
+  })
+
+  /* A polite region queues each thing it is given, so a held arrow across
+     twenty readings was heard twenty times after the keys had stopped. */
+  test('a burst of presses is said once, after the keys rest', async () => {
+    const host = await chart(CHANNELS, 'for="channels"')
+    const said: string[] = []
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'End']) {
+      press(host, key)
+      await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
+      said.push(part(host, 'live')?.textContent ?? '')
+    }
+    expect(said).toEqual(['', '', '', ''])
+    await rested(host)
+    expect(part(host, 'live')?.textContent).toBe('Feb: Direct 20, Referral 8 (2 of 2)')
+    /* The tooltip follows every press at once: only the words wait. */
     expect(part(host, 'tooltip-label')?.textContent).toBe('Feb')
   })
 })
@@ -413,6 +441,7 @@ describe('reading one series by key', () => {
       )
     }
     await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('Jan, Referral 4 (1 of 2)')
     expect(part(host, 'tooltip-cell-current')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       'Referral 4',
@@ -443,10 +472,12 @@ describe('a series a legend hid', () => {
       await host.updateComplete
     }
     await press('ArrowRight')
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('Jan: Referral 4 (1 of 2)')
     /* One series is left, so the up and down arrows walk the readings, as
        they do on a chart of one series, and never rest on the hidden one. */
     await press('ArrowDown')
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('Feb: Referral 8 (2 of 2)')
   })
 
@@ -528,9 +559,11 @@ describe('naming and placing a reading', () => {
       await host.updateComplete
     }
     await press('End')
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('Feb: Direct 20, Referral 8 (٢ von ٢)')
     host.positionLabel = ''
     await press('Home')
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('Jan: Direct 10, Referral 4')
   })
 })
@@ -886,5 +919,193 @@ describe('the table drawn from data', () => {
     const few = await count(2000)
     expect(few).toBeLessThan(2000)
     expect(await count(20_000)).toBe(few)
+  })
+})
+
+/** The level a wash is closed along: the y of the last `L` before its `Z`. */
+const closedAt = (path: string): number => {
+  const closing = [...path.matchAll(/L([^LZ]+)Z/g)].at(-1)?.[1] ?? ''
+  return Number(closing.split(',')[1])
+}
+
+/* The wash was closed along the floor of the box, so a reading of -40 was
+   washed from the bottom up to it like a reading of +40. */
+describe('the wash under a line', () => {
+  test('is closed along zero where the scale has zero, which is where the baseline is', async () => {
+    const host = await chart(SWING, 'for="swing" area')
+    const wash = part(host, 'area')?.getAttribute('d') ?? ''
+    const baseline = Number(part(host, 'baseline')?.getAttribute('y1'))
+    expect(baseline).toBeGreaterThan(0)
+    expect(baseline).toBeLessThan(100)
+    expect(closedAt(wash)).toBeCloseTo(baseline, 1)
+  })
+
+  test('is closed along the top for a series below zero, the edge nearest zero', async () => {
+    const host = await chart(
+      `<table id="losses">
+        <thead><tr><th>Month</th><th>Loss</th></tr></thead>
+        <tbody>
+          <tr><th>Jan</th><td>-5</td></tr>
+          <tr><th>Feb</th><td>-3</td></tr>
+        </tbody>
+      </table>`,
+      'for="losses" area',
+    )
+    expect(closedAt(part(host, 'area')?.getAttribute('d') ?? '')).toBe(0)
+  })
+
+  test('is closed along the floor for a series above zero', async () => {
+    const host = await chart(SESSIONS, 'for="sessions" area')
+    expect(closedAt(part(host, 'area')?.getAttribute('d') ?? '')).toBe(100)
+  })
+})
+
+/* A flat series drew an axis with no numbers on it at all. */
+describe('a series with one value throughout', () => {
+  const FLAT = `<table id="flat">
+    <thead><tr><th>Month</th><th>Seats</th></tr></thead>
+    <tbody>
+      <tr><th>Jan</th><td>7</td></tr>
+      <tr><th>Feb</th><td>7</td></tr>
+      <tr><th>Mar</th><td>7</td></tr>
+    </tbody>
+  </table>`
+
+  test('is drawn halfway up, with its value as the one level on the axis', async () => {
+    const host = await chart(FLAT, 'for="flat"')
+    const ticks = [...(host.shadowRoot?.querySelectorAll('[part="tick"]') ?? [])]
+    expect(ticks.map((one) => one.textContent?.trim())).toEqual(['7'])
+    expect((ticks[0] as HTMLElement).style.insetBlockStart).toBe('50%')
+    expect(anchors(part(host, 'line')?.getAttribute('d') ?? '').map(([, y]) => y)).toEqual([
+      50, 50, 50,
+    ])
+  })
+
+  test('washed, is filled to the floor, the edge nearest zero', async () => {
+    const host = await chart(FLAT, 'for="flat" area')
+    expect(closedAt(part(host, 'area')?.getAttribute('d') ?? '')).toBe(100)
+  })
+})
+
+describe('the overview', () => {
+  test('says what each series came to, as the table writes it', async () => {
+    const host = await chart(CHANNELS, 'for="channels"')
+    const overview = part(host, 'overview') as HTMLElement
+    expect(overview.hidden).toBe(true)
+    expect(overview.textContent?.trim()).toBe(
+      'Direct: 2 readings, from 10 to 20, highest 20, lowest 10; Referral: 2 readings, from 4 to 8, highest 8, lowest 4.',
+    )
+  })
+
+  test('leaves out a series a legend hid, and one with a single reading', async () => {
+    const host = await chart(
+      `<table id="short">
+        <thead><tr><th>Month</th><th>Direct</th><th>Referral</th></tr></thead>
+        <tbody>
+          <tr><th>Jan</th><td>$1k</td><td data-value="4">4</td></tr>
+          <tr><th>Feb</th><td></td><td data-value="9">9</td></tr>
+        </tbody>
+      </table>`,
+      'for="short"',
+    )
+    expect(part(host, 'overview')?.textContent?.trim()).toBe(
+      'Referral: 2 readings, from 4 to 9, highest 9, lowest 4.',
+    )
+  })
+})
+
+/* A screen reader heard "application" and nothing about which keys did
+   anything. */
+describe('the plot, to a screen reader', () => {
+  test('is called a chart, and its description says the summary, the overview and the keys', async () => {
+    const host = await chart(CHANNELS, 'for="channels"')
+    const plot = part(host, 'plot') as HTMLElement
+    expect(plot.getAttribute('role')).toBe('application')
+    expect(plot.getAttribute('aria-roledescription')).toBe('chart')
+    expect(plot.getAttribute('aria-describedby')).toBe(
+      'helix-chart-summary helix-chart-overview helix-chart-keys',
+    )
+    const keys = host.shadowRoot?.getElementById('helix-chart-keys') as HTMLElement
+    expect(keys.getAttribute('part')).toBe('keys')
+    expect(keys.hidden).toBe(true)
+    expect(keys.textContent).toBe(
+      'The arrow keys move from reading to reading, and Home and End go to the first and the last.',
+    )
+  })
+
+  test('unnamed, is named by its summary and described by the rest', async () => {
+    const host = await chart(SWING, 'for="swing"')
+    const plot = part(host, 'plot') as HTMLElement
+    expect(plot.getAttribute('aria-labelledby')).toBe('helix-chart-summary')
+    expect(plot.getAttribute('aria-describedby')).toBe('helix-chart-overview helix-chart-keys')
+  })
+
+  test('the page can change the words, and empty says none', async () => {
+    const host = await chart(
+      CHANNELS,
+      'for="channels" role-description-label="Diagramm" keys-label=""',
+    )
+    const plot = part(host, 'plot') as HTMLElement
+    expect(plot.getAttribute('aria-roledescription')).toBe('Diagramm')
+    expect(plot.getAttribute('aria-describedby')).toBe('helix-chart-summary helix-chart-overview')
+  })
+})
+
+describe('a cell of words among the numbers', () => {
+  test('is drawn as nothing, and says once how to give it a number', async () => {
+    const said: string[] = []
+    const original = console.warn
+    console.warn = (message: string) => said.push(String(message))
+    try {
+      const host = await chart(
+        `<table id="commas">
+          <thead><tr><th>Month</th><th>Sales</th></tr></thead>
+          <tbody>
+            <tr><th>Jan</th><td>1,240</td></tr>
+            <tr><th>Feb</th><td>980</td></tr>
+            <tr><th>Mar</th><td>−1,010</td></tr>
+          </tbody>
+        </table>`,
+        'for="commas"',
+      )
+      host.setAttribute('label', 'Sales')
+      await (host as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
+      const warned = said.filter((one) => one.includes('data-value'))
+      expect(warned).toHaveLength(1)
+      expect(warned[0]).toContain('"1,240" in the Sales column')
+    } finally {
+      console.warn = original
+    }
+  })
+})
+
+/* Five levels on a short plot stood the numbers on each other. */
+describe('a short plot', () => {
+  test('rules fewer levels, two and a half lines of the numbers apart at least', async () => {
+    if (!hasLayout()) {
+      return
+    }
+    const host = await chart(SESSIONS, 'for="sessions"')
+    const sheet = document.createElement('style')
+    sheet.textContent = 'helix-headless-line-chart::part(plot) { block-size: 60px; }'
+    document.head.append(sheet)
+    try {
+      for (let frame = 0; frame < 3; frame += 1) {
+        await new Promise((done) => requestAnimationFrame(done))
+      }
+      await (host as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
+      const ticks = [...(host.shadowRoot?.querySelectorAll('[part="tick"]') ?? [])] as HTMLElement[]
+      const line = Number.parseFloat(getComputedStyle(ticks[0] as HTMLElement).lineHeight) || 19
+      const places = ticks
+        .map((one) => (Number.parseFloat(one.style.insetBlockStart) / 100) * 60)
+        .sort((one, other) => one - other)
+      expect(ticks.length).toBeGreaterThanOrEqual(2)
+      expect(ticks.length).toBeLessThanOrEqual(3)
+      for (let at = 1; at < places.length; at += 1) {
+        expect((places[at] ?? 0) - (places[at - 1] ?? 0)).toBeGreaterThanOrEqual(line)
+      }
+    } finally {
+      sheet.remove()
+    }
   })
 })

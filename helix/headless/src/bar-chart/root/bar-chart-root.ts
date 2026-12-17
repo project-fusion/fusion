@@ -1,6 +1,7 @@
 import {
   byRow,
   CategoryAxisController,
+  CHART_KEYS,
   CHART_PLOT,
   columnPoints,
   customElement,
@@ -21,7 +22,9 @@ import {
   MixinChartStatus,
   PLOT_HEIGHT,
   PLOT_WIDTH,
+  PlotLevelsController,
   type Point,
+  RESTING_LEVELS,
   type Row,
   ScaleMemory,
   type Series,
@@ -223,6 +226,7 @@ const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label
  * @csspart gridline-leaving - A gridline at a level the scale no longer has, kept hidden at its place on the new scale, so a stylesheet can fade it out as it moves. Set together with `gridline`.
  * @csspart group - One category's columns, together. Past one column a pixel, every category's columns, together.
  * @csspart group-active - The group the tooltip describes. Set together with `group`. Past one column a pixel, that category's columns drawn again over the rest, each at least two pixels thick.
+ * @csspart keys - What the keys do on the plot, in `keys-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart label - One category's name, placed along the row by `--chart-label-start` and `--chart-label-size`, or down the column under `orientation="horizontal"`, with its text centered. Only the names that fit are drawn, the first and the last always.
  * @csspart labels - The row of category names, or the column of them under `orientation="horizontal"`, which the names share: lay it out as one grid cell they all stand in.
  * @csspart line - A series drawn as a line, named in `lines`.
@@ -464,6 +468,18 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
     this.orientation === 'horizontal' ? 'block' : 'inline',
   )
 
+  /** Measures the plot and says how many levels its scale has room for. */
+  private readonly levels = new PlotLevelsController(this)
+
+  /**
+   * How many levels the value scale aims for: as many as the plot's height
+   * has room for where the columns stand up it, and five where the bars run
+   * across, whose numbers stand side by side along the width.
+   */
+  private get levelCount(): number {
+    return this.orientation === 'horizontal' ? RESTING_LEVELS : this.levels.count
+  }
+
   /** The series names on the second scale, lowercased and trimmed. */
   private get scaled(): Set<string> {
     return new Set(seriesNames(this.secondary))
@@ -552,7 +568,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       z === undefined
         ? nothing
         : this.renderAxis(z, other, 'secondary', sideways, widest, tint, otherBefore)
-    }${this.renderLabels(categories)}${this.renderSummary(series)}${this.renderSonify()}${this.renderTable()}`
+    }${this.renderLabels(categories)}${this.renderSummary(series)}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
   }
 
   /**
@@ -575,6 +591,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       this.secondary,
       this.drawsAxis,
       this.rulesValue,
+      this.levelCount,
       wordsLocale(this),
       series.map((one) => (this.showsSeries(one.name) ? 1 : 0)).join(''),
     ].join(' ')
@@ -624,7 +641,9 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
        numbered level as well. Columns with no axis and no rules keep the whole
        height. */
     const measured = this.drawsAxis || this.rulesValue || scaled.size > 0
-    const room = (span: [number, number]): [number, number] => (measured ? headroom(span) : span)
+    const aim = this.levelCount
+    const room = (span: [number, number]): [number, number] =>
+      measured ? headroom(span, aim) : span
     const domain = room([Math.min(0, low), Math.max(0, high)])
     const range: [number, number] =
       this.orientation === 'horizontal' ? [0, PLOT_HEIGHT] : [PLOT_HEIGHT, 0]
@@ -644,7 +663,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
      * here and unknowable to a selector, so it is written as a length and the
        stylesheet reads it. */
     const format = formatNumbers(wordsLocale(this))
-    const levels = [...ticks(domain), ...(z === undefined ? [] : ticks(other))]
+    const levels = [...ticks(domain, aim), ...(z === undefined ? [] : ticks(other, aim))]
     const widest =
       z === undefined && !this.drawsAxis
         ? 0
@@ -1002,9 +1021,14 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
         }`
 
     return html`<div
-      aria-describedby=${this.named ? 'helix-chart-summary' : nothing}
+      aria-describedby=${
+        [this.named ? 'helix-chart-summary' : '', this.keysLabel === '' ? '' : CHART_KEYS]
+          .filter(Boolean)
+          .join(' ') || nothing
+      }
       aria-label=${this.named || nothing}
       aria-labelledby=${this.named ? nothing : 'helix-chart-summary'}
+      aria-roledescription=${this.roleDescriptionLabel || nothing}
       id=${CHART_PLOT}
       part="plot"
       role="application"
@@ -1341,7 +1365,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       style=${[sizing, tint].filter(Boolean).join('; ') || nothing}
     >
       ${repeat(
-        levelsOf(domain, before),
+        levelsOf(domain, before, this.levelCount),
         (one) => one.level,
         ({ leaving, level }) => {
           /* A number the scale dropped stays, hidden, at its place on the new
@@ -1399,7 +1423,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
        moves to its new level, and one it drops stays hidden for its fade. */
     const levels = this.rulesValue
       ? repeat(
-          levelsOf(domain, this.domainBefore),
+          levelsOf(domain, this.domainBefore, this.levelCount),
           (one) => one.level,
           ({ leaving, level }) => {
             const at = leaving ? heldInside(y(level)) : y(level)

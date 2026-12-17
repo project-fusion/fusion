@@ -2,9 +2,19 @@ import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
+/** How long the readout waits for the keys to rest, read from core once the DOM is up. */
+let speakAfter = 0
+
+/** Waits for the keys to rest, which is when the readout says the reading. */
+const rested = async (host: Element): Promise<void> => {
+  await new Promise((done) => setTimeout(done, speakAfter))
+  await (host as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
+}
+
 beforeAll(async () => {
   registerDom()
   await import('../index.js')
+  speakAfter = (await import('@fusion.dev/helix-core')).SPEAK_AFTER
 })
 
 /** Revenue that is exactly twice spend, so the relation is as strong as one gets. */
@@ -269,6 +279,7 @@ describe('reading by key', () => {
       new KeyboardEvent('keydown', { bubbles: true, cancelable: true, composed: true, key: 'End' }),
     )
     await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('E: Spend 5, Revenue 10 (5 of 5)')
     expect(part(host, 'tooltip-label')?.textContent).toBe('E')
     expect(part(host, 'point-active')).not.toBeNull()
@@ -294,6 +305,7 @@ describe('reading by key', () => {
       said.push(part(host, 'tooltip-label')?.textContent ?? '')
     }
     expect(said).toEqual(['A', 'B', 'C'])
+    await rested(host)
     expect(part(host, 'live')?.textContent).toContain('(3 of 3)')
   })
 
@@ -376,9 +388,11 @@ describe('size-by', () => {
     }
     key('Home')
     await host.updateComplete
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('1: Rate 100, p50 10, p95 30 (1 of 3)')
     key('ArrowRight')
     await host.updateComplete
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('2: Rate 200, p50 12 (2 of 3)')
     expect((host as Chart & { seriesOf(cell: number): number | undefined }).seriesOf(3)).toBe(
       undefined,
@@ -552,5 +566,21 @@ describe('a series a legend hid', () => {
     expect(all(host, 'points').find((one) => one.dataset.series === '2')).toBe(
       groups.find((one) => one.dataset.series === '2') as HTMLElement,
     )
+  })
+})
+
+/* A screen reader heard "application" and nothing about which keys did
+   anything. */
+describe('the plot, to a screen reader', () => {
+  test('is called a chart, and is described by what the keys do', async () => {
+    const host = await chart(SPEND, 'for="spend"')
+    const plot = part(host, 'plot') as HTMLElement
+    expect(plot.getAttribute('role')).toBe('application')
+    expect(plot.getAttribute('aria-roledescription')).toBe('chart')
+    expect(plot.getAttribute('aria-describedby')?.split(' ')).toContain('helix-chart-keys')
+    const keys = part(host, 'keys') as HTMLElement
+    expect(keys.id).toBe('helix-chart-keys')
+    expect(keys.hidden).toBe(true)
+    expect(keys.textContent).not.toBe('')
   })
 })

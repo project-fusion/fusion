@@ -1,4 +1,5 @@
 import {
+  CHART_KEYS,
   CHART_PLOT,
   customElement,
   drawTooltip,
@@ -204,6 +205,7 @@ const nice = ([low, high]: [number, number]): [number, number] => {
  * @csspart empty - The words in place of the drawing when the table has no readings: the `empty` slot, falling back to `empty-text`. Not drawn while the table cannot be read yet, on the server and during hydration.
  * @csspart error - The words in place of the drawing while `error-text` is set and there are no readings, followed by the `error` slot. Announced as it appears.
  * @csspart gridline - One line across the plot, drawn when `gridlines` is set.
+ * @csspart keys - What the keys do on the plot, in `keys-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart live - The readout: a polite live region that says the row the keys moved to. Hide it visually.
  * @csspart loading - The words in place of the drawing while `loading` is set and there are no readings: the `loading` slot, falling back to `loading-text`.
  * @csspart mark - The invisible point the tooltip is anchored to.
@@ -658,7 +660,7 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
         <span aria-hidden="true" dir="auto" part="x-name">${field.xName}</span>
         <span aria-hidden="true" dir="auto" part="y-name">${field.yNames.join(', ')}</span>
       </div>
-      ${this.renderSummary(field)}${this.renderSonify()}${this.renderTable()}`
+      ${this.renderSummary(field)}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
   }
 
   /** The rules and the points, behind a seam the styled tier can move. */
@@ -669,9 +671,14 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
   ): TemplateResult {
     const at = this.pointer.at
     return html`<div
-      aria-describedby=${this.named ? 'helix-chart-summary' : nothing}
+      aria-describedby=${
+        [this.named ? 'helix-chart-summary' : '', this.keysLabel === '' ? '' : CHART_KEYS]
+          .filter(Boolean)
+          .join(' ') || nothing
+      }
       aria-label=${this.named || nothing}
       aria-labelledby=${this.named ? nothing : 'helix-chart-summary'}
+      aria-roledescription=${this.roleDescriptionLabel || nothing}
       id=${CHART_PLOT}
       part="plot"
       role="application"

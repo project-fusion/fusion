@@ -1,4 +1,5 @@
 import {
+  CHART_KEYS,
   CHART_PLOT,
   customElement,
   drawTooltip,
@@ -169,6 +170,7 @@ export interface DonutShare {
  * @csspart center - The middle of the ring, holding whatever is slotted.
  * @csspart empty - The words in place of the ring when the table has no readings: the `empty` slot, falling back to `empty-text`. Not drawn while the table cannot be read yet, on the server and during hydration.
  * @csspart error - The words in place of the ring while `error-text` is set and there are no readings, followed by the `error` slot. Announced as it appears.
+ * @csspart keys - What the keys do on the plot, in `keys-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart live - The readout: a polite live region that says the slice the keys moved to. Hide it visually.
  * @csspart loading - The words in place of the ring while `loading` is set and there are no readings: the `loading` slot, falling back to `loading-text`.
  * @csspart mark - The invisible point the tooltip is anchored to.
@@ -407,7 +409,7 @@ export class HelixHeadlessDonutChart extends MixinChartStatus(MixinChartSource(H
     /* No middle where there is no hole. A `center` part over a pie would put
        slotted content on top of the slices, and a slot nobody can see is worse
        than one that is not there: a consumer fills it and nothing happens. */
-    return html`${this.renderPlot(shares)}${shares.length === 0 ? nothing : this.renderSummary(shares)}${this.renderSonify()}${this.renderTable()}`
+    return html`${this.renderPlot(shares)}${shares.length === 0 ? nothing : html`${this.renderSummary(shares)}${this.renderKeys()}`}${this.renderSonify()}${this.renderTable()}`
   }
 
   /**
@@ -491,9 +493,20 @@ export class HelixHeadlessDonutChart extends MixinChartStatus(MixinChartSource(H
        at and no slice to walk, so it is a group until they arrive. */
     const drawn = shares.length > 0
     return html`<div
-      aria-describedby=${drawn && this.named ? `helix-chart-summary${this.hole === 'none' ? '' : ' helix-chart-center'}` : nothing}
+      aria-describedby=${
+        drawn
+          ? [
+              this.named ? 'helix-chart-summary' : '',
+              this.named && this.hole !== 'none' ? 'helix-chart-center' : '',
+              this.keysLabel === '' ? '' : CHART_KEYS,
+            ]
+              .filter(Boolean)
+              .join(' ') || nothing
+          : nothing
+      }
       aria-label=${this.named || nothing}
       aria-labelledby=${drawn && !this.named ? 'helix-chart-summary' : nothing}
+      aria-roledescription=${drawn ? this.roleDescriptionLabel || nothing : nothing}
       id=${CHART_PLOT}
       part="plot"
       role=${drawn ? 'application' : this.named ? 'group' : nothing}

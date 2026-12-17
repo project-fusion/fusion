@@ -2,9 +2,19 @@ import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { internalsOf, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
+/** How long the readout waits for the keys to rest, read from core once the DOM is up. */
+let speakAfter = 0
+
+/** Waits for the keys to rest, which is when the readout says the reading. */
+const rested = async (host: Element): Promise<void> => {
+  await new Promise((done) => setTimeout(done, speakAfter))
+  await (host as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
+}
+
 beforeAll(async () => {
   registerDom()
   await import('../index.js')
+  speakAfter = (await import('@fusion.dev/helix-core')).SPEAK_AFTER
 })
 
 /* The radius follows the thickness so the outer edge always lands at 40, so a
@@ -361,6 +371,7 @@ describe('reading by key', () => {
       )
     }
     await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
+    await rested(host)
     expect(part(host, 'live')?.textContent).toBe('Search: Share 30 (30%) (2 of 3)')
     expect(segments(host).map((one) => one.getAttribute('part'))).toEqual([
       'segment',
@@ -506,5 +517,21 @@ describe('the states a stylesheet reads', () => {
     empty.requestUpdate()
     await empty.updateComplete
     expect([...none]).toEqual(['empty'])
+  })
+})
+
+/* A screen reader heard "application" and nothing about which keys did
+   anything. */
+describe('the plot, to a screen reader', () => {
+  test('is called a chart, and is described by what the keys do', async () => {
+    const host = await chart(TRAFFIC, 'for="traffic"')
+    const plot = part(host, 'plot') as HTMLElement
+    expect(plot.getAttribute('role')).toBe('application')
+    expect(plot.getAttribute('aria-roledescription')).toBe('chart')
+    expect(plot.getAttribute('aria-describedby')?.split(' ')).toContain('helix-chart-keys')
+    const keys = part(host, 'keys') as HTMLElement
+    expect(keys.id).toBe('helix-chart-keys')
+    expect(keys.hidden).toBe(true)
+    expect(keys.textContent).not.toBe('')
   })
 })
