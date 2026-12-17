@@ -169,12 +169,17 @@ pub struct Grant {
     /// the approval: a flag for a person to look at, since a run reports it
     /// itself.
     pub workflow_changed: bool,
-    /// The kinds of item whose facts are confirmed as they are drawn, by
-    /// `trusted_by`'s word: empty unless an owner or admin turned Trusted on
-    /// (`crate::trusted`).
+    /// The kinds of item a trust policy raises to [`Trust::Tool`] as their
+    /// facts are drawn: empty unless an owner or admin turned it on
+    /// (`crate::trusted`). Any change to what the approval pins empties it.
     pub trusted_kinds: Vec<String>,
-    /// `account:<id>` of the owner or admin who turned Trusted on.
+    /// `account:<id>` of the owner or admin who turned the policy on.
     pub trusted_by: Option<String>,
+    /// When they turned it on: what each episode the policy raised records,
+    /// so a policy turned off and on again holds what the first one raised.
+    pub trusted_at: Option<DateTime<Utc>>,
+    /// Why the service turned the policy off by itself, where it did.
+    pub trust_stopped: Option<String>,
 }
 
 /// One item a writer sends.
@@ -348,8 +353,12 @@ pub(crate) async fn write_grant(
              seen_hash = CASE WHEN $13 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN NULL ELSE source_grants.seen_hash END,
              workflow_changed = CASE WHEN $13 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN FALSE
                                      ELSE source_grants.workflow_changed END,
-             trusted_kinds = CASE WHEN source_grants.scopes IS DISTINCT FROM $2 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN '{}'::TEXT[]
-                                  ELSE ARRAY(SELECT kind FROM unnest(source_grants.trusted_kinds) AS kind WHERE kind = ANY($3)) END",
+             trusted_kinds = CASE WHEN $13 OR source_grants.scopes IS DISTINCT FROM $2 OR source_grants.kinds IS DISTINCT FROM $3 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN '{}'::TEXT[]
+                                  ELSE source_grants.trusted_kinds END,
+             trusted_by = CASE WHEN $13 OR source_grants.scopes IS DISTINCT FROM $2 OR source_grants.kinds IS DISTINCT FROM $3 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN NULL
+                               ELSE source_grants.trusted_by END,
+             trusted_at = CASE WHEN $13 OR source_grants.scopes IS DISTINCT FROM $2 OR source_grants.kinds IS DISTINCT FROM $3 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN NULL
+                               ELSE source_grants.trusted_at END",
     )
     .bind(name)
     .bind(&approval.scopes)
@@ -400,6 +409,8 @@ fn grant_of(row: &sqlx::postgres::PgRow) -> Result<Grant, Refusal> {
         workflow_changed: row.try_get("workflow_changed").map_err(failed)?,
         trusted_kinds: row.try_get("trusted_kinds").map_err(failed)?,
         trusted_by: row.try_get("trusted_by").map_err(failed)?,
+        trusted_at: row.try_get("trusted_at").map_err(failed)?,
+        trust_stopped: row.try_get("trust_stopped").map_err(failed)?,
     })
 }
 

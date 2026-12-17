@@ -117,9 +117,9 @@ pub struct Options {
     /// Off by default: a personal store has one person in it.
     pub by_author: bool,
     /// Episodes read apart from the rest, in batches of their own, and shown
-    /// only the known facts a person or tool vouched for: those whose facts
-    /// a person's word may confirm unseen, so no other episode's words, and
-    /// no held fact's, can reach a fact that cites only them.
+    /// only the known facts at [`Trust::Workspace`] or above: those a policy
+    /// may trust unseen, so no other episode's words, and no held fact's or
+    /// tool's, can reach a fact that cites only them.
     pub apart: HashSet<Id>,
 }
 
@@ -297,7 +297,11 @@ pub async fn consolidate_with(
     groups.sort_by_key(|group| std::cmp::Reverse(group.1));
     for (scope, trust, author, apart, episodes) in groups {
         let quoted = author.as_deref().is_some_and(crate::from_source);
-        let shown = if apart { trust.max(Trust::Tool) } else { trust };
+        let shown = if apart {
+            trust.max(Trust::Workspace)
+        } else {
+            trust
+        };
         for batch in episodes.chunks(options.batch.max(1)) {
             let known: Vec<Fact> = store
                 .current_facts()

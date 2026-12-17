@@ -1,36 +1,57 @@
-//! Trusted sources: facts a source wrote, of a kind an owner or admin trusts,
-//! confirmed as they are drawn, with no one confirming each.
+//! Trust policies: a source's items of one kind, whose words are a person's
+//! own, raised to [`Trust::Tool`] as their facts are drawn, so agents are
+//! given them before anyone reviews them.
 //!
-//! **Trust is by kind, and only kinds whose words are a person's own.** A
-//! source mixes authors: a decision's answer is the owner's words, while a
-//! pull request's title and a queue row are an agent's. Only the kinds in
-//! [`TRUSTABLE`] can be trusted, and only those a source was approved to send.
+//! **A policy is recorded as a policy, never as a person's confirmation.**
+//! The service raises the item's episode with `set_trust`, and a row in
+//! `policy_trusted` names the source, the kind, who turned the policy on and
+//! when. No `person` episode is written, so `why` tells a policy's trust
+//! from a person's judgment, and a person's own confirmation stays a
+//! separate, stronger act.
 //!
-//! **What stays held, whatever the switch says:**
+//! **Turning it off holds the facts again.** Each pass the worker lowers
+//! every episode a policy raised back to [`Trust::Untrusted`] once the
+//! policy no longer stands: turned off, the source paused or approved with
+//! anything else, the person who turned it on no longer an owner or admin,
+//! or a policy turned on again since. `set_trust` recomputes each fact, so
+//! one a person confirmed stays confirmed.
 //!
-//! - a fact that contradicts one the organization trusts more (`contests`),
-//!   which is answered on its own page, where the contradiction is shown;
-//! - a fact any of whose sources is not this source's item of a trusted kind,
-//!   such as one a session's episode supports, or another source's;
-//! - every fact once the person who turned Trusted on is no longer an owner
-//!   or admin, or the source is paused, approved with other pins or
-//!   projects, or a run reported another workflow file;
-//! - every fact of a source an owner's or admin's sign-in writes: that
-//!   writer's token is minted from a terminal, which an agent can drive, so
-//!   its "decision" is not proven to be a person's words;
-//! - a fact outside the projects the source is approved for.
+//! **What a policy can trust.** The unit is the provenance of the words,
+//! not a label a sender chooses:
 //!
-//! **What the model sees.** A trustable item is consolidated in batches of
-//! its own, shown only facts a person or tool vouched for (`apart`), so no
-//! other item's words, and no held fact's, reach a fact that cites only it:
-//! the model chooses which episodes a fact cites.
+//! - only kinds in [`TRUSTABLE`]: a decision's answer, sent as its own item,
+//!   which is the owner's words; the question and context around it are an
+//!   agent's, and are sent as another kind;
+//! - only from a source approved for that one kind alone, so a sender cannot
+//!   label another kind's text as it;
+//! - only from a source a GitHub workflow writes. A source a person's
+//!   sign-in writes is refused: its writer token is minted from a terminal,
+//!   which an agent can drive. Once decisions are saved by the workbench's
+//!   own server, authorship it attests is the unit.
 //!
-//! **Each confirmation is recorded.** It is a confirmation in that person's
-//! name, as `cortex confirm` writes, and a row in `auto_confirmed` naming the
-//! fact, the source and when, which the "auto-confirmed today" list reads and
-//! Forget undoes.
+//! **What stays held, whatever the policy says.** An item's episode is
+//! raised only when every fact drawn from it passes, or none is:
+//!
+//! - every episode under the fact was read apart in that pass
+//!   (`Options::apart`), in a batch of trustable items shown only facts at
+//!   [`Trust::Workspace`] or above, so no other words reach it: the model
+//!   chooses which episodes a fact cites;
+//! - it contests no fact the organization trusts more;
+//! - it is in a project the source is approved for;
+//! - it names nothing in [`ALWAYS_HELD`]: legal standing, money, people,
+//!   clients, security;
+//! - the organization's policies raised fewer than [`DAILY`] facts in the
+//!   last day.
+//!
+//! **Forget stops a policy that is wrong.** Forgetting a fact a policy
+//! trusted forgets the item it rests on, and once more than one in ten of a
+//! source's policy-trusted items in a week are forgotten, the service turns
+//! the policy off, which holds the rest again.
 
-use std::collections::HashSet;
+use std::{
+    collections::{HashMap, HashSet},
+    sync::LazyLock,
+};
 
 use chrono::{DateTime, Duration, Utc};
 use fusion_cortex_core::{postgres::Database, Id};
@@ -38,36 +59,78 @@ use fusion_cortex_engram::{
     store::{Postgres, Store},
     Scope, Trust,
 };
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use uuid::Uuid;
 
 use crate::{sources, Authorizer, Refusal};
 
-/// The server's step for trusted sources, after the source requests'.
+/// The server's step for trust policies, after the source requests'.
 pub(crate) const STEP: &str = "
     ALTER TABLE source_grants ADD COLUMN IF NOT EXISTS trusted_kinds TEXT[] NOT NULL DEFAULT '{}';
     ALTER TABLE source_grants ADD COLUMN IF NOT EXISTS trusted_by TEXT;
+    ALTER TABLE source_grants ADD COLUMN IF NOT EXISTS trusted_at TIMESTAMPTZ;
+    ALTER TABLE source_grants ADD COLUMN IF NOT EXISTS trust_stopped TEXT;
     ALTER TABLE source_items ADD COLUMN IF NOT EXISTS kind TEXT;
     CREATE INDEX IF NOT EXISTS source_items_by_episode ON source_items (episode);
-    CREATE TABLE IF NOT EXISTS auto_confirmed (
-        fact UUID PRIMARY KEY,
+    CREATE TABLE IF NOT EXISTS policy_trusted (
+        episode UUID PRIMARY KEY,
         source TEXT NOT NULL,
-        confirmation UUID NOT NULL,
-        by TEXT NOT NULL,
-        at TIMESTAMPTZ NOT NULL,
+        kind TEXT NOT NULL,
+        enabled_by TEXT NOT NULL,
+        enabled_at TIMESTAMPTZ NOT NULL,
+        raised_at TIMESTAMPTZ NOT NULL,
+        facts UUID[] NOT NULL,
+        reheld_at TIMESTAMPTZ,
+        reheld_why TEXT,
         forgotten_at TIMESTAMPTZ
     );
-    CREATE INDEX IF NOT EXISTS auto_confirmed_by_time ON auto_confirmed (at);
+    CREATE INDEX IF NOT EXISTS policy_trusted_by_time ON policy_trusted (raised_at);
 ";
 
-/// The kinds of item a source can be trusted for: those whose words are a
-/// person's own. A decision's answer is the owner's; a pull request's title
-/// and a queue row are an agent's, and stay held.
-pub const TRUSTABLE: &[&str] = &["decision"];
+/// The kinds of item a policy can trust: a decision's answer, sent as its
+/// own item, the owner's words alone.
+pub const TRUSTABLE: &[&str] = &["answer"];
 
-/// How far back the "auto-confirmed today" list reads.
+/// The most facts an organization's policies raise in a day. Past it, the
+/// rest wait for review: a writer that went wrong writes this many at most.
+pub const DAILY: usize = 30;
+
+/// How far back the "trusted today" list reads.
 pub const RECENT: Duration = Duration::hours(24);
+
+/// How far back the share of forgotten items that stops a policy is read.
+pub const FORGET_WINDOW: Duration = Duration::days(7);
+
+/// Claims no policy trusts, whatever the source: legal standing and
+/// signatures, money, people, client commitments and security. A model can
+/// state a claim the sender's own keyword check never saw, so the facts it
+/// draws are read again here. Erring toward holding is the point.
+pub static ALWAYS_HELD: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?ix)
+        \b(
+          legal | lawyers? | attorneys? | counsel | lawsuits? | courts? | litigat\w* | llc | gdpr | dpa
+        | contracts? | contractual | agreements? | addend\w* | nda | terms | licen[cs]\w* | sign(ed|s|ing|atures?)?
+        | complian\w* | money | prices? | pricing | paid | pay | pays | paying | payments? | invoices? | refunds?
+        | revenue | budgets? | costs? | fees? | salary | salaries | payroll | tax\w* | banks? | banking | stripe
+        | billing | dollars? | hire[sd]? | hiring | fired | firing | employees? | contractors? | staff
+        | wife | husband | family | clients? | customers? | hollymont | blocnav | commitments? | committed
+        | promised? | promises | deadlines? | secur\w* | passwords? | secrets? | tokens? | credentials?
+        | keys? | vulnerab\w* | breach\w* | cve | exploits? | permissions? | access
+        )\b
+        | [$€£¥]
+        ",
+    )
+    .expect("the always-held pattern compiles")
+});
+
+/// Whether no policy may trust a fact that says `content`.
+#[must_use]
+pub fn always_held(content: &str) -> bool {
+    ALWAYS_HELD.is_match(content)
+}
 
 /// `PUT sources/{name}/trusted`'s body: the kinds to trust, none to turn it off.
 #[derive(Debug, Deserialize)]
@@ -81,17 +144,36 @@ fn failed(error: impl std::fmt::Display) -> Refusal {
     Refusal::new(
         500,
         "storage",
-        "The organization's trusted sources could not be read.",
+        "The organization's trust policies could not be read.",
     )
 }
 
-/// Sets which kinds of `name`'s items are trusted, for `by`. Each kind must
-/// be one of [`TRUSTABLE`] and one the source was approved to send.
+fn refused(line: &str) -> Refusal {
+    Refusal::new(400, "bad_request", line)
+}
+
+/// Whether `grant` stands as a policy for its items of `kind`.
+fn stands(grant: &sources::Grant, kind: &str) -> bool {
+    grant.writer == sources::Writer::Github
+        && !grant.paused
+        && TRUSTABLE.contains(&kind)
+        && grant.trusted_kinds.iter().any(|one| one == kind)
+        && grant.kinds.len() == 1
+        && grant.kinds[0] == kind
+        && grant.trusted_by.is_some()
+        && grant.trusted_at.is_some()
+}
+
+/// Turns `name`'s policy on for `kinds`, for `by`, or off for none. The
+/// source must be one a GitHub workflow writes, approved for exactly the
+/// one kind, and that kind one of [`TRUSTABLE`]. The policy is written only
+/// over the approval read here, so a change to it in between refuses this.
 ///
 /// # Errors
 ///
-/// `400 bad_request` for a kind that cannot be trusted, `404 not_found` for
-/// no such source, or a refusal where the table cannot be written.
+/// `400 bad_request` for a source or kind a policy cannot trust, `404
+/// not_found` for no such source, `409 conflict` where the approval changed,
+/// or a refusal where the table cannot be written.
 pub async fn set(
     held: &Database,
     name: &str,
@@ -101,35 +183,57 @@ pub async fn set(
     let grant = sources::grant(held, name)
         .await?
         .ok_or_else(|| Refusal::not_found("No such source."))?;
-    if !trusting.kinds.is_empty() && grant.writer == sources::Writer::Owner {
-        return Err(Refusal::new(
-            400,
-            "bad_request",
-            "A source a person's sign-in writes cannot be trusted: an agent in their terminal can write as it.",
-        ));
-    }
-    let mut kinds: Vec<String> = Vec::new();
-    for kind in &trusting.kinds {
-        if !TRUSTABLE.contains(&kind.as_str()) || !grant.kinds.contains(kind) {
-            return Err(Refusal::new(
-                400,
-                "bad_request",
-                "Only a person's own words can be trusted: decisions, from a source approved to send them.",
+    let mut kinds: Vec<String> = trusting.kinds.clone();
+    kinds.sort();
+    kinds.dedup();
+    if !kinds.is_empty() {
+        if grant.writer != sources::Writer::Github {
+            return Err(refused(
+                "A source a person's sign-in writes cannot be trusted: an agent in their terminal can write as it.",
             ));
         }
-        if !kinds.contains(kind) {
-            kinds.push(kind.clone());
+        if kinds.len() != 1 || !TRUSTABLE.contains(&kinds[0].as_str()) {
+            return Err(refused(
+                "Only a decision's answer, the owner's own words, can be trusted.",
+            ));
+        }
+        if grant.kinds != kinds {
+            return Err(refused(
+                "A trusted source is approved for that one kind alone: approve another source for its other kinds.",
+            ));
         }
     }
+    let on = !kinds.is_empty();
     let mut tx = held.begin().await.map_err(failed)?;
-    sqlx::query("UPDATE source_grants SET trusted_kinds = $2, trusted_by = $3 WHERE name = $1")
-        .bind(name)
-        .bind(&kinds)
-        .bind(if kinds.is_empty() { None } else { Some(by) })
-        .execute(&mut *tx)
-        .await
-        .map_err(failed)?;
+    let written = sqlx::query(
+        "UPDATE source_grants SET trusted_kinds = $2, trusted_by = $3, trusted_at = $4,
+             trust_stopped = CASE WHEN $5 THEN NULL ELSE trust_stopped END
+         WHERE name = $1 AND kinds = $6 AND scopes = $7 AND writer = $8
+           AND repository IS NOT DISTINCT FROM $9 AND workflow IS NOT DISTINCT FROM $10
+           AND environment IS NOT DISTINCT FROM $11",
+    )
+    .bind(name)
+    .bind(&kinds)
+    .bind(on.then_some(by))
+    .bind(on.then(Utc::now))
+    .bind(on)
+    .bind(&grant.kinds)
+    .bind(&grant.scopes)
+    .bind(grant.writer.as_str())
+    .bind(&grant.repository)
+    .bind(&grant.workflow)
+    .bind(&grant.environment)
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
     tx.commit().await.map_err(failed)?;
+    if written.rows_affected() == 0 {
+        return Err(Refusal::new(
+            409,
+            "conflict",
+            "The source's approval changed while the policy was set. Read it again.",
+        ));
+    }
     sources::grant(held, name)
         .await?
         .ok_or_else(|| Refusal::not_found("No such source."))
@@ -157,128 +261,9 @@ async fn item_of(
     .transpose()
 }
 
-/// The source whose trust confirms `fact`, and who trusted it, or none where
-/// the fact stays held: see the module's list.
-async fn trusting(
-    held: &Database,
-    store: &Postgres,
-    authorizer: &dyn Authorizer,
-    organization: Uuid,
-    fact: Id,
-    apart: &HashSet<Id>,
-) -> Result<Option<(String, String)>, Refusal> {
-    let Some(found) = store.fact(fact).await.map_err(failed)? else {
-        return Ok(None);
-    };
-    if found.superseded_by.is_some() || found.trust >= Trust::Tool || found.contests.is_some() {
-        return Ok(None);
-    }
-    let mut source: Option<String> = None;
-    for episode in found.derived_from.iter().chain(found.reinforced_by.iter()) {
-        /* Every episode under it was read apart in this pass, or the model may have been shown other words. */
-        if !apart.contains(episode) {
-            return Ok(None);
-        }
-        let Some((name, kind)) = item_of(held, *episode).await? else {
-            return Ok(None);
-        };
-        if source.as_deref().is_some_and(|known| known != name) {
-            return Ok(None);
-        }
-        let Some(grant) = sources::grant(held, &name).await? else {
-            return Ok(None);
-        };
-        let trusted = kind.as_ref().is_some_and(|kind| {
-            TRUSTABLE.contains(&kind.as_str())
-                && grant.trusted_kinds.contains(kind)
-                && grant.kinds.contains(kind)
-        });
-        let in_scope = matches!(&found.scope, Scope::Project(name) if grant.scopes.contains(name));
-        if !trusted
-            || !in_scope
-            || grant.paused
-            || grant.workflow_changed
-            || grant.writer == sources::Writer::Owner
-        {
-            return Ok(None);
-        }
-        source = Some(name);
-    }
-    let Some(name) = source else {
-        return Ok(None);
-    };
-    let Some(by) = sources::grant(held, &name)
-        .await?
-        .and_then(|grant| grant.trusted_by)
-    else {
-        return Ok(None);
-    };
-    /* The person's word holds only while they still decide for the organization. */
-    let Some(account) = by.strip_prefix("account:") else {
-        return Ok(None);
-    };
-    match authorizer.still(account, organization).await {
-        Ok(role) if role.decides() => Ok(Some((name, by))),
-        _ => Ok(None),
-    }
-}
-
-/// Confirms each of `facts` a trusted source's items alone support, each of
-/// them read apart in the same pass (`apart`), in the name of the person who
-/// trusted it, and records it. Returns the facts
-/// confirmed. A fact that cannot be confirmed now stays held.
-#[allow(clippy::implicit_hasher)]
-pub async fn confirm_trusted(
-    held: &Database,
-    store: &Postgres,
-    authorizer: &dyn Authorizer,
-    organization: Uuid,
-    facts: &[Id],
-    apart: &HashSet<Id>,
-) -> Vec<Id> {
-    let mut confirmed = Vec::new();
-    for &fact in facts {
-        let Ok(Some((source, by))) =
-            trusting(held, store, authorizer, organization, fact, apart).await
-        else {
-            continue;
-        };
-        /* Asked again just before confirming, so a switch turned off, a pause or new pins in between are kept to that moment. */
-        let again = trusting(held, store, authorizer, organization, fact, apart).await;
-        if !matches!(&again, Ok(Some((name, _))) if *name == source) {
-            continue;
-        }
-        /* Confirmed since, replaced since, or a failure: it stays as it is, and a later pass that asserts it again tries again. */
-        let Ok(episode) = store.confirm(fact, &by).await else {
-            continue;
-        };
-        let recorded = async {
-            let mut tx = held.begin().await.map_err(failed)?;
-            sqlx::query(
-                "INSERT INTO auto_confirmed (fact, source, confirmation, by, at)
-                 VALUES ($1, $2, $3, $4, $5) ON CONFLICT (fact) DO NOTHING",
-            )
-            .bind(fact.0)
-            .bind(&source)
-            .bind(episode.0)
-            .bind(&by)
-            .bind(Utc::now())
-            .execute(&mut *tx)
-            .await
-            .map_err(failed)?;
-            tx.commit().await.map_err(failed)
-        }
-        .await;
-        if recorded.is_ok() {
-            confirmed.push(fact);
-        }
-    }
-    confirmed
-}
-
-/// Of `episodes`, those that are a source's items of a kind that can be
-/// trusted, to be consolidated apart. Where the table cannot be read, none,
-/// and their facts then stay held, since they were not read apart.
+/// Of `episodes`, those that are a source's items of a kind a policy can
+/// trust, to be consolidated apart. Where the table cannot be read, none,
+/// and nothing is raised, since nothing was read apart.
 pub async fn apart(held: &Database, episodes: &[Id]) -> HashSet<Id> {
     let ids: Vec<Uuid> = episodes.iter().map(|id| id.0).collect();
     let kinds: Vec<String> = TRUSTABLE.iter().map(|kind| (*kind).to_owned()).collect();
@@ -298,83 +283,378 @@ pub async fn apart(held: &Database, episodes: &[Id]) -> HashSet<Id> {
     read.await.unwrap_or_default().into_iter().map(Id).collect()
 }
 
-/// One fact a trusted source's word confirmed.
-#[derive(Clone, Debug, Serialize)]
-pub struct AutoConfirmed {
-    pub fact: Uuid,
-    pub source: String,
-    pub confirmation: Uuid,
-    pub by: String,
-    pub at: DateTime<Utc>,
+/// How many facts the organization's policies raised in the last day.
+async fn raised_today(held: &Database) -> Result<usize, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let count: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(cardinality(facts)), 0)::BIGINT FROM policy_trusted WHERE raised_at > $1",
+    )
+    .bind(Utc::now() - Duration::days(1))
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(usize::try_from(count).unwrap_or(usize::MAX))
 }
 
-/// The facts confirmed by trust in the last [`RECENT`], newest first, not
-/// forgotten since.
-///
-/// # Errors
-///
-/// A refusal where the table cannot be read.
-pub async fn recent(held: &Database) -> Result<Vec<AutoConfirmed>, Refusal> {
+/// The facts drawn from `episode`, where a policy may raise it: each one's
+/// every episode read apart in this pass, contesting nothing, in an approved
+/// project, and saying nothing always held. None where any fails.
+async fn clean_facts(
+    store: &Postgres,
+    grant: &sources::Grant,
+    episode: Id,
+    apart: &HashSet<Id>,
+) -> Option<Vec<Id>> {
+    let mut clean = Vec::new();
+    for fact in store.derived_from(&[episode]).await.ok()? {
+        let found = store.fact(fact).await.ok()??;
+        if found.superseded_by.is_some() {
+            continue;
+        }
+        let in_scope = matches!(&found.scope, Scope::Project(name) if grant.scopes.contains(name));
+        let read_apart = found
+            .derived_from
+            .iter()
+            .chain(found.reinforced_by.iter())
+            .all(|one| apart.contains(one));
+        if !in_scope || !read_apart || found.contests.is_some() || always_held(&found.content) {
+            return None;
+        }
+        clean.push(fact);
+    }
+    (!clean.is_empty()).then_some(clean)
+}
+
+/// Raises each of `consolidated` that a standing policy trusts, read apart
+/// in this pass (`apart`), and records it. Returns the episodes raised.
+/// Anything that cannot be decided now stays held.
+#[allow(clippy::implicit_hasher)]
+pub async fn raise(
+    held: &Database,
+    store: &Postgres,
+    authorizer: &dyn Authorizer,
+    organization: Uuid,
+    consolidated: &[Id],
+    apart: &HashSet<Id>,
+) -> Vec<Id> {
+    let mut raised = Vec::new();
+    let Ok(mut today) = raised_today(held).await else {
+        return raised;
+    };
+    let mut roles: HashMap<String, bool> = HashMap::new();
+    for &episode in consolidated.iter().filter(|one| apart.contains(one)) {
+        let Ok(Some((name, Some(kind)))) = item_of(held, episode).await else {
+            continue;
+        };
+        let Ok(Some(grant)) = sources::grant(held, &name).await else {
+            continue;
+        };
+        if !stands(&grant, &kind) {
+            continue;
+        }
+        let (Some(by), Some(at)) = (grant.trusted_by.clone(), grant.trusted_at) else {
+            continue;
+        };
+        if !decides(authorizer, organization, &by, &mut roles).await {
+            continue;
+        }
+        let Some(facts) = clean_facts(store, &grant, episode, apart).await else {
+            continue;
+        };
+        if today + facts.len() > DAILY {
+            continue;
+        }
+        if !matches!(store.set_trust(episode, Trust::Tool).await, Ok(true)) {
+            continue;
+        }
+        let ids: Vec<Uuid> = facts.iter().map(|fact| fact.0).collect();
+        let recorded = async {
+            let mut tx = held.begin().await.map_err(failed)?;
+            sqlx::query(
+                "INSERT INTO policy_trusted (episode, source, kind, enabled_by, enabled_at, raised_at, facts)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7)
+                 ON CONFLICT (episode) DO UPDATE SET source = $2, kind = $3, enabled_by = $4,
+                     enabled_at = $5, raised_at = $6, facts = $7,
+                     reheld_at = NULL, reheld_why = NULL, forgotten_at = NULL"
+            )
+            .bind(episode.0)
+            .bind(&name)
+            .bind(&kind)
+            .bind(&by)
+            .bind(at)
+            .bind(Utc::now())
+            .bind(&ids)
+            .execute(&mut *tx)
+            .await
+            .map_err(failed)?;
+            tx.commit().await.map_err(failed)
+        }
+        .await;
+        if recorded.is_err() {
+            /* Unrecorded trust is trust nobody can see or undo: it goes back. */
+            let _ = store.set_trust(episode, Trust::Untrusted).await;
+            continue;
+        }
+        today += facts.len();
+        raised.push(episode);
+    }
+    raised
+}
+
+/// Whether `by` (`account:<id>`) is an owner or admin of `organization` now,
+/// asked once a pass for each.
+async fn decides(
+    authorizer: &dyn Authorizer,
+    organization: Uuid,
+    by: &str,
+    roles: &mut HashMap<String, bool>,
+) -> bool {
+    if let Some(known) = roles.get(by) {
+        return *known;
+    }
+    let decides = match by.strip_prefix("account:") {
+        Some(account) => authorizer
+            .still(account, organization)
+            .await
+            .is_ok_and(crate::Role::decides),
+        None => false,
+    };
+    roles.insert(by.to_owned(), decides);
+    decides
+}
+
+/// One episode a policy raised and still holds raised.
+struct Standing {
+    episode: Uuid,
+    source: String,
+    kind: String,
+    enabled_by: String,
+    enabled_at: DateTime<Utc>,
+}
+
+/// Lowers every episode a policy raised whose policy no longer stands, so
+/// its facts are held again, unless a person confirmed them. With no
+/// `authorizer`, only the policy itself is asked, not the person's role.
+/// Returns how many were lowered. One that cannot be lowered now is tried
+/// again on the next pass.
+pub async fn rehold(
+    held: &Database,
+    store: &Postgres,
+    authorizer: Option<&dyn Authorizer>,
+    organization: Uuid,
+) -> usize {
+    let Ok(standing) = standing(held).await else {
+        return 0;
+    };
+    let mut grants: HashMap<String, Option<sources::Grant>> = HashMap::new();
+    let mut roles: HashMap<String, bool> = HashMap::new();
+    let mut lowered = 0;
+    for one in standing {
+        if !grants.contains_key(&one.source) {
+            let grant = sources::grant(held, &one.source).await.ok().flatten();
+            grants.insert(one.source.clone(), grant);
+        }
+        let grant = grants.get(&one.source).and_then(Option::as_ref);
+        let mut still = grant.is_some_and(|grant| {
+            stands(grant, &one.kind)
+                && grant.trusted_at == Some(one.enabled_at)
+                && grant.trusted_by.as_deref() == Some(one.enabled_by.as_str())
+        });
+        if still {
+            if let Some(authorizer) = authorizer {
+                still = decides(authorizer, organization, &one.enabled_by, &mut roles).await;
+            }
+        }
+        if still {
+            continue;
+        }
+        if store
+            .set_trust(Id(one.episode), Trust::Untrusted)
+            .await
+            .is_err()
+        {
+            continue;
+        }
+        let why = if grant.is_none() {
+            "the source was forgotten"
+        } else {
+            "the policy no longer stands"
+        };
+        if reheld(held, one.episode, why).await.is_ok() {
+            lowered += 1;
+        }
+    }
+    lowered
+}
+
+async fn standing(held: &Database) -> Result<Vec<Standing>, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     let rows = sqlx::query(
-        "SELECT * FROM auto_confirmed WHERE at > $1 AND forgotten_at IS NULL ORDER BY at DESC",
+        "SELECT episode, source, kind, enabled_by, enabled_at FROM policy_trusted
+         WHERE reheld_at IS NULL AND forgotten_at IS NULL",
     )
-    .bind(Utc::now() - RECENT)
     .fetch_all(&mut *tx)
     .await
     .map_err(failed)?;
     tx.commit().await.map_err(failed)?;
     rows.iter()
         .map(|row| {
-            Ok(AutoConfirmed {
-                fact: row.try_get("fact").map_err(failed)?,
+            Ok(Standing {
+                episode: row.try_get("episode").map_err(failed)?,
                 source: row.try_get("source").map_err(failed)?,
-                confirmation: row.try_get("confirmation").map_err(failed)?,
-                by: row.try_get("by").map_err(failed)?,
-                at: row.try_get("at").map_err(failed)?,
+                kind: row.try_get("kind").map_err(failed)?,
+                enabled_by: row.try_get("enabled_by").map_err(failed)?,
+                enabled_at: row.try_get("enabled_at").map_err(failed)?,
             })
         })
         .collect()
 }
 
-/// The fact `fact` trust confirmed and nobody forgot since, if it is one.
+async fn reheld(held: &Database, episode: Uuid, why: &str) -> Result<(), Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    sqlx::query("UPDATE policy_trusted SET reheld_at = $2, reheld_why = $3 WHERE episode = $1")
+        .bind(episode)
+        .bind(Utc::now())
+        .bind(why)
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    tx.commit().await.map_err(failed)
+}
+
+/// One item a policy trusted, with the facts drawn from it, as `GET
+/// policy-trusted` lists it.
+#[derive(Clone, Debug, Serialize)]
+pub struct PolicyTrusted {
+    pub episode: Uuid,
+    pub facts: Vec<Uuid>,
+    pub source: String,
+    pub kind: String,
+    pub enabled_by: String,
+    pub enabled_at: DateTime<Utc>,
+    pub at: DateTime<Utc>,
+}
+
+fn listed(row: &sqlx::postgres::PgRow) -> Result<PolicyTrusted, Refusal> {
+    Ok(PolicyTrusted {
+        episode: row.try_get("episode").map_err(failed)?,
+        facts: row.try_get("facts").map_err(failed)?,
+        source: row.try_get("source").map_err(failed)?,
+        kind: row.try_get("kind").map_err(failed)?,
+        enabled_by: row.try_get("enabled_by").map_err(failed)?,
+        enabled_at: row.try_get("enabled_at").map_err(failed)?,
+        at: row.try_get("raised_at").map_err(failed)?,
+    })
+}
+
+/// The items policies raised in the last [`RECENT`] and still hold raised,
+/// newest first.
 ///
 /// # Errors
 ///
 /// A refusal where the table cannot be read.
-pub async fn one(held: &Database, fact: Uuid) -> Result<Option<AutoConfirmed>, Refusal> {
+pub async fn recent(held: &Database) -> Result<Vec<PolicyTrusted>, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
-    let row = sqlx::query("SELECT * FROM auto_confirmed WHERE fact = $1 AND forgotten_at IS NULL")
-        .bind(fact)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(failed)?;
+    let rows = sqlx::query(
+        "SELECT * FROM policy_trusted WHERE raised_at > $1
+           AND reheld_at IS NULL AND forgotten_at IS NULL ORDER BY raised_at DESC",
+    )
+    .bind(Utc::now() - RECENT)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(failed)?;
     tx.commit().await.map_err(failed)?;
-    row.map(|row| -> Result<AutoConfirmed, Refusal> {
-        Ok(AutoConfirmed {
-            fact: row.try_get("fact").map_err(failed)?,
-            source: row.try_get("source").map_err(failed)?,
-            confirmation: row.try_get("confirmation").map_err(failed)?,
-            by: row.try_get("by").map_err(failed)?,
-            at: row.try_get("at").map_err(failed)?,
-        })
-    })
-    .transpose()
+    rows.iter().map(listed).collect()
 }
 
-/// Marks `fact`'s automatic confirmation as forgotten.
+/// The item a policy raised, and still holds raised, that one of `episodes`
+/// is: what `why` names as a fact's voucher, and what Forget takes.
 ///
 /// # Errors
 ///
-/// A refusal where the table cannot be written.
-pub async fn forgotten(held: &Database, fact: Uuid) -> Result<(), Refusal> {
+/// A refusal where the table cannot be read.
+pub async fn voucher(held: &Database, episodes: &[Id]) -> Result<Option<PolicyTrusted>, Refusal> {
+    let ids: Vec<Uuid> = episodes.iter().map(|id| id.0).collect();
     let mut tx = held.begin().await.map_err(failed)?;
-    sqlx::query("UPDATE auto_confirmed SET forgotten_at = $2 WHERE fact = $1")
-        .bind(fact)
+    let row = sqlx::query(
+        "SELECT * FROM policy_trusted WHERE episode = ANY($1)
+           AND reheld_at IS NULL AND forgotten_at IS NULL LIMIT 1",
+    )
+    .bind(&ids)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    row.as_ref().map(listed).transpose()
+}
+
+/// Records that the item `episode` a policy raised was forgotten, and turns
+/// the source's policy off once more than one in ten of the items it raised
+/// in [`FORGET_WINDOW`] were forgotten. Returns whether it turned it off.
+///
+/// # Errors
+///
+/// A refusal where the tables cannot be written.
+pub async fn forgotten(held: &Database, episode: Uuid, source: &str) -> Result<bool, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    sqlx::query("UPDATE policy_trusted SET forgotten_at = $2 WHERE episode = $1")
+        .bind(episode)
         .bind(Utc::now())
         .execute(&mut *tx)
         .await
         .map_err(failed)?;
+    let row = sqlx::query(
+        "SELECT COUNT(*)::BIGINT AS raised, COUNT(forgotten_at)::BIGINT AS forgotten
+         FROM policy_trusted WHERE source = $1 AND raised_at > $2",
+    )
+    .bind(source)
+    .bind(Utc::now() - FORGET_WINDOW)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(failed)?;
+    let raised: i64 = row.try_get("raised").map_err(failed)?;
+    let forgotten: i64 = row.try_get("forgotten").map_err(failed)?;
+    let stop = forgotten * 10 > raised;
+    if stop {
+        sqlx::query(
+            "UPDATE source_grants SET trusted_kinds = '{}', trusted_by = NULL, trusted_at = NULL,
+                 trust_stopped = $2 WHERE name = $1",
+        )
+        .bind(source)
+        .bind(format!(
+            "Turned off by the service: {forgotten} of the {raised} items it trusted in the last week were forgotten."
+        ))
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    }
     tx.commit().await.map_err(failed)?;
-    Ok(())
+    Ok(stop)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::always_held;
+
+    #[test]
+    fn claims_about_law_money_people_clients_and_security_are_always_held() {
+        for held in [
+            "Fly.io's data processing addendum is signed.",
+            "Folio costs $12 a month.",
+            "The contractor starts on Monday.",
+            "Hollymont's site launches on Friday.",
+            "The deploy token is kept in the memory-feed environment.",
+            "The customer agreed to the new terms.",
+        ] {
+            assert!(always_held(held), "{held}");
+        }
+        for trusted in [
+            "The memory map follows the workspace accent.",
+            "Settings pages use two columns with hairline sections.",
+            "The legend leads with the organization's own facts.",
+        ] {
+            assert!(!always_held(trusted), "{trusted}");
+        }
+    }
 }

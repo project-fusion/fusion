@@ -268,11 +268,7 @@ impl Worker {
     /// be read, or the model fails in a way the pass cannot hand back.
     pub async fn pass(&self, organization: Uuid) -> Result<Pass> {
         let store = self.stores.store(organization).await?;
-        // Requests nothing needs go first, with any words they still held,
-        // whether or not the settings answer or a model runs.
-        crate::requests::sweep(&self.stores.held(organization)?, chrono::Utc::now())
-            .await
-            .map_err(|refusal| Error::Storage(refusal.message))?;
+        self.sweep(&store, organization).await?;
         let settings = self
             .authorizer
             .organization(organization)
@@ -420,8 +416,8 @@ impl Worker {
     }
 
     /// After a pass: forgets the old episodes of source items consolidated
-    /// again, then confirms the facts a trusted source's items alone support
-    /// as they are drawn (`crate::trusted`).
+    /// again, then raises the items read apart that a standing trust policy
+    /// trusts (`crate::trusted`).
     async fn after(
         &self,
         store: &Postgres,
@@ -432,21 +428,25 @@ impl Worker {
         let consolidated = matches!(outcome, Ok(Pass::Consolidated { .. }));
         self.settle_replaced(store, organization, consolidated)
             .await;
-        let Ok(Pass::Consolidated { asserted, .. }) = outcome else {
-            return;
-        };
         let Ok(held) = self.stores.held(organization) else {
             return;
         };
-        crate::trusted::confirm_trusted(
-            &held,
-            store,
-            self.authorizer.as_ref(),
-            organization,
-            asserted,
-            apart,
-        )
-        .await;
+        if let Ok(Pass::Consolidated { episodes, .. }) = outcome {
+            let authorizer = self.authorizer.as_ref();
+            crate::trusted::raise(&held, store, authorizer, organization, episodes, apart).await;
+        }
+    }
+
+    /// What every pass does first, whether or not the settings answer or a
+    /// model runs: requests nothing needs go, with any words they still held,
+    /// and what a trust policy that no longer stands raised is held again.
+    async fn sweep(&self, store: &Postgres, organization: Uuid) -> Result<()> {
+        let held = self.stores.held(organization)?;
+        crate::requests::sweep(&held, chrono::Utc::now())
+            .await
+            .map_err(|refusal| Error::Storage(refusal.message))?;
+        crate::trusted::rehold(&held, store, Some(self.authorizer.as_ref()), organization).await;
+        Ok(())
     }
 
     async fn settle_replaced(&self, store: &Postgres, organization: Uuid, consolidated: bool) {
