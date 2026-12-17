@@ -205,9 +205,9 @@ type Entry = HelixHeadlessOption | (DataOption & { href?: undefined })
  * @cssstate error - While `error-text` is set.
  * @cssstate invalid - The control has an error to show, from the browser's validation or from your `feedback`.
  * @cssstate listening - While the field listens for dictation. The element sets `--dictation-level` on itself meanwhile, from 0 to 1, for a meter.
- * @cssstate voice-sent - While the field listens through an engine that sends the voice off the device, when `voice-where` shows.
  * @cssstate loading - While `loading` is set.
  * @cssstate no-results - A filter hid every option of a list that has some.
+ * @cssstate voice-sent - While the field listens through an engine that sends the voice off the device, when `voice-where` shows.
  */
 @customElement('helix-headless-listbox')
 export class HelixHeadlessListbox extends MixinVoice(

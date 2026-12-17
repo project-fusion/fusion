@@ -94,11 +94,14 @@ const listen = (
       },
       final: (text) => told.push(`final ${text}`),
       partial: (text) => told.push(`partial ${text}`),
-      where: options.where
-        ? (company, hosts) => told.push(`where ${company ?? 'device'} ${hosts.join(' ')}`.trim())
-        : undefined,
+      ...(options.where
+        ? {
+            where: (company: string | undefined, hosts: readonly string[]) =>
+              told.push(`where ${company ?? 'device'} ${hosts.join(' ')}`.trim()),
+          }
+        : {}),
     }
-    recognizeSpeech(lang, listener, { local: options.local, meter: false, scope })
+    recognizeSpeech(lang, listener, { local: options.local === true, meter: false, scope })
   })
 
 describe('recognizeSpeech', () => {
@@ -317,7 +320,7 @@ describe('onDevice', () => {
     const stops: string[] = []
     const one: SpeechEngine = {
       available: () => true,
-      company: hosts.length > 0 ? 'Deepgram' : undefined,
+      ...(hosts.length > 0 ? { company: 'Deepgram' } : {}),
       hosts,
       listen: ({ listener }) => {
         if (reports) {
