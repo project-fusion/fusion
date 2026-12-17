@@ -34,9 +34,10 @@ import { styles } from './megamenu-root.css.js'
  * @cssproperty --megamenu-background-color - The panel's fill. Inside an App Header it is the bar's
  *   fill, the page's ground under an opaque bar and the bar's glass under a glass one, and
  *   elsewhere the page's ground.
+ * @cssproperty --megamenu-border-color - The color of the panel's edge. Follows
+ *   `--helix-color-border-floating`, as every floating panel's edge does.
  * @cssproperty --megamenu-border-width - The width of the panel's edge. Follows
- *   `--helix-border-floating`, a hairline, which is drawn in dark mode only. Set it to `0` for
- *   the shadow alone.
+ *   `--helix-border-floating`, a hairline. Set it to `0` for the shadow alone.
  * @cssproperty --megamenu-column-size - The minimum width of a column before the grid wraps.
  * @cssproperty --megamenu-duration - How long the panel takes to open and close.
  * @cssproperty --megamenu-full-size - The maximum width of the band's contents, which are centered in it.
