@@ -239,6 +239,9 @@ export const MixinVoice = <T extends Constructor<HelixElement>>(Base: T) => {
     /** Where the current guess sits in the field's value. */
     private guess: [number, number] = [0, 0]
 
+    /** The field's value as dictation last left it, to tell a write from elsewhere. */
+    private wrote = ''
+
     /** Whether the field is listening for dictation now. */
     get listening(): boolean {
       return this.heard
@@ -321,6 +324,7 @@ export const MixinVoice = <T extends Constructor<HelixElement>>(Base: T) => {
         field.selectionStart ?? field.value.length,
         field.selectionEnd ?? field.value.length,
       ]
+      this.wrote = field.value
       this.heard = true
       this.said = this.listeningLabel
       ;(this as unknown as { toggleState(name: string, on: boolean): void }).toggleState(
@@ -392,7 +396,7 @@ export const MixinVoice = <T extends Constructor<HelixElement>>(Base: T) => {
       const session = this.session
       /* Quiet first, so a guess the engine sends as it stops lands nowhere. */
       this.ended('dropped')
-      if (field && end > start) {
+      if (field && end > start && field.value === this.wrote) {
         field.setRangeText('', start, end, 'end')
         field.dispatchEvent(
           new InputEvent('input', {
@@ -461,11 +465,19 @@ export const MixinVoice = <T extends Constructor<HelixElement>>(Base: T) => {
       if (!field || !this.heard) {
         return
       }
+      /* The value changed under the guess, from a script or a framework
+         setting `value`, so the old range points at other text. The guess
+         starts again at the caret, and what it held is gone with the write. */
+      if (field.value !== this.wrote) {
+        const at = field.selectionEnd ?? field.value.length
+        this.guess = [at, at]
+      }
       const [start, end] = this.guess
       const before = field.value.slice(0, start)
       const spaced =
         text !== '' && before !== '' && !/\s$/.test(before) && !JOINS.test(text) ? ` ${text}` : text
       field.setRangeText(spaced, start, end, 'end')
+      this.wrote = field.value
       this.guess = settled
         ? [start + spaced.length, start + spaced.length]
         : [start, start + spaced.length]

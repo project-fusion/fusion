@@ -216,6 +216,31 @@ const typeSpace = (element: Field): void => {
   control.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, data: ' ' }))
 }
 
+describe('a value written while listening', () => {
+  test('starts the guess again at the caret, leaving no earlier guess behind', async () => {
+    const engine = fakeEngine()
+    const element = await field(
+      '<helix-headless-chat-composer voice label="Message"></helix-headless-chat-composer>',
+      engine,
+    )
+    ;(part(element, 'voice') as HTMLElement).click()
+    engine.heard[0]?.final('Draft one.')
+    engine.heard[0]?.partial('Move')
+    engine.heard[0]?.partial('Move the')
+    await element.updateComplete
+    expect(element.value).toBe('Draft one. Move the')
+    element.value = ''
+    await element.updateComplete
+    engine.heard[0]?.partial('Move the gym')
+    engine.heard[0]?.partial('Move the gym class')
+    await element.updateComplete
+    expect(element.value).toBe('Move the gym class')
+    engine.heard[0]?.final('Move the gym class to Friday')
+    await element.updateComplete
+    expect(element.value).toBe('Move the gym class to Friday')
+  })
+})
+
 describe('Escape while listening', () => {
   test('drops the guess under way, keeps the settled phrases, and says so', async () => {
     const engine = fakeEngine()
