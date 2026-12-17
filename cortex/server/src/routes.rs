@@ -254,6 +254,56 @@ async fn quoted(on: &On<'_>, facts: &[Id]) -> Result<HashMap<Uuid, String>, Refu
         .collect())
 }
 
+/// The projects a graph names: every one its facts and episodes are in, for
+/// a reading of every scope, else the ones the reading named.
+fn projects_of<'a>(
+    graph: &'a fusion_cortex_engram::graph::Graph,
+    reading: &'a Reading,
+) -> Vec<&'a str> {
+    let mut projects: Vec<&str> = if reading.every {
+        graph
+            .facts
+            .iter()
+            .map(|fact| &fact.scope)
+            .chain(graph.episodes.iter().map(|episode| &episode.scope))
+            .filter_map(|scope| match scope {
+                Scope::Project(name) => Some(name.as_str()),
+                _ => None,
+            })
+            .collect()
+    } else {
+        reading
+            .scopes
+            .iter()
+            .filter_map(|scope| match scope {
+                Scope::Project(name) => Some(name.as_str()),
+                _ => None,
+            })
+            .collect()
+    };
+    if reading.every {
+        projects.sort_unstable();
+        projects.dedup();
+    }
+    projects
+}
+
+/// `why` with each source's summary left out, for a reader that joins it
+/// from the graph's episodes by id.
+fn drop_summaries(why: &mut Value) {
+    if let Value::Object(facts) = why {
+        for lineage in facts.values_mut() {
+            if let Some(Value::Array(sources)) = lineage.get_mut("sources") {
+                for source in sources {
+                    if let Value::Object(fields) = source {
+                        fields.remove("summary");
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// `why`, each fact's lineage as the graph gives it, with the kind and the
 /// link of each source episode a source item wrote, and null for the rest.
 fn with_origins(mut why: Value, origins: &HashMap<Uuid, sources::Origin>) -> Value {
@@ -627,6 +677,9 @@ impl Server {
             .unwrap_or(100)
             .clamp(1, 500);
         let held = asked.get("held").map(String::as_str) == Some("true");
+        if asked.get("contested").map(String::as_str) == Some("true") {
+            return Self::contested(on).await;
+        }
         let scope = match asked.get("scope").map(String::as_str) {
             None => None,
             Some("organization") => Some(Scope::Organization),
@@ -651,6 +704,36 @@ impl Server {
             StatusCode::OK,
             json!({ "facts": facts, "next": page.next, "changes": page.changes }),
         ))
+    }
+
+    /// `GET facts?contested=true`: every current fact that contests another,
+    /// and each fact it contests, in one read, so a page that settles them
+    /// sees whole chains however it pages the rest.
+    /// It is an owner's or admin's, as settling a contest is: held facts are
+    /// in it.
+    async fn contested(on: &On<'_>) -> Answered {
+        if !on.caller.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin reads the facts in contest.",
+            ));
+        }
+        let current = on.store.current_facts().await.map_err(stored)?;
+        let named: std::collections::HashSet<Id> = current
+            .iter()
+            .filter_map(|fact| fact.contests.map(|other| [fact.id, other]))
+            .flatten()
+            .collect();
+        let chosen: Vec<&fusion_cortex_engram::Fact> = current
+            .iter()
+            .filter(|fact| named.contains(&fact.id))
+            .collect();
+        let ids: Vec<Id> = chosen.iter().map(|fact| fact.id).collect();
+        let sources = quoted(on, &ids).await?;
+        let facts: Vec<Value> = chosen
+            .iter()
+            .map(|fact| with_source(fact_json(fact), &sources))
+            .collect();
+        Ok(answer(StatusCode::OK, json!({ "facts": facts })))
     }
 
     /// `GET facts/{id}/why`: a fact, its sources and its reinforcements,
@@ -725,7 +808,15 @@ impl Server {
             }
         }
         .quarantine();
-        let graph = on.store.graph(&reading).await.map_err(stored)?;
+        let mut graph = on.store.graph(&reading).await.map_err(stored)?;
+        // A map asks for the newest facts only, so the read stays the same
+        // size however much memory holds.
+        let most: Option<usize> = asked
+            .get("most")
+            .and_then(|most| most.parse().ok())
+            .map(|most: usize| most.clamp(1, GRAPH_MOST));
+        let total = most.map(|most| graph.newest(most));
+        let compact = asked.get("compact").map(String::as_str) == Some("1");
         // Where each episode the graph holds came from, for those a source
         // item wrote; a map without it still draws.
         let cited: Vec<Uuid> = graph.episodes.iter().map(|moment| moment.id.0).collect();
@@ -737,31 +828,7 @@ impl Server {
                 "The graph holds too much to send at once. Name fewer scopes.",
             ));
         }
-        let mut projects: Vec<&str> = if reading.every {
-            graph
-                .facts
-                .iter()
-                .map(|fact| &fact.scope)
-                .chain(graph.episodes.iter().map(|episode| &episode.scope))
-                .filter_map(|scope| match scope {
-                    Scope::Project(name) => Some(name.as_str()),
-                    _ => None,
-                })
-                .collect()
-        } else {
-            reading
-                .scopes
-                .iter()
-                .filter_map(|scope| match scope {
-                    Scope::Project(name) => Some(name.as_str()),
-                    _ => None,
-                })
-                .collect()
-        };
-        if reading.every {
-            projects.sort_unstable();
-            projects.dedup();
-        }
+        let projects = projects_of(&graph, &reading);
         // The owners came in the graph's own snapshot, in no second read.
         let sources: HashMap<Uuid, String> = graph
             .owners
@@ -777,20 +844,26 @@ impl Server {
             .iter()
             .map(|node| with_source(json!(node), &sources))
             .collect();
-        Ok(answer(
-            StatusCode::OK,
-            json!({
-                "format": "cortex.brain/1",
-                "org": on.caller.organization,
-                "generated": Utc::now(),
-                "seq": graph.seq.unwrap_or(0),
-                "projects": projects,
-                "why": with_origins(json!(graph.why()), &origins),
-                "facts": nodes,
-                "episodes": graph.episodes,
-                "edges": graph.edges,
-            }),
-        ))
+        let mut why = with_origins(json!(graph.why()), &origins);
+        if compact {
+            drop_summaries(&mut why);
+        }
+        let mut body = json!({
+            "format": "cortex.brain/1",
+            "org": on.caller.organization,
+            "generated": Utc::now(),
+            "seq": graph.seq.unwrap_or(0),
+            "projects": projects,
+            "why": why,
+            "facts": nodes,
+            "episodes": graph.episodes,
+            "edges": graph.edges,
+        });
+        if let Some(total) = total {
+            body["total"] = json!(total);
+            body["capped"] = json!(total > graph.facts.len());
+        }
+        Ok(answer(StatusCode::OK, body))
     }
 
     /// `POST facts/{id}/confirm`: a person vouches for a fact from their own
