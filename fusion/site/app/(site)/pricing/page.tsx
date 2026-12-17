@@ -1,10 +1,10 @@
 import Link from 'next/link'
 import { PageHero } from '@/components/page-hero/page-hero'
 import {
+  APP,
   COLUMNS,
   COMPARE_NOTE,
   CONTACT_PLANS,
-  FOLIO,
   FOLIO_PLANS,
   LIMITS,
   type LimitRow,
@@ -144,7 +144,7 @@ export default function Page() {
                   data-button={plan.lead ? 'solid' : 'outlined'}
                   data-button-tone="primary"
                   data-button-width="full"
-                  href={FOLIO}
+                  href={APP}
                 >
                   {SIGN_UP.action}
                 </a>
@@ -240,7 +240,7 @@ export default function Page() {
                           data-button={plan.lead ? 'solid' : 'outlined'}
                           data-button-tone="primary"
                           data-button-width="full"
-                          href={FOLIO}
+                          href={APP}
                         >
                           {SIGN_UP.action}
                         </a>
@@ -361,7 +361,7 @@ export default function Page() {
             {SIGN_UP.body}
           </helix-text>
           <div className={styles.signUpActions}>
-            <a data-button="solid" data-button-tone="primary" href={FOLIO}>
+            <a data-button="solid" data-button-tone="primary" href={APP}>
               {SIGN_UP.action}
             </a>
             <Link data-button="outlined" data-button-tone="primary" href="/contact">

@@ -1,7 +1,7 @@
 import type { PageCopy } from '@/content/copy/copy'
 import { JOIN } from '@/content/hartley/hartley'
 import { PRODUCTS, type ProductState } from '@/content/products/products'
-import { APP, FOLIO } from '@/utils/site/site'
+import { APP } from '@/utils/site/site'
 import TABLE from './pricing.json'
 
 /*
@@ -13,7 +13,7 @@ import TABLE from './pricing.json'
  * into this module, so the page cannot quote a price the bill does not charge.
  */
 
-export { APP, FOLIO }
+export { APP }
 
 /** One plan from the table, as the file holds it. */
 type Plan = (typeof TABLE.plans)[number]
@@ -202,7 +202,7 @@ export const QUESTIONS = [
 export const SIGN_UP = {
   action: 'Join the Waitlist',
   body: 'New workspaces open a few at a time. Join the waitlist, and we email you when yours is ready.',
-  title: 'Start at folio.fusion.dev',
+  title: 'Start at app.fusion.dev',
 }
 
 /** A product's own name and state, from the products registry. */
@@ -324,7 +324,7 @@ export const PRICING: PageCopy = {
       title: 'Compare Every Folio Limit',
     },
     { items: QUESTIONS, title: 'Questions' },
-    { body: [`${SIGN_UP.body} ${FOLIO}`], title: SIGN_UP.title },
+    { body: [`${SIGN_UP.body} ${APP}`], title: SIGN_UP.title },
   ],
   lede: 'Every product starts free. Folio’s paid plans are for each workspace.',
   source: 'pricing.json, the price table the page also renders from',

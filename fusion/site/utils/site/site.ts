@@ -32,15 +32,11 @@ export const STATUS_SOURCE = 'https://console.fusion.dev/v1/status'
 
 /**
  * The Fusion app, where a reader signs in and joins the waitlist for a new
- * workspace. The pricing page's actions lead here.
+ * workspace. Every action on the site that starts in a product leads here,
+ * Folio's included: the launch plan has one app, at this address (the owner,
+ * December 17, 2026, in place of folio.fusion.dev).
  */
 export const APP = 'https://app.fusion.dev'
-
-/**
- * Folio's own address, where its actions lead (launch plan D8): it
- * opens the same app, at Folio.
- */
-export const FOLIO = 'https://folio.fusion.dev'
 
 /** An absolute URL for a path this site serves. */
 export const absolute = (path: string): string => `${SITE}${path === '/' ? '' : path}`

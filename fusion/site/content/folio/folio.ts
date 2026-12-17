@@ -1,6 +1,6 @@
 import type { PageCopy } from '@/content/copy/copy'
 import type { Proof, Shot } from '@/content/hartley/hartley'
-import { FOLIO } from '@/utils/site/site'
+import { APP } from '@/utils/site/site'
 
 /*
  * The Folio page, as data: the words the page lays out and its `.md`
@@ -12,11 +12,11 @@ import { FOLIO } from '@/utils/site/site'
  * workspace started from the template with sample content: Home in the hero,
  * and its Pages for the content claim. Changes has no picture until the demo
  * has changes to show. Every action
- * goes to folio.fusion.dev (launch plan D8).
+ * goes to app.fusion.dev, the one app (launch plan D8).
  */
 
 /** The page's one ask, while new workspaces wait for a place. */
-export const START = { href: FOLIO, label: 'Join the Waitlist' }
+export const START = { href: APP, label: 'Join the Waitlist' }
 
 /** Home, which the hero shows: the live site, what waits on you, and the latest changes. */
 export const HOME: Shot = {
@@ -70,7 +70,7 @@ export const FOLIO_BAND = {
 /** The close: where to start. */
 export const FOLIO_CLOSE = {
   lede: 'New workspaces open a few at a time. Join the waitlist, and we email you when yours is ready.',
-  title: 'Start at folio.fusion.dev',
+  title: 'Start at app.fusion.dev',
 }
 
 export const FOLIO_PAGE: PageCopy = {
@@ -80,7 +80,7 @@ export const FOLIO_PAGE: PageCopy = {
       title: 'What Folio Does',
     },
     ...PROOFS.map((proof) => ({ body: [proof.body], kicker: proof.name, title: proof.title })),
-    { body: [`${FOLIO_CLOSE.lede} ${FOLIO}`], title: FOLIO_CLOSE.title },
+    { body: [`${FOLIO_CLOSE.lede} ${APP}`], title: FOLIO_CLOSE.title },
   ],
   lede: FOLIO_HERO.lede,
   source: 'content/folio/folio.ts, which the page also renders from',

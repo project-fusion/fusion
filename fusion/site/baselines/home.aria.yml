@@ -308,7 +308,7 @@
   - link "Explore Folio":
     - /url: /folio
   - link "Join the Waitlist":
-    - /url: https://folio.fusion.dev
+    - /url: https://app.fusion.dev
   - figure:
     - 'img "Home in Folio for the Fusion Demo workspace: a Live Site card, cards for what is waiting on you and the recent changes, and the site’s health, which says everything is working."'
   - paragraph: Content
