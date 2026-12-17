@@ -1,7 +1,7 @@
 import type { ViewportGestureMode } from '@fusion.dev/helix-core'
 import type { GraphDriver, GraphGroup } from '../connect-graph/connect-graph.js'
 import { type DrawnLink, type DrawnNode, linkKey } from '../connect-graph/diff.js'
-import type { GraphLooks } from '../connect-graph/looks.js'
+import type { GraphLooks, NodeLook } from '../connect-graph/looks.js'
 import type { GraphPoint } from '../connect-graph/seed.js'
 import { type Box, chromeOver, clearOf, ease, gesturesHeld } from '../overlay/overlay.js'
 import { bowFrom, HUB, OUTER, PER_NOTE, type Point, polar, RING, radialLayout } from './geometry.js'
@@ -71,6 +71,32 @@ export interface RadialDriver extends GraphDriver {
   highlight(group: string | undefined): void
   /** The group picked out now, if any. */
   highlighted(): string | undefined
+  /**
+   * Draws `list` as sources: small, faint dots beside the notes each backs,
+   * such as the pull requests and decisions a fact was learned from. They
+   * are the driver's alone: the frame's list, search, legend and counts
+   * never hold them, so a graph keeps its pace with a few thousand. Each is
+   * placed past the notes it backs and drawn by its `tone` and `shape`.
+   */
+  sources(list: readonly RadialSource[]): void
+  /** Rings the source `id`, names it and joins it to the notes it backs; `undefined` lets it go. */
+  pickSource(id: string | undefined): void
+  /** Hears a press on a source, with its id. Returns a function that stops hearing. */
+  onSource(listener: (id: string) => void): () => void
+}
+
+/** A source the radial driver draws beside the notes it backs. */
+export interface RadialSource {
+  /** Unique among the sources. */
+  id: string
+  /** What it is called, drawn beside it when it is picked. */
+  label: string
+  /** The notes it backs, by `id`. */
+  backs: readonly string[]
+  /** `accent` draws it in the accent, as a pull request; `neutral` in the quiet ink. Unset is the ink. */
+  tone?: 'accent' | 'neutral' | undefined
+  /** `ring` draws it hollow, as a queue row. Unset is a filled dot. */
+  shape?: 'ring' | undefined
 }
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -94,6 +120,42 @@ const NAME = 12
 const OPENED_NAME = 15
 const HUB_NAME = 13
 const COUNT = 11
+
+/** How far past the notes it backs a source sits, at least, in the drawing's units. */
+const SOURCE_STEP = 0.55
+
+/** A source's dot, in pixels: a pull request's and a queue row's, and a decision's, a little larger; the fact's own dot is never under 3. */
+const SOURCE_DOT = 1.5
+const DECISION_DOT = 1.7
+
+/** A number from 0 to 1 that an id always gives, to turn a source's spot. */
+const hashOf = (text: string): number => {
+  let hash = 2166136261
+  for (let index = 0; index < text.length; index += 1) {
+    hash = Math.imul(hash ^ text.charCodeAt(index), 16777619)
+  }
+  return (hash >>> 0) / 4294967296
+}
+
+/**
+ * The looks, each note's asked once: a look stays what it is until the next
+ * `look`, and a render asks after every note several times over, which at a
+ * few thousand notes, sources included, cost a frame each time.
+ */
+const remembered = (looks: GraphLooks): GraphLooks => {
+  const known = new Map<string, NodeLook>()
+  return {
+    ...looks,
+    node: (id) => {
+      let look = known.get(id)
+      if (look === undefined) {
+        look = looks.node(id)
+        known.set(id, look)
+      }
+      return look
+    },
+  }
+}
 
 /** How far a drag goes before it is a pan rather than a press, in pixels. */
 const DRAG = 4
@@ -362,6 +424,8 @@ export const radialDriver = (
   const rings = layer('rings')
   const spokes = layer('spokes')
   const lines = layer('links')
+  /* Sources, under the notes they back. */
+  const backers = layer('sources')
   const notes = layer('notes')
   const hubs = layer('hubs')
   const names = layer('names')
@@ -475,6 +539,11 @@ export const radialDriver = (
   let focus: string | undefined
   /* The group `highlight` picked out, which the others step back from while the view is on the whole ring. */
   let lit: string | undefined
+  /* The sources `sources` gave, where each is drawn, the picked one, and who hears a press on one. */
+  let sourceList: readonly RadialSource[] = []
+  let sourceAt = new Map<string, Point>()
+  let pickedSource: string | undefined
+  let sourcePress: ((id: string) => void) | undefined
   let mode: ViewportGestureMode = 'free'
   let view: View = { scale: 24, x: 0, y: 0 }
   let framed = false
@@ -595,14 +664,50 @@ export const radialDriver = (
   }
 
   /** A note's group, as the frame last named the groups. */
-  const groupOf = (id: string): string | undefined =>
-    groups.find((group) => group.ids.includes(id))?.name
+  /* Each note's group by id, kept with the groups, so a drawing of a few thousand notes does not search every group for every note. */
+  let groupBy = new Map<string, string>()
+  const groupOf = (id: string): string | undefined => groupBy.get(id)
 
   /** The hub a note fans from: its group's, or the middle's. */
   const hubOf = (id: string): Point =>
     hubAt.get(groupOf(id) ?? options.center ?? '') ?? { x: 0, y: 0 }
 
   /** Lays every note out again from the groups, which is the whole of the layout. */
+  /**
+   * **Each source sits just past the notes it backs**, on the side away from
+   * their hub, a step out from the fan's tips, so a fact's pull requests and
+   * decisions read as its own. A source backing several sits past where
+   * they are together. Its spot is turned a little by its id, so the sources
+   * of one fact do not stack. One that backs no drawn note is not drawn.
+   */
+  const placeSources = (): void => {
+    sourceAt = new Map()
+    for (const source of sourceList) {
+      const backed = source.backs.flatMap((id) => {
+        const node = nodes.get(id)
+        return node ? [node] : []
+      })
+      const first = backed[0]
+      if (!first) {
+        continue
+      }
+      const hub = hubOf(first.id)
+      const at = {
+        x: backed.reduce((sum, one) => sum + one.x, 0) / backed.length,
+        y: backed.reduce((sum, one) => sum + one.y, 0) / backed.length,
+      }
+      /* Outward from the middle of the ring where the hub is the middle's own. */
+      const away =
+        Math.hypot(at.x - hub.x, at.y - hub.y) > 0.01 ? { x: at.x - hub.x, y: at.y - hub.y } : at
+      const length = Math.hypot(away.x, away.y) || 1
+      const turn = (hashOf(source.id) - 0.5) * 0.9
+      const out = SOURCE_STEP * (1 + hashOf(`${source.id}:out`) * 0.8)
+      const ux = away.x / length
+      const uy = away.y / length
+      sourceAt.set(source.id, { x: at.x + ux * out - uy * turn, y: at.y + uy * out + ux * turn })
+    }
+  }
+
   const layout = (): void => {
     const order = groups.map((group) => group.name)
     const laid = radialLayout(
@@ -622,6 +727,7 @@ export const radialDriver = (
         nodes.set(id, { ...node, x: place.x, y: place.y })
       }
     }
+    placeSources()
     opened()
   }
 
@@ -1160,6 +1266,76 @@ export const radialDriver = (
     lines.innerHTML = marks.join('')
   }
 
+  /**
+   * **A note in question wears a dashed ring in the accent**, just outside
+   * its dot, whatever its dot is: the one mark on a fact that is not the ink,
+   * as the brain prototype drew a contest (the owner, December 17, 2026).
+   */
+  const contested = (node: DrawnNode, r: number): string =>
+    `<circle cx="${node.x}" cy="${node.y}" r="${r + 3.5 / view.scale}" fill="none" stroke="${looks?.mark ?? looks?.ink ?? 'currentColor'}" stroke-width="1.2" stroke-dasharray="2 2.5" vector-effect="non-scaling-stroke"/>`
+
+  /**
+   * **A source is a small, faint dot**, under the notes: filled in the
+   * accent where its tone is `accent`, as a pull request's is; a ring where
+   * its shape is one, as a queue row's is, in the quiet ink; and otherwise the
+   * ink, as a decision's. The picked one grows, is ringed, is named, and is
+   * joined to the notes it backs. In a focused group the sources go with the
+   * rest of the ring.
+   */
+  const drawSources = (): void => {
+    const current = looks
+    if (!current || focus !== undefined || pillsOnly() || sourceList.length === 0) {
+      backers.innerHTML = ''
+      return
+    }
+    const marks: string[] = []
+    const reach = (isNarrow() ? 12 : 7) / view.scale
+    let picked: { at: Point; source: RadialSource } | undefined
+    for (const source of sourceList) {
+      const at = sourceAt.get(source.id)
+      if (!at || source.backs.every((id) => current.node(id).hidden || !nodes.has(id))) {
+        continue
+      }
+      const chosen = source.id === pickedSource
+      if (chosen) {
+        picked = { at, source }
+      }
+      const hollow = source.shape === 'ring'
+      const accent = source.tone === 'accent'
+      const color = accent ? (current.mark ?? current.ink) : hollow ? current.quiet : current.ink
+      const r = ((accent || hollow ? SOURCE_DOT : DECISION_DOT) + (chosen ? 2 : 0)) / view.scale
+      const opacity = chosen ? 1 : hollow ? 0.55 : accent ? 0.6 : 0.4
+      const dot = hollow
+        ? `<circle cx="${at.x}" cy="${at.y}" r="${r}" fill="none" stroke="${color}" stroke-opacity="${opacity}" stroke-width="1" vector-effect="non-scaling-stroke"/>`
+        : `<circle cx="${at.x}" cy="${at.y}" r="${r}" fill="${color}" fill-opacity="${opacity}"/>`
+      const ring = chosen
+        ? `<circle cx="${at.x}" cy="${at.y}" r="${r + 4 / view.scale}" fill="none" stroke="${current.mark ?? current.ink}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`
+        : ''
+      const faded = dim(groupOf(source.backs[0] ?? '') ?? options.center)
+      marks.push(
+        `<g data-source="${escaped(source.id)}" style="cursor:pointer"${faded ? ' opacity="0.25"' : ''}><circle cx="${at.x}" cy="${at.y}" r="${r + reach}" fill="transparent"/>${dot}${ring}</g>`,
+      )
+    }
+    /* The picked source's links to the notes it backs, under the dots, and its name beside it. */
+    if (picked) {
+      const { at, source } = picked
+      const links = source.backs
+        .map((id) => nodes.get(id))
+        .filter((node): node is DrawnNode => node !== undefined)
+        .map(
+          (node) =>
+            `<line x1="${at.x}" y1="${at.y}" x2="${node.x}" y2="${node.y}" stroke="${current.mark ?? current.ink}" stroke-opacity="0.75" stroke-width="1.1" vector-effect="non-scaling-stroke"/>`,
+        )
+      const size = NAME / view.scale
+      const label = fitted(source.label, COLUMN, NAME)
+      marks.unshift(...links)
+      marks.push(
+        `<text x="${at.x + 8 / view.scale}" y="${at.y + size * 0.35}" font-size="${size}" font-weight="600" fill="${current.ink}" stroke="${current.ground}" stroke-width="${6 / view.scale}" paint-order="stroke" stroke-linejoin="round" font-family="${current.font}" pointer-events="none">${escaped(label)}</text>`,
+      )
+    }
+    backers.innerHTML = marks.join('')
+  }
+
   const drawNotes = (): void => {
     if (!looks || resting()) {
       notes.innerHTML = ''
@@ -1177,7 +1353,9 @@ export const radialDriver = (
         continue
       }
       const r = radiusOf(node.size) / view.scale
-      const fill = look.emphasis === 'outlined' ? current.ground : look.color
+      /* **A held note is a ring in its own color**, the ground through it, as an outlined one is. */
+      const hollow = look.emphasis === 'outlined' || look.shape === 'ring'
+      const fill = hollow ? current.ground : look.color
       const ringed = look.selected ? 2 : node.id === hovered || look.keyed ? 1.5 : 0
       /* **A note the selection links to wears a thin ring in its own color**
          on a wide drawing, beside its link. Not on a phone: there the rings of
@@ -1193,7 +1371,7 @@ export const radialDriver = (
       /* A hit area wider than the dot, so a small note is easy to press: wider on a phone, where a finger presses it. */
       const reach = (isNarrow() ? 14 : 8) / view.scale
       marks.push(
-        `<g data-id="${escaped(node.id)}" style="cursor:pointer"${dim(groupOf(node.id) ?? options.center) ? ' opacity="0.25"' : ''}><circle cx="${node.x}" cy="${node.y}" r="${r + reach}" fill="transparent"/><circle cx="${node.x}" cy="${node.y}" r="${r}" fill="${fill}" stroke="${look.color}" stroke-width="${look.emphasis === 'outlined' ? 1.5 : 0}" vector-effect="non-scaling-stroke"/>${ring}</g>`,
+        `<g data-id="${escaped(node.id)}" style="cursor:pointer"${dim(groupOf(node.id) ?? options.center) ? ' opacity="0.25"' : ''}><circle cx="${node.x}" cy="${node.y}" r="${r + reach}" fill="transparent"/><circle cx="${node.x}" cy="${node.y}" r="${r}" fill="${fill}" stroke="${look.color}" stroke-width="${hollow ? 1.4 : 0}" vector-effect="non-scaling-stroke"/>${look.shape === 'dashed-ring' ? contested(node, r) : ''}${ring}</g>`,
       )
     }
     notes.innerHTML = marks.join('')
@@ -1785,7 +1963,7 @@ export const radialDriver = (
     if (rest) {
       /* The list names the notes: the drawing keeps the way back alone. */
       drawBack()
-      for (const one of [rings, spokes, lines, notes, names]) {
+      for (const one of [rings, spokes, lines, backers, notes, names]) {
         one.innerHTML = ''
       }
       /* The legend marks the opened group, so its pill is not drawn again. */
@@ -1796,6 +1974,7 @@ export const radialDriver = (
     drawRings()
     drawSpokes()
     drawLinks()
+    drawSources()
     drawNotes()
     drawHubs()
     drawNames()
@@ -2001,6 +2180,11 @@ export const radialDriver = (
       return
     }
     const target = event.target as Element | null
+    const source = target?.closest?.('[data-source]')?.getAttribute('data-source')
+    if (source) {
+      sourcePress?.(source)
+      return
+    }
     const hub = target?.closest?.('[data-hub]')?.getAttribute('data-hub')
     if (hub !== undefined && hub !== null) {
       driver.focus(hub === focus || (hub === options.center && !isNarrow()) ? undefined : hub)
@@ -2090,7 +2274,11 @@ export const radialDriver = (
 
   const set = (list: readonly DrawnNode[]): void => {
     for (const node of list) {
-      nodes.set(node.id, { ...(nodes.get(node.id) ?? node), label: node.label, size: node.size })
+      nodes.set(node.id, {
+        ...(nodes.get(node.id) ?? node),
+        label: node.label,
+        size: node.size,
+      })
     }
   }
 
@@ -2249,6 +2437,7 @@ export const radialDriver = (
     },
     groups: (next) => {
       groups = next
+      groupBy = new Map(next.flatMap((group) => group.ids.map((id) => [id, group.name] as const)))
       layout()
       if (lit !== undefined && !hubAt.has(lit)) {
         lit = undefined
@@ -2279,7 +2468,7 @@ export const radialDriver = (
     },
     highlighted: () => lit,
     look: (next) => {
-      looks = next
+      looks = remembered(next)
       /* On a phone a selection opens its note's group, where it is named. */
       if (isNarrow()) {
         const chosen = [...nodes.keys()].find((id) => next.node(id).selected)
@@ -2307,8 +2496,21 @@ export const radialDriver = (
         press = undefined
       }
     },
+    onSource: (listener) => {
+      sourcePress = listener
+      return () => {
+        sourcePress = undefined
+      }
+    },
     panBy: (x, y, animate) => {
       go({ ...view, x: view.x + x / view.scale, y: view.y + y / view.scale }, animate)
+    },
+    pickSource: (id) => {
+      if (id === pickedSource) {
+        return
+      }
+      pickedSource = id
+      drawSources()
     },
     ping,
     settle: (_unplaced, placed) => {
@@ -2332,6 +2534,11 @@ export const radialDriver = (
         )
       }, 0)
       return () => clearTimeout(told)
+    },
+    sources: (next) => {
+      sourceList = next
+      placeSources()
+      drawSources()
     },
     stop: () => {
       clearPings()

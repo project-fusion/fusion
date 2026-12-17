@@ -580,7 +580,7 @@ export const sigmaDriver = <G extends SigmaGraph>(
           color: look.color,
           /* A ring is a circle drawn outlined, whatever its emphasis says. */
           emphasisCode:
-            shape === 'ring'
+            shape === 'ring' || shape === 'dashed-ring'
               ? EMPHASES.outlined
               : EMPHASES[look.emphasis ?? options.emphasis ?? 'solid'],
           /* How strongly the note glows, which its backdrop draws: said on its

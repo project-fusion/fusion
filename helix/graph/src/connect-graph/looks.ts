@@ -160,7 +160,7 @@ export interface NodeLook {
   /** The selected note. */
   selected: boolean
   /** Its shape, where the note says. */
-  shape?: 'circle' | 'diamond' | 'ring' | 'square' | undefined
+  shape?: 'circle' | 'dashed-ring' | 'diamond' | 'ring' | 'square' | undefined
   /**
    * Its color says something about the note, where a group's color only says
    * which group it is in: a tone's, such as `danger`, or under the `ink`

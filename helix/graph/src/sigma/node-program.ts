@@ -4,6 +4,7 @@ import type { FragmentLayer, SDFShape } from 'sigma/rendering'
 /** The shapes a note is drawn in, by the name each is registered under. A ring is a circle drawn outlined. */
 export const SHAPES = {
   circle: 'helixCircle',
+  'dashed-ring': 'helixCircle',
   diamond: 'helixDiamond',
   ring: 'helixCircle',
   square: 'helixSquare',

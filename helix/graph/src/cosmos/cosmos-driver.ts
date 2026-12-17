@@ -68,7 +68,7 @@ export interface CosmosDriverOptions {
 }
 
 /** cosmos.gl's numbers for the shapes it draws, of the ones Helix names. A ring has none, and is a circle. */
-const SHAPES = { circle: 0, diamond: 3, ring: 0, square: 1 } as const
+const SHAPES = { circle: 0, 'dashed-ring': 0, diamond: 3, ring: 0, square: 1 } as const
 
 /** How long a step of the view takes, in milliseconds. */
 const STEP = 250
