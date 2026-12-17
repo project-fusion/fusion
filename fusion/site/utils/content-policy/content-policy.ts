@@ -28,7 +28,9 @@ export function contentPolicy(development = process.env.NODE_ENV === 'developmen
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://tiles.fusion.dev https://s3.amazonaws.com",
     "font-src 'self' data:",
-    "connect-src 'self' https://tiles.fusion.dev https://s3.amazonaws.com",
+    /* app.fusion.dev for the account's name in the menu, from `/auth/presence`
+       (`components/site-account`), and nothing else of the app's. */
+    "connect-src 'self' https://tiles.fusion.dev https://s3.amazonaws.com https://app.fusion.dev",
     "worker-src 'self' blob:",
     "frame-src 'self'",
     "frame-ancestors 'self'",

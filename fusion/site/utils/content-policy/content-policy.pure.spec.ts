@@ -19,6 +19,7 @@ describe('CONTENT_POLICY', () => {
       "'self'",
       'https://tiles.fusion.dev',
       'https://s3.amazonaws.com',
+      'https://app.fusion.dev',
     ])
     expect(directives.get('default-src')).toEqual(["'self'"])
     expect(directives.get('form-action')).toEqual(["'self'"])
