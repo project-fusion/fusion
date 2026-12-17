@@ -707,7 +707,7 @@ impl Postgres {
     }
 
     /// Records a contest between the current facts `fact` and `earlier`, as
-    /// [`crate::contest::check`] found them, where both are of one scope and
+    /// `contest::check` found them, where both are of one scope and
     /// neither contests the other: the less trusted contests the more
     /// trusted, as consolidation points a contest, and at one trust the
     /// later written contests the earlier. The fact that contests must
