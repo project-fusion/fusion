@@ -205,6 +205,8 @@ export const sortedOf = (nodes: readonly GraphNode[], lang?: string): GraphNode[
 export interface GraphGroupEntry {
   /** The group's name, as the notes give it. */
   name: string
+  /** The group's palette slot, 1 to 24: its place in the order of the groups' names, which is the series `connectGraph` draws its notes in, wherever the legend lists it. */
+  series: number
   /** The tone every note in the group has, where they all have the same one, which colors them over the group's color. */
   tone?: GraphNodeTone | undefined
 }
@@ -240,10 +242,11 @@ export const groupsOf = (
     const at = first.indexOf(name)
     return at < 0 ? first.length : at
   }
-  return [...tones.keys()]
-    .sort()
+  const named = [...tones.keys()].sort()
+  const series = new Map(named.map((name, at) => [name, (at % 24) + 1]))
+  return named
     .sort((one, other) => rank(one) - rank(other))
-    .map((name) => ({ name, tone: tones.get(name) ?? undefined }))
+    .map((name) => ({ name, series: series.get(name) ?? 1, tone: tones.get(name) ?? undefined }))
 }
 
 /**

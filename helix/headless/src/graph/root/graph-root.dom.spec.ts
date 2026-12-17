@@ -533,6 +533,23 @@ describe('graph frame', () => {
     expect([...names(host)].sort()).toEqual(['Alpha', 'Bravo', 'Charlie'])
   })
 
+  test('groupOrder lists its groups first, each keeping its palette slot', async () => {
+    const grouped: GraphNode[] = [
+      { group: 'site', id: 'a', label: 'Alpha' },
+      { group: 'Organization', id: 'b', label: 'Bravo' },
+      { group: 'billing', id: 'c', label: 'Charlie' },
+    ]
+    const host = (await graph('legend', grouped)) as Graph & { groupOrder: readonly string[] }
+    const legend = () =>
+      [...(part(host, 'legend')?.querySelectorAll('[part~="legend-item"]') ?? [])].map(
+        (item) => `${item.textContent?.trim()}:${item.getAttribute('data-series')}`,
+      )
+    expect(legend()).toEqual(['Organization:1', 'billing:2', 'site:3'])
+    host.groupOrder = ['site']
+    await settle(host)
+    expect(legend()).toEqual(['site:3', 'Organization:1', 'billing:2'])
+  })
+
   test('a press on a group hides its notes from the list and the drawing, and says so first', async () => {
     const grouped: GraphNode[] = [
       { group: 'work', id: 'a', label: 'Alpha' },

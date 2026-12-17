@@ -136,9 +136,9 @@ describe('groupsOf', () => {
         { group: '', id: '7' },
       ]),
     ).toEqual([
-      { name: 'C', tone: undefined },
-      { name: 'a', tone: undefined },
-      { name: 'b', tone: 'danger' },
+      { name: 'C', series: 1, tone: undefined },
+      { name: 'a', series: 2, tone: undefined },
+      { name: 'b', series: 3, tone: 'danger' },
     ])
   })
 
@@ -147,11 +147,13 @@ describe('groupsOf', () => {
       group,
       id: `${at}`,
     }))
-    expect(groupsOf(nodes, ['Organization', 'helix']).map((group) => group.name)).toEqual([
-      'Organization',
-      'helix',
-      'billing',
-      'site',
+    expect(
+      groupsOf(nodes, ['Organization', 'helix']).map((group) => [group.name, group.series]),
+    ).toEqual([
+      ['Organization', 1],
+      ['helix', 3],
+      ['billing', 2],
+      ['site', 4],
     ])
     expect(groupsOf(nodes, ['absent']).map((group) => group.name)).toEqual([
       'Organization',

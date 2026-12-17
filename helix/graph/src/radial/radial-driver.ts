@@ -427,6 +427,8 @@ export const radialDriver = (
   let framed = false
   /* The scale the whole ring was last framed at, which `namesByZoom` measures zooming in from. */
   let wholeScale: number | undefined
+  /* Whether the view is gliding, when `namesByZoom` names nothing more: a glide back to the ring would name a burst on its way out. */
+  let moving = false
   let measured: { height: number; width: number } | undefined
   /* Where the names were last drawn, which a link keeps off: they hold their places through a selection. */
   let nameBoxes: Box[] = []
@@ -1477,10 +1479,12 @@ export const radialDriver = (
         options.namesByZoom &&
         options.namesUpTo !== undefined &&
         wholeScale !== undefined &&
+        !moving &&
         view.scale > wholeScale * 1.05
       ) {
         const budget = Math.floor(options.namesUpTo * (view.scale / wholeScale) ** 2)
-        const seen = toDrawing({ bottom: height, left: 0, right: width, top: 0 })
+        /* Only notes a name could be placed beside: inside the edge, and off the frame's controls. */
+        const seen = toDrawing({ bottom: height - 4, left: 4, right: width - 4, top: 4 })
         const candidates = [...nodes.values()]
           .filter((node) => {
             const look = current.node(node.id)
@@ -1490,7 +1494,14 @@ export const radialDriver = (
               node.x >= seen.left &&
               node.x <= seen.right &&
               node.y >= seen.top &&
-              node.y <= seen.bottom
+              node.y <= seen.bottom &&
+              !chrome.some(
+                (box) =>
+                  node.x >= box.left &&
+                  node.x <= box.right &&
+                  node.y >= box.top &&
+                  node.y <= box.bottom,
+              )
             )
           })
           .sort((one, other) => other.size - one.size || (one.id < other.id ? -1 : 1))
@@ -1706,13 +1717,16 @@ export const radialDriver = (
       wholeScale = next.scale
     }
     cancelAnimationFrame(gliding)
+    moving = false
     if (!animate) {
+      moving = false
       view = next
       show()
       return
     }
     const from = view
     const started = performance.now()
+    moving = true
     const frame = (now: number): void => {
       const at = Math.min((now - started) / (STEP * steps), 1)
       const eased = ease(at)
@@ -1721,6 +1735,7 @@ export const radialDriver = (
         x: from.x + (next.x - from.x) * eased,
         y: from.y + (next.y - from.y) * eased,
       }
+      moving = at < 1
       show()
       if (at < 1) {
         gliding = requestAnimationFrame(frame)
@@ -1875,6 +1890,7 @@ export const radialDriver = (
     dragging.x = event.clientX
     dragging.y = event.clientY
     cancelAnimationFrame(gliding)
+    moving = false
     framed = false
     view = { ...view, x: view.x - dx / view.scale, y: view.y - dy / view.scale }
     show()
@@ -1914,6 +1930,7 @@ export const radialDriver = (
     const scale = Math.min(Math.max(view.scale * factor, SMALLEST), LARGEST)
     const at = { x: view.x + px / view.scale, y: view.y + py / view.scale }
     cancelAnimationFrame(gliding)
+    moving = false
     framed = false
     view = { scale, x: at.x - px / scale, y: at.y - py / scale }
     show()
@@ -1952,6 +1969,8 @@ export const radialDriver = (
     if (before) {
       const ratio = Math.min(next.width, next.height) / Math.min(before.width, before.height)
       view = { ...view, scale: Math.min(Math.max(view.scale * ratio, SMALLEST), LARGEST) }
+      /* The whole ring would be framed at the new size by the same ratio, so a zoom names as many as before. */
+      wholeScale = wholeScale === undefined ? undefined : wholeScale * ratio
     }
     show()
   }
@@ -2204,6 +2223,7 @@ export const radialDriver = (
       focus = undefined
       tellFrame()
       cancelAnimationFrame(gliding)
+      moving = false
       cancelAnimationFrame(resizing)
       sized?.disconnect()
       held.stop()

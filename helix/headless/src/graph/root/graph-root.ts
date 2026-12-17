@@ -183,7 +183,7 @@ const LONG_LAYOUT = 5000
  * @csspart grip - With the legend's sheet imported, the bar at the top of its open sheet that a finger drags down. Hidden from screen readers, and hidden while the panel opens as a popover.
  * @csspart header - The strip above the graph.
  * @csspart legend - The groups over the drawing, with `legend`: a toolbar of buttons, each showing or hiding its notes, which is one tab stop.
- * @csspart legend-item - One group in the legend, pressed while its notes are shown. Carries `data-tone` where every note in the group has the same tone, which colors the notes over the group's own color.
+ * @csspart legend-item - One group in the legend, pressed while its notes are shown. Carries `data-series`, its palette slot, and `data-tone` where every note in the group has the same tone, which colors the notes over the group's own color.
  * @csspart legend-item-focused - The group in the legend that `focusedGroup` names, the one a renderer has moved in on.
  * @csspart legend-item-hidden - A group in the legend whose notes are hidden.
  * @csspart legend-more - With `legend-overflow="more"`, the "+N more" button after the groups that fit, last in `legend`, which opens `more-panel`. Hidden while every group fits.
@@ -1276,7 +1276,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     const fits = more ? (this.legendFits ?? this.groups.length) : this.groups.length
     const left = this.groups.length - fits
     return html`<div part="legend" role="toolbar" aria-label=${this.legendLabel}>
-      ${this.groups.map(({ name, tone }, index) => {
+      ${this.groups.map(({ name, series, tone }, index) => {
         const shown = !hidden.has(name)
         const focused = name === this.focusedGroup
         return html`<button
@@ -1284,6 +1284,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
           type="button"
           aria-pressed=${shown ? 'true' : 'false'}
           aria-current=${focused ? 'true' : nothing}
+          data-series=${series}
           data-tone=${tone ?? nothing}
           ?hidden=${index >= fits}
           @click=${() => this.toggleGroup(name)}
@@ -1323,10 +1324,10 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
       const group = node.group ?? ''
       counts.set(group, (counts.get(group) ?? 0) + 1)
     }
-    const entries = this.groups.map(({ name, tone }, index) => ({
+    const entries = this.groups.map(({ name, series, tone }) => ({
       count: counts.get(name) ?? 0,
       hidden: hidden.has(name),
-      index: (index % 24) + 1,
+      index: series,
       name,
       tone,
     }))
