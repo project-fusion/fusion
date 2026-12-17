@@ -672,7 +672,6 @@ export const radialDriver = (
   const hubOf = (id: string): Point =>
     hubAt.get(groupOf(id) ?? options.center ?? '') ?? { x: 0, y: 0 }
 
-  /** Lays every note out again from the groups, which is the whole of the layout. */
   /**
    * **Each source sits just past the notes it backs**, on the side away from
    * their hub, a step out from the fan's tips, so a fact's pull requests and
@@ -708,6 +707,7 @@ export const radialDriver = (
     }
   }
 
+  /** Lays every note out again from the groups, which is the whole of the layout. */
   const layout = (): void => {
     const order = groups.map((group) => group.name)
     const laid = radialLayout(
