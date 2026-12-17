@@ -98,14 +98,14 @@ pub enum Writer {
 }
 
 impl Writer {
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Owner => "owner",
             Self::Github => "github",
         }
     }
 
-    fn parse(text: &str) -> Option<Self> {
+    pub(crate) fn parse(text: &str) -> Option<Self> {
         match text {
             "owner" => Some(Self::Owner),
             "github" => Some(Self::Github),
@@ -115,7 +115,7 @@ impl Writer {
 }
 
 /// What an owner or admin approves: `PUT sources/{name}`.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Approval {
     /// The projects it writes into; organization scope is never one.
@@ -308,7 +308,26 @@ pub async fn approve(
     by: &str,
 ) -> Result<Grant, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
-    let now = Utc::now();
+    write_grant(&mut tx, name, approval, by, Utc::now()).await?;
+    tx.commit().await.map_err(failed)?;
+    grant(held, name)
+        .await?
+        .ok_or_else(|| Refusal::new(500, "storage", "The source was not kept."))
+}
+
+/// Writes `name`'s grant as `approval` says, for `by` at `now`, in `tx`:
+/// approving by hand and approving a source's request both write it.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+pub(crate) async fn write_grant(
+    tx: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    name: &str,
+    approval: &Approval,
+    by: &str,
+    now: DateTime<Utc>,
+) -> Result<(), Refusal> {
     sqlx::query(
         "INSERT INTO source_grants
              (name, scopes, kinds, writer, repository, workflow, hourly, daily, paused,
@@ -336,13 +355,10 @@ pub async fn approve(
     .bind(now)
     .bind(&approval.environment)
     .bind(approval.acknowledge)
-    .execute(&mut *tx)
+    .execute(&mut **tx)
     .await
     .map_err(failed)?;
-    tx.commit().await.map_err(failed)?;
-    grant(held, name)
-        .await?
-        .ok_or_else(|| Refusal::new(500, "storage", "The source was not kept."))
+    Ok(())
 }
 
 fn grant_of(row: &sqlx::postgres::PgRow) -> Result<Grant, Refusal> {

@@ -45,6 +45,7 @@ pub(crate) const STEPS: &[&str] = &[
     CREATE INDEX IF NOT EXISTS requests_by_author ON requests (author, state);
 ",
     crate::sources::STEP,
+    crate::source_requests::STEP,
 ];
 
 /// The most characters one item's text holds: a fact, not a document.
