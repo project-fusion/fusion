@@ -134,6 +134,7 @@ import '../../option/root/index.js'
  * @csspart column-voice-level-canvas - The canvas the dictation meter draws on.
  * @csspart column-voice-listening - The dictation button while it listens.
  * @csspart column-voice-status - What a screen reader hears as dictation starts and stops.
+ * @csspart column-voice-where - Where the voice is sent while an engine sends it off the device: a cloud and the sentence that names the company.
  * @csspart columns - The row of columns, in `wheels`.
  * @csspart feedback - The message under the times, while `feedback` is set.
  * @csspart hint - Help under the times, shown while there is no message in `feedback`.
@@ -156,6 +157,7 @@ import '../../option/root/index.js'
  * @csspart list-voice-level-canvas - The canvas the dictation meter draws on.
  * @csspart list-voice-listening - The dictation button while it listens.
  * @csspart list-voice-status - What a screen reader hears as dictation starts and stops.
+ * @csspart list-voice-where - Where the voice is sent while an engine sends it off the device: a cloud and the sentence that names the company.
  * @csspart now - The button that chooses the current time, drawn with `show-now`.
  * @csspart option - One time in the list. It carries `data-between` inside a range, and inside the run to the time under the pointer while a range waits for its second end.
  * @csspart option-between - A time inside a chosen range, excluding its ends, beside `option`.
@@ -1217,7 +1219,7 @@ export class HelixHeadlessTimePicker extends MixinPickerFeedback(
       exportparts="empty: column-empty, error: column-error, feedback: column-feedback, filter-icon: column-filter-icon,
         filter-mark: column-filter-mark, hint: column-hint, items: column-items, label: column-label,
         live: column-live, loading: column-loading, search: column-search, search-field: column-search-field,
-        voice: column-voice, voice-level: column-voice-level, voice-level-canvas: column-voice-level-canvas, voice-listening: column-voice-listening, voice-status: column-voice-status"
+        voice: column-voice, voice-level: column-voice-level, voice-level-canvas: column-voice-level-canvas, voice-listening: column-voice-listening, voice-status: column-voice-status, voice-where: column-voice-where"
       aria-label=${label}
       ?disabled=${this.isDisabled}
       .value=${value}
@@ -1348,7 +1350,7 @@ export class HelixHeadlessTimePicker extends MixinPickerFeedback(
       exportparts="empty: list-empty, error: list-error, feedback: list-feedback, filter-icon: list-filter-icon,
         filter-mark: list-filter-mark, hint: list-hint, items: list-items, label: list-label,
         live: list-live, loading: list-loading, search: list-search, search-field: list-search-field,
-        voice: list-voice, voice-level: list-voice-level, voice-level-canvas: list-voice-level-canvas, voice-listening: list-voice-listening, voice-status: list-voice-status"
+        voice: list-voice, voice-level: list-voice-level, voice-level-canvas: list-voice-level-canvas, voice-listening: list-voice-listening, voice-status: list-voice-status, voice-where: list-voice-where"
       aria-label=${this.listName}
       data-unset=${this.value === '' ? '' : nothing}
       ?disabled=${this.isDisabled}

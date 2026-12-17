@@ -88,6 +88,7 @@ import '../../select/index.js'
  * @csspart control-listbox-voice-level-canvas - The canvas the dictation meter draws on.
  * @csspart control-listbox-voice-listening - The dictation button while it listens.
  * @csspart control-listbox-voice-status - What a screen reader hears as dictation starts and stops.
+ * @csspart control-listbox-voice-where - Where the voice is sent while an engine sends it off the device: a cloud and the sentence that names the company.
  * @csspart control-live - The select's `live` part, the region a screen reader hears a choice made on the closed trigger from.
  * @csspart control-surface - The floating panel.
  * @csspart control-trigger - The closed control, which shows the chosen size.
@@ -292,7 +293,7 @@ export class HelixHeadlessPaginationSize extends HelixFormElement {
         listbox-items: control-listbox-items, listbox-label: control-listbox-label,
         listbox-live: control-listbox-live, listbox-loading: control-listbox-loading, listbox-search: control-listbox-search,
         listbox-search-field: control-listbox-search-field, listbox-voice: control-listbox-voice,
-        listbox-voice-level: control-listbox-voice-level, listbox-voice-level-canvas: control-listbox-voice-level-canvas, listbox-voice-listening: control-listbox-voice-listening, listbox-voice-status: control-listbox-voice-status, live: control-live, surface: control-surface,
+        listbox-voice-level: control-listbox-voice-level, listbox-voice-level-canvas: control-listbox-voice-level-canvas, listbox-voice-listening: control-listbox-voice-listening, listbox-voice-status: control-listbox-voice-status, listbox-voice-where: control-listbox-voice-where, live: control-live, surface: control-surface,
         trigger: control-trigger, value: control-value"
       label=${named ? '' : this.label || this.fallbackLabel}
       aria-label=${named || nothing}

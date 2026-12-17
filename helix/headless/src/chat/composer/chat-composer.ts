@@ -181,11 +181,13 @@ export function exampleShown(example: string): number {
  * @csspart voice-level-canvas - The canvas the dictation meter draws on.
  * @csspart voice-listening - The dictation button while it listens. Set alongside `voice`.
  * @csspart voice-status - What a screen reader hears as dictation starts and stops, drawn for no one else.
+ * @csspart voice-where - Where the voice is sent while the engine sends it off the device: a cloud and "Your voice is sent to {company} while you speak." Set alongside `voice`.
  *
  * @cssstate example-entering - The example in the empty field has just replaced the one before it, for an entrance. It holds for 350 milliseconds. See `placeholders`.
  * @cssstate example-leaving - The example in the empty field is giving way to the next one, for an exit. It holds for 250 milliseconds, and the next example becomes the placeholder 100 milliseconds in, so the two can cross. See `placeholders`.
  * @cssstate invalid - The draft fails `required`, `minlength`, `maxlength`, or a custom error, and the reader has tried to send or submit it, or edited the field and left it. Or `feedback` is set.
  * @cssstate listening - While the composer listens for dictation. The element sets `--dictation-level` on itself meanwhile, from 0 to 1, for a meter.
+ * @cssstate voice-sent - While the composer listens through an engine that sends the voice off the device, when `voice-where` shows.
  */
 @customElement('helix-headless-chat-composer')
 export class HelixHeadlessChatComposer extends MixinVoice(HelixFormElement) {

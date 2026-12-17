@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'bun:test'
-import { recognizeSpeech, type SpeechListener } from './speech.js'
+import {
+  onDevice,
+  recognizeSpeech,
+  type SpeechEngine,
+  type SpeechListener,
+  speechService,
+} from './speech.js'
 
 type Availability = 'available' | 'downloadable' | 'downloading' | 'unavailable'
 
@@ -74,7 +80,11 @@ const browser = (
  * Each case listens in a language of its own, since an install that never
  * finishes holds its language for the rest of the file.
  */
-const listen = (scope: Window, lang = 'en-US') =>
+const listen = (
+  scope: Window,
+  lang = 'en-US',
+  options: { local?: boolean; where?: boolean } = {},
+) =>
   new Promise<string[]>((done) => {
     const told: string[] = []
     const listener: SpeechListener = {
@@ -84,8 +94,11 @@ const listen = (scope: Window, lang = 'en-US') =>
       },
       final: (text) => told.push(`final ${text}`),
       partial: (text) => told.push(`partial ${text}`),
+      where: options.where
+        ? (company, hosts) => told.push(`where ${company ?? 'device'} ${hosts.join(' ')}`.trim())
+        : undefined,
     }
-    recognizeSpeech(lang, listener, { meter: false, scope })
+    recognizeSpeech(lang, listener, { local: options.local, meter: false, scope })
   })
 
 describe('recognizeSpeech', () => {
@@ -232,5 +245,117 @@ describe('the meter', () => {
       restore()
     }
     expect(seen).toEqual([0, 0])
+  })
+})
+
+describe('where the voice goes', () => {
+  test('says the device before listening there, and the service before listening through it', async () => {
+    const device = browser([{ heard: 'hello' }], { availability: 'available' })
+    expect(await listen(device.scope, 'de-DE', { where: true })).toEqual([
+      'where device',
+      'final hello',
+      'ended',
+    ])
+    const service = browser([{ heard: 'hello' }], { availability: 'unavailable' })
+    expect(await listen(service.scope, 'de-DE', { where: true })).toEqual([
+      'where Google www.google.com',
+      'final hello',
+      'ended',
+    ])
+  })
+
+  test('names the company by the browser', () => {
+    const chrome = 'Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/143.0 Safari/537.36'
+    expect(speechService({ navigator: { userAgent: chrome, vendor: 'Google Inc.' } }).company).toBe(
+      'Google',
+    )
+    expect(
+      speechService({ navigator: { userAgent: `${chrome} Edg/143.0`, vendor: 'Google Inc.' } })
+        .company,
+    ).toBe('Microsoft')
+    expect(
+      speechService({
+        navigator: {
+          userAgent: 'Mozilla/5.0 (Macintosh) Version/26.0 Safari/605.1.15',
+          vendor: 'Apple Computer, Inc.',
+        },
+      }).company,
+    ).toBe('Apple')
+  })
+})
+
+describe('listening on the device alone', () => {
+  test('listens on the device where the language is installed', async () => {
+    const page = browser([{ heard: 'hello' }], { availability: 'available' })
+    expect(await listen(page.scope, 'fr-FR', { local: true })).toEqual(['final hello', 'ended'])
+    expect(page.starts).toEqual([true])
+  })
+
+  test('never reaches the service: it starts the install and ends before the microphone opens', async () => {
+    const page = browser([{ heard: 'hello' }], { availability: 'downloadable' })
+    expect(await listen(page.scope, 'fr-CA', { local: true })).toEqual([
+      'error language-not-supported',
+    ])
+    expect(page.starts).toEqual([])
+    expect(page.installs).toEqual([['fr-CA']])
+  })
+
+  test('does not fall back to the service when the device refuses a language', async () => {
+    const page = browser([{ error: 'language-not-supported' }, { heard: 'hello' }], {
+      availability: 'available',
+    })
+    expect(await listen(page.scope, 'fr-BE', { local: true })).toEqual([
+      'error language-not-supported',
+    ])
+    expect(page.starts).toEqual([true])
+  })
+})
+
+describe('onDevice', () => {
+  /** An engine that may say it sends audio away, statically or as it listens. */
+  const engine = (hosts: string[] = [], reports?: string[]) => {
+    const stops: string[] = []
+    const one: SpeechEngine = {
+      available: () => true,
+      company: hosts.length > 0 ? 'Deepgram' : undefined,
+      hosts,
+      listen: ({ listener }) => {
+        if (reports) {
+          listener.where?.('Deepgram', reports)
+        }
+        listener.final('hello')
+        return { stop: () => stops.push('stop') }
+      },
+    }
+    return { one, stops }
+  }
+
+  const told = (one: SpeechEngine): string[] => {
+    const heard: string[] = []
+    one.listen({
+      lang: 'en-US',
+      listener: {
+        end: (reason, message) => heard.push(`${reason} ${message ?? ''}`.trim()),
+        final: (text) => heard.push(`final ${text}`),
+        partial: () => {},
+      },
+    })
+    return heard
+  }
+
+  test('is not available on an engine that names hosts', () => {
+    expect(onDevice(engine(['api.deepgram.com']).one).available()).toBe(false)
+    expect(onDevice(engine().one).available()).toBe(true)
+    expect(onDevice(engine().one).hosts).toEqual([])
+  })
+
+  test('stops a listening that reports hosts, and hears nothing from it after', () => {
+    const away = engine([], ['api.deepgram.com'])
+    expect(told(onDevice(away.one))).toEqual(['error language-not-supported'])
+    expect(away.stops).toEqual(['stop'])
+  })
+
+  test('passes a listening that stays on the device through', () => {
+    expect(told(onDevice(engine([], []).one))).toEqual(['final hello'])
   })
 })

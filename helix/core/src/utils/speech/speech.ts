@@ -18,6 +18,15 @@ export interface SpeechListener {
   level?(level: number, bands?: readonly number[]): void
   /** The engine's guess at the phrase being spoken, which the next guess or `final` replaces. */
   partial(text: string): void
+  /**
+   * Where this listening sends what is said, once the engine knows: the
+   * company and its hosts, or no hosts where the audio stays on the device.
+   * It replaces the engine's own `company` and `hosts` for this listening,
+   * and is called before any audio leaves the page, so a field can say so
+   * while the reader speaks. `browserSpeech` calls it, since whether the
+   * browser recognizes on the device is known only once it is asked.
+   */
+  where?(company: string | undefined, hosts: readonly string[]): void
 }
 
 /** A listening an engine started, which the field stops. */
@@ -25,12 +34,47 @@ export interface SpeechSession {
   stop(): void
 }
 
-/** A speech recognizer a field can listen through. */
+/**
+ * A speech recognizer a field can listen through.
+ *
+ * **An engine that sends audio off the device says where.** `company` names
+ * who receives it and `hosts` the hosts or domains it goes to. While a field
+ * listens through an engine with `hosts`, it draws its `voice-where` part,
+ * which says "Your voice is sent to {company} while you speak." An engine
+ * with no `hosts`, or an empty list, keeps the audio on the device, and the
+ * field says nothing. An engine that learns where only as it listens tells
+ * the field through its listener's `where`.
+ */
 export interface SpeechEngine {
   /** Whether the engine can listen on this page now. A field draws no dictation button where it cannot. */
   available(): boolean
+  /** The company the engine sends what is said to, such as `Deepgram`. */
+  readonly company?: string
+  /** The hosts or domains the engine sends audio to. Empty or absent: the audio stays on the device. */
+  readonly hosts?: readonly string[]
   /** Starts listening in a language, a BCP 47 tag such as `en-US`, telling `listener` what it hears. */
   listen(options: { lang: string; listener: SpeechListener }): SpeechSession
+}
+
+/**
+ * Who receives what is said when the browser recognizes through its service,
+ * from the user agent: Edge sends it to Microsoft, Safari to Apple, and
+ * Chrome and the other Chromium browsers to Google. Chrome's service is
+ * `www.google.com`; Apple and Microsoft publish no host, so their domain
+ * stands in. Brave has no key for Google's service and reaches none, which
+ * this still names, since a reader is better told too much here than too little.
+ */
+export const speechService = (
+  scope: { navigator?: { userAgent?: string; vendor?: string } } = globalThis as never,
+): { company: string; hosts: readonly string[] } => {
+  const agent = scope.navigator?.userAgent ?? ''
+  if (/\bEdg(e|A|iOS)?\//.test(agent)) {
+    return { company: 'Microsoft', hosts: ['microsoft.com'] }
+  }
+  if ((scope.navigator?.vendor ?? '').startsWith('Apple')) {
+    return { company: 'Apple', hosts: ['apple.com'] }
+  }
+  return { company: 'Google', hosts: ['www.google.com'] }
 }
 
 /** The parts of the Web Speech API this reads, which TypeScript's DOM types do not carry. */
@@ -193,11 +237,19 @@ const listenLocally = async (
  * capture of the microphone, opened on the recognizer's `audiostart`. Opened
  * at the same time as the recognizer, that capture ended recognition after the
  * permission prompt. Turn it off with `meter: false`.
+ *
+ * `local: true` listens on the device or not at all. Where the language is
+ * not installed, the listening ends with `language-not-supported` before the
+ * microphone opens, after starting the install where the browser offers one,
+ * and never reaches the browser's service.
+ *
+ * Before the recognizer starts, `listener.where` hears where it sends what is
+ * said: nowhere on the device, and `speechService()` through the service.
  */
 export const recognizeSpeech = (
   lang: string,
   listener: SpeechListener,
-  options?: { meter?: boolean; scope?: Window },
+  options?: { local?: boolean; meter?: boolean; scope?: Window },
 ): SpeechSession => {
   const Constructor = recognizer(options?.scope ?? globalThis)
   if (!Constructor) {
@@ -235,6 +287,10 @@ export const recognizeSpeech = (
     current.lang = lang
     if (locally) {
       ;(current as Recognition & { processLocally?: boolean }).processLocally = true
+      listener.where?.(undefined, [])
+    } else {
+      const service = speechService(options?.scope as never)
+      listener.where?.(service.company, service.hosts)
     }
     let failed: string | undefined
     let heard = false
@@ -263,8 +319,9 @@ export const recognizeSpeech = (
       }
     }
     current.onend = () => {
-      /* The device refused a language it said it had. The service may still take it. */
-      if (locally && !asked && !heard && failed === 'language-not-supported') {
+      /* The device refused a language it said it had. The service may still
+         take it, unless the page asked for the device alone. */
+      if (locally && !options?.local && !asked && !heard && failed === 'language-not-supported') {
         listen(false)
         return
       }
@@ -279,6 +336,10 @@ export const recognizeSpeech = (
   void listenLocally(Constructor, lang).then((locally) => {
     if (asked) {
       end('stopped')
+      return
+    }
+    if (options?.local && !locally) {
+      end('error', 'language-not-supported')
       return
     }
     listen(locally)
@@ -302,7 +363,9 @@ let relayId = 0
 
 /** What the page that listens for a frame sends back to it. */
 interface Heard {
+  company?: string
   error?: string
+  hosts?: string[]
   id?: number
   kind?: string
   level?: number
@@ -311,7 +374,7 @@ interface Heard {
 }
 
 /** Asks the page that framed this one to listen, and reports what it hears. */
-const relaySpeech = (lang: string, listener: SpeechListener): SpeechSession => {
+const relaySpeech = (lang: string, listener: SpeechListener, local = false): SpeechSession => {
   relayId += 1
   const id = relayId
   const parent = (globalThis as unknown as Window).parent
@@ -326,6 +389,8 @@ const relaySpeech = (lang: string, listener: SpeechListener): SpeechSession => {
       listener.level?.(data.level)
     } else if (data.kind === 'final' && data.text) {
       listener.final(data.text)
+    } else if (data.kind === 'where') {
+      listener.where?.(data.company, data.hosts ?? [])
     } else if (data.kind === 'error' || data.kind === 'end' || data.kind === 'stopped') {
       channel.port1.onmessage = null
       window.removeEventListener('message', onMessage)
@@ -351,7 +416,13 @@ const relaySpeech = (lang: string, listener: SpeechListener): SpeechSession => {
     take(event.data as Heard)
   }
   window.addEventListener('message', onMessage)
-  parent.postMessage({ id, lang, type: 'helix-speech-start' }, '*', [channel.port2])
+  parent.postMessage(
+    local
+      ? { id, lang, local, type: 'helix-speech-start' }
+      : { id, lang, type: 'helix-speech-start' },
+    '*',
+    [channel.port2],
+  )
   return {
     stop: () => {
       parent.postMessage({ id, type: 'helix-speech-stop' }, '*')
@@ -365,8 +436,10 @@ const relaySpeech = (lang: string, listener: SpeechListener): SpeechSession => {
  *
  * **It recognizes on the device where the browser can**, and Chrome downloads
  * the language from the first press, which listens through the service. Where it cannot, Chrome sends the audio to
- * Google's servers, and Safari to Apple's. A page that cannot send what is
- * said registers an engine of its own.
+ * Google's servers, Edge to Microsoft's and Safari to Apple's, and the field
+ * says so in its `voice-where` part, through the listener's `where`. A page
+ * that cannot send what is said registers `onDevice(browserSpeech)`, or an
+ * engine of its own.
  *
  * **A sandboxed frame has an opaque origin, and the recognizer refuses that.**
  * The field asks the page that framed it to listen, and that page has an origin.
@@ -375,6 +448,106 @@ export const browserSpeech: SpeechEngine = {
   available: () => recognizer() !== undefined,
   listen: ({ lang, listener }) =>
     opaqueFrame() ? relaySpeech(lang, listener) : recognizeSpeech(lang, listener),
+}
+
+/** Whether the browser can say if it recognizes a language on the device: Chrome's `SpeechRecognition.available`. */
+const localKnown = (): boolean => {
+  const local = recognizer() as unknown as LocalRecognizer | undefined
+  return typeof local?.available === 'function' && typeof local.install === 'function'
+}
+
+/**
+ * An engine that keeps what is said on the device: `engine`, refusing
+ * wherever it would send audio away.
+ *
+ * **On the browser's recognizer it listens on the device or not at all.**
+ * It is available only where the browser can say whether a language is on
+ * the device, which today is Chrome. A press where the language is not
+ * installed starts the install and ends with `language-not-supported`, so
+ * `fallbackSpeech` listens through its second engine for that press:
+ *
+ * ```ts
+ * import { browserSpeech, onDevice, registerSpeechEngine } from '@fusion.dev/helix-core'
+ * import { fallbackSpeech, moonshineSpeech } from '@fusion.dev/helix-speech'
+ *
+ * registerSpeechEngine(fallbackSpeech(onDevice(browserSpeech), moonshineSpeech()))
+ * ```
+ *
+ * **Any other engine is refused where it says it sends audio away**, in its
+ * `hosts` or, as it listens, through `where`. A listening that reports hosts
+ * is stopped there and ends with `language-not-supported`; an engine that
+ * reports through `where` must do so before audio leaves, as `browserSpeech` does.
+ */
+export const onDevice = (engine: SpeechEngine = browserSpeech): SpeechEngine => {
+  if (engine === browserSpeech) {
+    return {
+      available: () => browserSpeech.available() && (opaqueFrame() || localKnown()),
+      hosts: [],
+      listen: ({ lang, listener }) =>
+        opaqueFrame()
+          ? relaySpeech(lang, guard(listener), true)
+          : recognizeSpeech(lang, listener, { local: true }),
+    }
+  }
+  return {
+    available: () => engine.available() && (engine.hosts ?? []).length === 0,
+    hosts: [],
+    listen: ({ lang, listener }) => {
+      let session: SpeechSession | undefined
+      let refused = false
+      const kept = guard(listener, () => {
+        refused = true
+        session?.stop()
+      })
+      session = engine.listen({ lang, listener: kept })
+      if (refused) {
+        session.stop()
+      }
+      return session
+    },
+  }
+}
+
+/**
+ * A listener that ends a listening with `language-not-supported` the moment
+ * it hears the audio goes away, and hears nothing from that listening after.
+ */
+const guard = (listener: SpeechListener, refuse: () => void = () => {}): SpeechListener => {
+  let refused = false
+  return {
+    end: (reason, message) => {
+      if (!refused) {
+        listener.end(reason, message)
+      }
+    },
+    final: (text) => {
+      if (!refused) {
+        listener.final(text)
+      }
+    },
+    level: (level, bands) => {
+      if (!refused) {
+        listener.level?.(level, bands)
+      }
+    },
+    partial: (text) => {
+      if (!refused) {
+        listener.partial(text)
+      }
+    },
+    where: (company, hosts) => {
+      if (refused) {
+        return
+      }
+      if (hosts.length > 0) {
+        refused = true
+        refuse()
+        listener.end('error', 'language-not-supported')
+        return
+      }
+      listener.where?.(company, hosts)
+    },
+  }
 }
 
 const KEY = Symbol.for('fusion.helix.speech')

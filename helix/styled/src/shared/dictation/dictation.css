@@ -12,9 +12,36 @@
   display: block;
 }
 
+/* **Where the voice goes is a cloud beside the button**, while an engine
+   sends it off the device. A field is too narrow for the sentence, so it is
+   the cloud's `title` and is read by a screen reader, taken out of the layout
+   the way `data-spoken` words are. Chat Composer has the room and shows it. */
+[part="voice-where"] {
+  align-items: center;
+  color: var(--helix-color-foreground-muted);
+  display: flex;
+  flex: 0 0 auto;
+  gap: var(--helix-space-2xs);
+}
+
+[part="voice-where"] svg {
+  block-size: var(--icon-size, var(--helix-size-icon-tight));
+  inline-size: var(--icon-size, var(--helix-size-icon-tight));
+}
+
+[part="voice-where"] > span {
+  block-size: 1px;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+}
+
 /* Hides: dictation is a microphone, and paper has none. */
 @media print {
-  [part~="voice"] {
+  [part~="voice"],
+  [part="voice-where"] {
     display: none;
   }
 }

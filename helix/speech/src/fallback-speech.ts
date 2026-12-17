@@ -13,11 +13,24 @@ const CANNOT = new Set([
 ])
 
 /**
+ * Tells a listener where `engine` sends what is said, where the engine names
+ * hosts itself, since the field asked the combination and not the engine.
+ */
+const sayWhere = (engine: SpeechEngine, listener: SpeechListener): void => {
+  if ((engine.hosts ?? []).length > 0) {
+    listener.where?.(engine.company, engine.hosts ?? [])
+  }
+}
+
+/**
  * Combines two engines: a field listens through `first`, and through
  * `second` where `first` is not available or cannot recognize here. The first
  * time `first` ends with an error that means it cannot, before it heard
  * anything, the same press listens through `second`, and so does every press
  * after it on the page.
+ *
+ * Where the voice goes is the engine's that listens: each one's `company` and
+ * `hosts`, and what it reports through its listener's `where`, reach the field.
  *
  * ```ts
  * import { browserSpeech, registerSpeechEngine } from '@fusion.dev/helix-core'
@@ -37,17 +50,20 @@ export const fallbackSpeech = (first: SpeechEngine, second: SpeechEngine): Speec
     listener: SpeechListener
   }): SpeechSession => {
     if (failed || !first.available()) {
+      sayWhere(second, listener)
       return second.listen({ lang, listener })
     }
     let heard = false
     let stopped = false
     let current: SpeechSession | undefined
+    sayWhere(first, listener)
     current = first.listen({
       lang,
       listener: {
         end: (reason, message) => {
           if (reason === 'error' && !heard && !stopped && message && CANNOT.has(message)) {
             failed = true
+            sayWhere(second, listener)
             current = second.listen({ lang, listener })
             return
           }
@@ -62,6 +78,7 @@ export const fallbackSpeech = (first: SpeechEngine, second: SpeechEngine): Speec
           heard = true
           listener.partial(text)
         },
+        where: (company, hosts) => listener.where?.(company, hosts),
       },
     })
     return {

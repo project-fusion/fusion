@@ -4,6 +4,7 @@ import {
   DelayController,
   HelixElement,
   HelixResizeEvent,
+  onDevice,
   pageSpeechEngine,
   recognizeSpeech,
   type SpeechListener,
@@ -132,6 +133,8 @@ export interface PreviewSpeechStart {
   id: number
   /** A BCP 47 tag, such as `en-US`. */
   lang: string
+  /** Whether the frame listens through `onDevice`, so the audio may not leave the device. */
+  local?: boolean
   type: 'helix-speech-start'
 }
 
@@ -907,12 +910,22 @@ frame.onload = () => frame.contentWindow.postMessage(${JSON.stringify(this.messa
     this.speech?.stop()
     this.speechId = ask.id
     const tell = (
-      kind: 'end' | 'error' | 'final' | 'level' | 'partial' | 'stopped',
+      kind: 'end' | 'error' | 'final' | 'level' | 'partial' | 'stopped' | 'where',
       text?: string,
       error?: string,
       level?: number,
+      where?: { company: string | undefined; hosts: readonly string[] },
     ): void => {
-      const message = { error, id: ask.id, kind, level, text, type: 'helix-speech-heard' }
+      const message = {
+        company: where?.company,
+        error,
+        hosts: where ? [...where.hosts] : undefined,
+        id: ask.id,
+        kind,
+        level,
+        text,
+        type: 'helix-speech-heard',
+      }
       if (port) {
         port.postMessage(message)
       } else {
@@ -934,12 +947,13 @@ frame.onload = () => frame.contentWindow.postMessage(${JSON.stringify(this.messa
       final: (text) => tell('final', text),
       level: (level) => tell('level', undefined, undefined, level),
       partial: (text) => tell('partial', text),
+      where: (company, hosts) => tell('where', undefined, undefined, undefined, { company, hosts }),
     }
     const engine = pageSpeechEngine()
     this.speech =
       engine !== browserSpeech && scope === window
-        ? engine.listen({ lang: ask.lang, listener })
-        : recognizeSpeech(ask.lang, listener, { scope })
+        ? (ask.local === true ? onDevice(engine) : engine).listen({ lang: ask.lang, listener })
+        : recognizeSpeech(ask.lang, listener, { local: ask.local === true, scope })
   }
 
   /**

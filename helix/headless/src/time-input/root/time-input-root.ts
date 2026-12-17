@@ -154,6 +154,7 @@ import '../../time-picker/index.js'
  * @csspart picker-column-voice-level-canvas - The canvas the dictation meter draws on.
  * @csspart picker-column-voice-listening - The dictation button while it listens.
  * @csspart picker-column-voice-status - What a screen reader hears as dictation starts and stops.
+ * @csspart picker-column-voice-where - Where the voice is sent while an engine sends it off the device: a cloud and the sentence that names the company.
  * @csspart picker-columns - The row of columns, in `wheels`.
  * @csspart picker-feedback - The picker's own message, under the times, while the picker's `feedback` is set.
  * @csspart picker-hint - The picker's hint, which Time Input never sets: help under the field is the field's own `hint`.
@@ -176,6 +177,7 @@ import '../../time-picker/index.js'
  * @csspart picker-list-voice-level-canvas - The canvas the dictation meter draws on.
  * @csspart picker-list-voice-listening - The dictation button while it listens.
  * @csspart picker-list-voice-status - What a screen reader hears as dictation starts and stops.
+ * @csspart picker-list-voice-where - Where the voice is sent while an engine sends it off the device: a cloud and the sentence that names the company.
  * @csspart picker-now - The picker's button that chooses the current time, which Time Input does not draw.
  * @csspart picker-option - One time in the picker. Carries `data-between` inside a range.
  * @csspart picker-option-between - A time inside a chosen range, between its two ends. Set together with `picker-option`.
@@ -775,14 +777,14 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
         column-items: picker-column-items, column-label: picker-column-label,
         column-live: picker-column-live, column-loading: picker-column-loading, column-search: picker-column-search,
         column-search-field: picker-column-search-field, column-voice: picker-column-voice,
-        column-voice-level: picker-column-voice-level, column-voice-level-canvas: picker-column-voice-level-canvas, column-voice-listening: picker-column-voice-listening, column-voice-status: picker-column-voice-status, columns: picker-columns, feedback: picker-feedback, hint: picker-hint,
+        column-voice-level: picker-column-voice-level, column-voice-level-canvas: picker-column-voice-level-canvas, column-voice-listening: picker-column-voice-listening, column-voice-status: picker-column-voice-status, column-voice-where: picker-column-voice-where, columns: picker-columns, feedback: picker-feedback, hint: picker-hint,
         label: picker-label, list: picker-list,
         list-empty: picker-list-empty, list-error: picker-list-error, list-feedback: picker-list-feedback,
         list-filter-icon: picker-list-filter-icon, list-filter-mark: picker-list-filter-mark,
         list-hint: picker-list-hint, list-items: picker-list-items, list-label: picker-list-label,
         list-live: picker-list-live, list-loading: picker-list-loading, list-search: picker-list-search,
         list-search-field: picker-list-search-field, list-voice: picker-list-voice,
-        list-voice-level: picker-list-voice-level, list-voice-level-canvas: picker-list-voice-level-canvas, list-voice-listening: picker-list-voice-listening, list-voice-status: picker-list-voice-status, now: picker-now, option: picker-option,
+        list-voice-level: picker-list-voice-level, list-voice-level-canvas: picker-list-voice-level-canvas, list-voice-listening: picker-list-voice-listening, list-voice-status: picker-list-voice-status, list-voice-where: picker-list-voice-where, now: picker-now, option: picker-option,
         option-between: picker-option-between, option-item-active: picker-option-item-active,
         option-item-selected: picker-option-item-selected,
         option-description: picker-option-description, option-item: picker-option-item,

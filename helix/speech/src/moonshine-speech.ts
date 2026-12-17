@@ -264,6 +264,8 @@ export const moonshineSpeech = (options: MoonshineSpeechOptions = {}): Moonshine
       typeof AudioWorkletNode === 'function' &&
       typeof navigator === 'object' &&
       typeof navigator.mediaDevices?.getUserMedia === 'function',
+    /* The audio stays in the page's worker. The model is downloaded, and nothing said is sent. */
+    hosts: [],
     listen,
     preload,
   }
