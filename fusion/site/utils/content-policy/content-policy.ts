@@ -14,23 +14,34 @@
  * every response and so makes every page dynamic. The steward accepted the
  * remaining risk in writing the same day. Helix sets inline styles, so
  * `style-src` keeps it too.
+ *
+ * **`'unsafe-eval'` under `next dev` alone.** React's development build
+ * evaluates code to rebuild a server error's stack in the browser, which
+ * Next's own guide to the policy says needs it in development and never in
+ * production. `next start`, the visual check and Vercel all run production,
+ * so the policy they test is the one readers get.
  */
-export const CONTENT_POLICY = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://tiles.fusion.dev https://s3.amazonaws.com",
-  "font-src 'self' data:",
-  "connect-src 'self' https://tiles.fusion.dev https://s3.amazonaws.com",
-  "worker-src 'self' blob:",
-  "frame-src 'self'",
-  "frame-ancestors 'self'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-  'report-uri /csp-report',
-  'report-to csp',
-].join('; ')
+export function contentPolicy(development = process.env.NODE_ENV === 'development'): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${development ? " 'unsafe-eval'" : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://tiles.fusion.dev https://s3.amazonaws.com",
+    "font-src 'self' data:",
+    "connect-src 'self' https://tiles.fusion.dev https://s3.amazonaws.com",
+    "worker-src 'self' blob:",
+    "frame-src 'self'",
+    "frame-ancestors 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+    'report-uri /csp-report',
+    'report-to csp',
+  ].join('; ')
+}
+
+/** The policy this server sends. */
+export const CONTENT_POLICY = contentPolicy()
 
 /** The policy's directives by name, each with its sources. */
 export function directivesOf(policy: string): Map<string, string[]> {

@@ -46,17 +46,25 @@ const PORT = 3418
 const origin = `http://127.0.0.1:${PORT}`
 
 /** The bridge, blinded: `Object.keys` leaves out React's props keys, which only the bridge reads. */
-const BLIND = `{
+const BLIND = () => {
   const keys = Object.keys
   Object.keys = (target) => keys(target).filter((key) => !key.startsWith('__reactProps$'))
-}`
+}
 
 /**
  * Whether React has hydrated an element: it holds props for it. Read with
  * `getOwnPropertyNames`, which the blind run leaves alone.
  */
-const hydrated = (selector) =>
-  `(() => { const element = document.querySelector(${JSON.stringify(selector)}); return element !== null && Object.getOwnPropertyNames(element).some((key) => key.startsWith('__reactProps$')) })()`
+/* **A function, never a string.** The page's policy is enforced and has no
+   `'unsafe-eval'`, so Playwright cannot evaluate a string of script there;
+   a function runs as a function, with the selector its argument. */
+const hydrated = (selector) => {
+  const element = document.querySelector(selector)
+  return (
+    element !== null &&
+    Object.getOwnPropertyNames(element).some((key) => key.startsWith('__reactProps$'))
+  )
+}
 
 /** Every page asked, its first interaction, and what React's handler leaves behind. */
 const PAGES = [
@@ -163,7 +171,7 @@ try {
       const errors = []
       page.on('pageerror', (error) => errors.push(error.message))
       await page.goto(`${origin}${one.path}`, { waitUntil: 'load' })
-      await page.waitForFunction(hydrated(one.waitFor), undefined, { timeout: 15000 })
+      await page.waitForFunction(hydrated, one.waitFor, { timeout: 15000 })
       /* **And the elements the press needs are defined**, then two frames.
          `elements.css` hides a tag until its definition loads, and a hidden
          link takes no focus, so a key pressed sooner reaches the page: on

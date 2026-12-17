@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import config from '../../next.config'
-import { CONTENT_POLICY, directivesOf } from './content-policy'
+import { CONTENT_POLICY, contentPolicy, directivesOf } from './content-policy'
 
-const directives = directivesOf(CONTENT_POLICY)
+const directives = directivesOf(contentPolicy(false))
 
 describe('CONTENT_POLICY', () => {
   test('runs script from this origin only, and never evaluates strings', () => {
@@ -28,6 +28,12 @@ describe('CONTENT_POLICY', () => {
     expect(directives.get('frame-ancestors')).toEqual(["'self'"])
     expect(directives.get('object-src')).toEqual(["'none'"])
     expect(directives.get('base-uri')).toEqual(["'self'"])
+  })
+
+  test('lets React evaluate code under next dev alone', () => {
+    expect(directivesOf(contentPolicy(true)).get('script-src')).toContain("'unsafe-eval'")
+    expect(contentPolicy(false)).not.toContain("'unsafe-eval'")
+    expect(CONTENT_POLICY).toBe(contentPolicy(false))
   })
 
   test('reports what it blocks', () => {
