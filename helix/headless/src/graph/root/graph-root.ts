@@ -364,6 +364,15 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
   @property({ attribute: 'focused-group' })
   focusedGroup?: string | undefined
 
+  /**
+   * The groups the legend lists first, by name, in this order, such as the
+   * group a radial drawing puts in the middle; the rest follow in the order
+   * of their names. Colors are not moved: each group keeps the color its
+   * name gives it. A property, never an attribute.
+   */
+  @property({ attribute: false })
+  groupOrder: readonly string[] = []
+
   /** The groups turned off in the legend, by name, whose notes neither the drawing nor the list shows. A property, never an attribute. */
   @property({ attribute: false })
   hiddenGroups: readonly string[] = []
@@ -995,8 +1004,8 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     if (changed.has('nodes')) {
       this.sorted = sortedOf(this.nodes, wordsLocale(this))
     }
-    if (changed.has('nodes')) {
-      this.groups = groupsOf(this.nodes)
+    if (changed.has('nodes') || changed.has('groupOrder')) {
+      this.groups = groupsOf(this.nodes, this.groupOrder)
     }
     /* **An open legend panel that stops being drawn closes**, so a sheet does
        not hold the page still behind nothing: notes of one group, or the

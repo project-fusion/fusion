@@ -318,6 +318,59 @@ describe('radialDriver', () => {
     expect(names()).not.toContain('Free AI')
   })
 
+  test('past namesUpTo notes, names the note focused from the keyboard', () => {
+    const box = document.createElement('div')
+    document.body.append(box)
+    const driver = radialDriver(box, { center: 'Company', namesUpTo: 2 })
+    const svg = box.querySelector('svg') as SVGSVGElement
+    svg.getBoundingClientRect = () => new DOMRect(0, 0, 1440, 900)
+    driver.groups?.(groups)
+    driver.draw({ links, nodes })
+    driver.look(looksOf({ hosted: { keyed: true } }))
+    const names = () => (svg.querySelector('[data-layer="names"]') as SVGGElement).textContent ?? ''
+    expect(names()).toContain('Hosted team memory')
+    expect(names()).not.toContain('Free AI')
+    driver.stop?.()
+  })
+
+  test('with namesByZoom, past namesUpTo, names more as the view zooms in, the largest first', () => {
+    const box = document.createElement('div')
+    document.body.append(box)
+    const driver = radialDriver(box, { center: 'Company', namesByZoom: true, namesUpTo: 1 })
+    const svg = box.querySelector('svg') as SVGSVGElement
+    svg.getBoundingClientRect = () => new DOMRect(0, 0, 1440, 900)
+    driver.groups?.(groups)
+    driver.draw({ links, nodes })
+    driver.look(looksOf())
+    const names = () => (svg.querySelector('[data-layer="names"]') as SVGGElement).textContent ?? ''
+    expect(names()).toBe('')
+    driver.zoomBy?.(1, false)
+    const once = names()
+    expect(once).not.toBe('')
+    driver.zoomBy?.(1, false)
+    driver.zoomBy?.(1, false)
+    expect(names().length).toBeGreaterThanOrEqual(once.length)
+    driver.zoomBy?.(-1, false)
+    driver.zoomBy?.(-1, false)
+    driver.zoomBy?.(-1, false)
+    expect(names()).toBe('')
+    driver.stop?.()
+  })
+
+  test('without namesByZoom, past namesUpTo, zooming in names nothing more', () => {
+    const box = document.createElement('div')
+    document.body.append(box)
+    const driver = radialDriver(box, { center: 'Company', namesUpTo: 1 })
+    const svg = box.querySelector('svg') as SVGSVGElement
+    svg.getBoundingClientRect = () => new DOMRect(0, 0, 1440, 900)
+    driver.groups?.(groups)
+    driver.draw({ links, nodes })
+    driver.look(looksOf())
+    driver.zoomBy?.(1, false)
+    expect((svg.querySelector('[data-layer="names"]') as SVGGElement).textContent ?? '').toBe('')
+    driver.stop?.()
+  })
+
   test('at sixty groups, draws a pill only where it fits, from the most notes down, and a dot for the rest', () => {
     const box = document.createElement('div')
     document.body.append(box)

@@ -141,6 +141,25 @@ describe('groupsOf', () => {
       { name: 'b', tone: 'danger' },
     ])
   })
+
+  test('lists the groups named first in their order, then the rest in the order sort gives', () => {
+    const nodes = ['site', 'Organization', 'billing', 'helix'].map((group, at) => ({
+      group,
+      id: `${at}`,
+    }))
+    expect(groupsOf(nodes, ['Organization', 'helix']).map((group) => group.name)).toEqual([
+      'Organization',
+      'helix',
+      'billing',
+      'site',
+    ])
+    expect(groupsOf(nodes, ['absent']).map((group) => group.name)).toEqual([
+      'Organization',
+      'billing',
+      'helix',
+      'site',
+    ])
+  })
 })
 
 describe('withoutGroups', () => {
