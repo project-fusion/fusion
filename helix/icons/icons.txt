@@ -145,6 +145,7 @@ share-network
 shield-check
 shopping-bag
 sidebar-simple
+sign-in
 sign-out
 skip-back
 skip-forward
