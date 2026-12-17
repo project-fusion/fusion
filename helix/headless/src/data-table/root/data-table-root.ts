@@ -1192,16 +1192,6 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
   rowParts?: (row: DataRow, index: number) => string
 
   /**
-   * Whether a row can be selected, in a `selectable` table. A row it answers
-   * `false` for has no checkbox, and a click, Space, Shift and the box in the
-   * heading pass it by: a row that has to be answered on its own, such as a
-   * fact that contradicts another (the owner, December 17, 2026). Unset,
-   * every row can be.
-   */
-  @property({ attribute: false })
-  rowSelectable?: (row: DataRow) => boolean
-
-  /**
    * Every row of the result, in the order it arrived.
    *
    * A property and not an attribute: it is an array. Left alone this element
@@ -1214,6 +1204,16 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    */
   @property({ attribute: false })
   rows: readonly DataRow[] = []
+
+  /**
+   * Whether a row can be selected, in a `selectable` table. A row it answers
+   * `false` for has no checkbox, and a click, Space, Shift and the box in the
+   * heading pass it by: a row that has to be answered on its own, such as a
+   * fact that contradicts another (the owner, December 17, 2026). Unset,
+   * every row can be.
+   */
+  @property({ attribute: false })
+  rowSelectable?: (row: DataRow) => boolean
 
   /** The words on the bar's button that saves the unsaved changes, with `batch-edits`. */
   @words
