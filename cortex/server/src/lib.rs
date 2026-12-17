@@ -18,6 +18,7 @@
 //! draws a field or a kind it does not know as nothing new.
 
 mod authorize;
+pub mod contests;
 mod http;
 mod requests;
 mod routes;

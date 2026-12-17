@@ -706,6 +706,47 @@ impl Postgres {
         self
     }
 
+    /// Records that the current fact `fact` contests the current fact
+    /// `earlier`, as [`crate::contest::check`] found, where both are of one
+    /// scope, `fact` contests nothing yet, and `earlier` does not contest
+    /// `fact`. It replaces neither: a person settles the contest. Whether it
+    /// recorded one.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the database fails.
+    pub async fn contest(&self, fact: Id, earlier: Id) -> Result<bool> {
+        if fact == earlier {
+            return Ok(false);
+        }
+        let mut transaction = self.write().await?;
+        let contested = self
+            .database
+            .query(
+                "UPDATE facts AS later SET contests = $2
+                     FROM facts AS earlier
+                     WHERE later.id = $1 AND earlier.id = $2
+                       AND later.contests IS NULL
+                       AND later.superseded_by IS NULL AND earlier.superseded_by IS NULL
+                       AND later.scope IS NOT DISTINCT FROM earlier.scope
+                       AND later.scope_name IS NOT DISTINCT FROM earlier.scope_name
+                       AND earlier.contests IS DISTINCT FROM later.id",
+            )
+            .bind(fact.0)
+            .bind(earlier.0)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?
+            .rows_affected()
+            == 1;
+        if contested {
+            self.log_facts(&mut transaction, "fact.contested", &[fact.0])
+                .await?;
+        }
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(contested)
+    }
+
     /// What a new fact `fact` at `trust` does to the head of `old`'s
     /// lineage: supersedes it, where it is trusted as much and, in shared
     /// mode, has the same one author, or contests it otherwise. Returns the
@@ -4466,6 +4507,47 @@ mod tests {
                     && change.state == "current"),
                 "a fact made current again by a forget is in the log"
             );
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_contest_found_later_is_recorded_once_never_back_and_never_across_scopes() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let said = by("alice", "web", "the addendum is signed");
+            store.record(&said).await.unwrap();
+            let signed = Fact::new("the addendum is signed", vec![said.id], 0.8);
+            store.assert_fact(&signed, None).await.unwrap();
+            let again = by("alice", "web", "the addendum is not signed yet");
+            store.record(&again).await.unwrap();
+            let unsigned = Fact::new("the addendum is not signed yet", vec![again.id], 0.8);
+            store.assert_fact(&unsigned, None).await.unwrap();
+            let elsewhere = by("carol", "api", "the addendum is signed");
+            store.record(&elsewhere).await.unwrap();
+            let other = Fact::new("the addendum is signed", vec![elsewhere.id], 0.8);
+            store.assert_fact(&other, None).await.unwrap();
+
+            assert!(
+                !store.contest(unsigned.id, other.id).await.unwrap(),
+                "another scope"
+            );
+            assert!(store.contest(unsigned.id, signed.id).await.unwrap());
+            assert!(
+                !store.contest(signed.id, unsigned.id).await.unwrap(),
+                "never back"
+            );
+            assert!(
+                !store.contest(unsigned.id, signed.id).await.unwrap(),
+                "once"
+            );
+            let later = store.fact(unsigned.id).await.unwrap().unwrap();
+            assert_eq!(later.contests, Some(signed.id));
+            assert_eq!(later.superseded_by, None, "a contest replaces neither");
+            let earlier = store.fact(signed.id).await.unwrap().unwrap();
+            assert_eq!((earlier.contests, earlier.superseded_by), (None, None));
+            let log = store.changes(0, 100).await.unwrap();
+            assert_eq!(log.last().unwrap().kind, "fact.contested");
         })
         .await;
     }
