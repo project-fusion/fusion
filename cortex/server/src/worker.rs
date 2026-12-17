@@ -405,16 +405,27 @@ impl Worker {
         provider: &dyn Provider,
         embedder: Option<&dyn Embedder>,
     ) -> Result<Pass> {
-        self.contests(store, organization, provider).await?;
+        // A check that cannot be written now waits for the next pass, and
+        // the facts waiting for vectors are embedded all the same.
+        let _ = self.contests(store, organization, provider).await;
         self.embed_only(store, organization, embedder).await
     }
 
     /// Checks up to [`CONTESTS`] current facts no pass has checked against
-    /// the earlier current facts of their scope, held facts included, under
-    /// a reservation of its own, so the ledger carries what the calls cost.
-    /// A pair found where either fact rests on a source's words is a contest
-    /// a person settles; where both are one person's, the later replaces the
-    /// earlier, as the store allows. Returns how many pairs it recorded.
+    /// the earlier current facts of their scope, held facts included, and
+    /// records what it finds. Returns how many pairs it recorded.
+    ///
+    /// **One person's facts are checked against that person's alone**, in
+    /// calls of their own, and a pair found there lets the later replace the
+    /// earlier, as the store allows. Every other fact, a source's or one of
+    /// no known owner, is checked against every earlier fact, and a pair
+    /// found in a call that read a source's words is only ever a contest a
+    /// person settles: a source's text never decides a replacement.
+    ///
+    /// **The ledger carries the calls**, under a reservation of their own
+    /// settled for the calls made, whatever goes wrong after them. Checks
+    /// are recorded before any pair is written, so a failure later never
+    /// pays for them again.
     async fn contests(
         &self,
         store: &Postgres,
@@ -423,65 +434,70 @@ impl Worker {
     ) -> Result<usize> {
         let held = self.stores.held(organization)?;
         let storage = |refusal: Refusal| Error::Storage(refusal.message);
-        let ids = crate::contests::unchecked(&held, CONTESTS)
+        let claimed = crate::contests::claim(&held, CONTESTS)
             .await
             .map_err(storage)?;
-        if ids.is_empty() {
+        if claimed.is_empty() {
             return Ok(0);
         }
-        let current = store.current_facts().await?;
-        let facts: Vec<Fact> = current
-            .iter()
-            .filter(|fact| ids.contains(&fact.id.0))
-            .cloned()
-            .collect();
+        let groups = self.contest_groups(store, &held, &claimed).await?;
         let options = contest::Options::default();
-        // Facts that share nothing with an earlier one are checked with no
-        // call, and no reservation.
-        if !contest::asks(&facts, &current, &options) {
-            let checked: Vec<Uuid> = facts.iter().map(|fact| fact.id.0).collect();
-            crate::contests::mark(&held, &checked)
+        if !groups
+            .iter()
+            .any(|(_, facts, current)| contest::asks(facts, current, &options))
+        {
+            crate::contests::finish(&held, &claimed, &[])
                 .await
                 .map_err(storage)?;
             return Ok(0);
         }
-        let Ok(reservation) = self.ledger.reserve(organization, facts.len()).await else {
+        let most_calls = groups
+            .iter()
+            .map(|(_, facts, _)| facts.len().div_ceil(options.batch.max(1)))
+            .sum();
+        let Ok(reservation) = self.ledger.reserve(organization, most_calls).await else {
+            // The claims lapse, and the next pass tries again.
             return Ok(0);
         };
-        let done = contest::check(provider, &facts, &current, &options).await;
-        let done = match done {
-            Ok(done) => done,
-            Err(error) => {
-                let _ = self.ledger.cancel(organization, &reservation).await;
-                return Err(error);
+        let mut checked = Vec::new();
+        let mut failing = Vec::new();
+        let mut found = Vec::new();
+        let mut calls = 0;
+        let mut failure = None;
+        for (person, facts, current) in &groups {
+            match contest::check(provider, facts, current, &options).await {
+                Ok(done) => {
+                    calls += done.calls;
+                    checked.extend(done.checked.iter().map(|id| id.0));
+                    failing.extend(done.failed.iter().map(|id| id.0));
+                    found.extend(done.found.iter().map(|pair| (person.is_some(), *pair)));
+                }
+                Err(error) => {
+                    failing.extend(facts.iter().map(|fact| fact.id.0));
+                    failure.get_or_insert(error);
+                }
             }
-        };
-        let mut recorded = 0;
-        for found in &done.found {
-            let quoted =
-                self.quoted(store, found.fact).await? || self.quoted(store, found.earlier).await?;
-            let marked = if quoted {
-                store.contest(found.fact, found.earlier).await?
-            } else {
-                store.supersede(found.earlier, found.fact).await?
-                    || store
-                        .fact(found.fact)
-                        .await?
-                        .is_some_and(|fact| fact.contests.is_some())
-            };
-            recorded += usize::from(marked);
         }
-        let checked: Vec<Uuid> = done.checked.iter().map(|id| id.0).collect();
-        crate::contests::mark(&held, &checked)
-            .await
-            .map_err(storage)?;
-        if done.calls == 0 {
+        let finished = crate::contests::finish(&held, &checked, &failing).await;
+        let mut recorded = 0;
+        let mut applied = Ok(());
+        for (one_persons, pair) in &found {
+            match self.record_pair(store, *one_persons, *pair).await {
+                Ok(true) => recorded += 1,
+                Ok(false) => {}
+                Err(error) => {
+                    applied = Err(error);
+                    break;
+                }
+            }
+        }
+        if calls == 0 {
             let _ = self.ledger.cancel(organization, &reservation).await;
         } else {
             for _ in 0..SETTLE_TRIES {
                 if self
                     .ledger
-                    .settle(organization, &reservation, facts.len())
+                    .settle(organization, &reservation, calls)
                     .await
                     .is_ok()
                 {
@@ -489,27 +505,80 @@ impl Worker {
                 }
             }
         }
+        finished.map_err(storage)?;
+        applied?;
+        if let Some(error) = failure {
+            return Err(error);
+        }
         Ok(recorded)
     }
 
-    /// Whether `fact` rests on any episode a source wrote.
-    async fn quoted(&self, store: &Postgres, fact: Id) -> Result<bool> {
-        let Some(fact) = store.fact(fact).await? else {
-            return Ok(true);
+    /// The facts `claimed` names, grouped for [`Worker::contests`]: each
+    /// person's own facts with that person's current facts, and every other
+    /// fact with every current fact, each list in the order written.
+    async fn contest_groups(
+        &self,
+        store: &Postgres,
+        held: &fusion_cortex_core::postgres::Database,
+        claimed: &[Uuid],
+    ) -> Result<Vec<(Option<String>, Vec<Fact>, Vec<Fact>)>> {
+        let order = crate::contests::written(held)
+            .await
+            .map_err(|refusal| Error::Storage(refusal.message))?;
+        let position: std::collections::HashMap<Uuid, usize> =
+            order.iter().enumerate().map(|(at, id)| (*id, at)).collect();
+        let mut current = store.current_facts().await?;
+        current.retain(|fact| position.contains_key(&fact.id.0));
+        current.sort_by_key(|fact| position[&fact.id.0]);
+        let ids: Vec<Id> = current.iter().map(|fact| fact.id).collect();
+        let owners = store.owners(&ids).await?;
+        // A source's fact, or one whose owner is not known, is no person's.
+        let person = |fact: &Fact| {
+            owners
+                .get(&fact.id)
+                .filter(|owner| !fusion_cortex_engram::from_source(owner))
+                .cloned()
         };
-        for episode in &fact.derived_from {
-            let author = store
-                .episode(*episode)
-                .await?
-                .and_then(|episode| episode.author);
-            if author
-                .as_deref()
-                .is_none_or(fusion_cortex_engram::from_source)
-            {
-                return Ok(true);
+        let mut groups: Vec<(Option<String>, Vec<Fact>, Vec<Fact>)> = Vec::new();
+        for fact in current.iter().filter(|fact| claimed.contains(&fact.id.0)) {
+            let owner = person(fact);
+            if let Some((_, facts, _)) = groups.iter_mut().find(|(who, _, _)| *who == owner) {
+                facts.push(fact.clone());
+                continue;
+            }
+            let theirs: Vec<Fact> = if owner.is_some() {
+                current
+                    .iter()
+                    .filter(|other| person(other) == owner)
+                    .cloned()
+                    .collect()
+            } else {
+                current.clone()
+            };
+            groups.push((owner, vec![fact.clone()], theirs));
+        }
+        Ok(groups)
+    }
+
+    /// Writes one pair a check found. From one person's own facts, the later
+    /// replaces the earlier unless the earlier is more trusted; from any
+    /// other call, it is a contest. Whether it wrote one.
+    async fn record_pair(
+        &self,
+        store: &Postgres,
+        one_persons: bool,
+        pair: contest::Found,
+    ) -> Result<bool> {
+        if one_persons {
+            let later = store.fact(pair.fact).await?;
+            let earlier = store.fact(pair.earlier).await?;
+            if let (Some(later), Some(earlier)) = (later, earlier) {
+                if earlier.trust <= later.trust {
+                    return store.supersede(pair.earlier, pair.fact).await;
+                }
             }
         }
-        Ok(false)
+        store.contest(pair.fact, pair.earlier).await
     }
 
     /// Forgets each source item's old episode whose new text is now

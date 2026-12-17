@@ -706,11 +706,13 @@ impl Postgres {
         self
     }
 
-    /// Records that the current fact `fact` contests the current fact
-    /// `earlier`, as [`crate::contest::check`] found, where both are of one
-    /// scope, `fact` contests nothing yet, and `earlier` does not contest
-    /// `fact`. It replaces neither: a person settles the contest. Whether it
-    /// recorded one.
+    /// Records a contest between the current facts `fact` and `earlier`, as
+    /// [`crate::contest::check`] found them, where both are of one scope and
+    /// neither contests the other: the less trusted contests the more
+    /// trusted, as consolidation points a contest, and at one trust the
+    /// later written contests the earlier. The fact that contests must
+    /// contest nothing yet. It replaces neither: a person settles it. Whether
+    /// it recorded one.
     ///
     /// # Errors
     ///
@@ -720,27 +722,52 @@ impl Postgres {
             return Ok(false);
         }
         let mut transaction = self.write().await?;
+        let rows = self
+            .database
+            .query("SELECT id, seq, trust FROM facts WHERE id = ANY($1::uuid[]) AND superseded_by IS NULL")
+            .bind(vec![fact.0, earlier.0])
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        if rows.len() != 2 {
+            transaction.commit().await.map_err(storage_error)?;
+            return Ok(false);
+        }
+        let standing = |row: &sqlx::postgres::PgRow| -> Result<(Trust, i64, uuid::Uuid)> {
+            let trust: Option<String> = row.try_get("trust").map_err(storage_error)?;
+            Ok((
+                trust.as_deref().and_then(Trust::parse).unwrap_or_default(),
+                row.try_get("seq").map_err(storage_error)?,
+                row.try_get("id").map_err(storage_error)?,
+            ))
+        };
+        let (a, b) = (standing(&rows[0])?, standing(&rows[1])?);
+        // The less trusted contests; at one trust, the later written does.
+        let (challenger, held) = if (a.0, std::cmp::Reverse(a.1)) < (b.0, std::cmp::Reverse(b.1)) {
+            (a.2, b.2)
+        } else {
+            (b.2, a.2)
+        };
         let contested = self
             .database
             .query(
-                "UPDATE facts AS later SET contests = $2
-                     FROM facts AS earlier
-                     WHERE later.id = $1 AND earlier.id = $2
-                       AND later.contests IS NULL
-                       AND later.superseded_by IS NULL AND earlier.superseded_by IS NULL
-                       AND later.scope IS NOT DISTINCT FROM earlier.scope
-                       AND later.scope_name IS NOT DISTINCT FROM earlier.scope_name
-                       AND earlier.contests IS DISTINCT FROM later.id",
+                "UPDATE facts AS challenger SET contests = $2
+                     FROM facts AS held
+                     WHERE challenger.id = $1 AND held.id = $2
+                       AND challenger.contests IS NULL
+                       AND challenger.scope IS NOT DISTINCT FROM held.scope
+                       AND challenger.scope_name IS NOT DISTINCT FROM held.scope_name
+                       AND held.contests IS DISTINCT FROM challenger.id",
             )
-            .bind(fact.0)
-            .bind(earlier.0)
+            .bind(challenger)
+            .bind(held)
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?
             .rows_affected()
             == 1;
         if contested {
-            self.log_facts(&mut transaction, "fact.contested", &[fact.0])
+            self.log_facts(&mut transaction, "fact.contested", &[challenger])
                 .await?;
         }
         transaction.commit().await.map_err(storage_error)?;
