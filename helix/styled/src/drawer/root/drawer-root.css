@@ -76,7 +76,7 @@
    `neutral-0` in light mode and measuring an identical `oklch(1 0 0)`. */
 [part="panel"] {
   /* The house radius, on the two corners that face the page. */
-  border-radius: var(--drawer-radius, var(--helix-radii-sm));
+  border-radius: var(--drawer-radius, var(--helix-radii-floating));
   /* The UA's own dialog box, undone. A `<dialog>` arrives with `margin: auto`, a
      3px `solid` border, `padding: 1em`, `width: fit-content` and
      `max-width/height: calc(100% - 6px - 2em)`. Every one of those fights an

@@ -9,7 +9,7 @@
   background-color: var(--stage-panel-background-color, var(--helix-color-surface-overlay));
   border: var(--stage-panel-border-width, var(--helix-border-floating)) solid
     var(--stage-panel-border-color, var(--helix-color-border-floating));
-  border-radius: var(--helix-radii-sm);
+  border-radius: var(--helix-radii-floating);
   box-shadow: var(--stage-panel-shadow, var(--helix-shadow-floating));
   box-sizing: border-box;
   color: var(--helix-color-foreground);

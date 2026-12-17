@@ -49,7 +49,7 @@
   background-color: var(--_hover-card-ground);
   border: var(--helix-border-floating) solid var(--helix-color-border-floating);
   /* The house radius, as every floating panel draws it. */
-  border-radius: var(--helix-radii-sm);
+  border-radius: var(--helix-radii-floating);
   box-shadow: var(--hover-card-shadow, var(--helix-shadow-floating));
   box-sizing: border-box;
   color: var(--helix-color-foreground);

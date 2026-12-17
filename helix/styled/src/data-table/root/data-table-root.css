@@ -1129,7 +1129,7 @@ slot[name="error"]::slotted(*) {
   );
   border: var(--data-table-drag-preview-border-width, var(--helix-border-floating)) solid
     var(--data-table-drag-preview-border-color, var(--helix-color-border));
-  border-radius: var(--data-table-drag-preview-radius, var(--helix-radii-sm));
+  border-radius: var(--data-table-drag-preview-radius, var(--helix-radii-floating));
   box-shadow: var(--data-table-drag-preview-shadow, var(--helix-shadow-floating));
   opacity: var(--data-table-drag-preview-opacity, 0.9);
 }
@@ -1315,7 +1315,7 @@ slot[name="error"]::slotted(*) {
   background-color: var(--helix-color-surface-raised);
   border: var(--data-table-message-border-width, var(--helix-border-floating)) solid
     var(--data-table-message-border-color, var(--helix-color-danger));
-  border-radius: var(--helix-radii-sm);
+  border-radius: var(--helix-radii-floating);
   box-shadow: var(--data-table-message-shadow, var(--helix-shadow-floating));
   color: var(--helix-color-foreground);
   font-size: var(--helix-text-sm);

@@ -228,7 +228,7 @@ slot[name="error"]::slotted(*) {
   background-color: var(--table-drag-preview-background-color, var(--helix-color-surface-raised));
   border: var(--table-drag-preview-border-width, var(--helix-border-floating)) solid
     var(--table-drag-preview-border-color, var(--helix-color-border));
-  border-radius: var(--table-drag-preview-radius, var(--helix-radii-sm));
+  border-radius: var(--table-drag-preview-radius, var(--helix-radii-floating));
   box-shadow: var(--table-drag-preview-shadow, var(--helix-shadow-floating));
   opacity: var(--table-drag-preview-opacity, 0.9);
 }

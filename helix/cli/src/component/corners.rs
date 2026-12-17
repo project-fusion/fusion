@@ -7,10 +7,21 @@
 //! larger panel rather than a different kind of thing. So the size of a panel is
 //! not a reason for it to round differently, and neither is what it contains.
 //!
-//! **`sm` is the house corner and the floating panels are where it matters
-//! most**, because they are the surfaces a reader sees beside each other. A
-//! select's panel opens directly under its own trigger; a menu and a tooltip
-//! land on the same screen; a dialog and a toast share a page.
+//! **`--helix-radii-floating` is the one floating corner** (the owner,
+//! December 17, 2026), `sm` unless a theme sets it, and the floating panels are
+//! where it matters most, because they are the surfaces a reader sees beside
+//! each other. A select's panel opens directly under its own trigger; a menu
+//! and a popover land on the same screen; a dialog and a toast share a page. A
+//! panel that reads `sm` itself would stay small while every other panel took
+//! the theme's floating corner, so `sm` written out is the drift now.
+//!
+//! **A control that floats keeps its own corner.** A raised Icon Button, a
+//! Theme Toggle over the page, a map's label: a control is a shape beside the
+//! controls it sits among, not a panel beside panels, as `shadow-raised`'s own
+//! note says. Two ways say a part is a control: its lift is only under
+//! `:host([raised])`, the switch that lifts a control which otherwise sits
+//! flat; or its part is one of `CONTROLS`, the names Helix gives the press
+//! targets and labels that float. Neither is a corner the rule asks for.
 //!
 //! **A check rather than a convention, because the convention does not hold.**
 //! One panel drifted under a comment reading "which is `Popover`'s panel by
@@ -53,10 +64,18 @@ use crate::component::{stylesheets, Context, Finding, Report};
 const FLOATING: &str = "--helix-shadow-floating";
 
 /// The corner a floating panel takes, and the one way to say "square".
-const HOUSE: &str = "--helix-radii-sm";
+const HOUSE: &str = "--helix-radii-floating";
 const SQUARE: &str = "--helix-radii-none";
 /// The one way to say "round", which a round control takes on purpose.
 const ROUND: &str = "--helix-radii-full";
+
+/// The parts that float as controls rather than as panels, which keep their
+/// own corner: a press target, a link, a label on a map, a badge on a key, and
+/// the buttons a log and a chat show to resume following.
+const CONTROLS: &[&str] = &["badge", "button", "label", "link", "pause", "resume-button"];
+
+/// The variant that lifts a control which otherwise sits flat.
+const RAISED: &str = ":host([raised]";
 
 /// One rule: its selector, and the declarations inside it.
 static RULE: LazyLock<Regex> =
@@ -79,6 +98,7 @@ static RADIUS: LazyLock<Regex> = LazyLock::new(|| {
 /// What a panel rounded itself with, and where it was written.
 #[derive(Default)]
 struct Panel {
+    /// Lifted in some rule other than a `:host([raised])` one.
     floating: bool,
     radii: Vec<(String, String)>,
 }
@@ -112,7 +132,9 @@ pub fn run(context: &Context) -> Report {
                     continue;
                 };
                 let panel = panels.entry(part[1].to_string()).or_default();
-                if body.contains(FLOATING) {
+                /* A lift only under `:host([raised])` is a control's: it sits
+                flat until asked to rise, as no panel does. */
+                if body.contains(FLOATING) && !selector.trim_start().starts_with(RAISED) {
                     panel.floating = true;
                 }
                 for radius in RADIUS.captures_iter(body) {
@@ -123,13 +145,14 @@ pub fn run(context: &Context) -> Report {
             }
 
             for (part, panel) in panels {
-                if !panel.floating {
+                if !panel.floating || CONTROLS.contains(&part.as_str()) {
                     continue;
                 }
                 for (property, value) in panel.radii {
                     /* A hook wrapping the token is the token: `var(--drawer-radius,
-                    var(--helix-radii-sm))` is a consumer's override defaulting to
-                    the house corner, which is the shape the hooks rule asks for. */
+                    var(--helix-radii-floating))` is a consumer's override defaulting
+                    to the floating corner, which is the shape the hooks rule asks
+                    for. */
                     if value.contains(HOUSE) || value.contains(SQUARE) || value.contains(ROUND) {
                         checked += 1;
                         continue;
@@ -139,8 +162,9 @@ pub fn run(context: &Context) -> Report {
                             "A radius is read against the corner beside it rather than against \
                              the area behind it, so a panel that rounds differently reads as a \
                              second design language rather than as a larger panel. Neither its \
-                             size nor what it holds is a reason. Use `{HOUSE}`, or `{SQUARE}` to \
-                             say square or `{ROUND}` to say round on purpose."
+                             size nor what it holds is a reason. Use `{HOUSE}`, which a theme sets \
+                             once for every floating panel, or `{SQUARE}` to say square or \
+                             `{ROUND}` to say round on purpose."
                         ),
                         file: where_.clone(),
                         message: format!(

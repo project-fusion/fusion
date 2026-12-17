@@ -48,7 +48,7 @@
   background: none;
   border: var(--edit-overlay-drag-preview-border-width, var(--helix-border-floating)) solid
     transparent;
-  border-radius: var(--helix-radii-sm);
+  border-radius: var(--helix-radii-floating);
   box-shadow: var(--edit-overlay-drag-preview-shadow, var(--helix-shadow-floating));
   opacity: 0.95;
 }

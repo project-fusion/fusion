@@ -85,7 +85,7 @@
   background-color: var(--tree-drag-preview-background-color, var(--helix-color-surface-raised));
   border: var(--tree-drag-preview-border-width, var(--helix-border-floating)) solid
     var(--tree-drag-preview-border-color, var(--helix-color-border));
-  border-radius: var(--tree-drag-preview-radius, var(--helix-radii-sm));
+  border-radius: var(--tree-drag-preview-radius, var(--helix-radii-floating));
   box-shadow: var(--tree-drag-preview-shadow, var(--helix-shadow-floating));
   opacity: var(--tree-drag-preview-opacity, 0.9);
 }

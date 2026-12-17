@@ -161,7 +161,7 @@
   background-color: var(--helix-color-surface-overlay);
   border: var(--sandbox-source-completions-border-width, var(--helix-border-floating)) solid
     var(--helix-color-border);
-  border-radius: var(--helix-radii-sm);
+  border-radius: var(--helix-radii-floating);
   box-shadow: var(--sandbox-source-completions-shadow, var(--helix-shadow-floating));
   font-family: var(--helix-font-mono);
   font-size: max(var(--helix-text-field-min), var(--helix-text-sm));

@@ -13,7 +13,7 @@
   backdrop-filter: var(--helix-material-backdrop);
   background-color: var(--edit-overlay-tools-background-color, var(--helix-material-panel));
   border: var(--helix-border-floating) solid var(--helix-material-border);
-  border-radius: var(--helix-radii-sm);
+  border-radius: var(--helix-radii-floating);
   box-shadow: var(--helix-shadow-floating);
   color: var(--helix-color-foreground);
 }

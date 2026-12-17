@@ -213,7 +213,7 @@ slot[name="error"]::slotted(*) {
   background-color: var(--list-drag-preview-background-color, var(--helix-color-surface-raised));
   border: var(--list-drag-preview-border-width, var(--helix-border-floating)) solid
     var(--list-drag-preview-border-color, var(--helix-color-border));
-  border-radius: var(--list-drag-preview-radius, var(--helix-radii-sm));
+  border-radius: var(--list-drag-preview-radius, var(--helix-radii-floating));
   box-shadow: var(--list-drag-preview-shadow, var(--helix-shadow-floating));
   opacity: var(--list-drag-preview-opacity, 0.9);
 }

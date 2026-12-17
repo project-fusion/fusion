@@ -16,7 +16,7 @@
 
   background-color: var(--tour-surface-background-color, var(--helix-color-surface-overlay));
   border: var(--_tour-edge);
-  border-radius: var(--helix-radii-sm);
+  border-radius: var(--helix-radii-floating);
   box-shadow: var(--tour-shadow, var(--helix-shadow-floating));
   box-sizing: border-box;
   color: var(--helix-color-foreground);
