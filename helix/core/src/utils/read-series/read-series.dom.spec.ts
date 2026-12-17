@@ -318,7 +318,7 @@ describe('a cell written as a typeset number', () => {
         <tbody>
           <tr><th scope="row">Jan</th><td>1240</td><td>Launch</td></tr>
           <tr><th scope="row">Feb</th><td></td><td>Quiet</td></tr>
-          <tr><th scope="row">Mar</th><td>—</td><td></td></tr>
+          <tr><th scope="row">Mar</th><td>\u2014</td><td></td></tr>
           <tr><th scope="row">Apr</th><td>-</td><td></td></tr>
         </tbody>
       </table>`),

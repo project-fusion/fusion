@@ -84,6 +84,9 @@ export interface AreaStack {
   values: number[][]
 }
 
+/** The id of the `overview` part, which the plot names with `aria-describedby`. */
+const CHART_OVERVIEW = 'helix-chart-overview'
+
 /**
  * The `labels` row a chart with readings draws under its plot, kept empty
  * while there is nothing to draw: one hidden label, so it is a label's line
@@ -95,9 +98,6 @@ export interface AreaStack {
  * tall while loading or empty and 196 once drawn, so the page under them
  * moved 22 pixels when the data came.
  */
-/** The id of the `overview` part, which the plot names with `aria-describedby`. */
-const CHART_OVERVIEW = 'helix-chart-overview'
-
 const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label" style="visibility: hidden">&nbsp;</span></div>`
 
 /**
@@ -564,13 +564,13 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
   }
 
   /** The reading names, held by rows, which a render the pointer asks for would map again. */
-  private labelled: { labels: string[]; rows: Row[] } | undefined
+  private labeled: { labels: string[]; rows: Row[] } | undefined
 
   private labelsOf(rows: Row[]): string[] {
-    if (this.labelled?.rows !== rows) {
-      this.labelled = { labels: rows.map((row) => row.label), rows }
+    if (this.labeled?.rows !== rows) {
+      this.labeled = { labels: rows.map((row) => row.label), rows }
     }
-    return this.labelled.labels
+    return this.labeled.labels
   }
 
   /**
