@@ -2288,7 +2288,8 @@ async fn a_source_asks_signed_by_itself_and_an_owner_or_admin_answers() {
         let organization = world.organization;
         let workflow = "project-fusion/console/.github/workflows/feed.yml";
         let main = format!("{workflow}@refs/heads/main");
-        let run = format!("gh|123|{main}|workflow_dispatch|memory-feed");
+        let run_of = |repository: &str| format!("gh|{repository}|{main}|workflow_dispatch|memory-feed");
+        let run = run_of("123");
         let asked = |source: &str, via: Option<&str>| {
             let mut body = json!({
                 "organization": organization, "source": source,
@@ -2298,6 +2299,11 @@ async fn a_source_asks_signed_by_itself_and_an_owner_or_admin_answers() {
                 body["via"] = json!(via);
             }
             body
+        };
+        let open = || async {
+            let (status, listed) = world.call("page-carol", Method::GET, "source-requests", json!({})).await;
+            assert_eq!(status, StatusCode::OK, "{listed}");
+            listed["requests"].as_array().cloned().unwrap_or_default()
         };
 
         let mut pinned = asked("fusion-work", Some("github"));
@@ -2315,22 +2321,28 @@ async fn a_source_asks_signed_by_itself_and_an_owner_or_admin_answers() {
         }
 
         let (status, answer) = world.ask_source(&run, asked("fusion-work", Some("github"))).await;
-        assert_eq!(status, StatusCode::CREATED, "{answer}");
-        let request = &answer["request"];
-        assert_eq!(request["writer"], "github");
-        assert_eq!(request["repository"], "123", "the pins come from the run's token");
-        assert_eq!(request["workflow"], workflow);
-        assert_eq!(request["environment"], "memory-feed");
-        assert_eq!(request["asked_by"], "github:123");
-        let work = request["id"].as_str().unwrap().to_owned();
-        let (status, again) = world.ask_source(&run, asked("fusion-work", Some("github"))).await;
-        assert_eq!(status, StatusCode::OK, "the same request asked again is the open one");
-        assert_eq!(again["request"]["id"], work);
-        let mut more = asked("fusion-work", Some("github"));
-        more["kinds"] = json!(["pr", "issue"]);
-        let (status, answer) = world.ask_source(&run, more).await;
-        assert_eq!(status, StatusCode::CONFLICT, "one open request a name");
-        assert_eq!(answer["error"]["code"], "asked", "{answer}");
+        assert_eq!(status, StatusCode::ACCEPTED, "{answer}");
+        assert_eq!(answer, json!({ "asked": true, "schema": answer["schema"] }), "a run is told nothing more");
+        let waiting = open().await;
+        assert_eq!(waiting.len(), 1);
+        assert_eq!(waiting[0]["writer"], "github");
+        assert_eq!(waiting[0]["repository"], "123", "the pins come from the run's token");
+        assert_eq!(waiting[0]["workflow"], workflow);
+        assert_eq!(waiting[0]["environment"], "memory-feed");
+        assert_eq!(waiting[0]["asked_by"], "github:123");
+        let work = waiting[0]["id"].as_str().unwrap().to_owned();
+
+        let mut elsewhere = asked("fusion-work", Some("github"));
+        elsewhere["organization"] = json!(Uuid::now_v7());
+        let (status, again) = world.ask_source(&run, elsewhere).await;
+        assert_eq!((status, &again["asked"]), (StatusCode::ACCEPTED, &json!(true)), "an organization that is not is answered the same");
+        let (status, _) = world.ask_source(&run, asked("fusion-work", Some("github"))).await;
+        assert_eq!(status, StatusCode::ACCEPTED, "the same request asked again");
+        let (status, _) = world.ask_source(&run_of("666"), asked("fusion-work", Some("github"))).await;
+        assert_eq!(status, StatusCode::ACCEPTED, "a name taken is answered the same");
+        let waiting = open().await;
+        assert_eq!(waiting.len(), 1, "one open request a name");
+        assert_eq!(waiting[0]["id"], work.as_str());
 
         let (status, _) = world.ask_source("cli-alice", asked("fusion-decisions", None)).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "a member asks for no source");
@@ -2342,12 +2354,13 @@ async fn a_source_asks_signed_by_itself_and_an_owner_or_admin_answers() {
         assert_eq!(answer["request"]["repository"], Value::Null);
         assert_eq!(answer["request"]["asked_by"], "account:carol");
         let decisions = answer["request"]["id"].as_str().unwrap().to_owned();
+        let (status, answer) = world.ask_source("cli-carol", asked("fusion-work", None)).await;
+        assert_eq!(status, StatusCode::CONFLICT, "a person is told a name waits");
+        assert_eq!(answer["error"]["code"], "asked", "{answer}");
 
         let (status, _) = world.call("page-alice", Method::GET, "source-requests", json!({})).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "a member sees no source requests");
-        let (status, listed) = world.call("page-carol", Method::GET, "source-requests", json!({})).await;
-        assert_eq!(status, StatusCode::OK, "{listed}");
-        assert_eq!(length(&listed, "requests"), 2);
+        assert_eq!(open().await.len(), 2);
 
         let (status, _) = world.run_token(&run, "fusion-work").await.unwrap_err();
         assert_eq!(status, StatusCode::FORBIDDEN, "a request writes nothing until it is approved");
@@ -2369,9 +2382,6 @@ async fn a_source_asks_signed_by_itself_and_an_owner_or_admin_answers() {
         world.run_token(&run, "fusion-work").await.expect("the approved run signs in");
         let (status, _) = world.call("page-carol", Method::POST, &approve, json!({})).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "a request is answered once");
-        let (status, answer) = world.ask_source(&run, asked("fusion-work", Some("github"))).await;
-        assert_eq!(status, StatusCode::CONFLICT);
-        assert_eq!(answer["error"]["code"], "approved", "{answer}");
 
         let decline = format!("source-requests/{decisions}/decline");
         let (status, answer) = world.call("old-carol", Method::POST, &decline, json!({})).await;
@@ -2380,7 +2390,34 @@ async fn a_source_asks_signed_by_itself_and_an_owner_or_admin_answers() {
         let (_, sources) = world.call("page-carol", Method::GET, "sources", json!({})).await;
         assert_eq!(length(&sources, "sources"), 1, "a declined request writes no grant");
         let (status, _) = world.ask_source("cli-carol", asked("fusion-decisions", None)).await;
-        assert_eq!(status, StatusCode::CREATED, "a name declined can be asked again");
+        assert_eq!(status, StatusCode::CREATED, "a person declined can ask again");
+
+        // A grant made by hand answers the name's open request, which can
+        // then never replace it.
+        world.ask_source(&run_of("777"), asked("site-work", Some("github"))).await;
+        let squatted = open().await.into_iter().find(|one| one["name"] == "site-work").unwrap();
+        let hand = json!({ "scopes": ["site"], "kinds": ["pr"], "writer": "github", "repository": "123", "workflow": workflow, "environment": "memory-feed" });
+        let (status, _) = world.call("page-carol", Method::PUT, "sources/site-work", hand).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(open().await.iter().all(|one| one["name"] != "site-work"), "the hand's grant closes the request");
+        let (status, _) = world
+            .call("page-carol", Method::POST, &format!("source-requests/{}/approve", squatted["id"].as_str().unwrap()), json!({}))
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "a closed request approves nothing");
+        let (_, sources) = world.call("page-carol", Method::GET, "sources", json!({})).await;
+        let site = sources["sources"].as_array().unwrap().iter().find(|one| one["name"] == "site-work").unwrap().clone();
+        assert_eq!(site["repository"], "123", "the hand's pins stand");
+
+        // A run declined waits to ask for that name again.
+        world.ask_source(&run_of("888"), asked("docs-work", Some("github"))).await;
+        let squat = open().await.into_iter().find(|one| one["name"] == "docs-work").unwrap();
+        world
+            .call("page-carol", Method::POST, &format!("source-requests/{}/decline", squat["id"].as_str().unwrap()), json!({}))
+            .await;
+        world.ask_source(&run_of("888"), asked("docs-work", Some("github"))).await;
+        assert!(open().await.iter().all(|one| one["name"] != "docs-work"), "a declined run asks again only after seven days");
+        world.ask_source(&run, asked("docs-work", Some("github"))).await;
+        assert!(open().await.iter().any(|one| one["name"] == "docs-work"), "another run asks for the name");
 
         let held = world.stores.held(organization).unwrap();
         let mut tx = held.begin().await.unwrap();
@@ -2389,17 +2426,24 @@ async fn a_source_asks_signed_by_itself_and_an_owner_or_admin_answers() {
             .await
             .unwrap();
         tx.commit().await.unwrap();
-        let (_, listed) = world.call("page-carol", Method::GET, "source-requests", json!({})).await;
-        assert_eq!(length(&listed, "requests"), 0, "an expired request waits no more");
+        assert!(open().await.is_empty(), "an expired request waits no more");
         let (status, answer) = world.ask_source("cli-carol", asked("fusion-decisions", None)).await;
         assert_eq!(status, StatusCode::CREATED, "an expired name can be asked again: {answer}");
 
-        for at in 1..fusion_cortex_server::source_requests::OPEN {
-            let (status, answer) = world.ask_source(&run, asked(&format!("spare-{at}"), Some("github"))).await;
-            assert_eq!(status, StatusCode::CREATED, "{at}: {answer}");
+        // One repository opens at most three; every run, ten; a person's own
+        // request is never refused for them.
+        for at in 0..5 {
+            world.ask_source(&run_of("900"), asked(&format!("mine-{at}"), Some("github"))).await;
         }
-        let (status, answer) = world.ask_source(&run, asked("one-too-many", Some("github"))).await;
-        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{answer}");
+        let names = |requests: &[Value]| requests.iter().filter(|one| one["asked_by"] == "github:900").count();
+        assert_eq!(names(&open().await), usize::try_from(fusion_cortex_server::source_requests::PER_ASKER).unwrap());
+        for at in 0..10 {
+            world.ask_source(&run_of(&format!("{}", 1000 + at)), asked(&format!("run-{at}"), Some("github"))).await;
+        }
+        let runs = open().await.iter().filter(|one| one["writer"] == "github").count();
+        assert_eq!(runs, usize::try_from(fusion_cortex_server::source_requests::OPEN).unwrap());
+        let (status, answer) = world.ask_source("cli-carol", asked("carols-own", None)).await;
+        assert_eq!(status, StatusCode::CREATED, "runs never keep a person from asking: {answer}");
     })
     .await;
 }

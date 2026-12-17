@@ -9,10 +9,14 @@
 //! a request cannot say it comes from somewhere it does not.
 //!
 //! **A request is cheap to make and cheap to refuse.** Any GitHub run can
-//! sign a request, so one name has one open request at a time, an
-//! organization has at most [`OPEN`] open, each closes after [`EXPIRY`], and
-//! declining needs no fresh sign-in. Approving one needs the same recent
-//! sign-in as approving a source by hand, and makes the same grant.
+//! sign a request, so one name has one open request at a time, a run's
+//! repository has at most [`PER_ASKER`] open and all runs at most [`OPEN`], a
+//! run declined waits [`EXPIRY`] to ask for that name again, each request
+//! closes after [`EXPIRY`], and declining needs no fresh sign-in. A run's
+//! answer is the same whatever became of its request, so a run learns
+//! nothing of an organization. Approving one needs the same recent sign-in
+//! as approving a source by hand, and makes the same grant; it never
+//! replaces a grant, and a grant made by hand closes the name's request.
 
 use chrono::{DateTime, Duration, Utc};
 use fusion_cortex_core::postgres::Database;
@@ -50,9 +54,12 @@ pub(crate) const STEP: &str = "
 
 /// How long a request waits for an owner or admin.
 pub const EXPIRY: Duration = Duration::days(7);
-/// The most requests an organization has open at once, so runs that sign
-/// requests cannot bury the ones its own setup makes.
+/// The most requests GitHub runs have open in an organization at once.
+/// Any run can sign a request, so an owner's or admin's own request is never
+/// counted against it, nor refused by it.
 pub const OPEN: i64 = 10;
+/// The most requests one run's repository has open at once.
+pub const PER_ASKER: i64 = 3;
 
 /// `POST /v1/source-requests`'s body: what a writer asks for, and nothing
 /// about who it is.
@@ -94,7 +101,8 @@ pub struct SourceRequest {
     pub asked_by: String,
     pub asked_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
-    /// `open`, `approved`, `declined` or `expired`.
+    /// `open`, `approved`, `declined`, `expired`, or `superseded` by a
+    /// grant made by hand.
     pub state: String,
 }
 
@@ -168,6 +176,51 @@ async fn expire(
     Ok(())
 }
 
+/// Refuses a run's request past its caps: a name its asker was declined for
+/// in the last [`EXPIRY`], [`PER_ASKER`] open from one asker, or [`OPEN`]
+/// open from every run. An owner's or admin's own request takes none of
+/// them, so runs anywhere cannot keep the organization's own from asking.
+async fn within_caps(
+    tx: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    name: &str,
+    asked_by: &str,
+    now: DateTime<Utc>,
+) -> Result<(), Refusal> {
+    let declined: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM source_requests
+             WHERE name = $1 AND asked_by = $2 AND state = 'declined' AND decided_at > $3)",
+    )
+    .bind(name)
+    .bind(asked_by)
+    .bind(now - EXPIRY)
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(failed)?;
+    if declined {
+        return Err(Refusal::new(
+            409,
+            "declined",
+            "This source's request was declined: it can ask again seven days after.",
+        ));
+    }
+    let (mine, runs): (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*) FILTER (WHERE asked_by = $1), COUNT(*)
+             FROM source_requests WHERE state = 'open' AND writer = 'github'",
+    )
+    .bind(asked_by)
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(failed)?;
+    if mine >= PER_ASKER || runs >= OPEN {
+        return Err(Refusal::new(
+            429,
+            "too_many",
+            "Too many source requests wait for an owner or admin: ask again later.",
+        ));
+    }
+    Ok(())
+}
+
 /// Records a request for `name`, as `approval` says, from `asked_by`. The
 /// same request asked again by the same writer is the one already open, and
 /// the answer says it is not new.
@@ -175,8 +228,8 @@ async fn expire(
 /// # Errors
 ///
 /// `409 approved` for a source already approved, `409 asked` for one with
-/// another open request, `429 too_many` past [`OPEN`], or a refusal where the
-/// table cannot be written.
+/// another open request, and for a run's request `409 declined` and `429
+/// too_many` (`within_caps`), or a refusal where the table cannot be written.
 pub async fn ask(
     held: &Database,
     name: &str,
@@ -184,6 +237,12 @@ pub async fn ask(
     asked_by: &str,
 ) -> Result<(SourceRequest, bool), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
+    // One ask at a time in the organization, so the caps hold under
+    // parallel asks.
+    sqlx::query("LOCK TABLE source_requests IN SHARE ROW EXCLUSIVE MODE")
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
     let now = Utc::now();
     expire(&mut tx, now).await?;
     let approved: bool =
@@ -216,17 +275,8 @@ pub async fn ask(
             ))
         };
     }
-    let waiting: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM source_requests WHERE state = 'open'")
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(failed)?;
-    if waiting >= OPEN {
-        return Err(Refusal::new(
-            429,
-            "too_many",
-            "Too many source requests wait for an owner or admin: ask again later.",
-        ));
+    if approval.writer == Writer::Github {
+        within_caps(&mut tx, name, asked_by, now).await?;
     }
     let row = sqlx::query(
         "INSERT INTO source_requests
@@ -250,14 +300,7 @@ pub async fn ask(
     .bind(now + EXPIRY)
     .fetch_one(&mut *tx)
     .await
-    // A request for the same name that raced this one holds the index.
-    .map_err(|_| {
-        Refusal::new(
-            409,
-            "asked",
-            "Another request for this source waits for an owner or admin.",
-        )
-    })?;
+    .map_err(failed)?;
     let made = request_of(&row)?;
     tx.commit().await.map_err(failed)?;
     Ok((made, true))
@@ -282,13 +325,14 @@ pub async fn open(held: &Database) -> Result<Vec<SourceRequest>, Refusal> {
 }
 
 /// Approves or declines the open request `id`, for `by`: approving writes its
-/// grant in the same transaction, replacing any grant of the same name, as
-/// approving by hand does.
+/// grant in the same transaction, and is refused where the name has a grant
+/// already.
 ///
 /// # Errors
 ///
-/// `404 not_found` for a request that does not wait, decided or expired, or
-/// a refusal where the tables cannot be written.
+/// `404 not_found` for a request that does not wait, decided or expired,
+/// `409 approved` for one whose source was approved since, or a refusal where
+/// the tables cannot be written.
 pub async fn decide(
     held: &Database,
     id: Uuid,
@@ -312,6 +356,21 @@ pub async fn decide(
     .ok_or_else(|| Refusal::not_found("No such request waits."))?;
     let decided = request_of(&row)?;
     if approve {
+        // A source approved since it asked keeps its own pins: a request
+        // never replaces them.
+        let approved: bool =
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM source_grants WHERE name = $1)")
+                .bind(&decided.name)
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(failed)?;
+        if approved {
+            return Err(Refusal::new(
+                409,
+                "approved",
+                "This source is approved already: its own page changes it.",
+            ));
+        }
         crate::sources::write_grant(&mut tx, &decided.name, &decided.approval(), by, now).await?;
     }
     tx.commit().await.map_err(failed)?;

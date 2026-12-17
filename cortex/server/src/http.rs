@@ -362,8 +362,9 @@ impl Server {
     /// "github"`) gives the repository, the workflow file and the environment
     /// the approval would pin, read from the token's claims and never from
     /// the body; an owner's or admin's Cortex sign-in asks for a source its
-    /// writer signs in to with that sign-in, and pins nothing. `201` for a new
-    /// request, `200` for the same request asked again.
+    /// writer signs in to with that sign-in, and pins nothing. A person is
+    /// answered `201` for a new request, `200` for the same request asked
+    /// again, or the refusal; a run is answered `202` whatever became of it.
     async fn ask_source(&self, request: &Request<Bytes>) -> Result<Response<Body>, Refusal> {
         use crate::source_requests::{self, Asked};
         use crate::sources::{self, Approval, Writer};
@@ -431,18 +432,33 @@ impl Server {
             }
         };
         sources::checked(&approval)?;
-        // One answer for an organization without hosted memory and one that
-        // does not exist.
         let missing = || Refusal::not_found("No hosted memory takes source requests here.");
-        let held = self
-            .stores
-            .held(asked.organization)
-            .map_err(|_| missing())?;
-        self.stores
-            .store(asked.organization)
-            .await
-            .map_err(|_| missing())?;
-        let (made, new) = source_requests::ask(&held, &asked.source, &approval, &asked_by).await?;
+        let asked = async {
+            let held = self
+                .stores
+                .held(asked.organization)
+                .map_err(|_| missing())?;
+            self.stores
+                .store(asked.organization)
+                .await
+                .map_err(|_| missing())?;
+            source_requests::ask(&held, &asked.source, &approval, &asked_by).await
+        }
+        .await;
+        // A run is answered the same whatever became of its request, so a
+        // run anywhere learns nothing of an organization: whether it exists,
+        // which sources it approved, or what waits. The person who asks with
+        // their own sign-in is a member, and is told.
+        if approval.writer == Writer::Github {
+            return match asked {
+                Ok(_) => Ok(answer(StatusCode::ACCEPTED, json!({ "asked": true }))),
+                Err(refusal) if refusal.status < 500 => {
+                    Ok(answer(StatusCode::ACCEPTED, json!({ "asked": true })))
+                }
+                Err(refusal) => Err(refusal),
+            };
+        }
+        let (made, new) = asked?;
         Ok(answer(
             if new {
                 StatusCode::CREATED
