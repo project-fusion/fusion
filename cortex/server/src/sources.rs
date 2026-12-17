@@ -235,12 +235,14 @@ pub fn author(name: &str) -> String {
 }
 
 /// Whether `principal` names who an item came from as `<kind>:<id>`: a
-/// platform account (`account:`), a GitHub login (`github:`), or a person
-/// with no account here (`person:`).
+/// platform account (`account:`), a GitHub login (`github:`), a person
+/// with no account here (`person:`), or an agent that wrote the words
+/// (`agent:`), such as the question and context around a decision's answer.
 #[must_use]
 pub fn plain_principal(principal: &str) -> bool {
     principal.split_once(':').is_some_and(|(kind, id)| {
-        matches!(kind, "account" | "github" | "person") && crate::http::plain_account(id)
+        matches!(kind, "account" | "github" | "person" | "agent")
+            && crate::http::plain_account(id)
     })
 }
 
