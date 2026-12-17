@@ -400,7 +400,7 @@ pub(crate) async fn write_grant(
     Ok(())
 }
 
-fn grant_of(row: &sqlx::postgres::PgRow) -> Result<Grant, Refusal> {
+pub(crate) fn grant_of(row: &sqlx::postgres::PgRow) -> Result<Grant, Refusal> {
     let writer: String = row.try_get("writer").map_err(failed)?;
     Ok(Grant {
         name: row.try_get("name").map_err(failed)?,

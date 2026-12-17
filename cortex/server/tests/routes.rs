@@ -2845,3 +2845,79 @@ async fn a_vercel_function_writes_only_the_source_that_pins_its_team_project_and
     })
     .await;
 }
+
+#[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one journey, end to end")]
+async fn a_run_asks_to_become_an_approved_sources_writer_and_approving_moves_the_writer_alone() {
+    within(|world| async move {
+        let workflow = "project-fusion/console/.github/workflows/feed.yml";
+        let run = format!("gh|123|{workflow}@refs/heads/main|schedule|memory-feed");
+        let function = "vc|team_abc|prj_feed|production";
+        let (status, answer) = world
+            .call(
+                "page-carol",
+                Method::PUT,
+                "sources/fusion-work",
+                json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "github", "repository": "123", "workflow": workflow, "environment": "memory-feed", "hourly": 7 }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        world.run_token(&run, "fusion-work").await.expect("the workflow writes its source");
+        let open = || async {
+            let (_, listed) = world.call("page-carol", Method::GET, "source-requests", json!({})).await;
+            listed["requests"].as_array().unwrap().clone()
+        };
+
+        // Its own writer asking again opens nothing.
+        let ask = json!({ "organization": world.organization, "source": "fusion-work", "scopes": ["helix", "site"], "kinds": ["pr", "decision"], "via": "github" });
+        world.ask_source(&run, ask).await;
+        assert!(open().await.is_empty(), "a source's own writer has nothing to ask");
+        // A person asks for nothing an approved source has: its page changes it.
+        let (status, answer) = world
+            .ask_source("cli-carol", json!({ "organization": world.organization, "source": "fusion-work", "scopes": ["helix"], "kinds": ["pr"] }))
+            .await;
+        assert_eq!(status, StatusCode::CONFLICT, "{answer}");
+        assert_eq!(answer["error"]["code"], "approved");
+
+        // Another writer's request waits, and names the writer it would replace.
+        let wider = json!({ "organization": world.organization, "source": "fusion-work", "scopes": ["helix", "site"], "kinds": ["pr", "decision"], "via": "vercel" });
+        let (status, _) = world.ask_source(function, wider).await;
+        assert_eq!(status, StatusCode::ACCEPTED);
+        let requests = open().await;
+        assert_eq!(requests.len(), 1, "{requests:?}");
+        let request = &requests[0];
+        assert_eq!(
+            (request["writer"].clone(), request["repository"].clone(), request["workflow"].clone()),
+            (json!("vercel"), json!("team_abc"), json!("prj_feed")),
+        );
+        assert_eq!(
+            request["replaces"],
+            json!({ "writer": "github", "repository": "123", "workflow": workflow, "environment": "memory-feed" }),
+        );
+        world.run_token(&run, "fusion-work").await.expect("a waiting request changes nothing");
+
+        let approve = format!("source-requests/{}/approve", request["id"].as_str().unwrap());
+        let (status, answer) = world.call("old-carol", Method::POST, &approve, json!({})).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "moving a writer needs a fresh sign-in: {answer}");
+        let (status, answer) = world.call("page-carol", Method::POST, &approve, json!({})).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let (_, sources) = world.call("page-carol", Method::GET, "sources", json!({})).await;
+        let source = &sources["sources"][0];
+        assert_eq!(
+            (source["writer"].clone(), source["repository"].clone(), source["workflow"].clone(), source["environment"].clone()),
+            (json!("vercel"), json!("team_abc"), json!("prj_feed"), json!("production")),
+        );
+        assert_eq!(
+            (source["scopes"].clone(), source["kinds"].clone(), source["hourly"].clone()),
+            (json!(["helix"]), json!(["pr"]), json!(7)),
+            "a request moves the writer, never what the source writes"
+        );
+        let (status, _) = world.run_token(&run, "fusion-work").await.unwrap_err();
+        assert_eq!(status, StatusCode::FORBIDDEN, "the old writer writes no more");
+        world
+            .exchanged(function, json!({ "organization": world.organization, "source": "fusion-work", "via": "vercel" }))
+            .await
+            .expect("the new writer signs in");
+    })
+    .await;
+}

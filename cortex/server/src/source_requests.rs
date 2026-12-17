@@ -15,8 +15,14 @@
 //! closes after [`EXPIRY`], and declining needs no fresh sign-in. A run's
 //! answer is the same whatever became of its request, so a run learns
 //! nothing of an organization. Approving one needs the same recent sign-in
-//! as approving a source by hand, and makes the same grant; it never
-//! replaces a grant, and a grant made by hand closes the name's request.
+//! as approving a source by hand, and makes the same grant, and a grant made
+//! by hand closes the name's request.
+//!
+//! **A source moves to another writer only by request.** A run may ask for a
+//! source already approved for another writer: the request shows the writer
+//! it would replace, and approving it changes the writer and its pins alone.
+//! The source keeps the projects, kinds, limits and pause its owner or admin
+//! approved, so a request cannot widen what a source writes.
 
 use chrono::{DateTime, Duration, Utc};
 use fusion_cortex_core::postgres::Database;
@@ -104,6 +110,20 @@ pub struct SourceRequest {
     /// `open`, `approved`, `declined`, `expired`, or `superseded` by a
     /// grant made by hand.
     pub state: String,
+    /// For a request to change an approved source's writer, the writer it
+    /// would replace, as the source's grant names it now. Read with the
+    /// request, never kept with it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<Replaced>,
+}
+
+/// The writer an approved source has now, which a request would replace.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Replaced {
+    pub writer: Writer,
+    pub repository: Option<String>,
+    pub workflow: Option<String>,
+    pub environment: Option<String>,
 }
 
 impl SourceRequest {
@@ -157,7 +177,56 @@ fn request_of(row: &sqlx::postgres::PgRow) -> Result<SourceRequest, Refusal> {
         asked_at: row.try_get("asked_at").map_err(failed)?,
         expires_at: row.try_get("expires_at").map_err(failed)?,
         state: row.try_get("state").map_err(failed)?,
+        replaces: replaced_of(row)?,
     })
+}
+
+/// The `replaces_` columns a listing joins from the source's grant, where
+/// the row has them and the source is approved.
+fn replaced_of(row: &sqlx::postgres::PgRow) -> Result<Option<Replaced>, Refusal> {
+    use sqlx::Column;
+    if !row
+        .columns()
+        .iter()
+        .any(|column| column.name() == "replaces_writer")
+    {
+        return Ok(None);
+    }
+    let Some(writer) = row
+        .try_get::<Option<String>, _>("replaces_writer")
+        .map_err(failed)?
+    else {
+        return Ok(None);
+    };
+    Ok(Some(Replaced {
+        writer: Writer::parse(&writer).ok_or_else(|| failed("an unknown writer"))?,
+        repository: row.try_get("replaces_repository").map_err(failed)?,
+        workflow: row.try_get("replaces_workflow").map_err(failed)?,
+        environment: row.try_get("replaces_environment").map_err(failed)?,
+    }))
+}
+
+/// The writer and pins `name`'s grant has now, in `tx`, or `None` for a
+/// source not approved. Read for update, so a decision sees the grant it
+/// changes.
+async fn current(
+    tx: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    name: &str,
+) -> Result<Option<crate::sources::Grant>, Refusal> {
+    let row = sqlx::query("SELECT * FROM source_grants WHERE name = $1 FOR UPDATE")
+        .bind(name)
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(failed)?;
+    row.as_ref().map(crate::sources::grant_of).transpose()
+}
+
+/// Whether `approval` names the writer and pins `grant` has already.
+fn same_writer(grant: &crate::sources::Grant, approval: &Approval) -> bool {
+    grant.writer == approval.writer
+        && grant.repository == approval.repository
+        && grant.workflow == approval.workflow
+        && grant.environment == approval.environment
 }
 
 /// Closes every open request past its expiry, so its name can be asked
@@ -227,7 +296,8 @@ async fn within_caps(
 ///
 /// # Errors
 ///
-/// `409 approved` for a source already approved, `409 asked` for one with
+/// `409 approved` for a source already approved for this writer, or asked
+/// for by a person's sign-in, `409 asked` for one with
 /// another open request, and for a run's request `409 declined` and `429
 /// too_many` (`within_caps`), or a refusal where the table cannot be written.
 pub async fn ask(
@@ -245,18 +315,16 @@ pub async fn ask(
         .map_err(failed)?;
     let now = Utc::now();
     expire(&mut tx, now).await?;
-    let approved: bool =
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM source_grants WHERE name = $1)")
-            .bind(name)
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(failed)?;
-    if approved {
-        return Err(Refusal::new(
-            409,
-            "approved",
-            "This source is approved already.",
-        ));
+    // An approved source takes a run's request to change its writer, and
+    // nothing else: a person changes a source on its own page.
+    if let Some(grant) = current(&mut tx, name).await? {
+        if same_writer(&grant, approval) || matches!(approval.writer, Writer::Owner) {
+            return Err(Refusal::new(
+                409,
+                "approved",
+                "This source is approved already.",
+            ));
+        }
     }
     let open = sqlx::query("SELECT * FROM source_requests WHERE name = $1 AND state = 'open'")
         .bind(name)
@@ -314,7 +382,10 @@ pub async fn ask(
 pub async fn open(held: &Database) -> Result<Vec<SourceRequest>, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     let rows = sqlx::query(
-        "SELECT * FROM source_requests WHERE state = 'open' AND expires_at > $1 ORDER BY asked_at",
+        "SELECT r.*, g.writer AS replaces_writer, g.repository AS replaces_repository,
+                g.workflow AS replaces_workflow, g.environment AS replaces_environment
+             FROM source_requests r LEFT JOIN source_grants g ON g.name = r.name
+             WHERE r.state = 'open' AND r.expires_at > $1 ORDER BY r.asked_at",
     )
     .bind(Utc::now())
     .fetch_all(&mut *tx)
@@ -331,8 +402,9 @@ pub async fn open(held: &Database) -> Result<Vec<SourceRequest>, Refusal> {
 /// # Errors
 ///
 /// `404 not_found` for a request that does not wait, decided or expired,
-/// `409 approved` for one whose source was approved since, or a refusal where
-/// the tables cannot be written.
+/// `409 approved` for a person's request whose source was approved since, or
+/// for one whose source has its writer already, or a refusal where the
+/// tables cannot be written.
 pub async fn decide(
     held: &Database,
     id: Uuid,
@@ -356,22 +428,41 @@ pub async fn decide(
     .ok_or_else(|| Refusal::not_found("No such request waits."))?;
     let decided = request_of(&row)?;
     if approve {
-        // A source approved since it asked keeps its own pins: a request
-        // never replaces them.
-        let approved: bool =
-            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM source_grants WHERE name = $1)")
-                .bind(&decided.name)
-                .fetch_one(&mut *tx)
-                .await
-                .map_err(failed)?;
-        if approved {
-            return Err(Refusal::new(
-                409,
-                "approved",
-                "This source is approved already: its own page changes it.",
-            ));
-        }
-        crate::sources::write_grant(&mut tx, &decided.name, &decided.approval(), by, now).await?;
+        let asked = decided.approval();
+        let approval = match current(&mut tx, &decided.name).await? {
+            None => asked,
+            // A person's request for a source approved since keeps the
+            // source as it is: its own page changes it.
+            Some(_) if matches!(asked.writer, Writer::Owner) => {
+                return Err(Refusal::new(
+                    409,
+                    "approved",
+                    "This source is approved already: its own page changes it.",
+                ))
+            }
+            Some(grant) if same_writer(&grant, &asked) => {
+                return Err(Refusal::new(
+                    409,
+                    "approved",
+                    "This source has this writer already.",
+                ))
+            }
+            // A run's request changes the writer and its pins alone: the
+            // source keeps what its owner or admin approved it to write.
+            Some(grant) => Approval {
+                scopes: grant.scopes,
+                kinds: grant.kinds,
+                writer: asked.writer,
+                repository: asked.repository,
+                workflow: asked.workflow,
+                environment: asked.environment,
+                hourly: Some(grant.hourly),
+                daily: Some(grant.daily),
+                paused: grant.paused,
+                acknowledge: false,
+            },
+        };
+        crate::sources::write_grant(&mut tx, &decided.name, &approval, by, now).await?;
     }
     tx.commit().await.map_err(failed)?;
     Ok(decided)
