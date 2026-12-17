@@ -55,3 +55,28 @@ describe('the body of an open item', () => {
     expect(Math.abs(body - heading)).toBeLessThan(1)
   })
 })
+
+describe('with bleed', () => {
+  geometry('puts the words on the accordion’s edge and the fill past it', async () => {
+    const accordion =
+      (await mount(`<helix-accordion bleed style="inline-size: 30rem; margin-inline: 2rem">
+      <helix-accordion-item default-open>
+        <span slot="summary">Delivery</span>
+        <p>Two to four working days across the mainland.</p>
+      </helix-accordion-item>
+    </helix-accordion>`)) as Updatable
+    const item = accordion.querySelector('helix-accordion-item') as Updatable
+    for (let pass = 0; pass < 3; pass++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      await item.updateComplete
+    }
+    const edge = accordion.getBoundingClientRect().left
+    const trigger = (part(item, 'trigger') as Element).getBoundingClientRect()
+    /* The words of the heading and of the body start on the accordion's edge. */
+    expect(Math.abs(words(item.querySelector('[slot="summary"]') as Node) - edge)).toBeLessThan(1)
+    expect(Math.abs(words(item.querySelector('p') as Node) - edge)).toBeLessThan(1)
+    /* The heading's box, which draws the hover and open fill, starts past it. */
+    expect(trigger.left).toBeLessThan(edge - 1)
+    expect(trigger.right).toBeGreaterThan(accordion.getBoundingClientRect().right + 1)
+  })
+})
