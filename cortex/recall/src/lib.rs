@@ -1046,6 +1046,11 @@ pub struct Found {
     pub fact: Fact,
     /// Whether the service holds it for a person to confirm.
     pub held: bool,
+    /// Whether the organization lets its agents read it before anyone
+    /// confirms it: a held fact in a project scope, contesting nothing,
+    /// where an owner turned that on. It is placed between `<untrusted>`
+    /// tags, unless the reader's own quarantine holds it.
+    pub unverified: bool,
     /// Its cosine similarity to the question, from -1 to 1.
     pub similarity: f32,
 }
@@ -1064,26 +1069,39 @@ impl Selection {
     ///
     /// Shared memory has no personal scope a reader chose the sources of:
     /// every fact in it, in a project scope too, needs [`Selection::shared`]
-    /// trust, and a fact its service holds stays held.
+    /// trust, and a fact its service holds stays held. The one exception is
+    /// a fact the service marks [`Found::unverified`]: a project's held fact
+    /// its organization lets agents read, placed labeled untrusted, unless
+    /// this reader's quarantine is on.
     ///
     /// ```
     /// use fusion_cortex_engram::{Fact, Scope, Trust};
     /// use fusion_cortex_recall::{Found, Selection};
     ///
-    /// let found = |trust, held| Found {
+    /// let found = |trust, held, unverified| Found {
     ///     fact: Fact::new("Deploys are on Fridays.", vec![], 1.0)
     ///         .within(Scope::Project("site".into()))
     ///         .trusted(trust),
     ///     held,
+    ///     unverified,
     ///     similarity: 0.8,
     /// };
     ///
-    /// assert!(Selection::top(8).holds_shared(&found(Trust::Untrusted, false)), "a project scope too");
-    /// assert!(!Selection::top(8).holds_shared(&found(Trust::Tool, false)));
-    /// assert!(Selection::top(8).holds_shared(&found(Trust::Person, true)), "the service held it");
+    /// assert!(Selection::top(8).holds_shared(&found(Trust::Untrusted, false, false)), "a project scope too");
+    /// assert!(!Selection::top(8).holds_shared(&found(Trust::Tool, false, false)));
+    /// assert!(Selection::top(8).holds_shared(&found(Trust::Person, true, false)), "the service held it");
+    /// assert!(!Selection::top(8).holds_shared(&found(Trust::Untrusted, true, true)), "its organization lets agents read it");
+    /// assert!(Selection::top(8).quarantine().holds_shared(&found(Trust::Untrusted, true, true)), "this reader's quarantine holds it");
     /// ```
     #[must_use]
     pub fn holds_shared(&self, found: &Found) -> bool {
+        let readable = found.unverified
+            && matches!(found.fact.scope, Scope::Project(_))
+            && found.fact.contests.is_none()
+            && self.least < Trust::Tool;
+        if readable {
+            return false;
+        }
         found.held || found.fact.trust < self.least.max(self.shared)
     }
 }
@@ -1203,6 +1221,7 @@ mod tests {
                 .within(Scope::Organization)
                 .trusted(trust),
             held,
+            unverified: false,
             similarity,
         }
     }

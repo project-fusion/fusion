@@ -2518,6 +2518,7 @@ mod tests {
                 .within(Scope::Organization)
                 .trusted(trust),
             held,
+            unverified: false,
             similarity,
         };
         let shared = [
@@ -2637,6 +2638,7 @@ mod tests {
                     .within(Scope::Organization)
                     .trusted(Trust::Person),
                 held: false,
+                unverified: false,
                 similarity: 0.9,
             })
             .collect()
