@@ -1095,7 +1095,12 @@ impl Selection {
     /// ```
     #[must_use]
     pub fn holds_shared(&self, found: &Found) -> bool {
+        // Only a fact the service holds as untrusted: one it marks with any
+        // other trust still needs the shared bar, so it is never placed
+        // unlabeled on the mark alone.
         let readable = found.unverified
+            && found.held
+            && found.fact.trust == Trust::Untrusted
             && matches!(found.fact.scope, Scope::Project(_))
             && found.fact.contests.is_none()
             && self.least < Trust::Tool;

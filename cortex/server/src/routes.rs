@@ -1586,7 +1586,10 @@ impl Server {
         let sources = quoted(on, &ids).await?;
         // A project's held fact its organization lets agents read, labeled,
         // where an owner or admin turned that on (`crate::settings`).
-        let unverified = settings::read(&on.held).await?.unverified_in_projects;
+        // A setting that cannot be read is off: the question is still answered.
+        let unverified = settings::read(&on.held)
+            .await
+            .is_ok_and(|read| read.unverified_in_projects);
         let facts: Vec<Value> = found
             .iter()
             .map(|(fact, score)| {
