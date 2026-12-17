@@ -212,13 +212,18 @@ export interface GraphGroupEntry {
 /**
  * The groups the notes are in, each once, **in the order `sort()` gives
  * their names**, which is the order `connectGraph` hands out the series
- * colors in: the legend's first group is the drawing's first color.
+ * colors in: the legend's first group is the drawing's first color. Groups
+ * named in `first` come before the rest, in its order, and keep the colors
+ * their names give them.
  *
  * A group takes a tone where every one of its notes has the same one, since
  * the drawing colors a toned note by its tone and the group's name in the
  * color of a note without one.
  */
-export const groupsOf = (nodes: readonly GraphNode[]): GraphGroupEntry[] => {
+export const groupsOf = (
+  nodes: readonly GraphNode[],
+  first: readonly string[] = [],
+): GraphGroupEntry[] => {
   const tones = new Map<string, GraphNodeTone | null | undefined>()
   for (const node of nodes) {
     if (node.group === undefined || node.group === '') {
@@ -231,7 +236,14 @@ export const groupsOf = (nodes: readonly GraphNode[]): GraphGroupEntry[] => {
       tones.set(node.group, null)
     }
   }
-  return [...tones.keys()].sort().map((name) => ({ name, tone: tones.get(name) ?? undefined }))
+  const rank = (name: string): number => {
+    const at = first.indexOf(name)
+    return at < 0 ? first.length : at
+  }
+  return [...tones.keys()]
+    .sort()
+    .sort((one, other) => rank(one) - rank(other))
+    .map((name) => ({ name, tone: tones.get(name) ?? undefined }))
 }
 
 /**

@@ -218,6 +218,16 @@ const connection = connectGraph(frame, driver)
   Groups button sits in the drawing's top corner while a group is focused. Press it, or the hub again, or call `driver.focus(undefined)`, to go
   back to the ring.
 - **While a note is selected, the other names stay where they are**, faint.
+- **Past `namesUpTo` notes, the ring names fewer at rest.** It names the
+  notes under the pointer, focused from the keyboard, or selected, and the
+  ones the selection links to, while the pills and counts carry the overview.
+  The list still names every note. Set `namesByZoom: true` to name more as the
+  reader zooms in, the largest notes in view first. A name that would cover
+  another is left out:
+
+  ```js
+  radialDriver(box, { center: 'Company', namesUpTo: 40, namesByZoom: true })
+  ```
 - On a drawing under 480 pixels wide the ring at rest is its groups alone,
   with no note dots, and the frame's list names the notes. Pressing a group,
   the middle one included, opens it, and selecting a note opens the note's
@@ -322,6 +332,14 @@ frame.addEventListener('helix-before-graph-filter', (event) => {
   event.preventDefault()
   frame.hiddenGroups = event.detail.hidden
 })
+```
+
+The legend lists the groups in the order of their names. `groupOrder` puts
+some first, in its order, such as the group a radial drawing puts in the
+middle, and each group keeps its color:
+
+```ts
+frame.groupOrder = ['Company']
 ```
 
 The legend is drawn where the notes have two groups or more. On a frame

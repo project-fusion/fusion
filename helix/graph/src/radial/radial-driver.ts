@@ -18,11 +18,20 @@ export interface RadialDriverOptions {
   hubLabels?: boolean | undefined
   /**
    * On a wide drawing at rest, the most notes it names: past this many, a
-   * note is named only under the pointer, when selected, or as one the
-   * selection links to, and the groups' pills and counts carry the overview.
+   * note is named only under the pointer, when focused from the keyboard,
+   * when selected, or as one the selection links to, and the groups' pills
+   * and counts carry the overview.
    * Unset names every note there is room for.
    */
   namesUpTo?: number | undefined
+  /**
+   * Past `namesUpTo`, whether zooming in names more notes: the further in,
+   * the more, up to `namesUpTo` times the square of how far the view is in
+   * from the whole ring, the largest notes first, among the notes in view.
+   * A name that would cover one already drawn is left out, as at rest.
+   * Off by default.
+   */
+  namesByZoom?: boolean | undefined
   /**
    * On a phone, the most groups its ring draws at rest: past this many the
    * drawing at rest draws nothing, and the frame's legend and list are the
@@ -416,6 +425,8 @@ export const radialDriver = (
   let mode: ViewportGestureMode = 'free'
   let view: View = { scale: 24, x: 0, y: 0 }
   let framed = false
+  /* The scale the whole ring was last framed at, which `namesByZoom` measures zooming in from. */
+  let wholeScale: number | undefined
   let measured: { height: number; width: number } | undefined
   /* Where the names were last drawn, which a link keeps off: they hold their places through a selection. */
   let nameBoxes: Box[] = []
@@ -1457,13 +1468,48 @@ export const radialDriver = (
       /* **Past `namesUpTo` notes, the rest go unnamed**: a thousand names was a wall of text, and the pills and counts carry the overview (owner's steward, December 14, 2026). */
       const quiet =
         !focused && !narrow && options.namesUpTo !== undefined && nodes.size > options.namesUpTo
+      /* **Zooming in names more** (`namesByZoom`): a budget that grows with
+         the square of how far in the view is, spent on the largest notes in
+         view; the placing below still drops a name that would cover one. */
+      const zoomed = new Set<string>()
+      if (
+        quiet &&
+        options.namesByZoom &&
+        options.namesUpTo !== undefined &&
+        wholeScale !== undefined &&
+        view.scale > wholeScale * 1.05
+      ) {
+        const budget = Math.floor(options.namesUpTo * (view.scale / wholeScale) ** 2)
+        const seen = toDrawing({ bottom: height, left: 0, right: width, top: 0 })
+        const candidates = [...nodes.values()]
+          .filter((node) => {
+            const look = current.node(node.id)
+            return (
+              !look.hidden &&
+              look.label !== 'never' &&
+              node.x >= seen.left &&
+              node.x <= seen.right &&
+              node.y >= seen.top &&
+              node.y <= seen.bottom
+            )
+          })
+          .sort((one, other) => other.size - one.size || (one.id < other.id ? -1 : 1))
+        for (const node of candidates.slice(0, budget)) {
+          zoomed.add(node.id)
+        }
+      }
       const order = [...nodes.values()]
         .filter((node) => {
           const look = current.node(node.id)
           return (
             !look.hidden &&
             (quiet
-              ? look.label === 'always' || look.selected || look.raised || node.id === hovered
+              ? look.label === 'always' ||
+                look.selected ||
+                look.raised ||
+                look.keyed === true ||
+                node.id === hovered ||
+                zoomed.has(node.id)
               : look.label !== 'never' || node.id === hovered || selecting) &&
             (!focused || groupOf(node.id) === focus)
           )
@@ -1656,6 +1702,9 @@ export const radialDriver = (
   /** Moves the view to `next`, over `steps` steps where `animate`, or at once. */
   const go = (next: View, animate: boolean, whole = false, steps = 1): void => {
     framed = whole
+    if (whole) {
+      wholeScale = next.scale
+    }
     cancelAnimationFrame(gliding)
     if (!animate) {
       view = next
