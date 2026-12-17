@@ -58,8 +58,8 @@ struct Exchange {
     organization: Uuid,
     #[serde(default)]
     source: Option<String>,
-    /// `github` for a GitHub Actions run's OIDC token, in place of a
-    /// person's sign-in.
+    /// `github` for a GitHub Actions run's OIDC token, or `vercel` for a
+    /// Vercel function's, in place of a person's sign-in.
     #[serde(default)]
     via: Option<String>,
     /// From a GitHub run: its workflow file's own git blob hash, which the
@@ -224,6 +224,9 @@ impl Server {
         if kind == Kind::Source && wanted.via.as_deref() == Some("github") {
             return self.workflow_exchange(token, &wanted).await;
         }
+        if kind == Kind::Source && wanted.via.as_deref() == Some("vercel") {
+            return self.vercel_exchange(token, &wanted).await;
+        }
         // One answer for an organization that does not exist and one the
         // person is not in, so a signed-in person cannot probe for ids.
         let hidden = |refusal: Refusal| match refusal.code {
@@ -357,14 +360,124 @@ impl Server {
         ))
     }
 
+    /// `POST /v1/source-token` from a Vercel function: its OIDC token,
+    /// verified by the host, for a source whose approval pins this team,
+    /// project and the production environment.
+    async fn vercel_exchange(
+        &self,
+        token: &str,
+        wanted: &Exchange,
+    ) -> Result<Response<Body>, Refusal> {
+        let run = self.authorizer.vercel(token).await?;
+        let Some(name) = wanted
+            .source
+            .as_deref()
+            .filter(|name| crate::sources::plain_name(name))
+        else {
+            return Err(Refusal::new(
+                400,
+                "bad_request",
+                "Name the source the token writes.",
+            ));
+        };
+        // One answer for every way it fails, so a function cannot probe sources.
+        let refused = || Refusal::forbidden("No source here is approved for this function.");
+        let held = self
+            .stores
+            .held(wanted.organization)
+            .map_err(|_| refused())?;
+        self.stores
+            .store(wanted.organization)
+            .await
+            .map_err(|_| refused())?;
+        let grant = crate::sources::grant(&held, name)
+            .await
+            .map_err(|_| refused())?
+            .ok_or_else(refused)?;
+        if grant.paused || !crate::sources::pinned_vercel(&grant, &run) {
+            return Err(refused());
+        }
+        let now = Utc::now();
+        let claims = Claims {
+            kind: Kind::Source,
+            organization: wanted.organization,
+            account: format!("vercel:{}", run.project),
+            signed_in_at: now,
+            issued_at: now,
+            expires_at: now + LIFETIME,
+            source: Some(grant.name),
+        };
+        Ok(answer(
+            StatusCode::OK,
+            json!({
+                "token": self.keys.sign(&claims),
+                "kind": claims.kind,
+                "organization": claims.organization,
+                "expires_at": claims.expires_at,
+            }),
+        ))
+    }
+
+    /// What a run asking for a source would pin, from its own verified
+    /// token, never the body: a GitHub run's repository, workflow file and
+    /// environment, or a Vercel function's team, project and production
+    /// environment. Returns who asks.
+    async fn run_asking(
+        &self,
+        via: &str,
+        token: &str,
+        approval: &mut crate::sources::Approval,
+    ) -> Result<String, Refusal> {
+        use crate::sources::{self, Writer};
+        if via == "github" {
+            let run = self.authorizer.workflow(token).await?;
+            // The run a grant would pin, so approving the request lets
+            // the same run sign in: its file run from main on main, not
+            // called from another workflow, in an environment, started
+            // by an event no one else's input starts.
+            let workflow = run
+                .workflow_ref
+                .strip_suffix("@refs/heads/main")
+                .filter(|_| {
+                    run.git_ref == "refs/heads/main"
+                        && run.caller_ref == run.workflow_ref
+                        && sources::EVENTS.contains(&run.event.as_str())
+                });
+            let (Some(workflow), Some(environment)) = (workflow, run.environment.clone()) else {
+                return Err(Refusal::forbidden(
+                        "A request comes only from a workflow run on main, in an environment, started by a schedule, a push or a person.",
+                    ));
+            };
+            approval.writer = Writer::Github;
+            approval.repository = Some(run.repository.clone());
+            approval.workflow = Some(workflow.to_owned());
+            approval.environment = Some(environment);
+            Ok(format!("github:{}", run.repository))
+        } else {
+            let run = self.authorizer.vercel(token).await?;
+            if run.environment != sources::VERCEL_ENVIRONMENT {
+                return Err(Refusal::forbidden(
+                    "A request comes only from a production deployment.",
+                ));
+            }
+            approval.writer = Writer::Vercel;
+            approval.repository = Some(run.team.clone());
+            approval.workflow = Some(run.project.clone());
+            approval.environment = Some(run.environment.clone());
+            Ok(format!("vercel:{}", run.project))
+        }
+    }
+
     /// `POST /v1/source-requests`: a source's writer asks an owner or admin
     /// to approve it, signed by itself. A GitHub run's OIDC token (`via:
     /// "github"`) gives the repository, the workflow file and the environment
-    /// the approval would pin, read from the token's claims and never from
-    /// the body; an owner's or admin's Cortex sign-in asks for a source its
+    /// the approval would pin, and a Vercel function's (`via: "vercel"`) its
+    /// team, project and production environment, read from the token's
+    /// claims and never from the body; an owner's or admin's Cortex sign-in asks for a source its
     /// writer signs in to with that sign-in, and pins nothing. A person is
     /// answered `201` for a new request, `200` for the same request asked
-    /// again, or the refusal; a run is answered `202` whatever became of it.
+    /// again, or the refusal; a run or function is answered `202` whatever
+    /// became of it.
     async fn ask_source(&self, request: &Request<Bytes>) -> Result<Response<Body>, Refusal> {
         use crate::source_requests::{self, Asked};
         use crate::sources::{self, Approval, Writer};
@@ -396,38 +509,13 @@ impl Server {
             acknowledge: false,
         };
         let asked_by = match asked.via.as_deref() {
-            Some("github") => {
-                let run = self.authorizer.workflow(token).await?;
-                // The run a grant would pin, so approving the request lets
-                // the same run sign in: its file run from main on main, not
-                // called from another workflow, in an environment, started
-                // by an event no one else's input starts.
-                let workflow = run
-                    .workflow_ref
-                    .strip_suffix("@refs/heads/main")
-                    .filter(|_| {
-                        run.git_ref == "refs/heads/main"
-                            && run.caller_ref == run.workflow_ref
-                            && sources::EVENTS.contains(&run.event.as_str())
-                    });
-                let (Some(workflow), Some(environment)) = (workflow, run.environment.clone())
-                else {
-                    return Err(Refusal::forbidden(
-                        "A request comes only from a workflow run on main, in an environment, started by a schedule, a push or a person.",
-                    ));
-                };
-                approval.writer = Writer::Github;
-                approval.repository = Some(run.repository.clone());
-                approval.workflow = Some(workflow.to_owned());
-                approval.environment = Some(environment);
-                format!("github:{}", run.repository)
-            }
+            Some(via @ ("github" | "vercel")) => self.run_asking(via, token, &mut approval).await?,
             None => self.owner_asking(token, asked.organization).await?,
             Some(_) => {
                 return Err(Refusal::new(
                     400,
                     "bad_request",
-                    "A request comes from a person's sign-in or, with via github, a GitHub run.",
+                    "A request comes from a person's sign-in or, with via github or vercel, a GitHub run or a Vercel function.",
                 ))
             }
         };
@@ -449,7 +537,7 @@ impl Server {
         // run anywhere learns nothing of an organization: whether it exists,
         // which sources it approved, or what waits. The person who asks with
         // their own sign-in is a member, and is told.
-        if approval.writer == Writer::Github {
+        if matches!(approval.writer, Writer::Github | Writer::Vercel) {
             return match asked {
                 Ok(_) => Ok(answer(StatusCode::ACCEPTED, json!({ "asked": true }))),
                 Err(refusal) if refusal.status < 500 => {

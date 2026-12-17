@@ -29,7 +29,9 @@ mod tokens;
 mod wake;
 mod worker;
 
-pub use authorize::{Authorizer, Member, Organization, Refusal, Role, Workflow, CONFIRM_WITHIN};
+pub use authorize::{
+    Authorizer, Member, Organization, Refusal, Role, VercelRun, Workflow, CONFIRM_WITHIN,
+};
 pub use http::{serve, Body, Server, RECHECK};
 pub use requests::{marks, Purpose, APPROVALS, DECIDED_KEPT, EXPIRY, ITEMS, OPEN, TEXT};
 pub use routes::{GRAPH_MOST, GRAPH_SCOPES, KNOWN, MANY};

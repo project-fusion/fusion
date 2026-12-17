@@ -124,6 +124,18 @@ pub struct Workflow {
     pub commit: String,
 }
 
+/// A Vercel deployment's function, as its verified OIDC token names it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VercelRun {
+    /// `owner_id`: the team's id, such as `team_…`, which a rename keeps.
+    pub team: String,
+    /// `project_id`: the project's id, such as `prj_…`.
+    pub project: String,
+    /// `environment`: `production`, `preview` or `development`. Only
+    /// `production` runs code from the main branch alone.
+    pub environment: String,
+}
+
 /// The host's word on who is asking and what their organization holds.
 ///
 /// **Every answer is fresh or refused.** An authorizer that caches membership
@@ -171,6 +183,21 @@ pub trait Authorizer: Send + Sync {
         let _ = token;
         Err(Refusal::signed_out(
             "This service verifies no GitHub Actions sign-in.",
+        ))
+    }
+
+    /// The Vercel function an OIDC token proves, with its signature,
+    /// issuer, audience and dates checked by the host, which fetches the
+    /// team's keys. The service itself checks the function against what a
+    /// source's approval pins. A host that verifies no such token refuses.
+    ///
+    /// # Errors
+    ///
+    /// A [`Refusal`]: `signed_out` for a token that does not hold.
+    async fn vercel(&self, token: &str) -> Result<VercelRun, Refusal> {
+        let _ = token;
+        Err(Refusal::signed_out(
+            "This service verifies no Vercel sign-in.",
         ))
     }
 

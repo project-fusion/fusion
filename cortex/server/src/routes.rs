@@ -1271,7 +1271,8 @@ impl Server {
 
     /// The approved, unpaused source a writer's token writes, refusing a
     /// token for another source, a run's token once the source pins another
-    /// repository, and an owner's sign-in no longer an owner or admin.
+    /// repository, a Vercel function's once it pins another project, and an
+    /// owner's sign-in no longer an owner or admin.
     async fn writing(on: &On<'_>, name: &str) -> Result<sources::Grant, Refusal> {
         if on.caller.source.as_deref() != Some(name) {
             return Err(Refusal::forbidden("This token writes another source."));
@@ -1282,13 +1283,19 @@ impl Server {
         if grant.paused {
             return Err(Refusal::forbidden("This source is paused."));
         }
-        let run = on.caller.account.strip_prefix("github:");
-        let holds = match (grant.writer, run) {
-            (sources::Writer::Github, Some(repository)) => {
-                grant.repository.as_deref() == Some(repository)
+        let account = on.caller.account.as_str();
+        let holds = match grant.writer {
+            sources::Writer::Github => account
+                .strip_prefix("github:")
+                .is_some_and(|repository| grant.repository.as_deref() == Some(repository)),
+            sources::Writer::Vercel => account
+                .strip_prefix("vercel:")
+                .is_some_and(|project| grant.workflow.as_deref() == Some(project)),
+            sources::Writer::Owner => {
+                !account.starts_with("github:")
+                    && !account.starts_with("vercel:")
+                    && on.caller.role.decides()
             }
-            (sources::Writer::Owner, None) => on.caller.role.decides(),
-            _ => false,
         };
         if !holds {
             return Err(Refusal::forbidden(

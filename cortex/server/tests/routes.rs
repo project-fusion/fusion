@@ -17,8 +17,8 @@ use fusion_cortex_engram::{
     Episode, Fact, Scope, Trust,
 };
 use fusion_cortex_server::{
-    Authorizer, Keys, Member, Organization, Pass, Refusal, Role, Server, Stores, Unmetered, Worker,
-    Workflow, APPROVALS,
+    Authorizer, Keys, Member, Organization, Pass, Refusal, Role, Server, Stores, Unmetered,
+    VercelRun, Worker, Workflow, APPROVALS,
 };
 use http_body_util::BodyExt;
 use hyper::{body::Bytes, Method, Request, StatusCode};
@@ -111,6 +111,18 @@ impl Authorizer for Platform {
                 commit: "abc123".to_owned(),
             }),
             _ => Err(Refusal::signed_out("No such run.")),
+        }
+    }
+
+    /// A Vercel function's token, as `vc|team|project|environment`.
+    async fn vercel(&self, token: &str) -> Result<VercelRun, Refusal> {
+        match token.split('|').collect::<Vec<_>>()[..] {
+            ["vc", team, project, environment] => Ok(VercelRun {
+                team: team.to_owned(),
+                project: project.to_owned(),
+                environment: environment.to_owned(),
+            }),
+            _ => Err(Refusal::signed_out("No such function.")),
         }
     }
 
@@ -2738,6 +2750,85 @@ async fn the_held_count_is_what_the_review_lists_from_sources() {
             .await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(held().await, 1, "a confirmed fact is no longer held");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_vercel_function_writes_only_the_source_that_pins_its_team_project_and_production() {
+    within(|world| async move {
+        let function = |project: &str, environment: &str| format!("vc|team_abc|{project}|{environment}");
+        let vercel_token = |run: String| {
+            let world = &world;
+            async move {
+                world
+                    .exchanged(&run, json!({ "organization": world.organization, "source": "ingress", "via": "vercel" }))
+                    .await
+            }
+        };
+        // Asked for from the function itself, the request pins what its token names.
+        let (status, asked) = world
+            .ask_source(
+                &function("prj_feed", "production"),
+                json!({ "organization": world.organization, "source": "ingress", "scopes": ["helix"], "kinds": ["pr"], "via": "vercel" }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::ACCEPTED, "{asked}");
+        let (status, _) = world
+            .ask_source(
+                &function("prj_feed", "preview"),
+                json!({ "organization": world.organization, "source": "ingress-preview", "scopes": ["helix"], "kinds": ["pr"], "via": "vercel" }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a preview runs a branch's code");
+        let (_, listed) = world.call("page-carol", Method::GET, "source-requests", json!({})).await;
+        let request = listed["requests"].as_array().unwrap().iter().find(|one| one["name"] == "ingress").unwrap().clone();
+        assert_eq!(
+            (request["writer"].clone(), request["repository"].clone(), request["workflow"].clone(), request["environment"].clone()),
+            (json!("vercel"), json!("team_abc"), json!("prj_feed"), json!("production")),
+            "{request}"
+        );
+
+        for (approval, why) in [
+            (json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "vercel", "repository": "team_abc", "workflow": "prj_feed", "environment": "preview" }), "a preview environment"),
+            (json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "vercel", "repository": "abc", "workflow": "prj_feed", "environment": "production" }), "a team that is no team id"),
+            (json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "vercel", "repository": "team_abc", "environment": "production" }), "no project"),
+        ] {
+            let (status, _) = world.call("page-carol", Method::PUT, "sources/ingress", approval).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{why}");
+        }
+        let (status, answer) = world
+            .call("page-carol", Method::PUT, "sources/ingress", json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "vercel", "repository": "team_abc", "workflow": "prj_feed", "environment": "production" }))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+
+        for (wrong, why) in [
+            (function("prj_other", "production"), "another project"),
+            (function("prj_feed", "preview"), "a preview"),
+            ("vc|team_xyz|prj_feed|production".to_owned(), "another team"),
+            ("gh|123|o/r/.github/workflows/f.yml@refs/heads/main|schedule|memory-feed".to_owned(), "a GitHub run"),
+        ] {
+            let (status, _) = vercel_token(wrong).await.unwrap_err();
+            assert!(matches!(status, StatusCode::FORBIDDEN | StatusCode::UNAUTHORIZED), "{why}: {status}");
+        }
+        let (status, _) = world.source_token("cli-carol", "ingress").await.unwrap_err();
+        assert_eq!(status, StatusCode::FORBIDDEN, "a person's sign-in does not write a function's source");
+        let token = vercel_token(function("prj_feed", "production")).await.unwrap();
+        let one = item("pr:fusion#2", "pr", "helix", "Moves the legend under the map.", "github:alice");
+        let (status, answer) = world
+            .call_with(&token, Method::POST, "sources/ingress/episodes", json!({ "items": [one] }))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+
+        // Approved again for another project, the old function's token writes nothing.
+        world
+            .call("page-carol", Method::PUT, "sources/ingress", json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "vercel", "repository": "team_abc", "workflow": "prj_moved", "environment": "production" }))
+            .await;
+        let two = item("pr:fusion#3", "pr", "helix", "Names the groups.", "github:alice");
+        let (status, _) = world
+            .call_with(&token, Method::POST, "sources/ingress/episodes", json!({ "items": [two] }))
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
     })
     .await;
 }
