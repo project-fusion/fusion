@@ -1,28 +1,6 @@
 import type { NextConfig } from 'next'
+import { CONTENT_POLICY } from './utils/content-policy/content-policy'
 import { SITE } from './utils/site/site'
-
-/**
- * The content security policy, sent report-only until a crawl shows that it
- * blocks nothing (see `headers` below). One directive to a line. A browser
- * posts what it would block to `/csp-report`, which forwards it to the
- * console's error sink.
- */
-const CONTENT_POLICY = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://tiles.fusion.dev https://s3.amazonaws.com",
-  "font-src 'self' data:",
-  "connect-src 'self' https://tiles.fusion.dev https://s3.amazonaws.com",
-  "worker-src 'self' blob:",
-  "frame-src 'self'",
-  "frame-ancestors 'self'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-  'report-uri /csp-report',
-  'report-to csp',
-].join('; ')
 
 /** The browser features no page here uses, turned off. */
 const PERMISSIONS_POLICY = [
@@ -100,7 +78,9 @@ const config: NextConfig = {
        *   fusion, console, products and demos repositories the same day; the
        *   sandbox frames its own preview from this origin, which this allows.
        *
-       * **The full policy, report-only first**, as D8 set out. Measured on
+       * **The full policy, enforced since December 17, 2026**
+       * (`utils/content-policy`, which says why). Report-only first, as D8 set
+       * out. Measured on
        * December 13, 2026 across the landing page, Helix, Cortex, the
        * reference, Maps, Graph, the sandbox, the theme builder, and the
        * documents: every request is to this origin, `tiles.fusion.dev`, or
@@ -108,8 +88,8 @@ const config: NextConfig = {
        * from `blob:`. Next writes its payload as inline scripts and Helix sets
        * inline styles, so both allow `'unsafe-inline'` until the pages carry a
        * nonce. A browser reports what this policy would have blocked to
-       * `/csp-report`, which records it in the console's error sink; once the
-       * sink shows none for a while, the owner can choose to enforce it.
+       * `/csp-report`, which records it in the console's error sink; a crawl of
+       * every kind of page then showed it blocked nothing, and it is enforced.
        *
        * **And the features no page uses are off.** The camera, location,
        * payment, and device APIs. The microphone, the clipboard, and
@@ -118,8 +98,7 @@ const config: NextConfig = {
        */
       {
         headers: [
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
-          { key: 'Content-Security-Policy-Report-Only', value: CONTENT_POLICY },
+          { key: 'Content-Security-Policy', value: CONTENT_POLICY },
           /* Where `report-to csp` sends: the Reporting API, which current
              browsers use in place of `report-uri`. */
           { key: 'Reporting-Endpoints', value: 'csp="/csp-report"' },
@@ -136,10 +115,17 @@ const config: NextConfig = {
         ],
         source: '/:path*',
       },
+      /* **The sandbox's preview frame stays report-only.** It runs the code a
+         reader types, on an opaque origin (no `allow-same-origin`), so it can
+         reach nothing of fusion.dev's, and enforcing the page policy there
+         would block code the reader means to run. A later rule's header
+         replaces an earlier one of the same name, so this one decides the
+         frame's policy: framed by this origin only, and the rest reported. */
       {
         headers: [
           { key: 'Cache-Control', value: 'no-store, must-revalidate' },
           { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'Content-Security-Policy-Report-Only', value: CONTENT_POLICY },
         ],
         source: '/sandbox/frame.html',
       },
