@@ -43,6 +43,13 @@ export class HelixHeadlessMenuSection extends HelixElement {
   label = ''
 
   /**
+   * @internal Set by the menu: whether the section opens the page, with no
+   * row or divider above it.
+   */
+  @property({ attribute: false })
+  leading = false
+
+  /**
    * @internal Set by the menu: whether the section is on the page showing. A
    * property, because the menu writes it after the section upgrades.
    */
@@ -55,13 +62,6 @@ export class HelixHeadlessMenuSection extends HelixElement {
    */
   @property({ attribute: false })
   startColumn = false
-
-  /**
-   * @internal Set by the menu: whether the section opens the page, with no
-   * row or divider above it.
-   */
-  @property({ attribute: false })
-  leading = false
 
   /** @internal What a menu reads to tell a section from a row. */
   readonly isMenuSection = true
