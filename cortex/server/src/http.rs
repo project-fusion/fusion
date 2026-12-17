@@ -661,9 +661,10 @@ impl Server {
                 format!("This route does not take a {:?} token.", claims.kind).to_lowercase(),
             ));
         }
-        // A workflow's token names no person; its source's approval, checked
-        // on each write, is what holds it.
-        let role = if claims.kind == Kind::Source && claims.account.starts_with("github:") {
+        // A workflow's or a function's token names no person; its source's
+        // approval, checked on each write, is what holds it.
+        let run = claims.account.starts_with("github:") || claims.account.starts_with("vercel:");
+        let role = if claims.kind == Kind::Source && run {
             crate::Role::Member
         } else {
             self.authorizer.still(&claims.account, organization).await?
