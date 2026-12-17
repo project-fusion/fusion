@@ -2858,7 +2858,7 @@ async fn a_run_asks_to_become_an_approved_sources_writer_and_approving_moves_the
                 "page-carol",
                 Method::PUT,
                 "sources/fusion-work",
-                json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "github", "repository": "123", "workflow": workflow, "environment": "memory-feed", "hourly": 7 }),
+                json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "github", "repository": "123", "workflow": workflow, "environment": "memory-feed", "hourly": 7, "daily": 50 }),
             )
             .await;
         assert_eq!(status, StatusCode::OK, "{answer}");
@@ -2908,8 +2908,8 @@ async fn a_run_asks_to_become_an_approved_sources_writer_and_approving_moves_the
             (json!("vercel"), json!("team_abc"), json!("prj_feed"), json!("production")),
         );
         assert_eq!(
-            (source["scopes"].clone(), source["kinds"].clone(), source["hourly"].clone()),
-            (json!(["helix"]), json!(["pr"]), json!(7)),
+            (source["scopes"].clone(), source["kinds"].clone(), source["hourly"].clone(), source["daily"].clone()),
+            (json!(["helix"]), json!(["pr"]), json!(7), json!(50)),
             "a request moves the writer, never what the source writes"
         );
         let (status, _) = world.run_token(&run, "fusion-work").await.unwrap_err();
@@ -2918,6 +2918,39 @@ async fn a_run_asks_to_become_an_approved_sources_writer_and_approving_moves_the
             .exchanged(function, json!({ "organization": world.organization, "source": "fusion-work", "via": "vercel" }))
             .await
             .expect("the new writer signs in");
+
+        // A request shows the writer it replaces when it asked: a source
+        // changed since closes it, and approving it then approves nothing.
+        let other = "vc|team_abc|prj_other|production";
+        let ask_other = json!({ "organization": world.organization, "source": "fusion-work", "scopes": ["helix"], "kinds": ["pr"], "via": "vercel" });
+        world.ask_source(other, ask_other.clone()).await;
+        let waiting = open().await;
+        assert_eq!(waiting.len(), 1, "{waiting:?}");
+        assert_eq!(waiting[0]["replaces"]["workflow"], "prj_feed");
+        let (status, answer) = world
+            .call(
+                "page-carol",
+                Method::PUT,
+                "sources/fusion-work",
+                json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "vercel", "repository": "team_abc", "workflow": "prj_moved", "environment": "production" }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert!(open().await.is_empty(), "a source changed by hand closes what waits for it");
+
+        // A source forgotten closes the request to replace its writer, which
+        // would otherwise approve a new source as the run asked for it.
+        world.ask_source(other, ask_other).await;
+        let waiting = open().await;
+        assert_eq!(waiting.len(), 1, "{waiting:?}");
+        let stale = format!("source-requests/{}/approve", waiting[0]["id"].as_str().unwrap());
+        let (status, answer) = world.call("page-carol", Method::DELETE, "sources/fusion-work", json!({})).await;
+        assert!(status.is_success(), "{status} {answer}");
+        assert!(open().await.is_empty(), "a forgotten source's writer change no longer waits");
+        let (status, _) = world.call("page-carol", Method::POST, &stale, json!({})).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "nothing is approved from it");
+        let (_, sources) = world.call("page-carol", Method::GET, "sources", json!({})).await;
+        assert_eq!(sources["sources"], json!([]), "{sources}");
     })
     .await;
 }

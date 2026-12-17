@@ -56,6 +56,10 @@ pub(crate) const STEP: &str = "
     );
     CREATE UNIQUE INDEX IF NOT EXISTS source_requests_one_open
         ON source_requests (name) WHERE state = 'open';
+    ALTER TABLE source_requests ADD COLUMN IF NOT EXISTS replaces_writer TEXT;
+    ALTER TABLE source_requests ADD COLUMN IF NOT EXISTS replaces_repository TEXT;
+    ALTER TABLE source_requests ADD COLUMN IF NOT EXISTS replaces_workflow TEXT;
+    ALTER TABLE source_requests ADD COLUMN IF NOT EXISTS replaces_environment TEXT;
 ";
 
 /// How long a request waits for an owner or admin.
@@ -111,8 +115,8 @@ pub struct SourceRequest {
     /// grant made by hand.
     pub state: String,
     /// For a request to change an approved source's writer, the writer it
-    /// would replace, as the source's grant names it now. Read with the
-    /// request, never kept with it.
+    /// would replace, as the source's grant named it when the request was
+    /// made. Approving it is refused where the grant names another since.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub replaces: Option<Replaced>,
 }
@@ -181,17 +185,8 @@ fn request_of(row: &sqlx::postgres::PgRow) -> Result<SourceRequest, Refusal> {
     })
 }
 
-/// The `replaces_` columns a listing joins from the source's grant, where
-/// the row has them and the source is approved.
+/// The writer a request would replace, where it asked to replace one.
 fn replaced_of(row: &sqlx::postgres::PgRow) -> Result<Option<Replaced>, Refusal> {
-    use sqlx::Column;
-    if !row
-        .columns()
-        .iter()
-        .any(|column| column.name() == "replaces_writer")
-    {
-        return Ok(None);
-    }
     let Some(writer) = row
         .try_get::<Option<String>, _>("replaces_writer")
         .map_err(failed)?
@@ -227,6 +222,16 @@ fn same_writer(grant: &crate::sources::Grant, approval: &Approval) -> bool {
         && grant.repository == approval.repository
         && grant.workflow == approval.workflow
         && grant.environment == approval.environment
+}
+
+/// The writer and pins `grant` has, as a request to replace them keeps them.
+fn replaced_by(grant: &crate::sources::Grant) -> Replaced {
+    Replaced {
+        writer: grant.writer,
+        repository: grant.repository.clone(),
+        workflow: grant.workflow.clone(),
+        environment: grant.environment.clone(),
+    }
 }
 
 /// Closes every open request past its expiry, so its name can be asked
@@ -317,8 +322,9 @@ pub async fn ask(
     expire(&mut tx, now).await?;
     // An approved source takes a run's request to change its writer, and
     // nothing else: a person changes a source on its own page.
-    if let Some(grant) = current(&mut tx, name).await? {
-        if same_writer(&grant, approval) || matches!(approval.writer, Writer::Owner) {
+    let grant = current(&mut tx, name).await?;
+    if let Some(grant) = &grant {
+        if same_writer(grant, approval) || matches!(approval.writer, Writer::Owner) {
             return Err(Refusal::new(
                 409,
                 "approved",
@@ -326,6 +332,7 @@ pub async fn ask(
             ));
         }
     }
+    let replaces = grant.as_ref().map(replaced_by);
     let open = sqlx::query("SELECT * FROM source_requests WHERE name = $1 AND state = 'open'")
         .bind(name)
         .fetch_optional(&mut *tx)
@@ -349,8 +356,9 @@ pub async fn ask(
     let row = sqlx::query(
         "INSERT INTO source_requests
              (id, name, scopes, kinds, writer, repository, workflow, environment,
-              hourly, daily, asked_by, asked_at, expires_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+              hourly, daily, asked_by, asked_at, expires_at, replaces_writer,
+              replaces_repository, replaces_workflow, replaces_environment)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
          RETURNING *",
     )
     .bind(Uuid::now_v7())
@@ -366,6 +374,10 @@ pub async fn ask(
     .bind(asked_by)
     .bind(now)
     .bind(now + EXPIRY)
+    .bind(replaces.as_ref().map(|one| one.writer.as_str()))
+    .bind(replaces.as_ref().and_then(|one| one.repository.clone()))
+    .bind(replaces.as_ref().and_then(|one| one.workflow.clone()))
+    .bind(replaces.as_ref().and_then(|one| one.environment.clone()))
     .fetch_one(&mut *tx)
     .await
     .map_err(failed)?;
@@ -382,10 +394,7 @@ pub async fn ask(
 pub async fn open(held: &Database) -> Result<Vec<SourceRequest>, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     let rows = sqlx::query(
-        "SELECT r.*, g.writer AS replaces_writer, g.repository AS replaces_repository,
-                g.workflow AS replaces_workflow, g.environment AS replaces_environment
-             FROM source_requests r LEFT JOIN source_grants g ON g.name = r.name
-             WHERE r.state = 'open' AND r.expires_at > $1 ORDER BY r.asked_at",
+        "SELECT * FROM source_requests WHERE state = 'open' AND expires_at > $1 ORDER BY asked_at",
     )
     .bind(Utc::now())
     .fetch_all(&mut *tx)
@@ -413,6 +422,15 @@ pub async fn decide(
 ) -> Result<SourceRequest, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     let now = Utc::now();
+    // The source's grant is locked before the request, in the order a grant
+    // written by hand locks them, so the two never wait on each other.
+    let name: Option<String> = sqlx::query_scalar("SELECT name FROM source_requests WHERE id = $1")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(failed)?;
+    let name = name.ok_or_else(|| Refusal::not_found("No such request waits."))?;
+    let grant = current(&mut tx, &name).await?;
     let row = sqlx::query(
         "UPDATE source_requests SET state = $2, decided_by = $3, decided_at = $4
              WHERE id = $1 AND state = 'open' AND expires_at > $4
@@ -429,27 +447,11 @@ pub async fn decide(
     let decided = request_of(&row)?;
     if approve {
         let asked = decided.approval();
-        let approval = match current(&mut tx, &decided.name).await? {
-            None => asked,
-            // A person's request for a source approved since keeps the
-            // source as it is: its own page changes it.
-            Some(_) if matches!(asked.writer, Writer::Owner) => {
-                return Err(Refusal::new(
-                    409,
-                    "approved",
-                    "This source is approved already: its own page changes it.",
-                ))
-            }
-            Some(grant) if same_writer(&grant, &asked) => {
-                return Err(Refusal::new(
-                    409,
-                    "approved",
-                    "This source has this writer already.",
-                ))
-            }
-            // A run's request changes the writer and its pins alone: the
-            // source keeps what its owner or admin approved it to write.
-            Some(grant) => Approval {
+        let approval = match (&decided.replaces, grant) {
+            (None, None) => asked,
+            // A request to replace a writer approves only the writer it
+            // showed: a source changed, removed or approved since closes it.
+            (Some(replaces), Some(grant)) if replaced_by(&grant) == *replaces => Approval {
                 scopes: grant.scopes,
                 kinds: grant.kinds,
                 writer: asked.writer,
@@ -461,6 +463,19 @@ pub async fn decide(
                 paused: grant.paused,
                 acknowledge: false,
             },
+            _ => {
+                sqlx::query("UPDATE source_requests SET state = 'superseded' WHERE id = $1")
+                    .bind(id)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(failed)?;
+                tx.commit().await.map_err(failed)?;
+                return Err(Refusal::new(
+                    409,
+                    "approved",
+                    "This source changed since the request asked: its own page changes it.",
+                ));
+            }
         };
         crate::sources::write_grant(&mut tx, &decided.name, &approval, by, now).await?;
     }
