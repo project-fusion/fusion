@@ -3088,7 +3088,7 @@ async fn a_graph_names_each_source_items_kind_and_link() {
 
 #[tokio::test]
 #[allow(clippy::too_many_lines, reason = "one map's read, end to end")]
-async fn a_map_reads_the_newest_facts_compactly_and_an_owner_reads_every_contest() {
+async fn a_map_reads_the_newest_facts_compactly_and_a_member_reads_every_contest() {
     within(|world| async move {
         world
             .call(
@@ -3197,10 +3197,15 @@ async fn a_map_reads_the_newest_facts_compactly_and_an_owner_reads_every_contest
         let mut want = vec![facts[0].0.to_string(), facts[2].0.to_string()];
         want.sort();
         assert_eq!(ids, want, "the fact that contests and the fact it contests");
-        let (status, _) = world
+        let (status, read) = world
             .call("page-alice", Method::GET, "facts?contested=true", json!({}))
             .await;
-        assert_eq!(status, StatusCode::FORBIDDEN, "a member reads no contests");
+        assert_eq!(
+            status,
+            StatusCode::OK,
+            "a member reads contests, as they read held facts: {read}"
+        );
+        assert_eq!(read["facts"].as_array().unwrap().len(), 2);
     })
     .await;
 }

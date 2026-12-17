@@ -708,15 +708,10 @@ impl Server {
 
     /// `GET facts?contested=true`: every current fact that contests another,
     /// and each fact it contests, in one read, so a page that settles them
-    /// sees whole chains however it pages the rest.
-    /// It is an owner's or admin's, as settling a contest is: held facts are
-    /// in it.
+    /// sees whole chains however it pages the rest. Every member reads it,
+    /// as they read held facts in the graph (the owner's decision, December
+    /// 17, 2026); only an owner or admin settles a contest.
     async fn contested(on: &On<'_>) -> Answered {
-        if !on.caller.role.decides() {
-            return Err(Refusal::forbidden(
-                "Only an owner or admin reads the facts in contest.",
-            ));
-        }
         let current = on.store.current_facts().await.map_err(stored)?;
         let named: std::collections::HashSet<Id> = current
             .iter()
