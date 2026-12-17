@@ -789,13 +789,16 @@ impl Server {
     async fn many(on: &On<'_>) -> Result<Vec<Fact>, Refusal> {
         let Many { facts } = serde_json::from_slice(on.request.body())
             .map_err(|_| bad("Name the facts as {\"facts\": [id, …]}."))?;
+        if facts.is_empty() || facts.len() > MANY {
+            return Err(bad(format!("Name between 1 and {MANY} facts.")));
+        }
         let mut ids: Vec<Uuid> = Vec::with_capacity(facts.len());
         for id in facts {
             if !ids.contains(&id) {
                 ids.push(id);
             }
         }
-        if ids.is_empty() || ids.len() > MANY {
+        if ids.is_empty() {
             return Err(bad(format!("Name between 1 and {MANY} facts.")));
         }
         let ids: Vec<Id> = ids.into_iter().map(Id).collect();
@@ -859,16 +862,31 @@ impl Server {
         let author = on.caller.author();
         let mut confirmed = Vec::new();
         let mut skipped = Vec::new();
+        let mut replaced = Vec::new();
         for fact in facts {
             match on.store.confirm(fact.id, &author).await {
                 Ok(_) => confirmed.push(fact.id.0),
-                Err(Error::Conflict(_)) => skipped.push(fact.id.0),
+                // Either this person confirmed it already, or another fact
+                // replaced it since the check: the answer says which.
+                Err(Error::Conflict(_)) => {
+                    let gone = on
+                        .store
+                        .fact(fact.id)
+                        .await
+                        .map_err(stored)?
+                        .is_none_or(|now| now.superseded_by.is_some());
+                    if gone {
+                        replaced.push(fact.id.0);
+                    } else {
+                        skipped.push(fact.id.0);
+                    }
+                }
                 Err(error) => return Err(stored(error)),
             }
         }
         Ok(answer(
             StatusCode::OK,
-            json!({ "confirmed": confirmed, "skipped": skipped }),
+            json!({ "confirmed": confirmed, "skipped": skipped, "replaced": replaced }),
         ))
     }
 
@@ -876,8 +894,9 @@ impl Server {
     /// forgets up to [`MANY`] held facts sources wrote, by forgetting the
     /// source episodes they rest on, and every fact a source wrote that no
     /// source's text supports after. A fact a person vouched for is not
-    /// held, and refuses them all. The source keeps each item's key, so the
-    /// same text sent again is skipped and stays forgotten.
+    /// held, and refuses them all, as does a source episode that also supports
+    /// a fact not chosen. The source keeps each item's key, so the same text
+    /// sent again is skipped and stays forgotten.
     async fn forget_many(on: &On<'_>) -> Answered {
         if !on.caller.decides_from_a_session() {
             return Err(Refusal::forbidden(
@@ -909,6 +928,32 @@ impl Server {
                     episodes.push(episode.0);
                 }
             }
+        }
+        // An episode can support more facts than were chosen, such as one a
+        // person confirmed: forgetting it would take those too, unseen.
+        let chosen: Vec<Id> = facts.iter().map(|fact| fact.id).collect();
+        let quoted: Vec<Id> = episodes.iter().copied().map(Id).collect();
+        let resting = on.store.derived_from(&quoted).await.map_err(stored)?;
+        let mut shared = false;
+        for fact in resting.iter().filter(|fact| !chosen.contains(fact)) {
+            // A superseded fact is history, which forgetting an episode takes as one forget does.
+            if on
+                .store
+                .fact(*fact)
+                .await
+                .map_err(stored)?
+                .is_some_and(|other| other.superseded_by.is_none())
+            {
+                shared = true;
+                break;
+            }
+        }
+        if shared {
+            return Err(Refusal::new(
+                409,
+                "shared",
+                "A source item behind one of the facts also supports a fact you did not choose: forget it on its own page.",
+            ));
         }
         let gone = Self::forget_items(on, episodes).await?;
         let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
