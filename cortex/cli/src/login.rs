@@ -376,6 +376,38 @@ pub async fn shared(place: &Place, data: &Path) -> Outcome<Shared> {
         .map_err(|error| refused_by_service(&error))
 }
 
+/// Asks `place`'s owners and admins to approve the source `source`, written
+/// with this sign-in, into `scopes` with `kinds`. Returns the request.
+///
+/// # Errors
+///
+/// [`Failure`] where there is no sign-in for `place`, or the service refuses
+/// the request: a source approved already, another request waiting, or a
+/// person who is not an owner or admin.
+pub async fn ask_source(
+    place: &Place,
+    data: &Path,
+    source: &str,
+    scopes: &[String],
+    kinds: &[String],
+) -> Outcome<Value> {
+    place.checked()?;
+    let access = fresh(place, data).await?;
+    Shared::ask_source(
+        &place.service,
+        &access,
+        place.organization,
+        source,
+        scopes,
+        kinds,
+    )
+    .await
+    .map_err(|error| match error {
+        Error::Conflict(said) => Failure::input("the service did not take the request", said),
+        other => refused_by_service(&other),
+    })
+}
+
 /// Who copies shared facts into this computer's traces for `place`: its
 /// organization, and the kept sign-in.
 ///

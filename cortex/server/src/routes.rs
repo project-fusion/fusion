@@ -24,7 +24,7 @@ use uuid::Uuid;
 use crate::{
     http::{answer, Body, Server},
     requests::{self, marks, Asked, Pending},
-    sources,
+    source_requests, sources,
     tokens::{Caller, Kind},
     Refusal, CONFIRM_WITHIN,
 };
@@ -92,6 +92,12 @@ pub(crate) enum Route {
     /// `DELETE principals/{principal}`: forgets what sources wrote from one
     /// principal, such as `github:<login>`.
     ForgetPrincipal(String),
+    /// `GET source-requests`: what sources ask, waiting for an owner or admin.
+    SourceRequests,
+    /// `POST source-requests/{id}/approve`: an owner's or admin's yes.
+    ApproveSourceRequest(Uuid),
+    /// `POST source-requests/{id}/decline`: an owner's or admin's no.
+    DeclineSourceRequest(Uuid),
 }
 
 impl Route {
@@ -117,6 +123,13 @@ impl Route {
             (&Method::POST, ["nearest"]) => Self::Nearest,
             (&Method::POST, ["facts", "known"]) => Self::Known,
             (&Method::GET, ["sources"]) => Self::Sources,
+            (&Method::GET, ["source-requests"]) => Self::SourceRequests,
+            (&Method::POST, ["source-requests", request, "approve"]) => {
+                Self::ApproveSourceRequest(id(request)?)
+            }
+            (&Method::POST, ["source-requests", request, "decline"]) => {
+                Self::DeclineSourceRequest(id(request)?)
+            }
             (&Method::DELETE, ["principals", principal]) => {
                 Self::ForgetPrincipal((*principal).to_owned())
             }
@@ -141,6 +154,8 @@ impl Route {
             | Self::Resolve(_)
             | Self::ForgetAuthor(_)
             | Self::ApproveSource(_)
+            | Self::ApproveSourceRequest(_)
+            | Self::DeclineSourceRequest(_)
             | Self::ForgetSource(_)
             | Self::ForgetBatch(..)
             | Self::ForgetPrincipal(_) => &[Kind::View],
@@ -160,7 +175,8 @@ impl Route {
             | Self::Usage
             | Self::Changes
             | Self::Known
-            | Self::Sources => &[Kind::Member, Kind::View],
+            | Self::Sources
+            | Self::SourceRequests => &[Kind::Member, Kind::View],
         }
     }
 }
@@ -394,6 +410,9 @@ impl Server {
             Route::Remove(name) => Self::remove(&on, &name).await,
             Route::ForgetBatch(name, batch) => Self::forget_batch(&on, &name, batch).await,
             Route::ForgetPrincipal(principal) => Self::forget_principal(&on, &principal).await,
+            Route::SourceRequests => Self::source_requests(&on).await,
+            Route::ApproveSourceRequest(id) => Self::decide_source_request(&on, id, true).await,
+            Route::DeclineSourceRequest(id) => Self::decide_source_request(&on, id, false).await,
         }
     }
 
@@ -899,6 +918,39 @@ impl Server {
             })
             .collect();
         Ok(answer(StatusCode::OK, json!({ "sources": listed })))
+    }
+
+    /// `GET source-requests`: what sources ask, oldest first, for an owner or
+    /// admin. Each request's pins are what its writer's signature said.
+    async fn source_requests(on: &On<'_>) -> Answered {
+        if !on.caller.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin sees what sources ask.",
+            ));
+        }
+        let open = source_requests::open(&on.held).await?;
+        Ok(answer(StatusCode::OK, json!({ "requests": open })))
+    }
+
+    /// `POST source-requests/{id}/approve` and `…/decline`: an owner's or
+    /// admin's answer, from their own session. A yes needs a sign-in in the
+    /// last ten minutes, as approving by hand does, and writes the grant the
+    /// request asked for; a no needs only the role.
+    async fn decide_source_request(on: &On<'_>, id: Uuid, approve: bool) -> Answered {
+        if !on.caller.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin answers a source's request.",
+            ));
+        }
+        if approve && Utc::now() - on.caller.signed_in_at > CONFIRM_WITHIN {
+            return Err(Refusal::new(
+                403,
+                "step_up",
+                "Approving a source needs a sign-in in the last ten minutes: sign in again.",
+            ));
+        }
+        let decided = source_requests::decide(&on.held, id, approve, &on.caller.author()).await?;
+        Ok(answer(StatusCode::OK, json!({ "request": decided })))
     }
 
     /// `PUT sources/{name}`: an owner's or admin's approval, from their own

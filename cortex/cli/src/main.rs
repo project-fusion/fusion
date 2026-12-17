@@ -190,6 +190,31 @@ struct Options {
     no_color: bool,
 }
 
+/// What `cortex sources` does.
+#[derive(Debug, Subcommand)]
+enum Sources {
+    /// Ask your organization's owners and admins to approve a source that
+    /// writes with your own sign-in, such as a scheduled task on this
+    /// computer.
+    ///
+    /// The request waits on the Sources page for an owner or admin, for up
+    /// to seven days. It names only the source, its projects and its kinds:
+    /// the service takes who asks from your sign-in. Only an owner or admin
+    /// asks for a source their sign-in writes.
+    Ask {
+        /// The source's name: lowercase letters, digits and dashes.
+        name: String,
+
+        /// A project it writes into. Give one or more.
+        #[arg(long = "project", required = true)]
+        projects: Vec<String>,
+
+        /// A kind of item it sends, such as `decision`. Give one or more.
+        #[arg(long = "kind", required = true)]
+        kinds: Vec<String>,
+    },
+}
+
 #[derive(Debug, Subcommand)]
 enum Verb {
     /// Record text as episodes, one for each paragraph.
@@ -403,6 +428,9 @@ enum Verb {
     },
     /// List your requests to add to shared memory that wait for your yes.
     Requests,
+    /// Your organization's sources, which write into its shared memory.
+    #[command(subcommand)]
+    Sources(Sources),
     /// Take back a request to add to shared memory.
     Withdraw {
         /// The request's id, or the start of it, as `requests` lists it.
@@ -826,6 +854,22 @@ async fn share(verb: Verb, settings: &Settings, json: bool) -> Outcome<Code> {
             emit(&sharing::list(&shared, place).await?, json, sharing::listed);
             Ok(Code::Ok)
         }
+        Verb::Sources(Sources::Ask {
+            name,
+            projects,
+            kinds,
+        }) => {
+            let place = place(settings)?;
+            let asked = login::ask_source(place, &data()?, &name, &projects, &kinds).await?;
+            emit(&asked, json, |asked| {
+                format!(
+                    "Asked for source {}. An owner or admin approves it on the Sources page; it waits until {}.",
+                    asked["name"].as_str().unwrap_or(&name),
+                    asked["expires_at"].as_str().unwrap_or("it expires"),
+                )
+            });
+            Ok(Code::Ok)
+        }
         Verb::Withdraw { request } => {
             let (shared, _) = reach(settings).await?;
             let withdrawn = sharing::withdraw(&shared, &request).await?;
@@ -913,6 +957,7 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
         verb @ (Verb::Share { .. }
         | Verb::Ingest { shared: true, .. }
         | Verb::Requests
+        | Verb::Sources(_)
         | Verb::Withdraw { .. }) => return share(verb, &settings, json).await,
         Verb::Logout => return sign_out(&settings, json).await,
         Verb::Defense(ask) => return defend(ask, &settings, json, paint).await,

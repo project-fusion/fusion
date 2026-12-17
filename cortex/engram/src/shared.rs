@@ -207,6 +207,40 @@ impl Shared {
         Ok(shared)
     }
 
+    /// Asks the organization's owners and admins to approve a source whose
+    /// writer is this sign-in, with the platform's own `platform` token:
+    /// `POST /v1/source-requests`. The service takes who asks from the
+    /// sign-in, never from `source`, `scopes` or `kinds`. Returns the request
+    /// as the service keeps it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Conflict`] for a source approved already or another request
+    /// for it waiting, otherwise what the service or the transport answers.
+    pub async fn ask_source(
+        base: impl Into<String>,
+        platform: &str,
+        organization: Uuid,
+        source: &str,
+        scopes: &[String],
+        kinds: &[String],
+    ) -> Result<Value> {
+        let asking = Self::new(base, organization, platform)?;
+        let answer = asking
+            .send(
+                reqwest::Method::POST,
+                "/v1/source-requests",
+                Some(json!({
+                    "organization": organization,
+                    "source": source,
+                    "scopes": scopes,
+                    "kinds": kinds,
+                })),
+            )
+            .await?;
+        Ok(answer["request"].clone())
+    }
+
     /// The organization this client reaches.
     #[must_use]
     pub fn organization(&self) -> Uuid {

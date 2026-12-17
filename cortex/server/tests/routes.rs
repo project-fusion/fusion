@@ -39,6 +39,7 @@ const SIGN_INS: &[&str] = &[
     "page-bob",
     "cli-carol",
     "page-carol",
+    "old-carol",
 ];
 
 struct Platform {
@@ -260,6 +261,15 @@ impl World {
             json!({ "organization": self.organization, "source": source, "via": "github" }),
         )
         .await
+    }
+
+    /// `POST /v1/source-requests` with `sign_in`'s platform token or a run's.
+    async fn ask_source(&self, sign_in: &str, body: Value) -> (StatusCode, Value) {
+        let request = Request::post("/v1/source-requests")
+            .header("authorization", format!("Bearer {sign_in}"))
+            .body(Bytes::from(body.to_string()))
+            .unwrap();
+        send(&self.server, request).await
     }
 
     async fn exchanged(&self, sign_in: &str, body: Value) -> Result<String, (StatusCode, Value)> {
@@ -2267,6 +2277,129 @@ async fn a_changed_workflow_stays_flagged_through_a_pause_until_a_person_acknowl
         world.call("page-carol", Method::PUT, "sources/feed", acknowledged).await;
         let (_, listed) = world.call("page-carol", Method::GET, "sources", json!({})).await;
         assert!(!flagged(&listed), "a person's acknowledgment clears it");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one journey, end to end")]
+async fn a_source_asks_signed_by_itself_and_an_owner_or_admin_answers() {
+    within(|world| async move {
+        let organization = world.organization;
+        let workflow = "project-fusion/console/.github/workflows/feed.yml";
+        let main = format!("{workflow}@refs/heads/main");
+        let run = format!("gh|123|{main}|workflow_dispatch|memory-feed");
+        let asked = |source: &str, via: Option<&str>| {
+            let mut body = json!({
+                "organization": organization, "source": source,
+                "scopes": ["helix"], "kinds": ["pr"],
+            });
+            if let Some(via) = via {
+                body["via"] = json!(via);
+            }
+            body
+        };
+
+        let mut pinned = asked("fusion-work", Some("github"));
+        pinned["repository"] = json!("999");
+        let (status, _) = world.ask_source(&run, pinned).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "the body names no pins");
+        for (wrong, why) in [
+            (format!("gh|123|{workflow}@refs/heads/feature|push|memory-feed"), "another branch"),
+            (format!("gh|123|{main}|pull_request_target|memory-feed"), "a trigger others' input starts"),
+            (format!("gh|123|{main}|push|"), "no environment"),
+            (format!("{run}|refs/heads/main|project-fusion/console/.github/workflows/caller.yml@refs/heads/main"), "called from another workflow"),
+        ] {
+            let (status, _) = world.ask_source(&wrong, asked("fusion-work", Some("github"))).await;
+            assert_eq!(status, StatusCode::FORBIDDEN, "{why}");
+        }
+
+        let (status, answer) = world.ask_source(&run, asked("fusion-work", Some("github"))).await;
+        assert_eq!(status, StatusCode::CREATED, "{answer}");
+        let request = &answer["request"];
+        assert_eq!(request["writer"], "github");
+        assert_eq!(request["repository"], "123", "the pins come from the run's token");
+        assert_eq!(request["workflow"], workflow);
+        assert_eq!(request["environment"], "memory-feed");
+        assert_eq!(request["asked_by"], "github:123");
+        let work = request["id"].as_str().unwrap().to_owned();
+        let (status, again) = world.ask_source(&run, asked("fusion-work", Some("github"))).await;
+        assert_eq!(status, StatusCode::OK, "the same request asked again is the open one");
+        assert_eq!(again["request"]["id"], work);
+        let mut more = asked("fusion-work", Some("github"));
+        more["kinds"] = json!(["pr", "issue"]);
+        let (status, answer) = world.ask_source(&run, more).await;
+        assert_eq!(status, StatusCode::CONFLICT, "one open request a name");
+        assert_eq!(answer["error"]["code"], "asked", "{answer}");
+
+        let (status, _) = world.ask_source("cli-alice", asked("fusion-decisions", None)).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a member asks for no source");
+        let (status, _) = world.ask_source("page-carol", asked("fusion-decisions", None)).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "a page's session is not the Cortex client");
+        let (status, answer) = world.ask_source("cli-carol", asked("fusion-decisions", None)).await;
+        assert_eq!(status, StatusCode::CREATED, "{answer}");
+        assert_eq!(answer["request"]["writer"], "owner");
+        assert_eq!(answer["request"]["repository"], Value::Null);
+        assert_eq!(answer["request"]["asked_by"], "account:carol");
+        let decisions = answer["request"]["id"].as_str().unwrap().to_owned();
+
+        let (status, _) = world.call("page-alice", Method::GET, "source-requests", json!({})).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a member sees no source requests");
+        let (status, listed) = world.call("page-carol", Method::GET, "source-requests", json!({})).await;
+        assert_eq!(status, StatusCode::OK, "{listed}");
+        assert_eq!(length(&listed, "requests"), 2);
+
+        let (status, _) = world.run_token(&run, "fusion-work").await.unwrap_err();
+        assert_eq!(status, StatusCode::FORBIDDEN, "a request writes nothing until it is approved");
+        let approve = format!("source-requests/{work}/approve");
+        let (status, _) = world.call("page-alice", Method::POST, &approve, json!({})).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a member approves no source");
+        let (status, _) = world.call("cli-carol", Method::POST, &approve, json!({})).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a yes comes from a person's own session");
+        let (status, answer) = world.call("old-carol", Method::POST, &approve, json!({})).await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(answer["error"]["code"], "step_up", "{answer}");
+        let (status, answer) = world.call("page-carol", Method::POST, &approve, json!({})).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(answer["request"]["state"], "approved");
+        let (_, sources) = world.call("page-carol", Method::GET, "sources", json!({})).await;
+        assert_eq!(sources["sources"][0]["name"], "fusion-work");
+        assert_eq!(sources["sources"][0]["repository"], "123");
+        assert_eq!(sources["sources"][0]["approved_by"], "account:carol");
+        world.run_token(&run, "fusion-work").await.expect("the approved run signs in");
+        let (status, _) = world.call("page-carol", Method::POST, &approve, json!({})).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "a request is answered once");
+        let (status, answer) = world.ask_source(&run, asked("fusion-work", Some("github"))).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(answer["error"]["code"], "approved", "{answer}");
+
+        let decline = format!("source-requests/{decisions}/decline");
+        let (status, answer) = world.call("old-carol", Method::POST, &decline, json!({})).await;
+        assert_eq!(status, StatusCode::OK, "a no needs no fresh sign-in: {answer}");
+        assert_eq!(answer["request"]["state"], "declined");
+        let (_, sources) = world.call("page-carol", Method::GET, "sources", json!({})).await;
+        assert_eq!(length(&sources, "sources"), 1, "a declined request writes no grant");
+        let (status, _) = world.ask_source("cli-carol", asked("fusion-decisions", None)).await;
+        assert_eq!(status, StatusCode::CREATED, "a name declined can be asked again");
+
+        let held = world.stores.held(organization).unwrap();
+        let mut tx = held.begin().await.unwrap();
+        sqlx::query("UPDATE source_requests SET expires_at = now() - interval '1 minute' WHERE state = 'open'")
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+        let (_, listed) = world.call("page-carol", Method::GET, "source-requests", json!({})).await;
+        assert_eq!(length(&listed, "requests"), 0, "an expired request waits no more");
+        let (status, answer) = world.ask_source("cli-carol", asked("fusion-decisions", None)).await;
+        assert_eq!(status, StatusCode::CREATED, "an expired name can be asked again: {answer}");
+
+        for at in 1..fusion_cortex_server::source_requests::OPEN {
+            let (status, answer) = world.ask_source(&run, asked(&format!("spare-{at}"), Some("github"))).await;
+            assert_eq!(status, StatusCode::CREATED, "{at}: {answer}");
+        }
+        let (status, answer) = world.ask_source(&run, asked("one-too-many", Some("github"))).await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{answer}");
     })
     .await;
 }

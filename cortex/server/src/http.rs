@@ -183,6 +183,7 @@ impl Server {
             (&Method::POST, ["v1", "token"]) => self.exchange(&request, Kind::Member).await,
             (&Method::POST, ["v1", "view-token"]) => self.exchange(&request, Kind::View).await,
             (&Method::POST, ["v1", "source-token"]) => self.exchange(&request, Kind::Source).await,
+            (&Method::POST, ["v1", "source-requests"]) => self.ask_source(&request).await,
             (method, ["v1", organization, rest @ ..]) => {
                 match (organization.parse::<Uuid>(), Route::of(method, rest)) {
                     (Ok(organization), Some(route)) => {
@@ -354,6 +355,140 @@ impl Server {
                 "expires_at": claims.expires_at,
             }),
         ))
+    }
+
+    /// `POST /v1/source-requests`: a source's writer asks an owner or admin
+    /// to approve it, signed by itself. A GitHub run's OIDC token (`via:
+    /// "github"`) gives the repository, the workflow file and the environment
+    /// the approval would pin, read from the token's claims and never from
+    /// the body; an owner's or admin's Cortex sign-in asks for a source its
+    /// writer signs in to with that sign-in, and pins nothing. `201` for a new
+    /// request, `200` for the same request asked again.
+    async fn ask_source(&self, request: &Request<Bytes>) -> Result<Response<Body>, Refusal> {
+        use crate::source_requests::{self, Asked};
+        use crate::sources::{self, Approval, Writer};
+        let token = bearer(request)?;
+        let asked: Asked = serde_json::from_slice(request.body()).map_err(|_| {
+            Refusal::new(
+                400,
+                "bad_request",
+                "Name the organization, the source, its projects and its kinds, and nothing that says who asks: that comes from the sign-in.",
+            )
+        })?;
+        if !sources::plain_name(&asked.source) {
+            return Err(Refusal::new(
+                400,
+                "bad_request",
+                "A source's name is lowercase letters, digits and dashes.",
+            ));
+        }
+        let mut approval = Approval {
+            scopes: asked.scopes,
+            kinds: asked.kinds,
+            writer: Writer::Owner,
+            repository: None,
+            workflow: None,
+            environment: None,
+            hourly: asked.hourly,
+            daily: asked.daily,
+            paused: false,
+            acknowledge: false,
+        };
+        let asked_by = match asked.via.as_deref() {
+            Some("github") => {
+                let run = self.authorizer.workflow(token).await?;
+                // The run a grant would pin, so approving the request lets
+                // the same run sign in: its file run from main on main, not
+                // called from another workflow, in an environment, started
+                // by an event no one else's input starts.
+                let workflow = run
+                    .workflow_ref
+                    .strip_suffix("@refs/heads/main")
+                    .filter(|_| {
+                        run.git_ref == "refs/heads/main"
+                            && run.caller_ref == run.workflow_ref
+                            && sources::EVENTS.contains(&run.event.as_str())
+                    });
+                let (Some(workflow), Some(environment)) = (workflow, run.environment.clone())
+                else {
+                    return Err(Refusal::forbidden(
+                        "A request comes only from a workflow run on main, in an environment, started by a schedule, a push or a person.",
+                    ));
+                };
+                approval.writer = Writer::Github;
+                approval.repository = Some(run.repository.clone());
+                approval.workflow = Some(workflow.to_owned());
+                approval.environment = Some(environment);
+                format!("github:{}", run.repository)
+            }
+            None => self.owner_asking(token, asked.organization).await?,
+            Some(_) => {
+                return Err(Refusal::new(
+                    400,
+                    "bad_request",
+                    "A request comes from a person's sign-in or, with via github, a GitHub run.",
+                ))
+            }
+        };
+        sources::checked(&approval)?;
+        // One answer for an organization without hosted memory and one that
+        // does not exist.
+        let missing = || Refusal::not_found("No hosted memory takes source requests here.");
+        let held = self
+            .stores
+            .held(asked.organization)
+            .map_err(|_| missing())?;
+        self.stores
+            .store(asked.organization)
+            .await
+            .map_err(|_| missing())?;
+        let (made, new) = source_requests::ask(&held, &asked.source, &approval, &asked_by).await?;
+        Ok(answer(
+            if new {
+                StatusCode::CREATED
+            } else {
+                StatusCode::OK
+            },
+            json!({ "request": made }),
+        ))
+    }
+
+    /// Who asks for a source a person's sign-in writes: an owner or admin
+    /// of `organization`, through the Cortex client, as `account:<id>`.
+    async fn owner_asking(&self, token: &str, organization: Uuid) -> Result<String, Refusal> {
+        let member = self
+            .authorizer
+            .member(token, organization)
+            .await
+            .map_err(|refusal| match refusal.code {
+                "not_found" | "forbidden" => {
+                    Refusal::forbidden("No such organization, or you are not a member of it.")
+                }
+                _ => refusal,
+            })?;
+        if member.client.as_deref() != Some(self.client.as_str()) {
+            return Err(Refusal::signed_out(
+                "Only the Cortex client's sign-in asks for a source.",
+            ));
+        }
+        if member.organization != organization {
+            return Err(Refusal::forbidden(
+                "The sign-in is for another organization.",
+            ));
+        }
+        if !member.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin asks for a source their sign-in writes.",
+            ));
+        }
+        if !plain_account(&member.account) {
+            return Err(Refusal::new(
+                502,
+                "bad_platform",
+                "The platform named an account Cortex cannot write.",
+            ));
+        }
+        Ok(format!("account:{}", member.account))
     }
 
     /// The source `member` may have a writer's token for: one an owner or
