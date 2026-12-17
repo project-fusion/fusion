@@ -4,7 +4,7 @@ import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
 
 import { APP } from '@/utils/site/site'
 
-/**
+/*
  * **Who is signed in at app.fusion.dev, as far as fusion.dev may know.**
  * Designed and reviewed in the sign-in note (December 16 and 17, 2026); the
  * app's side is `@fusion.dev/identity/presence`.
