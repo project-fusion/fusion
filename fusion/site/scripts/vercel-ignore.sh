@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # Vercel's ignored build step: exit 0 skips the build, and exit 1 builds.
 #
-# **A deploy is skipped when nothing the site build reads changed since the
-# last build.** Previews and production follow the same path rules, and a
-# preview has two more of its own, further down. Each path rule names a set of
-# paths, and a deploy is skipped only when every changed file is in one of
-# them.
+# **fusion.dev builds production alone: no previews** (the owner, December
+# 17, 2026). Pictures of the site come from CI's visual check, and a preview
+# cost about 25 CPU-minutes a push for pages nobody opened. Every preview is
+# skipped before anything else runs; production, `main`, follows the rules
+# below exactly as before. The workbench's previews, in project-fusion/products,
+# are another project and stay as they are.
+#
+# **A production deploy is skipped when nothing the site build reads changed
+# since the last build.** Each path rule names a set of paths, and a deploy is
+# skipped only when every changed file is in one of them.
 #
 # **Visual baselines**: a picture or an accessibility snapshot under an
 # `.examples` folder, or anything under `fusion/site/baselines`. Those commits
@@ -59,8 +64,8 @@
 # the live site was built from. A skipped deploy leaves `/health` and the
 # `fusion-commit` meta tag naming that commit.
 #
-# **Anything uncertain builds**: a branch or production with no earlier build,
-# a last built commit that is not in Vercel's shallow clone, a diff git cannot
+# **Anything uncertain builds**: production with no earlier build, a last
+# built commit that is not in Vercel's shallow clone, a diff git cannot
 # answer, and an empty one. An environment other than `preview` and
 # `production` always builds.
 #
@@ -73,41 +78,11 @@ case "${VERCEL_ENV:-}" in
   *) exit 1 ;;
 esac
 
-# **A preview builds only for a branch with an open pull request.** Sessions
-# push their branches many times before opening one, and every push built the
-# site: 301 builds on 8 December 2026, about 25 CPU-minutes each (console plan
-# 45, V1). Vercel leaves the pull request's number empty for a branch that has
-# none.
-if [ "$VERCEL_ENV" = "preview" ] && [ -z "${VERCEL_GIT_PULL_REQUEST_ID:-}" ]; then
-  echo "Skipping: ${VERCEL_GIT_COMMIT_REF:-this branch} has no open pull request."
-  exit 0
-fi
-
-# **A draft pull request gets no preview, unless it carries the `preview`
-# label.** Pictures of the site come from CI, and the owner rarely opens a
-# preview: of 181 preview deploys on December 13, 2026, 73 were drafts. Vercel
-# says nothing of a draft or a label, so this asks GitHub, which answers a
-# public repository without a token. A pull request that is marked ready or
-# labeled after its last push builds on the next push. When GitHub does not
-# answer, which an unauthenticated limit of 60 requests an hour per address
-# makes possible on a shared builder, the preview builds.
+# **No previews.** A preview of any branch, with or without a pull request,
+# draft or ready, is skipped here, so it never installs or builds.
 if [ "$VERCEL_ENV" = "preview" ]; then
-  # shellcheck disable=SC2016 # JavaScript's own template literal.
-  state=$(node --input-type=module -e '
-    const [owner, repo, number] = process.argv.slice(1)
-    const response = await fetch(`https://api.github.com/repos/${owner}/${repo}/pulls/${number}`, {
-      headers: { accept: "application/vnd.github+json" },
-      signal: AbortSignal.timeout(10000),
-    })
-    if (!response.ok) process.exit(1)
-    const pull = await response.json()
-    if (pull.labels.some((label) => label.name === "preview")) console.log("labeled")
-    else console.log(pull.draft ? "draft" : "ready")
-  ' "${VERCEL_GIT_REPO_OWNER:-}" "${VERCEL_GIT_REPO_SLUG:-}" "$VERCEL_GIT_PULL_REQUEST_ID" 2>/dev/null) || state=""
-  if [ "$state" = "draft" ]; then
-    echo "Skipping: pull request ${VERCEL_GIT_PULL_REQUEST_ID} is a draft without the preview label."
-    exit 0
-  fi
+  echo "Skipping: fusion.dev builds production alone, and ${VERCEL_GIT_COMMIT_REF:-this branch} is a preview."
+  exit 0
 fi
 
 previous="${VERCEL_GIT_PREVIOUS_SHA:-}"
