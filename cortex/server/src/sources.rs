@@ -348,7 +348,7 @@ pub(crate) async fn write_grant(
              seen_hash = CASE WHEN $13 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN NULL ELSE source_grants.seen_hash END,
              workflow_changed = CASE WHEN $13 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN FALSE
                                      ELSE source_grants.workflow_changed END,
-             trusted_kinds = CASE WHEN source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN '{}'::TEXT[]
+             trusted_kinds = CASE WHEN source_grants.scopes IS DISTINCT FROM $2 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN '{}'::TEXT[]
                                   ELSE ARRAY(SELECT kind FROM unnest(source_grants.trusted_kinds) AS kind WHERE kind = ANY($3)) END",
     )
     .bind(name)
@@ -671,6 +671,9 @@ pub struct Held {
     pub principal: String,
     pub batch: Uuid,
     pub written_at: DateTime<Utc>,
+    /// The item's kind, which `restore` puts back with the rest, since
+    /// whether its facts can be trusted follows it.
+    pub kind: Option<String>,
 }
 
 /// What the source already holds for `key`.
@@ -695,6 +698,7 @@ pub async fn held_item(held: &Database, source: &str, key: &str) -> Result<Optio
             principal: row.try_get("principal").map_err(failed)?,
             batch: row.try_get("batch").map_err(failed)?,
             written_at: row.try_get("written_at").map_err(failed)?,
+            kind: row.try_get("kind").map_err(failed)?,
         })
     })
     .transpose()
@@ -724,7 +728,7 @@ pub async fn restore(
         Some(row) => {
             sqlx::query(
                 "UPDATE source_items SET hash = $3, episode = $4, replaces = $5, principal = $6,
-                     batch = $7, written_at = $8
+                     batch = $7, written_at = $8, kind = $9
                  WHERE source = $1 AND key = $2",
             )
             .bind(source)
@@ -735,6 +739,7 @@ pub async fn restore(
             .bind(&row.principal)
             .bind(row.batch)
             .bind(row.written_at)
+            .bind(&row.kind)
             .execute(&mut *tx)
             .await
         }

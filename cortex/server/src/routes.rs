@@ -871,7 +871,8 @@ impl Server {
     /// own session, forgets a fact a trusted source's word confirmed: the
     /// confirmation, and the source items it rests on, as `facts/forget`
     /// does for a held fact. An item that also supports a current fact not
-    /// this one refuses it, so nothing else goes unseen.
+    /// this one refuses it, so nothing else goes unseen, and so does another
+    /// person's confirmation of it, which forgetting would take with it.
     async fn forget_auto_confirmed(on: &On<'_>, fact: Uuid) -> Answered {
         if !on.caller.decides_from_a_session() {
             return Err(Refusal::forbidden(
@@ -894,15 +895,18 @@ impl Server {
             if episode.0 == one.confirmation || episodes.contains(&episode.0) {
                 continue;
             }
-            let quoted = on
-                .store
-                .episode(*episode)
-                .await
-                .map_err(stored)?
-                .and_then(|found| found.author)
-                .is_some_and(|author| from_source(&author));
-            if quoted {
+            let Some(read) = on.store.episode(*episode).await.map_err(stored)? else {
+                continue;
+            };
+            let author = read.author.unwrap_or_default();
+            if from_source(&author) {
                 episodes.push(episode.0);
+            } else if read.trust >= Trust::Tool {
+                return Err(Refusal::new(
+                    409,
+                    "vouched",
+                    "Someone else confirmed the fact too: forget it on its own page.",
+                ));
             }
         }
         let quoted: Vec<Id> = episodes.iter().copied().map(Id).collect();
@@ -922,12 +926,14 @@ impl Server {
                 ));
             }
         }
-        let mut gone = on
-            .store
-            .forget_episode(Id(one.confirmation))
-            .await
-            .map_err(stored)?;
-        gone.extend(Self::forget_items(on, episodes).await?);
+        // The items first, then the confirmation, which a retry after a
+        // failure between the two finds gone and passes over.
+        let mut gone = Self::forget_items(on, episodes).await?;
+        match on.store.forget_episode(Id(one.confirmation)).await {
+            Ok(more) => gone.extend(more),
+            Err(Error::NotFound(_)) => {}
+            Err(error) => return Err(stored(error)),
+        }
         trusted::forgotten(&on.held, fact).await?;
         let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
         Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))

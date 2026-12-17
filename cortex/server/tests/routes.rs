@@ -2743,15 +2743,16 @@ async fn the_held_count_is_what_the_review_lists_from_sources() {
 }
 
 /// The facts a decisions source's items alone support, once Trusted, as the
-/// worker confirms them after a pass.
-async fn confirm_after_a_pass(world: &World, carol: Role, facts: &[Id]) -> Vec<Id> {
+/// worker confirms them after a pass that read `apart` apart.
+async fn confirm_after_a_pass(world: &World, carol: Role, facts: &[Id], apart: &[Id]) -> Vec<Id> {
     let platform = Platform {
         organization: world.organization,
         roles: HashMap::from([("carol".to_owned(), carol)]),
     };
     let store = world.stores.store(world.organization).await.unwrap();
     let held = world.stores.held(world.organization).unwrap();
-    trusted::confirm_trusted(&held, &store, &platform, world.organization, facts).await
+    let read = trusted::apart(&held, apart).await;
+    trusted::confirm_trusted(&held, &store, &platform, world.organization, facts, &read).await
 }
 
 #[tokio::test]
@@ -2759,12 +2760,18 @@ async fn confirm_after_a_pass(world: &World, carol: Role, facts: &[Id]) -> Vec<I
 async fn a_trusted_source_confirms_only_its_own_decisions() {
     within(|world| async move {
         let store = world.stores.store(world.organization).await.unwrap();
-        let approval = json!({ "scopes": ["helix"], "kinds": ["decision", "queue-row"], "writer": "owner" });
+        let workflow = "project-fusion/console/.github/workflows/decisions.yml";
+        let pinned = |scopes: Value, repository: &str| {
+            json!({ "scopes": scopes, "kinds": ["decision", "queue-row"], "writer": "github", "repository": repository, "workflow": workflow, "environment": "memory-feed" })
+        };
         let (status, answer) = world
-            .call("page-carol", Method::PUT, "sources/decisions", approval)
+            .call("page-carol", Method::PUT, "sources/decisions", pinned(json!(["helix"]), "123"))
             .await;
         assert_eq!(status, StatusCode::OK, "{answer}");
-        let token = world.source_token("cli-carol", "decisions").await.unwrap();
+        let token = world
+            .run_token(&format!("gh|123|{workflow}@refs/heads/main|schedule|memory-feed"), "decisions")
+            .await
+            .unwrap();
         let items = json!({ "items": [
             item("decision:1", "decision", "helix", "Answer: ship the map on Friday.", "account:carol"),
             item("decision:2", "decision", "helix", "Answer: keep the legend plain.", "account:carol"),
@@ -2787,6 +2794,12 @@ async fn a_trusted_source_confirms_only_its_own_decisions() {
                 .unwrap()
         };
         let (friday, plain, row) = (of("Friday"), of("plain"), of("Row 900"));
+        let held = world.stores.held(world.organization).unwrap();
+        assert_eq!(
+            trusted::apart(&held, &[friday.id, plain.id, row.id]).await,
+            [friday.id, plain.id].into_iter().collect(),
+            "only decisions are read apart"
+        );
         let fact = |text: &str, from: Vec<Id>| Fact::new(text, from, 0.5).within(friday.scope.clone());
         let ships = fact("The map ships on Friday.", vec![friday.id]);
         let rows = fact("Every row is trusted.", vec![row.id]);
@@ -2801,9 +2814,10 @@ async fn a_trusted_source_confirms_only_its_own_decisions() {
         for one in [&ships, &rows, &mixed, &legend] {
             store.assert_fact(one, None).await.unwrap();
         }
+        let read = [friday.id, plain.id, row.id, said.id];
         let all = [ships.id, rows.id, mixed.id];
         assert!(
-            confirm_after_a_pass(&world, Role::Admin, &all).await.is_empty(),
+            confirm_after_a_pass(&world, Role::Admin, &all, &read).await.is_empty(),
             "nothing is confirmed before the switch"
         );
 
@@ -2819,6 +2833,14 @@ async fn a_trusted_source_confirms_only_its_own_decisions() {
             let (status, answer) = world.call(who, Method::PUT, path, trust(kinds.clone())).await;
             assert_eq!(status, code, "{who} {kinds}: {answer}");
         }
+        // A person's sign-in writes an owner's source, as an agent in their terminal can.
+        world
+            .call("page-carol", Method::PUT, "sources/mine", json!({ "scopes": ["helix"], "kinds": ["decision"], "writer": "owner" }))
+            .await;
+        let (status, answer) = world
+            .call("page-carol", Method::PUT, "sources/mine/trusted", trust(json!(["decision"])))
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "an owner's source is never trusted: {answer}");
         let (status, answer) = world
             .call("page-carol", Method::PUT, path, trust(json!(["decision"])))
             .await;
@@ -2829,11 +2851,15 @@ async fn a_trusted_source_confirms_only_its_own_decisions() {
         );
 
         assert!(
-            confirm_after_a_pass(&world, Role::Member, &all).await.is_empty(),
+            confirm_after_a_pass(&world, Role::Member, &all, &read).await.is_empty(),
             "the word of one no longer an admin confirms nothing"
         );
+        assert!(
+            confirm_after_a_pass(&world, Role::Admin, &all, &[row.id, said.id]).await.is_empty(),
+            "a decision not read apart in the pass confirms nothing"
+        );
         assert_eq!(
-            confirm_after_a_pass(&world, Role::Admin, &all).await,
+            confirm_after_a_pass(&world, Role::Admin, &all, &read).await,
             vec![ships.id],
             "only the fact the decision alone supports"
         );
@@ -2873,14 +2899,14 @@ async fn a_trusted_source_confirms_only_its_own_decisions() {
             .await;
         assert_eq!(listed["facts"], json!([]), "{listed}");
 
-        // Approved again with other pins, the source is trusted for nothing.
-        let (status, _) = world
-            .call("page-carol", Method::PUT, "sources/decisions", json!({ "scopes": ["helix"], "kinds": ["decision"], "writer": "github", "repository": "123", "workflow": "o/r/.github/workflows/d.yml" }))
+        // Approved again with another project, the source is trusted for nothing.
+        let (status, answer) = world
+            .call("page-carol", Method::PUT, "sources/decisions", pinned(json!(["helix", "site"]), "123"))
             .await;
-        assert_eq!(status, StatusCode::OK);
+        assert_eq!(status, StatusCode::OK, "{answer}");
         assert!(
-            confirm_after_a_pass(&world, Role::Admin, &[legend.id]).await.is_empty(),
-            "new pins turn Trusted off"
+            confirm_after_a_pass(&world, Role::Admin, &[legend.id], &read).await.is_empty(),
+            "new projects turn Trusted off"
         );
     })
     .await;

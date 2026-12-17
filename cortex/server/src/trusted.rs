@@ -13,18 +13,30 @@
 //! - a fact any of whose sources is not this source's item of a trusted kind,
 //!   such as one a session's episode supports, or another source's;
 //! - every fact once the person who turned Trusted on is no longer an owner
-//!   or admin, or the source is paused or approved with other pins.
+//!   or admin, or the source is paused, approved with other pins or
+//!   projects, or a run reported another workflow file;
+//! - every fact of a source an owner's or admin's sign-in writes: that
+//!   writer's token is minted from a terminal, which an agent can drive, so
+//!   its "decision" is not proven to be a person's words;
+//! - a fact outside the projects the source is approved for.
+//!
+//! **What the model sees.** A trustable item is consolidated in batches of
+//! its own, shown only facts a person or tool vouched for (`apart`), so no
+//! other item's words, and no held fact's, reach a fact that cites only it:
+//! the model chooses which episodes a fact cites.
 //!
 //! **Each confirmation is recorded.** It is a confirmation in that person's
 //! name, as `cortex confirm` writes, and a row in `auto_confirmed` naming the
 //! fact, the source and when, which the "auto-confirmed today" list reads and
 //! Forget undoes.
 
+use std::collections::HashSet;
+
 use chrono::{DateTime, Duration, Utc};
 use fusion_cortex_core::{postgres::Database, Id};
 use fusion_cortex_engram::{
     store::{Postgres, Store},
-    Trust,
+    Scope, Trust,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
@@ -89,6 +101,13 @@ pub async fn set(
     let grant = sources::grant(held, name)
         .await?
         .ok_or_else(|| Refusal::not_found("No such source."))?;
+    if !trusting.kinds.is_empty() && grant.writer == sources::Writer::Owner {
+        return Err(Refusal::new(
+            400,
+            "bad_request",
+            "A source a person's sign-in writes cannot be trusted: an agent in their terminal can write as it.",
+        ));
+    }
     let mut kinds: Vec<String> = Vec::new();
     for kind in &trusting.kinds {
         if !TRUSTABLE.contains(&kind.as_str()) || !grant.kinds.contains(kind) {
@@ -146,6 +165,7 @@ async fn trusting(
     authorizer: &dyn Authorizer,
     organization: Uuid,
     fact: Id,
+    apart: &HashSet<Id>,
 ) -> Result<Option<(String, String)>, Refusal> {
     let Some(found) = store.fact(fact).await.map_err(failed)? else {
         return Ok(None);
@@ -155,6 +175,10 @@ async fn trusting(
     }
     let mut source: Option<String> = None;
     for episode in found.derived_from.iter().chain(found.reinforced_by.iter()) {
+        /* Every episode under it was read apart in this pass, or the model may have been shown other words. */
+        if !apart.contains(episode) {
+            return Ok(None);
+        }
         let Some((name, kind)) = item_of(held, *episode).await? else {
             return Ok(None);
         };
@@ -169,7 +193,13 @@ async fn trusting(
                 && grant.trusted_kinds.contains(kind)
                 && grant.kinds.contains(kind)
         });
-        if !trusted || grant.paused {
+        let in_scope = matches!(&found.scope, Scope::Project(name) if grant.scopes.contains(name));
+        if !trusted
+            || !in_scope
+            || grant.paused
+            || grant.workflow_changed
+            || grant.writer == sources::Writer::Owner
+        {
             return Ok(None);
         }
         source = Some(name);
@@ -193,22 +223,31 @@ async fn trusting(
     }
 }
 
-/// Confirms each of `facts` a trusted source's items alone support, in the
-/// name of the person who trusted it, and records it. Returns the facts
+/// Confirms each of `facts` a trusted source's items alone support, each of
+/// them read apart in the same pass (`apart`), in the name of the person who
+/// trusted it, and records it. Returns the facts
 /// confirmed. A fact that cannot be confirmed now stays held.
+#[allow(clippy::implicit_hasher)]
 pub async fn confirm_trusted(
     held: &Database,
     store: &Postgres,
     authorizer: &dyn Authorizer,
     organization: Uuid,
     facts: &[Id],
+    apart: &HashSet<Id>,
 ) -> Vec<Id> {
     let mut confirmed = Vec::new();
     for &fact in facts {
-        let Ok(Some((source, by))) = trusting(held, store, authorizer, organization, fact).await
+        let Ok(Some((source, by))) =
+            trusting(held, store, authorizer, organization, fact, apart).await
         else {
             continue;
         };
+        /* Asked again just before confirming, so a switch turned off, a pause or new pins in between are kept to that moment. */
+        let again = trusting(held, store, authorizer, organization, fact, apart).await;
+        if !matches!(&again, Ok(Some((name, _))) if *name == source) {
+            continue;
+        }
         /* Confirmed since, replaced since, or a failure: it stays as it is, and a later pass that asserts it again tries again. */
         let Ok(episode) = store.confirm(fact, &by).await else {
             continue;
@@ -235,6 +274,28 @@ pub async fn confirm_trusted(
         }
     }
     confirmed
+}
+
+/// Of `episodes`, those that are a source's items of a kind that can be
+/// trusted, to be consolidated apart. Where the table cannot be read, none,
+/// and their facts then stay held, since they were not read apart.
+pub async fn apart(held: &Database, episodes: &[Id]) -> HashSet<Id> {
+    let ids: Vec<Uuid> = episodes.iter().map(|id| id.0).collect();
+    let kinds: Vec<String> = TRUSTABLE.iter().map(|kind| (*kind).to_owned()).collect();
+    let read = async {
+        let mut tx = held.begin().await.ok()?;
+        let rows: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT episode FROM source_items WHERE episode = ANY($1) AND kind = ANY($2)",
+        )
+        .bind(&ids)
+        .bind(&kinds)
+        .fetch_all(&mut *tx)
+        .await
+        .ok()?;
+        tx.commit().await.ok()?;
+        Some(rows)
+    };
+    read.await.unwrap_or_default().into_iter().map(Id).collect()
 }
 
 /// One fact a trusted source's word confirmed.

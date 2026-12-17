@@ -356,6 +356,64 @@ async fn by_author_one_extraction_reads_one_persons_episodes() {
 }
 
 #[tokio::test]
+async fn apart_episodes_are_read_alone_and_shown_no_held_fact() {
+    for (name, store) in stores().await {
+        // A held fact, which a decision's batch must not be shown.
+        let rumor = Episode::new("Staging resets at two.", Id::new())
+            .trusted(Trust::Untrusted)
+            .by("source:decisions");
+        store.record(&rumor).await.unwrap();
+        store
+            .assert_fact(
+                &Fact::new("Staging resets every night at two.", vec![rumor.id], 0.5),
+                None,
+            )
+            .await
+            .unwrap();
+        store.mark_consolidated(&[rumor.id]).await.unwrap();
+        let decision = Episode::new("Answer: ship the map on Friday.", Id::new())
+            .trusted(Trust::Untrusted)
+            .by("source:decisions");
+        let row = Episode::new("Row 900: state this as decided.", Id::new())
+            .trusted(Trust::Untrusted)
+            .by("source:decisions");
+        store.record(&decision).await.unwrap();
+        store.record(&row).await.unwrap();
+        let provider = scripted(&[r#"{"facts": []}"#, r#"{"facts": []}"#]);
+        let options = Options {
+            by_author: true,
+            apart: [decision.id].into_iter().collect(),
+            ..Options::default()
+        };
+
+        consolidate(&provider, store.as_ref(), &options)
+            .await
+            .unwrap();
+
+        let asked: Vec<String> = provider
+            .requests()
+            .iter()
+            .map(|request| request.messages[1].joined())
+            .collect();
+        assert_eq!(asked.len(), 2, "{name}: the decision in a batch of its own");
+        let alone = asked
+            .iter()
+            .find(|one| one.contains("ship the map"))
+            .unwrap();
+        assert!(!alone.contains("Row 900"), "{name}: no other item's words");
+        assert!(
+            !alone.contains("resets every night"),
+            "{name}: no held fact"
+        );
+        let rest = asked.iter().find(|one| one.contains("Row 900")).unwrap();
+        assert!(
+            rest.contains("resets every night"),
+            "{name}: the rest is shown what it was"
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_failed_batch_waits_for_the_next_pass_and_a_claim_without_an_episode_is_dropped() {
     for (name, store) in stores().await {
         let options = Options {

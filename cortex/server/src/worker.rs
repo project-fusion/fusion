@@ -325,11 +325,7 @@ impl Worker {
             fresh
         };
         let fenced = store.clone().fenced(&self.id);
-        let options = Options {
-            batch: self.batch,
-            by_author: true,
-            ..Options::default()
-        };
+        let options = self.options(organization, &episodes).await;
         let done =
             consolidate_with(provider.as_ref(), embedder.as_deref(), &fenced, &options).await;
         // A model may have been called under the reservation whatever the
@@ -384,7 +380,8 @@ impl Worker {
             .await;
         self.settle(&store, organization, &reservation, episodes.len())
             .await?;
-        self.after(&store, organization, &outcome).await;
+        self.after(&store, organization, &outcome, &options.apart)
+            .await;
         outcome
     }
 
@@ -405,10 +402,33 @@ impl Worker {
         }
     }
 
+    /// What a pass asks of the model: one author's episodes at a time, and a
+    /// source's items of a kind that can be trusted apart from the rest
+    /// (`crate::trusted::apart`). Where that cannot be read, nothing is read
+    /// apart, and no fact will be confirmed unseen.
+    async fn options(&self, organization: Uuid, episodes: &[Id]) -> Options {
+        let apart = match self.stores.held(organization) {
+            Ok(held) => crate::trusted::apart(&held, episodes).await,
+            Err(_) => std::collections::HashSet::new(),
+        };
+        Options {
+            batch: self.batch,
+            by_author: true,
+            apart,
+            ..Options::default()
+        }
+    }
+
     /// After a pass: forgets the old episodes of source items consolidated
     /// again, then confirms the facts a trusted source's items alone support
     /// as they are drawn (`crate::trusted`).
-    async fn after(&self, store: &Postgres, organization: Uuid, outcome: &Result<Pass>) {
+    async fn after(
+        &self,
+        store: &Postgres,
+        organization: Uuid,
+        outcome: &Result<Pass>,
+        apart: &std::collections::HashSet<Id>,
+    ) {
         let consolidated = matches!(outcome, Ok(Pass::Consolidated { .. }));
         self.settle_replaced(store, organization, consolidated)
             .await;
@@ -424,6 +444,7 @@ impl Worker {
             self.authorizer.as_ref(),
             organization,
             asserted,
+            apart,
         )
         .await;
     }
