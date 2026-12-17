@@ -86,7 +86,7 @@ export interface ThreeDriverOptions {
 }
 
 /** The shader's numbers for the shapes it draws. A ring has none, and is a circle. */
-const SHAPES = { circle: 0, diamond: 2, ring: 0, square: 1 } as const
+const SHAPES = { circle: 0, 'dashed-ring': 0, diamond: 2, ring: 0, square: 1 } as const
 
 /** How far out the whole graph is drawn, in three.js's units, whatever the layout's units are. */
 const REACH = 100

@@ -1,5 +1,5 @@
 /** The shapes a note can be drawn in, from the `shape` axis. */
-export type GraphNodeShape = 'circle' | 'diamond' | 'ring' | 'square'
+export type GraphNodeShape = 'circle' | 'dashed-ring' | 'diamond' | 'ring' | 'square'
 
 /** How heavily a note is drawn, from the `emphasis` axis. */
 export type GraphNodeEmphasis = 'outlined' | 'solid' | 'subtle'
@@ -35,7 +35,9 @@ export interface GraphNode {
   material?: GraphNodeMaterial | undefined
   /**
    * Its shape, which says what kind of note it is at a glance: a person as a
-   * circle and a document as a square. Unset is the renderer's own.
+   * circle and a document as a square, or what state it is in: a `ring` for
+   * one held back, a `dashed-ring` for one in question. Unset is the
+   * renderer's own.
    */
   shape?: GraphNodeShape | undefined
   /**

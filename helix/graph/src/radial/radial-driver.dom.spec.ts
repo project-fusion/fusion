@@ -225,6 +225,60 @@ describe('radialDriver', () => {
     expect(svg.getAttribute('viewBox')).toBe(before)
   })
 
+  test('draws sources in their own layer, under the notes, apart from the frame’s notes', () => {
+    const { driver, layer } = drawn()
+    driver.sources([
+      { backs: ['trust', 'hosted'], id: 'pr-1', label: 'feat: trust', tone: 'accent' },
+      { backs: ['border'], id: 'decision-1', label: 'The owner decided' },
+      { backs: ['free'], id: 'queue-1', label: 'Row 12', shape: 'ring' },
+      { backs: ['gone'], id: 'orphan', label: 'Backs nothing drawn' },
+    ])
+    const sources = layer('sources')
+    expect(sources.querySelectorAll('[data-source]')).toHaveLength(3)
+    expect(sources.querySelector('[data-source="orphan"]')).toBeNull()
+    expect(layer('notes').querySelector('[data-source]')).toBeNull()
+    /* A queue row's is a ring; the others are filled. */
+    const dotOf = (id: string) => sources.querySelector(`[data-source="${id}"] circle:nth-child(2)`)
+    expect(dotOf('queue-1')?.getAttribute('fill')).toBe('none')
+    expect(dotOf('pr-1')?.getAttribute('fill')).not.toBe('none')
+    /* Sources sit under the notes they back. */
+    const order = [...(layer('notes').parentElement?.children ?? [])].map((one) =>
+      one.getAttribute('data-layer'),
+    )
+    expect(order.indexOf('sources')).toBeLessThan(order.indexOf('notes'))
+  })
+
+  test('picks a source: rings it, names it and joins it to the notes it backs', () => {
+    const { driver, layer } = drawn()
+    const pressed: string[] = []
+    driver.onSource((id) => pressed.push(id))
+    driver.sources([
+      { backs: ['trust', 'hosted'], id: 'pr-1', label: 'feat: trust', tone: 'accent' },
+    ])
+    expect(layer('sources').querySelectorAll('line')).toHaveLength(0)
+    driver.pickSource('pr-1')
+    expect(layer('sources').querySelectorAll('line')).toHaveLength(2)
+    expect(layer('sources').textContent).toContain('feat: trust')
+    const dot = layer('sources').querySelector('[data-source="pr-1"] circle')
+    dot?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }))
+    dot?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 }))
+    expect(pressed).toEqual(['pr-1'])
+    driver.pickSource(undefined)
+    expect(layer('sources').querySelectorAll('line')).toHaveLength(0)
+  })
+
+  test('draws a ring note hollow in its own color, and a dashed ring with a dashed ring outside its dot', () => {
+    const { layer } = drawn({ border: { shape: 'dashed-ring' }, trust: { shape: 'ring' } })
+    const dot = (id: string) =>
+      layer('notes').querySelector(`[data-id="${id}"] circle:nth-child(2)`)
+    expect(dot('trust')?.getAttribute('fill')).toBe('rgb(250, 250, 250)')
+    expect(dot('trust')?.getAttribute('stroke-width')).toBe('1.4')
+    expect(
+      layer('notes').querySelector('[data-id="border"] circle[stroke-dasharray]'),
+    ).not.toBeNull()
+    expect(layer('notes').querySelector('[data-id="trust"] circle[stroke-dasharray]')).toBeNull()
+  })
+
   test('offers a way back to every group on the canvas while a group is focused', () => {
     const { box, driver } = drawn()
     const back = box.querySelector('[data-radial-back]') as HTMLButtonElement

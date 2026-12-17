@@ -246,7 +246,9 @@ export const graphSnapshot = (
       const { x, y } = at(node)
       const radius = radiusOf(node)
       const color = faded(node) ? mix(own(node), ground, FADED) : own(node)
-      const shape = node.shape ?? options.shape ?? 'circle'
+      /* A dashed ring is a ring here: the snapshot draws no dashes. */
+      const named = node.shape ?? options.shape ?? 'circle'
+      const shape = named === 'dashed-ring' ? 'ring' : named
       /* A ring is a circle drawn outlined, whatever its emphasis says. */
       const emphasis =
         shape === 'ring' ? 'outlined' : (node.emphasis ?? options.emphasis ?? 'solid')
