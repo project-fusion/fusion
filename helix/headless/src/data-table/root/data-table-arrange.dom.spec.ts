@@ -115,6 +115,19 @@ describe('selection', () => {
     expect(element.selected).toBe('')
   })
 
+  test('a row rowSelectable refuses has no checkbox, and the heading passes it by', async () => {
+    const element = (await table('selectable row-key="id"')) as Table & {
+      rowSelectable?: (row: Record<string, unknown>) => boolean
+    }
+    element.rowSelectable = (row) => row.id !== 'c'
+    await element.updateComplete
+    /* One box in the heading and one for each of the three rows that can be chosen. */
+    expect(boxes(element)).toHaveLength(4)
+    boxes(element)[0]?.requestChecked(true)
+    await element.updateComplete
+    expect(element.selected.split(',').sort()).toEqual(['a', 'b', 'd'])
+  })
+
   test('the heading shows a dash while only some rows are chosen', async () => {
     const element = await table('selectable row-key="id" default-selected="a,c"')
     expect(boxes(element)[0]?.indeterminate).toBe(true)
