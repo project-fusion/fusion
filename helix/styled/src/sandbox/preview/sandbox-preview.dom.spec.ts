@@ -109,8 +109,13 @@ describe('the preview pane', () => {
     document.body.append(stand)
     const target = stand.contentWindow as Window
     Object.defineProperty(frame, 'contentWindow', { configurable: true, value: target })
-    const heard: { kind?: string; text?: string }[] = []
-    target.postMessage = ((message: { kind?: string; text?: string; type?: string }) => {
+    const heard: { hosts?: string[]; kind?: string; text?: string }[] = []
+    target.postMessage = ((message: {
+      hosts?: string[]
+      kind?: string
+      text?: string
+      type?: string
+    }) => {
       if (message.type === 'helix-speech-heard') {
         heard.push(message)
       }
@@ -134,7 +139,12 @@ describe('the preview pane', () => {
     )
     /* The recognizer starts once the page has asked whether the device can listen. */
     await new Promise((settle) => setTimeout(settle, 0))
-    expect(heard.map((one) => [one.kind, one.text])).toEqual([
+    /* The recognizer has no on-device check here, so the page says the
+       phrase goes to the browser's service before it listens. */
+    expect(
+      heard.map((one) => [one.kind, one.text ?? (one.hosts?.length ? 'service' : undefined)]),
+    ).toEqual([
+      ['where', 'service'],
       ['final', 'hello'],
       ['end', undefined],
     ])
@@ -650,8 +660,13 @@ describe('the error, and the controls', () => {
     const stand = document.createElement('iframe')
     document.body.append(stand)
     const target = stand.contentWindow as Window
-    const heard: { kind?: string; text?: string }[] = []
-    target.postMessage = ((message: { kind?: string; text?: string; type?: string }) => {
+    const heard: { hosts?: string[]; kind?: string; text?: string }[] = []
+    target.postMessage = ((message: {
+      hosts?: string[]
+      kind?: string
+      text?: string
+      type?: string
+    }) => {
       if (message.type === 'helix-speech-heard') {
         heard.push(message)
       }
@@ -671,7 +686,12 @@ describe('the error, and the controls', () => {
       }),
     )
     await new Promise((settle) => setTimeout(settle, 0))
-    expect(heard.map((one) => [one.kind, one.text])).toEqual([
+    /* The recognizer has no on-device check here, so the page says the
+       phrase goes to the browser's service before it listens. */
+    expect(
+      heard.map((one) => [one.kind, one.text ?? (one.hosts?.length ? 'service' : undefined)]),
+    ).toEqual([
+      ['where', 'service'],
       ['final', 'hello'],
       ['end', undefined],
     ])

@@ -280,10 +280,10 @@ const isOption = (node: Element): node is SuggestionOption => 'active' in node &
  *
  * @cssstate invalid - The field has an error to show, from the browser's validation or from your `feedback`.
  * @cssstate listening - While the field listens for dictation. The element sets `--dictation-level` on itself meanwhile, from 0 to 1, for a meter.
- * @cssstate voice-sent - While the field listens through an engine that sends the voice off the device, when `voice-where` shows.
  * @cssstate loading - While `loading` is set, or a request to `source` is out.
  * @cssstate no-results - `filter-suggestions` hid every suggestion, and `no-results-text` or the `no-results` slot says so.
  * @cssstate open - The suggestions are open.
+ * @cssstate voice-sent - While the field listens through an engine that sends the voice off the device, when `voice-where` shows.
  */
 @customElement('helix-headless-filter-input')
 export class HelixHeadlessFilterInput extends MixinVoice(
