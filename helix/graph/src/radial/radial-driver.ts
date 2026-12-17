@@ -1344,10 +1344,16 @@ export const radialDriver = (
             `<line x1="${at.x}" y1="${at.y}" x2="${node.x}" y2="${node.y}" stroke="${current.mark ?? current.ink}" stroke-opacity="0.75" stroke-width="1.1" vector-effect="non-scaling-stroke"/>`,
         )
       const size = NAME / view.scale
-      const label = fitted(source.label, COLUMN, NAME)
+      /* **Named on the side away from its hub**, out past the fan, where a name to the hub's side ran into its pill (the owner's map, December 17, 2026), and cut to the room before the frame's edge there. */
+      const hub = hubOf(source.backs.find((id) => nodes.has(id)) ?? '')
+      const outward = at.x >= hub.x
+      const { width } = sizeOfBox()
+      const edge = outward ? view.x + width / 2 / view.scale : view.x - width / 2 / view.scale
+      const room = width < 2 ? COLUMN : Math.max(0, Math.abs(edge - at.x) * view.scale - 20)
+      const label = fitted(source.label, Math.min(COLUMN, room), NAME)
       marks.unshift(...links)
       marks.push(
-        `<text x="${at.x + 8 / view.scale}" y="${at.y + size * 0.35}" font-size="${size}" font-weight="600" fill="${current.ink}" stroke="${current.ground}" stroke-width="${6 / view.scale}" paint-order="stroke" stroke-linejoin="round" font-family="${current.font}" pointer-events="none">${escaped(label)}</text>`,
+        `<text x="${at.x + ((outward ? 1 : -1) * 8) / view.scale}" y="${at.y + size * 0.35}" text-anchor="${outward ? 'start' : 'end'}" font-size="${size}" font-weight="600" fill="${current.ink}" stroke="${current.ground}" stroke-width="${6 / view.scale}" paint-order="stroke" stroke-linejoin="round" font-family="${current.font}" pointer-events="none">${escaped(label)}</text>`,
       )
     }
     backers.innerHTML = marks.join('')
