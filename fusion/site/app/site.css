@@ -74,6 +74,34 @@
     color-mix(in oklab, var(--helix-color-surface) 60%, transparent)
   );
 
+  /* **Every overlay is one surface: the Products panel's** (the owner,
+     December 17, 2026). Set here once, in the tokens every floating Helix
+     family reads: the Products panel, the account menu, every other Menu, the
+     lists of a Select or Combobox, a Popover, and the search panel on a wide
+     screen. Tooltips keep Helix's own, being labels and not panels.
+     - **The corner**, `radii-lg`, the panel's.
+     - **The edge**, a hairline of the ink, a step stronger in dark, where it
+       went into the black.
+     - **The lift**, the landing page's lit top edge and a long soft cast.
+     - **The ground**, the panel's `surface`, solid: a list is read line by
+       line against whatever is behind it, so no overlay is glass. In dark it
+       is the near-black panel with its hairline, where Helix's
+       `surface-overlay` drew a gray card a rung lighter.
+       `--helix-color-surface-overlay` is the ground every floating family
+       reads, a Dialog and a Drawer included. `--site-floating-ground` is the
+       same ground resolved here, at the page, for a panel inside a Dialog,
+       where Helix lifts `surface` a rung: the search panel. */
+  --site-floating-ground: var(--helix-color-surface);
+  --helix-color-surface-overlay: var(--site-floating-ground);
+  --helix-radii-floating: var(--helix-radii-lg);
+  --helix-color-border-floating: light-dark(
+    color-mix(in oklab, var(--helix-color-foreground) 12%, transparent),
+    color-mix(in oklab, var(--helix-color-foreground) 18%, transparent)
+  );
+  --helix-shadow-floating:
+    0 1px 0 0 color-mix(in oklab, var(--helix-color-foreground) 6%, transparent) inset,
+    0 24px 48px -24px rgb(0 0 0 / light-dark(0.25, 0.6));
+
   /* The page runs edge to edge and the inset is what holds it off the sides. */
   --site-inset: clamp(var(--helix-space-lg), 6vw, 7rem);
 

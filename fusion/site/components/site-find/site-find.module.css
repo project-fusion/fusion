@@ -20,19 +20,18 @@
 }
 
 .siteCommand::part(dialog-surface) {
-  /* *Glass, which is what a palette is: the page is still there.** A palette
-     does not replace the page the way a dialog does. **The panel's own alpha is
-     only half of it.** What the blur samples is whatever the scrim leaves of the
-     page, so a modal's scrim would make this flat whatever is set here. */
-  /* `translucent`, not `-strong`. */
-  backdrop-filter: var(--site-glass-backdrop);
-  /* Dense, which is only a departure in light: over a pale page at the ordinary
-     coverage the reader's own paragraph went on being legible under the list. */
-  background-color: var(--site-glass-dense);
-  border: var(--helix-border-thin) solid var(--helix-material-border);
-  border-radius: var(--helix-radii-sm);
-  /* The largest the scale has. */
-  box-shadow: var(--helix-shadow-lg);
+  /* **Every overlay's surface** (the owner, December 17, 2026), read from the
+     floating tokens `site.css` sets: a palette is a Dialog to Helix, which
+     takes none of them itself. Solid, where it was the site's glass: a list is
+     read line by line against whatever is behind it. */
+  backdrop-filter: none;
+  /* The page's ground, as `site.css` resolved it: inside the Dialog, Helix
+     lifts `surface` a rung, and the panel came out gray beside the Products
+     panel's near-black. */
+  background-color: var(--site-floating-ground);
+  border: var(--helix-border-floating) solid var(--helix-color-border-floating);
+  border-radius: var(--helix-radii-floating);
+  box-shadow: var(--helix-shadow-floating);
 }
 
 /* The mark in the search row takes the brand, which is the one place a small
