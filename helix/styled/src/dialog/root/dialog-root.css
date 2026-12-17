@@ -92,7 +92,7 @@
   border: var(--dialog-border-width, var(--helix-border-floating)) solid
     var(--dialog-border-color, var(--helix-color-border-floating));
   /* The house radius. */
-  border-radius: var(--dialog-radius, var(--helix-radii-sm));
+  border-radius: var(--dialog-radius, var(--helix-radii-floating));
   box-shadow: var(--dialog-shadow, var(--helix-shadow-floating));
   box-sizing: border-box;
   color: var(--dialog-color, var(--helix-color-foreground));
@@ -283,8 +283,8 @@
     );
     /* Square where it meets the window, curved where it meets the page, the same
        pair Drawer draws for the same reason. */
-    border-start-start-radius: var(--helix-radii-sm);
-    border-start-end-radius: var(--helix-radii-sm);
+    border-start-start-radius: var(--helix-radii-floating);
+    border-start-end-radius: var(--helix-radii-floating);
     border-end-start-radius: var(--helix-radii-none);
     border-end-end-radius: var(--helix-radii-none);
     /* Up from the edge it is pinned to. */

@@ -241,7 +241,7 @@
 [part="more-panel"] {
   background-color: var(--legend-panel-background-color, var(--helix-color-surface-overlay));
   border: var(--helix-border-floating) solid var(--helix-color-border);
-  border-radius: var(--helix-radii-sm);
+  border-radius: var(--helix-radii-floating);
   box-shadow: var(--helix-shadow-floating);
   box-sizing: border-box;
   color: var(--helix-color-foreground);

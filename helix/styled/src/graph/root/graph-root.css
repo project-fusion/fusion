@@ -115,7 +115,7 @@
 
 :host([no-panel]) [part="panel"] {
   border: var(--helix-border-floating) solid var(--helix-color-border);
-  border-radius: var(--helix-radii-sm);
+  border-radius: var(--helix-radii-floating);
   box-shadow: var(--helix-shadow-floating);
   inline-size: min(var(--graph-panel-size, 18rem), calc(100% - var(--helix-space-sm) * 2));
   inset-block: var(--helix-space-sm);
@@ -974,7 +974,7 @@ slot[name="filter-icon"]::slotted(*) {
 [part="stop-layout"] {
   background-color: var(--viewport-control-background-color, var(--helix-color-surface-overlay));
   border: var(--helix-border-floating) solid var(--helix-color-border);
-  border-radius: var(--helix-radii-sm);
+  border-radius: var(--helix-radii-floating);
   box-shadow: var(--helix-shadow-floating);
   color: var(--helix-color-foreground);
   cursor: pointer;
@@ -1064,7 +1064,7 @@ slot[name="filter-icon"]::slotted(*) {
 [part="more-panel"] {
   background-color: var(--graph-legend-panel-background-color, var(--helix-color-surface-overlay));
   border: var(--helix-border-floating) solid var(--helix-color-border);
-  border-radius: var(--helix-radii-sm);
+  border-radius: var(--helix-radii-floating);
   box-shadow: var(--helix-shadow-floating);
   box-sizing: border-box;
   color: var(--helix-color-foreground);

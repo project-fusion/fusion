@@ -591,7 +591,7 @@ fn corners() {
                 "src/menu/menu.css",
                 r#"[part="panel"] {
   box-shadow: var(--helix-shadow-floating);
-  border-radius: var(--helix-radii-sm);
+  border-radius: var(--helix-radii-floating);
 }
 "#,
             ),
@@ -611,8 +611,45 @@ fn corners() {
     );
 }
 
-/// A round control that floats says so with `radii-full`, as a square one
-/// says so with `radii-none`, and a different rung still fails.
+/// A panel that reads `sm` itself stays small where a theme rounds every
+/// other floating panel, so the floating corner is the only one a panel takes.
+#[test]
+fn corners_floating_token() {
+    plant_in(
+        "corners-floating-token",
+        "corners",
+        &[
+            ("helix.json", TIERS),
+            (
+                "src/drawer/drawer.css",
+                r#"[part="panel"] {
+  border-radius: var(--drawer-radius, var(--helix-radii-floating));
+}
+:host(:state(open)) [part="panel"] {
+  box-shadow: var(--helix-shadow-floating);
+}
+"#,
+            ),
+        ],
+        |tree| {
+            tree.write(
+                "src/drawer/drawer.css",
+                r#"[part="panel"] {
+  border-radius: var(--drawer-radius, var(--helix-radii-sm));
+}
+:host(:state(open)) [part="panel"] {
+  box-shadow: var(--helix-shadow-floating);
+}
+"#,
+            );
+        },
+        "`panel` floats and sets `border-radius: var(--drawer-radius, var(--helix-radii-sm))`, which is not the corner every other floating panel takes",
+        "src/drawer/drawer.css",
+    );
+}
+
+/// A round panel that floats says so with `radii-full`, as a square one says
+/// so with `radii-none`, and a different rung still fails.
 #[test]
 fn corners_round() {
     plant_in(
@@ -622,10 +659,10 @@ fn corners_round() {
             ("helix.json", TIERS),
             (
                 "src/fab/fab.css",
-                r#"[part="button"] {
+                r#"[part="surface"] {
   box-shadow: var(--helix-shadow-floating);
 }
-:host([shape="circle"]) [part="button"] {
+:host([shape="circle"]) [part="surface"] {
   border-radius: var(--helix-radii-full);
 }
 "#,
@@ -634,17 +671,103 @@ fn corners_round() {
         |tree| {
             tree.write(
                 "src/fab/fab.css",
-                r#"[part="button"] {
+                r#"[part="surface"] {
   box-shadow: var(--helix-shadow-floating);
 }
-:host([shape="circle"]) [part="button"] {
+:host([shape="circle"]) [part="surface"] {
   border-radius: var(--helix-radii-md);
 }
 "#,
             );
         },
-        "`button` floats and sets `border-radius: var(--helix-radii-md)`, which is not the corner every other floating panel takes",
+        "`surface` floats and sets `border-radius: var(--helix-radii-md)`, which is not the corner every other floating panel takes",
         "src/fab/fab.css",
+    );
+}
+
+/// A control that lifts only under `:host([raised])` keeps its own corner,
+/// as a raised Icon Button does, beside a panel that is checked; the same part
+/// lifted at rest is a panel.
+#[test]
+fn corners_raised_control() {
+    plant_in(
+        "corners-raised-control",
+        "corners",
+        &[
+            ("helix.json", TIERS),
+            (
+                "src/menu/menu.css",
+                r#"[part="surface"] {
+  box-shadow: var(--helix-shadow-floating);
+  border-radius: var(--helix-radii-floating);
+}
+"#,
+            ),
+            (
+                "src/chip/chip.css",
+                r#"[part="knob"] {
+  border-radius: var(--helix-radii-sm);
+}
+:host([raised]) [part="knob"] {
+  box-shadow: var(--helix-shadow-floating);
+}
+"#,
+            ),
+        ],
+        |tree| {
+            tree.write(
+                "src/chip/chip.css",
+                r#"[part="knob"] {
+  border-radius: var(--helix-radii-sm);
+  box-shadow: var(--helix-shadow-floating);
+}
+"#,
+            );
+        },
+        "`knob` floats and sets `border-radius: var(--helix-radii-sm)`, which is not the corner every other floating panel takes",
+        "src/chip/chip.css",
+    );
+}
+
+/// The parts Helix names as floating controls keep their own corner, such as a
+/// map's label, beside a panel that is checked; the same lift on a part named
+/// as a panel is checked.
+#[test]
+fn corners_control_part() {
+    plant_in(
+        "corners-control-part",
+        "corners",
+        &[
+            ("helix.json", TIERS),
+            (
+                "src/menu/menu.css",
+                r#"[part="surface"] {
+  box-shadow: var(--helix-shadow-floating);
+  border-radius: var(--helix-radii-floating);
+}
+"#,
+            ),
+            (
+                "src/marker/marker.css",
+                r#"[part="label"] {
+  border-radius: var(--helix-radii-sm);
+  box-shadow: var(--helix-shadow-floating);
+}
+"#,
+            ),
+        ],
+        |tree| {
+            tree.write(
+                "src/marker/marker.css",
+                r#"[part="surface"] {
+  border-radius: var(--helix-radii-sm);
+  box-shadow: var(--helix-shadow-floating);
+}
+"#,
+            );
+        },
+        "`surface` floats and sets `border-radius: var(--helix-radii-sm)`, which is not the corner every other floating panel takes",
+        "src/marker/marker.css",
     );
 }
 

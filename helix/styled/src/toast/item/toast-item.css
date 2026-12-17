@@ -74,7 +74,7 @@
     --toast-background-color,
     light-dark(var(--helix-color-surface-raised), var(--helix-color-surface-sunken))
   );
-  border-radius: var(--toast-radius, var(--helix-radii-sm));
+  border-radius: var(--toast-radius, var(--helix-radii-floating));
   border: var(--toast-border-width, 0) solid var(--toast-border-color, transparent);
   box-shadow: var(--toast-shadow, var(--helix-shadow-floating));
   box-sizing: border-box;
