@@ -2447,3 +2447,208 @@ async fn a_source_asks_signed_by_itself_and_an_owner_or_admin_answers() {
     })
     .await;
 }
+
+#[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one journey, end to end")]
+async fn an_owner_or_admin_answers_many_held_facts_at_once_or_none() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let stated = a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let quoted = |text: &str| {
+            Episode::new(text, Id::new())
+                .within(stated.scope.clone())
+                .trusted(Trust::Untrusted)
+                .by("source:fusion-work")
+        };
+        let mut held = Vec::new();
+        for text in [
+            "Images are served at two widths.",
+            "Invoices go out on the first.",
+            "Refunds need a second person.",
+        ] {
+            let episode = quoted(text);
+            store.record(&episode).await.unwrap();
+            let fact = Fact::new(text, vec![episode.id], 0.5);
+            store.assert_fact(&fact, None).await.unwrap();
+            held.push((fact.id, episode.id));
+        }
+        let rumor_said = quoted("A merged PR says deploys are on Sundays.");
+        store.record(&rumor_said).await.unwrap();
+        let rumor = Fact::new("Deploys are on Sundays.", vec![rumor_said.id], 0.5);
+        store.assert_fact(&rumor, Some(stated.id)).await.unwrap();
+        let ids =
+            |facts: &[Id]| json!({ "facts": facts.iter().map(|id| id.0).collect::<Vec<_>>() });
+        let (one, two, three) = (held[0].0, held[1].0, held[2].0);
+        let trust = |id: Id| {
+            let store = store.clone();
+            async move { store.fact(id).await.unwrap().map(|fact| fact.trust) }
+        };
+
+        let (status, _) = world
+            .call("page-bob", Method::POST, "facts/confirm", ids(&[one]))
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a member confirms no batch");
+        let (status, _) = world
+            .call("cli-carol", Method::POST, "facts/confirm", ids(&[one]))
+            .await;
+        assert_eq!(
+            status,
+            StatusCode::FORBIDDEN,
+            "a yes comes from a person's own session"
+        );
+        let (status, answer) = world
+            .call("old-carol", Method::POST, "facts/confirm", ids(&[one]))
+            .await;
+        assert_eq!(
+            (status, answer["error"]["code"].clone()),
+            (StatusCode::FORBIDDEN, json!("step_up"))
+        );
+        let (status, _) = world
+            .call(
+                "page-carol",
+                Method::POST,
+                "facts/confirm",
+                json!({ "facts": [] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "at least one");
+        let too_many: Vec<Id> = (0..=fusion_cortex_server::MANY)
+            .map(|_| Id::new())
+            .collect();
+        let (status, _) = world
+            .call("page-carol", Method::POST, "facts/confirm", ids(&too_many))
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "at most MANY");
+        let (status, answer) = world
+            .call(
+                "page-carol",
+                Method::POST,
+                "facts/confirm",
+                ids(&[one, rumor.id]),
+            )
+            .await;
+        assert_eq!(
+            (status, answer["error"]["code"].clone()),
+            (StatusCode::CONFLICT, json!("contests")),
+            "{answer}"
+        );
+        let (status, answer) = world
+            .call(
+                "page-carol",
+                Method::POST,
+                "facts/confirm",
+                ids(&[one, stated.id]),
+            )
+            .await;
+        assert_eq!(
+            (status, answer["error"]["code"].clone()),
+            (StatusCode::CONFLICT, json!("not_source")),
+            "{answer}"
+        );
+        let (status, answer) = world
+            .call(
+                "page-carol",
+                Method::POST,
+                "facts/confirm",
+                ids(&[one, Id::new()]),
+            )
+            .await;
+        assert_eq!(
+            (status, answer["error"]["code"].clone()),
+            (StatusCode::CONFLICT, json!("not_current")),
+            "{answer}"
+        );
+        assert_eq!(
+            trust(one).await,
+            Some(Trust::Untrusted),
+            "a refused batch confirms none of it"
+        );
+
+        let (status, answer) = world
+            .call(
+                "page-carol",
+                Method::POST,
+                "facts/confirm",
+                ids(&[one, two, one]),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(
+            answer["confirmed"].as_array().map(Vec::len),
+            Some(2),
+            "each fact once"
+        );
+        assert_eq!(trust(one).await, Some(Trust::Workspace));
+        assert_eq!(trust(two).await, Some(Trust::Workspace));
+        let (status, answer) = world
+            .call(
+                "page-carol",
+                Method::POST,
+                "facts/confirm",
+                ids(&[one, two]),
+            )
+            .await;
+        assert_eq!(
+            status,
+            StatusCode::OK,
+            "a batch tried again finishes: {answer}"
+        );
+        assert_eq!(answer["skipped"].as_array().map(Vec::len), Some(2));
+
+        let (status, _) = world
+            .call("page-bob", Method::POST, "facts/forget", ids(&[three]))
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a member forgets no batch");
+        let (status, answer) = world
+            .call(
+                "page-carol",
+                Method::POST,
+                "facts/forget",
+                ids(&[one, three]),
+            )
+            .await;
+        assert_eq!(
+            (status, answer["error"]["code"].clone()),
+            (StatusCode::CONFLICT, json!("vouched")),
+            "{answer}"
+        );
+        assert!(
+            store.fact(three).await.unwrap().is_some(),
+            "a refused batch forgets none of it"
+        );
+        let (status, answer) = world
+            .call(
+                "old-carol",
+                Method::POST,
+                "facts/forget",
+                ids(&[three, rumor.id]),
+            )
+            .await;
+        assert_eq!(
+            status,
+            StatusCode::OK,
+            "a no needs no fresh sign-in: {answer}"
+        );
+        assert!(
+            store.fact(three).await.unwrap().is_none(),
+            "the held fact goes"
+        );
+        assert!(
+            store.fact(rumor.id).await.unwrap().is_none(),
+            "the rumor goes"
+        );
+        assert!(
+            store.episode(held[2].1).await.unwrap().is_none(),
+            "with the source's episode it rests on"
+        );
+        assert!(
+            store.fact(stated.id).await.unwrap().is_some(),
+            "what alice stated stands"
+        );
+        assert!(
+            store.fact(one).await.unwrap().is_some(),
+            "a confirmed fact stands"
+        );
+    })
+    .await;
+}

@@ -32,6 +32,16 @@ use crate::{
 /// The most facts one `POST facts/known` asks about.
 pub const KNOWN: usize = 500;
 
+/// The most facts one `POST facts/confirm` or `POST facts/forget` answers.
+pub const MANY: usize = 100;
+
+/// `POST facts/confirm`'s and `POST facts/forget`'s body: the facts, by id.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Many {
+    facts: Vec<Uuid>,
+}
+
 /// The most scopes one `GET graph` names.
 pub const GRAPH_SCOPES: usize = 200;
 
@@ -62,6 +72,10 @@ pub(crate) enum Route {
     Graph,
     /// `POST facts/{id}/confirm`.
     Confirm(Uuid),
+    /// `POST facts/confirm`: an owner's or admin's yes to up to [`MANY`] facts sources wrote.
+    ConfirmMany,
+    /// `POST facts/forget`: an owner's or admin's no to up to [`MANY`] held facts sources wrote.
+    ForgetMany,
     /// `POST facts/{id}/resolve`, with the fact it stands over.
     Resolve(Uuid),
     /// `DELETE episodes/{id}`.
@@ -122,6 +136,8 @@ impl Route {
             (&Method::GET, ["changes"]) => Self::Changes,
             (&Method::POST, ["nearest"]) => Self::Nearest,
             (&Method::POST, ["facts", "known"]) => Self::Known,
+            (&Method::POST, ["facts", "confirm"]) => Self::ConfirmMany,
+            (&Method::POST, ["facts", "forget"]) => Self::ForgetMany,
             (&Method::GET, ["sources"]) => Self::Sources,
             (&Method::GET, ["source-requests"]) => Self::SourceRequests,
             (&Method::POST, ["source-requests", request, "approve"]) => {
@@ -151,6 +167,8 @@ impl Route {
             // person's own session, never from a terminal a model can drive.
             Self::Approve(_)
             | Self::Confirm(_)
+            | Self::ConfirmMany
+            | Self::ForgetMany
             | Self::Resolve(_)
             | Self::ForgetAuthor(_)
             | Self::ApproveSource(_)
@@ -396,6 +414,8 @@ impl Server {
             Route::Why(id) => Self::why(&on, id).await,
             Route::Graph => Self::graph(&on).await,
             Route::Confirm(id) => Self::confirm(&on, id).await,
+            Route::ConfirmMany => Self::confirm_many(&on).await,
+            Route::ForgetMany => Self::forget_many(&on).await,
             Route::Resolve(id) => Self::resolve(&on, id).await,
             Route::ForgetEpisode(id) => Self::forget_episode(&on, id).await,
             Route::ForgetAuthor(account) => Self::forget_author(&on, &account).await,
@@ -760,6 +780,139 @@ impl Server {
             StatusCode::OK,
             json!({ "confirmed": id, "episode": episode.0 }),
         ))
+    }
+
+    /// The facts `POST facts/confirm` or `POST facts/forget` names: 1 to
+    /// [`MANY`], each once, each current and each one a source wrote. One
+    /// that is not refuses them all, before anything changes, so a person
+    /// answers the list they saw or nothing.
+    async fn many(on: &On<'_>) -> Result<Vec<Fact>, Refusal> {
+        let Many { facts } = serde_json::from_slice(on.request.body())
+            .map_err(|_| bad("Name the facts as {\"facts\": [id, …]}."))?;
+        let mut ids: Vec<Uuid> = Vec::with_capacity(facts.len());
+        for id in facts {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        if ids.is_empty() || ids.len() > MANY {
+            return Err(bad(format!("Name between 1 and {MANY} facts.")));
+        }
+        let ids: Vec<Id> = ids.into_iter().map(Id).collect();
+        let owners = on.store.owners(&ids).await.map_err(stored)?;
+        let mut found = Vec::with_capacity(ids.len());
+        for id in ids {
+            let fact = on
+                .store
+                .fact(id)
+                .await
+                .map_err(stored)?
+                .filter(|fact| fact.superseded_by.is_none())
+                .ok_or_else(|| {
+                    Refusal::new(
+                        409,
+                        "not_current",
+                        "One of the facts is no longer current: read the list again.",
+                    )
+                })?;
+            if !owners.get(&id).is_some_and(|owner| from_source(owner)) {
+                return Err(Refusal::new(
+                    409,
+                    "not_source",
+                    "Only facts a source wrote are answered together: answer the others on their own pages.",
+                ));
+            }
+            found.push(fact);
+        }
+        Ok(found)
+    }
+
+    /// `POST facts/confirm`: an owner or admin, from their own session and a
+    /// sign-in in the last ten minutes, as one confirm needs, vouches for up
+    /// to [`MANY`] facts sources wrote. A fact that contradicts one the
+    /// organization trusts more is refused here, and every other with it:
+    /// confirming it ends a contest, which its own page shows first. Every
+    /// fact is checked before any is confirmed; then each is confirmed in
+    /// turn, and one this person already confirmed is skipped, so a call
+    /// tried again finishes.
+    async fn confirm_many(on: &On<'_>) -> Answered {
+        if !on.caller.decides_from_a_session() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin, in their own session, confirms facts together.",
+            ));
+        }
+        if Utc::now() - on.caller.signed_in_at > CONFIRM_WITHIN {
+            return Err(Refusal::new(
+                403,
+                "step_up",
+                "Confirming needs a sign-in in the last ten minutes: sign in again.",
+            ));
+        }
+        let facts = Self::many(on).await?;
+        if facts.iter().any(|fact| fact.contests.is_some()) {
+            return Err(Refusal::new(
+                409,
+                "contests",
+                "One of the facts contradicts a fact your organization trusts more: confirm it on its own page.",
+            ));
+        }
+        let author = on.caller.author();
+        let mut confirmed = Vec::new();
+        let mut skipped = Vec::new();
+        for fact in facts {
+            match on.store.confirm(fact.id, &author).await {
+                Ok(_) => confirmed.push(fact.id.0),
+                Err(Error::Conflict(_)) => skipped.push(fact.id.0),
+                Err(error) => return Err(stored(error)),
+            }
+        }
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "confirmed": confirmed, "skipped": skipped }),
+        ))
+    }
+
+    /// `POST facts/forget`: an owner or admin, from their own session,
+    /// forgets up to [`MANY`] held facts sources wrote, by forgetting the
+    /// source episodes they rest on, and every fact a source wrote that no
+    /// source's text supports after. A fact a person vouched for is not
+    /// held, and refuses them all. The source keeps each item's key, so the
+    /// same text sent again is skipped and stays forgotten.
+    async fn forget_many(on: &On<'_>) -> Answered {
+        if !on.caller.decides_from_a_session() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin, in their own session, forgets facts together.",
+            ));
+        }
+        let facts = Self::many(on).await?;
+        if facts.iter().any(|fact| fact.trust >= Trust::Tool) {
+            return Err(Refusal::new(
+                409,
+                "vouched",
+                "Someone vouched for one of the facts: only held facts are forgotten together.",
+            ));
+        }
+        let mut episodes: Vec<Uuid> = Vec::new();
+        for fact in &facts {
+            for &episode in &fact.derived_from {
+                if episodes.contains(&episode.0) {
+                    continue;
+                }
+                let quoted = on
+                    .store
+                    .episode(episode)
+                    .await
+                    .map_err(stored)?
+                    .and_then(|found| found.author)
+                    .is_some_and(|author| from_source(&author));
+                if quoted {
+                    episodes.push(episode.0);
+                }
+            }
+        }
+        let gone = Self::forget_items(on, episodes).await?;
+        let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
+        Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))
     }
 
     /// `POST facts/{id}/resolve` with `{"over": id}`: an owner or admin ends
