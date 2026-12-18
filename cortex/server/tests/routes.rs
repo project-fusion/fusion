@@ -4105,7 +4105,20 @@ async fn a_graph_says_how_long_each_step_of_its_read_took() {
             .unwrap_or_default()
             .to_owned();
         for step in [
-            "total", "auth", "open", "under", "begin", "batch", "commit", "build", "shape", "write",
+            "total",
+            "auth",
+            "open",
+            "under",
+            "begin",
+            "batch",
+            "commit",
+            "build",
+            "shape",
+            "write",
+            "q-facts",
+            "q-episodes",
+            "q-touched",
+            "q-links",
         ] {
             assert!(
                 timing.contains(&format!("{step};dur=")),
