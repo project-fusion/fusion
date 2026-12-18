@@ -87,7 +87,7 @@ import '../../select/index.js'
  *
  * @cssproperty --data-table-band-background-color - The fill of the band that leads a group of rows. The faintest wash of the text color by default.
  * @cssproperty --data-table-band-count-color - The color of the count after a group's name in its band.
- * @cssproperty --data-table-bleed - How far a row's fill reaches past its words. Defaults to `--helix-space-row-bleed`, which follows the density. No effect with `bleed="none"`.
+ * @cssproperty --data-table-bleed - How far a row's fill reaches past its words. Defaults to `--helix-space-row-bleed`, which follows the density, and `--helix-space-fill-outdent`, which does not, inside a `data-keyline` region. No effect with `bleed="none"`.
  * @cssproperty --data-table-block-size - The height of the scrolling box while `windowed`.
  * Ignored otherwise, where the grid is as tall as its rows. It is a fixed height, so a
  * short result keeps the full box with space below it.

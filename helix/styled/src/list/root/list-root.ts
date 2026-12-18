@@ -30,7 +30,7 @@ import { styles } from './list-root.css.js'
  * @practice Set `loading` while you fetch the rows `load-more` asks for. - The list asks for nothing more until `loading` clears.
  * @documentation https://fusion.dev/design/components/list
  *
- * @cssproperty --list-bleed - How far a row's fill reaches past its words with `bleed`. Defaults to `--helix-space-row-bleed`, which follows the density.
+ * @cssproperty --list-bleed - How far a row's fill reaches past its words with `bleed`. Defaults to `--helix-space-row-bleed`, which follows the density, and `--helix-space-fill-outdent`, which does not, inside a `data-keyline` region.
  * @cssproperty --list-drag-preview-background-color - The fill behind the copy of a row a pointer drags.
  * @cssproperty --list-drag-preview-border-color - The color of the edge around the copy of a row a pointer drags.
  * @cssproperty --list-drag-preview-border-width - The width of the edge around the copy of a row a pointer drags. None by default, where the shadow lifts it.

@@ -940,6 +940,19 @@ export const TOKENS: Token[] = [
   ['space-xl', 'var(--_helix-scale-8)'],
   ['space-2xl', 'var(--_helix-scale-12)'],
   ['space-3xl', 'var(--_helix-scale-16)'],
+  /* **The content keyline, 24px**, decided by the owner on December 18, 2026.
+     Headings, group labels, avatars, icons, and the words of a row start on
+     it, and a bordered control puts its outer edge on it. It is the `lg` step
+     by another name, so a pane inset and the keyline are one number. A region
+     with `data-keyline` takes it as its inline padding. */
+  ['space-keyline', 'var(--helix-space-lg)'],
+  /* **How far a state fill hangs past the keyline, 12px**, decided with the
+     keyline. A selected, hover, or focus fill starts this far before the
+     keyline, with the same padding inside it, so the words stay on the line. A
+     segmented track under `bleed` hangs by it too. Fixed: it does not follow
+     the density. Under `data-keyline` it is the bleed of a List, a Tree, a
+     Table, and a Data Table. */
+  ['space-fill-outdent', 'var(--helix-space-sm)'],
   /* ======================================================== radii ======= */
   ['radii-none', '0'],
   /* **The corner of a part inset in a track**, such as a toggle group's thumb:
@@ -1481,7 +1494,9 @@ export const TOKENS: Token[] = [
      selection or the current row is drawn this much wider on each side, by a
      negative margin and the same padding, so nothing moves. A step under the
      control's inset at every density: 2, 4 and 8 pixels at `sm`, `md` and
-     `lg`, so the fill reads as the row's and not as a box around it. */
+     `lg`, so the fill reads as the row's and not as a box around it. Inside
+     a `data-keyline` region the families whose rows sit in a pane take
+     `space-fill-outdent` in its place, through their own hooks. */
   ['space-row-bleed', 'var(--helix-space-xs)'],
   /* *The smallest type a field you type into may take.** iOS Safari zooms the
      page into a focused input, textarea or select whose text is under 16px, so

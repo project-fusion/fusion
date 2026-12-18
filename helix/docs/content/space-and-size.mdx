@@ -25,6 +25,8 @@ up one step of padding taller than the input beside it.
 | `--helix-space-xl` | `calc(2rem * var(--helix-seed-density, 1))` |
 | `--helix-space-2xl` | `calc(3rem * var(--helix-seed-density, 1))` |
 | `--helix-space-3xl` | `calc(4rem * var(--helix-seed-density, 1))` |
+| `--helix-space-keyline` | `var(--helix-space-lg)` |
+| `--helix-space-fill-outdent` | `var(--helix-space-sm)` |
 | `--helix-space-field` | `var(--helix-space-sm)` |
 | `--helix-space-row-bleed` | `var(--helix-space-xs)` |
 | `--helix-space-control` | `var(--helix-space-md)` |
@@ -56,6 +58,41 @@ Use the space tokens for gap, padding, and margin:
   gap: var(--helix-space-sm);
   padding: var(--helix-space-md);
 }
+```
+
+## The Content Keyline
+
+Content in a pane starts on one keyline, and a state fill hangs a fixed
+distance past it. Three rules:
+
+1. **Content starts on `--helix-space-keyline`, 24px.** Headings, group labels,
+   avatars, icons, and the words of each row start on it.
+2. **A bordered control puts its outer edge on the keyline.** A button, a
+   field, a select, or a framed switch sits on the line with its label padded
+   inside. A borderless control, such as a ghost button, puts its words on the
+   line.
+3. **A state fill hangs `--helix-space-fill-outdent`, 12px, before the
+   keyline.** A selected, hover, or focus fill starts 12px before the line with
+   12px of padding inside it, so the words stay on the line. The outdent does
+   not follow the density.
+
+Set `data-keyline` on the pane. It takes the keyline as its inline padding,
+and a List or a Tree with `bleed`, and a Table or a Data Table, hangs its row
+fills by the outdent:
+
+```html
+<section data-keyline>
+  <helix-text as="h2">Today</helix-text>
+  <helix-list bleed selection-mode="single">…</helix-list>
+</section>
+```
+
+A segmented Toggle Group, segmented Tabs, or a Navigation that starts a line
+takes `bleed` on the element. Its track loses its border and starts 12px
+before the keyline, so the first label lands on the line:
+
+```html
+<helix-toggle-group marker="segmented" bleed>…</helix-toggle-group>
 ```
 
 ## Size
