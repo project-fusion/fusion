@@ -614,6 +614,12 @@ impl Server {
         // A read every member is given alike is answered from memory while
         // the organization has not changed since it was read.
         let key = self.kept_key(&route, caller, request);
+        let recipe = key.as_ref().map(|_| crate::kept::Recipe {
+            route: route.clone(),
+            caller: caller.clone(),
+            uri: request.uri().clone(),
+            asked_at: std::time::Instant::now(),
+        });
         let found = key
             .as_deref()
             .and_then(|key| self.kept()?.get(organization, key));
@@ -666,8 +672,11 @@ impl Server {
             Route::ApproveSourceRequest(id) => Self::decide_source_request(&on, id, true).await,
             Route::DeclineSourceRequest(id) => Self::decide_source_request(&on, id, false).await,
         };
-        self.finished(organization, writes, key.zip(under), answered)
-            .await
+        let keeping = match (key, under, recipe) {
+            (Some(key), Some(under), Some(recipe)) => Some((key, under, recipe)),
+            _ => None,
+        };
+        self.finished(organization, writes, keeping, answered).await
     }
 
     /// `answered`, after a route ran: a write ends what is kept at once,
@@ -677,14 +686,17 @@ impl Server {
         &self,
         organization: Uuid,
         writes: bool,
-        keeping: Option<(String, crate::kept::Under)>,
+        keeping: Option<(String, crate::kept::Under, crate::kept::Recipe)>,
         answered: Answered,
     ) -> Answered {
         if let (Some(kept), true) = (self.kept(), writes) {
             kept.forget(organization);
         }
         match keeping {
-            Some((key, under)) => self.kept_answer(organization, &key, under, answered?).await,
+            Some((key, under, recipe)) => {
+                self.kept_answer(organization, &key, under, recipe, answered?)
+                    .await
+            }
             // The marker that keeps an answer out of memory is the service's
             // own, and never sent.
             None => answered.map(|mut response| {
@@ -713,6 +725,7 @@ impl Server {
         organization: Uuid,
         key: &str,
         under: crate::kept::Under,
+        recipe: crate::kept::Recipe,
         response: Response<Body>,
     ) -> Answered {
         if response.status() != StatusCode::OK {
@@ -733,6 +746,7 @@ impl Server {
         let Some(kept) = self.kept().filter(|_| whole) else {
             return Ok(answer);
         };
+        let wake = under.wake.clone();
         kept.keep(
             organization,
             key,
@@ -744,7 +758,24 @@ impl Server {
             },
             self.notifier().unsure(),
         );
+        kept.noted(organization, key, recipe);
+        self.refresh_on_change(organization, wake);
         Ok(answer)
+    }
+
+    /// Follows `organization`'s changes on `wake`, in a task of its own
+    /// where none does yet, and after each reads again the answers asked
+    /// for lately: [`crate::kept`] says how. Only a service that was
+    /// started with [`Server::refreshes`] refreshes.
+    fn refresh_on_change(&self, organization: Uuid, wake: tokio::sync::watch::Receiver<u64>) {
+        let (Some(me), Some(kept)) = (self.me(), self.kept()) else {
+            return;
+        };
+        if !kept.follow(organization) {
+            return;
+        }
+        let unsure = self.notifier().unsure();
+        tokio::spawn(refreshing(me, organization, wake, unsure));
     }
 
     /// What a read for the organization `on` reads is begun under: the
@@ -2285,6 +2316,40 @@ async fn by_words(
     scored.sort_by(|a, b| b.1.total_cmp(&a.1));
     scored.truncate(most);
     Ok(scored)
+}
+
+/// Reads again, after each change `wake` hears, the answers of
+/// `organization` asked for lately, until none is, the service is gone, or
+/// the listener may have changed channels (`unsure` moved); then lets the
+/// organization go, for the next answer kept to start another. A change
+/// during a refresh is read once more after it.
+async fn refreshing(
+    me: std::sync::Weak<Server>,
+    organization: Uuid,
+    mut wake: tokio::sync::watch::Receiver<u64>,
+    unsure: u64,
+) {
+    while wake.changed().await.is_ok() {
+        tokio::time::sleep(crate::kept::SETTLE).await;
+        wake.borrow_and_update();
+        let Some(server) = me.upgrade() else { return };
+        let Some(kept) = server.kept() else { return };
+        let recipes = kept.recipes(organization);
+        if recipes.is_empty() || server.notifier().unsure() != unsure {
+            kept.unfollow(organization);
+            return;
+        }
+        for (_, recipe) in recipes {
+            let Ok(request) = Request::get(recipe.uri).body(Bytes::new()) else {
+                continue;
+            };
+            // What it reads is kept, or not, as any read's is.
+            let _ = server.route(recipe.route, &recipe.caller, &request).await;
+        }
+    }
+    if let Some(kept) = me.upgrade().as_deref().and_then(Server::kept) {
+        kept.unfollow(organization);
+    }
 }
 
 /// The items a person leaves out of an approval, from the body

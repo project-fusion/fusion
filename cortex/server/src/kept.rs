@@ -31,6 +31,13 @@
 //! died with no word from either end would hear no change, so a dead one is
 //! found within seconds and made again.
 //!
+//! **A change refreshes what was kept.** After an organization's change is
+//! heard, one task for that organization waits [`SETTLE`], so a burst is
+//! read once, then reads again the answers asked for within [`RECENT`], at
+//! most [`REFRESH_MOST`]. Until it has, a reader finds nothing kept and
+//! reads afresh: a refresh only puts back what a change ended, and never
+//! serves what was there before.
+//!
 //! **Nothing is kept longer than [`FRESH`]**, so a notification lost while
 //! the listening connection reconnects, or one sent before this instance
 //! listened, delays a change by at most that long. Only answers that hold
@@ -39,12 +46,12 @@
 //! the token's kind, the caller's role and account, and the path and query.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::Mutex,
     time::{Duration, Instant},
 };
 
-use hyper::{body::Bytes, HeaderMap, StatusCode};
+use hyper::{body::Bytes, HeaderMap, StatusCode, Uri};
 use tokio::sync::watch;
 use uuid::Uuid;
 
@@ -90,6 +97,33 @@ pub(crate) struct Answers {
     /// the schema's oid, which changes only when the schema is made again,
     /// so it is read again after [`CHANNEL_FRESH`] and kept no longer.
     channels: Mutex<HashMap<Uuid, (String, Instant, u64)>>,
+    /// How to read each kept answer again, kept past its answer's end so a
+    /// change can refresh it.
+    recipes: Mutex<HashMap<(Uuid, String), Recipe>>,
+    /// The organizations a refresh task follows now: one each.
+    refreshing: Mutex<HashSet<Uuid>>,
+}
+
+/// How long after a change a refresh waits, so a burst of changes is read
+/// again once.
+pub const SETTLE: Duration = Duration::from_millis(250);
+
+/// How long after its last reader an answer is still read again on a
+/// change: an answer nobody asks for is left to go.
+pub const RECENT: Duration = Duration::from_secs(60);
+
+/// The most answers of one organization read again on a change, the most
+/// recently asked for first.
+pub const REFRESH_MOST: usize = 8;
+
+/// What it takes to read a kept answer again: the route, who asked, and
+/// what they asked, and when it was last asked for.
+#[derive(Clone, Debug)]
+pub(crate) struct Recipe {
+    pub route: crate::routes::Route,
+    pub caller: crate::tokens::Caller,
+    pub uri: Uri,
+    pub asked_at: Instant,
 }
 
 /// The longest an organization's change channel is kept before it is read
@@ -122,6 +156,14 @@ impl Answers {
         let wanted = (organization, key.to_owned());
         let answer = answers.get(&wanted)?;
         if answer.at.elapsed() < FRESH && *answer.wake.borrow() == answer.seen {
+            if let Some(recipe) = self
+                .recipes
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .get_mut(&wanted)
+            {
+                recipe.asked_at = Instant::now();
+            }
             return Some(Kept {
                 status: answer.status,
                 headers: answer.headers.clone(),
@@ -199,6 +241,60 @@ impl Answers {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .retain(|(kept, _), _| *kept != organization);
+    }
+
+    /// How many answers are kept for `organization`, fresh or not.
+    pub(crate) fn count(&self, organization: Uuid) -> usize {
+        self.held
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .keys()
+            .filter(|(kept, _)| *kept == organization)
+            .count()
+    }
+
+    /// Notes how to read the answer for `organization` at `key` again.
+    pub(crate) fn noted(&self, organization: Uuid, key: &str, recipe: Recipe) {
+        self.recipes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert((organization, key.to_owned()), recipe);
+    }
+
+    /// The answers of `organization` asked for within [`RECENT`], at most
+    /// [`REFRESH_MOST`], the most recently asked for first, with their keys;
+    /// older ones are let go.
+    pub(crate) fn recipes(&self, organization: Uuid) -> Vec<(String, Recipe)> {
+        let mut recipes = self
+            .recipes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        recipes.retain(|_, recipe| recipe.asked_at.elapsed() < RECENT);
+        let mut found: Vec<(String, Recipe)> = recipes
+            .iter()
+            .filter(|((kept, _), _)| *kept == organization)
+            .map(|((_, key), recipe)| (key.clone(), recipe.clone()))
+            .collect();
+        found.sort_by_key(|(_, recipe)| std::cmp::Reverse(recipe.asked_at));
+        found.truncate(REFRESH_MOST);
+        found
+    }
+
+    /// Notes a refresh task following `organization`, and whether none
+    /// did before.
+    pub(crate) fn follow(&self, organization: Uuid) -> bool {
+        self.refreshing
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(organization)
+    }
+
+    /// Notes that no refresh task follows `organization` now.
+    pub(crate) fn unfollow(&self, organization: Uuid) {
+        self.refreshing
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&organization);
     }
 
     /// `organization`'s change channel, where it was read within
@@ -397,6 +493,58 @@ mod tests {
         );
         answers.forget_channel(organization);
         assert_eq!(answers.channel(organization, 0), None);
+    }
+
+    #[test]
+    fn a_refresh_reads_again_only_what_was_asked_for_lately_and_at_most_some() {
+        let answers = Answers::default();
+        let organization = Uuid::now_v7();
+        let caller = crate::tokens::Caller {
+            kind: crate::tokens::Kind::View,
+            organization,
+            account: "alice".to_owned(),
+            role: crate::authorize::Role::Member,
+            signed_in_at: chrono::Utc::now(),
+            issued_at: chrono::Utc::now(),
+            expires_at: chrono::Utc::now(),
+            source: None,
+        };
+        for at in 0..=REFRESH_MOST {
+            answers.noted(
+                organization,
+                &format!("facts?after={at}"),
+                Recipe {
+                    route: crate::routes::Route::Facts,
+                    caller: caller.clone(),
+                    uri: Uri::from_static("/v1/o/facts"),
+                    asked_at: Instant::now(),
+                },
+            );
+        }
+        answers.noted(
+            organization,
+            "graph",
+            Recipe {
+                route: crate::routes::Route::Graph,
+                caller,
+                uri: Uri::from_static("/v1/o/graph"),
+                asked_at: Instant::now() - RECENT,
+            },
+        );
+        let found = answers.recipes(organization);
+        assert_eq!(found.len(), REFRESH_MOST, "at most");
+        assert!(
+            found.iter().all(|(key, _)| key != "graph"),
+            "nobody asked lately"
+        );
+        assert!(
+            answers.recipes(Uuid::now_v7()).is_empty(),
+            "one organization's"
+        );
+        assert!(answers.follow(organization));
+        assert!(!answers.follow(organization), "one task each");
+        answers.unfollow(organization);
+        assert!(answers.follow(organization));
     }
 
     #[test]
