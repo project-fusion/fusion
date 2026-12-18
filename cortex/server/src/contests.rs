@@ -25,15 +25,19 @@ pub(crate) const STEP: &str = "
     );
 ";
 
-/// The log of re-checks an owner asked for: when, who, and how many parked
-/// facts each put back for the worker.
+/// The log of re-checks an owner asked for that put any fact back: when,
+/// who, and which facts.
 pub(crate) const RECHECKS_STEP: &str = "
     CREATE TABLE IF NOT EXISTS contest_rechecks (
         at TIMESTAMPTZ NOT NULL DEFAULT now(),
         author TEXT NOT NULL,
-        facts INTEGER NOT NULL
+        facts UUID[] NOT NULL
     );
 ";
+
+/// How long after a re-check that put facts back another is refused, so a
+/// fact whose check always fails is not paid for again and again.
+pub const RECHECK_COOLDOWN: Duration = Duration::hours(1);
 
 /// How long a claim holds a fact for the worker that took it: longer than a
 /// pass of the most facts, each in calls of its own, takes.
@@ -111,37 +115,57 @@ pub async fn finish(held: &Database, checked: &[Uuid], failing: &[Uuid]) -> Resu
 }
 
 /// Puts every current fact whose check was parked back for the worker, with
-/// its tries counted from none, and logs who asked and how many it put back,
-/// in one transaction. A fact checked already, or still under its tries, is
-/// left as it is.
+/// its tries counted from none, and logs who asked and which facts, in one
+/// transaction; returns how many. A fact checked already, still under its
+/// tries, or replaced is left as it is. A call that puts nothing back logs
+/// nothing.
 ///
 /// # Errors
 ///
-/// A refusal where the tables cannot be written.
-pub async fn recheck_parked(held: &Database, author: &str) -> Result<i64, Refusal> {
+/// A refusal where the tables cannot be written, or `429` within
+/// [`RECHECK_COOLDOWN`] of a re-check that put facts back.
+pub async fn recheck_parked(held: &Database, author: &str) -> Result<usize, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
-    let facts: i64 = sqlx::query_scalar(
-        "WITH put AS (
-             UPDATE contest_checks c SET attempts = 0, claimed_until = NULL
-                 FROM facts f
-                 WHERE f.id = c.fact AND f.superseded_by IS NULL
-                   AND c.checked_at IS NULL AND c.attempts >= $1
-                 RETURNING c.fact
-         )
-         SELECT COUNT(*) FROM put",
-    )
-    .bind(ATTEMPTS)
-    .fetch_one(&mut *tx)
-    .await
-    .map_err(failed)?;
-    sqlx::query("INSERT INTO contest_rechecks (author, facts) VALUES ($1, $2)")
-        .bind(author)
-        .bind(i32::try_from(facts).unwrap_or(i32::MAX))
+    // One re-check at a time in an organization, so two calls at once
+    // cannot both pass the cooldown.
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtext('contest_rechecks:' || current_schema()))")
         .execute(&mut *tx)
         .await
         .map_err(failed)?;
+    let recent: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM contest_rechecks WHERE at > now() - $1)")
+            .bind(RECHECK_COOLDOWN)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(failed)?;
+    if recent {
+        return Err(Refusal::new(
+            429,
+            "too_soon",
+            "Parked facts were checked again in the last hour: try again later.",
+        ));
+    }
+    let facts: Vec<Uuid> = sqlx::query_scalar(
+        "UPDATE contest_checks c SET attempts = 0, claimed_until = NULL
+             FROM facts f
+             WHERE f.id = c.fact AND f.superseded_by IS NULL
+               AND c.checked_at IS NULL AND c.attempts >= $1
+             RETURNING c.fact",
+    )
+    .bind(ATTEMPTS)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(failed)?;
+    if !facts.is_empty() {
+        sqlx::query("INSERT INTO contest_rechecks (author, facts) VALUES ($1, $2)")
+            .bind(author)
+            .bind(&facts)
+            .execute(&mut *tx)
+            .await
+            .map_err(failed)?;
+    }
     tx.commit().await.map_err(failed)?;
-    Ok(facts)
+    Ok(facts.len())
 }
 
 /// Every current fact's id, in the order they were written.

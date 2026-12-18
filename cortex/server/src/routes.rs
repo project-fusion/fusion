@@ -903,7 +903,8 @@ impl Server {
     /// `POST contests/recheck`: the owner's re-check of the facts whose
     /// contest check failed until it was parked, such as checks a release
     /// could not finish. Each fact is checked once more, and paid for again;
-    /// the service logs who asked and how many.
+    /// the service logs who asked and which facts, and refuses another
+    /// re-check within an hour of one that put facts back.
     async fn recheck_parked(on: &On<'_>) -> Answered {
         if on.caller.role != crate::authorize::Role::Owner {
             return Err(Refusal::forbidden(

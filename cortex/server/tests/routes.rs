@@ -41,6 +41,7 @@ const SIGN_INS: &[&str] = &[
     "page-carol",
     "old-carol",
     "cli-dana",
+    "page-dana",
 ];
 
 struct Platform {
@@ -3215,21 +3216,36 @@ async fn a_map_reads_the_newest_facts_compactly_and_a_member_reads_every_contest
 #[tokio::test]
 async fn an_owner_puts_parked_contest_checks_back_and_the_service_logs_it() {
     within(|world| async move {
+        // From a session, with nothing parked: nothing put back, nothing logged.
+        let (status, answer) = world
+            .call("page-dana", Method::POST, "contests/recheck", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(answer["rechecked"], 0);
+
         let parked = a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
         let trying = a_fact(&world, "alice", "share", "Deploys are on Mondays.").await;
         let checked = a_fact(&world, "alice", "share", "Deploys are on Sundays.").await;
+        let replaced = a_fact(&world, "alice", "share", "Deploys are on Tuesdays.").await;
         let held = world.stores.held(world.organization).unwrap();
         let mut transaction = held.begin().await.unwrap();
         sqlx::query(
             "INSERT INTO contest_checks (fact, attempts, checked_at) VALUES
-                 ($1, 3, NULL), ($2, 1, NULL), ($3, 0, now())",
+                 ($1, 3, NULL), ($2, 1, NULL), ($3, 0, now()), ($4, 3, NULL)",
         )
         .bind(parked.id.0)
         .bind(trying.id.0)
         .bind(checked.id.0)
+        .bind(replaced.id.0)
         .execute(&mut *transaction)
         .await
         .unwrap();
+        sqlx::query("UPDATE facts SET superseded_by = $2 WHERE id = $1")
+            .bind(replaced.id.0)
+            .bind(checked.id.0)
+            .execute(&mut *transaction)
+            .await
+            .unwrap();
         transaction.commit().await.unwrap();
 
         for who in ["cli-bob", "page-carol"] {
@@ -3246,7 +3262,12 @@ async fn an_owner_puts_parked_contest_checks_back_and_the_service_logs_it() {
             .call("cli-dana", Method::POST, "contests/recheck", json!({}))
             .await;
         assert_eq!(status, StatusCode::OK, "{answer}");
-        assert_eq!(answer["rechecked"], 1, "the parked fact alone");
+        assert_eq!(answer["rechecked"], 1, "the parked current fact alone");
+        let (status, answer) = world
+            .call("cli-dana", Method::POST, "contests/recheck", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{answer}");
+        assert_eq!(answer["error"]["code"], "too_soon");
 
         let mut transaction = held.begin().await.unwrap();
         let attempts: Vec<(Uuid, i32)> =
@@ -3254,10 +3275,11 @@ async fn an_owner_puts_parked_contest_checks_back_and_the_service_logs_it() {
                 .fetch_all(&mut *transaction)
                 .await
                 .unwrap();
-        let log: Vec<(String, i32)> = sqlx::query_as("SELECT author, facts FROM contest_rechecks")
-            .fetch_all(&mut *transaction)
-            .await
-            .unwrap();
+        let log: Vec<(String, Vec<Uuid>)> =
+            sqlx::query_as("SELECT author, facts FROM contest_rechecks")
+                .fetch_all(&mut *transaction)
+                .await
+                .unwrap();
         transaction.commit().await.unwrap();
         assert!(
             attempts.contains(&(parked.id.0, 0)),
@@ -3267,10 +3289,14 @@ async fn an_owner_puts_parked_contest_checks_back_and_the_service_logs_it() {
             attempts.contains(&(trying.id.0, 1)),
             "a fact still trying keeps its count"
         );
+        assert!(
+            attempts.contains(&(replaced.id.0, 3)),
+            "a replaced fact stays parked"
+        );
         assert_eq!(
             log,
-            vec![("account:dana".to_owned(), 1)],
-            "who asked, and how many"
+            vec![("account:dana".to_owned(), vec![parked.id.0])],
+            "one row, for the call that put a fact back: who asked, and which"
         );
     })
     .await;
