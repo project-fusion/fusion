@@ -17,6 +17,7 @@
 //! was written to, in its body and in the `cortex-schema` header, and a client
 //! draws a field or a kind it does not know as nothing new.
 
+pub mod activity;
 mod authorize;
 pub mod contests;
 mod http;

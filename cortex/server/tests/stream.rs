@@ -115,6 +115,7 @@ async fn world(recheck: Duration) -> Option<World> {
         members: Mutex::new(HashMap::from([
             ("alice".to_owned(), Role::Member),
             ("bob".to_owned(), Role::Member),
+            ("carol".to_owned(), Role::Admin),
         ])),
     });
     let (keys, pkcs8) = Keys::generate("k1").unwrap();
@@ -322,6 +323,126 @@ async fn a_stream_closes_when_its_person_is_removed_or_its_token_runs_out() {
         })
         .await;
         assert_eq!(seen.last().unwrap().1["why"], "expired");
+    })
+    .await;
+}
+
+impl World {
+    async fn activity(&self, token: &str, query: &str) -> (StatusCode, Value) {
+        let response = self
+            .send(token, Method::GET, &format!("activity{query}"), json!({}))
+            .await;
+        let status = response.status();
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
+    }
+}
+
+#[tokio::test]
+async fn activity_reads_a_span_of_the_log_newest_first_in_pages() {
+    within(Duration::from_secs(60), |world| async move {
+        world.share("The staging site resets every Sunday").await;
+        world.share("Deploys freeze on Fridays").await;
+        let member = world.token(Kind::Member, "bob", chrono::Duration::minutes(10));
+        let (status, week) = world.activity(&member, "").await;
+        assert_eq!(status, StatusCode::OK);
+        let rows = week["changes"].as_array().unwrap();
+        assert_eq!(
+            rows.len(),
+            2,
+            "two episodes, with no worker to draw facts: {week}"
+        );
+        let seqs: Vec<i64> = rows
+            .iter()
+            .map(|row| row["seq"].as_i64().unwrap())
+            .collect();
+        assert!(
+            seqs.windows(2).all(|pair| pair[0] > pair[1]),
+            "newest first"
+        );
+        assert_eq!(week["next"], Value::Null, "one page holds it");
+        assert!(week["settings"].is_array(), "the first page names settings");
+
+        let (_, first) = world.activity(&member, "?most=1").await;
+        let next = first["next"].as_i64().expect("a full page names the next");
+        assert_eq!(first["changes"][0]["seq"].as_i64(), Some(seqs[0]));
+        let (_, second) = world
+            .activity(&member, &format!("?most=1&before={next}"))
+            .await;
+        assert_eq!(second["changes"][0]["seq"].as_i64(), Some(seqs[1]));
+        assert_eq!(
+            second["settings"],
+            Value::Null,
+            "only the first page names settings"
+        );
+
+        let (_, recorded) = world.activity(&member, "?kinds=episode.recorded").await;
+        let recorded = recorded["changes"].as_array().unwrap();
+        assert_eq!(recorded.len(), 2);
+        assert!(recorded[0]["summary"]
+            .as_str()
+            .is_some_and(|text| text.contains("Fridays")));
+        assert_eq!(
+            recorded[0]["source"],
+            Value::Null,
+            "a person shared it, no source"
+        );
+        let (_, none) = world.activity(&member, "?kinds=fact.contested").await;
+        assert_eq!(none["changes"], json!([]));
+
+        let (_, before) = world
+            .activity(
+                &member,
+                "?since=2020-01-01T00:00:00Z&until=2020-01-08T00:00:00Z",
+            )
+            .await;
+        assert_eq!(before["changes"], json!([]), "nothing outside the span");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn activity_refuses_a_bad_span_and_anyone_not_a_member() {
+    within(Duration::from_secs(60), |world| async move {
+        let member = world.token(Kind::Member, "bob", chrono::Duration::minutes(10));
+        for query in [
+            "?since=yesterday",
+            "?since=2026-01-01T00:00:00Z&until=2026-12-01T00:00:00Z",
+            "?kinds=fact.made-up",
+            "?most=0",
+            "?before=-3",
+        ] {
+            let (status, _) = world.activity(&member, query).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{query}");
+        }
+        let stranger = world.token(Kind::Member, "mallory", chrono::Duration::minutes(10));
+        let (status, _) = world.activity(&stranger, "").await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn activity_names_a_setting_changed_in_the_span_and_who_changed_it() {
+    within(Duration::from_secs(60), |world| async move {
+        let admin = world.token(Kind::View, "carol", chrono::Duration::minutes(10));
+        let changed = world
+            .send(
+                &admin,
+                Method::PUT,
+                "settings",
+                json!({ "unverified_in_projects": true }),
+            )
+            .await;
+        assert_eq!(changed.status(), StatusCode::OK);
+        let member = world.token(Kind::Member, "bob", chrono::Duration::minutes(10));
+        let (_, week) = world.activity(&member, "").await;
+        let settings = week["settings"].as_array().unwrap();
+        assert_eq!(settings.len(), 1, "{week}");
+        assert_eq!(settings[0]["kind"], "setting.changed");
+        assert_eq!(settings[0]["setting"], "unverified_in_projects");
+        assert_eq!(settings[0]["value"], true);
+        assert!(settings[0]["by"].as_str().unwrap().contains("carol"));
     })
     .await;
 }

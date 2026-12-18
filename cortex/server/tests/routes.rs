@@ -3978,3 +3978,69 @@ async fn the_contested_read_pairs_a_contest_of_a_replaced_fact_with_what_stands(
     })
     .await;
 }
+
+#[tokio::test]
+async fn activity_names_the_source_item_kind_of_an_episode_so_a_week_counts_its_pull_requests() {
+    within(|world| async move {
+        world
+            .call(
+                "page-carol",
+                Method::PUT,
+                "sources/feed",
+                json!({ "scopes": ["helix"], "kinds": ["pr", "decision"], "writer": "owner" }),
+            )
+            .await;
+        let token = world.source_token("cli-carol", "feed").await.unwrap();
+        let pr = item(
+            "pr:fusion#7",
+            "pr",
+            "helix",
+            "Moves the legend under the map.",
+            "github:alice",
+        );
+        let decision = item(
+            "decision:d1",
+            "decision",
+            "helix",
+            "The legend stays under the map.",
+            "person:owner",
+        );
+        let (status, answer) = world
+            .call_with(
+                &token,
+                Method::POST,
+                "sources/feed/episodes",
+                json!({ "items": [pr, decision] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+
+        let (status, week) = world
+            .call(
+                "cli-bob",
+                Method::GET,
+                "activity?kinds=episode.recorded",
+                json!({}),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{week}");
+        let kinds: Vec<&str> = week["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|row| row["source"]["kind"].as_str())
+            .collect();
+        assert_eq!(
+            kinds.iter().filter(|kind| **kind == "pr").count(),
+            1,
+            "{week}"
+        );
+        assert_eq!(kinds.iter().filter(|kind| **kind == "decision").count(), 1);
+        let settings = week["settings"].as_array().unwrap();
+        assert_eq!(settings.len(), 1, "{week}");
+        assert_eq!(settings[0]["kind"], "source.approved");
+        assert_eq!(settings[0]["source"], "feed");
+        assert!(settings[0]["by"].as_str().unwrap().contains("carol"));
+    })
+    .await;
+}
