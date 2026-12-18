@@ -175,6 +175,29 @@ Where team memory cannot be read, as with no sign-in, the context says so
 under Not Read and prints the rest. `--no-team` leaves team memory out, so the
 item's title goes to no service.
 
+### Measuring Team Memory
+
+`cortex measure` reads team memory as `cortex recall` does, writes nothing to
+it, and reports each rate with its 95 percent bounds.
+
+```bash
+cortex measure recall --set questions.json
+cortex measure replay --set items.json --runs 3
+```
+
+- **`recall`** asks each question of a set and checks the facts given against
+  the phrases its answer holds. A question with no answer is one memory should
+  not know, and scores when no fact is given. It reports what was answered,
+  cited, and found only among facts left out, and the same measures at score
+  floors from 0.1 to 0.5.
+- **`replay`** gives the configured model each item's brief twice, without and
+  with the facts recall finds for it, and has the model judge each plan
+  against the item's rule with no memory in view. It runs no tool, so it
+  measures what an agent says it will do. Each brief and its facts go to the
+  configured model.
+- **`--held`** counts facts a person has not confirmed yet, as a member of the
+  team sees them. A contested fact is never given.
+
 ## Scopes
 
 `cortex context` shows only what is in the scopes `--read` names:
