@@ -187,6 +187,98 @@
     ".      .     .      full";
 }
 
+/* **One control surface, for the controls and the legend alike** (the owner,
+   from the Workbench review, December 17, 2026). The graph's `material`
+   decides the fill, the blur, and the edge, and the zoom column and every
+   legend group draw the same three. Solid is the overlay a floating panel is
+   drawn on, with its floating edge. */
+[part="region"] {
+  --_graph-control-backdrop: none;
+  --_graph-control-edge: var(--helix-color-border-floating);
+  --_graph-control-fill: var(
+    --viewport-control-background-color,
+    var(--helix-color-surface-overlay)
+  );
+  --_graph-control-lift: var(--helix-shadow-floating);
+}
+
+:host([material="glass"]) [part="region"] {
+  --_graph-control-backdrop: var(--helix-material-backdrop);
+  --_graph-control-edge: var(--helix-material-border);
+  --_graph-control-fill: var(--viewport-control-background-color, var(--helix-material-panel));
+  --_graph-control-lift: var(--helix-material-highlight), var(--helix-shadow-floating);
+}
+
+:host([material="frosted"]) [part="region"] {
+  --_graph-control-backdrop: blur(var(--helix-material-blur-lg));
+  --_graph-control-edge: var(--helix-material-border);
+  --_graph-control-fill: var(
+    --viewport-control-background-color,
+    var(--helix-material-translucent-strong)
+  );
+}
+
+:host([material="clear"]) [part="region"] {
+  --_graph-control-backdrop: var(--helix-material-clear-backdrop);
+  --_graph-control-edge: var(--helix-material-border);
+  --_graph-control-fill: var(--viewport-control-background-color, var(--helix-material-clear));
+  --_graph-control-lift: var(--helix-material-highlight), var(--helix-shadow-floating);
+}
+
+/* **The zoom column is one surface**, the controls stacked in it with a
+   hairline between each, where the frame draws no pan buttons. Each button
+   keeps its material for its ink and its press, and gives its own ground,
+   edge, and lift to the column: as separate squares, three raised buttons
+   read as three things over the drawing. The buttons at either end take the
+   column's corner, less its edge, so a hover fills the corner it is in.
+   `transparent` draws no surface, and its buttons stand apart as before. */
+:host(:not([material="transparent"])) [part="controls"]:not(:has([part="pan-up"])) {
+  --icon-button-backdrop: none;
+  --icon-button-background-color: transparent;
+  --icon-button-background-color-active: color-mix(
+    in oklab,
+    var(--helix-color-foreground) 16%,
+    transparent
+  );
+  --icon-button-background-color-hover: color-mix(
+    in oklab,
+    var(--helix-color-foreground) 8%,
+    transparent
+  );
+  --icon-button-border-width: 0px;
+  --icon-button-radius: var(--helix-radii-none);
+  --icon-button-shadow: 0 0 0 transparent;
+  --_graph-control-corner: calc(var(--helix-radii-sm) - var(--helix-border-thin));
+
+  backdrop-filter: var(--_graph-control-backdrop);
+  background-color: var(--_graph-control-fill);
+  border: var(--helix-border-thin) solid var(--_graph-control-edge);
+  border-radius: var(--helix-radii-sm);
+  box-shadow: var(--_graph-control-lift);
+  gap: var(--helix-space-none);
+}
+
+:host(:not([material="transparent"]))
+  [part="controls"]:not(:has([part="pan-up"]))
+  > [part]
+  ~ [part] {
+  border-block-start: var(--helix-border-thin) solid var(--_graph-control-edge);
+}
+
+:host(:not([material="transparent"]))
+  [part="controls"]:not(:has([part="pan-up"]))
+  > [part]:first-child {
+  --button-radius-start-end: var(--_graph-control-corner);
+  --button-radius-start-start: var(--_graph-control-corner);
+}
+
+:host(:not([material="transparent"]))
+  [part="controls"]:not(:has([part="pan-up"]))
+  > [part]:not(:has(~ [part])) {
+  --button-radius-end-end: var(--_graph-control-corner);
+  --button-radius-end-start: var(--_graph-control-corner);
+}
+
 /* **The legend, at the drawing's bottom start**, clear of the controls'
    column at its end, wrapping upward where its groups are many. */
 [part="legend"] {
@@ -319,6 +411,30 @@
   :host(:not([controls-placement]))
     [part="controls"]:has([part="notes-toggle"]):not(:has([part="pan-up"])) {
     grid-template-areas: "zoomin zoomout notes full";
+  }
+
+  /* In a row, the hairlines stand between the controls and the corners are
+     the row's ends. */
+  :host(:not([controls-placement], [material="transparent"]))
+    [part="controls"]:not(:has([part="pan-up"]))
+    > [part]
+    ~ [part] {
+    border-block-start: none;
+    border-inline-start: var(--helix-border-thin) solid var(--_graph-control-edge);
+  }
+
+  :host(:not([controls-placement], [material="transparent"]))
+    [part="controls"]:not(:has([part="pan-up"]))
+    > [part]:first-child {
+    --button-radius-end-start: var(--_graph-control-corner);
+    --button-radius-start-end: var(--helix-radii-none);
+  }
+
+  :host(:not([controls-placement], [material="transparent"]))
+    [part="controls"]:not(:has([part="pan-up"]))
+    > [part]:not(:has(~ [part])) {
+    --button-radius-end-start: var(--helix-radii-none);
+    --button-radius-start-end: var(--_graph-control-corner);
   }
 
   :host(:not([controls-placement]))
@@ -696,6 +812,35 @@
 
 [part~="legend-item-hidden"] [part="legend-swatch"] {
   background-color: transparent;
+}
+
+/* **On glass or frosted, a group is drawn as the controls are**: the same
+   fill, blur, and edge, at the same height and corner, so the legend and the
+   zoom column read as one set of controls over the drawing. Flat, as above.
+   A clear graph keeps the opaque groups: clear's light ink is set on the
+   controls themselves, and the legend's names would sit dark on the dim. */
+:host([material="glass"]) [part~="legend-item"],
+:host([material="glass"]) [part="legend-more"],
+:host([material="frosted"]) [part~="legend-item"],
+:host([material="frosted"]) [part="legend-more"] {
+  backdrop-filter: var(--_graph-control-backdrop);
+  background-color: var(--_graph-control-fill);
+  border-color: var(--_graph-control-edge);
+}
+
+:host([material="glass"]) [part~="legend-item-focused"],
+:host([material="frosted"]) [part~="legend-item-focused"] {
+  background-color: color-mix(
+    in oklab,
+    var(--_graph-swatch, var(--helix-color-foreground-muted)) 14%,
+    var(--_graph-control-fill)
+  );
+  border-color: var(--_graph-swatch, var(--helix-color-foreground-muted));
+}
+
+:host([material="glass"]) [part="legend-more"][aria-expanded="true"],
+:host([material="frosted"]) [part="legend-more"][aria-expanded="true"] {
+  border-color: var(--helix-color-foreground);
 }
 
 /* The bar that narrows the list, drawn as the listbox draws its filter: the
