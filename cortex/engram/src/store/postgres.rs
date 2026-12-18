@@ -1170,13 +1170,19 @@ impl Postgres {
         let mut transaction = self.database.snapshot().await?;
         times.begin = started.elapsed();
         let asked = std::time::Instant::now();
+        let mut ended = asked;
         let mut sets: Vec<Vec<PgRow>> = vec![Vec::new()];
         {
             let mut answers =
                 sqlx::raw_sql(sqlx::AssertSqlSafe(batch.join(";\n"))).fetch_many(&mut *transaction);
             while let Some(answer) = answers.try_next().await.map_err(storage_error)? {
                 match answer {
-                    sqlx::Either::Left(_) => sets.push(Vec::new()),
+                    sqlx::Either::Left(_) => {
+                        let now = std::time::Instant::now();
+                        times.statements.push(now - ended);
+                        ended = now;
+                        sets.push(Vec::new());
+                    }
                     sqlx::Either::Right(row) => {
                         if let Some(set) = sets.last_mut() {
                             set.push(row);
@@ -2704,12 +2710,17 @@ pub struct Change {
 /// How long each step of a batched read took: beginning its snapshot,
 /// the batch's answer (one round trip, and the database's work), the
 /// commit, and building what was read.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReadTimes {
     pub begin: std::time::Duration,
     pub batch: std::time::Duration,
     pub commit: std::time::Duration,
     pub build: std::time::Duration,
+    /// Each statement of the batch, in order: the time from the one before
+    /// it ending (the first, from the batch being sent) to its own result.
+    /// The database answers a batch's statements one after another, so this
+    /// is each statement's own work, and the round trip is in the first.
+    pub statements: Vec<std::time::Duration>,
 }
 
 /// A page of a shared store's current facts, and where the change log stood

@@ -6,7 +6,7 @@
 //! its own; a view token from a person's own session reads, approves,
 //! confirms, and makes every decision about someone else's memory.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, fmt::Write as _};
 
 use chrono::Utc;
 use fusion_cortex_core::{postgres::Database, Error, Id};
@@ -357,6 +357,24 @@ fn timed(
         ms(shaped),
         ms(written),
     );
+    // Each statement of the batch by name, in the order the store sends
+    // them: what the database spent on each.
+    let names = [
+        "facts",
+        "sources",
+        "reinforcements",
+        "episodes",
+        "pending",
+        "total",
+        "contests",
+        "newest",
+        "touched",
+        "links",
+    ];
+    let mut timing = timing;
+    for (name, taken) in names.iter().zip(&times.statements) {
+        let _ = write!(timing, ", q-{name};dur={:.1}", ms(*taken));
+    }
     if let Ok(value) = hyper::header::HeaderValue::from_str(&timing) {
         sent.headers_mut().insert("server-timing", value);
     }
