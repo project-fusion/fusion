@@ -223,6 +223,8 @@ impl Server {
 
     /// The answer to `request`, whose body has been read whole.
     pub async fn respond(&self, request: Request<Bytes>) -> Response<Body> {
+        let started = std::time::Instant::now();
+        let mut checked = None;
         let path: Vec<&str> = request.uri().path().trim_matches('/').split('/').collect();
         let answered = match (request.method(), path.as_slice()) {
             (&Method::GET, ["health"]) => Ok(answer(StatusCode::OK, json!({ "ok": true }))),
@@ -233,7 +235,10 @@ impl Server {
             (method, ["v1", organization, rest @ ..]) => {
                 match (organization.parse::<Uuid>(), Route::of(method, rest)) {
                     (Ok(organization), Some(route)) => {
-                        match self.caller(&request, organization, route.takes()).await {
+                        let asking = std::time::Instant::now();
+                        let caller = self.caller(&request, organization, route.takes()).await;
+                        checked = Some(asking.elapsed());
+                        match caller {
                             Ok(caller) => self.route(route, &caller, &request).await,
                             Err(refusal) => Err(refusal),
                         }
@@ -243,7 +248,21 @@ impl Server {
             }
             _ => Err(Refusal::not_found("No such route.")),
         };
-        answered.unwrap_or_else(|refusal| refused(&refusal))
+        let mut response = answered.unwrap_or_else(|refusal| refused(&refusal));
+        // The whole request, and checking who asks, for a reader's tools:
+        // what the steps after them do not account for is the service's
+        // own waiting.
+        if let Some(checked) = checked {
+            crate::routes::add_timing(
+                &mut response,
+                &format!(
+                    "total;dur={:.1}, auth;dur={:.1}",
+                    crate::routes::ms(started.elapsed()),
+                    crate::routes::ms(checked)
+                ),
+            );
+        }
+        response
     }
 
     /// `POST /v1/token` and `POST /v1/view-token`: a platform sign-in, in

@@ -4104,7 +4104,9 @@ async fn a_graph_says_how_long_each_step_of_its_read_took() {
             .and_then(|value| value.to_str().ok())
             .unwrap_or_default()
             .to_owned();
-        for step in ["begin", "batch", "commit", "build", "shape", "write"] {
+        for step in [
+            "total", "auth", "open", "under", "begin", "batch", "commit", "build", "shape", "write",
+        ] {
             assert!(
                 timing.contains(&format!("{step};dur=")),
                 "{step} in {timing}"
@@ -4144,7 +4146,7 @@ async fn a_graph_read_afresh_says_its_steps_and_one_from_memory_says_kept() {
         let mut seen = Vec::new();
         for _ in 0..100 {
             let read = timing().await;
-            if read == "kept;dur=0" {
+            if read.contains("kept;dur=0") {
                 assert!(
                     seen.iter()
                         .any(|earlier: &String| earlier.contains("batch;dur=")),
