@@ -72,6 +72,16 @@ import { styles } from './date-input-root.css.js'
 @customElement('helix-date-input')
 export class HelixDateInput extends HelixHeadlessDateInput {
   /**
+   * How loud the field is. `ghost` is the inline field: it reads as text at
+   * rest, takes a well and a text cursor under the pointer, and draws a ring
+   * inside its own box while it is edited, so a row it sits in keeps its
+   * height. A `DataTable` opens its edited cells in it, and a details list can
+   * use it outside a table. An error rings it in the danger color.
+   */
+  @property({ reflect: true })
+  emphasis?: 'ghost'
+
+  /**
    * The list's surface: `frosted` or `glass`, as on `Menu` and `Popover`.
    *
    * Absent is the opaque overlay surface. `glass` is the page's translucent
@@ -91,15 +101,6 @@ export class HelixDateInput extends HelixHeadlessDateInput {
     new MaterialDefaultController(this)
   }
 
-  /**
-   * How loud the field is. `ghost` is the inline field: it reads as text at
-   * rest, takes a well and a text cursor under the pointer, and draws a ring
-   * inside its own box while it is edited, so a row it sits in keeps its
-   * height. A `DataTable` opens its edited cells in it, and a details list can
-   * use it outside a table. An error rings it in the danger color.
-   */
-  @property({ reflect: true })
-  emphasis?: 'ghost'
   static override tier = 'helix-'
 
   static override styles: CSSResultGroup = [
