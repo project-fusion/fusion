@@ -769,6 +769,12 @@ pub(crate) const DETAILS_STEP: &str = "
     ALTER TABLE source_items ADD COLUMN IF NOT EXISTS details JSONB;
 ";
 
+/// The step that finds a kind's items, which `GET items` reads, by an
+/// index, without reading every item.
+pub(crate) const KIND_STEP: &str = "
+    CREATE INDEX IF NOT EXISTS source_items_by_kind ON source_items (kind);
+";
+
 /// Whether `item` carries details other than the ones `before` kept.
 #[must_use]
 pub fn details_differ(item: &Item, before: &Held) -> bool {
