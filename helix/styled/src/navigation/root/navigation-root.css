@@ -49,10 +49,11 @@
   margin-inline: calc(var(--navigation-item-padding-inline) * -1);
 }
 
-/* A segmented track hangs as Toggle Group's does: no border, the outdent
-   before the edge, and an inset that is the outdent less the track's padding. */
+/* A segmented track hangs as Toggle Group's does: the thumb is the state
+   fill, so it starts the outdent before the edge, and each destination's inset
+   is the outdent. */
 :host([bleed][marker="segmented"]) {
-  --navigation-item-padding-inline: calc(var(--helix-space-fill-outdent) - var(--helix-space-2xs));
+  --navigation-item-padding-inline: var(--helix-space-fill-outdent);
 }
 
 /* The gliding highlight draws the hover wash, so an item draws none. */
@@ -401,10 +402,21 @@
   padding: var(--helix-space-2xs);
 }
 
-/* The track under `bleed`, which the rule over the host explains. */
+/* The track under `bleed` keeps its edge, drawn clear, and its padding, so
+   the thumb sits the same inset in on every side, and the track starts the
+   outdent and that inset before the edge. The thumb and the hover wash take a
+   row fill's corner and the track that corner plus the inset, so the two nest
+   at every density. The cap counts the hang: at `100%` the track came out
+   narrower than its destinations by the hang. */
 :host([bleed][marker="segmented"]) [part="nav"] {
-  border-width: 0;
-  margin-inline-start: calc(var(--helix-space-fill-outdent) * -1);
+  --_navigation-inset: calc(var(--helix-border-thin) + var(--helix-space-2xs));
+  border-color: transparent;
+  border-radius: calc(
+    var(--navigation-indicator-radius, var(--helix-radii-sm)) +
+    var(--_navigation-inset)
+  );
+  margin-inline-start: calc((var(--helix-space-fill-outdent) + var(--_navigation-inset)) * -1);
+  max-inline-size: calc(100% + var(--helix-space-fill-outdent) + var(--_navigation-inset));
 }
 
 /* **Toggle Group's thumb corner**, as segmented Tabs take it: `radii-inset`,
@@ -418,6 +430,14 @@
   background-color: var(--navigation-indicator-color, var(--helix-color-surface-overlay));
   border-radius: var(--navigation-indicator-radius, var(--helix-radii-inset));
   box-shadow: var(--navigation-indicator-shadow, var(--helix-shadow-sm));
+}
+
+:host([bleed][marker="segmented"]) [part="highlight"] {
+  border-radius: var(--navigation-item-radius, var(--helix-radii-sm));
+}
+
+:host([bleed][marker="segmented"]) [part="indicator"] {
+  border-radius: var(--navigation-indicator-radius, var(--helix-radii-sm));
 }
 
 /* Down a column the rule and the bar stand along the inline end. Logical

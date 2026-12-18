@@ -103,7 +103,7 @@ import { HelixHeadlessTab } from '../tab/tab.js'
  * @anatomy panel
  * @practice {manual} Set `manual` where showing a panel is expensive. - Under `manual`, the arrow keys move focus without selecting.
  * @practice Put a control that adds a tab, such as a plus, beside the set. - The tab list then holds tabs alone.
- * @practice Set `bleed` on a `marker="segmented"` strip that starts a line on the content keyline. - The track then hangs 12px before the keyline as a selected row's fill does, and the first label lands on it.
+ * @practice Set `bleed` on a `marker="segmented"` strip that starts a line on the content keyline. - The thumb then hangs 12px before the keyline as a selected row's fill does, and the first label lands on it.
  * @documentation https://fusion.dev/design/components/tabs
  *
  * @slot - The tabs, as direct children of this element.

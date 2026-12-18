@@ -157,20 +157,44 @@
 }
 
 /* **Hanging on the keyline**, under `bleed`, the owner's rule of December 18,
-   2026. The groove starts the fill outdent before the group's edge and draws
-   no border, so it reads as a fill that hangs as a selected row does. Each
-   item's inset is the outdent less the groove's padding, which puts the first
-   label on the edge: 12 back, 4 of padding, and 8 of inset. A `plain` group
-   has no groove, and its thumb hangs the same way. */
+   2026. The thumb is the state fill, so it is the thumb that starts the fill
+   outdent before the group's edge, as a selected row's fill does, and each
+   item's inset is the outdent, which puts the first label on the edge. The
+   track keeps its border, drawn clear, and its padding, so the thumb sits the
+   same inset in on every side and the segments keep their height: the track
+   starts the outdent and that inset before the edge.
+
+   **Concentric at every density.** The thumb takes a row fill's corner and the
+   track that corner plus the inset between them, so the two curves nest. A
+   track the page rounds through `--toggle-group-radius` gives the thumb its
+   own corner less the inset, as the framed groove does, and a thumb the page
+   rounds through `--toggle-group-item-radius` gives the track its corner plus
+   the inset. A `plain` group has no edge, so its inset is the padding alone. */
 :host([bleed][marker="segmented"]) {
-  --toggle-item-padding-inline: calc(var(--helix-space-fill-outdent) - var(--helix-space-2xs));
+  --toggle-item-padding-inline: var(--helix-space-fill-outdent);
 }
 
 :host([bleed][marker="segmented"]) [part="track"] {
-  --_toggle-height: calc(var(--helix-size-control) - var(--helix-space-2xs) * 2);
-  border-width: 0;
+  --_toggle-inset: var(--helix-space-2xs);
+  --_toggle-radius: var(
+    --toggle-group-item-radius,
+    var(--_toggle-radius-hooked, var(--helix-radii-sm))
+  );
+  border-radius: var(--toggle-group-radius, calc(var(--_toggle-radius) + var(--_toggle-inset)));
+  margin-inline-start: calc((var(--helix-space-fill-outdent) + var(--_toggle-inset)) * -1);
+  /* **The cap counts the hang.** The row is the track's width less the
+     negative margin, so at `100%` the track came out that much narrower than
+     its segments, wrapped them onto two lines, and centered each label in a
+     full-width segment: measured in Chromium, the first label sat 19.7 pixels
+     past the edge it was meant to be on. */
+  max-inline-size: calc(100% + var(--helix-space-fill-outdent) + var(--_toggle-inset));
+}
+
+:host([bleed][marker="segmented"]:not([separation])) [part="track"] {
+  --_toggle-inset: calc(var(--helix-border-surface) + var(--helix-space-2xs));
+  --_toggle-radius-hooked: calc(var(--toggle-group-radius) - var(--_toggle-inset));
+  border-color: transparent;
   box-shadow: none;
-  margin-inline-start: calc(var(--helix-space-fill-outdent) * -1);
 }
 
 /* The segments share what is left over, and each label keeps the same space

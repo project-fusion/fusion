@@ -61,14 +61,15 @@ export class HelixNavigation extends HelixHeadlessNavigation {
    * Each destination's inset becomes `--helix-space-fill-outdent`, 12px, and
    * the navigation is pulled out by the same amount on each side, so a hover,
    * a press, or the current pill hangs 12px past the keyline and the words sit
-   * on it. Under `marker="segmented"` the track loses its border and starts
-   * 12px before the edge, with each inset shrunk by the track's padding, as
-   * Toggle Group and Tabs draw it. `underlined` and a collapsed column are
-   * left as they are, since the rule and the tiles have no words to align.
+   * on it. Under `marker="segmented"` the thumb hangs 12px past the edge and
+   * the track, with its padding and a clear edge, that much further, its
+   * corner the thumb's plus that inset, as Toggle Group and Tabs draw it.
+   * `underlined` and a collapsed column are left as they are, since the rule
+   * and the tiles have no words to align.
    *
-   * **Off by default**, because a navigation is often set
-   * flush in a bar or a sidebar that clips, and there the fill would be cut at
-   * its edge. The parent leaves the room.
+   * **Off by default**, because a navigation is often set flush in a bar or a
+   * sidebar that clips, and there the fill would be cut at its edge. The
+   * parent leaves the room.
    */
   @property({ reflect: true, type: Boolean })
   bleed = false

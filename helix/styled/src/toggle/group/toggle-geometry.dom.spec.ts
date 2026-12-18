@@ -148,10 +148,11 @@ if (hasLayout()) {
       expect(style.display).not.toContain('flex')
     })
 
-    /* The keyline rule of December 18, 2026: under `bleed` a segmented groove
-       draws no border and starts the fill outdent, 12px, before the group's
-       edge, and the first label lands on that edge. */
-    test('under `bleed`, a segmented groove hangs 12px and the first label is on the edge', async () => {
+    /* The keyline rule of December 18, 2026: under `bleed` the thumb, which
+       is the state fill, starts the fill outdent, 12px, before the group's
+       edge, and the first label lands on that edge. The track keeps its edge
+       and padding, so it starts that inset further out. */
+    test('under `bleed`, a segmented thumb hangs 12px and the first label is on the edge', async () => {
       const region = (await mount(
         `<div style="padding: 2rem"><helix-toggle-group label="Show" marker="segmented" bleed default-value="waiting">
           <helix-toggle value="waiting">Waiting</helix-toggle>
@@ -162,11 +163,45 @@ if (hasLayout()) {
       await settle(group)
       const edge = group.getBoundingClientRect().left
       const track = part(group, 'track') as HTMLElement
-      expect(edge - track.getBoundingClientRect().left).toBeCloseTo(12, 0)
-      expect(getComputedStyle(track).borderInlineStartWidth).toBe('0px')
+      const thumb = part(group, 'indicator') as HTMLElement
+      const style = getComputedStyle(track)
+      const inset =
+        Number.parseFloat(style.borderInlineStartWidth) +
+        Number.parseFloat(style.paddingInlineStart)
+      expect(inset).toBeGreaterThan(0)
+      expect(edge - thumb.getBoundingClientRect().left).toBeCloseTo(12, 0)
+      expect(edge - track.getBoundingClientRect().left).toBeCloseTo(12 + inset, 0)
+      /* Both segments on one line, so neither label is centered in a wrapped row. */
+      const [first, second] = [...region.querySelectorAll('helix-toggle')]
+      expect(second?.getBoundingClientRect().top).toBeCloseTo(
+        first?.getBoundingClientRect().top ?? 0,
+        0,
+      )
       const range = document.createRange()
-      range.selectNodeContents(region.querySelector('helix-toggle')?.firstChild as Node)
+      range.selectNodeContents(first?.firstChild as Node)
       expect(range.getBoundingClientRect().left).toBeCloseTo(edge, 0)
+    })
+
+    /* The owner's rule for a thumb in a track: its corner is the track's less
+       the whole inset between them, the edge and the padding, so the curves nest. */
+    test('under `bleed`, the thumb is concentric with its track', async () => {
+      const group = (await mount(
+        `<helix-toggle-group label="Show" marker="segmented" bleed default-value="waiting">
+          <helix-toggle value="waiting">Waiting</helix-toggle>
+          <helix-toggle value="done">Done</helix-toggle>
+        </helix-toggle-group>`,
+      )) as unknown as Updatable & HTMLElement
+      await settle(group)
+      const track = getComputedStyle(part(group, 'track') as HTMLElement)
+      const thumb = getComputedStyle(part(group, 'indicator') as HTMLElement)
+      const inset =
+        Number.parseFloat(track.borderInlineStartWidth) +
+        Number.parseFloat(track.paddingInlineStart)
+      expect(Number.parseFloat(thumb.borderStartStartRadius)).toBeGreaterThan(0)
+      expect(Number.parseFloat(track.borderStartStartRadius)).toBeCloseTo(
+        Number.parseFloat(thumb.borderStartStartRadius) + inset,
+        1,
+      )
     })
   })
 }
