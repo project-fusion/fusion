@@ -949,7 +949,7 @@ export const TOKENS: Token[] = [
   /* **How far a state fill hangs past the keyline, 12px**, decided with the
      keyline. A selected, hover, or focus fill starts this far before the
      keyline, with the same padding inside it, so the words stay on the line. A
-     segmented track under `bleed` hangs by it too. Fixed: it does not follow
+     segmented thumb under `bleed` hangs by it too. Fixed: it does not follow
      the density. Under `data-keyline` it is the bleed of a List, a Tree, a
      Table, and a Data Table. */
   ['space-fill-outdent', 'var(--helix-space-sm)'],

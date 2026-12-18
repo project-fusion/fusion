@@ -70,7 +70,7 @@ distance past it. Three rules:
 2. **A bordered control puts its outer edge on the keyline.** A button, a
    field, a select, or a framed switch sits on the line with its label padded
    inside. A borderless control, such as a ghost button, puts its words on the
-   line.
+   line: set `bleed` on a `ghost` Button.
 3. **A state fill hangs `--helix-space-fill-outdent`, 12px, before the
    keyline.** A selected, hover, or focus fill starts 12px before the line with
    12px of padding inside it, so the words stay on the line. The outdent does
@@ -88,8 +88,8 @@ fills by the outdent:
 ```
 
 A segmented Toggle Group, segmented Tabs, or a Navigation that starts a line
-takes `bleed` on the element. Its track loses its border and starts 12px
-before the keyline, so the first label lands on the line:
+takes `bleed` on the element. Its thumb starts 12px before the keyline, its
+track's edge is drawn clear, and the first label lands on the line:
 
 ```html
 <helix-toggle-group marker="segmented" bleed>…</helix-toggle-group>

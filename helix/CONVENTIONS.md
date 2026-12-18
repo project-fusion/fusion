@@ -1051,13 +1051,16 @@ rules, in the order a pane is built:
    of each row start on it.
 2. **A bordered control aligns by its outer edge.** A button, a field, a
    select, or a framed switch puts its border on the keyline and pads its label
-   inside. A borderless control, such as a ghost button, aligns by its words.
+   inside. A borderless control, such as a ghost button, aligns by its words:
+   a `ghost` Button takes `bleed`, which makes its inset the outdent less its
+   clear edge and pulls it back by the outdent, so its words sit on the keyline
+   and its hover fill hangs as a row's does.
 3. **A state fill hangs outward by a fixed outdent, 12px**,
    `--helix-space-fill-outdent`. A selected, hover, or focus fill starts 12px
    before the keyline with 12px of padding inside it, so its content stays on
-   the line. A segmented switch that starts a line is drawn hanging: its track
-   has no border and starts 12px before the keyline, and the active segment's
-   words land on it.
+   the line. A segmented switch that starts a line is drawn hanging: its thumb
+   starts 12px before the keyline, its track's edge is drawn clear, and the
+   active segment's words land on the keyline.
 
 **`data-keyline` is the region, as `data-density` is.** It gives a container
 the keyline as its inline padding, and sets the bleed hook of each family whose
@@ -1077,8 +1080,19 @@ is fixed, so a density region inside the keyline does not move it.
 
 **A segmented track takes `bleed` on the element**, on Toggle Group, Tabs, and
 Navigation, because only the page knows that the track starts a line. The
-track loses its border, starts the outdent before the edge, and each item's
-inset is the outdent less the track's padding. Navigation's `bleed` also hangs
+thumb is the state fill, so the thumb starts the outdent before the edge and
+each item's inset is the outdent, which puts the first label on the edge. The
+track keeps its padding and its edge, drawn clear, so the thumb sits the same
+inset in on every side, and the track starts that inset further out.
+
+**A thumb is concentric with its track**, the owner's rule: the thumb's corner
+is the track's less the whole inset between them, the edge and the padding.
+Under `bleed` the thumb takes a row fill's corner and the track that corner
+plus the inset, so the two nest at every density. A track that hangs by a
+negative margin also counts the hang in its `max-inline-size`: at `100%` it
+came out narrower than its segments by the hang, wrapped them onto two lines,
+and centered each label in a full-width segment, 19.7 pixels past the edge in
+Chromium. Navigation's `bleed` also hangs
 the fills of a plain row or column of destinations by their inset. The joined
 Toggle Group and an `underlined` strip are left alone: the first is a bordered
 control under rule 2, and the second marks with a rule, which is no fill.
