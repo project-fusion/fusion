@@ -3911,3 +3911,70 @@ async fn after_a_forget_a_read_never_gets_the_answer_from_before_and_a_refresh_p
     })
     .await;
 }
+
+#[tokio::test]
+async fn the_contested_read_pairs_a_contest_of_a_replaced_fact_with_what_stands() {
+    within(|world| async move {
+        let challenger = a_fact(
+            &world,
+            "alice",
+            "ingest",
+            "Clear glass is for every surface.",
+        )
+        .await;
+        let contested = a_fact(
+            &world,
+            "alice",
+            "share",
+            "Clear glass is for controls only.",
+        )
+        .await;
+        let newer = a_fact(
+            &world,
+            "alice",
+            "share",
+            "Clear glass is for controls and menus.",
+        )
+        .await;
+        let store = world.stores.store(world.organization).await.unwrap();
+        assert!(store.contest(challenger.id, contested.id).await.unwrap());
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        sqlx::query("UPDATE facts SET superseded_by = $2 WHERE id = $1")
+            .bind(contested.id.0)
+            .bind(newer.id.0)
+            .execute(&mut *transaction)
+            .await
+            .unwrap();
+        transaction.commit().await.unwrap();
+
+        let (status, answer) = world
+            .call("page-bob", Method::GET, "facts?contested=true", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let facts = answer["facts"].as_array().unwrap();
+        let ids: Vec<&str> = facts
+            .iter()
+            .filter_map(|fact| fact["id"].as_str())
+            .collect();
+        let newer_id = newer.id.0.to_string();
+        assert!(
+            ids.contains(&newer_id.as_str()),
+            "what stands is read: {answer}"
+        );
+        assert!(
+            !ids.contains(&contested.id.0.to_string().as_str()),
+            "the replaced one is not"
+        );
+        let theirs = facts
+            .iter()
+            .find(|fact| fact["id"] == json!(challenger.id.0))
+            .unwrap();
+        assert_eq!(
+            theirs["contests"],
+            json!(newer.id.0),
+            "paired with what stands"
+        );
+    })
+    .await;
+}
