@@ -911,10 +911,17 @@ pub async fn run_replay(
     )?;
     let runs = replaying.runs.max(1);
     let counted = Counted::new(provider);
-    let mut replayed = Vec::with_capacity(items.items.len());
+    // Every brief's memory is read before any model runs: the service's
+    // sign-in is short-lived, and a long run that read as it went would lose
+    // the plans it paid for when the sign-in ended. It also holds the memory
+    // each plan sees to one moment.
+    let mut found = Vec::with_capacity(items.items.len());
     for item in &items.items {
-        let found = recalled(shared, &item.brief, read, replaying.most).await?;
-        replayed.push(replay_item(&counted, item, &found, replaying.held, runs).await);
+        found.push(recalled(shared, &item.brief, read, replaying.most).await?);
+    }
+    let mut replayed = Vec::with_capacity(items.items.len());
+    for (item, found) in items.items.iter().zip(&found) {
+        replayed.push(replay_item(&counted, item, found, replaying.held, runs).await);
     }
     let usage = (!provider.is_local()).then(|| counted.used());
     let report = replay_report(
