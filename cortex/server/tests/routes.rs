@@ -4159,3 +4159,122 @@ async fn a_graph_read_afresh_says_its_steps_and_one_from_memory_says_kept() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_decisions_details_are_kept_changed_alone_and_read_back_with_its_facts() {
+    within(|world| async move {
+        world
+            .call(
+                "page-carol",
+                Method::PUT,
+                "sources/decisions",
+                json!({ "scopes": ["helix"], "kinds": ["decision"], "writer": "owner" }),
+            )
+            .await;
+        let token = world.source_token("cli-carol", "decisions").await.unwrap();
+        let mut decision = item(
+            "decision:AR1",
+            "decision",
+            "helix",
+            "Asked: Keep the legend under the map? Outcome: kept.",
+            "person:owner",
+        );
+        decision["details"] = json!({
+            "status": "answered",
+            "options": ["Under the map", "Beside the map"],
+            "chosen": "Under the map",
+            "links": ["https://github.com/project-fusion/fusion/pull/1"],
+        });
+        let (status, answer) = world
+            .call_with(
+                &token,
+                Method::POST,
+                "sources/decisions/episodes",
+                json!({ "items": [decision.clone()] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(answer["written"], 1);
+
+        // Its status changes alone: kept, and the item is not written again.
+        decision["details"]["status"] = json!("done");
+        let (status, answer) = world
+            .call_with(
+                &token,
+                Method::POST,
+                "sources/decisions/episodes",
+                json!({ "items": [decision.clone()] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(
+            answer["written"], 0,
+            "the same text is not written again: {answer}"
+        );
+
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        let episode: Uuid =
+            sqlx::query_scalar("SELECT episode FROM source_items WHERE key = 'decision:AR1'")
+                .fetch_one(&mut *transaction)
+                .await
+                .unwrap();
+        transaction.commit().await.unwrap();
+        let store = world.stores.store(world.organization).await.unwrap();
+        let fact = Fact::new(
+            "The legend sits under the map.",
+            vec![fusion_cortex_core::Id(episode)],
+            0.8,
+        )
+        .within(Scope::Project("helix".to_owned()))
+        .trusted(Trust::Untrusted);
+        store.assert_fact(&fact, None).await.unwrap();
+
+        let (status, read) = world
+            .call("cli-bob", Method::GET, "items?kind=decision", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{read}");
+        let items = read["items"].as_array().unwrap();
+        assert_eq!(items.len(), 1, "{read}");
+        assert_eq!(items[0]["key"], "decision:AR1");
+        assert_eq!(items[0]["by"], "person:owner");
+        assert_eq!(items[0]["title"], "Title of decision:AR1");
+        assert_eq!(
+            items[0]["url"],
+            "https://github.com/project-fusion/fusion/pull/1"
+        );
+        assert_eq!(items[0]["details"]["status"], "done");
+        assert_eq!(items[0]["details"]["options"][1], "Beside the map");
+        assert_eq!(
+            items[0]["facts"][0]["content"],
+            "The legend sits under the map."
+        );
+        assert_eq!(items[0]["facts"][0]["state"], "held");
+        assert_eq!(read["next"], Value::Null);
+
+        for (details, why) in [
+            (json!({ "Status": "done" }), "lowercase"),
+            (json!({ "status": { "nested": true } }), "nested"),
+            (json!({ "note": "x".repeat(2100) }), "over 2048"),
+            (
+                json!({ "token": "ghp_0123456789abcdefghijklmnopqrstuvwxyzAB" }),
+                "credential",
+            ),
+        ] {
+            decision["details"] = details;
+            let (status, answer) = world
+                .call_with(
+                    &token,
+                    Method::POST,
+                    "sources/decisions/episodes",
+                    json!({ "items": [decision.clone()] }),
+                )
+                .await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{why}: {answer}");
+        }
+
+        let (status, _) = world.call("cli-bob", Method::GET, "items", json!({})).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "a read names its kind");
+    })
+    .await;
+}

@@ -118,6 +118,9 @@ pub(crate) enum Route {
     /// `GET activity?since=&until=`: a span of the change log, and the
     /// settings changed in it.
     Activity,
+    /// `GET items?kind=`: the items sources wrote of one kind, with their
+    /// details and the facts drawn from them.
+    Items,
     /// `POST nearest`: the current facts nearest a question.
     Nearest,
     /// `POST facts/known`: which of some facts the organization no longer
@@ -167,6 +170,7 @@ impl Route {
             (&Method::GET, ["usage"]) => Self::Usage,
             (&Method::GET, ["changes"]) => Self::Changes,
             (&Method::GET, ["activity"]) => Self::Activity,
+            (&Method::GET, ["items"]) => Self::Items,
             (&Method::POST, ["nearest"]) => Self::Nearest,
             (&Method::POST, ["facts", "known"]) => Self::Known,
             (&Method::GET, ["facts", "held"]) => Self::HeldCount,
@@ -242,6 +246,7 @@ impl Route {
             | Self::Usage
             | Self::Changes
             | Self::Activity
+            | Self::Items
             // A question is a read, asked by an agent with a member token or
             // by a person on the workbench's Ask with their view token, which
             // already reads the whole graph.
@@ -721,6 +726,7 @@ impl Server {
             Route::ForgetAuthor(account) => Self::forget_author(&on, &account).await,
             Route::Usage => self.usage(&on).await,
             Route::Changes => self.changes(on).await,
+            Route::Items => Self::items(&on).await,
             Route::Activity => {
                 self.stores().index_by_time(organization, &on.store);
                 Self::activity(&on).await
@@ -1770,6 +1776,21 @@ impl Server {
         ))
     }
 
+    /// `GET items?kind=&most=&before=`: the items sources wrote of `kind`,
+    /// newest first, a page at a time, each with its details and the facts
+    /// drawn from it; `next` is the `before` that asks for the next page.
+    async fn items(on: &On<'_>) -> Answered {
+        let asked = query(on.request);
+        let get = |name: &str| asked.get(name).map(String::as_str);
+        let asked =
+            crate::items::Asked::of(get("kind"), get("most"), get("before")).map_err(bad)?;
+        let (items, next) = crate::items::read(&on.held, &asked).await?;
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "items": items, "next": next }),
+        ))
+    }
+
     /// `GET activity?since=&until=&before=&kinds=&most=`: the change log from
     /// `since` up to `until` (the last week where neither is named), newest
     /// first, a page of at most `most` rows, each as the stream sends it
@@ -2112,8 +2133,12 @@ impl Server {
         for item in items {
             let hash = sources::hash(item);
             let before = sources::held_item(&on.held, name, &item.key).await?;
-            if before.as_ref().is_none_or(|held| held.hash != hash) {
-                fresh.push((item, hash, before));
+            match before {
+                Some(held) if held.hash == hash => {
+                    // The same text: only its details may have changed.
+                    sources::keep_details(&on.held, name, item, &held).await?;
+                }
+                before => fresh.push((item, hash, before)),
             }
         }
         let skipped = items.len() - fresh.len();

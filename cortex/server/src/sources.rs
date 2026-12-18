@@ -211,6 +211,68 @@ pub struct Item {
     /// request's author, `account:<id>` for a platform account, or
     /// `person:<name>`. Forgetting that principal forgets the item.
     pub author: String,
+    /// What the source says about the item besides its text, such as a
+    /// decision's status and options: plain keys, each a text or a list of
+    /// texts, at most [`DETAILS`] bytes in all. The source's claim,
+    /// untrusted like its text, kept with the item and never drawn into a
+    /// fact. A change to them alone is kept without writing the item again.
+    #[serde(default, skip_serializing_if = "Details::is_empty")]
+    pub details: Details,
+}
+
+/// An item's details: each a text or a list of texts, by a plain key.
+pub type Details = std::collections::BTreeMap<String, Detail>;
+
+/// One of an item's details.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum Detail {
+    Text(String),
+    List(Vec<String>),
+}
+
+/// The most bytes an item's details hold, written as JSON.
+pub const DETAILS: usize = 2_048;
+
+/// The most keys an item's details hold.
+pub const DETAIL_KEYS: usize = 16;
+
+/// Whether `key` can name a detail: 1 to 40 lowercase letters, digits and
+/// underscores, starting with a letter.
+#[must_use]
+pub fn plain_detail(key: &str) -> bool {
+    (1..=40).contains(&key.len())
+        && key.as_bytes()[0].is_ascii_lowercase()
+        && key
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+}
+
+/// Why `details` cannot be kept, or `None` where they can.
+#[must_use]
+pub fn details_refused(details: &Details) -> Option<&'static str> {
+    if details.len() > DETAIL_KEYS {
+        return Some("its details hold more than 16 keys.");
+    }
+    if details.keys().any(|key| !plain_detail(key)) {
+        return Some("a detail's key is not lowercase letters, digits and underscores.");
+    }
+    let texts = || {
+        details.values().flat_map(|detail| match detail {
+            Detail::Text(text) => std::slice::from_ref(text).iter(),
+            Detail::List(list) => list.iter(),
+        })
+    };
+    if texts().any(|text| text.chars().any(char::is_control)) {
+        return Some("a detail holds a control character.");
+    }
+    if texts().any(|text| secret_like(text)) {
+        return Some("a detail looks like it carries a credential.");
+    }
+    if serde_json::to_vec(details).map_or(true, |json| json.len() > DETAILS) {
+        return Some("its details are over 2048 bytes.");
+    }
+    None
 }
 
 /// `POST sources/{name}/episodes`'s body.
@@ -623,6 +685,9 @@ pub fn admitted(grant: &Grant, items: &[Item]) -> Result<(), Refusal> {
                 return bad("its link is not an https address.");
             }
         }
+        if let Some(why) = details_refused(&item.details) {
+            return bad(why);
+        }
         if [&item.title, &item.text]
             .iter()
             .chain(item.url.as_ref().iter())
@@ -673,6 +738,44 @@ pub fn hash(item: &Item) -> String {
             let _ = write!(hex, "{byte:02x}");
             hex
         })
+}
+
+/// An item's details as the column keeps them: `NULL` for none.
+fn details_json(details: &Details) -> Option<serde_json::Value> {
+    (!details.is_empty()).then(|| serde_json::to_value(details).unwrap_or_default())
+}
+
+/// The step that keeps an item's details beside it.
+pub(crate) const DETAILS_STEP: &str = "
+    ALTER TABLE source_items ADD COLUMN IF NOT EXISTS details JSONB;
+";
+
+/// Keeps `item`'s details where its text is unchanged and only they
+/// differ, without writing the item again: (whether they changed).
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+pub async fn keep_details(
+    held: &Database,
+    source: &str,
+    item: &Item,
+    before: &Held,
+) -> Result<bool, Refusal> {
+    let now = details_json(&item.details);
+    if before.details == now {
+        return Ok(false);
+    }
+    let mut tx = held.begin().await.map_err(failed)?;
+    sqlx::query("UPDATE source_items SET details = $3 WHERE source = $1 AND key = $2")
+        .bind(source)
+        .bind(&item.key)
+        .bind(now)
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(true)
 }
 
 /// The scope an item is written within.
@@ -737,6 +840,8 @@ pub struct Held {
     /// The item's kind, which `restore` puts back with the rest, since
     /// whether its facts can be trusted follows it.
     pub kind: Option<String>,
+    /// Its details as kept, which `restore` puts back too.
+    pub details: Option<serde_json::Value>,
 }
 
 /// What the source already holds for `key`.
@@ -762,6 +867,7 @@ pub async fn held_item(held: &Database, source: &str, key: &str) -> Result<Optio
             batch: row.try_get("batch").map_err(failed)?,
             written_at: row.try_get("written_at").map_err(failed)?,
             kind: row.try_get("kind").map_err(failed)?,
+            details: row.try_get("details").map_err(failed)?,
         })
     })
     .transpose()
@@ -791,7 +897,7 @@ pub async fn restore(
         Some(row) => {
             sqlx::query(
                 "UPDATE source_items SET hash = $3, episode = $4, replaces = $5, principal = $6,
-                     batch = $7, written_at = $8, kind = $9
+                     batch = $7, written_at = $8, kind = $9, details = $10
                  WHERE source = $1 AND key = $2",
             )
             .bind(source)
@@ -803,6 +909,7 @@ pub async fn restore(
             .bind(row.batch)
             .bind(row.written_at)
             .bind(&row.kind)
+            .bind(&row.details)
             .execute(&mut *tx)
             .await
         }
@@ -909,12 +1016,12 @@ pub async fn keep(
 ) -> Result<(), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     sqlx::query(
-        "INSERT INTO source_items (source, key, hash, episode, replaces, principal, batch, written_at, kind)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        "INSERT INTO source_items (source, key, hash, episode, replaces, principal, batch, written_at, kind, details)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          ON CONFLICT (source, key) DO UPDATE SET
              hash = $3, episode = $4,
              replaces = $5,
-             principal = $6, batch = $7, written_at = $8, kind = $9",
+             principal = $6, batch = $7, written_at = $8, kind = $9, details = $10",
     )
     .bind(source)
     .bind(&item.key)
@@ -925,6 +1032,7 @@ pub async fn keep(
     .bind(batch)
     .bind(Utc::now())
     .bind(&item.kind)
+    .bind(details_json(&item.details))
     .execute(&mut *tx)
     .await
     .map_err(failed)?;

@@ -21,6 +21,7 @@ pub mod activity;
 mod authorize;
 pub mod contests;
 mod http;
+pub mod items;
 mod kept;
 mod reads;
 mod requests;
