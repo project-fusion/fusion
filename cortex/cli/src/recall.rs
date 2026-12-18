@@ -139,7 +139,7 @@ fn view(found: &Recalled) -> FactView {
 
 /// The scopes a recall reads: the organization's and the projects `read`
 /// names.
-fn scopes(read: &[Scope]) -> Vec<Scope> {
+pub fn scopes(read: &[Scope]) -> Vec<Scope> {
     let mut scopes = vec![Scope::Organization];
     scopes.extend(
         read.iter()

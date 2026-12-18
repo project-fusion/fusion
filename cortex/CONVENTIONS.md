@@ -233,7 +233,7 @@ spine, not a module.
   leaves the batch's facts without one, named in `Consolidation::unembedded`,
   for `backfill`.
 - **Scoring is a strategy, and a combination records its parts.** Recall's
-  `Scorer` is the strategy, with `Overlap`, `Vector`, and `Weighted`. A
+  `Scorer` is the strategy, with `Overlap`, `Stemmed`, `Vector`, and `Weighted`. A
   scorer's `id` names the model it reads, a `Weighted` id names each part and
   weight, and `explain` is what a context records as the reason a fact was
   placed.

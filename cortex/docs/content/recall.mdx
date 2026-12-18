@@ -88,6 +88,9 @@ assert_eq!(fusion_cortex_recall::estimate(&message), 108);
 
 A scorer ranks Engram's facts against a query. `Overlap` counts the words a
 fact shares with the query, leaving out common words such as `the` and `with`.
+The hosted service ranks by words with `Stemmed`, which compares stems, so
+`merged` meets `merge`, and weighs how much of the question a fact covers as
+well as how much of the fact the question holds.
 `Vector` compares the query's embedding with each fact's, and `Weighted`
 combines the two, as the Scoring memory by meaning guide describes. A fact that
 scores nothing still ranks, at half its confidence after decay, because what a
