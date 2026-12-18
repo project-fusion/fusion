@@ -50,6 +50,7 @@ pub(crate) const STEPS: &[&str] = &[
     crate::contests::STEP,
     crate::contests::RECHECKS_STEP,
     crate::reads::STEP,
+    crate::contests::TRAIL_STEP,
 ];
 
 /// The most characters one item's text holds: a fact, not a document.

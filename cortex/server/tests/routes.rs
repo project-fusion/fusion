@@ -3409,6 +3409,9 @@ async fn an_owner_puts_finished_checks_back_before_a_time_and_can_count_first() 
             answer["would_recheck"], 1,
             "the check finished before the time"
         );
+        assert_eq!(answer["matching"], 1);
+        assert_eq!(answer["most"], 500, "the cap where the call names none");
+        assert_eq!(answer["cooldown_until"], Value::Null, "nothing waits yet");
         let (status, answer) = world
             .call(
                 "cli-dana",
@@ -3448,6 +3451,29 @@ async fn an_owner_puts_finished_checks_back_before_a_time_and_can_count_first() 
             log,
             vec![vec![early.id.0]],
             "one row, for the call that changed something"
+        );
+
+        // A dry run says until when a run is refused, and a cap of nothing is refused.
+        let (_, answer) = world
+            .call(
+                "cli-dana",
+                Method::POST,
+                "contests/recheck",
+                json!({ "dry": true, "most": 1 }),
+            )
+            .await;
+        assert!(answer["cooldown_until"].is_string(), "{answer}");
+        assert_eq!(
+            world
+                .call(
+                    "cli-dana",
+                    Method::POST,
+                    "contests/recheck",
+                    json!({ "most": 0 })
+                )
+                .await
+                .0,
+            StatusCode::BAD_REQUEST
         );
     })
     .await;

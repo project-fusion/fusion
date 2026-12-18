@@ -968,3 +968,80 @@ async fn a_sources_words_never_replace_a_persons_fact_and_a_check_that_keeps_fai
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_replacement_a_recheck_causes_is_recorded_against_it() {
+    let models = scripts(&[
+        r#"{"facts": [{"statement": "We deploy on Friday afternoons.", "confidence": 0.9, "episodes": [1]}]}"#,
+        r#"{"facts": [{"statement": "We deploy on Thursday afternoons now.", "confidence": 0.9, "episodes": [1]}]}"#,
+        // The first check finds nothing, in alice's own call and the shared one.
+        r#"{"contradictions": []}"#,
+        r#"{"contradictions": []}"#,
+        // Checked again, alice's own call finds her later word replaces the earlier.
+        r#"{"contradictions": [{"fact": 1, "earlier": "a"}]}"#,
+        r#"{"contradictions": [{"fact": 1, "earlier": "a"}]}"#,
+    ]);
+    within(Arc::clone(&models), |world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let worker = world.worker(models, Arc::new(Recording::default()));
+        world
+            .share("alice", "We deploy on Friday afternoons.")
+            .await;
+        let Pass::Consolidated { asserted, .. } = worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("alice's first");
+        };
+        let friday = asserted[0];
+        world
+            .share("alice", "We deploy on Thursday afternoons now.")
+            .await;
+        let Pass::Consolidated { asserted, .. } = worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("alice's second");
+        };
+        let thursday = asserted[0];
+        assert_eq!(
+            store.fact(friday).await.unwrap().unwrap().superseded_by,
+            None
+        );
+
+        // An owner's re-check puts both back; Friday's is let stand, so the
+        // pass checks Thursday's alone.
+        let held = world.stores.held(world.organization).unwrap();
+        let put =
+            fusion_cortex_server::contests::recheck(&held, "account:dana", Some(Utc::now()), 500)
+                .await
+                .unwrap();
+        assert_eq!(put, 2);
+        sql(
+            &world,
+            &format!(
+                "UPDATE contest_checks SET checked_at = now() WHERE fact = '{}'",
+                friday.0
+            ),
+        )
+        .await;
+        worker.pass(world.organization).await.unwrap();
+        assert_eq!(
+            store.fact(friday).await.unwrap().unwrap().superseded_by,
+            Some(thursday)
+        );
+
+        let mut transaction = held.begin().await.unwrap();
+        let trail: Vec<(Uuid, Uuid, i64)> = sqlx::query_as(
+            "SELECT s.fact, s.by_fact, s.recheck FROM recheck_supersedes s
+                 JOIN contest_rechecks r ON r.id = s.recheck",
+        )
+        .fetch_all(&mut *transaction)
+        .await
+        .unwrap();
+        transaction.commit().await.unwrap();
+        assert_eq!(
+            trail.len(),
+            1,
+            "one replacement, against the re-check that caused it"
+        );
+        assert_eq!((trail[0].0, trail[0].1), (friday.0, thursday.0));
+    })
+    .await;
+}

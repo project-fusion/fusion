@@ -126,7 +126,48 @@ macro_rules! rechecked {
     };
 }
 
-/// How many current facts [`recheck`] would put back, changing nothing.
+/// The schema step that makes a re-check's effects findable: each re-check
+/// gets an id, each check it put back names it, and each fact a re-checked
+/// fact replaced is recorded against it, so a replacement a re-check caused
+/// can be found and undone.
+pub(crate) const TRAIL_STEP: &str = "
+    ALTER TABLE contest_rechecks ADD COLUMN IF NOT EXISTS id BIGSERIAL;
+    ALTER TABLE contest_checks ADD COLUMN IF NOT EXISTS recheck BIGINT;
+    CREATE TABLE IF NOT EXISTS recheck_supersedes (
+        recheck BIGINT NOT NULL,
+        fact UUID NOT NULL,
+        by_fact UUID NOT NULL,
+        at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+";
+
+/// The most checks one re-check puts back where the call names no `most`.
+pub const RECHECK_MOST: usize = 500;
+
+/// What a re-check would do, as a dry run answers it.
+#[derive(Debug, Eq, PartialEq)]
+pub struct Rechecking {
+    /// How many checks it would put back: `matching`, up to `most`.
+    pub would: usize,
+    /// How many checks it matches, before the cap.
+    pub matching: usize,
+    /// Until when a call that changes something is refused, if it is.
+    pub cooldown_until: Option<DateTime<Utc>>,
+}
+
+/// Until when a re-check is refused: an hour after the last that put facts back.
+async fn cooldown_until(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+) -> Result<Option<DateTime<Utc>>, Refusal> {
+    sqlx::query_scalar("SELECT max(at) + $1 FROM contest_rechecks HAVING max(at) + $1 > now()")
+        .bind(RECHECK_COOLDOWN)
+        .fetch_optional(&mut **tx)
+        .await
+        .map(Option::flatten)
+        .map_err(failed)
+}
+
+/// What [`recheck`] would put back, changing nothing.
 ///
 /// # Errors
 ///
@@ -134,9 +175,10 @@ macro_rules! rechecked {
 pub async fn rechecking(
     held: &Database,
     checked_before: Option<DateTime<Utc>>,
-) -> Result<usize, Refusal> {
+    most: usize,
+) -> Result<Rechecking, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
-    let facts: i64 = sqlx::query_scalar(concat!(
+    let matching: i64 = sqlx::query_scalar(concat!(
         "SELECT COUNT(*) FROM contest_checks c, facts f WHERE ",
         rechecked!()
     ))
@@ -145,16 +187,23 @@ pub async fn rechecking(
     .fetch_one(&mut *tx)
     .await
     .map_err(failed)?;
+    let cooldown_until = cooldown_until(&mut tx).await?;
     tx.commit().await.map_err(failed)?;
-    Ok(usize::try_from(facts).unwrap_or(0))
+    let matching = usize::try_from(matching).unwrap_or(0);
+    Ok(Rechecking {
+        would: matching.min(most),
+        matching,
+        cooldown_until,
+    })
 }
 
-/// Puts every current fact whose check was parked back for the worker, and,
-/// with `checked_before`, every one whose check finished before then, each
-/// with its tries counted from none, and logs who asked and which facts, in
-/// one transaction; returns how many. A fact still under its tries, checked
-/// since, or replaced is left as it is. A call that puts nothing back logs
-/// nothing.
+/// Puts back for the worker, the earliest written first and at most `most`,
+/// every current fact whose check was parked, and, with `checked_before`,
+/// every one whose check finished before then, each with its tries counted
+/// from none. Logs who asked and which facts, and marks each check with the
+/// log row, in one transaction; returns how many. A fact still under its
+/// tries, checked since, or replaced is left as it is. A call that puts
+/// nothing back logs nothing.
 ///
 /// # Errors
 ///
@@ -164,6 +213,7 @@ pub async fn recheck(
     held: &Database,
     author: &str,
     checked_before: Option<DateTime<Utc>>,
+    most: usize,
 ) -> Result<usize, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     // One re-check at a time in an organization, so two calls at once
@@ -172,40 +222,72 @@ pub async fn recheck(
         .execute(&mut *tx)
         .await
         .map_err(failed)?;
-    let recent: bool =
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM contest_rechecks WHERE at > now() - $1)")
-            .bind(RECHECK_COOLDOWN)
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(failed)?;
-    if recent {
+    if let Some(until) = cooldown_until(&mut tx).await? {
         return Err(Refusal::new(
             429,
             "too_soon",
-            "Parked facts were checked again in the last hour: try again later.",
+            format!(
+                "Facts were checked again in the last hour: try again after {}.",
+                until.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+            ),
         ));
     }
     let facts: Vec<Uuid> = sqlx::query_scalar(concat!(
-        "UPDATE contest_checks c SET attempts = 0, claimed_until = NULL, checked_at = NULL
-             FROM facts f WHERE ",
+        "SELECT c.fact FROM contest_checks c, facts f WHERE ",
         rechecked!(),
-        " RETURNING c.fact"
+        " ORDER BY f.seq LIMIT $3 FOR UPDATE OF c"
     ))
     .bind(ATTEMPTS)
     .bind(checked_before)
+    .bind(i64::try_from(most).unwrap_or(i64::MAX))
     .fetch_all(&mut *tx)
     .await
     .map_err(failed)?;
-    if !facts.is_empty() {
-        sqlx::query("INSERT INTO contest_rechecks (author, facts) VALUES ($1, $2)")
-            .bind(author)
-            .bind(&facts)
-            .execute(&mut *tx)
-            .await
-            .map_err(failed)?;
+    if facts.is_empty() {
+        tx.commit().await.map_err(failed)?;
+        return Ok(0);
     }
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO contest_rechecks (author, facts) VALUES ($1, $2) RETURNING id",
+    )
+    .bind(author)
+    .bind(&facts)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(failed)?;
+    sqlx::query(
+        "UPDATE contest_checks SET attempts = 0, claimed_until = NULL, checked_at = NULL,
+             recheck = $2
+             WHERE fact = ANY($1::uuid[])",
+    )
+    .bind(&facts)
+    .bind(id)
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
     tx.commit().await.map_err(failed)?;
     Ok(facts.len())
+}
+
+/// Records that `by`, checked again by a re-check, replaced `fact`, against
+/// that re-check's log row, so the replacement can be found and undone. A
+/// fact no re-check put back records nothing.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+pub async fn trail(held: &Database, by: Uuid, fact: Uuid) -> Result<(), Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    sqlx::query(
+        "INSERT INTO recheck_supersedes (recheck, fact, by_fact)
+             SELECT recheck, $2, $1 FROM contest_checks WHERE fact = $1 AND recheck IS NOT NULL",
+    )
+    .bind(by)
+    .bind(fact)
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)
 }
 
 /// Which of `facts` the worker has checked for a contest. A fact not yet

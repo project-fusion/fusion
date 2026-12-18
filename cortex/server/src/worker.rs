@@ -494,7 +494,7 @@ impl Worker {
         let mut recorded = 0;
         let mut applied = Ok(());
         for (one_persons, pair) in &found {
-            match self.record_pair(store, *one_persons, *pair).await {
+            match self.record_pair(store, &held, *one_persons, *pair).await {
                 Ok(Recorded::New) => recorded += 1,
                 Ok(Recorded::Already) => {}
                 // A pair the store set aside is tried again on a later pass,
@@ -589,6 +589,7 @@ impl Worker {
     async fn record_pair(
         &self,
         store: &Postgres,
+        held: &fusion_cortex_core::postgres::Database,
         one_persons: bool,
         pair: contest::Found,
     ) -> Result<Recorded> {
@@ -598,7 +599,14 @@ impl Worker {
             return Ok(Recorded::Already);
         };
         let written = if one_persons && earlier.trust <= later.trust {
-            store.supersede(pair.earlier, pair.fact).await?
+            let replaced = store.supersede(pair.earlier, pair.fact).await?;
+            if replaced {
+                // A replacement a re-check caused is recorded against it, so
+                // it can be found and undone; a failure to record it is not
+                // a failure of the pair, which stands.
+                let _ = crate::contests::trail(held, pair.fact.0, pair.earlier.0).await;
+            }
+            replaced
         } else {
             store.contest(pair.fact, pair.earlier).await?
         };
