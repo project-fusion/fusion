@@ -100,6 +100,17 @@ pub(crate) const STEP: &str = "
 
 /// The kinds of item a policy can trust: a decision's answer, sent as its
 /// own item, the owner's words alone.
+/// Every answer written before its first text was recorded is given an
+/// unknown first (the nil episode), so a policy never trusts it: what it
+/// holds now may be an edit or a resend, and nothing says which was sent
+/// first. A one-time step; later writes record their own first (`keep`).
+pub(crate) const FIRST_SENT_STEP: &str = "
+    INSERT INTO trust_keys (source, key, episode)
+    SELECT source, key, '00000000-0000-0000-0000-000000000000'::uuid FROM source_items
+        WHERE kind = 'answer'
+    ON CONFLICT (source, key) DO NOTHING;
+";
+
 pub const TRUSTABLE: &[&str] = &["answer"];
 
 /// The most facts an organization's policies raise in a day. Past it, the

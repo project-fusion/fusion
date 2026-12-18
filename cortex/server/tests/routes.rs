@@ -4283,3 +4283,53 @@ async fn a_decisions_details_are_kept_changed_alone_and_read_back_with_its_facts
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_resent_answer_written_before_its_first_was_recorded_is_never_the_first_sent() {
+    within(|world| async move {
+        let workflow = "project-fusion/console/.github/workflows/answers.yml";
+        let approval = json!({ "scopes": ["helix"], "kinds": ["answer"], "writer": "github", "repository": "123", "workflow": workflow, "environment": "memory-feed" });
+        let (status, answer) = world.call("page-carol", Method::PUT, "sources/answers", approval).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let token = world
+            .run_token(&format!("gh|123|{workflow}@refs/heads/main|schedule|memory-feed"), "answers")
+            .await
+            .unwrap();
+        let send = |text: &'static str| {
+            let world = &world;
+            let token = token.clone();
+            async move {
+                let items = json!({ "items": [item("answer:1", "answer", "helix", text, "person:owner")] });
+                let (status, answer) = world.call_with(&token, Method::POST, "sources/answers/episodes", items).await;
+                assert_eq!(status, StatusCode::OK, "{answer}");
+            }
+        };
+        send("Ship the map on Friday.").await;
+        let held = world.stores.held(world.organization).unwrap();
+        let first: (Uuid,) = {
+            let mut transaction = held.begin().await.unwrap();
+            let row = sqlx::query_as("SELECT episode FROM source_items WHERE source = 'answers' AND key = 'answer:1'")
+                .fetch_one(&mut *transaction)
+                .await
+                .unwrap();
+            // As if it was written before its first text was recorded.
+            sqlx::query("DELETE FROM trust_keys").execute(&mut *transaction).await.unwrap();
+            transaction.commit().await.unwrap();
+            row
+        };
+
+        send("Ship the map on Monday.").await;
+        let mut transaction = held.begin().await.unwrap();
+        let (recorded, now): (Uuid, Uuid) = sqlx::query_as(
+            "SELECT t.episode, s.episode FROM trust_keys t JOIN source_items s USING (source, key)
+             WHERE t.source = 'answers' AND t.key = 'answer:1'",
+        )
+        .fetch_one(&mut *transaction)
+        .await
+        .unwrap();
+        transaction.commit().await.unwrap();
+        assert_ne!(recorded, now, "the resend is not recorded as the first sent");
+        assert_eq!(recorded, first.0, "the text the key held is");
+    })
+    .await;
+}

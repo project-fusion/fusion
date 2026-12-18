@@ -1047,6 +1047,21 @@ pub async fn keep(
     batch: Uuid,
 ) -> Result<(), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
+    // A key written before its first text was recorded: the text it holds
+    // now is recorded as its first, before this one replaces it, so a resend
+    // is never taken for the first sent.
+    if crate::trusted::TRUSTABLE.contains(&item.kind.as_str()) {
+        sqlx::query(
+            "INSERT INTO trust_keys (source, key, episode)
+             SELECT source, key, episode FROM source_items WHERE source = $1 AND key = $2
+             ON CONFLICT (source, key) DO NOTHING",
+        )
+        .bind(source)
+        .bind(&item.key)
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    }
     sqlx::query(
         "INSERT INTO source_items (source, key, hash, episode, replaces, principal, batch, written_at, kind, details)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
