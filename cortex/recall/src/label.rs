@@ -86,7 +86,7 @@ pub fn printable(text: &str) -> String {
 /// markup becomes its alt text, a link's its words, an HTML image goes, a
 /// `data:` address goes, and a bare address becomes the host it names. A
 /// recalled fact is text an attacker may have written, and an image or a
-/// link a model repeats is how a page sends data out (Slack AI, EchoLeak),
+/// link a model repeats is how a page sends data out (as in Slack AI and `EchoLeak`),
 /// so recall prints neither.
 ///
 /// ```

@@ -5129,7 +5129,7 @@ mod tests {
                 .collect();
             assert_eq!(found.len(), 2, "both words, any case, one scope");
             assert!(found.contains(&signed) && found.contains(&void));
-            assert!(!found.contains(&pending) && !found.contains(&other));
+            assert!(!found.contains(&pending) && !found.contains(&other.id));
             assert_eq!(
                 store
                     .by_words(&words(&["addendum"]), &web, 1)
