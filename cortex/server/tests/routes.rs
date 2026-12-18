@@ -191,7 +191,7 @@ struct World {
     tokens: HashMap<String, String>,
 }
 
-async fn world() -> Option<World> {
+async fn world(keeping: bool) -> Option<World> {
     let Ok(url) = std::env::var(TEST_DATABASE) else {
         eprintln!("skipped: set {TEST_DATABASE} to a Postgres database");
         return None;
@@ -228,6 +228,7 @@ async fn world() -> Option<World> {
         CORTEX,
     )
     .with_models(Arc::new(Unpaid));
+    let server = if keeping { server.keeping() } else { server };
     let mut tokens = HashMap::new();
     for sign_in in SIGN_INS {
         let route = if sign_in.starts_with("page") || sign_in.starts_with("old") {
@@ -397,7 +398,24 @@ where
     F: FnOnce(Arc<World>) -> Run,
     Run: std::future::Future<Output = ()> + Send + 'static,
 {
-    let Some(world) = world().await else {
+    within_world(false, test).await;
+}
+
+/// As [`within`], with a service that keeps reads until a change.
+async fn keeping<F, Run>(test: F)
+where
+    F: FnOnce(Arc<World>) -> Run,
+    Run: std::future::Future<Output = ()> + Send + 'static,
+{
+    within_world(true, test).await;
+}
+
+async fn within_world<F, Run>(keeping: bool, test: F)
+where
+    F: FnOnce(Arc<World>) -> Run,
+    Run: std::future::Future<Output = ()> + Send + 'static,
+{
+    let Some(world) = world(keeping).await else {
         return;
     };
     let world = Arc::new(world);
@@ -3297,6 +3315,54 @@ async fn an_owner_puts_parked_contest_checks_back_and_the_service_logs_it() {
             log,
             vec![("account:dana".to_owned(), vec![parked.id.0])],
             "one row, for the call that put a fact back: who asked, and which"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_kept_read_ends_at_a_write_through_the_service_and_at_a_change() {
+    keeping(|world| async move {
+        let first = a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let (_, before) = world
+            .call("page-bob", Method::GET, "facts", json!({}))
+            .await;
+        assert_eq!(length(&before, "facts"), 1);
+
+        // A fact written to the store directly, as the worker writes: the
+        // kept page ends when its change is heard.
+        let store = world.stores.store(world.organization).await.unwrap();
+        let fact = Fact::new("Builds skip previews.", first.derived_from.clone(), 0.8);
+        store.assert_fact(&fact, None).await.unwrap();
+        let mut seen = 1;
+        for _ in 0..200 {
+            let (_, after) = world
+                .call("page-bob", Method::GET, "facts", json!({}))
+                .await;
+            seen = length(&after, "facts");
+            if seen == 2 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert_eq!(
+            seen, 2,
+            "the change ended the kept page within the 15 seconds kept"
+        );
+
+        // A write through the service ends what is kept at once.
+        let path = format!("episodes/{}", first.derived_from[0].0);
+        let (status, _) = world
+            .call("cli-alice", Method::DELETE, &path, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        let (_, now) = world
+            .call("page-bob", Method::GET, "facts", json!({}))
+            .await;
+        assert_eq!(
+            length(&now, "facts"),
+            0,
+            "both facts rested on the episode, and the page sees it at once"
         );
     })
     .await;

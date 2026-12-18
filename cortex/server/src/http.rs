@@ -48,6 +48,9 @@ pub struct Server {
     recheck: Duration,
     /// The models the host chooses for each organization, for `nearest`.
     models: Option<Arc<dyn Models>>,
+    /// Reads kept until their organization next changes, where the host
+    /// asked for it with [`Server::keeping`].
+    kept: Option<crate::kept::Answers>,
 }
 
 /// What `POST /v1/token`, `POST /v1/view-token` and `POST /v1/source-token`
@@ -123,7 +126,19 @@ impl Server {
             notifier: std::sync::OnceLock::new(),
             recheck: RECHECK,
             models: None,
+            kept: None,
         }
+    }
+
+    /// The same service, answering the graph, pages of facts, and the count
+    /// of held facts from memory while their organization has not changed
+    /// since they were read, for at most 15 seconds. A hosted service far
+    /// from its database saves each read's round trips; a test that writes
+    /// to a store directly and reads at once leaves it off.
+    #[must_use]
+    pub fn keeping(mut self) -> Self {
+        self.kept = Some(crate::kept::Answers::default());
+        self
     }
 
     /// The same service, embedding questions to `nearest` with the model
@@ -156,6 +171,12 @@ impl Server {
     pub(crate) fn notifier(&self) -> &Notifier {
         self.notifier
             .get_or_init(|| Notifier::start(self.stores.pool()))
+    }
+
+    /// The reads kept until their organization next changes, where they
+    /// are kept.
+    pub(crate) fn kept(&self) -> Option<&crate::kept::Answers> {
+        self.kept.as_ref()
     }
 
     /// How often an open stream asks the authorizer again.

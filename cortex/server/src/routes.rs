@@ -209,6 +209,25 @@ impl Route {
     }
 }
 
+impl Route {
+    /// Whether the route's answer is the same for every member who may read
+    /// it, so it may be kept until the organization next changes: the
+    /// graph, pages of facts, and the count of held facts.
+    pub(crate) fn kept(&self) -> bool {
+        matches!(self, Self::Graph | Self::Facts | Self::HeldCount)
+    }
+}
+
+/// A kept answer, sent again.
+fn again(kept: crate::kept::Kept) -> Response<Body> {
+    let mut response = Response::new(http_body_util::BodyExt::boxed_unsync(
+        http_body_util::Full::new(kept.body),
+    ));
+    *response.status_mut() = kept.status;
+    *response.headers_mut() = kept.headers;
+    response
+}
+
 /// A store's error as a refusal: busy is worth retrying, a conflict is not,
 /// and an organization never provisioned has no hosted memory.
 fn refusal(error: &Error) -> Refusal {
@@ -484,12 +503,29 @@ impl Server {
                     // A schema another instance removed is opened afresh next
                     // time, as is a store whose opening failed.
                     self.stores().forget(caller.organization).await;
+                    if let Some(kept) = self.kept() {
+                        kept.drop_organization(caller.organization);
+                    }
                     return Err(refusal(&error));
                 }
             },
             held: self.stores().held(caller.organization).map_err(stored)?,
         };
-        match route {
+        let organization = caller.organization;
+        // A read every member is given alike is answered from memory while
+        // the organization has not changed since it was read.
+        let key = self.kept_key(&route, request);
+        let found = key
+            .as_deref()
+            .and_then(|key| self.kept()?.get(organization, key));
+        if let Some(kept) = found {
+            return Ok(again(kept));
+        }
+        let under = match &key {
+            Some(_) => Some(self.under(&on).await?),
+            None => None,
+        };
+        let answered = match route {
             Route::Me => unreachable!("answered before the store opens"),
             Route::Ask => Self::ask(&on).await,
             Route::Waiting => Self::waiting(&on).await,
@@ -521,7 +557,90 @@ impl Server {
             Route::SourceRequests => Self::source_requests(&on).await,
             Route::ApproveSourceRequest(id) => Self::decide_source_request(&on, id, true).await,
             Route::DeclineSourceRequest(id) => Self::decide_source_request(&on, id, false).await,
+        };
+        // A write ends what is kept at once, before its notification
+        // arrives, so a page that writes and then reads sees its write.
+        if let (Some(kept), false) = (self.kept(), request.method() == Method::GET) {
+            kept.forget(organization);
         }
+        match (key, under) {
+            (Some(key), Some(under)) => {
+                self.kept_answer(organization, &key, under, answered?).await
+            }
+            _ => answered,
+        }
+    }
+
+    /// Where answers are kept and `request` reads a route whose answer may
+    /// be, the key it is kept at: its path and query.
+    fn kept_key(&self, route: &Route, request: &Request<Bytes>) -> Option<String> {
+        (self.kept().is_some() && request.method() == Method::GET && route.kept()).then(|| {
+            request
+                .uri()
+                .path_and_query()
+                .map_or_else(String::new, |path| path.as_str().to_owned())
+        })
+    }
+
+    /// `response`, kept for `organization` at `key` where it is an `OK`,
+    /// read under `under`.
+    async fn kept_answer(
+        &self,
+        organization: Uuid,
+        key: &str,
+        under: (tokio::sync::watch::Receiver<u64>, u64),
+        response: Response<Body>,
+    ) -> Answered {
+        if response.status() != StatusCode::OK {
+            return Ok(response);
+        }
+        let (parts, body) = response.into_parts();
+        let body = http_body_util::BodyExt::collect(body)
+            .await
+            .map_or_else(|never| match never {}, http_body_util::Collected::to_bytes);
+        let answer = again(crate::kept::Kept {
+            status: parts.status,
+            headers: parts.headers.clone(),
+            body: body.clone(),
+        });
+        let Some(kept) = self.kept() else {
+            return Ok(answer);
+        };
+        kept.keep(
+            organization,
+            key,
+            under,
+            crate::kept::Kept {
+                status: parts.status,
+                headers: parts.headers,
+                body,
+            },
+        );
+        Ok(answer)
+    }
+
+    /// The change channel of the organization `on` reads, and the count of
+    /// its changes now, read before an answer is, so a change that lands
+    /// during the read ends what is kept of it.
+    async fn under(
+        &self,
+        on: &On<'_>,
+    ) -> Result<(tokio::sync::watch::Receiver<u64>, u64), Refusal> {
+        let organization = on.caller.organization;
+        let known = self.kept().and_then(|kept| kept.channel(organization));
+        let channel = match known {
+            Some(channel) => channel,
+            None => {
+                let channel = on.store.channel().await.map_err(stored)?;
+                if let Some(kept) = self.kept() {
+                    kept.learned(organization, channel.clone());
+                }
+                channel
+            }
+        };
+        let wake = self.notifier().subscribe(&channel);
+        let seen = *wake.borrow();
+        Ok((wake, seen))
     }
 
     /// `POST requests`: a member asks to share or ingest.
