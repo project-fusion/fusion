@@ -26,6 +26,11 @@
 //! again after that, or after the listener may have lost a notification,
 //! so a schema made again is never followed on the old name.
 //!
+//! **Nothing is read from memory or kept while the listener has not heard
+//! its own heartbeat lately** (`stream::LATE`): a listening connection that
+//! died with no word from either end would hear no change, so a dead one is
+//! found within seconds and made again.
+//!
 //! **Nothing is kept longer than [`FRESH`]**, so a notification lost while
 //! the listening connection reconnects, or one sent before this instance
 //! listened, delays a change by at most that long. Only answers that hold
