@@ -1,0 +1,60 @@
+<!-- @summary A pane on the content keyline: a heading, a segmented switch, a list, a table, and a ghost button start on one line, and each fill hangs 12px before it. -->
+<link
+  href="styles.css"
+  rel="stylesheet"
+>
+
+<section
+  class="pane"
+  data-keyline
+>
+  <helix-text
+    as="h2"
+    scale="subheading"
+  >Inbox</helix-text>
+  <helix-toggle-group
+    bleed
+    default-value="waiting"
+    label="Show"
+    marker="segmented"
+  >
+    <helix-toggle value="waiting">Waiting on You</helix-toggle>
+    <helix-toggle value="done">Done</helix-toggle>
+  </helix-toggle-group>
+  <helix-list
+    bleed
+    label="Requests"
+    selection-mode="single"
+    value="about"
+  >
+    <helix-list-item value="about">
+      Approve the About page intro
+      <span slot="description">Folio</span>
+    </helix-list-item>
+    <helix-list-item value="branch">
+      Choose a branch to deploy
+      <span slot="description">Workbench</span>
+    </helix-list-item>
+  </helix-list>
+  <helix-data-table
+    default-selected="web"
+    id="keyline-table"
+    label="Services"
+    row-key="name"
+    selectable
+  >
+    <helix-table-column field="name">Name</helix-table-column>
+    <helix-table-column field="region">Region</helix-table-column>
+  </helix-data-table>
+  <helix-button
+    bleed
+    emphasis="ghost"
+  >Show Archived</helix-button>
+</section>
+
+<script>
+  document.getElementById('keyline-table').rows = [
+    { name: 'api', region: 'eu-central-1' },
+    { name: 'web', region: 'us-east-1' },
+  ]
+</script>
