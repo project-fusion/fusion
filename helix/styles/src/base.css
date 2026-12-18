@@ -1010,8 +1010,9 @@ helix-button-group[orientation="vertical"]:not([layout="spaced"]) > button:not(:
       it as its inline padding.
    2. A bordered control, such as a button, a field, a select, or a framed
       switch, puts its outer edge on the keyline and pads its label inside. A
-      borderless one, such as a ghost button, puts its words there. Nothing
-      here does that: a bordered control already sits on its container's edge.
+      borderless one, such as a ghost button, puts its words there. A
+      bordered control already sits on its container's edge, and a ghost
+      Button takes `bleed` for its words.
    3. A selected, hover, or focus fill hangs `--helix-space-fill-outdent`,
       12px, past the keyline, so the words inside it stay on the line. The
       families whose rows sit in a pane take it as their bleed: a List or a
@@ -1026,7 +1027,7 @@ helix-button-group[orientation="vertical"]:not([layout="spaced"]) > button:not(:
    region inside the keyline keeps it.
 
    All at no specificity, so a class of yours wins. Toggle Group, Tabs, and
-   Navigation take `bleed` on the element instead: a segmented track hangs by
+   Navigation take `bleed` on the element instead: a segmented thumb hangs by
    the outdent only where you say it starts a line. */
 :where([data-keyline]) {
   padding-inline: var(--helix-space-keyline);
