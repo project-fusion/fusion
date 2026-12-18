@@ -67,6 +67,12 @@ describe('navigation', () => {
     )
   })
 
+  test('a vertical bar draws no edge fade, so nothing past its edge is cut', () => {
+    const column = rule(':host([orientation="vertical"]) [part="nav"]')
+    expect(column).toContain('mask-image: none')
+    expect(column).toContain('animation: none')
+  })
+
   test('underlined draws a rule under the row and the marker as a bar on it', () => {
     expect(rule(':host([marker="underlined"]) [part="nav"]')).toContain('--navigation-rule-color')
     const bar = rule(':host([marker="underlined"]) [part="indicator"]')
