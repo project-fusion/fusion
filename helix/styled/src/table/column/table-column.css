@@ -51,6 +51,7 @@
    column element is `display: contents`, so a `position: sticky` written on it
    is written on nothing. `inset-block-start` does nothing to a relative box. */
 [part="column"] {
+  backdrop-filter: var(--_table-heading-backdrop, none);
   background-color: var(--_table-heading-background-color, transparent);
   inset-block-start: 0;
   position: var(--_table-heading-position, relative);

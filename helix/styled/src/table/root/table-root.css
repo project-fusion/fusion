@@ -175,12 +175,16 @@ slot[name="error"]::slotted(*) {
 
 /* The headings stick, and each heading's own box does it, relayed into the
    column as Data Table does, since the column and the head row have no box.
-   The fill is the surface the table sits on, so rows pass under it unseen. */
+   The fill is the surface the table sits on, so rows pass under it unseen:
+   the page background on the page, and the glass and its blur inside a glass
+   or clear surface, which `material-sticky-background` and
+   `material-sticky-backdrop` carry. */
 :host([windowed]) ::slotted(helix-table-column) {
   --_table-heading-background-color: var(
     --table-heading-background-color,
-    var(--helix-color-background)
+    var(--helix-material-sticky-background)
   );
+  --_table-heading-backdrop: var(--helix-material-sticky-backdrop);
   --_table-heading-bleed-radius: var(--helix-radii-none);
   --_table-heading-layer: var(--helix-layer-sticky);
   --_table-heading-position: sticky;
@@ -189,7 +193,8 @@ slot[name="error"]::slotted(*) {
 :host([windowed]) [part="expand-head"],
 :host([windowed]) [part="grip-head"],
 :host([windowed]) [part="select-all"] {
-  background-color: var(--table-heading-background-color, var(--helix-color-background));
+  backdrop-filter: var(--helix-material-sticky-backdrop);
+  background-color: var(--table-heading-background-color, var(--helix-material-sticky-background));
   inset-block-start: 0;
   position: sticky;
   z-index: var(--helix-layer-sticky);

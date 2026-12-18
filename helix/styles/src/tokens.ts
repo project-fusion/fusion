@@ -1153,10 +1153,12 @@ export const TOKENS: Token[] = [
      0.72, so glass meant two coverages. A chart reads these to draw the one.
      Frosted came down from 0.88 to 0.8 on December 7, 2026, with the frosted
      surface, so it reads as frosted over a busy ground and a chart still
-     means what a card means. */
+     means what a card means. Glass came down from 0.72 to 0.52 on December
+     17, 2026, the owner's call from the Workbench review, and `material-panel`
+     reads this figure, so a glass panel and a glass mark keep one coverage. */
   [
     'material-glass-opacity',
-    'calc(0.72 * var(--helix-material-opacity))',
+    'calc(0.52 * var(--helix-material-opacity))',
     'How much of a mark a glass material covers.',
   ],
   [
@@ -1243,15 +1245,18 @@ export const TOKENS: Token[] = [
   ],
   [
     'material-panel',
-    'light-dark( color-mix(in oklab, var(--_helix-neutral-0) min(100%, 72% * var(--helix-material-opacity)), transparent), var(--helix-material-translucent) )',
+    'color-mix( in oklab, light-dark(var(--_helix-neutral-0), var(--_helix-neutral-900)) min(100%, var(--helix-material-glass-opacity) * 100%), transparent )',
     'The glass of every panel, from a Menu, Popover, or Tooltip to a Dialog or Drawer over its scrim.',
   ],
   /* Two whole colors, for both reasons the overlay above gives, and it is the
      same bug: `light-dark()` in `color-mix()`'s percentage slot, sitting two
-     tokens below the comment explaining why that cannot work. */
+     tokens below the comment explaining why that cannot work. 8% in both
+     modes since December 17, 2026, with the lighter glass: at 14% and 12%
+     the edge read as a drawn line around a panel that now shows more of
+     what is behind it. */
   [
     'material-border',
-    'light-dark( color-mix(in oklab, var(--_helix-neutral-950) 14%, transparent), color-mix(in oklab, var(--_helix-neutral-0) 12%, transparent) )',
+    'light-dark( color-mix(in oklab, var(--_helix-neutral-950) 8%, transparent), color-mix(in oklab, var(--_helix-neutral-0) 8%, transparent) )',
 
     'The border a translucent surface needs to keep a visible edge.',
   ],
@@ -1351,6 +1356,22 @@ export const TOKENS: Token[] = [
     'material-thumb-scale',
     '1',
     'How far a sliding selection marker grows while it travels, on a glass or clear surface. 1 is no change.',
+  ],
+  /* **A heading that sticks over rows scrolling under it**, such as a
+     windowed Table's. On the page it is the page's background, so the rows
+     pass under it unseen. On a glass or clear surface `_modes.css` sets it to
+     that surface's glass and blur, so the heading reads as part of the panel
+     it sits in; an opaque page color there drew a solid band across the
+     glass. Frosted sets it back. */
+  [
+    'material-sticky-background',
+    'var(--helix-color-background)',
+    'The fill of a heading that sticks over scrolling rows: the page background, and the glass of a glass or clear surface it sits in.',
+  ],
+  [
+    'material-sticky-backdrop',
+    'none',
+    'The backdrop filter of a heading that sticks over scrolling rows, on a glass or clear surface.',
   ],
   /* ======================================================== motion ====== */
   ['duration-instant', '0ms'],
