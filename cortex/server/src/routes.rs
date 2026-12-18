@@ -36,17 +36,20 @@ pub const KNOWN: usize = 500;
 /// The most facts one `POST facts/confirm` or `POST facts/forget` answers.
 pub const MANY: usize = 100;
 
-/// `POST facts/confirm`'s and `POST facts/forget`'s body: the facts, by id.
-/// What `POST contests/recheck` asks: which checks to put back, or only how many.
+/// What `POST contests/recheck` asks: which checks to put back, at most how
+/// many, or only how many it would.
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Recheck {
     #[serde(default)]
     checked_before: Option<chrono::DateTime<Utc>>,
     #[serde(default)]
+    most: Option<usize>,
+    #[serde(default)]
     dry: bool,
 }
 
+/// `POST facts/confirm`'s and `POST facts/forget`'s body: the facts, by id.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Many {
@@ -1116,22 +1119,36 @@ impl Server {
         let body = on.request.body();
         let Recheck {
             checked_before,
+            most,
             dry,
         } = if body.is_empty() {
             Recheck::default()
         } else {
             serde_json::from_slice(body).map_err(|_| {
-                bad("Send {} or {\"checked_before\": an RFC 3339 time, \"dry\": true}.")
+                bad("Send {} or {\"checked_before\": an RFC 3339 time, \"most\": a number, \"dry\": true}.")
             })?
         };
         if checked_before.is_some_and(|at| at > Utc::now()) {
             return Err(bad("checked_before is a time in the past."));
         }
-        if dry {
-            let facts = crate::contests::rechecking(&on.held, checked_before).await?;
-            return Ok(answer(StatusCode::OK, json!({ "would_recheck": facts })));
+        let most = most.unwrap_or(crate::contests::RECHECK_MOST);
+        if most == 0 {
+            return Err(bad("most is at least 1."));
         }
-        let facts = crate::contests::recheck(&on.held, &on.caller.author(), checked_before).await?;
+        if dry {
+            let would = crate::contests::rechecking(&on.held, checked_before, most).await?;
+            return Ok(answer(
+                StatusCode::OK,
+                json!({
+                    "would_recheck": would.would,
+                    "matching": would.matching,
+                    "most": most,
+                    "cooldown_until": would.cooldown_until,
+                }),
+            ));
+        }
+        let facts =
+            crate::contests::recheck(&on.held, &on.caller.author(), checked_before, most).await?;
         Ok(answer(StatusCode::OK, json!({ "rechecked": facts })))
     }
 
