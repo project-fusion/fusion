@@ -881,10 +881,42 @@ impl Postgres {
         scopes: &[Scope],
         most: usize,
     ) -> Result<Vec<Fact>> {
+        self.matching(words, false, scopes, most).await
+    }
+
+    /// The current facts in `scopes` holding a word that starts with one of
+    /// `stems`, as [`Postgres::by_words`] finds whole words: so `run` finds
+    /// a fact that says `running`. A caller ranks what this returns.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the database fails.
+    pub async fn by_stems(
+        &self,
+        stems: &[String],
+        scopes: &[Scope],
+        most: usize,
+    ) -> Result<Vec<Fact>> {
+        self.matching(stems, true, scopes, most).await
+    }
+
+    async fn matching(
+        &self,
+        words: &[String],
+        prefix: bool,
+        scopes: &[Scope],
+        most: usize,
+    ) -> Result<Vec<Fact>> {
         let query = words
             .iter()
             .filter(|word| !word.is_empty() && word.chars().all(char::is_alphanumeric))
-            .map(|word| format!("'{}'", word.to_lowercase()))
+            .map(|word| {
+                format!(
+                    "'{}'{}",
+                    word.to_lowercase(),
+                    if prefix { ":*" } else { "" }
+                )
+            })
             .collect::<Vec<_>>()
             .join(" | ");
         if query.is_empty() || most == 0 || scopes.is_empty() {
@@ -5630,6 +5662,14 @@ mod tests {
                     .is_empty(),
                 "a word is matched whole"
             );
+            let stemmed: Vec<Id> = store
+                .by_stems(&words(&["sign"]), &web, 10)
+                .await
+                .unwrap()
+                .iter()
+                .map(|fact| fact.id)
+                .collect();
+            assert_eq!(stemmed, vec![signed], "a stem finds the words it starts");
             assert!(
                 store
                     .by_words(&words(&["signed') | ('void", "!signed", "a&b"]), &web, 10)

@@ -989,9 +989,24 @@ async fn measure(
     paint: Paint,
 ) -> Outcome<Code> {
     match ask.what {
-        measure::What::Recall { set, most, held } => {
+        measure::What::Recall {
+            set,
+            most,
+            locally,
+            held,
+        } => {
             let (shared, _) = reach(settings).await?;
-            measure::run_recall(&set, most, held, &shared, &settings.read, json, paint).await
+            measure::run_recall(
+                &set,
+                most,
+                held,
+                locally.as_deref(),
+                &shared,
+                &settings.read,
+                json,
+                paint,
+            )
+            .await
         }
         measure::What::Replay {
             set,

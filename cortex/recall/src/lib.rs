@@ -754,6 +754,103 @@ impl Scorer for Overlap {
     }
 }
 
+/// A word's stem, as [`Stemmed`] compares words: a plural's `s`, and an
+/// `ing` or `ed`, taken off where at least three letters stay, with a
+/// doubled last letter made single, so `running` and `runs` are `run`,
+/// `requests` is `request`, and `skipped` is `skip`. A stem is a prefix of
+/// each word it comes from, so a word search finds its words by the stem.
+///
+/// ```
+/// use fusion_cortex_recall::stem;
+/// assert_eq!(stem("running"), "run");
+/// assert_eq!(stem("requests"), "request");
+/// assert_eq!(stem("skipped"), "skip");
+/// assert_eq!(stem("class"), "class", "a double s is not a plural");
+/// assert_eq!(stem("bed"), "bed", "too short to lose its end");
+/// ```
+#[must_use]
+pub fn stem(word: &str) -> String {
+    let word = word.to_lowercase();
+    let cut = |suffix: &str| -> Option<String> {
+        let rest = word.strip_suffix(suffix)?;
+        (rest.chars().count() >= 3).then(|| rest.to_owned())
+    };
+    let undouble = |mut rest: String| {
+        let mut last = rest.chars().rev();
+        if let (Some(a), Some(b)) = (last.next(), last.next()) {
+            if a == b && !"aeiouls".contains(a) && rest.chars().count() > 3 {
+                rest.pop();
+            }
+        }
+        rest
+    };
+    if let Some(rest) = cut("ing") {
+        return undouble(rest);
+    }
+    if let Some(rest) = cut("ed") {
+        return undouble(rest);
+    }
+    if !word.ends_with("ss") {
+        if let Some(rest) = cut("s") {
+            return rest;
+        }
+    }
+    word
+}
+
+/// The stems of a text's words, as [`words`] finds them.
+#[must_use]
+pub fn stems(text: &str) -> std::collections::HashSet<String> {
+    words(text).iter().map(|word| stem(word)).collect()
+}
+
+/// Scores a fact by how well its words and the question's meet: the
+/// harmonic mean of the share of the fact's stems the question holds and
+/// the share of the question's stems the fact holds, each word cut to its
+/// [`stem`]. A long fact that answers every word of a short question scores
+/// above a short fact that shares only a few of them, which the share of
+/// the fact's words alone ([`Overlap`]) ranked the other way.
+///
+/// ```
+/// use fusion_cortex_engram::Fact;
+/// use fusion_cortex_recall::{Overlap, Scorer, Stemmed};
+/// let question = "Does verify run on every products pull request?";
+/// let answer = Fact::new("The constraint requires that verify keeps running on every products pull request, with no paths filter that skips it, before loop/verify becomes a required check.", vec![], 0.8);
+/// let nearby = Fact::new("A Helix bump pull request that carries a label gets a preview deployment in the products repository.", vec![], 0.8);
+/// assert!(Overlap.score(question, &answer) < Overlap.score(question, &nearby));
+/// assert!(Stemmed.score(question, &answer) > Stemmed.score(question, &nearby));
+/// ```
+pub struct Stemmed;
+
+impl Scorer for Stemmed {
+    #[allow(clippy::unnecessary_literal_bound)]
+    fn id(&self) -> &str {
+        "overlap/3"
+    }
+
+    fn score(&self, query: &str, fact: &Fact) -> f32 {
+        let asked = stems(query);
+        let said = stems(&fact.content);
+        if said.is_empty() || asked.is_empty() {
+            return 0.0;
+        }
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "word counts, far below where a float loses a unit"
+        )]
+        let (shared, said, asked) = (
+            said.intersection(&asked).count() as f32,
+            said.len() as f32,
+            asked.len() as f32,
+        );
+        if shared == 0.0 {
+            return 0.0;
+        }
+        let (of_fact, of_question) = (shared / said, shared / asked);
+        2.0 * of_fact * of_question / (of_fact + of_question)
+    }
+}
+
 /// Scores a fact by the cosine similarity of its embedding to the question's,
 /// below zero counted as zero.
 ///

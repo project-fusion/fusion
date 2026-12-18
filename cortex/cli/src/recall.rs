@@ -181,14 +181,22 @@ pub async fn recall(
         .recall(&asked, &scopes, most)
         .await
         .map_err(|error| sharing::refused("cannot read shared memory", &error))?;
-    let (facts, left_out) = sorted(&recall, &scopes);
-    Ok(Report {
+    Ok(report_of(question, &recall, read))
+}
+
+/// The report of what `recall` found for `question`, in the organization's
+/// scope and the projects `read` names, as `cortex recall` prints it.
+#[must_use]
+pub fn report_of(question: &str, recall: &Recall, read: &[Scope]) -> Report {
+    let scopes = scopes(read);
+    let (facts, left_out) = sorted(recall, &scopes);
+    Report {
         note: DATA_NOTE,
         question: Some(printable(question)),
         ranking: recall.ranking.clone(),
         facts,
         left_out,
-    })
+    }
 }
 
 /// Runs `cortex recall` and prints what it found.
