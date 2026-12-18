@@ -146,7 +146,7 @@ slot[name="filter-icon"]::slotted(*) {
  */
 [part="search"] {
   align-items: center;
-  border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
+  border-block-end: var(--helix-border-separator) solid var(--helix-color-border);
   display: flex;
   gap: var(--helix-space-2xs);
   padding: var(--helix-space-2xs);

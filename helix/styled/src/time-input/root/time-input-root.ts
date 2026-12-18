@@ -1,4 +1,4 @@
-import { customElement } from '@fusion.dev/helix-core'
+import { customElement, MaterialDefaultController } from '@fusion.dev/helix-core'
 import { HelixHeadlessTimeInput } from '@fusion.dev/helix-headless/time-input'
 import type { CSSResultGroup } from 'lit'
 import { property } from 'lit/decorators.js'
@@ -64,6 +64,26 @@ import { styles } from './time-input-root.css.js'
  */
 @customElement('helix-time-input')
 export class HelixTimeInput extends HelixHeadlessTimeInput {
+  /**
+   * The list's surface: `frosted` or `glass`, as on `Menu` and `Popover`.
+   *
+   * Absent is the opaque overlay surface. `glass` is the page's translucent
+   * ground over the theme's blur, `frosted` the same pair turned up, and
+   * `clear` draws `glass`, because the list holds text.
+   *
+   * Unset, it takes the theme's `--helix-material-default`, when the field
+   * connects and each time its list opens, so a theme that names its floating
+   * surfaces' material once reaches this list as well.
+   */
+  @property({ reflect: true })
+  material?: 'clear' | 'frosted' | 'glass'
+
+  constructor() {
+    super()
+    /* The theme's `--helix-material-default` where no `material` is set: see `MaterialDefaultController`. */
+    new MaterialDefaultController(this)
+  }
+
   /**
    * How loud the field is. `ghost` is the inline field: it reads as text at
    * rest, takes a well and a text cursor under the pointer, and draws a ring

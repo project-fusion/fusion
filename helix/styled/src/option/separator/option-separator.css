@@ -3,7 +3,7 @@
    as two. The full width of the panel, as the rows run: a rule inset from
    rows that are not would read as belonging to one of them. */
 :host {
-  border-block-start: var(--option-separator-thickness, var(--helix-border-thin)) solid
+  border-block-start: var(--option-separator-thickness, var(--helix-border-separator)) solid
     var(--option-separator-color, var(--helix-color-border));
   display: block;
   margin-block: var(--option-separator-space, var(--helix-space-2xs));

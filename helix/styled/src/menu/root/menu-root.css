@@ -121,7 +121,7 @@
    this page, so an arrow press should not land on it as though it were. */
 [part="header"] {
   align-items: center;
-  border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
+  border-block-end: var(--helix-border-separator) solid var(--helix-color-border);
   display: flex;
   gap: var(--helix-space-2xs);
   margin-block-end: var(--helix-space-2xs);

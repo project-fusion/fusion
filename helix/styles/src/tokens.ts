@@ -38,7 +38,7 @@ export type Token = readonly [name: string, value: string, description?: string]
  *
  * **A category is where a token's name puts it; a group is what the system
  * calls it.** The surface ladder is five tokens from one category and reads as
- * a sequence, and the separation policy is four tokens from two categories that
+ * a sequence, and the separation policy is five tokens from two categories that
  * only mean anything as a set. Neither is expressible as a prefix, and both are
  * referred to by name in the prose that explains them.
  *
@@ -50,7 +50,13 @@ export const TOKEN_GROUPS: Record<string, string[]> = {
   /* Ordered as a ladder rather than alphabetically: it is a sequence from the
      page outward, and sorting it is the one thing that would stop it reading
      as one. */
-  'separation-policy': ['border-surface', 'shadow-surface', 'border-floating', 'shadow-floating'],
+  'separation-policy': [
+    'border-surface',
+    'shadow-surface',
+    'border-floating',
+    'shadow-floating',
+    'border-separator',
+  ],
   'surface-ladder': [
     'color-background',
     'color-surface',
@@ -1085,6 +1091,19 @@ export const TOKENS: Token[] = [
     'border-floating',
     'var(--helix-border-thin)',
     'The border of a surface that floats over content. Set it to zero to separate floating surfaces by their shadow alone.',
+  ],
+  /* *A rule between two parts of one surface, the fifth policy token** (the
+     owner, December 18, 2026: Room Details and every menu drew their dividers
+     under a theme that separates by fill). The four above say how a surface
+     stands apart from what is behind it, and nothing said how the parts inside
+     it stand apart from each other, so a Divider, a Menu header, and a search
+     row over a list each drew a hairline whatever the theme chose. At zero the
+     rule goes and the space around it stays, so the parts are held apart by
+     space and fill. */
+  [
+    'border-separator',
+    'var(--helix-border-thin)',
+    'The width of a rule between two parts of one surface, such as a Divider or the rule under a search row. Set it to zero to separate them by space and fill.',
   ],
   /* ======================================================== shadow ====== */
   /* Used sparingly. */

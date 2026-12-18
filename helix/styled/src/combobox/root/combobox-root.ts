@@ -1,6 +1,7 @@
-import { customElement } from '@fusion.dev/helix-core'
+import { customElement, MaterialDefaultController } from '@fusion.dev/helix-core'
 import { HelixHeadlessCombobox } from '@fusion.dev/helix-headless/combobox'
 import type { CSSResultGroup } from 'lit'
+import { property } from 'lit/decorators.js'
 /* Inherited from the base along with the template: this file has no
    `<helix-listbox>` in it to remind anyone. */
 import '../../listbox/index.js'
@@ -39,6 +40,7 @@ import { styles } from './combobox-root.css.js'
  *
  * @cssproperty --combobox-background-color - Fill behind the field.
  * @cssproperty --combobox-border-color - Color of the panel's edge.
+ * @cssproperty --combobox-field-border-color - Edge of the field at rest, as `--input-border-color` is Input's. Hover, focus and an error still draw their own.
  * @cssproperty --combobox-border-width - Width of the panel's edge. Follows
  *   `--helix-border-floating`, a hairline, so the panel has an edge as well as its shadow over a dark page. Set it to `0` for the shadow alone.
  * @cssproperty --combobox-control-size - Smallest the text field shrinks to once tags share its line.
@@ -51,6 +53,26 @@ import { styles } from './combobox-root.css.js'
  */
 @customElement('helix-combobox')
 export class HelixCombobox extends HelixHeadlessCombobox {
+  /**
+   * The list's surface: `frosted` or `glass`, as on `Menu` and `Popover`.
+   *
+   * Absent is the opaque overlay surface. `glass` is the page's translucent
+   * ground over the theme's blur, `frosted` the same pair turned up, and
+   * `clear` draws `glass`, because the list holds text.
+   *
+   * Unset, it takes the theme's `--helix-material-default`, when the field
+   * connects and each time its list opens, so a theme that names its floating
+   * surfaces' material once reaches this list as well.
+   */
+  @property({ reflect: true })
+  material?: 'clear' | 'frosted' | 'glass'
+
+  constructor() {
+    super()
+    /* The theme's `--helix-material-default` where no `material` is set: see `MaterialDefaultController`. */
+    new MaterialDefaultController(this)
+  }
+
   static override tier = 'helix-'
 
   static override styles: CSSResultGroup = [

@@ -151,7 +151,7 @@ helix-listbox::part(items) {
    the palette is a search, so its search is the first thing, edge to edge, with
    one rule under it holding the results apart. */
 helix-listbox::part(search) {
-  border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
+  border-block-end: var(--helix-border-separator) solid var(--helix-color-border);
   padding: var(--option-padding);
 }
 
@@ -189,7 +189,7 @@ helix-listbox::part(search-field) {
 /* The keys a reader can press, under the list. */
 [part="footer"] {
   align-items: center;
-  border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
+  border-block-start: var(--helix-border-separator) solid var(--helix-color-border);
   color: var(--helix-color-foreground-muted);
   display: flex;
   font-size: var(--helix-text-xs);

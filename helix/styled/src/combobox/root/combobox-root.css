@@ -24,7 +24,8 @@
   align-items: center;
   background-color: var(--combobox-background-color, var(--helix-color-well));
   block-size: var(--helix-size-control);
-  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border: var(--helix-border-thin) solid
+    var(--combobox-field-border-color, var(--helix-color-border));
   border-radius: var(--helix-radii-sm);
   box-sizing: border-box;
   display: flex;
@@ -242,7 +243,7 @@ slot[name="end"]::slotted(*) {
 [part~="create"] {
   all: unset;
 
-  border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
+  border-block-start: var(--helix-border-separator) solid var(--helix-color-border);
   box-sizing: border-box;
   color: var(--helix-color-foreground);
   cursor: pointer;

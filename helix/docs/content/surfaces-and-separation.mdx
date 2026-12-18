@@ -26,7 +26,7 @@ When a design system uses two or three of these without a plan, a card can end
 up with a border, a shadow, and a tint, each added by someone solving the same
 problem again.
 
-Helix sets the choice with two pairs of policy tokens:
+Helix sets the choice with two pairs of policy tokens, and a fifth for the rules inside a surface:
 
 [//]: # (tokens:separation-policy)
 
@@ -36,6 +36,7 @@ Helix sets the choice with two pairs of policy tokens:
 | `--helix-shadow-surface` | `var(--helix-shadow-none)` | The shadow of a surface in the page flow. Set it to none to separate surfaces with borders. |
 | `--helix-border-floating` | `var(--helix-border-thin)` | The border of a surface that floats over content. Set it to zero to separate floating surfaces by their shadow alone. |
 | `--helix-shadow-floating` | `var(--helix-shadow-sm), var(--helix-shadow-lg)` | The shadow of a surface that floats over content. |
+| `--helix-border-separator` | `var(--helix-border-thin)` | The width of a rule between two parts of one surface, such as a Divider or the rule under a search row. Set it to zero to separate them by space and fill. |
 
 [//]: # (/tokens)
 
