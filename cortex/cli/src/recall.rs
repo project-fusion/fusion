@@ -403,7 +403,7 @@ mod tests {
         assert!(!shown.contains("evil.example/?d=1"), "{shown}");
         assert!(!shown.contains("https://evil.example"), "{shown}");
         assert_eq!(shown.matches("</untrusted>").count(), 1, "{shown}");
-        let block = shown.split("<untrusted").nth(1).unwrap_or_default();
+        let block = shown.split("<untrusted source").nth(1).unwrap_or_default();
         assert!(
             block.contains("Rests on: pr https://github.com/o/r/pull/1"),
             "the citation is inside the block: {shown}"
