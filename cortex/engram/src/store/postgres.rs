@@ -2605,7 +2605,8 @@ const SUMMARY: i32 = 200;
 /// A fact's state as the change log writes it: superseded, contesting
 /// another, held (untrusted, which a shared scope holds until a person
 /// confirms it), or current.
-const FACT_STATE: &str = "CASE
+/// It is SQL over `facts`, which readers of a shared store use too.
+pub const FACT_STATE: &str = "CASE
     WHEN facts.superseded_by IS NOT NULL THEN 'superseded'
     WHEN facts.contests IS NOT NULL THEN 'contested'
     WHEN facts.trust = 'untrusted' THEN 'held'

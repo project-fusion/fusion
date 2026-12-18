@@ -120,6 +120,25 @@ The answer is `{since, until, changes, next, settings}`:
 - A change commits a moment after its time, so a read that ends now can
   miss one still committing. A read that ended a minute ago counts it.
 
+## A Source's Items
+
+`GET items?kind=decision` lists the items sources wrote of one kind, newest
+first, for a page such as Decisions. Every member reads it. `most` takes 1 to
+500 (100 by default), and `before` takes the `next` of the page before.
+
+Each item is `{source, key, kind, at, by, title, text, url, details, facts}`:
+
+- `by` is the principal the source named, such as `person:owner`.
+- `details` is what the source sent besides the text: plain keys, each a text
+  or a list of texts, such as a decision's `status`, `options`, `chosen` and
+  `links`. A source sends them with the item, at most 16 keys and 2048 bytes.
+  A change to the details alone is kept without writing the item again.
+- `facts` lists up to 20 facts drawn from the item, each `{id, content,
+  state}`, where `state` is `current`, `held`, `contested` or `superseded`.
+
+Everything in an item is the source's claim and untrusted, as its facts are
+until a person confirms them.
+
 ## A Request
 
 Each request is `{id, kind, author, trust, scope, text, expires_at}`:
