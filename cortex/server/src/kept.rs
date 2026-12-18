@@ -76,7 +76,8 @@ pub(crate) struct Kept {
 /// The answers kept, and each organization's count of writes.
 #[derive(Default)]
 pub(crate) struct Answers {
-    answers: Mutex<HashMap<(Uuid, String), Answer>>,
+    /// The answers, by organization and key.
+    held: Mutex<HashMap<(Uuid, String), Answer>>,
     /// Each organization's count of writes this service answered, so a read
     /// that began before one keeps nothing.
     generations: Mutex<HashMap<Uuid, u64>>,
@@ -103,7 +104,7 @@ impl Answers {
     /// landed since it was read and it is younger than [`FRESH`].
     pub(crate) fn get(&self, organization: Uuid, key: &str) -> Option<Kept> {
         let mut answers = self
-            .answers
+            .held
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let wanted = (organization, key.to_owned());
@@ -127,7 +128,7 @@ impl Answers {
         }
         let Under { wake, seen, .. } = under;
         let mut answers = self
-            .answers
+            .held
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let wanted = (organization, key.to_owned());
@@ -169,7 +170,7 @@ impl Answers {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .entry(organization)
             .or_default() += 1;
-        self.answers
+        self.held
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .retain(|(kept, _), _| *kept != organization);
@@ -284,7 +285,7 @@ mod tests {
             );
         }
         let held: usize = answers
-            .answers
+            .held
             .lock()
             .unwrap()
             .values()
@@ -368,6 +369,6 @@ mod tests {
         for _ in 0..=MOST {
             kept_with(&answers, Uuid::now_v7(), &wake);
         }
-        assert_eq!(answers.answers.lock().unwrap().len(), MOST);
+        assert_eq!(answers.held.lock().unwrap().len(), MOST);
     }
 }
