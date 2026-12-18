@@ -20,6 +20,7 @@
 mod authorize;
 pub mod contests;
 mod http;
+mod kept;
 mod reads;
 mod requests;
 mod routes;
