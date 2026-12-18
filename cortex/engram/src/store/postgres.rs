@@ -806,14 +806,43 @@ impl Postgres {
     ///
     /// [`Error::Storage`] if the database fails.
     pub async fn facts_in_contest_owned(&self) -> Result<(Vec<Fact>, HashMap<Id, String>)> {
-        let chosen = "WITH chosen AS (
+        // The facts in contest, and the current head of each one's chain: a
+        // contest of a replaced fact follows its chain to what stands.
+        let chosen = "WITH RECURSIVE named AS (
             SELECT unnest(ARRAY[f.id, f.contests]) AS id FROM facts f
                 WHERE f.contests IS NOT NULL AND f.superseded_by IS NULL
             UNION SELECT unnest(ARRAY[fc.fact, fc.contested]) FROM fact_contests fc
                 JOIN facts f ON f.id = fc.fact WHERE f.superseded_by IS NULL
-        )";
-        let sets = self.answers(&self.fact_statements(chosen, true)).await?;
-        self.facts_answered(&sets)
+        ),
+        walk (start, id, next, depth) AS (
+            SELECT id, id, superseded_by, 0 FROM facts WHERE id IN (SELECT id FROM named)
+            UNION ALL
+            SELECT walk.start, f.id, f.superseded_by, walk.depth + 1
+                FROM walk JOIN facts f ON f.id = walk.next WHERE walk.depth < 100
+        ),
+        chosen AS (SELECT id FROM named UNION SELECT id FROM walk WHERE next IS NULL)";
+        let [facts, sources, reinforcements] = self.fact_statements(chosen, true);
+        let heads = format!("{chosen} SELECT start, id FROM walk WHERE next IS NULL");
+        let sets = self
+            .answers(&[facts, sources, reinforcements, heads])
+            .await?;
+        let (mut facts, owners) = self.facts_answered(&sets)?;
+        let mut head = HashMap::new();
+        for row in &sets[3] {
+            let start: uuid::Uuid = row.try_get("start").map_err(storage_error)?;
+            let id: uuid::Uuid = row.try_get("id").map_err(storage_error)?;
+            head.insert(start, id);
+        }
+        for fact in &mut facts {
+            if let Some(contested) = fact.contests {
+                if let Some(&current) = head.get(&contested.0) {
+                    if current != fact.id.0 {
+                        fact.contests = Some(Id(current));
+                    }
+                }
+            }
+        }
+        Ok((facts, owners))
     }
 
     /// Every current fact in an open contest, as the one that contests or
@@ -823,65 +852,14 @@ impl Postgres {
     /// **A contest follows the contested fact's chain** (as the store keeps
     /// it: a third fact's contest of a replaced fact stays): the current
     /// version is read in its place, and the contesting fact's `contests`
-    /// names that version, so a reader pairs the two that stand.
+    /// column names that version, so a reader pairs the two that stand. A
+    /// contest kept as a row is shown when it takes the column.
     ///
     /// # Errors
     ///
     /// [`Error::Storage`] if the database fails.
     pub async fn facts_in_contest(&self) -> Result<Vec<Fact>> {
-        let mut transaction = self.database.snapshot().await?;
-        let ids: Vec<uuid::Uuid> = self
-            .database
-            .scalar(
-                "SELECT unnest(ARRAY[f.id, f.contests]) FROM facts f
-                     WHERE f.contests IS NOT NULL AND f.superseded_by IS NULL
-                 UNION SELECT unnest(ARRAY[fc.fact, fc.contested]) FROM fact_contests fc
-                     JOIN facts f ON f.id = fc.fact WHERE f.superseded_by IS NULL",
-            )
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        // Each fact named, and the current head of its chain.
-        let walked = self
-            .database
-            .query(HEADS)
-            .bind(&ids)
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        let mut heads: HashMap<uuid::Uuid, uuid::Uuid> = HashMap::new();
-        for row in &walked {
-            let start: uuid::Uuid = row.try_get("start").map_err(storage_error)?;
-            let head: uuid::Uuid = row.try_get("id").map_err(storage_error)?;
-            heads.insert(start, head);
-        }
-        let mut wanted = ids;
-        wanted.extend(heads.values().copied());
-        wanted.sort_unstable();
-        wanted.dedup();
-        let rows = self
-            .database
-            .query(concat!(
-                "SELECT ",
-                fact_columns!(),
-                " FROM facts WHERE id = ANY($1::uuid[]) AND superseded_by IS NULL ORDER BY seq"
-            ))
-            .bind(&wanted)
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        let mut facts = self.read(&mut transaction, rows).await?;
-        transaction.commit().await.map_err(storage_error)?;
-        for fact in &mut facts {
-            if let Some(contested) = fact.contests {
-                if let Some(head) = heads.get(&contested.0) {
-                    if *head != fact.id.0 {
-                        fact.contests = Some(Id(*head));
-                    }
-                }
-            }
-        }
-        Ok(facts)
+        Ok(self.facts_in_contest_owned().await?.0)
     }
 
     /// The current facts in `scopes` that hold any of `words`, at most
@@ -5638,7 +5616,8 @@ mod tests {
             assert!(store.contest(w, y).await.unwrap());
             store.confirm(x, "person:alice").await.unwrap();
             assert_eq!(store.fact(y).await.unwrap().unwrap().superseded_by, Some(x));
-            let read = store.facts_in_contest().await.unwrap();
+            // The read `GET facts?contested=true` serves.
+            let (read, _) = store.facts_in_contest_owned().await.unwrap();
             let ids: Vec<Id> = read.iter().map(|fact| fact.id).collect();
             assert!(ids.contains(&x), "the current version is read: {ids:?}");
             assert!(!ids.contains(&y), "the replaced one is not");
