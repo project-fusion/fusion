@@ -16,7 +16,7 @@ use fusion_cortex_engram::{
     store::{Postgres, Store},
     Episode, Fact, Scope, Trust,
 };
-use fusion_cortex_recall::{Overlap, Scorer};
+use fusion_cortex_recall::{Scorer, Stemmed};
 use hyper::{body::Bytes, Method, Request, Response, StatusCode};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -2348,7 +2348,7 @@ impl Server {
     /// **It ranks by meaning where the organization pinned an embedding
     /// model, and by words where it pinned none**, as `ranking` says: the
     /// facts that hold the question's words, through the word index, scored
-    /// by Recall's [`Overlap`], so the read stays flat as memory grows.
+    /// by Recall's [`Stemmed`], so the read stays flat as memory grows.
     ///
     /// **Each fact carries its `status`**: `contested`, with the facts on the
     /// other side of its open contests in `contests`; `unchecked`, where the
@@ -2497,11 +2497,12 @@ fn citable(url: &str) -> Option<String> {
 /// The most words of a question a recall by words looks for.
 const WORDS: usize = 32;
 
-/// The current facts in `scopes` that share the most words with
-/// `question`, at most `most`, each with its [`Overlap`] score: the share of
-/// the fact's words the question holds. The word index finds the facts that
-/// hold any of the question's words, and [`Overlap`] ranks them, so a
-/// question with no word Recall counts finds nothing.
+/// The current facts in `scopes` whose words best meet `question`'s, at
+/// most `most`, each with its [`Stemmed`] score: the harmonic mean of the
+/// share of the fact's stems the question holds and the share of the
+/// question's the fact holds. The word index finds the facts holding a word
+/// that starts with one of the question's stems, and [`Stemmed`] ranks them,
+/// so a question with no word Recall counts finds nothing.
 async fn by_words(
     on: &On<'_>,
     question: &str,
@@ -2510,7 +2511,7 @@ async fn by_words(
 ) -> Result<Vec<(Fact, f32)>, Refusal> {
     // At most this many words are looked for: a question is short, and
     // each word is one more branch of the index's search.
-    let words: Vec<String> = fusion_cortex_recall::words(question)
+    let words: Vec<String> = fusion_cortex_recall::stems(question)
         .into_iter()
         .take(WORDS)
         .collect();
@@ -2518,13 +2519,13 @@ async fn by_words(
     let candidates = (most * 5).clamp(50, 250);
     let facts = on
         .store
-        .by_words(&words, scopes, candidates)
+        .by_stems(&words, scopes, candidates)
         .await
         .map_err(stored)?;
     let mut scored: Vec<(Fact, f32)> = facts
         .into_iter()
         .map(|fact| {
-            let score = Overlap.score(question, &fact);
+            let score = Stemmed.score(question, &fact);
             (fact, score)
         })
         .filter(|(_, score)| *score > 0.0)

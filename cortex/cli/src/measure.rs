@@ -70,6 +70,14 @@ pub enum What {
         #[arg(long, default_value_t = 8, value_name = "COUNT")]
         most: usize,
 
+        /// Rank on this machine, over every fact the organization holds, with
+        /// this word ranking (`overlap/2`, the share of the fact's words, or
+        /// `overlap/3`, stems and both shares), in place of asking the
+        /// service: so two rankings are measured on one set of facts before
+        /// the service changes.
+        #[arg(long, value_name = "RANKING")]
+        locally: Option<String>,
+
         /// Count the facts a person has not confirmed yet as given, as a
         /// member of the team sees them, labeled held. A contested fact is
         /// never given.
@@ -844,21 +852,97 @@ async fn recalled(
     recall::recall(shared, question, read, most.clamp(1, 50)).await
 }
 
+/// Every current and held fact the organization holds, read a page at a
+/// time, for a ranking on this machine.
+async fn every_fact(shared: &Shared) -> Outcome<Vec<fusion_cortex_engram::shared::SharedFact>> {
+    let mut all = Vec::new();
+    for held in [false, true] {
+        let mut after = 0;
+        loop {
+            let page = shared
+                .facts(after, 500, held)
+                .await
+                .map_err(|error| crate::sharing::refused("cannot read shared memory", &error))?;
+            all.extend(page.facts);
+            match page.next {
+                Some(next) => after = next,
+                None => break,
+            }
+        }
+    }
+    Ok(all)
+}
+
+/// What the service would recall for `question` from `facts`, ranked here
+/// by `scorer`: every fact sharing a word with it, best first, at most
+/// `most`. A fact that contests another, or that another contests, is
+/// `contested`, as the service marks an open contest; every other is
+/// `current`.
+fn ranked_here(
+    facts: &[fusion_cortex_engram::shared::SharedFact],
+    contested: &std::collections::HashSet<fusion_cortex_core::Id>,
+    question: &str,
+    scorer: &dyn fusion_cortex_recall::Scorer,
+    most: usize,
+) -> fusion_cortex_engram::shared::Recall {
+    let mut found: Vec<fusion_cortex_engram::shared::Recalled> = facts
+        .iter()
+        .filter_map(|fact| {
+            let as_fact =
+                fusion_cortex_engram::Fact::new(fact.content.clone(), vec![], fact.confidence);
+            let score = scorer.score(question, &as_fact);
+            (score > 0.0).then(|| fusion_cortex_engram::shared::Recalled {
+                fact: fact.clone(),
+                score,
+                status: if fact.contests.is_some() || contested.contains(&fact.id) {
+                    "contested".to_owned()
+                } else {
+                    "current".to_owned()
+                },
+                contested_with: Vec::new(),
+                cites: Vec::new(),
+            })
+        })
+        .collect();
+    found.sort_by(|a, b| b.score.total_cmp(&a.score));
+    found.truncate(most);
+    fusion_cortex_engram::shared::Recall {
+        ranking: format!("words, {} here", scorer.id()),
+        facts: found,
+    }
+}
+
 /// Runs `cortex measure recall`.
 ///
 /// # Errors
 ///
 /// [`Failure`] where the set does not read, there is no sign-in, or the
 /// service refuses.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the command's own options, passed through"
+)]
 pub async fn run_recall(
     set: &Path,
     most: usize,
     held: bool,
+    locally: Option<&str>,
     shared: &Shared,
     read: &[Scope],
     json: bool,
     paint: Paint,
 ) -> Outcome<Code> {
+    let scorer: Option<&dyn fusion_cortex_recall::Scorer> = match locally {
+        None => None,
+        Some("overlap/2") => Some(&fusion_cortex_recall::Overlap),
+        Some("overlap/3") => Some(&fusion_cortex_recall::Stemmed),
+        Some(_) => {
+            return Err(Failure::input(
+                "no such ranking",
+                "rank locally by overlap/2 or overlap/3",
+            ))
+        }
+    };
     let questions: Questions = read_set(set)?;
     phrases_hold_words(
         set,
@@ -869,9 +953,31 @@ pub async fn run_recall(
                 .map(|answer| (question.id.as_str(), answer))
         }),
     )?;
+    let here = match scorer {
+        Some(_) => {
+            let facts = every_fact(shared).await?;
+            let contested: std::collections::HashSet<_> =
+                facts.iter().filter_map(|fact| fact.contests).collect();
+            Some((facts, contested))
+        }
+        None => None,
+    };
     let mut reports = Vec::with_capacity(questions.questions.len());
     for question in &questions.questions {
-        let found = recalled(shared, &question.question, read, most).await?;
+        let found = match (scorer, &here) {
+            (Some(scorer), Some((facts, contested))) => recall::report_of(
+                &question.question,
+                &ranked_here(
+                    facts,
+                    contested,
+                    &question.question,
+                    scorer,
+                    most.clamp(1, 50),
+                ),
+                read,
+            ),
+            _ => recalled(shared, &question.question, read, most).await?,
+        };
         reports.push(if held { with_held(found) } else { found });
     }
     let report = recall_report(&questions.questions, &reports, most.clamp(1, 50), held);
