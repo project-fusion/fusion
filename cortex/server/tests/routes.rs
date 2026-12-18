@@ -4163,6 +4163,7 @@ async fn a_graph_read_afresh_says_its_steps_and_one_from_memory_says_kept() {
 }
 
 #[tokio::test]
+#[expect(clippy::too_many_lines, reason = "one decision's details, end to end")]
 async fn a_decisions_details_are_kept_changed_alone_and_read_back_with_its_facts() {
     within(|world| async move {
         world
@@ -4213,6 +4214,7 @@ async fn a_decisions_details_are_kept_changed_alone_and_read_back_with_its_facts
             answer["written"], 0,
             "the same text is not written again: {answer}"
         );
+        assert_eq!(answer["updated"], 1, "its details are: {answer}");
 
         let held = world.stores.held(world.organization).unwrap();
         let mut transaction = held.begin().await.unwrap();

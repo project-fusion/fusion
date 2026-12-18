@@ -43,13 +43,15 @@ fn failed(error: impl std::fmt::Display) -> Refusal {
 pub struct Asked {
     pub kind: String,
     pub most: usize,
-    /// The `at` of the last item of the page before, and its key, so a
-    /// reader pages back without missing or repeating an item.
-    pub before: Option<(DateTime<Utc>, String)>,
+    /// The `at` of the last item of the page before, its source and its
+    /// key, which together name one item, so a reader pages back without
+    /// missing or repeating an item.
+    pub before: Option<(DateTime<Utc>, String, String)>,
 }
 
 impl Asked {
-    /// The read `kind`, `most` and `before` (`<time>,<key>`) ask for.
+    /// The read `kind`, `most` and `before` (`<time>,<source>,<key>`) ask
+    /// for.
     ///
     /// # Errors
     ///
@@ -74,13 +76,16 @@ impl Asked {
         };
         let before = match before {
             Some(text) => {
-                let (at, key) = text
-                    .split_once(',')
-                    .ok_or("before is the next a page gave.")?;
+                let mut parts = text.splitn(3, ',');
+                let (Some(at), Some(source), Some(key)) =
+                    (parts.next(), parts.next(), parts.next())
+                else {
+                    return Err("before is the next a page gave.".to_owned());
+                };
                 let at = DateTime::parse_from_rfc3339(at)
                     .map_err(|_| "before is the next a page gave.")?
                     .with_timezone(&Utc);
-                Some((at, key.to_owned()))
+                Some((at, source.to_owned(), key.to_owned()))
             }
             None => None,
         };
@@ -96,27 +101,24 @@ impl Asked {
 /// A refusal where the tables cannot be read.
 pub async fn read(held: &Database, asked: &Asked) -> Result<(Vec<Value>, Option<String>), Refusal> {
     let mut tx = held.snapshot().await.map_err(failed)?;
-    let (at, key) = asked
-        .before
-        .clone()
-        .unwrap_or((DateTime::<Utc>::MAX_UTC, String::new()));
+    let (at, source, key) = match asked.before.clone() {
+        Some((at, source, key)) => (Some(at), source, key),
+        None => (None, String::new(), String::new()),
+    };
     let rows = sqlx::query(
         "SELECT si.source, si.key, si.kind, si.principal, si.details, si.episode,
                 e.occurred_at, e.content, e.scope_name,
                 substring(e.content from E'\\n\\n(https?://[^[:space:]]+)[[:space:]]*$') AS url
            FROM source_items si JOIN episodes e ON e.id = si.episode
           WHERE si.kind = $1
-            AND (e.occurred_at, si.key) < ($2, $3)
-          ORDER BY e.occurred_at DESC, si.key DESC
-          LIMIT $4",
+            AND ($2::timestamptz IS NULL OR (e.occurred_at, si.source, si.key) < ($2, $3, $4))
+          ORDER BY e.occurred_at DESC, si.source DESC, si.key DESC
+          LIMIT $5",
     )
     .bind(&asked.kind)
     .bind(at)
-    .bind(if asked.before.is_some() {
-        key
-    } else {
-        "\u{10FFFF}".to_owned()
-    })
+    .bind(source)
+    .bind(key)
     .bind(i64::try_from(asked.most).unwrap_or(i64::MAX))
     .fetch_all(&mut *tx)
     .await
@@ -155,12 +157,13 @@ pub async fn read(held: &Database, asked: &Asked) -> Result<(Vec<Value>, Option<
         let episode: Uuid = row.try_get("episode").map_err(failed)?;
         let at: DateTime<Utc> = row.try_get("occurred_at").map_err(failed)?;
         let key: String = row.try_get("key").map_err(failed)?;
+        let source: String = row.try_get("source").map_err(failed)?;
         let kind: String = row.try_get("kind").map_err(failed)?;
         let content: String = row.try_get("content").map_err(failed)?;
         let url: Option<String> = row.try_get("url").map_err(failed)?;
         let (title, text) = split(&content, &kind, url.as_deref());
         items.push(json!({
-            "source": row.try_get::<String, _>("source").map_err(failed)?,
+            "source": source,
             "key": key,
             "kind": kind,
             "project": row.try_get::<Option<String>, _>("scope_name").map_err(failed)?,
@@ -172,15 +175,13 @@ pub async fn read(held: &Database, asked: &Asked) -> Result<(Vec<Value>, Option<
             "details": row.try_get::<Option<Value>, _>("details").map_err(failed)?.unwrap_or_else(|| json!({})),
             "facts": drawn.remove(&episode).unwrap_or_default(),
         }));
-        last = Some((at, key));
+        last = Some((at, source, key));
     }
     let next = (items.len() == asked.most)
         .then(|| {
-            last.map(|(at, key)| {
-                format!(
-                    "{},{key}",
-                    at.to_rfc3339_opts(chrono::SecondsFormat::Micros, true)
-                )
+            last.map(|(at, source, key)| {
+                let at = at.to_rfc3339_opts(chrono::SecondsFormat::Micros, true);
+                format!("{at},{source},{key}")
             })
         })
         .flatten();
@@ -213,12 +214,20 @@ mod tests {
         let asked = Asked::of(
             Some("decision"),
             Some("50"),
-            Some("2026-12-18T05:00:00Z,decision:AR1"),
+            Some("2026-12-18T05:00:00Z,fusion-decisions,decision:AR1,with a comma"),
         )
         .unwrap();
         assert_eq!(asked.kind, "decision");
         assert_eq!(asked.most, 50);
-        assert_eq!(asked.before.unwrap().1, "decision:AR1");
+        let (_, source, key) = asked.before.unwrap();
+        assert_eq!(source, "fusion-decisions");
+        assert_eq!(key, "decision:AR1,with a comma");
+        assert!(Asked::of(
+            Some("decision"),
+            None,
+            Some("2026-12-18T05:00:00Z,decision")
+        )
+        .is_err());
         assert_eq!(Asked::of(Some("queue-row"), None, None).unwrap().most, PAGE);
         assert!(Asked::of(None, None, None).is_err());
         assert!(Asked::of(Some("Decision'"), None, None).is_err());
