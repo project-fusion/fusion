@@ -8,7 +8,7 @@
 //! keeps failing is parked** after [`ATTEMPTS`] tries, so it cannot hold the
 //! backfill back or be paid for again and again.
 
-use chrono::Duration;
+use chrono::{DateTime, Duration, Utc};
 use fusion_cortex_core::postgres::Database;
 use uuid::Uuid;
 
@@ -114,17 +114,57 @@ pub async fn finish(held: &Database, checked: &[Uuid], failing: &[Uuid]) -> Resu
     Ok(())
 }
 
-/// Puts every current fact whose check was parked back for the worker, with
-/// its tries counted from none, and logs who asked and which facts, in one
-/// transaction; returns how many. A fact checked already, still under its
-/// tries, or replaced is left as it is. A call that puts nothing back logs
+/// Which facts a re-check puts back: those whose check was parked, and, with
+/// `checked_before`, those whose check finished before then too, such as
+/// checks a release could not record every contest of (before fusion#882 a
+/// fact held one contest).
+macro_rules! rechecked {
+    () => {
+        "f.id = c.fact AND f.superseded_by IS NULL
+         AND ((c.checked_at IS NULL AND c.attempts >= $1)
+              OR ($2::timestamptz IS NOT NULL AND c.checked_at < $2))"
+    };
+}
+
+/// How many current facts [`recheck`] would put back, changing nothing.
+///
+/// # Errors
+///
+/// A refusal where the tables cannot be read.
+pub async fn rechecking(
+    held: &Database,
+    checked_before: Option<DateTime<Utc>>,
+) -> Result<usize, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let facts: i64 = sqlx::query_scalar(concat!(
+        "SELECT COUNT(*) FROM contest_checks c, facts f WHERE ",
+        rechecked!()
+    ))
+    .bind(ATTEMPTS)
+    .bind(checked_before)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(usize::try_from(facts).unwrap_or(0))
+}
+
+/// Puts every current fact whose check was parked back for the worker, and,
+/// with `checked_before`, every one whose check finished before then, each
+/// with its tries counted from none, and logs who asked and which facts, in
+/// one transaction; returns how many. A fact still under its tries, checked
+/// since, or replaced is left as it is. A call that puts nothing back logs
 /// nothing.
 ///
 /// # Errors
 ///
 /// A refusal where the tables cannot be written, or `429` within
 /// [`RECHECK_COOLDOWN`] of a re-check that put facts back.
-pub async fn recheck_parked(held: &Database, author: &str) -> Result<usize, Refusal> {
+pub async fn recheck(
+    held: &Database,
+    author: &str,
+    checked_before: Option<DateTime<Utc>>,
+) -> Result<usize, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     // One re-check at a time in an organization, so two calls at once
     // cannot both pass the cooldown.
@@ -145,14 +185,14 @@ pub async fn recheck_parked(held: &Database, author: &str) -> Result<usize, Refu
             "Parked facts were checked again in the last hour: try again later.",
         ));
     }
-    let facts: Vec<Uuid> = sqlx::query_scalar(
-        "UPDATE contest_checks c SET attempts = 0, claimed_until = NULL
-             FROM facts f
-             WHERE f.id = c.fact AND f.superseded_by IS NULL
-               AND c.checked_at IS NULL AND c.attempts >= $1
-             RETURNING c.fact",
-    )
+    let facts: Vec<Uuid> = sqlx::query_scalar(concat!(
+        "UPDATE contest_checks c SET attempts = 0, claimed_until = NULL, checked_at = NULL
+             FROM facts f WHERE ",
+        rechecked!(),
+        " RETURNING c.fact"
+    ))
     .bind(ATTEMPTS)
+    .bind(checked_before)
     .fetch_all(&mut *tx)
     .await
     .map_err(failed)?;
