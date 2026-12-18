@@ -17,12 +17,14 @@
   min-block-size: 0;
 }
 
-/* The rule is a background, not a border, and that is what lets a tab sit on it. */
+/* The rule is a background, not a border, and that is what lets a tab sit on it.
+   Its width is the theme's separator, so a theme that holds parts apart by
+   space draws no rule under the tabs and keeps the marker under the chosen one. */
 [part="tabs"] {
   background-image: var(--_tabs-rule, none);
   background-position: bottom;
   background-repeat: repeat-x;
-  background-size: 100% var(--helix-border-thin);
+  background-size: 100% var(--helix-border-separator);
   display: flex;
   gap: var(--tabs-gap, var(--helix-space-2xs));
   overflow-x: auto;
@@ -407,7 +409,7 @@ slot[name="scroll-end-icon"]::slotted(*) {
   align-content: start;
   background-position: right;
   background-repeat: repeat-y;
-  background-size: var(--helix-border-thin) 100%;
+  background-size: var(--helix-border-separator) 100%;
   flex-direction: column;
   overflow-x: visible;
   overflow-y: auto;
