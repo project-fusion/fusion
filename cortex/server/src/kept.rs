@@ -14,6 +14,9 @@
 //! the organization's kept answers at once, before its own notification
 //! arrives, so a page that writes and then reads sees its write.
 //!
+//! **What is kept is bounded:** at most [`MOST`] answers and [`BYTES`]
+//! together, the oldest going first, and no answer over [`LARGEST`].
+//!
 //! **Nothing is kept longer than [`FRESH`]**, so a notification lost while
 //! the listening connection reconnects, or one sent before this instance
 //! listened, delays a change by at most that long. Only answers that hold
@@ -36,6 +39,13 @@ pub const FRESH: Duration = Duration::from_secs(15);
 
 /// The most answers kept at once; the oldest go first.
 pub const MOST: usize = 64;
+
+/// The most bytes all kept answers hold together; the oldest go first.
+pub const BYTES: usize = 32 * 1024 * 1024;
+
+/// The largest answer kept: a larger one, such as a whole graph near
+/// `GRAPH_MOST`, is sent and not kept.
+pub const LARGEST: usize = 8 * 1024 * 1024;
 
 /// One kept answer, and the change count it was read under.
 struct Answer {
@@ -92,21 +102,30 @@ impl Answers {
         (wake, seen): (watch::Receiver<u64>, u64),
         answer: Kept,
     ) {
+        if answer.body.len() > LARGEST {
+            return;
+        }
         let mut answers = self
             .answers
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if answers.len() >= MOST {
-            if let Some(oldest) = answers
+        let wanted = (organization, key.to_owned());
+        answers.remove(&wanted);
+        let mut held: usize = answers.values().map(|kept| kept.body.len()).sum();
+        while !answers.is_empty() && (answers.len() >= MOST || held + answer.body.len() > BYTES) {
+            let Some(oldest) = answers
                 .iter()
                 .min_by_key(|(_, answer)| answer.at)
                 .map(|(key, _)| key.clone())
-            {
-                answers.remove(&oldest);
+            else {
+                break;
+            };
+            if let Some(gone) = answers.remove(&oldest) {
+                held -= gone.body.len();
             }
         }
         answers.insert(
-            (organization, key.to_owned()),
+            wanted,
             Answer {
                 wake,
                 seen,
@@ -193,6 +212,55 @@ mod tests {
 
         wake.send_modify(|count| *count += 1);
         assert!(answers.get(other, "graph?most=1").is_none(), "a change");
+    }
+
+    #[test]
+    fn kept_answers_stay_within_their_bytes_and_a_huge_one_is_not_kept() {
+        let answers = Answers::default();
+        let (wake, _) = watch::channel(0_u64);
+        let quarter = Bytes::from(vec![b' '; BYTES / 4]);
+        let organizations: Vec<Uuid> = (0..6).map(|_| Uuid::now_v7()).collect();
+        for organization in &organizations {
+            answers.keep(
+                *organization,
+                "graph",
+                (wake.subscribe(), 0),
+                Kept {
+                    status: StatusCode::OK,
+                    headers: HeaderMap::new(),
+                    body: quarter.clone(),
+                },
+            );
+        }
+        let held: usize = answers
+            .answers
+            .lock()
+            .unwrap()
+            .values()
+            .map(|kept| kept.body.len())
+            .sum();
+        assert!(held <= BYTES, "{held}");
+        assert!(
+            answers.get(organizations[0], "graph").is_none(),
+            "the oldest went"
+        );
+        assert!(
+            answers.get(organizations[5], "graph").is_some(),
+            "the newest stays"
+        );
+
+        let huge = Uuid::now_v7();
+        answers.keep(
+            huge,
+            "graph",
+            (wake.subscribe(), 0),
+            Kept {
+                status: StatusCode::OK,
+                headers: HeaderMap::new(),
+                body: Bytes::from(vec![b' '; LARGEST + 1]),
+            },
+        );
+        assert!(answers.get(huge, "graph").is_none());
     }
 
     #[test]
