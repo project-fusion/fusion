@@ -3502,3 +3502,45 @@ async fn a_recheck_waits_after_one_that_changed_something_and_a_dry_run_says_unt
     })
     .await;
 }
+
+#[tokio::test]
+async fn an_owner_or_admin_lets_agents_read_held_project_facts() {
+    within(|world| async move {
+        let (status, read) = world
+            .call("cli-bob", Method::GET, "settings", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{read}");
+        assert_eq!(
+            read["unverified_in_projects"],
+            json!(false),
+            "off until someone turns it on"
+        );
+        let on = json!({ "unverified_in_projects": true });
+        for (who, code) in [
+            ("page-bob", StatusCode::FORBIDDEN),
+            ("cli-carol", StatusCode::FORBIDDEN),
+            ("old-carol", StatusCode::FORBIDDEN),
+        ] {
+            let (status, answer) = world.call(who, Method::PUT, "settings", on.clone()).await;
+            assert_eq!(status, code, "{who}: {answer}");
+        }
+        let (status, answer) = world
+            .call(
+                "page-carol",
+                Method::PUT,
+                "settings",
+                json!({ "unverified": true }),
+            )
+            .await;
+        assert_eq!(
+            status,
+            StatusCode::BAD_REQUEST,
+            "an unknown setting: {answer}"
+        );
+        let (status, answer) = world.call("page-carol", Method::PUT, "settings", on).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(answer["unverified_in_projects"], json!(true));
+        assert_eq!(answer["unverified_in_projects_by"], json!("account:carol"));
+    })
+    .await;
+}

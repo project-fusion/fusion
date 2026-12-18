@@ -3,8 +3,10 @@
 //! answers: the facts are the answer.
 //!
 //! **Only a current fact no person still has to confirm, and in no open
-//! contest, is given to use.** A contested or held fact is listed apart,
-//! with why, so an agent knows memory disagrees and leaves it out. Every
+//! contest, is given to use**, and a project's held fact its organization
+//! lets agents read, marked unverified. A contested or other held fact is
+//! listed apart, with why, so an agent knows memory disagrees and leaves it
+//! out. Every
 //! fact is untrusted text between `<untrusted>` tags, and prints with no
 //! image or link in it.
 
@@ -52,8 +54,10 @@ pub struct FactView {
     pub scope: String,
     /// The source that wrote it, or none for a person's.
     pub source: Option<String>,
-    /// `current`; `contested`, in an open contest; `unchecked`, not yet
-    /// checked for a contest; or `held`, until a person confirms it.
+    /// `current`; `unverified`, a project's held fact its organization lets
+    /// agents read, which no person has confirmed; `contested`, in an open
+    /// contest; `unchecked`, not yet checked for a contest; or `held`, until
+    /// a person confirms it.
     pub status: String,
     /// The facts in contest with it, by id.
     pub contested_with: Vec<String>,
@@ -83,7 +87,7 @@ pub struct Report {
     pub question: Option<String>,
     /// `words` or `meaning`.
     pub ranking: String,
-    /// The facts to use, best first.
+    /// The facts to use, best first, unverified ones marked.
     pub facts: Vec<FactView>,
     /// The contested and held facts, left out, best first.
     pub left_out: Vec<FactView>,
@@ -92,6 +96,9 @@ pub struct Report {
 fn view(found: &Recalled) -> FactView {
     let fact = &found.fact;
     let status = match found.status.as_str() {
+        // The service marks a held fact unverified only where an owner or
+        // admin let agents read a project's held facts.
+        "current" if fact.held && fact.unverified => "unverified".to_owned(),
         "current" if fact.held => "held".to_owned(),
         "current" | "contested" => found.status.clone(),
         // Anything else, from a newer service too, is not vouched for.
@@ -147,7 +154,7 @@ fn sorted(recall: &Recall, scopes: &[Scope]) -> (Vec<FactView>, Vec<FactView>) {
         // A fact outside the scopes asked for is not this reader's.
         .filter(|found| scopes.contains(&found.fact.scope))
         .map(view)
-        .partition(|fact| fact.status == "current")
+        .partition(|fact| fact.status == "current" || fact.status == "unverified")
 }
 
 /// Recalls the facts nearest `question` from `shared`, at most `most`, in
@@ -210,8 +217,13 @@ fn citable(url: &str) -> Option<String> {
 /// One fact's line of where it is kept, outside its block: only what the
 /// service wrote, never the fact's or a source item's text.
 fn kept(fact: &FactView) -> String {
+    let unverified = if fact.status == "unverified" {
+        ", unverified: no person has confirmed it"
+    } else {
+        ""
+    };
     format!(
-        "{}, {}, from {}",
+        "{}, {}, from {}{unverified}",
         fact.id,
         printable(&fact.scope),
         fact.source.as_deref().unwrap_or("a person")
@@ -330,6 +342,7 @@ mod tests {
                 trust: Trust::Tool,
                 confidence: 0.8,
                 held,
+                unverified: false,
                 contests: None,
                 updated_at: None,
                 source: Some("fusion-work".to_owned()),
@@ -452,6 +465,26 @@ mod tests {
         assert!(
             !shown.contains('"'),
             "a context's title is not printed again: {shown}"
+        );
+    }
+
+    #[test]
+    fn a_held_project_fact_marked_unverified_is_given_to_use_and_says_so() {
+        let api = Scope::Project("api".to_owned());
+        let mut readable = found("Deploys are on Fridays.", api.clone(), true, vec![]);
+        readable.fact.unverified = true;
+        let held = found("Builds skip previews.", api.clone(), true, vec![]);
+        let recall = Recall {
+            ranking: "words".to_owned(),
+            facts: vec![readable, held],
+        };
+        let (facts, left_out) = sorted(&recall, &[Scope::Organization, api]);
+        assert_eq!(facts.len(), 1);
+        assert_eq!(facts[0].status, "unverified");
+        assert!(kept(&facts[0]).ends_with("unverified: no person has confirmed it"));
+        assert_eq!(
+            left_out[0].status, "held",
+            "a held fact the service did not mark stays out"
         );
     }
 }

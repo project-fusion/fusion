@@ -24,6 +24,7 @@ mod kept;
 mod reads;
 mod requests;
 mod routes;
+pub mod settings;
 pub mod source_requests;
 pub mod sources;
 mod stores;

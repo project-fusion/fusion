@@ -25,7 +25,7 @@ use uuid::Uuid;
 use crate::{
     http::{answer, Body, Server},
     requests::{self, marks, Asked, Pending},
-    source_requests, sources,
+    settings, source_requests, sources,
     tokens::{Caller, Kind},
     Refusal, CONFIRM_WITHIN,
 };
@@ -91,6 +91,10 @@ pub(crate) enum Route {
     /// `POST contests/recheck`: an owner puts the facts whose contest check
     /// was parked back for the worker.
     RecheckParked,
+    /// `GET settings`: the organization's choices about its team memory.
+    Settings,
+    /// `PUT settings`: an owner or admin changes them.
+    ChangeSettings,
     /// `POST facts/confirm`: an owner's or admin's yes to up to [`MANY`] facts sources wrote.
     ConfirmMany,
     /// `POST facts/forget`: an owner's or admin's no to up to [`MANY`] held facts sources wrote.
@@ -157,6 +161,8 @@ impl Route {
             (&Method::POST, ["facts", "known"]) => Self::Known,
             (&Method::GET, ["facts", "held"]) => Self::HeldCount,
             (&Method::POST, ["contests", "recheck"]) => Self::RecheckParked,
+            (&Method::GET, ["settings"]) => Self::Settings,
+            (&Method::PUT, ["settings"]) => Self::ChangeSettings,
             (&Method::POST, ["facts", "confirm"]) => Self::ConfirmMany,
             (&Method::POST, ["facts", "forget"]) => Self::ForgetMany,
             (&Method::GET, ["sources"]) => Self::Sources,
@@ -197,7 +203,8 @@ impl Route {
             | Self::DeclineSourceRequest(_)
             | Self::ForgetSource(_)
             | Self::ForgetBatch(..)
-            | Self::ForgetPrincipal(_) => &[Kind::View],
+            | Self::ForgetPrincipal(_)
+            | Self::ChangeSettings => &[Kind::View],
             // A source's writer writes its items and does nothing else.
             Self::Ingest(_) | Self::Remove(_) => &[Kind::Source],
             Self::Ask | Self::Nearest => &[Kind::Member],
@@ -211,6 +218,7 @@ impl Route {
             | Self::Facts
             | Self::HeldCount
             | Self::RecheckParked
+            | Self::Settings
             | Self::Why(_)
             | Self::Graph
             | Self::Usage
@@ -616,6 +624,11 @@ impl Server {
             Route::Confirm(id) => Self::confirm(&on, id).await,
             Route::HeldCount => Self::held_count(&on).await,
             Route::RecheckParked => Self::recheck_parked(&on).await,
+            Route::Settings => Ok(answer(
+                StatusCode::OK,
+                json!(settings::read(&on.held).await?),
+            )),
+            Route::ChangeSettings => Self::change_settings(&on).await,
             Route::ConfirmMany => Self::confirm_many(&on).await,
             Route::ForgetMany => Self::forget_many(&on).await,
             Route::Resolve(id) => Self::resolve(&on, id).await,
@@ -1135,6 +1148,31 @@ impl Server {
             StatusCode::OK,
             json!({ "confirmed": id, "episode": episode.0 }),
         ))
+    }
+
+    /// `PUT settings` with `{"unverified_in_projects": true}`: an owner or
+    /// admin, from their own session and a sign-in in the last ten minutes,
+    /// changes the organization's choices about its team memory
+    /// (`crate::settings`).
+    async fn change_settings(on: &On<'_>) -> Answered {
+        if !on.caller.decides_from_a_session() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin, in their own session, changes the organization's settings.",
+            ));
+        }
+        if Utc::now() - on.caller.signed_in_at > CONFIRM_WITHIN {
+            return Err(Refusal::new(
+                403,
+                "step_up",
+                "Changing a setting needs a sign-in in the last ten minutes: sign in again.",
+            ));
+        }
+        let changing: settings::Changing =
+            serde_json::from_slice(on.request.body()).map_err(|_| {
+                bad("Name a setting and its value, such as {\"unverified_in_projects\": true}.")
+            })?;
+        let changed = settings::write(&on.held, &changing, &on.caller.author()).await?;
+        Ok(answer(StatusCode::OK, json!(changed)))
     }
 
     /// `GET facts/held`: how many held facts a source wrote wait for a
@@ -1983,6 +2021,12 @@ impl Server {
         let origins = sources::origins(&on.held, &episodes).await?;
         let returned: Vec<Uuid> = ids.iter().map(|id| id.0).collect();
         crate::reads::log(&on.held, on.caller, "nearest", &returned).await?;
+        // A project's held fact its organization lets agents read, labeled,
+        // where an owner or admin turned that on (`crate::settings`).
+        // A setting that cannot be read is off: the question is still answered.
+        let unverified = settings::read(&on.held)
+            .await
+            .is_ok_and(|read| read.unverified_in_projects);
         let facts: Vec<Value> = found
             .iter()
             .map(|(fact, score)| {
@@ -1990,8 +2034,10 @@ impl Server {
                     .get(&fact.id)
                     .map(|ids| ids.iter().map(|id| id.0).collect())
                     .unwrap_or_default();
+                let mut shown = with_source(fact_json(fact), &sources);
+                shown["unverified"] = json!(unverified && settings::readable_unverified(fact));
                 json!({
-                    "fact": with_source(fact_json(fact), &sources),
+                    "fact": shown,
                     "score": score,
                     "status": if !against.is_empty() {
                         "contested"

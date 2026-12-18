@@ -59,6 +59,11 @@ pub struct SharedFact {
     /// Whether it waits for a person to confirm it: a reader's recall holds
     /// it apart.
     pub held: bool,
+    /// Whether the organization lets its agents read it, held, labeled
+    /// untrusted: a project's fact contesting nothing, where an owner or
+    /// admin turned that on. A reader that knows nothing of it holds it.
+    #[serde(default)]
+    pub unverified: bool,
     pub contests: Option<Id>,
     /// When it last changed, which recall decays it by.
     #[serde(default)]
