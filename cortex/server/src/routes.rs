@@ -312,6 +312,27 @@ fn kept_key(caller: &Caller, path: &str, parameters: &HashMap<String, String>) -
     )
 }
 
+/// A duration in milliseconds, as `Server-Timing` writes it.
+pub(crate) fn ms(taken: std::time::Duration) -> f64 {
+    taken.as_secs_f64() * 1000.0
+}
+
+/// `response` with `part` added to its `Server-Timing` header, before what
+/// it says already.
+pub(crate) fn add_timing(response: &mut Response<Body>, part: &str) {
+    let joined = match response
+        .headers()
+        .get("server-timing")
+        .and_then(|value| value.to_str().ok())
+    {
+        Some(already) if !already.is_empty() => format!("{part}, {already}"),
+        _ => part.to_owned(),
+    };
+    if let Ok(value) = hyper::header::HeaderValue::from_str(&joined) {
+        response.headers_mut().insert("server-timing", value);
+    }
+}
+
 /// `sent` with a `Server-Timing` header saying how long each step of a
 /// graph's read took, for a reader's tools: the snapshot's begin, the batch,
 /// the commit, building the graph, shaping the answer, and writing it out.
@@ -654,24 +675,8 @@ impl Server {
                 }),
             ));
         }
-        let on = On {
-            caller,
-            request,
-            store: match self.stores().store(caller.organization).await {
-                Ok(store) => store,
-                Err(error) => {
-                    // A schema another instance removed is opened afresh next
-                    // time, as is a store whose opening failed.
-                    self.stores().forget(caller.organization).await;
-                    if let Some(kept) = self.kept() {
-                        kept.forget(caller.organization);
-                        kept.forget_channel(caller.organization);
-                    }
-                    return Err(refusal(&error));
-                }
-            },
-            held: self.stores().held(caller.organization).map_err(stored)?,
-        };
+        let opening = std::time::Instant::now();
+        let on = self.opened(caller, request).await?;
         let organization = caller.organization;
         // A read every member is given alike is answered from memory while
         // the organization has not changed since it was read.
@@ -689,10 +694,13 @@ impl Server {
             return Ok(from_memory(kept));
         }
         let writes = route.writes(request.method());
+        let opened = opening.elapsed();
+        let beginning = std::time::Instant::now();
         let under = match &key {
             Some(_) => Some(self.under(&on).await?),
             None => None,
         };
+        let begun = beginning.elapsed();
         let answered = match route {
             Route::Me => unreachable!("answered before the store opens"),
             Route::Ask => Self::ask(&on).await,
@@ -742,6 +750,13 @@ impl Server {
             (Some(key), Some(under), Some(recipe)) => Some((key, under, recipe)),
             _ => None,
         };
+        let answered = answered.map(|mut response| {
+            add_timing(
+                &mut response,
+                &format!("open;dur={:.1}, under;dur={:.1}", ms(opened), ms(begun)),
+            );
+            response
+        });
         self.finished(organization, writes, keeping, answered).await
     }
 
@@ -842,6 +857,34 @@ impl Server {
         }
         let unsure = self.notifier().unsure();
         tokio::spawn(refreshing(me, organization, wake, unsure));
+    }
+
+    /// The organization's store and its own tables, for `caller`'s
+    /// `request`. A schema another instance removed is opened afresh next
+    /// time, as is a store whose opening failed.
+    async fn opened<'a>(
+        &self,
+        caller: &'a Caller,
+        request: &'a Request<Bytes>,
+    ) -> Result<On<'a>, Refusal> {
+        Ok(On {
+            caller,
+            request,
+            store: match self.stores().store(caller.organization).await {
+                Ok(store) => store,
+                Err(error) => {
+                    // A schema another instance removed is opened afresh next
+                    // time, as is a store whose opening failed.
+                    self.stores().forget(caller.organization).await;
+                    if let Some(kept) = self.kept() {
+                        kept.forget(caller.organization);
+                        kept.forget_channel(caller.organization);
+                    }
+                    return Err(refusal(&error));
+                }
+            },
+            held: self.stores().held(caller.organization).map_err(stored)?,
+        })
     }
 
     /// What a read for the organization `on` reads is begun under: the
