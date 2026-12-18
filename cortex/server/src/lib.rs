@@ -29,6 +29,7 @@ pub mod sources;
 mod stores;
 mod stream;
 mod tokens;
+pub mod trusted;
 mod wake;
 mod worker;
 

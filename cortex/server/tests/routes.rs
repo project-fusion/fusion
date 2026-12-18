@@ -17,8 +17,8 @@ use fusion_cortex_engram::{
     Episode, Fact, Scope, Trust,
 };
 use fusion_cortex_server::{
-    Authorizer, Keys, Member, Organization, Pass, Refusal, Role, Server, Stores, Unmetered,
-    VercelRun, Worker, Workflow, APPROVALS,
+    trusted, Authorizer, Keys, Member, Organization, Pass, Refusal, Role, Server, Stores,
+    Unmetered, VercelRun, Worker, Workflow, APPROVALS,
 };
 use http_body_util::BodyExt;
 use hyper::{body::Bytes, Method, Request, StatusCode};
@@ -3499,6 +3499,258 @@ async fn a_recheck_waits_after_one_that_changed_something_and_a_dry_run_says_unt
         assert_eq!(status, StatusCode::OK, "{answer}");
         assert!(answer["cooldown_until"].is_string(), "{answer}");
         assert_eq!(answer["most"], 1);
+    })
+    .await;
+}
+
+/// What a pass that consolidated `consolidated` raises, with `carol` in
+/// that role, as the worker does after it.
+async fn raise_after_a_pass(
+    world: &World,
+    carol: Role,
+    consolidated: &[Id],
+    apart: &[Id],
+) -> Vec<Id> {
+    let platform = Platform {
+        organization: world.organization,
+        roles: HashMap::from([("carol".to_owned(), carol)]),
+    };
+    let store = world.stores.store(world.organization).await.unwrap();
+    let held = world.stores.held(world.organization).unwrap();
+    let read = trusted::apart(&held, apart).await;
+    trusted::raise(
+        &held,
+        &store,
+        &platform,
+        world.organization,
+        consolidated,
+        &read,
+    )
+    .await
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn a_trust_policy_raises_only_an_answers_source_and_turning_it_off_holds_them_again() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let workflow = "project-fusion/console/.github/workflows/answers.yml";
+        let pinned = |name: &str, kinds: Value, scopes: Value| {
+            let approval = json!({ "scopes": scopes, "kinds": kinds, "writer": "github", "repository": "123", "workflow": workflow, "environment": "memory-feed" });
+            let path = format!("sources/{name}");
+            let world = &world;
+            async move { world.call("page-carol", Method::PUT, &path, approval).await }
+        };
+        let (status, answer) = pinned("answers", json!(["answer"]), json!(["helix"])).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let token = world
+            .run_token(&format!("gh|123|{workflow}@refs/heads/main|schedule|memory-feed"), "answers")
+            .await
+            .unwrap();
+        let send = |items: Value| {
+            let world = &world;
+            let token = token.clone();
+            async move {
+                let (status, answer) = world
+                    .call_with(&token, Method::POST, "sources/answers/episodes", json!({ "items": items }))
+                    .await;
+                assert_eq!(status, StatusCode::OK, "{answer}");
+            }
+        };
+        send(json!([
+            item("answer:1", "answer", "helix", "Ship the map on Friday.", "person:owner"),
+            item("answer:2", "answer", "helix", "Keep the legend plain.", "person:owner"),
+            item("answer:3", "answer", "helix", "Use the new contract template.", "person:owner"),
+            item("answer:4", "answer", "helix", "Drop the old legend.", "person:owner"),
+        ]))
+        .await;
+        let episode = |words: &'static str| {
+            let store = store.clone();
+            async move {
+                for id in store.authored("source:answers").await.unwrap() {
+                    let found = store.episode(id).await.unwrap().unwrap();
+                    if found.content.contains(words) {
+                        return found;
+                    }
+                }
+                panic!("no episode says {words}")
+            }
+        };
+        let (friday, plain, contract, old) =
+            (episode("Friday").await, episode("plain").await, episode("contract").await, episode("old legend").await);
+        let fact = |text: &str, from: Vec<Id>| Fact::new(text, from, 0.5).within(friday.scope.clone());
+        let ships = fact("The map ships on Friday.", vec![friday.id]);
+        let legend = fact("The legend stays plain.", vec![plain.id]);
+        let template = fact("Agreements use the new contract template.", vec![contract.id]);
+        // A session's words beside an answer keep that answer's facts held.
+        let said = Episode::new("The old legend goes, and the gallery too.", Id::new())
+            .within(friday.scope.clone())
+            .trusted(Trust::Untrusted)
+            .by("session:abc");
+        store.record(&said).await.unwrap();
+        // A shared fact rests on one author's episodes; another's reinforce it.
+        let mut mixed = fact("The gallery goes with the old legend.", vec![old.id]);
+        mixed.reinforced_by = vec![said.id];
+        for one in [&ships, &legend, &template, &mixed] {
+            store.assert_fact(one, None).await.unwrap();
+        }
+        let pass = [friday.id, plain.id, contract.id, old.id, said.id];
+        assert!(
+            raise_after_a_pass(&world, Role::Admin, &pass, &pass).await.is_empty(),
+            "nothing is raised before the policy"
+        );
+
+        let trust = |kinds: Value| json!({ "kinds": kinds });
+        let (status, _) = pinned("context", json!(["decision"]), json!(["helix"])).await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, _) = pinned("both", json!(["answer", "decision"]), json!(["helix"])).await;
+        assert_eq!(status, StatusCode::OK);
+        world
+            .call("page-carol", Method::PUT, "sources/mine", json!({ "scopes": ["helix"], "kinds": ["answer"], "writer": "owner" }))
+            .await;
+        for (who, path, kinds, code) in [
+            ("page-carol", "sources/context/trusted", json!(["decision"]), StatusCode::BAD_REQUEST),
+            ("page-carol", "sources/both/trusted", json!(["answer"]), StatusCode::BAD_REQUEST),
+            ("page-carol", "sources/mine/trusted", json!(["answer"]), StatusCode::BAD_REQUEST),
+            ("page-bob", "sources/answers/trusted", json!(["answer"]), StatusCode::FORBIDDEN),
+            ("cli-carol", "sources/answers/trusted", json!(["answer"]), StatusCode::FORBIDDEN),
+            ("old-carol", "sources/answers/trusted", json!(["answer"]), StatusCode::FORBIDDEN),
+        ] {
+            let (status, answer) = world.call(who, Method::PUT, path, trust(kinds.clone())).await;
+            assert_eq!(status, code, "{who} {path}: {answer}");
+        }
+        let (status, answer) = world
+            .call("page-carol", Method::PUT, "sources/answers/trusted", trust(json!(["answer"])))
+            .await;
+        assert_eq!((status, answer["trusted_kinds"].clone()), (StatusCode::OK, json!(["answer"])), "{answer}");
+
+        assert!(
+            raise_after_a_pass(&world, Role::Member, &pass, &pass).await.is_empty(),
+            "a policy of one no longer an admin raises nothing"
+        );
+        assert!(
+            raise_after_a_pass(&world, Role::Admin, &pass, &[]).await.is_empty(),
+            "an answer not read apart is not raised"
+        );
+        let mut raised = raise_after_a_pass(&world, Role::Admin, &pass, &pass).await;
+        raised.sort_by_key(|id| id.0);
+        let mut expected = vec![friday.id, plain.id];
+        expected.sort_by_key(|id| id.0);
+        assert_eq!(raised, expected, "not the contract, nor the answer beside a session's words");
+        let read = |id: Id| {
+            let store = store.clone();
+            async move { store.fact(id).await.unwrap().unwrap() }
+        };
+        assert_eq!(read(ships.id).await.trust, Trust::Tool, "raised to tool, not a person's yes");
+        assert_eq!(read(ships.id).await.derived_from, vec![friday.id], "no confirmation is written");
+        assert_eq!(read(template.id).await.trust, Trust::Untrusted, "a contract stays held");
+        assert_eq!(read(mixed.id).await.trust, Trust::Untrusted, "a session's words stay held");
+
+        let (_, why) = world
+            .call("page-carol", Method::GET, &format!("facts/{}/why", ships.id.0), json!({}))
+            .await;
+        assert_eq!(why["policy"]["source"], json!("answers"), "{why}");
+        assert_eq!(why["policy"]["enabled_by"], json!("account:carol"), "{why}");
+        let (status, listed) = world
+            .call("page-bob", Method::GET, "policy-trusted", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{listed}");
+        let (_, listed) = world
+            .call("cli-carol", Method::GET, "policy-trusted", json!({}))
+            .await;
+        assert_eq!(listed["facts"].as_array().unwrap().len(), 2, "{listed}");
+
+        // A person's yes outlasts the policy; the policy's trust does not.
+        let (status, _) = world
+            .call("page-carol", Method::POST, &format!("facts/{}/confirm", legend.id.0), json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, _) = world
+            .call("page-carol", Method::PUT, "sources/answers/trusted", trust(json!([])))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(read(ships.id).await.trust, Trust::Untrusted, "turned off, it is held again");
+        assert!(read(legend.id).await.trust >= Trust::Tool, "what a person confirmed stays");
+        let (_, listed) = world
+            .call("page-carol", Method::GET, "policy-trusted", json!({}))
+            .await;
+        assert_eq!(listed["facts"], json!([]), "{listed}");
+
+        // On again: a forgotten fact takes its item, and one in ten forgotten stops the policy.
+        world
+            .call("page-carol", Method::PUT, "sources/answers/trusted", trust(json!(["answer"])))
+            .await;
+        send(json!([
+            item("answer:5", "answer", "helix", "Name the map's groups.", "person:owner"),
+            item("answer:6", "answer", "helix", "Zoom names more.", "person:owner"),
+        ]))
+        .await;
+        let (groups, zoom) = (episode("groups").await, episode("Zoom").await);
+        let named = fact("The map names its groups.", vec![groups.id]);
+        let zooming = fact("Zooming in names more facts.", vec![zoom.id]);
+        store.assert_fact(&named, None).await.unwrap();
+        store.assert_fact(&zooming, None).await.unwrap();
+        let fresh = [groups.id, zoom.id];
+        assert_eq!(raise_after_a_pass(&world, Role::Admin, &fresh, &fresh).await.len(), 2);
+        let forget = format!("policy-trusted/{}/forget", named.id.0);
+        let (status, _) = world.call("cli-carol", Method::POST, &forget, json!({})).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "a no comes from a person's own session");
+        let (status, answer) = world.call("page-carol", Method::POST, &forget, json!({})).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(answer["policy_stopped"], json!(true), "{answer}");
+        assert!(store.fact(named.id).await.unwrap().is_none(), "the fact goes");
+        assert!(store.episode(groups.id).await.unwrap().is_none(), "with the answer it rests on");
+        assert_eq!(read(zooming.id).await.trust, Trust::Untrusted, "the stopped policy's other facts are held again");
+        let (_, sources) = world.call("page-carol", Method::GET, "sources", json!({})).await;
+        let answers = sources["sources"].as_array().unwrap().iter().find(|one| one["name"] == "answers").unwrap().clone();
+        assert_eq!(answers["trusted_kinds"], json!([]), "{answers}");
+        assert!(answers["trust_stopped"].as_str().unwrap().contains("forgotten"), "{answers}");
+
+        // Approved again with another project, a policy turned on is off.
+        world
+            .call("page-carol", Method::PUT, "sources/answers/trusted", trust(json!(["answer"])))
+            .await;
+        let (status, _) = pinned("answers", json!(["answer"]), json!(["helix", "site"])).await;
+        assert_eq!(status, StatusCode::OK);
+        let (_, sources) = world.call("page-carol", Method::GET, "sources", json!({})).await;
+        let answers = sources["sources"].as_array().unwrap().iter().find(|one| one["name"] == "answers").unwrap().clone();
+        assert_eq!(answers["trusted_kinds"], json!([]), "new projects turn the policy off: {answers}");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_kept_held_page_ends_when_a_trust_policy_raises_a_fact() {
+    keeping(|world| async move {
+        let held_fact = a_fact(&world, "alice", "ingest", "The API is in Go.").await;
+        let (_, before) = world
+            .call("page-carol", Method::GET, "facts?held=true", json!({}))
+            .await;
+        assert_eq!(length(&before, "facts"), 1, "{before}");
+
+        // What a trust policy does to an item's episode (`trusted::raise`):
+        // the store raises it, logs the change, and notifies the channel.
+        let store = world.stores.store(world.organization).await.unwrap();
+        assert!(store
+            .set_trust(held_fact.derived_from[0], Trust::Tool)
+            .await
+            .unwrap());
+        let mut held = length(&before, "facts");
+        let started = std::time::Instant::now();
+        while started.elapsed() < std::time::Duration::from_secs(5) {
+            let (_, after) = world
+                .call("page-carol", Method::GET, "facts?held=true", json!({}))
+                .await;
+            held = length(&after, "facts");
+            if held == 0 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert_eq!(
+            held, 0,
+            "the raise ends the kept page when its change is heard, well within the 15 seconds kept"
+        );
     })
     .await;
 }

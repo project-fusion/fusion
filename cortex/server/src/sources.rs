@@ -180,6 +180,17 @@ pub struct Grant {
     /// the approval: a flag for a person to look at, since a run reports it
     /// itself.
     pub workflow_changed: bool,
+    /// The kinds of item a trust policy raises to [`Trust::Tool`] as their
+    /// facts are drawn: empty unless an owner or admin turned it on
+    /// (`crate::trusted`). Any change to what the approval pins empties it.
+    pub trusted_kinds: Vec<String>,
+    /// `account:<id>` of the owner or admin who turned the policy on.
+    pub trusted_by: Option<String>,
+    /// When they turned it on: what each episode the policy raised records,
+    /// so a policy turned off and on again holds what the first one raised.
+    pub trusted_at: Option<DateTime<Utc>>,
+    /// Why the service turned the policy off by itself, where it did.
+    pub trust_stopped: Option<String>,
 }
 
 /// One item a writer sends.
@@ -235,12 +246,13 @@ pub fn author(name: &str) -> String {
 }
 
 /// Whether `principal` names who an item came from as `<kind>:<id>`: a
-/// platform account (`account:`), a GitHub login (`github:`), or a person
-/// with no account here (`person:`).
+/// platform account (`account:`), a GitHub login (`github:`), a person
+/// with no account here (`person:`), or an agent that wrote the words
+/// (`agent:`), such as the question and context around a decision's answer.
 #[must_use]
 pub fn plain_principal(principal: &str) -> bool {
     principal.split_once(':').is_some_and(|(kind, id)| {
-        matches!(kind, "account" | "github" | "person") && crate::http::plain_account(id)
+        matches!(kind, "account" | "github" | "person" | "agent") && crate::http::plain_account(id)
     })
 }
 
@@ -371,7 +383,13 @@ pub(crate) async fn write_grant(
              seen_hash = CASE WHEN $13 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN NULL ELSE source_grants.seen_hash END,
              last_commit = CASE WHEN source_grants.writer IS DISTINCT FROM $4 THEN NULL ELSE source_grants.last_commit END,
              workflow_changed = CASE WHEN $13 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN FALSE
-                                     ELSE source_grants.workflow_changed END",
+                                     ELSE source_grants.workflow_changed END,
+             trusted_kinds = CASE WHEN $13 OR source_grants.scopes IS DISTINCT FROM $2 OR source_grants.kinds IS DISTINCT FROM $3 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN '{}'::TEXT[]
+                                  ELSE source_grants.trusted_kinds END,
+             trusted_by = CASE WHEN $13 OR source_grants.scopes IS DISTINCT FROM $2 OR source_grants.kinds IS DISTINCT FROM $3 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN NULL
+                               ELSE source_grants.trusted_by END,
+             trusted_at = CASE WHEN $13 OR source_grants.scopes IS DISTINCT FROM $2 OR source_grants.kinds IS DISTINCT FROM $3 OR source_grants.writer IS DISTINCT FROM $4 OR source_grants.repository IS DISTINCT FROM $5 OR source_grants.workflow IS DISTINCT FROM $6 OR source_grants.environment IS DISTINCT FROM $12 THEN NULL
+                               ELSE source_grants.trusted_at END",
     )
     .bind(name)
     .bind(&approval.scopes)
@@ -420,6 +438,10 @@ pub(crate) fn grant_of(row: &sqlx::postgres::PgRow) -> Result<Grant, Refusal> {
         approved_at: row.try_get("approved_at").map_err(failed)?,
         last_commit: row.try_get("last_commit").map_err(failed)?,
         workflow_changed: row.try_get("workflow_changed").map_err(failed)?,
+        trusted_kinds: row.try_get("trusted_kinds").map_err(failed)?,
+        trusted_by: row.try_get("trusted_by").map_err(failed)?,
+        trusted_at: row.try_get("trusted_at").map_err(failed)?,
+        trust_stopped: row.try_get("trust_stopped").map_err(failed)?,
     })
 }
 
@@ -614,9 +636,14 @@ pub fn admitted(grant: &Grant, items: &[Item]) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// The text an item is recorded as: its title, its text and its link.
+/// The text an item is recorded as: its title, its text and its link. An
+/// item of a kind a trust policy can raise (`crate::trusted::TRUSTABLE`) is
+/// its text alone: a sender's title and link are not the person's words.
 #[must_use]
 pub fn content(item: &Item) -> String {
+    if crate::trusted::TRUSTABLE.contains(&item.kind.as_str()) {
+        return item.text.trim().to_owned();
+    }
     let mut content = format!("{}\n\n{}", item.title.trim(), item.text.trim());
     if let Some(url) = &item.url {
         content.push_str("\n\n");
@@ -707,6 +734,9 @@ pub struct Held {
     pub principal: String,
     pub batch: Uuid,
     pub written_at: DateTime<Utc>,
+    /// The item's kind, which `restore` puts back with the rest, since
+    /// whether its facts can be trusted follows it.
+    pub kind: Option<String>,
 }
 
 /// What the source already holds for `key`.
@@ -731,6 +761,7 @@ pub async fn held_item(held: &Database, source: &str, key: &str) -> Result<Optio
             principal: row.try_get("principal").map_err(failed)?,
             batch: row.try_get("batch").map_err(failed)?,
             written_at: row.try_get("written_at").map_err(failed)?,
+            kind: row.try_get("kind").map_err(failed)?,
         })
     })
     .transpose()
@@ -760,7 +791,7 @@ pub async fn restore(
         Some(row) => {
             sqlx::query(
                 "UPDATE source_items SET hash = $3, episode = $4, replaces = $5, principal = $6,
-                     batch = $7, written_at = $8
+                     batch = $7, written_at = $8, kind = $9
                  WHERE source = $1 AND key = $2",
             )
             .bind(source)
@@ -771,6 +802,7 @@ pub async fn restore(
             .bind(&row.principal)
             .bind(row.batch)
             .bind(row.written_at)
+            .bind(&row.kind)
             .execute(&mut *tx)
             .await
         }
@@ -877,12 +909,12 @@ pub async fn keep(
 ) -> Result<(), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     sqlx::query(
-        "INSERT INTO source_items (source, key, hash, episode, replaces, principal, batch, written_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        "INSERT INTO source_items (source, key, hash, episode, replaces, principal, batch, written_at, kind)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          ON CONFLICT (source, key) DO UPDATE SET
              hash = $3, episode = $4,
              replaces = $5,
-             principal = $6, batch = $7, written_at = $8",
+             principal = $6, batch = $7, written_at = $8, kind = $9",
     )
     .bind(source)
     .bind(&item.key)
@@ -892,9 +924,25 @@ pub async fn keep(
     .bind(&item.author)
     .bind(batch)
     .bind(Utc::now())
+    .bind(&item.kind)
     .execute(&mut *tx)
     .await
     .map_err(failed)?;
+    // The first text ever written under a key a trust policy can raise,
+    // never cleared: an edit, or a removal and resend, is not it, so a
+    // policy trusts an answer once, as first sent (`crate::trusted`).
+    if crate::trusted::TRUSTABLE.contains(&item.kind.as_str()) {
+        sqlx::query(
+            "INSERT INTO trust_keys (source, key, episode) VALUES ($1, $2, $3)
+             ON CONFLICT (source, key) DO NOTHING",
+        )
+        .bind(source)
+        .bind(&item.key)
+        .bind(episode.0)
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    }
     tx.commit().await.map_err(failed)?;
     Ok(())
 }
