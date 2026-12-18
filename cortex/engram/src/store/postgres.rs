@@ -755,6 +755,28 @@ impl Postgres {
         Ok(pairs)
     }
 
+    /// [`Postgres::facts_in_contest`], with the owner of each fact that has
+    /// one, read in one batch.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the database fails.
+    pub async fn facts_in_contest_owned(&self) -> Result<(Vec<Fact>, HashMap<Id, String>)> {
+        let chosen = "WITH chosen AS (
+            SELECT unnest(ARRAY[f.id, f.contests]) AS id FROM facts f
+                WHERE f.contests IS NOT NULL AND f.superseded_by IS NULL
+            UNION SELECT unnest(ARRAY[fc.fact, fc.contested]) FROM fact_contests fc
+                JOIN facts f ON f.id = fc.fact WHERE f.superseded_by IS NULL
+        )";
+        let mut statements = self.fact_statements(chosen);
+        statements[0] = statements[0].replace(
+            "WHERE id IN (SELECT id FROM chosen)",
+            "WHERE id IN (SELECT id FROM chosen) AND superseded_by IS NULL",
+        );
+        let sets = self.answers(&statements).await?;
+        self.facts_answered(&sets)
+    }
+
     /// Every current fact in an open contest, as the one that contests or
     /// the one contested, read in one snapshot. A contest counts only where
     /// the fact that makes it is current: a replaced fact contests nothing.
@@ -901,6 +923,220 @@ impl Postgres {
             }
         }
         Ok(found)
+    }
+
+    /// The graph `reading` reads with only the newest `most` current
+    /// facts, what they replaced, and the episodes those rest on or were
+    /// said again in, read from the database alone; and how many current
+    /// facts the reading holds in all. A map asks for this, so its read
+    /// stays the same size however much memory holds.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the database fails.
+    pub async fn graph_newest(&self, reading: &Reading, most: usize) -> Result<(Graph, usize)> {
+        self.graph_read(reading, Some(most)).await
+    }
+
+    /// The statements of [`Postgres::graph_read`]'s batch, in the order it
+    /// reads their answers.
+    fn graph_batch(&self, reading: &Reading, most: Option<usize>) -> Result<Vec<String>> {
+        // The scopes read, as a condition on `table`'s columns, named by
+        // the table, since the change log has scope columns of its own.
+        let readable_in = |table: &str| -> Result<String> {
+            if reading.every {
+                return Ok("TRUE".to_owned());
+            }
+            if reading.scopes.is_empty() {
+                return Ok("FALSE".to_owned());
+            }
+            let mut each = Vec::new();
+            for scope in &reading.scopes {
+                let name = match scope.name() {
+                    Some(name) => literal(name)?,
+                    None => "NULL".to_owned(),
+                };
+                each.push(format!(
+                    "({table}.scope = {} AND {table}.scope_name IS NOT DISTINCT FROM {name})",
+                    literal(scope.kind())?
+                ));
+            }
+            Ok(format!("({})", each.join(" OR ")))
+        };
+        let readable = readable_in("facts")?;
+        let readable_episodes = readable_in("episodes")?;
+        // Where the read is capped, the newest current facts, by id, which
+        // is the order they were made, and every fact each replaced, as far
+        // back as it goes; and the facts and episodes those reach. A read of
+        // every fact, or one with no more than `most`, reads them all.
+        let (chain, capped, held, reached) = match most {
+            Some(most) => (
+                format!(
+                    "WITH RECURSIVE kept AS (
+                         SELECT id FROM facts WHERE superseded_by IS NULL AND {readable}
+                         ORDER BY id DESC LIMIT {most}
+                     ), chain AS (
+                         SELECT id FROM kept
+                         UNION SELECT older.id FROM facts older
+                             JOIN chain ON older.superseded_by = chain.id
+                     )"
+                ),
+                format!(
+                    "((SELECT count(*) FROM facts WHERE superseded_by IS NULL AND {readable}) > {most})"
+                ),
+                "facts.id IN (SELECT id FROM chain)".to_owned(),
+                "id IN (
+                     SELECT episode FROM sources WHERE fact IN (SELECT id FROM chain)
+                     UNION SELECT episode FROM reinforcements WHERE fact IN (SELECT id FROM chain)
+                 )"
+                .to_owned(),
+            ),
+            None => (String::new(), "FALSE".to_owned(), "TRUE".to_owned(), "TRUE".to_owned()),
+        };
+        let held = format!("(NOT {capped} OR {held})");
+        let owner = if self.shared { ", owner" } else { "" };
+        let summary = crate::graph::SUMMARY;
+        let mut batch = vec![
+            format!(
+                "{chain} SELECT seq, id, content, confidence, NULL::real[] AS embedding,
+                     NULL::text AS embedding_model, superseded_by, updated_at, scope,
+                     scope_name, node, trust, contests{owner}
+                 FROM facts WHERE {readable} AND {held} ORDER BY seq"
+            ),
+            format!(
+                "{chain} SELECT sources.fact, sources.episode
+                 FROM sources JOIN facts ON facts.id = sources.fact
+                 WHERE {readable} AND {held} ORDER BY sources.fact, sources.position"
+            ),
+            format!(
+                "{chain} SELECT reinforcements.fact, reinforcements.episode
+                 FROM reinforcements JOIN facts ON facts.id = reinforcements.fact
+                 WHERE {readable} AND {held} ORDER BY reinforcements.seq"
+            ),
+            format!(
+                "{chain} SELECT id, trace, node, occurred_at, left(content, {summary}) AS content,
+                     scope, scope_name, trust, author
+                 FROM episodes
+                 WHERE {readable_episodes} AND (NOT {capped} OR {reached})
+                 ORDER BY seq"
+            ),
+            // The episodes no pass has read yet, which a capped read leaves
+            // out, as it leaves out every episode no kept fact reaches.
+            format!(
+                "SELECT id FROM episodes
+                 WHERE NOT {capped} AND consolidated_at IS NULL AND {readable_episodes}
+                   AND NOT EXISTS (SELECT 1 FROM sources WHERE sources.episode = episodes.id)
+                   AND NOT EXISTS (
+                       SELECT 1 FROM reinforcements WHERE reinforcements.episode = episodes.id
+                   )"
+            ),
+            format!(
+                "SELECT count(*) AS total FROM facts WHERE superseded_by IS NULL AND {readable}"
+            ),
+            "SELECT fact, contested FROM fact_contests".to_owned(),
+        ];
+        if self.shared {
+            batch.push("SELECT COALESCE(max(seq), 0) AS newest FROM changes".to_owned());
+            batch.push(format!(
+                "{chain} SELECT changes.fact, max(changes.seq) AS seq FROM changes
+                 JOIN facts ON facts.id = changes.fact
+                 WHERE {readable} AND {held} GROUP BY changes.fact"
+            ));
+        }
+        Ok(batch)
+    }
+
+    /// The rows each statement of `batch` answers, sent as one batch in one
+    /// repeatable-read snapshot.
+    async fn answers(&self, batch: &[String]) -> Result<Vec<Vec<PgRow>>> {
+        use futures_util::TryStreamExt as _;
+
+        let mut transaction = self.database.snapshot().await?;
+        let mut sets: Vec<Vec<PgRow>> = vec![Vec::new()];
+        {
+            let mut answers =
+                sqlx::raw_sql(sqlx::AssertSqlSafe(batch.join(";\n"))).fetch_many(&mut *transaction);
+            while let Some(answer) = answers.try_next().await.map_err(storage_error)? {
+                match answer {
+                    sqlx::Either::Left(_) => sets.push(Vec::new()),
+                    sqlx::Either::Right(row) => {
+                        if let Some(set) = sets.last_mut() {
+                            set.push(row);
+                        }
+                    }
+                }
+            }
+        }
+        transaction.commit().await.map_err(storage_error)?;
+        if sets.len() < batch.len() {
+            return Err(Error::Storage(
+                "the graph's batch answered short".to_owned(),
+            ));
+        }
+        Ok(sets)
+    }
+
+    /// The graph `reading` reads, of every fact or of the newest `most`
+    /// current ones, with how many current facts it holds in all.
+    ///
+    /// **Every read is sent as one batch**, in one repeatable-read snapshot:
+    /// the database is a round trip away, and a batch pays one where a
+    /// statement at a time paid eleven. A batch takes no parameters, so the
+    /// scopes are written into it with [`literal`], and the count as a
+    /// number.
+    async fn graph_read(&self, reading: &Reading, most: Option<usize>) -> Result<(Graph, usize)> {
+        let batch = self.graph_batch(reading, most)?;
+        let sets = self.answers(&batch).await?;
+        let facts = Self::facts_of(&sets[0], &sets[1], &sets[2])?;
+        let episodes = sets[3].iter().map(episode).collect::<Result<Vec<_>>>()?;
+        let pending: Vec<Id> = sets[4]
+            .iter()
+            .map(|row| row.try_get("id").map(Id).map_err(storage_error))
+            .collect::<Result<_>>()?;
+        let total: i64 = sets[5]
+            .first()
+            .map_or(Ok(0), |row| row.try_get("total").map_err(storage_error))?;
+        let further = sets[6]
+            .iter()
+            .map(|row| -> Result<(Id, Id)> {
+                Ok((
+                    Id(row.try_get("fact").map_err(storage_error)?),
+                    Id(row.try_get("contested").map_err(storage_error)?),
+                ))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let mut owners = HashMap::new();
+        if self.shared {
+            for row in &sets[0] {
+                let owner: Option<String> = row.try_get("owner").map_err(storage_error)?;
+                if let Some(owner) = owner {
+                    owners.insert(Id(row.try_get("id").map_err(storage_error)?), owner);
+                }
+            }
+        }
+        let (newest, touched) = if self.shared {
+            let newest: i64 = sets[7]
+                .first()
+                .map_or(Ok(0), |row| row.try_get("newest").map_err(storage_error))?;
+            let mut touched = HashMap::new();
+            for row in &sets[8] {
+                touched.insert(
+                    Id(row.try_get("fact").map_err(storage_error)?),
+                    row.try_get::<i64, _>("seq").map_err(storage_error)?,
+                );
+            }
+            (Some(newest), touched)
+        } else {
+            (None, HashMap::new())
+        };
+        let mut graph = Graph::of(facts, episodes, &pending, reading);
+        graph.add_contests(further);
+        for node in graph.facts.iter_mut().chain(graph.superseded.iter_mut()) {
+            node.seq = touched.get(&node.id).copied();
+        }
+        graph.seq = newest;
+        graph.owners = owners;
+        Ok((graph, usize::try_from(total).unwrap_or_default()))
     }
 
     /// Whether the facts `a` and `b` are in contest, either way, in a
@@ -1452,8 +1688,7 @@ impl Postgres {
             .iter()
             .map(|row| row.try_get("id").map_err(storage_error))
             .collect::<Result<_>>()?;
-        let mut sources: HashMap<uuid::Uuid, Vec<Id>> = HashMap::new();
-        for row in self
+        let sources = self
             .database
             .query(
                 "SELECT fact, episode FROM sources WHERE fact = ANY($1::uuid[])
@@ -1462,14 +1697,8 @@ impl Postgres {
             .bind(&ids)
             .fetch_all(&mut *connection)
             .await
-            .map_err(storage_error)?
-        {
-            let fact: uuid::Uuid = row.try_get("fact").map_err(storage_error)?;
-            let episode: uuid::Uuid = row.try_get("episode").map_err(storage_error)?;
-            sources.entry(fact).or_default().push(Id(episode));
-        }
-        let mut reinforced: HashMap<uuid::Uuid, Vec<Id>> = HashMap::new();
-        for row in self
+            .map_err(storage_error)?;
+        let reinforced = self
             .database
             .query(
                 "SELECT fact, episode FROM reinforcements WHERE fact = ANY($1::uuid[])
@@ -1478,12 +1707,25 @@ impl Postgres {
             .bind(&ids)
             .fetch_all(&mut *connection)
             .await
-            .map_err(storage_error)?
-        {
-            let fact: uuid::Uuid = row.try_get("fact").map_err(storage_error)?;
-            let episode: uuid::Uuid = row.try_get("episode").map_err(storage_error)?;
-            reinforced.entry(fact).or_default().push(Id(episode));
-        }
+            .map_err(storage_error)?;
+        Self::facts_of(&rows, &sources, &reinforced)
+    }
+
+    /// The facts `rows` hold, each with the episodes `sources` and
+    /// `reinforced` name for it, in their order: rows of `fact` and
+    /// `episode`.
+    fn facts_of(rows: &[PgRow], sources: &[PgRow], reinforced: &[PgRow]) -> Result<Vec<Fact>> {
+        let by_fact = |rows: &[PgRow]| -> Result<HashMap<uuid::Uuid, Vec<Id>>> {
+            let mut found: HashMap<uuid::Uuid, Vec<Id>> = HashMap::new();
+            for row in rows {
+                let fact: uuid::Uuid = row.try_get("fact").map_err(storage_error)?;
+                let episode: uuid::Uuid = row.try_get("episode").map_err(storage_error)?;
+                found.entry(fact).or_default().push(Id(episode));
+            }
+            Ok(found)
+        };
+        let mut sources = by_fact(sources)?;
+        let mut reinforced = by_fact(reinforced)?;
         rows.iter()
             .map(|row| {
                 let id: uuid::Uuid = row.try_get("id").map_err(storage_error)?;
@@ -2071,97 +2313,7 @@ impl Store for Postgres {
     /// the newest change that touched it, and the graph the newest change in
     /// the log, from the same snapshot.
     async fn graph(&self, reading: &Reading) -> Result<Graph> {
-        let kinds: Vec<&str> = reading.scopes.iter().map(Scope::kind).collect();
-        let names: Vec<Option<&str>> = reading.scopes.iter().map(Scope::name).collect();
-        let mut transaction = self.database.snapshot().await?;
-        let rows = self
-            .database
-            .query(
-                "SELECT seq, id, content, confidence, NULL::real[] AS embedding,
-                        NULL::text AS embedding_model, superseded_by, updated_at, scope,
-                        scope_name, node, trust, contests
-                 FROM facts
-                 WHERE ($3 OR EXISTS (
-                     SELECT 1 FROM unnest($1::text[], $2::text[]) AS readable (kind, name)
-                     WHERE readable.kind = scope AND readable.name IS NOT DISTINCT FROM scope_name
-                 ))
-                 ORDER BY seq",
-            )
-            .bind(&kinds)
-            .bind(&names)
-            .bind(reading.every)
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        let facts = self.read(&mut transaction, rows).await?;
-        let episodes = self
-            .database
-            .query(
-                "SELECT id, trace, node, occurred_at, left(content, $4) AS content, scope,
-                        scope_name, trust, author
-                 FROM episodes
-                 WHERE ($3 OR EXISTS (
-                     SELECT 1 FROM unnest($1::text[], $2::text[]) AS readable (kind, name)
-                     WHERE readable.kind = scope AND readable.name IS NOT DISTINCT FROM scope_name
-                 ))
-                 ORDER BY seq",
-            )
-            .bind(&kinds)
-            .bind(&names)
-            .bind(reading.every)
-            .bind(i32::try_from(crate::graph::SUMMARY).unwrap_or(i32::MAX))
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage_error)?
-            .iter()
-            .map(episode)
-            .collect::<Result<Vec<_>>>()?;
-        let pending: Vec<uuid::Uuid> = self
-            .database
-            .scalar(
-                "SELECT id FROM episodes
-                 WHERE consolidated_at IS NULL
-                   AND ($3 OR EXISTS (
-                       SELECT 1 FROM unnest($1::text[], $2::text[]) AS readable (kind, name)
-                       WHERE readable.kind = scope AND readable.name IS NOT DISTINCT FROM scope_name
-                   ))
-                   AND NOT EXISTS (SELECT 1 FROM sources WHERE sources.episode = episodes.id)
-                   AND NOT EXISTS (
-                       SELECT 1 FROM reinforcements WHERE reinforcements.episode = episodes.id
-                   )",
-            )
-            .bind(&kinds)
-            .bind(&names)
-            .bind(reading.every)
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        let (newest, touched, owners) = if self.shared {
-            let ids: Vec<uuid::Uuid> = facts.iter().map(|fact| fact.id.0).collect();
-            let (newest, touched) = self.touched(&mut transaction, &ids).await?;
-            // The owners in the same snapshot as the facts, so a reader is
-            // told where each came from as it stood, in no second read.
-            let owners = self.owners_in(&mut transaction, &ids).await?;
-            (Some(newest), touched, owners)
-        } else {
-            (None, HashMap::new(), HashMap::new())
-        };
-        // Each contest past a fact's first, read in the same snapshot.
-        let further = self.further_in(&mut transaction).await?;
-        transaction.commit().await.map_err(storage_error)?;
-        let pending: Vec<Id> = pending.into_iter().map(Id).collect();
-        let mut graph = Graph::of(facts, episodes, &pending, reading);
-        graph.add_contests(
-            further
-                .into_iter()
-                .map(|(fact, contested)| (Id(fact), Id(contested))),
-        );
-        for node in graph.facts.iter_mut().chain(graph.superseded.iter_mut()) {
-            node.seq = touched.get(&node.id).copied();
-        }
-        graph.seq = newest;
-        graph.owners = owners;
-        Ok(graph)
+        Ok(self.graph_read(reading, None).await?.0)
     }
 
     async fn forget(&self, trace: Id) -> Result<Vec<Id>> {
@@ -2369,6 +2521,8 @@ pub struct Page {
     /// The newest change in the log as the page was read: a view follows
     /// the stream from here.
     pub changes: i64,
+    /// The owner of each fact on the page that has one, read with it.
+    pub owners: HashMap<Id, String>,
 }
 
 /// Episodes a consolidation worker claimed, all by one author in one scope
@@ -2542,48 +2696,6 @@ impl Postgres {
             .await
             .map_err(storage_error)?;
         self.notify(connection).await
-    }
-
-    /// The owner of each of `facts` that has one, read on `connection`.
-    async fn owners_in(
-        &self,
-        connection: &mut PgConnection,
-        facts: &[uuid::Uuid],
-    ) -> Result<HashMap<Id, String>> {
-        self.database
-            .query("SELECT id, owner FROM facts WHERE id = ANY($1::uuid[]) AND owner IS NOT NULL")
-            .bind(facts)
-            .fetch_all(&mut *connection)
-            .await
-            .map_err(storage_error)?
-            .iter()
-            .map(|row| -> Result<(Id, String)> {
-                Ok((
-                    Id(row.try_get("id").map_err(storage_error)?),
-                    row.try_get("owner").map_err(storage_error)?,
-                ))
-            })
-            .collect()
-    }
-
-    /// Each contest past a fact's first, read on `connection`.
-    async fn further_in(
-        &self,
-        connection: &mut PgConnection,
-    ) -> Result<Vec<(uuid::Uuid, uuid::Uuid)>> {
-        self.database
-            .query("SELECT fact, contested FROM fact_contests")
-            .fetch_all(&mut *connection)
-            .await
-            .map_err(storage_error)?
-            .iter()
-            .map(|row| -> Result<(uuid::Uuid, uuid::Uuid)> {
-                Ok((
-                    row.try_get("fact").map_err(storage_error)?,
-                    row.try_get("contested").map_err(storage_error)?,
-                ))
-            })
-            .collect()
     }
 
     /// The contests `challengers` make, in their columns and their rows, as
@@ -3825,38 +3937,6 @@ impl Postgres {
         Ok(rivals)
     }
 
-    /// The newest change in a shared store's log, and the newest change that
-    /// names each of `facts`, read on `connection`.
-    async fn touched(
-        &self,
-        connection: &mut PgConnection,
-        facts: &[uuid::Uuid],
-    ) -> Result<(i64, HashMap<Id, i64>)> {
-        let newest: i64 = self
-            .database
-            .scalar("SELECT COALESCE(max(seq), 0) FROM changes")
-            .fetch_one(&mut *connection)
-            .await
-            .map_err(storage_error)?;
-        let mut touched: HashMap<Id, i64> = HashMap::new();
-        for row in self
-            .database
-            .query(
-                "SELECT fact, max(seq) AS seq FROM changes
-                 WHERE fact = ANY($1::uuid[]) GROUP BY fact",
-            )
-            .bind(facts)
-            .fetch_all(&mut *connection)
-            .await
-            .map_err(storage_error)?
-        {
-            let fact: uuid::Uuid = row.try_get("fact").map_err(storage_error)?;
-            let seq: i64 = row.try_get("seq").map_err(storage_error)?;
-            touched.insert(Id(fact), seq);
-        }
-        Ok((newest, touched))
-    }
-
     /// A page of the current facts, in the order they were asserted, after
     /// `after` (a fact's `seq`, 0 for the first page): `held` alone, or none
     /// held, and in `scope` where one is named. With the page comes the
@@ -3878,50 +3958,91 @@ impl Postgres {
                 "only a shared store pages its facts".to_owned(),
             ));
         }
-        let mut transaction = self.database.begin().await?;
+        // A batch takes no parameters: each value is written into it, the
+        // numbers as numbers and the scope with `literal`.
+        let within = match scope {
+            Some(scope) => format!(
+                "(scope = {} AND scope_name IS NOT DISTINCT FROM {})",
+                literal(scope.kind())?,
+                scope.name().map_or(Ok("NULL".to_owned()), literal)?
+            ),
+            None => "TRUE".to_owned(),
+        };
+        let limit = i64::try_from(most).unwrap_or(i64::MAX - 1) + 1;
+        let page = format!(
+            "WITH chosen AS (
+                 SELECT id FROM facts
+                 WHERE superseded_by IS NULL AND seq > {after}
+                   AND (trust = 'untrusted') = {held} AND {within}
+                 ORDER BY seq LIMIT {limit}
+             )"
+        );
         // The log is read before the facts: a change committed between the
         // two is then both in the page and after `changes`, and a view
         // applies it twice, which is harmless, rather than never.
-        let newest: i64 = self
-            .database
-            .scalar("SELECT COALESCE(max(seq), 0) FROM changes")
-            .fetch_one(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        let rows = self
-            .database
-            .query(sqlx::AssertSqlSafe(concat!(
-                "SELECT ",
-                fact_columns!(),
-                " FROM facts
-                 WHERE superseded_by IS NULL AND seq > $1
-                   AND (trust = 'untrusted') = $2
-                   AND ($3::text IS NULL OR (scope = $3 AND scope_name IS NOT DISTINCT FROM $4))
-                 ORDER BY seq LIMIT $5"
-            )))
-            .bind(after)
-            .bind(held)
-            .bind(scope.map(Scope::kind))
-            .bind(scope.and_then(Scope::name))
-            .bind(i64::try_from(most).unwrap_or(i64::MAX) + 1)
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        let mut seqs: Vec<i64> = rows
-            .iter()
-            .map(|row| row.try_get("seq").map_err(storage_error))
-            .collect::<Result<_>>()?;
-        let more = seqs.len() > most;
-        let mut rows = rows;
-        rows.truncate(most);
-        seqs.truncate(most);
-        let facts = self.read(&mut transaction, rows).await?;
-        transaction.commit().await.map_err(storage_error)?;
+        let mut batch = vec!["SELECT COALESCE(max(seq), 0) AS newest FROM changes".to_owned()];
+        batch.extend(self.fact_statements(&page));
+        let sets = self.answers(&batch).await?;
+        let newest: i64 = sets[0]
+            .first()
+            .map_or(Ok(0), |row| row.try_get("newest").map_err(storage_error))?;
+        let (mut facts, mut owners) = self.facts_answered(&sets[1..4])?;
+        let more = facts.len() > most;
+        facts.truncate(most);
+        owners.retain(|id, _| facts.iter().any(|fact| fact.id == *id));
+        let next = if more {
+            sets[1]
+                .get(most - 1)
+                .map(|row| row.try_get("seq").map_err(storage_error))
+                .transpose()?
+        } else {
+            None
+        };
         Ok(Page {
-            next: if more { seqs.last().copied() } else { None },
+            next,
             facts,
             changes: newest,
+            owners,
         })
+    }
+
+    /// The three statements that read the facts `chosen` names, a `WITH`
+    /// clause naming a table `chosen` of ids: the facts, with their owners
+    /// where the store is shared; the episodes each rests on; and those that
+    /// said each again.
+    fn fact_statements(&self, chosen: &str) -> [String; 3] {
+        let owner = if self.shared { ", owner" } else { "" };
+        [
+            format!(
+                "{chosen} SELECT {}{owner} FROM facts
+                 WHERE id IN (SELECT id FROM chosen) ORDER BY seq",
+                fact_columns!()
+            ),
+            format!(
+                "{chosen} SELECT fact, episode FROM sources
+                 WHERE fact IN (SELECT id FROM chosen) ORDER BY fact, position"
+            ),
+            format!(
+                "{chosen} SELECT fact, episode FROM reinforcements
+                 WHERE fact IN (SELECT id FROM chosen) ORDER BY seq"
+            ),
+        ]
+    }
+
+    /// The facts the answers to [`Postgres::fact_statements`] hold, and the
+    /// owner of each that has one.
+    fn facts_answered(&self, sets: &[Vec<PgRow>]) -> Result<(Vec<Fact>, HashMap<Id, String>)> {
+        let facts = Self::facts_of(&sets[0], &sets[1], &sets[2])?;
+        let mut owners = HashMap::new();
+        if self.shared {
+            for row in &sets[0] {
+                let owner: Option<String> = row.try_get("owner").map_err(storage_error)?;
+                if let Some(owner) = owner {
+                    owners.insert(Id(row.try_get("id").map_err(storage_error)?), owner);
+                }
+            }
+        }
+        Ok((facts, owners))
     }
 
     /// At most `most` current facts that `model` has not embedded at

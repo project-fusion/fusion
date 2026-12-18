@@ -312,6 +312,19 @@ fn bad(message: impl Into<String>) -> Refusal {
     Refusal::new(400, "bad_request", message)
 }
 
+/// The source that wrote each fact `owners` names, by the fact, for those a
+/// source owns.
+fn sourced(owners: &HashMap<Id, String>) -> HashMap<Uuid, String> {
+    owners
+        .iter()
+        .filter_map(|(fact, owner)| {
+            owner
+                .strip_prefix(fusion_cortex_engram::SOURCE_AUTHOR)
+                .map(|name| (fact.0, name.to_owned()))
+        })
+        .collect()
+}
+
 /// The source each of `facts` came from, by name, for those a source wrote:
 /// a reader shows them as quoted, never as what people stated.
 async fn quoted(on: &On<'_>, facts: &[Id]) -> Result<HashMap<Uuid, String>, Refusal> {
@@ -878,8 +891,8 @@ impl Server {
             .page(after, most, held, scope.as_ref())
             .await
             .map_err(stored)?;
-        let ids: Vec<Id> = page.facts.iter().map(|fact| fact.id).collect();
-        let sources = quoted(on, &ids).await?;
+        // The owners came in the page's own read, in no second one.
+        let sources = sourced(&page.owners);
         let facts: Vec<Value> = page
             .facts
             .iter()
@@ -897,11 +910,11 @@ impl Server {
     /// as they read held facts in the graph (the owner's decision, December
     /// 17, 2026); only an owner or admin settles a contest.
     async fn contested(on: &On<'_>) -> Answered {
-        // One snapshot: the facts in an open contest, made by a current fact.
-        let found = on.store.facts_in_contest().await.map_err(stored)?;
+        // One snapshot: the facts in an open contest, made by a current
+        // fact, with their owners.
+        let (found, owners) = on.store.facts_in_contest_owned().await.map_err(stored)?;
         let chosen: Vec<&fusion_cortex_engram::Fact> = found.iter().collect();
-        let ids: Vec<Id> = chosen.iter().map(|fact| fact.id).collect();
-        let sources = quoted(on, &ids).await?;
+        let sources = sourced(&owners);
         let facts: Vec<Value> = chosen
             .iter()
             .map(|fact| with_source(fact_json(fact), &sources))
@@ -981,14 +994,23 @@ impl Server {
             }
         }
         .quarantine();
-        let mut graph = on.store.graph(&reading).await.map_err(stored)?;
-        // A map asks for the newest facts only, so the read stays the same
-        // size however much memory holds.
+        // A map asks for the newest facts only, and the store reads only
+        // those, so the read stays the same size however much memory holds.
         let most: Option<usize> = asked
             .get("most")
             .and_then(|most| most.parse().ok())
             .map(|most: usize| most.clamp(1, GRAPH_MOST));
-        let total = most.map(|most| graph.newest(most));
+        let (graph, total) = match most {
+            Some(most) => {
+                let (graph, total) = on
+                    .store
+                    .graph_newest(&reading, most)
+                    .await
+                    .map_err(stored)?;
+                (graph, Some(total))
+            }
+            None => (on.store.graph(&reading).await.map_err(stored)?, None),
+        };
         let compact = asked.get("compact").map(String::as_str) == Some("1");
         // Where each episode the graph holds came from, for those a source
         // item wrote; a map without it still draws.

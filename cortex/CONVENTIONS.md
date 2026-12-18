@@ -124,7 +124,11 @@ spine, not a module.
   repeatable-read transaction, `Database::snapshot`, because read committed
   takes a new snapshot for each statement. Postgres reads only the named
   scopes, every scope for `Reading::every`, with no vectors and each episode
-  cut to its summary in SQL. The fields are those of the
+  cut to its summary in SQL. It sends the graph's statements as one batch in
+  that snapshot, with the scopes written in by `literal`, since a hosted
+  database is a round trip away; a page of facts and the facts in contest are
+  read the same way. A read of the newest facts (`Postgres::graph_newest`)
+  reads only those and what they reach, so a map's read stays one size. The fields are those of the
   `cortex.brain/1` snapshot, and the conformance suite holds every backend
   to them.
 - **Consolidation reads each scope apart.** The pass batches a scope's
