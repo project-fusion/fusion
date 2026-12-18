@@ -1044,3 +1044,53 @@ async fn a_replacement_a_recheck_causes_is_recorded_against_it() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn one_sources_newer_statement_replaces_its_older_one_rather_than_contesting_it() {
+    let models = scripts(&[
+        r#"{"facts": [{"statement": "The cortex pins the fusion main branch to fusion#900.", "confidence": 0.9, "episodes": [1]}]}"#,
+        r#"{"facts": [{"statement": "The cortex pins the fusion main branch to fusion#902.", "confidence": 0.9, "episodes": [1]}]}"#,
+        r#"{"contradictions": [{"fact": 1, "earlier": "a"}]}"#,
+    ]);
+    within(Arc::clone(&models), |world| async move {
+        use fusion_cortex_core::Id;
+        use fusion_cortex_engram::{Episode, Scope, Trust};
+        let store = world.stores.store(world.organization).await.unwrap();
+        let written = |text: &str| {
+            Episode::new(text, Id::new())
+                .within(Scope::Project("company".to_owned()))
+                .trusted(Trust::Untrusted)
+                .by("source:fusion-work")
+        };
+        let worker = world.worker(models, Arc::new(Recording::default()));
+        store
+            .record(&written("products#798 pins fusion main at #900."))
+            .await
+            .unwrap();
+        let Pass::Consolidated { asserted, .. } = worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("the first pin");
+        };
+        let older = asserted[0];
+        store
+            .record(&written("products#801 pins fusion main at #902."))
+            .await
+            .unwrap();
+        let Pass::Consolidated { asserted, .. } = worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("the second pin");
+        };
+        let newer = asserted[0];
+        assert_eq!(
+            store.fact(older).await.unwrap().unwrap().superseded_by,
+            Some(newer),
+            "one source's newer pin replaces its older one"
+        );
+        assert_eq!(
+            store.fact(newer).await.unwrap().unwrap().contests,
+            None,
+            "and contests nothing"
+        );
+    })
+    .await;
+}
