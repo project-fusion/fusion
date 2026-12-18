@@ -195,6 +195,19 @@ slot[name="scroll-end-icon"]::slotted(*) {
   inline-size: fit-content;
 }
 
+/* **Hanging on the keyline**, under `bleed`, Toggle Group's rule: the track
+   starts the fill outdent before the strip's edge with no border, and each
+   tab's inset is the outdent less the track's padding, so the first label is
+   on the edge. */
+:host([bleed][marker="segmented"]) {
+  --tabs-tab-padding-inline: calc(var(--helix-space-fill-outdent) - var(--helix-space-2xs));
+}
+
+:host([bleed][marker="segmented"]) [part="tabs"] {
+  border-width: 0;
+  margin-inline-start: calc(var(--helix-space-fill-outdent) * -1);
+}
+
 /* Panels share one cell rather than stacking. */
 [part="panels"] {
   display: grid;

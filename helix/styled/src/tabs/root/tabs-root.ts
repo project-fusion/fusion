@@ -45,6 +45,7 @@ import { styles } from './tabs-root.css.js'
  * @anatomy panel
  * @practice {manual} Set `manual` where showing a panel is expensive. - Under `manual`, the arrow keys move focus without selecting.
  * @practice Put a control that adds a tab, such as a plus, beside the set. - The tab list then holds tabs alone.
+ * @practice Set `bleed` on a `marker="segmented"` strip that starts a line on the content keyline. - The track then hangs 12px before the keyline as a selected row's fill does, and the first label lands on it.
  * @documentation https://fusion.dev/design/components/tabs
  *
  * @slot - The tabs, as direct children of this element.
@@ -82,6 +83,21 @@ export class HelixTabs extends HelixHeadlessTabs {
    * many dismissible tabs, where a mark on each reads as a row of crosses. A
    * keyboard closes a tab with Delete whether its mark shows or not.
    */
+  /**
+   * Sets the first tab's words on the strip's own edge, with the track hanging
+   * past it, under `marker="segmented"`.
+   *
+   * The track loses its border and starts `--helix-space-fill-outdent`, 12px,
+   * before the strip's edge, and each tab's inset shrinks by the track's
+   * padding, so the first label lands on the keyline the content around it
+   * starts on. Toggle Group and Navigation take the same `bleed`.
+   *
+   * **Off by default**, because only you know that the
+   * strip starts a line on the keyline. The parent leaves the room.
+   */
+  @property({ reflect: true, type: Boolean })
+  bleed = false
+
   @property({ attribute: 'dismiss-marks', reflect: true })
   dismissMarks?: 'always' | 'hover'
 

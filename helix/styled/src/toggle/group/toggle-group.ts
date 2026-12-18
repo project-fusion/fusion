@@ -46,6 +46,24 @@ import { styles } from './toggle-group.css.js'
 @customElement('helix-toggle-group')
 export class HelixToggleGroup extends HelixHeadlessToggleGroup {
   /**
+   * Sets the first item's words on the group's own edge, with the groove
+   * hanging past it, under `marker="segmented"`.
+   *
+   * The groove loses its border and starts `--helix-space-fill-outdent`, 12px,
+   * before the group's edge, and each item's inset shrinks by the groove's
+   * padding, so the first label lands on the keyline the content around it
+   * starts on. The groove then reads as a fill, which hangs as a selected row
+   * hangs below it.
+   *
+   * **Off by default**, because only you know that the
+   * group starts a line on the keyline. The parent leaves the room. The joined
+   * form is a bordered control, which puts its outer edge on the keyline, so
+   * `bleed` changes nothing there.
+   */
+  @property({ reflect: true, type: Boolean })
+  bleed = false
+
+  /**
    * How the chosen item is marked: unset, joined segments with a quiet fill
    * and an ink underline along the chosen one's foot; `segmented`, a groove with a
    * raised thumb that slides to it.
