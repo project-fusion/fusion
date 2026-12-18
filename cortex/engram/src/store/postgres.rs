@@ -309,6 +309,22 @@ fn identifier(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
 }
 
+/// `extra` as a statement of a graph's batch, with `shown`, the episodes the
+/// graph holds, beside `chain`'s tables: those `readable` reads that a read
+/// not `capped` holds, or that the kept facts `reached`.
+fn shown(chain: &str, readable: &str, capped: &str, reached: &str, extra: &str) -> String {
+    let shown = format!(
+        "shown AS (
+             SELECT id FROM episodes WHERE {readable} AND (NOT {capped} OR {reached})
+         )"
+    );
+    if chain.is_empty() {
+        format!("WITH {shown} {extra}")
+    } else {
+        format!("{chain}, {shown} {extra}")
+    }
+}
+
 /// The scopes `reading` reads, as a condition on `table`'s columns, named
 /// by the table, since the change log has scope columns of its own.
 fn readable_in(reading: &Reading, table: &str) -> Result<String> {
@@ -958,12 +974,37 @@ impl Postgres {
     ///
     /// [`Error::Storage`] if the database fails.
     pub async fn graph_newest(&self, reading: &Reading, most: usize) -> Result<(Graph, usize)> {
-        self.graph_read(reading, Some(most)).await
+        let (graph, total, _) = self.graph_read(reading, Some(most), None).await?;
+        Ok((graph, total))
+    }
+
+    /// The graph `reading` reads, of every fact or of the newest `most`
+    /// current ones as [`Postgres::graph_newest`] reads them, with how many
+    /// current facts it holds in all, and the rows `extra` selects in the
+    /// same batch and snapshot. `extra` is a `SELECT` that may name `shown`,
+    /// a table of the ids of the episodes the graph holds, so a reader of
+    /// its own tables beside the store's adds no round trip.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the database fails, `extra` among it.
+    pub async fn graph_with(
+        &self,
+        reading: &Reading,
+        most: Option<usize>,
+        extra: &str,
+    ) -> Result<(Graph, usize, Vec<PgRow>)> {
+        self.graph_read(reading, most, Some(extra)).await
     }
 
     /// The statements of [`Postgres::graph_read`]'s batch, in the order it
     /// reads their answers.
-    fn graph_batch(&self, reading: &Reading, most: Option<usize>) -> Result<Vec<String>> {
+    fn graph_batch(
+        &self,
+        reading: &Reading,
+        most: Option<usize>,
+        extra: Option<&str>,
+    ) -> Result<Vec<String>> {
         let readable = readable_in(reading, "facts")?;
         let readable_episodes = readable_in(reading, "episodes")?;
         // Where the read is capped, the newest current facts, by id, which
@@ -1060,6 +1101,9 @@ impl Postgres {
                  WHERE {readable} AND {held} GROUP BY changes.fact"
             ));
         }
+        if let Some(extra) = extra {
+            batch.push(shown(&chain, &readable_episodes, &capped, &reached, extra));
+        }
         Ok(batch)
     }
 
@@ -1090,6 +1134,9 @@ impl Postgres {
                 "the graph's batch answered short".to_owned(),
             ));
         }
+        // Each statement's rows end at its result; past the last there are
+        // none.
+        sets.truncate(batch.len());
         Ok(sets)
     }
 
@@ -1101,9 +1148,19 @@ impl Postgres {
     /// statement at a time paid eleven. A batch takes no parameters, so the
     /// scopes are written into it with [`literal`], and the count as a
     /// number.
-    async fn graph_read(&self, reading: &Reading, most: Option<usize>) -> Result<(Graph, usize)> {
-        let batch = self.graph_batch(reading, most)?;
-        let sets = self.answers(&batch).await?;
+    async fn graph_read(
+        &self,
+        reading: &Reading,
+        most: Option<usize>,
+        extra: Option<&str>,
+    ) -> Result<(Graph, usize, Vec<PgRow>)> {
+        let batch = self.graph_batch(reading, most, extra)?;
+        let mut sets = self.answers(&batch).await?;
+        let extra = if extra.is_some() {
+            sets.pop().unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         let facts = Self::facts_of(&sets[0], &sets[1], &sets[2])?;
         let episodes = sets[3].iter().map(episode).collect::<Result<Vec<_>>>()?;
         let pending: Vec<Id> = sets[4]
@@ -1158,7 +1215,7 @@ impl Postgres {
         }
         graph.seq = newest;
         graph.owners = owners;
-        Ok((graph, usize::try_from(total).unwrap_or_default()))
+        Ok((graph, usize::try_from(total).unwrap_or_default(), extra))
     }
 
     /// Whether the facts `a` and `b` are in contest, either way, in a
@@ -2335,7 +2392,7 @@ impl Store for Postgres {
     /// the newest change that touched it, and the graph the newest change in
     /// the log, from the same snapshot.
     async fn graph(&self, reading: &Reading) -> Result<Graph> {
-        Ok(self.graph_read(reading, None).await?.0)
+        Ok(self.graph_read(reading, None, None).await?.0)
     }
 
     async fn forget(&self, trace: Id) -> Result<Vec<Id>> {
