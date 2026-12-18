@@ -343,7 +343,7 @@ pub(crate) fn add_timing(response: &mut Response<Body>, part: &str) {
 /// the commit, building the graph, shaping the answer, and writing it out.
 fn timed(
     sent: &mut Response<Body>,
-    times: fusion_cortex_engram::store::ReadTimes,
+    times: &fusion_cortex_engram::store::ReadTimes,
     shaped: std::time::Duration,
     written: std::time::Duration,
 ) {
@@ -1305,7 +1305,7 @@ impl Server {
         let shaped = shaping.elapsed();
         let writing = std::time::Instant::now();
         let mut sent = answer(StatusCode::OK, body);
-        timed(&mut sent, times, shaped, writing.elapsed());
+        timed(&mut sent, &times, shaped, writing.elapsed());
         if partial {
             sent.headers_mut().insert(
                 UNKEPT,
