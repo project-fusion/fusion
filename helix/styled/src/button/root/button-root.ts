@@ -31,6 +31,7 @@ import { styles } from './button-root.css.js'
  * @anatomy text
  * @practice {as-link} Draw a link that looks like a button on your own anchor, with the base layer's recipe. - Button never renders an anchor, because a router renders its own to intercept a click.
  * @practice {pending} Set `pending` while the action a press started is still running. - The button keeps focus and refuses presses, and a screen reader on it hears `pending-label`.
+ * @practice Set `bleed` on a `ghost` button that starts a line on the content keyline. - Its words then sit on the keyline, and its hover fill hangs 12px before it as a selected row's fill does.
  * @documentation https://fusion.dev/design/components/button
  *
  * @slot - The button's label.
@@ -67,6 +68,24 @@ import { styles } from './button-root.css.js'
  */
 @customElement('helix-button')
 export class HelixButton extends MixinControlSurface(HelixHeadlessButton) {
+  /**
+   * Sets a `ghost` button's words on its own edge, with its hover fill hanging
+   * past it.
+   *
+   * A ghost button draws no edge, so where it starts a line its words are what
+   * line up with the content around it. Under `bleed` its inset is
+   * `--helix-space-fill-outdent`, 12px, less its clear edge, and it is pulled
+   * back by the outdent, so the words sit on the keyline and the hover or the
+   * press fill starts 12px before it, as a selected row's fill does. Toggle
+   * Group, Tabs, and Navigation take the same `bleed`.
+   *
+   * **Off by default**, because only you know that the button starts a line on
+   * the keyline. The parent leaves the room. A button with an edge puts that
+   * edge on the keyline, so `bleed` changes nothing under another `emphasis`.
+   */
+  @property({ reflect: true, type: Boolean })
+  bleed = false
+
   /**
    * How much of the available width the button takes.
    *

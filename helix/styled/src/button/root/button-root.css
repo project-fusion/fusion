@@ -278,6 +278,16 @@
   color: var(--button-foreground-color, var(--_button-tone));
 }
 
+/* **On the keyline**, under `bleed`, the owner's rule of December 18, 2026. A
+   ghost button has no edge to put on the keyline, so its words go there: the
+   inset is the fill outdent less the clear edge, and the button is pulled back
+   by the outdent, so its hover and its press fill start 12px before the words,
+   as a selected row's fill does. An inset of your own moves both together. */
+:host([bleed][emphasis="ghost"]) {
+  --button-padding-inline: calc(var(--helix-space-fill-outdent) - var(--helix-border-thin));
+  margin-inline-start: calc((var(--button-padding-inline) + var(--helix-border-thin)) * -1);
+}
+
 /* A wash of the tone, not a fixed surface. Measured on a ghost button inside a
    dialog: sunken is `oklch(0.15)` in dark mode against a panel at `oklch(0.29)`,
    so the hover was a 1.39 step darker than the surface it was on, which on a
