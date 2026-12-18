@@ -124,7 +124,8 @@ The answer is `{since, until, changes, next, settings}`:
 
 `GET items?kind=decision` lists the items sources wrote of one kind, newest
 first, for a page such as Decisions. Every member reads it. `most` takes 1 to
-500 (100 by default), and `before` takes the `next` of the page before.
+500 (100 by default), and `before` takes the `next` of the page before,
+percent-encoded, since a time's `+` reads as a space in a query.
 
 Each item is `{source, key, kind, project, at, by, title, text, url, details, facts}`:
 
@@ -132,7 +133,10 @@ Each item is `{source, key, kind, project, at, by, title, text, url, details, fa
 - `details` is what the source sent besides the text: plain keys, each a text
   or a list of texts, such as a decision's `status`, `options`, `chosen` and
   `links`. A source sends them with the item, at most 16 keys and 2048 bytes.
-  A change to the details alone is kept without writing the item again.
+  A change to the details alone is kept without writing the item again: the
+  call's answer counts it as `updated`, it counts against the source's limits,
+  and forgetting the call's batch forgets the item. A page shows a link from
+  `details` only where it is https.
 - `facts` lists up to 20 facts drawn from the item, each `{id, content,
   state}`, where `state` is `current`, `held`, `contested` or `superseded`.
 

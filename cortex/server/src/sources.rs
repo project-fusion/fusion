@@ -750,8 +750,15 @@ pub(crate) const DETAILS_STEP: &str = "
     ALTER TABLE source_items ADD COLUMN IF NOT EXISTS details JSONB;
 ";
 
-/// Keeps `item`'s details where its text is unchanged and only they
-/// differ, without writing the item again: (whether they changed).
+/// Whether `item` carries details other than the ones `before` kept.
+#[must_use]
+pub fn details_differ(item: &Item, before: &Held) -> bool {
+    before.details != details_json(&item.details)
+}
+
+/// Keeps `item`'s details on its row, whose text is unchanged, without
+/// writing the item again, stamped with the call's `batch` and the time,
+/// as a written item is: forgetting the batch forgets it too.
 ///
 /// # Errors
 ///
@@ -760,22 +767,22 @@ pub async fn keep_details(
     held: &Database,
     source: &str,
     item: &Item,
-    before: &Held,
-) -> Result<bool, Refusal> {
-    let now = details_json(&item.details);
-    if before.details == now {
-        return Ok(false);
-    }
+    batch: Uuid,
+) -> Result<(), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
-    sqlx::query("UPDATE source_items SET details = $3 WHERE source = $1 AND key = $2")
-        .bind(source)
-        .bind(&item.key)
-        .bind(now)
-        .execute(&mut *tx)
-        .await
-        .map_err(failed)?;
-    tx.commit().await.map_err(failed)?;
-    Ok(true)
+    sqlx::query(
+        "UPDATE source_items SET details = $3, batch = $4, written_at = $5
+          WHERE source = $1 AND key = $2",
+    )
+    .bind(source)
+    .bind(&item.key)
+    .bind(details_json(&item.details))
+    .bind(batch)
+    .bind(Utc::now())
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)
 }
 
 /// The scope an item is written within.

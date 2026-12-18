@@ -2115,34 +2115,41 @@ impl Server {
             Err(refusal) => Err(refusal),
         };
         lock.release().await?;
-        let (batch, written, skipped) = written?;
+        let (batch, written, updated, skipped) = written?;
         Ok(answer(
             StatusCode::OK,
-            json!({ "batch": batch, "written": written, "skipped": skipped }),
+            json!({ "batch": batch, "written": written, "updated": updated, "skipped": skipped }),
         ))
     }
 
-    /// Writes `items` under the source's lock: (batch, written, skipped).
+    /// Writes `items` under the source's lock: (batch, written, updated,
+    /// skipped). An item whose text is unchanged but whose details changed
+    /// is updated: its details are kept, without writing it again, after
+    /// every new item is written, and it counts against the source's limits
+    /// and is recorded in the call's batch as a written item is.
     async fn write_items(
         on: &On<'_>,
         grant: &sources::Grant,
         items: &[sources::Item],
-    ) -> Result<(Uuid, usize, usize), Refusal> {
+    ) -> Result<(Uuid, usize, usize, usize), Refusal> {
         let name = grant.name.as_str();
         let mut fresh = Vec::new();
+        let mut changed = Vec::new();
         for item in items {
             let hash = sources::hash(item);
             let before = sources::held_item(&on.held, name, &item.key).await?;
             match before {
                 Some(held) if held.hash == hash => {
                     // The same text: only its details may have changed.
-                    sources::keep_details(&on.held, name, item, &held).await?;
+                    if sources::details_differ(item, &held) {
+                        changed.push((item, held));
+                    }
                 }
                 before => fresh.push((item, hash, before)),
             }
         }
-        let skipped = items.len() - fresh.len();
-        sources::within_limits(&on.held, grant, fresh.len()).await?;
+        let skipped = items.len() - fresh.len() - changed.len();
+        sources::within_limits(&on.held, grant, fresh.len() + changed.len()).await?;
         let batch = Uuid::new_v4();
         let author = sources::author(name);
         let mut done: Vec<(&str, Id, Option<sources::Held>)> = Vec::new();
@@ -2172,9 +2179,23 @@ impl Server {
                 break;
             }
         }
+        let mut updated: Vec<(&str, &sources::Held)> = Vec::new();
+        if outcome.is_ok() {
+            for (item, before) in &changed {
+                if let Err(refusal) = sources::keep_details(&on.held, name, item, batch).await {
+                    outcome = Err(refusal);
+                    break;
+                }
+                updated.push((item.key.as_str(), before));
+            }
+        }
         if let Err(refusal) = outcome {
-            // Undo, newest first: each new episode goes, and each row is put
-            // back as it was, so nothing is left without its row.
+            // Undo, newest first: each changed row is put back, each new
+            // episode goes, and each row is put back as it was, so nothing
+            // is left without its row.
+            for (key, before) in updated.iter().rev() {
+                let _ = sources::restore(&on.held, name, key, Some(before)).await;
+            }
             for (key, episode, before) in done.iter().rev() {
                 let _ = on.store.forget_episode(*episode).await;
                 let _ = sources::restore(&on.held, name, key, before.as_ref()).await;
@@ -2190,10 +2211,10 @@ impl Server {
                     .map_err(stored)?;
             }
         }
-        if !done.is_empty() {
-            sources::wrote(&on.held, name, batch, done.len()).await?;
+        if !done.is_empty() || !updated.is_empty() {
+            sources::wrote(&on.held, name, batch, done.len() + updated.len()).await?;
         }
-        Ok((batch, done.len(), skipped))
+        Ok((batch, done.len(), updated.len(), skipped))
     }
 
     /// `POST sources/{name}/removals`: forgets items by key, as for a
