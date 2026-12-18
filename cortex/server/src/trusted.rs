@@ -309,20 +309,6 @@ pub async fn apart(held: &Database, episodes: &[Id]) -> HashSet<Id> {
     read.await.unwrap_or_default().into_iter().map(Id).collect()
 }
 
-/// How many facts the organization's policies raised in the last day.
-async fn raised_today(held: &Database) -> Result<usize, Refusal> {
-    let mut tx = held.begin().await.map_err(failed)?;
-    let count: i64 = sqlx::query_scalar(
-        "SELECT COALESCE(SUM(cardinality(facts)), 0)::BIGINT FROM policy_trusted WHERE raised_at > $1",
-    )
-    .bind(Utc::now() - Duration::days(1))
-    .fetch_one(&mut *tx)
-    .await
-    .map_err(failed)?;
-    tx.commit().await.map_err(failed)?;
-    Ok(usize::try_from(count).unwrap_or(usize::MAX))
-}
-
 /// The facts drawn from `episode`, where a policy may raise it: each one's
 /// every episode read apart in this pass, contesting nothing, in an approved
 /// project, and saying nothing always held. None where any fails.
@@ -366,9 +352,6 @@ pub async fn raise(
     apart: &HashSet<Id>,
 ) -> Vec<Id> {
     let mut raised = Vec::new();
-    let Ok(mut today) = raised_today(held).await else {
-        return raised;
-    };
     let mut roles: HashMap<String, Option<bool>> = HashMap::new();
     for &episode in consolidated.iter().filter(|one| apart.contains(one)) {
         let Ok(Some(item)) = item_of(held, episode).await else {
@@ -376,6 +359,9 @@ pub async fn raise(
         };
         // An answer is trusted once, as first sent, and only one a person
         // is named as writing: an edited or resent one, or an agent's, waits.
+        // **The name is the writer's word, not proof** (T8): the source's
+        // pinned writer, its repository and workflow, is what is trusted to
+        // say who wrote an answer, until the workbench attests authors.
         let (Some(kind), true, true) = (item.kind.clone(), item.first, item.by_a_person) else {
             continue;
         };
@@ -395,15 +381,29 @@ pub async fn raise(
         let Some(facts) = clean_facts(store, &grant, episode, apart).await else {
             continue;
         };
-        if today + facts.len() > DAILY {
-            continue;
-        }
-        if !matches!(store.set_trust(episode, Trust::Tool).await, Ok(true)) {
-            continue;
-        }
         let ids: Vec<Uuid> = facts.iter().map(|fact| fact.0).collect();
+        // The record first, then the raise: trust with no record is trust
+        // nobody can see or undo, where a record with no raise lowers
+        // nothing. The day's count and the record are one transaction under
+        // the organization's lock, so two workers at once keep to the cap.
         let recorded = async {
             let mut tx = held.begin().await.map_err(failed)?;
+            sqlx::query("SELECT pg_advisory_xact_lock(hashtext('policy_trusted:' || current_schema()))")
+                .execute(&mut *tx)
+                .await
+                .map_err(failed)?;
+            let today: i64 = sqlx::query_scalar(
+                "SELECT COALESCE(SUM(cardinality(facts)), 0)::BIGINT FROM policy_trusted
+                 WHERE raised_at > $1",
+            )
+            .bind(Utc::now() - Duration::days(1))
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(failed)?;
+            if usize::try_from(today).unwrap_or(usize::MAX).saturating_add(ids.len()) > DAILY {
+                tx.commit().await.map_err(failed)?;
+                return Ok(false);
+            }
             sqlx::query(
                 "INSERT INTO policy_trusted (episode, source, kind, enabled_by, enabled_at, raised_at, facts, key)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -422,12 +422,16 @@ pub async fn raise(
             .execute(&mut *tx)
             .await
             .map_err(failed)?;
-            tx.commit().await.map_err(failed)
+            tx.commit().await.map_err(failed)?;
+            Ok::<bool, Refusal>(true)
         }
         .await;
-        if recorded.is_err() {
-            /* Unrecorded trust is trust nobody can see or undo: it goes back. */
-            let _ = store.set_trust(episode, Trust::Untrusted).await;
+        if !matches!(recorded, Ok(true)) {
+            continue;
+        }
+        if !matches!(store.set_trust(episode, Trust::Tool).await, Ok(true)) {
+            // Recorded and not raised: the record says so, and counts no more.
+            let _ = reheld(held, episode.0, "it could not be raised").await;
             continue;
         }
         // Turned off or changed while this was raised: the turn-off's own
@@ -443,7 +447,6 @@ pub async fn raise(
             }
             continue;
         }
-        today += facts.len();
         raised.push(episode);
     }
     raised
@@ -527,8 +530,11 @@ pub async fn rehold(
             // The store did not answer: asked again next pass.
             Err(_) => continue,
         };
+        // Gone by any path, a person's forget of the episode, its batch, its
+        // principal or its source included: a forget all the same, which
+        // counts toward turning the policy off, as Forget on the list does.
         if !present {
-            if reheld(held, one.episode, "its item is gone").await.is_ok() {
+            if forgotten(held, one.episode, &one.source).await.is_ok() {
                 lowered += 1;
             }
             continue;
