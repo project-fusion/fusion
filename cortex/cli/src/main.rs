@@ -323,15 +323,7 @@ enum Verb {
     /// fact in an open contest, or one a person has not confirmed, is listed
     /// apart and not given to use. Each fact is untrusted text, printed with
     /// no image or link in it.
-    Recall {
-        /// The question.
-        #[arg(required = true, num_args = 1..)]
-        question: Vec<String>,
-
-        /// The most facts to find.
-        #[arg(long, default_value_t = 8, value_name = "COUNT")]
-        most: usize,
-    },
+    Recall(recall::Ask),
     /// Confirm a fact as yours, so quarantine places it.
     ///
     /// Asks you on the terminal, and records your yes as an episode of
@@ -992,16 +984,7 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
     let settings = settings(cli.options)?;
     let verb = match cli.verb {
         Verb::Context(ask) => return context::run(ask, &settings, json, paint).await,
-        Verb::Recall { question, most } => {
-            return recall::run(
-                &question.join(" "),
-                most.clamp(1, 50),
-                &settings,
-                json,
-                paint,
-            )
-            .await
-        }
+        Verb::Recall(ask) => return recall::run(ask, &settings, json, paint).await,
         Verb::Login => return sign_in(place(&settings)?, json).await,
         verb @ (Verb::Share { .. }
         | Verb::Ingest { shared: true, .. }
