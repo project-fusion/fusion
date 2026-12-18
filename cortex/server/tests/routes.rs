@@ -4240,6 +4240,7 @@ async fn a_decisions_details_are_kept_changed_alone_and_read_back_with_its_facts
         assert_eq!(items.len(), 1, "{read}");
         assert_eq!(items[0]["key"], "decision:AR1");
         assert_eq!(items[0]["by"], "person:owner");
+        assert_eq!(items[0]["project"], "helix");
         assert_eq!(items[0]["title"], "Title of decision:AR1");
         assert_eq!(
             items[0]["url"],

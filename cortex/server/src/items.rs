@@ -102,7 +102,7 @@ pub async fn read(held: &Database, asked: &Asked) -> Result<(Vec<Value>, Option<
         .unwrap_or((DateTime::<Utc>::MAX_UTC, String::new()));
     let rows = sqlx::query(
         "SELECT si.source, si.key, si.kind, si.principal, si.details, si.episode,
-                e.occurred_at, e.content,
+                e.occurred_at, e.content, e.scope_name,
                 substring(e.content from E'\\n\\n(https?://[^[:space:]]+)[[:space:]]*$') AS url
            FROM source_items si JOIN episodes e ON e.id = si.episode
           WHERE si.kind = $1
@@ -163,6 +163,7 @@ pub async fn read(held: &Database, asked: &Asked) -> Result<(Vec<Value>, Option<
             "source": row.try_get::<String, _>("source").map_err(failed)?,
             "key": key,
             "kind": kind,
+            "project": row.try_get::<Option<String>, _>("scope_name").map_err(failed)?,
             "at": at,
             "by": row.try_get::<String, _>("principal").map_err(failed)?,
             "title": title,
