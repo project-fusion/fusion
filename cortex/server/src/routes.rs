@@ -209,7 +209,18 @@ impl Route {
     }
 }
 
+/// A header an answer carries, and loses before it is sent, where it left
+/// something out and must not be kept.
+const UNKEPT: &str = "cortex-unkept";
+
 impl Route {
+    /// Whether answering the route over `method` may write: every route
+    /// but a GET, and the two that read by POST, `nearest` and
+    /// `facts/known`.
+    pub(crate) fn writes(&self, method: &Method) -> bool {
+        *method != Method::GET && !matches!(self, Self::Nearest | Self::Known)
+    }
+
     /// Whether the route's answer is the same for every member who may read
     /// it, so it may be kept until the organization next changes: the
     /// graph, pages of facts, and the count of held facts.
@@ -543,7 +554,7 @@ impl Server {
                     // time, as is a store whose opening failed.
                     self.stores().forget(caller.organization).await;
                     if let Some(kept) = self.kept() {
-                        kept.drop_organization(caller.organization);
+                        kept.forget(caller.organization);
                     }
                     return Err(refusal(&error));
                 }
@@ -560,6 +571,7 @@ impl Server {
         if let Some(kept) = found {
             return Ok(again(kept));
         }
+        let writes = route.writes(request.method());
         let under = match &key {
             Some(_) => Some(self.under(&on).await?),
             None => None,
@@ -597,23 +609,38 @@ impl Server {
             Route::ApproveSourceRequest(id) => Self::decide_source_request(&on, id, true).await,
             Route::DeclineSourceRequest(id) => Self::decide_source_request(&on, id, false).await,
         };
-        // A write ends what is kept at once, before its notification
-        // arrives, so a page that writes and then reads sees its write.
-        if let (Some(kept), false) = (self.kept(), request.method() == Method::GET) {
+        self.finished(organization, writes, key.zip(under), answered)
+            .await
+    }
+
+    /// `answered`, after a route ran: a write ends what is kept at once,
+    /// before its notification arrives, so a page that writes and then reads
+    /// sees its write; and an `OK` read with a key is kept under it.
+    async fn finished(
+        &self,
+        organization: Uuid,
+        writes: bool,
+        keeping: Option<(String, crate::kept::Under)>,
+        answered: Answered,
+    ) -> Answered {
+        if let (Some(kept), true) = (self.kept(), writes) {
             kept.forget(organization);
         }
-        match (key, under) {
-            (Some(key), Some(under)) => {
-                self.kept_answer(organization, &key, under, answered?).await
-            }
-            _ => answered,
+        match keeping {
+            Some((key, under)) => self.kept_answer(organization, &key, under, answered?).await,
+            // The marker that keeps an answer out of memory is the service's
+            // own, and never sent.
+            None => answered.map(|mut response| {
+                response.headers_mut().remove(UNKEPT);
+                response
+            }),
         }
     }
 
     /// Where answers are kept and `request` reads a route whose answer may
     /// be, the key it is kept at: [`kept_key`] of the caller and the path.
     fn kept_key(&self, route: &Route, caller: &Caller, request: &Request<Bytes>) -> Option<String> {
-        (self.kept().is_some() && request.method() == Method::GET && route.kept())
+        (self.kept().is_some() && *request.method() == Method::GET && route.kept())
             .then(|| kept_key(caller, request.uri().path(), &query(request)))
     }
 
@@ -623,13 +650,16 @@ impl Server {
         &self,
         organization: Uuid,
         key: &str,
-        under: (tokio::sync::watch::Receiver<u64>, u64),
+        under: crate::kept::Under,
         response: Response<Body>,
     ) -> Answered {
         if response.status() != StatusCode::OK {
             return Ok(response);
         }
-        let (parts, body) = response.into_parts();
+        let (mut parts, body) = response.into_parts();
+        // An answer that left something out, such as a graph whose source
+        // links could not be read, is sent and not kept.
+        let whole = parts.headers.remove(UNKEPT).is_none();
         let body = http_body_util::BodyExt::collect(body)
             .await
             .map_or_else(|never| match never {}, http_body_util::Collected::to_bytes);
@@ -638,7 +668,7 @@ impl Server {
             headers: parts.headers.clone(),
             body: body.clone(),
         });
-        let Some(kept) = self.kept() else {
+        let Some(kept) = self.kept().filter(|_| whole) else {
             return Ok(answer);
         };
         kept.keep(
@@ -654,28 +684,22 @@ impl Server {
         Ok(answer)
     }
 
-    /// The change channel of the organization `on` reads, and the count of
-    /// its changes now, read before an answer is, so a change that lands
-    /// during the read ends what is kept of it.
-    async fn under(
-        &self,
-        on: &On<'_>,
-    ) -> Result<(tokio::sync::watch::Receiver<u64>, u64), Refusal> {
+    /// What a read for the organization `on` reads is begun under: the
+    /// count of its change channel and of the writes this service answered,
+    /// read before the answer is, so a change or a write that lands during
+    /// the read ends what is kept of it. The channel is read each time, so a
+    /// schema dropped and made again is followed at once.
+    async fn under(&self, on: &On<'_>) -> Result<crate::kept::Under, Refusal> {
         let organization = on.caller.organization;
-        let known = self.kept().and_then(|kept| kept.channel(organization));
-        let channel = match known {
-            Some(channel) => channel,
-            None => {
-                let channel = on.store.channel().await.map_err(stored)?;
-                if let Some(kept) = self.kept() {
-                    kept.learned(organization, channel.clone());
-                }
-                channel
-            }
-        };
+        let generation = self.kept().map_or(0, |kept| kept.generation(organization));
+        let channel = on.store.channel().await.map_err(stored)?;
         let wake = self.notifier().subscribe(&channel);
         let seen = *wake.borrow();
-        Ok((wake, seen))
+        Ok(crate::kept::Under {
+            wake,
+            seen,
+            generation,
+        })
     }
 
     /// `POST requests`: a member asks to share or ingest.
@@ -969,7 +993,9 @@ impl Server {
         // Where each episode the graph holds came from, for those a source
         // item wrote; a map without it still draws.
         let cited: Vec<Uuid> = graph.episodes.iter().map(|moment| moment.id.0).collect();
-        let origins = sources::origins(&on.held, &cited).await.unwrap_or_default();
+        let origins = sources::origins(&on.held, &cited).await;
+        let partial = origins.is_err();
+        let origins = origins.unwrap_or_default();
         if graph.facts.len() + graph.superseded.len() + graph.episodes.len() > GRAPH_MOST {
             return Err(Refusal::new(
                 413,
@@ -1012,7 +1038,14 @@ impl Server {
             body["total"] = json!(total);
             body["capped"] = json!(total > graph.facts.len());
         }
-        Ok(answer(StatusCode::OK, body))
+        let mut sent = answer(StatusCode::OK, body);
+        if partial {
+            sent.headers_mut().insert(
+                UNKEPT,
+                hyper::header::HeaderValue::from_static("source-links"),
+            );
+        }
+        Ok(sent)
     }
 
     /// `POST facts/{id}/confirm`: a person vouches for a fact from their own
