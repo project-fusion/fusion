@@ -123,7 +123,7 @@
   - code: https://fusion.dev/design/custom-elements.json
   - text: Answer Manifest excerpt
   - button "Copy code, Manifest excerpt"
-  - code: "{ \"attributes\": [\"width\", \"emphasis\", \"tone\", \"command\", \"commandfor\", \"focusable-when-disabled\", \"formaction\", \"formenctype\", \"formmethod\", \"formnovalidate\", \"formtarget\", \"label\", \"pending\", \"pending-label\", \"type\", \"value\", \"disabled\", \"name\"], \"events\": [\"helix-press\"], \"tagName\": \"helix-button\" }"
+  - code: "{ \"attributes\": [\"bleed\", \"width\", \"emphasis\", \"tone\", \"command\", \"commandfor\", \"focusable-when-disabled\", \"formaction\", \"formenctype\", \"formmethod\", \"formnovalidate\", \"formtarget\", \"label\", \"pending\", \"pending-label\", \"type\", \"value\", \"disabled\", \"name\"], \"events\": [\"helix-press\"], \"tagName\": \"helix-button\" }"
   - link "Read the index":
     - /url: /llms.txt
   - link "Read the button family":

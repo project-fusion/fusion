@@ -1,0 +1,27 @@
+- heading "Inbox" [level=2]
+- text: Show
+- radio "Waiting on You" [checked]
+- radio "Done"
+- gridcell "Approve the About page intro": Approve the About page intro Folio
+- gridcell "Choose a branch to deploy": Choose a branch to deploy Workbench
+- rowgroup:
+  - row "Select every row Name Region":
+    - columnheader "Select every row":
+      - checkbox "Select every row" [checked=mixed]
+      - text: Select every row
+    - columnheader "Name"
+    - columnheader "Region"
+  - row "api":
+    - gridcell "Select api":
+      - checkbox "Select api"
+      - text: Select api
+    - rowheader "api"
+    - gridcell "eu-central-1"
+  - row "web" [selected]:
+    - gridcell "Select web":
+      - checkbox "Select web" [checked]
+      - text: Select web
+    - rowheader "web"
+    - gridcell "us-east-1"
+- status
+- button "Show Archived"
