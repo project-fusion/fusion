@@ -18,7 +18,8 @@
 //! the listening connection reconnects, or one sent before this instance
 //! listened, delays a change by at most that long. Only answers that hold
 //! nothing of the caller's own are kept (the routes `Route::kept` names),
-//! and each is keyed by the organization, the path, and the query.
+//! and still each is kept for one caller alone: keyed by the organization,
+//! the token's kind, the caller's role and account, and the path and query.
 
 use std::{
     collections::HashMap,
