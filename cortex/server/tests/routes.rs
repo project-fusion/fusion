@@ -3754,3 +3754,63 @@ async fn a_kept_held_page_ends_when_a_trust_policy_raises_a_fact() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn an_answer_forgotten_any_other_way_counts_toward_stopping_its_policy() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let workflow = "project-fusion/console/.github/workflows/answers.yml";
+        let approval = json!({ "scopes": ["helix"], "kinds": ["answer"], "writer": "github", "repository": "123", "workflow": workflow, "environment": "memory-feed" });
+        let (status, answer) = world.call("page-carol", Method::PUT, "sources/answers", approval).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let token = world
+            .run_token(&format!("gh|123|{workflow}@refs/heads/main|schedule|memory-feed"), "answers")
+            .await
+            .unwrap();
+        let items = json!({ "items": [
+            item("answer:1", "answer", "helix", "Name the map's groups.", "person:owner"),
+            item("answer:2", "answer", "helix", "Zoom names more.", "person:owner"),
+        ] });
+        let (status, answer) = world.call_with(&token, Method::POST, "sources/answers/episodes", items).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let (status, _) = world
+            .call("page-carol", Method::PUT, "sources/answers/trusted", json!({ "kinds": ["answer"] }))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        let mut groups = None;
+        let mut zoom = None;
+        for id in store.authored("source:answers").await.unwrap() {
+            let found = store.episode(id).await.unwrap().unwrap();
+            if found.content.contains("groups") {
+                groups = Some(found);
+            } else {
+                zoom = Some(found);
+            }
+        }
+        let (groups, zoom) = (groups.unwrap(), zoom.unwrap());
+        let named = Fact::new("The map names its groups.", vec![groups.id], 0.5).within(groups.scope.clone());
+        let zooming = Fact::new("Zooming in names more facts.", vec![zoom.id], 0.5).within(zoom.scope.clone());
+        store.assert_fact(&named, None).await.unwrap();
+        store.assert_fact(&zooming, None).await.unwrap();
+        let pass = [groups.id, zoom.id];
+        assert_eq!(raise_after_a_pass(&world, Role::Admin, &pass, &pass).await.len(), 2);
+
+        // Forgotten as an episode, not from the list: the next pass counts it.
+        let (status, answer) = world
+            .call("page-carol", Method::DELETE, &format!("episodes/{}", groups.id.0), json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let held = world.stores.held(world.organization).unwrap();
+        trusted::rehold(&held, &store, None, world.organization).await;
+        let (_, sources) = world.call("page-carol", Method::GET, "sources", json!({})).await;
+        let answers = sources["sources"].as_array().unwrap().iter().find(|one| one["name"] == "answers").unwrap().clone();
+        assert_eq!(answers["trusted_kinds"], json!([]), "one forget in two stops it: {answers}");
+        trusted::rehold(&held, &store, None, world.organization).await;
+        assert_eq!(
+            store.fact(zooming.id).await.unwrap().unwrap().trust,
+            Trust::Untrusted,
+            "the stopped policy's other fact is held again"
+        );
+    })
+    .await;
+}
