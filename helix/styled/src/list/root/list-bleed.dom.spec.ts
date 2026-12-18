@@ -10,6 +10,8 @@ import {
 } from '@fusion.dev/helix-testing/dom'
 import bleedStyles from '../.examples/bleed.css' with { type: 'text' }
 import bleed from '../.examples/bleed.html' with { type: 'text' }
+import keylineStyles from '../.examples/keyline.css' with { type: 'text' }
+import keyline from '../.examples/keyline.html' with { type: 'text' }
 
 /* `bleed` on a list, a tree, a menu, a listbox and a data table: the words of
    every row sit on the column the content around them is set on, and a row's
@@ -28,6 +30,8 @@ beforeAll(async () => {
   await import('../../option/index.js')
   await import('../../data-table/index.js')
   await import('../../table/index.js')
+  await import('../../toggle/index.js')
+  await import('../../text/index.js')
 })
 
 const geometry = hasLayout() ? test : (): void => {}
@@ -325,5 +329,31 @@ describe('a `data-keyline` region', () => {
     await settleAll(region)
     expect(box(host).left - box(region).left).toBeCloseTo(24, 0)
     expect(box(partOf(host, 'table')).left).toBeCloseTo(box(host).left - 12, 0)
+  })
+})
+
+describe('the keyline example', () => {
+  geometry('starts every block on the keyline, and hangs each fill 12px before it', async () => {
+    await example(keyline, keylineStyles)
+    await settleAll(document.body)
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    const pane = box(document.querySelector('.pane'))
+    const line = pane.left + 24
+    const near = (value: number, target: number): void => {
+      expect(Math.abs(value - target)).toBeLessThan(1)
+    }
+    near(wordsAt(document.querySelector('helix-text') as Node), line)
+    const selected = document.querySelector('helix-list-item[value="about"]')
+    near(wordsAt(selected as Node), line)
+    near(box(partOf(selected, 'row')).left, line - 12)
+    const group = document.querySelector('helix-toggle-group')
+    near(box(partOf(group, 'indicator')).left, line - 12)
+    near(wordsAt(document.querySelector('helix-toggle') as Node), line)
+    const button = document.querySelector('helix-button')
+    near(wordsAt(button as Node), line)
+    near(box(button).left, line - 12)
+    const table = document.querySelector('helix-data-table')
+    near(box(table).left, line)
+    near(box(partOf(table, 'table')).left, line - 12)
   })
 })

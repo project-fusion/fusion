@@ -297,6 +297,18 @@ export default defineConfig({
       scripts: ['/frame.js'],
       styles: ['/frame.css'],
     },
+    /* The content keyline, the owner's rule of December 18, 2026: content on
+       one line 24px in, and every state fill hanging 12px before it. Pictured
+       apart, since the rule is the alignment of several families at once. */
+    {
+      files,
+      glob: '{name}/.examples/keyline.html',
+      kind: 'html',
+      name: 'keyline',
+      root: SOURCE.styled,
+      scripts: ['/frame.js'],
+      styles: ['/frame.css'],
+    },
     /* A check a family draws for itself, a tree's marks, a task list's boxes,
        a panel's sort orders, is pictured with every state set, since a preview
        shows few of them or none, and these draw the box `Checkbox` and `Radio`

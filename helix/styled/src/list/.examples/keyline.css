@@ -1,0 +1,14 @@
+/* The pane: `data-keyline` gives it the keyline as its inline padding, so the
+   only spacing here is between the blocks. */
+.pane {
+  align-items: start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--helix-space-md);
+  padding-block: var(--helix-space-lg);
+}
+
+.pane > helix-list,
+.pane > helix-data-table {
+  align-self: stretch;
+}
