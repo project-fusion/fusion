@@ -804,7 +804,7 @@ pub fn stem(word: &str) -> String {
             if let Some(single) = undouble(rest).filter(|single| single.chars().count() >= 3) {
                 stemmed = single;
             } else if rest.chars().count() >= 4 {
-                stemmed = rest.to_owned();
+                rest.clone_into(&mut stemmed);
             }
             break;
         }
@@ -821,12 +821,12 @@ pub fn stem(word: &str) -> String {
                     .iter()
                     .any(|end| rest.ends_with(end))
         }) {
-            stemmed = rest.to_owned();
+            rest.clone_into(&mut stemmed);
         } else if let Some(rest) = word
             .strip_suffix('s')
             .filter(|rest| !rest.ends_with('s') && rest.chars().count() >= 3)
         {
-            stemmed = rest.to_owned();
+            rest.clone_into(&mut stemmed);
         }
     }
     if stemmed.chars().count() >= 5
