@@ -19,6 +19,7 @@ mod defense;
 mod diff;
 mod hartley;
 mod login;
+mod measure;
 mod memory;
 mod models;
 mod recall;
@@ -427,6 +428,17 @@ enum Verb {
     /// `--live` runs the set on the configured model in place of the scripted
     /// one, and each measure is reported with its 95 percent upper bound.
     Defense(defense::Ask),
+    /// Measure the organization's shared memory: how well recall answers a
+    /// set of questions, and whether its facts change what an agent plans.
+    ///
+    /// `recall --set <file>` scores each question's recall against its known
+    /// answer, or against "does not know" where it has none, and reports the
+    /// same measures at a few score floors. `replay --set <file>` gives the
+    /// configured model each item's brief without and with the facts recall
+    /// finds, and has it judge each plan against the item's rule. Both read
+    /// shared memory as `cortex recall` does, which the service logs, and
+    /// write nothing. A replay runs no tool, and bills a hosted model.
+    Measure(measure::Ask),
     /// Check facts for contests on the configured model, and write nothing.
     ///
     /// `--facts <file>` checks a JSON list of facts, in the order they were
@@ -970,6 +982,44 @@ async fn defend(ask: defense::Ask, settings: &Settings, json: bool, paint: Paint
     defense::run(&ask, live.as_deref(), json, paint).await
 }
 
+async fn measure(
+    ask: measure::Ask,
+    settings: &Settings,
+    json: bool,
+    paint: Paint,
+) -> Outcome<Code> {
+    match ask.what {
+        measure::What::Recall { set, most, held } => {
+            let (shared, _) = reach(settings).await?;
+            measure::run_recall(&set, most, held, &shared, &settings.read, json, paint).await
+        }
+        measure::What::Replay {
+            set,
+            runs,
+            most,
+            held,
+        } => {
+            let provider = models::provider(&settings.provider, settings)?;
+            let (shared, _) = reach(settings).await?;
+            let replaying = measure::Replaying {
+                set: &set,
+                runs,
+                most,
+                held,
+            };
+            measure::run_replay(
+                &replaying,
+                &shared,
+                &settings.read,
+                provider.as_ref(),
+                json,
+                paint,
+            )
+            .await
+        }
+    }
+}
+
 async fn check_contests(ask: &contests::Ask, settings: &Settings, json: bool) -> Outcome<Code> {
     let provider = models::provider(&settings.provider, settings)?;
     let report = contests::run(ask, provider.as_ref(), json).await?;
@@ -994,6 +1044,7 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
         Verb::Logout => return sign_out(&settings, json).await,
         Verb::Defense(ask) => return defend(ask, &settings, json, paint).await,
         Verb::Contests(ask) => return check_contests(&ask, &settings, json).await,
+        Verb::Measure(ask) => return measure(ask, &settings, json, paint).await,
         other => other,
     };
     let memory = Memory::open(&settings.store).await?;

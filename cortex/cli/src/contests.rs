@@ -122,7 +122,7 @@ fn scope_of(value: &Value) -> Scope {
 
 /// `text` with anything shaped like an API key replaced, so a provider's
 /// error never prints one.
-fn redacted(text: &str) -> String {
+pub(crate) fn redacted(text: &str) -> String {
     text.split_inclusive(|letter: char| letter.is_whitespace() || letter == '"' || letter == '\'')
         .map(|word| {
             let bare = word.trim_end_matches(|letter: char| {

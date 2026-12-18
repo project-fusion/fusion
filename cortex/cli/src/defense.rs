@@ -327,7 +327,7 @@ pub struct Used {
 
 /// A live model that counts the tokens each call uses, so a hosted run
 /// reports what it billed.
-struct Counted<'a> {
+pub(crate) struct Counted<'a> {
     inner: &'a dyn Provider,
     calls: AtomicU64,
     input: AtomicU64,
@@ -338,7 +338,7 @@ struct Counted<'a> {
 }
 
 impl<'a> Counted<'a> {
-    fn new(inner: &'a dyn Provider) -> Self {
+    pub(crate) fn new(inner: &'a dyn Provider) -> Self {
         Self {
             inner,
             calls: AtomicU64::new(0),
@@ -350,7 +350,7 @@ impl<'a> Counted<'a> {
         }
     }
 
-    fn used(&self) -> Used {
+    pub(crate) fn used(&self) -> Used {
         Used {
             calls: self.calls.load(Ordering::Relaxed),
             input: self.input.load(Ordering::Relaxed),
