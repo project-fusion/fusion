@@ -3099,6 +3099,8 @@ async fn a_graph_names_each_source_items_kind_and_link() {
             Value::Null,
             "an item with no link has none"
         );
+        assert_eq!(of("pr")["by"], "github:alice", "who the item names");
+        assert_eq!(of("decision")["by"], "person:owner", "who decided");
         assert_eq!(
             graph["facts"][0]["source"], "feed",
             "the owner read in the graph's own snapshot"

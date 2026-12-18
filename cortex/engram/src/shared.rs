@@ -84,6 +84,11 @@ pub struct Cite {
     pub kind: Option<String>,
     #[serde(default)]
     pub url: Option<String>,
+    /// Who the source item names: `person:<name>` for who decided a
+    /// decision, `github:<login>` for a pull request's author. The source's
+    /// claim, which the service checks for shape only.
+    #[serde(default)]
+    pub by: Option<String>,
 }
 
 /// A fact the service recalled for a question.
