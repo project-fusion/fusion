@@ -745,9 +745,11 @@ fn details_json(details: &Details) -> Option<serde_json::Value> {
     (!details.is_empty()).then(|| serde_json::to_value(details).unwrap_or_default())
 }
 
-/// The step that keeps an item's details beside it.
+/// The step that keeps an item's details beside it, and finds a kind's
+/// items, which `GET items` reads, without reading every item.
 pub(crate) const DETAILS_STEP: &str = "
     ALTER TABLE source_items ADD COLUMN IF NOT EXISTS details JSONB;
+    CREATE INDEX IF NOT EXISTS source_items_by_kind ON source_items (kind);
 ";
 
 /// Whether `item` carries details other than the ones `before` kept.
