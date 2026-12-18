@@ -137,6 +137,10 @@ fn loopback(host: &str) -> bool {
             .is_ok_and(|address| address.is_loopback())
 }
 
+/// How long a pooled connection may sit idle and still be used without a
+/// ping first.
+pub const PING_AFTER_IDLE: std::time::Duration = std::time::Duration::from_secs(5);
+
 impl Database {
     /// Connects to the database `location` names.
     ///
@@ -154,6 +158,20 @@ impl Database {
     pub async fn connect(location: &storage::Postgres) -> Result<Self> {
         let (options, checked) = options(location)?;
         let pool = PgPoolOptions::new()
+            // A connection used a moment ago is sent its next query at
+            // once; one idle longer is pinged first, as every one was, so a
+            // connection a pooler or a network dropped is caught before use.
+            // A hosted database is a round trip away, and the ping on every
+            // acquire was one more on every read.
+            .test_before_acquire(false)
+            .before_acquire(|connection, held| {
+                Box::pin(async move {
+                    if held.idle_for >= PING_AFTER_IDLE {
+                        sqlx::Connection::ping(connection).await?;
+                    }
+                    Ok(true)
+                })
+            })
             .connect_with(options)
             .await
             .map_err(|error| {
