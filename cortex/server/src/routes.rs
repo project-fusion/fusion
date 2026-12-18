@@ -218,15 +218,42 @@ impl Route {
     }
 }
 
-/// The key a kept answer for `caller` at `path` is kept under: the token's
-/// kind, the caller's role now, their account, and the path with its query
-/// (which names the scopes, the page, and whether held or contested facts
-/// are read). No route kept today answers by any of the caller's own, but
-/// one that comes to can never hand one caller another's answer.
-fn kept_key(caller: &Caller, path: &str) -> String {
+/// The query parameters a kept route reads. Only these name a kept
+/// answer, so a parameter no route reads, such as `?x=1`, finds the same
+/// answer and cannot fill the store with copies.
+const KEPT_PARAMETERS: &[&str] = &[
+    "after",
+    "compact",
+    "contested",
+    "held",
+    "most",
+    "scope",
+    "scopes",
+];
+
+/// The key a kept answer for `caller` at `path` with `parameters` is kept
+/// under: the token's kind, the caller's role now, their account, the path,
+/// and the parameters a kept route reads, in one order (which name the
+/// scopes, the page, and whether held or contested facts are read). No
+/// route kept today answers by any of the caller's own, but one that comes
+/// to can never hand one caller another's answer.
+fn kept_key(caller: &Caller, path: &str, parameters: &HashMap<String, String>) -> String {
+    let mut read: Vec<(&str, &str)> = parameters
+        .iter()
+        .filter(|(name, _)| KEPT_PARAMETERS.contains(&name.as_str()))
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    read.sort_unstable();
+    let read: Vec<String> = read
+        .into_iter()
+        .map(|(name, value)| format!("{name}={value:?}"))
+        .collect();
     format!(
-        "{:?} {:?} {} {path}",
-        caller.kind, caller.role, caller.account
+        "{:?} {:?} {:?} {path:?} {}",
+        caller.kind,
+        caller.role,
+        caller.account,
+        read.join("&")
     )
 }
 
@@ -586,13 +613,8 @@ impl Server {
     /// Where answers are kept and `request` reads a route whose answer may
     /// be, the key it is kept at: [`kept_key`] of the caller and the path.
     fn kept_key(&self, route: &Route, caller: &Caller, request: &Request<Bytes>) -> Option<String> {
-        (self.kept().is_some() && request.method() == Method::GET && route.kept()).then(|| {
-            let path = request
-                .uri()
-                .path_and_query()
-                .map_or_else(String::new, ToString::to_string);
-            kept_key(caller, &path)
-        })
+        (self.kept().is_some() && request.method() == Method::GET && route.kept())
+            .then(|| kept_key(caller, request.uri().path(), &query(request)))
     }
 
     /// `response`, kept for `organization` at `key` where it is an `OK`,
@@ -2006,13 +2028,23 @@ mod tests {
             expires_at: chrono::Utc::now(),
             source: None,
         };
-        let path = "/v1/x/facts?held=true";
+        let path = "/v1/x/facts";
+        let held = parameters(&[("held", "true")]);
         let keys = [
-            kept_key(&caller(Kind::View, Role::Owner, "alice"), path),
-            kept_key(&caller(Kind::View, Role::Member, "alice"), path),
-            kept_key(&caller(Kind::Member, Role::Owner, "alice"), path),
-            kept_key(&caller(Kind::View, Role::Owner, "bob"), path),
-            kept_key(&caller(Kind::View, Role::Owner, "alice"), "/v1/x/facts"),
+            kept_key(&caller(Kind::View, Role::Owner, "alice"), path, &held),
+            kept_key(&caller(Kind::View, Role::Member, "alice"), path, &held),
+            kept_key(&caller(Kind::Member, Role::Owner, "alice"), path, &held),
+            kept_key(&caller(Kind::View, Role::Owner, "bob"), path, &held),
+            kept_key(
+                &caller(Kind::View, Role::Owner, "alice"),
+                path,
+                &parameters(&[]),
+            ),
+            kept_key(
+                &caller(Kind::View, Role::Owner, "alice"),
+                "/v1/x/graph",
+                &held,
+            ),
         ];
         for (at, key) in keys.iter().enumerate() {
             assert!(
@@ -2020,6 +2052,56 @@ mod tests {
                 "a role, a kind, an account or a path keeps apart: {key}"
             );
         }
+    }
+
+    fn parameters(pairs: &[(&str, &str)]) -> std::collections::HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn a_parameter_no_kept_route_reads_names_no_answer_of_its_own() {
+        use super::kept_key;
+        use crate::{
+            authorize::Role,
+            tokens::{Caller, Kind},
+        };
+        let alice = Caller {
+            kind: Kind::View,
+            organization: uuid::Uuid::nil(),
+            account: "alice".to_owned(),
+            role: Role::Member,
+            signed_in_at: chrono::Utc::now(),
+            issued_at: chrono::Utc::now(),
+            expires_at: chrono::Utc::now(),
+            source: None,
+        };
+        let key = |pairs: &[(&str, &str)]| kept_key(&alice, "/v1/x/graph", &parameters(pairs));
+        let plain = key(&[("most", "2000"), ("compact", "1")]);
+        assert_eq!(
+            key(&[("compact", "1"), ("most", "2000"), ("x", "1")]),
+            plain,
+            "junk and order"
+        );
+        assert_eq!(
+            key(&[("compact", "1"), ("most", "2000"), ("x", "2")]),
+            plain
+        );
+        assert_ne!(
+            key(&[("compact", "1"), ("most", "200")]),
+            plain,
+            "a parameter read"
+        );
+        assert_ne!(
+            key(&[
+                ("compact", "1"),
+                ("most", "2000"),
+                ("scopes", "project:web")
+            ]),
+            plain
+        );
     }
 
     #[test]
