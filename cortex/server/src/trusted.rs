@@ -98,6 +98,19 @@ pub(crate) const STEP: &str = "
     );
 ";
 
+/// Every key a source wrote before its first text was recorded, whatever its
+/// kind (an item kept before items had a kind has none), is given an unknown
+/// first (the nil episode), so a policy never trusts what it holds or what is
+/// sent under it later: that may be an edit or a resend, and nothing says
+/// which was sent first. A one-time step; a record is never cleared, so a
+/// key removed and sent again keeps it, and later writes record their own
+/// first (`keep`).
+pub const FIRST_SENT_STEP: &str = "
+    INSERT INTO trust_keys (source, key, episode)
+    SELECT source, key, '00000000-0000-0000-0000-000000000000'::uuid FROM source_items
+    ON CONFLICT (source, key) DO NOTHING;
+";
+
 /// The kinds of item a policy can trust: a decision's answer, sent as its
 /// own item, the owner's words alone.
 pub const TRUSTABLE: &[&str] = &["answer"];
