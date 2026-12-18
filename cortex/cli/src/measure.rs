@@ -874,19 +874,26 @@ async fn every_fact(shared: &Shared) -> Outcome<Vec<fusion_cortex_engram::shared
 }
 
 /// What the service would recall for `question` from `facts`, ranked here
-/// by `scorer`: every fact sharing a word with it, best first, at most
-/// `most`. A fact that contests another, or that another contests, is
-/// `contested`, as the service marks an open contest; every other is
-/// `current`.
+/// by `scorer`: every fact in the scopes `read` names that shares a word
+/// with it, best first, at most `most`. A fact that contests another, or
+/// that another contests, is `contested`; every other is `current`. It is
+/// an upper bound on the service: the service reads at most 250
+/// candidates, marks facts it has not checked for a contest `unchecked`,
+/// and finds contests this reading of the facts does not. Measure the
+/// service itself once a ranking is live.
 fn ranked_here(
     facts: &[fusion_cortex_engram::shared::SharedFact],
     contested: &std::collections::HashSet<fusion_cortex_core::Id>,
     question: &str,
     scorer: &dyn fusion_cortex_recall::Scorer,
+    read: &[Scope],
     most: usize,
 ) -> fusion_cortex_engram::shared::Recall {
+    // The scopes first, as the service reads only them, then the cut.
+    let scopes = crate::recall::scopes(read);
     let mut found: Vec<fusion_cortex_engram::shared::Recalled> = facts
         .iter()
+        .filter(|fact| scopes.contains(&fact.scope))
         .filter_map(|fact| {
             let as_fact =
                 fusion_cortex_engram::Fact::new(fact.content.clone(), vec![], fact.confidence);
@@ -972,6 +979,7 @@ pub async fn run_recall(
                     contested,
                     &question.question,
                     scorer,
+                    read,
                     most.clamp(1, 50),
                 ),
                 read,

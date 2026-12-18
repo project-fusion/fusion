@@ -885,8 +885,9 @@ impl Postgres {
     }
 
     /// The current facts in `scopes` holding a word that starts with one of
-    /// `stems`, as [`Postgres::by_words`] finds whole words: so `run` finds
-    /// a fact that says `running`. A caller ranks what this returns.
+    /// `stems`, as [`Postgres::by_words`] finds whole words: so `merg` finds
+    /// a fact that says `merged`. A stem of fewer than four letters is
+    /// matched whole. A caller ranks what this returns.
     ///
     /// # Errors
     ///
@@ -910,11 +911,14 @@ impl Postgres {
         let query = words
             .iter()
             .filter(|word| !word.is_empty() && word.chars().all(char::is_alphanumeric))
+            // A stem shorter than four letters is matched whole: as a
+            // prefix it would find almost every word.
             .map(|word| {
+                let prefixed = prefix && word.chars().count() >= 4;
                 format!(
                     "'{}'{}",
                     word.to_lowercase(),
-                    if prefix { ":*" } else { "" }
+                    if prefixed { ":*" } else { "" }
                 )
             })
             .collect::<Vec<_>>()

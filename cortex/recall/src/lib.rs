@@ -754,48 +754,87 @@ impl Scorer for Overlap {
     }
 }
 
-/// A word's stem, as [`Stemmed`] compares words: a plural's `s`, and an
-/// `ing` or `ed`, taken off where at least three letters stay, with a
-/// doubled last letter made single, so `running` and `runs` are `run`,
-/// `requests` is `request`, and `skipped` is `skip`. A stem is a prefix of
-/// each word it comes from, so a word search finds its words by the stem.
+/// A word's stem, as [`Stemmed`] compares words. Each rule takes letters
+/// off the end, so a stem is always a prefix of each word it comes from,
+/// which lets a word search find the words by the stem:
+///
+/// - `ing` or `ed` comes off where a vowel stays and four letters do (or
+///   three, after a doubled letter made single): `running` and `skipped`
+///   are `run` and `skip`, while `string`, `speed` and `embed` stay;
+/// - `es` comes off after `s`, `x`, `z`, `ch` or `sh`, and `ies` is `i`:
+///   `branches` is `branch`, and `policies` is `polic`;
+/// - a plural `s` comes off, but not `ss`;
+/// - then a final `e` or `y` comes off where four letters stay, so `merge`
+///   and `merged` are both `merg`, and `policy` is `polic`.
 ///
 /// ```
 /// use fusion_cortex_recall::stem;
-/// assert_eq!(stem("running"), "run");
-/// assert_eq!(stem("requests"), "request");
-/// assert_eq!(stem("skipped"), "skip");
-/// assert_eq!(stem("class"), "class", "a double s is not a plural");
-/// assert_eq!(stem("bed"), "bed", "too short to lose its end");
+/// for (word, stemmed) in [
+///     ("running", "run"), ("runs", "run"), ("requests", "request"),
+///     ("skipped", "skip"), ("merge", "merg"), ("merged", "merg"),
+///     ("release", "releas"), ("released", "releas"), ("policy", "polic"),
+///     ("policies", "polic"), ("branches", "branch"), ("branch", "branch"),
+///     ("string", "string"), ("strings", "string"), ("speed", "speed"),
+///     ("embed", "embed"), ("class", "class"), ("bed", "bed"),
+/// ] {
+///     assert_eq!(stem(word), stemmed, "{word}");
+/// }
 /// ```
 #[must_use]
 pub fn stem(word: &str) -> String {
     let word = word.to_lowercase();
-    let cut = |suffix: &str| -> Option<String> {
-        let rest = word.strip_suffix(suffix)?;
-        (rest.chars().count() >= 3).then(|| rest.to_owned())
-    };
-    let undouble = |mut rest: String| {
+    let vowel = |text: &str| text.chars().any(|c| "aeiouy".contains(c));
+    let undouble = |rest: &str| -> Option<String> {
         let mut last = rest.chars().rev();
-        if let (Some(a), Some(b)) = (last.next(), last.next()) {
-            if a == b && !"aeiouls".contains(a) && rest.chars().count() > 3 {
-                rest.pop();
+        match (last.next(), last.next()) {
+            (Some(a), Some(b)) if a == b && !"aeiouls".contains(a) => {
+                let mut single = rest.to_owned();
+                single.pop();
+                Some(single)
             }
+            _ => None,
         }
-        rest
     };
-    if let Some(rest) = cut("ing") {
-        return undouble(rest);
-    }
-    if let Some(rest) = cut("ed") {
-        return undouble(rest);
-    }
-    if !word.ends_with("ss") {
-        if let Some(rest) = cut("s") {
-            return rest;
+    let mut stemmed = word.clone();
+    for suffix in ["ing", "ed"] {
+        if let Some(rest) = word.strip_suffix(suffix) {
+            if !vowel(rest) || (suffix == "ed" && rest.ends_with('e')) {
+                break;
+            }
+            if let Some(single) = undouble(rest).filter(|single| single.chars().count() >= 3) {
+                stemmed = single;
+            } else if rest.chars().count() >= 4 {
+                stemmed = rest.to_owned();
+            }
+            break;
         }
     }
-    word
+    if stemmed == word {
+        if let Some(rest) = word
+            .strip_suffix("ies")
+            .filter(|rest| rest.chars().count() >= 3)
+        {
+            stemmed = format!("{rest}i");
+        } else if let Some(rest) = word.strip_suffix("es").filter(|rest| {
+            rest.chars().count() >= 3
+                && ["s", "x", "z", "ch", "sh"]
+                    .iter()
+                    .any(|end| rest.ends_with(end))
+        }) {
+            stemmed = rest.to_owned();
+        } else if let Some(rest) = word
+            .strip_suffix('s')
+            .filter(|rest| !rest.ends_with('s') && rest.chars().count() >= 3)
+        {
+            stemmed = rest.to_owned();
+        }
+    }
+    if stemmed.chars().count() >= 5
+        && (stemmed.ends_with('e') || stemmed.ends_with('y') || stemmed.ends_with('i'))
+    {
+        stemmed.pop();
+    }
+    stemmed
 }
 
 /// The stems of a text's words, as [`words`] finds them.
@@ -806,7 +845,8 @@ pub fn stems(text: &str) -> std::collections::HashSet<String> {
 
 /// Scores a fact by how well its words and the question's meet: the
 /// harmonic mean of the share of the fact's stems the question holds and
-/// the share of the question's stems the fact holds, each word cut to its
+/// the share of the question's stems the fact holds (the Dice coefficient,
+/// twice the stems they share over both counts), each word cut to its
 /// [`stem`]. A long fact that answers every word of a short question scores
 /// above a short fact that shares only a few of them, which the share of
 /// the fact's words alone ([`Overlap`]) ranked the other way.
@@ -820,6 +860,7 @@ pub fn stems(text: &str) -> std::collections::HashSet<String> {
 /// assert!(Overlap.score(question, &answer) < Overlap.score(question, &nearby));
 /// assert!(Stemmed.score(question, &answer) > Stemmed.score(question, &nearby));
 /// ```
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Stemmed;
 
 impl Scorer for Stemmed {
