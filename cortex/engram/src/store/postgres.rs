@@ -2519,7 +2519,6 @@ const SHARED: &str = "
     );
     CREATE INDEX IF NOT EXISTS changes_by_fact ON changes (fact);
     CREATE INDEX IF NOT EXISTS changes_by_episode ON changes (episode);
-    CREATE INDEX IF NOT EXISTS changes_by_at ON changes (at);
     ALTER TABLE episodes ADD COLUMN IF NOT EXISTS claimed_by TEXT;
     ALTER TABLE episodes ADD COLUMN IF NOT EXISTS claimed_until TIMESTAMPTZ;
     ALTER TABLE episodes ADD COLUMN IF NOT EXISTS reservation TEXT;
@@ -2534,6 +2533,25 @@ const SHARED: &str = "
     );
     CREATE INDEX IF NOT EXISTS reservations_by_state ON reservations (state, created_at);
 ";
+
+/// The key of the session lock one build of [`CHANGES_BY_AT`] holds in a
+/// schema, so two instances opening the store never build it at once.
+const INDEX_LOCK: i64 = 0x6368_6174;
+
+/// The change log's index by time, which `GET activity` reads a span by.
+const CHANGES_BY_AT: &str = "changes_by_at";
+
+/// What [`Postgres::index_changes_by_time`] found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Indexed {
+    /// The index was there and valid.
+    Already,
+    /// It was built now, after dropping one a failed build left invalid
+    /// where there was one.
+    Built,
+    /// Another connection holds the build's lock, and builds it.
+    Busy,
+}
 
 /// The version of what [`SHARED`] makes, as `cortex_migrations` records it:
 /// a schema marked with an older one is brought up to it when it opens.
@@ -2776,6 +2794,99 @@ impl Postgres {
                 .map_err(storage_error)?;
         }
         transaction.commit().await.map_err(storage_error)
+    }
+
+    /// Builds the change log's index by time where it is missing, **without
+    /// locking writes**: `CREATE INDEX CONCURRENTLY`, which cannot run in a
+    /// transaction, on a connection of its own that is closed after, so the
+    /// role and schema it switches to never reach the pool. A session lock
+    /// keyed to the schema lets one build run at a time; an index a failed
+    /// build left invalid is dropped, concurrently, and built again; and the
+    /// index is read back valid before this says it is built. A shared store
+    /// is opened without it, and a caller runs this after, apart from
+    /// anything that waits: it can take as long as the log is long.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store is not shared, a connection cannot
+    /// be made, the build fails, or the index is not valid after it. A
+    /// failed build leaves an invalid index, which the next call drops.
+    pub async fn index_changes_by_time(&self) -> Result<Indexed> {
+        use sqlx::Connection as _;
+        if !self.shared {
+            return Err(Error::Storage(
+                "only a shared store keeps a change log".to_owned(),
+            ));
+        }
+        let options = self.database.pool().connect_options();
+        let mut connection = sqlx::PgConnection::connect_with(&options)
+            .await
+            .map_err(storage_error)?;
+        let built = self.build_by_time(&mut connection).await;
+        // Closed, never pooled, whatever happened: it carries the role and
+        // the schema, and the session lock goes with it.
+        let _ = connection.close().await;
+        built
+    }
+
+    async fn build_by_time(&self, connection: &mut PgConnection) -> Result<Indexed> {
+        if let (Some(schema), Some(role)) = (self.database.schema(), self.database.role()) {
+            // `within` admits only plain lowercase names, so quoting them
+            // cannot be escaped.
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "SET ROLE \"{role}\"; SET search_path = \"{schema}\", pg_temp"
+            )))
+            .execute(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        }
+        let locked: bool = sqlx::query_scalar(
+            "SELECT pg_try_advisory_lock(($1::bigint << 32) | oid::bigint)
+               FROM pg_namespace WHERE nspname = current_schema()",
+        )
+        .bind(INDEX_LOCK)
+        .fetch_optional(&mut *connection)
+        .await
+        .map_err(storage_error)?
+        .ok_or_else(|| {
+            Error::Storage("the connection's search_path names no schema to index".to_owned())
+        })?;
+        if !locked {
+            return Ok(Indexed::Busy);
+        }
+        let valid = || {
+            sqlx::query_scalar::<_, bool>(
+                "SELECT i.indisvalid FROM pg_index i
+                   JOIN pg_class c ON c.oid = i.indexrelid
+                  WHERE c.relname = $1 AND c.relnamespace = current_schema()::regnamespace",
+            )
+            .bind(CHANGES_BY_AT)
+        };
+        match valid()
+            .fetch_optional(&mut *connection)
+            .await
+            .map_err(storage_error)?
+        {
+            Some(true) => return Ok(Indexed::Already),
+            Some(false) => {
+                sqlx::raw_sql("DROP INDEX CONCURRENTLY IF EXISTS changes_by_at")
+                    .execute(&mut *connection)
+                    .await
+                    .map_err(storage_error)?;
+            }
+            None => {}
+        }
+        sqlx::raw_sql("CREATE INDEX CONCURRENTLY IF NOT EXISTS changes_by_at ON changes (at)")
+            .execute(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        match valid().fetch_optional(&mut *connection).await.map_err(storage_error)? {
+            Some(true) => Ok(Indexed::Built),
+            _ => Err(Error::Storage(
+                "the change log's index by time was left invalid, and the next open builds it again"
+                    .to_owned(),
+            )),
+        }
     }
 
     /// Whether the store is in shared mode.
@@ -6101,6 +6212,48 @@ mod tests {
             let (one, other) = both.await.unwrap();
             assert!(one.unwrap().is_shared());
             assert!(other.unwrap().is_shared());
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn the_change_log_is_indexed_by_time_concurrently_once_and_again_after_a_failed_build() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            store.record(&by("alice", "site", "an episode for the log")).await.unwrap();
+            assert_eq!(store.index_changes_by_time().await.unwrap(), Indexed::Built);
+            assert_eq!(store.index_changes_by_time().await.unwrap(), Indexed::Already);
+            let valid = |store: Postgres| async move {
+                let mut transaction = store.database.begin().await.unwrap();
+                let valid: Option<bool> = sqlx::query_scalar(
+                    "SELECT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+                      WHERE c.relname = 'changes_by_at' AND c.relnamespace = current_schema()::regnamespace",
+                )
+                .fetch_optional(&mut *transaction)
+                .await
+                .unwrap();
+                transaction.rollback().await.unwrap();
+                valid
+            };
+            assert_eq!(valid(store.clone()).await, Some(true));
+
+            // A build that failed leaves the index invalid, as Postgres does.
+            let mut transaction = admin.pool().begin().await.unwrap();
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "UPDATE pg_index SET indisvalid = false WHERE indexrelid = '\"{}\".changes_by_at'::regclass",
+                store.database.schema().unwrap()
+            )))
+            .execute(&mut *transaction)
+            .await
+            .unwrap();
+            transaction.commit().await.unwrap();
+            assert_eq!(valid(store.clone()).await, Some(false));
+            assert_eq!(
+                store.index_changes_by_time().await.unwrap(),
+                Indexed::Built,
+                "dropped and built again"
+            );
+            assert_eq!(valid(store.clone()).await, Some(true));
         })
         .await;
     }

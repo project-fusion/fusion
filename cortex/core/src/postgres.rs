@@ -260,6 +260,12 @@ impl Database {
         self.within.as_ref().map(|within| within.schema.as_str())
     }
 
+    /// The role this handle switches to, where it is held to one.
+    #[must_use]
+    pub fn role(&self) -> Option<&str> {
+        self.within.as_ref().map(|within| within.role.as_str())
+    }
+
     /// The pool itself, for setting a database up and for tests. A statement
     /// run on it directly skips the switch a [`Database::within`] handle
     /// makes, so a store never uses it.

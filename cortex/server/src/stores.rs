@@ -31,6 +31,9 @@ pub const DELETED_ACCOUNT: &str = "deleted account";
 pub struct Stores {
     database: Database,
     open: Mutex<HashMap<Uuid, Postgres>>,
+    /// Each organization's build of its change log's index by time, which
+    /// runs apart from its open, so a removal ends it first.
+    indexing: std::sync::Mutex<HashMap<Uuid, tokio::task::JoinHandle<()>>>,
 }
 
 /// The payload a dropped schema's last notification carries, so a service
@@ -45,6 +48,7 @@ impl Stores {
         Self {
             database,
             open: Mutex::new(HashMap::new()),
+            indexing: std::sync::Mutex::new(HashMap::new()),
         }
     }
 
@@ -79,6 +83,22 @@ impl Stores {
         held.migrate(crate::requests::COMPONENT, crate::requests::STEPS)
             .await?;
         open.insert(organization, opened.clone());
+        drop(open);
+        // The change log's index by time, built without locking writes and
+        // apart from this open, which holds every organization's opens; a
+        // build that fails is said on the service's log and tried again at
+        // the next open.
+        let indexing = opened.clone();
+        let build = tokio::spawn(async move {
+            if let Err(error) = indexing.index_changes_by_time().await {
+                eprintln!(
+                    "cortex: {organization}: the change log's index by time was not built: {error}"
+                );
+            }
+        });
+        if let Ok(mut builds) = self.indexing.lock() {
+            builds.insert(organization, build);
+        }
         Ok(opened)
     }
 
@@ -236,6 +256,17 @@ impl Stores {
     pub async fn remove(&self, organization: Uuid) -> Result<()> {
         let mut open = self.open.lock().await;
         open.remove(&organization);
+        // A build still running holds the change log; ended here, its
+        // connection closes and Postgres stops the build.
+        let build = self
+            .indexing
+            .lock()
+            .ok()
+            .and_then(|mut builds| builds.remove(&organization));
+        if let Some(build) = build {
+            build.abort();
+            let _ = build.await;
+        }
         let schema = Self::schema(organization);
         let role = Self::role(organization);
         let held: bool =
