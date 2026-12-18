@@ -185,7 +185,7 @@ impl fusion_cortex_core::embed::Embedder for Refused {
 
 /// An organization made for one test, its server, and every sign-in's token.
 struct World {
-    server: Server,
+    server: Arc<Server>,
     stores: Arc<Stores>,
     organization: Uuid,
     tokens: HashMap<String, String>,
@@ -228,7 +228,10 @@ async fn world(keeping: bool) -> Option<World> {
         CORTEX,
     )
     .with_models(Arc::new(Unpaid));
-    let server = if keeping { server.keeping() } else { server };
+    let server = Arc::new(if keeping { server.keeping() } else { server });
+    if keeping {
+        server.refreshes();
+    }
     let mut tokens = HashMap::new();
     for sign_in in SIGN_INS {
         let route = if sign_in.starts_with("page") || sign_in.starts_with("old") {
@@ -3853,6 +3856,56 @@ async fn an_owner_or_admin_lets_agents_read_held_project_facts() {
         assert_eq!(status, StatusCode::OK, "{answer}");
         assert_eq!(answer["unverified_in_projects"], json!(true));
         assert_eq!(answer["unverified_in_projects_by"], json!("account:carol"));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn after_a_forget_a_read_never_gets_the_answer_from_before_and_a_refresh_puts_it_back() {
+    keeping(|world| async move {
+        a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let second = a_fact(&world, "alice", "share", "Builds skip previews.").await;
+        let read = || async {
+            let (_, page) = world
+                .call("page-bob", Method::GET, "facts", json!({}))
+                .await;
+            length(&page, "facts")
+        };
+        // Until the listener hears itself, nothing is kept; then a read is.
+        let mut kept = false;
+        for _ in 0..100 {
+            assert_eq!(read().await, 2);
+            if world.server.kept_now(world.organization) > 0 {
+                kept = true;
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert!(kept, "a read is kept once the listener hears");
+
+        // A forget through the service ends what was kept at once (another
+        // test holds that), and the change it notifies brings a refresh that
+        // reads it again, with no reader asking.
+        let path = format!("episodes/{}", second.derived_from[0].0);
+        let (status, _) = world
+            .call("cli-alice", Method::DELETE, &path, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        let mut refreshed = false;
+        for _ in 0..100 {
+            if world.server.kept_now(world.organization) > 0 {
+                refreshed = true;
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        assert!(refreshed, "the change's refresh read the answer again");
+        // Every read after the forget, the refreshed answer's included, has
+        // one fact, never the two from before.
+        for _ in 0..30 {
+            assert_eq!(read().await, 1, "never the answer from before");
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
     })
     .await;
 }

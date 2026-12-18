@@ -51,6 +51,9 @@ pub struct Server {
     /// Reads kept until their organization next changes, where the host
     /// asked for it with [`Server::keeping`].
     kept: Option<crate::kept::Answers>,
+    /// The service itself, for the tasks that refresh kept answers, where
+    /// the host asked for it with [`Server::refreshes`].
+    me: std::sync::OnceLock<std::sync::Weak<Server>>,
 }
 
 /// What `POST /v1/token`, `POST /v1/view-token` and `POST /v1/source-token`
@@ -127,6 +130,7 @@ impl Server {
             recheck: RECHECK,
             models: None,
             kept: None,
+            me: std::sync::OnceLock::new(),
         }
     }
 
@@ -139,6 +143,27 @@ impl Server {
     pub fn keeping(mut self) -> Self {
         self.kept = Some(crate::kept::Answers::default());
         self
+    }
+
+    /// Refreshes kept answers after each change to their organization, so
+    /// the read after a change finds them already read again. A service
+    /// that keeps answers calls this once it is shared; [`serve`] does.
+    pub fn refreshes(self: &Arc<Self>) {
+        let _ = self.me.set(Arc::downgrade(self));
+    }
+
+    /// How many answers are kept for `organization` now: none where the
+    /// service keeps none.
+    #[must_use]
+    pub fn kept_now(&self, organization: Uuid) -> usize {
+        self.kept
+            .as_ref()
+            .map_or(0, |kept| kept.count(organization))
+    }
+
+    /// The service itself, where it refreshes kept answers.
+    pub(crate) fn me(&self) -> Option<std::sync::Weak<Server>> {
+        self.me.get().cloned()
     }
 
     /// The same service, embedding questions to `nearest` with the model
@@ -752,6 +777,7 @@ pub(crate) fn refused(refusal: &Refusal) -> Response<Body> {
 ///
 /// The listener's own error, where accepting a connection fails.
 pub async fn serve(listener: TcpListener, server: Arc<Server>) -> std::io::Result<()> {
+    server.refreshes();
     loop {
         let (stream, _) = listener.accept().await?;
         let server = Arc::clone(&server);
