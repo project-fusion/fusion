@@ -148,7 +148,7 @@ pub(crate) struct Under {
 impl Answers {
     /// The answer kept for `organization` at `key`, while no change has
     /// landed since it was read and it is younger than [`FRESH`].
-    pub(crate) fn get(&self, organization: Uuid, key: &str) -> Option<Kept> {
+    pub(crate) fn get(&self, organization: Uuid, key: &str, asked: bool) -> Option<Kept> {
         let mut answers = self
             .held
             .lock()
@@ -156,13 +156,16 @@ impl Answers {
         let wanted = (organization, key.to_owned());
         let answer = answers.get(&wanted)?;
         if answer.at.elapsed() < FRESH && *answer.wake.borrow() == answer.seen {
-            if let Some(recipe) = self
-                .recipes
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .get_mut(&wanted)
-            {
-                recipe.asked_at = Instant::now();
+            // Only a reader's ask keeps an answer recent; a refresh's never.
+            if asked {
+                if let Some(recipe) = self
+                    .recipes
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .get_mut(&wanted)
+                {
+                    recipe.asked_at = Instant::now();
+                }
             }
             return Some(Kept {
                 status: answer.status,
@@ -254,11 +257,24 @@ impl Answers {
     }
 
     /// Notes how to read the answer for `organization` at `key` again.
+    /// At most [`MOST`] are noted, the least recently asked for going
+    /// first.
     pub(crate) fn noted(&self, organization: Uuid, key: &str, recipe: Recipe) {
-        self.recipes
+        let mut recipes = self
+            .recipes
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert((organization, key.to_owned()), recipe);
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        recipes.insert((organization, key.to_owned()), recipe);
+        while recipes.len() > MOST {
+            let Some(oldest) = recipes
+                .iter()
+                .min_by_key(|(_, recipe)| recipe.asked_at)
+                .map(|(key, _)| key.clone())
+            else {
+                break;
+            };
+            recipes.remove(&oldest);
+        }
     }
 
     /// The answers of `organization` asked for within [`RECENT`], at most
@@ -269,7 +285,11 @@ impl Answers {
             .recipes
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        recipes.retain(|_, recipe| recipe.asked_at.elapsed() < RECENT);
+        // Nobody asked lately, or the token that asked has run out.
+        let now = chrono::Utc::now();
+        recipes.retain(|_, recipe| {
+            recipe.asked_at.elapsed() < RECENT && recipe.caller.expires_at > now
+        });
         let mut found: Vec<(String, Recipe)> = recipes
             .iter()
             .filter(|((kept, _), _)| *kept == organization)
@@ -287,6 +307,22 @@ impl Answers {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(organization)
+    }
+
+    /// Lets `organization` go where nothing of it was asked for lately,
+    /// and says whether it did. It checks and lets go in one step, under
+    /// the lock [`Answers::follow`] takes, so an answer kept as the task
+    /// leaves is followed by it or by a new one, never by none.
+    pub(crate) fn leave_if_idle(&self, organization: Uuid) -> bool {
+        let mut refreshing = self
+            .refreshing
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !self.recipes(organization).is_empty() {
+            return false;
+        }
+        refreshing.remove(&organization);
+        true
     }
 
     /// Notes that no refresh task follows `organization` now.
@@ -369,21 +405,24 @@ mod tests {
         let (wake, _) = watch::channel(0_u64);
         kept_with(&answers, one, &wake);
         kept_with(&answers, other, &wake);
-        assert!(answers.get(one, "graph?most=1").is_some());
+        assert!(answers.get(one, "graph?most=1", true).is_some());
         assert!(
-            answers.get(one, "graph?most=2").is_none(),
+            answers.get(one, "graph?most=2", true).is_none(),
             "keyed by the query"
         );
 
         answers.forget(one);
-        assert!(answers.get(one, "graph?most=1").is_none(), "a write");
+        assert!(answers.get(one, "graph?most=1", true).is_none(), "a write");
         assert!(
-            answers.get(other, "graph?most=1").is_some(),
+            answers.get(other, "graph?most=1", true).is_some(),
             "another organization's stays"
         );
 
         wake.send_modify(|count| *count += 1);
-        assert!(answers.get(other, "graph?most=1").is_none(), "a change");
+        assert!(
+            answers.get(other, "graph?most=1", true).is_none(),
+            "a change"
+        );
     }
 
     #[test]
@@ -420,11 +459,11 @@ mod tests {
             .sum();
         assert!(held <= BYTES, "{held}");
         assert!(
-            answers.get(organizations[0], "graph").is_none(),
+            answers.get(organizations[0], "graph", true).is_none(),
             "the oldest went"
         );
         assert!(
-            answers.get(organizations[5], "graph").is_some(),
+            answers.get(organizations[5], "graph", true).is_some(),
             "the newest stays"
         );
 
@@ -446,7 +485,7 @@ mod tests {
             },
             0,
         );
-        assert!(answers.get(huge, "graph").is_none());
+        assert!(answers.get(huge, "graph", true).is_none());
     }
 
     #[test]
@@ -473,7 +512,7 @@ mod tests {
             },
             0,
         );
-        assert!(answers.get(organization, "facts").is_none());
+        assert!(answers.get(organization, "facts", true).is_none());
     }
 
     #[test]
@@ -506,7 +545,7 @@ mod tests {
             role: crate::authorize::Role::Member,
             signed_in_at: chrono::Utc::now(),
             issued_at: chrono::Utc::now(),
-            expires_at: chrono::Utc::now(),
+            expires_at: chrono::Utc::now() + chrono::Duration::hours(1),
             source: None,
         };
         for at in 0..=REFRESH_MOST {
@@ -528,7 +567,9 @@ mod tests {
                 route: crate::routes::Route::Graph,
                 caller,
                 uri: Uri::from_static("/v1/o/graph"),
-                asked_at: Instant::now() - RECENT,
+                asked_at: Instant::now()
+                    .checked_sub(RECENT)
+                    .unwrap_or_else(Instant::now),
             },
         );
         let found = answers.recipes(organization);

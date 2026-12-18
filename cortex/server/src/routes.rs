@@ -578,6 +578,20 @@ impl Server {
         caller: &Caller,
         request: &Request<Bytes>,
     ) -> Answered {
+        self.route_as(route, caller, request, None).await
+    }
+
+    /// [`Server::route`], for a reader where `refreshed` is none, and for a
+    /// refresh of an answer last asked for at `refreshed` otherwise: a
+    /// refresh never makes an answer recent, so one nobody asks for is let
+    /// go after [`crate::kept::RECENT`].
+    async fn route_as(
+        &self,
+        route: Route,
+        caller: &Caller,
+        request: &Request<Bytes>,
+        refreshed: Option<std::time::Instant>,
+    ) -> Answered {
         // Who is asking needs no store, so it answers for an organization
         // whose memory is not set up too.
         if route == Route::Me {
@@ -618,11 +632,11 @@ impl Server {
             route: route.clone(),
             caller: caller.clone(),
             uri: request.uri().clone(),
-            asked_at: std::time::Instant::now(),
+            asked_at: refreshed.unwrap_or_else(std::time::Instant::now),
         });
         let found = key
             .as_deref()
-            .and_then(|key| self.kept()?.get(organization, key));
+            .and_then(|key| self.kept()?.get(organization, key, refreshed.is_none()));
         if let Some(kept) = found {
             return Ok(again(kept));
         }
@@ -2318,6 +2332,33 @@ async fn by_words(
     Ok(scored)
 }
 
+/// The most refresh reads running at once, across every organization, so
+/// many changing together cannot crowd out readers.
+const REFRESHES_AT_ONCE: usize = 4;
+
+static REFRESHES: std::sync::LazyLock<tokio::sync::Semaphore> =
+    std::sync::LazyLock::new(|| tokio::sync::Semaphore::new(REFRESHES_AT_ONCE));
+
+/// Lets an organization go if its refresh task ends any way but by leaving
+/// on purpose, a panic in a read included, so the next answer kept starts
+/// another.
+struct Following {
+    me: std::sync::Weak<Server>,
+    organization: Uuid,
+    left: bool,
+}
+
+impl Drop for Following {
+    fn drop(&mut self) {
+        if self.left {
+            return;
+        }
+        if let Some(kept) = self.me.upgrade().as_deref().and_then(Server::kept) {
+            kept.unfollow(self.organization);
+        }
+    }
+}
+
 /// Reads again, after each change `wake` hears, the answers of
 /// `organization` asked for lately, until none is, the service is gone, or
 /// the listener may have changed channels (`unsure` moved); then lets the
@@ -2329,26 +2370,40 @@ async fn refreshing(
     mut wake: tokio::sync::watch::Receiver<u64>,
     unsure: u64,
 ) {
+    let mut following = Following {
+        me: me.clone(),
+        organization,
+        left: false,
+    };
     while wake.changed().await.is_ok() {
         tokio::time::sleep(crate::kept::SETTLE).await;
         wake.borrow_and_update();
         let Some(server) = me.upgrade() else { return };
         let Some(kept) = server.kept() else { return };
-        let recipes = kept.recipes(organization);
-        if recipes.is_empty() || server.notifier().unsure() != unsure {
-            kept.unfollow(organization);
+        if server.notifier().unsure() != unsure {
             return;
         }
-        for (_, recipe) in recipes {
+        if kept.leave_if_idle(organization) {
+            following.left = true;
+            return;
+        }
+        for (_, recipe) in kept.recipes(organization) {
             let Ok(request) = Request::get(recipe.uri).body(Bytes::new()) else {
                 continue;
             };
+            let Ok(_turn) = REFRESHES.acquire().await else {
+                return;
+            };
             // What it reads is kept, or not, as any read's is.
-            let _ = server.route(recipe.route, &recipe.caller, &request).await;
+            let _ = server
+                .route_as(
+                    recipe.route,
+                    &recipe.caller,
+                    &request,
+                    Some(recipe.asked_at),
+                )
+                .await;
         }
-    }
-    if let Some(kept) = me.upgrade().as_deref().and_then(Server::kept) {
-        kept.unfollow(organization);
     }
 }
 
