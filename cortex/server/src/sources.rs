@@ -1096,8 +1096,9 @@ pub fn kind_of(key: &str) -> Option<&'static str> {
 
 /// The origins of the source items whose episodes a graph shows, as a
 /// statement of its batch: `shown` names the episodes, and each row is an
-/// item's `episode`, `key`, `author` and `url`, as [`origins`] reads them.
-pub(crate) const ORIGINS_SHOWN: &str = "SELECT si.episode, si.key, si.author,
+/// item's `episode`, `key`, `author` (its principal) and `url`, as
+/// [`origins`] reads them.
+pub(crate) const ORIGINS_SHOWN: &str = "SELECT si.episode, si.key, si.principal AS author,
         substring(e.content from E'\\n\\n(https?://[^[:space:]]+)[[:space:]]*$') AS url
      FROM source_items si JOIN episodes e ON e.id = si.episode
      WHERE si.episode IN (SELECT id FROM shown)";
@@ -1139,7 +1140,7 @@ pub async fn origins(held: &Database, episodes: &[Uuid]) -> Result<HashMap<Uuid,
     }
     let mut tx = held.begin().await.map_err(failed)?;
     let rows: Vec<(Uuid, String, String, Option<String>)> = sqlx::query_as(
-        "SELECT si.episode, si.key, si.author,
+        "SELECT si.episode, si.key, si.principal,
                 substring(e.content from E'\\n\\n(https?://[^[:space:]]+)[[:space:]]*$')
              FROM source_items si JOIN episodes e ON e.id = si.episode
              WHERE si.episode = ANY($1::uuid[])",
