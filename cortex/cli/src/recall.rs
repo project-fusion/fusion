@@ -10,6 +10,7 @@
 
 use std::fmt::Write as _;
 
+use clap::Args;
 use fusion_cortex_engram::{
     shared::{Recall, Recalled, Shared},
     Scope,
@@ -27,6 +28,18 @@ use crate::{
     settings::{scope_text, Settings},
     sharing::{self, QUESTION},
 };
+
+/// What `cortex recall` asks.
+#[derive(Debug, Args)]
+pub struct Ask {
+    /// The question.
+    #[arg(required = true, num_args = 1..)]
+    pub question: Vec<String>,
+
+    /// The most facts to find, up to 50.
+    #[arg(long, default_value_t = 8, value_name = "COUNT")]
+    pub most: usize,
+}
 
 /// A recalled fact, as `cortex recall` prints it.
 #[derive(Debug, Serialize)]
@@ -172,18 +185,14 @@ pub async fn recall(
 /// # Errors
 ///
 /// [`Failure`] where there is no sign-in or the service refuses.
-pub async fn run(
-    question: &str,
-    most: usize,
-    settings: &Settings,
-    json: bool,
-    paint: Paint,
-) -> Outcome<Code> {
+pub async fn run(ask: Ask, settings: &Settings, json: bool, paint: Paint) -> Outcome<Code> {
+    let question = ask.question.join(" ");
+    let most = ask.most.clamp(1, 50);
     if question.trim().is_empty() {
         return Err(Failure::input("nothing to recall", "give a question"));
     }
     let (shared, _) = crate::reach(settings).await?;
-    let report = recall(&shared, question, &settings.read, most).await?;
+    let report = recall(&shared, &question, &settings.read, most).await?;
     crate::emit(&report, json, |report| render(report, paint));
     Ok(Code::Ok)
 }
