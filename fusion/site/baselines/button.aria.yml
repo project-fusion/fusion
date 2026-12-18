@@ -236,6 +236,12 @@
         - text: .
         - code: "<helix-button emphasis=\"solid\" id=\"save\" pending-label=\"Saving\" tone=\"primary\" >Save changes</helix-button> <script type=\"module\"> const save = document.getElementById('save') // The time the pretend request takes. const WAIT = 2000 save.addEventListener('click', () => { save.pending = true setTimeout(() => { save.pending = false }, WAIT) }) </script>"
         - button "Copy code"
+      - listitem:
+        - text: Set
+        - code: bleed
+        - text: on an
+        - code: emphasis="ghost"
+        - text: button that starts a line on the content keyline. Its words then sit on the keyline, and its hover fill hangs 12px before it as a selected row's fill does.
     - heading "Anatomy" [level=3]
     - list:
       - listitem:
@@ -256,7 +262,9 @@
     - paragraph: Triggers an action, submits a form, or navigates.
     - table "Properties":
       - row "Prop Type Description"
-      - text: command string Default "" What to send when the button is activated, and what to send it to.
+      - text: bleed boolean Default false Sets a
+      - code: ghost
+      - text: button's words on its own edge, with its hover fill hanging past it. command string Default "" What to send when the button is activated, and what to send it to.
       - link "Open the Invoker Commands specification":
         - /url: https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-command
       - text: commandFor string Default "" The id of the element the command is sent to.
