@@ -73,7 +73,7 @@ These tokens describe translucency:
 | `--helix-material-opacity` | `1` | How opaque a translucent surface is. |
 | `--helix-material-default` | `none` | The material every floating surface that names none takes: glass, frosted or clear. None leaves them solid. |
 | `--helix-material-scrim-lift` | `var(--_helix-material-scrim-lift)` | How much a glass Dialog or Drawer brightens the page behind its scrim. |
-| `--helix-material-glass-opacity` | `calc(0.72 * var(--helix-material-opacity))` | How much of a mark a glass material covers. |
+| `--helix-material-glass-opacity` | `calc(0.52 * var(--helix-material-opacity))` | How much of a mark a glass material covers. |
 | `--helix-material-frosted-opacity` | `calc(0.8 * var(--helix-material-opacity))` | How much of a mark a frosted material covers. |
 | `--helix-material-clear-dim` | `45%` | How much a clear surface dims what is behind it. Lower it only for media known to be dark, and no lower than 35%. |
 | `--helix-material-clear` | `color-mix(in oklab, oklch(0.15 var(--helix-seed-neutral-chroma, 0) var(--helix-seed-neutral-hue, 258)) var(--helix-material-clear-dim), transparent)` | The ground of a clear surface: a dark dim, for controls over a photo or a video. |
@@ -84,8 +84,8 @@ These tokens describe translucency:
 | `--helix-material-blur-lg` | `32px` | The heaviest backdrop blur. |
 | `--helix-material-translucent` | `light-dark(color-mix(in oklab, oklch(1 0 0) min(100%, 30% * var(--helix-material-opacity)), transparent), color-mix(in oklab, oklch(0.182 var(--helix-seed-neutral-chroma, 0) var(--helix-seed-neutral-hue, 258)) min(100%, 72% * var(--helix-material-opacity)), transparent))` | The translucent background, for a surface that shows what is behind it. |
 | `--helix-material-translucent-strong` | `color-mix(in oklab, light-dark(oklch(1 0 0), oklch(0.182 var(--helix-seed-neutral-chroma, 0) var(--helix-seed-neutral-hue, 258))) min(100%, 80% * var(--helix-material-opacity)), transparent)` | The stronger translucent background, for a surface that shows less of what is behind it. |
-| `--helix-material-panel` | `light-dark(color-mix(in oklab, oklch(1 0 0) min(100%, 72% * var(--helix-material-opacity)), transparent), var(--helix-material-translucent))` | The glass of every panel, from a Menu, Popover, or Tooltip to a Dialog or Drawer over its scrim. |
-| `--helix-material-border` | `light-dark(color-mix(in oklab, oklch(0.15 var(--helix-seed-neutral-chroma, 0) var(--helix-seed-neutral-hue, 258)) 14%, transparent), color-mix(in oklab, oklch(1 0 0) 12%, transparent))` | The border a translucent surface needs to keep a visible edge. |
+| `--helix-material-panel` | `color-mix(in oklab, light-dark(oklch(1 0 0), oklch(0.182 var(--helix-seed-neutral-chroma, 0) var(--helix-seed-neutral-hue, 258))) min(100%, var(--helix-material-glass-opacity) * 100%), transparent)` | The glass of every panel, from a Menu, Popover, or Tooltip to a Dialog or Drawer over its scrim. |
+| `--helix-material-border` | `light-dark(color-mix(in oklab, oklch(0.15 var(--helix-seed-neutral-chroma, 0) var(--helix-seed-neutral-hue, 258)) 8%, transparent), color-mix(in oklab, oklch(1 0 0) 8%, transparent))` | The border a translucent surface needs to keep a visible edge. |
 | `--helix-material-highlight` | `inset 0 0 0 0 transparent` | The light along the edge of a glass or clear surface. None by default; a theme sets it for a lit edge. |
 | `--helix-material-rim` | `none` | The backdrop filter of the rim of a glass panel, where its ground fades out. None by default. |
 | `--helix-material-rim-color` | `transparent` | The wash over the rim of a glass panel. |
@@ -100,6 +100,8 @@ These tokens describe translucency:
 | `--helix-material-thumb-highlight` | `inset 0 0 0 0 transparent` | The light along the edge of a sliding selection marker, on a glass or clear surface. |
 | `--helix-material-thumb-press-highlight` | `inset 0 0 0 0 transparent` | The brighter light along the edge of a sliding selection marker while it travels, on a glass or clear surface. |
 | `--helix-material-thumb-scale` | `1` | How far a sliding selection marker grows while it travels, on a glass or clear surface. 1 is no change. |
+| `--helix-material-sticky-background` | `var(--helix-color-background)` | The fill of a heading that sticks over scrolling rows: the page background, and the glass of a glass or clear surface it sits in. |
+| `--helix-material-sticky-backdrop` | `none` | The backdrop filter of a heading that sticks over scrolling rows, on a glass or clear surface. |
 
 [//]: # (/tokens)
 
