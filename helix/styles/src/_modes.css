@@ -74,8 +74,8 @@
   --_heading-ink: initial;
 }
 
-/* **Glass raises its own quiet ink.** A glass panel covers 72% of what is behind
-   it, so its ground is whatever the page shows through, and the muted and toned
+/* **Glass raises its own quiet ink.** A glass panel covers 52% of what is behind
+   it since December 17, 2026, and 72% before, so its ground is whatever the page shows through, and the muted and toned
    inks are solved for the opaque grounds. Measured over a photo and over a busy
    page, November 3, 2026: muted text in a glass Card at 3.40:1 in light, in a
    glass Popover at 4.00 and 4.11, in a dark glass Menu over white at 1.89, and
@@ -92,7 +92,8 @@
    the muted ink had to be the foreground, so the quiet tier was gone, and the
    tones measured 3.55 to 4.12 at 70% of the way to white. At 72% the ground over
    white is #545454 and white measures 7.53. Decided by the owner on November 3,
-   2026.
+   2026. The owner took both modes to 52% on December 17, 2026, from the
+   Workbench review, and the figures in this note were measured at 72%.
 
    **A tone keeps its hue and moves 35% of the way to the foreground in light and
    60% in dark.** Over a white page, dark glass measures danger 4.89, info 5.28,
@@ -239,6 +240,9 @@
   --helix-material-thumb-press-highlight: var(--helix-material-press-highlight);
   --helix-material-thumb-scale: var(--helix-material-press-scale);
   --helix-material-thumb-through: 28%;
+  /* A heading that sticks over rows in it takes this glass and its blur. */
+  --helix-material-sticky-background: var(--helix-material-panel);
+  --helix-material-sticky-backdrop: var(--helix-material-backdrop);
 }
 
 :where(
@@ -270,6 +274,8 @@
   --helix-material-thumb-press-highlight: inset 0 0 0 0 transparent;
   --helix-material-thumb-scale: 1;
   --helix-material-thumb-through: 0%;
+  --helix-material-sticky-background: var(--helix-color-background);
+  --helix-material-sticky-backdrop: none;
 }
 
 /* **Clear is glass with its own ground and light ink**, for controls over a
@@ -347,6 +353,9 @@ helix-tooltip[material="clear"]::part(arrow),
   --helix-material-thumb-press-highlight: var(--helix-material-press-highlight);
   --helix-material-thumb-scale: var(--helix-material-press-scale);
   --helix-material-thumb-through: 28%;
+  /* A heading that sticks over rows in it takes this glass and its blur. */
+  --helix-material-sticky-background: var(--helix-material-panel);
+  --helix-material-sticky-backdrop: var(--helix-material-backdrop);
 }
 
 [material="clear"] {
@@ -375,6 +384,8 @@ helix-tooltip[material="clear"]::part(arrow),
   --helix-material-inner-press-ink: 100%;
   --helix-material-inner-press-scale: 1;
   --helix-material-inner-press-wash: inset 0 0 0 0 transparent;
+  --helix-material-sticky-background: var(--helix-color-background);
+  --helix-material-sticky-backdrop: none;
 }
 
 /* **The operating system's answer, where nothing has overridden it**, and so
