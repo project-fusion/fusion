@@ -309,6 +309,29 @@ fn identifier(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
 }
 
+/// The scopes `reading` reads, as a condition on `table`'s columns, named
+/// by the table, since the change log has scope columns of its own.
+fn readable_in(reading: &Reading, table: &str) -> Result<String> {
+    if reading.every {
+        return Ok("TRUE".to_owned());
+    }
+    if reading.scopes.is_empty() {
+        return Ok("FALSE".to_owned());
+    }
+    let mut each = Vec::new();
+    for scope in &reading.scopes {
+        let name = match scope.name() {
+            Some(name) => literal(name)?,
+            None => "NULL".to_owned(),
+        };
+        each.push(format!(
+            "({table}.scope = {} AND {table}.scope_name IS NOT DISTINCT FROM {name})",
+            literal(scope.kind())?
+        ));
+    }
+    Ok(format!("({})", each.join(" OR ")))
+}
+
 /// `text` as a quoted SQL string. Postgres refuses the NUL character in text,
 /// so a model named with one is refused here.
 fn literal(text: &str) -> Result<String> {
@@ -317,7 +340,12 @@ fn literal(text: &str) -> Result<String> {
             "a model name holds the NUL character, which Postgres refuses".into(),
         ));
     }
-    Ok(format!("'{}'", text.replace('\'', "''")))
+    // An escape string, so a backslash reads as itself whatever
+    // `standard_conforming_strings` a role or database sets.
+    Ok(format!(
+        "E'{}'",
+        text.replace('\\', "\\\\").replace('\'', "''")
+    ))
 }
 
 /// The name of the HNSW index for one model at one length: a 64-bit FNV-1a
@@ -768,12 +796,7 @@ impl Postgres {
             UNION SELECT unnest(ARRAY[fc.fact, fc.contested]) FROM fact_contests fc
                 JOIN facts f ON f.id = fc.fact WHERE f.superseded_by IS NULL
         )";
-        let mut statements = self.fact_statements(chosen);
-        statements[0] = statements[0].replace(
-            "WHERE id IN (SELECT id FROM chosen)",
-            "WHERE id IN (SELECT id FROM chosen) AND superseded_by IS NULL",
-        );
-        let sets = self.answers(&statements).await?;
+        let sets = self.answers(&self.fact_statements(chosen, true)).await?;
         self.facts_answered(&sets)
     }
 
@@ -941,35 +964,18 @@ impl Postgres {
     /// The statements of [`Postgres::graph_read`]'s batch, in the order it
     /// reads their answers.
     fn graph_batch(&self, reading: &Reading, most: Option<usize>) -> Result<Vec<String>> {
-        // The scopes read, as a condition on `table`'s columns, named by
-        // the table, since the change log has scope columns of its own.
-        let readable_in = |table: &str| -> Result<String> {
-            if reading.every {
-                return Ok("TRUE".to_owned());
-            }
-            if reading.scopes.is_empty() {
-                return Ok("FALSE".to_owned());
-            }
-            let mut each = Vec::new();
-            for scope in &reading.scopes {
-                let name = match scope.name() {
-                    Some(name) => literal(name)?,
-                    None => "NULL".to_owned(),
-                };
-                each.push(format!(
-                    "({table}.scope = {} AND {table}.scope_name IS NOT DISTINCT FROM {name})",
-                    literal(scope.kind())?
-                ));
-            }
-            Ok(format!("({})", each.join(" OR ")))
-        };
-        let readable = readable_in("facts")?;
-        let readable_episodes = readable_in("episodes")?;
+        let readable = readable_in(reading, "facts")?;
+        let readable_episodes = readable_in(reading, "episodes")?;
         // Where the read is capped, the newest current facts, by id, which
         // is the order they were made, and every fact each replaced, as far
         // back as it goes; and the facts and episodes those reach. A read of
         // every fact, or one with no more than `most`, reads them all.
+        let readable_older = readable_in(reading, "older")?;
+        let readable_rival = readable_in(reading, "rival")?;
         let (chain, capped, held, reached) = match most {
+            // The facts that contest a kept one are read too, so a kept fact
+            // is marked contested as it was when every fact was read; the
+            // graph drops them after, as it drops every older current fact.
             Some(most) => (
                 format!(
                     "WITH RECURSIVE kept AS (
@@ -979,12 +985,23 @@ impl Postgres {
                          SELECT id FROM kept
                          UNION SELECT older.id FROM facts older
                              JOIN chain ON older.superseded_by = chain.id
+                             WHERE {readable_older}
+                     ), rivals AS (
+                         SELECT rival.id FROM facts rival
+                         WHERE {readable_rival} AND (
+                             rival.contests IN (SELECT id FROM chain)
+                             OR rival.id IN (
+                                 SELECT fact FROM fact_contests
+                                 WHERE contested IN (SELECT id FROM chain)
+                             )
+                         )
                      )"
                 ),
                 format!(
                     "((SELECT count(*) FROM facts WHERE superseded_by IS NULL AND {readable}) > {most})"
                 ),
-                "facts.id IN (SELECT id FROM chain)".to_owned(),
+                "(facts.id IN (SELECT id FROM chain) OR facts.id IN (SELECT id FROM rivals))"
+                    .to_owned(),
                 "id IN (
                      SELECT episode FROM sources WHERE fact IN (SELECT id FROM chain)
                      UNION SELECT episode FROM reinforcements WHERE fact IN (SELECT id FROM chain)
@@ -1131,6 +1148,11 @@ impl Postgres {
         };
         let mut graph = Graph::of(facts, episodes, &pending, reading);
         graph.add_contests(further);
+        // The rivals read to mark what they contest go, with every fact
+        // past the newest `most`, as `Graph::newest` drops them.
+        if let Some(most) = most {
+            graph.newest(most);
+        }
         for node in graph.facts.iter_mut().chain(graph.superseded.iter_mut()) {
             node.seq = touched.get(&node.id).copied();
         }
@@ -3981,7 +4003,7 @@ impl Postgres {
         // two is then both in the page and after `changes`, and a view
         // applies it twice, which is harmless, rather than never.
         let mut batch = vec!["SELECT COALESCE(max(seq), 0) AS newest FROM changes".to_owned()];
-        batch.extend(self.fact_statements(&page));
+        batch.extend(self.fact_statements(&page, false));
         let sets = self.answers(&batch).await?;
         let newest: i64 = sets[0]
             .first()
@@ -3991,8 +4013,8 @@ impl Postgres {
         facts.truncate(most);
         owners.retain(|id, _| facts.iter().any(|fact| fact.id == *id));
         let next = if more {
-            sets[1]
-                .get(most - 1)
+            most.checked_sub(1)
+                .and_then(|last| sets[1].get(last))
                 .map(|row| row.try_get("seq").map_err(storage_error))
                 .transpose()?
         } else {
@@ -4007,15 +4029,21 @@ impl Postgres {
     }
 
     /// The three statements that read the facts `chosen` names, a `WITH`
-    /// clause naming a table `chosen` of ids: the facts, with their owners
+    /// clause naming a table `chosen` of ids, only the current ones where
+    /// `current`: the facts, with their owners
     /// where the store is shared; the episodes each rests on; and those that
     /// said each again.
-    fn fact_statements(&self, chosen: &str) -> [String; 3] {
+    fn fact_statements(&self, chosen: &str, current: bool) -> [String; 3] {
         let owner = if self.shared { ", owner" } else { "" };
+        let current = if current {
+            " AND superseded_by IS NULL"
+        } else {
+            ""
+        };
         [
             format!(
                 "{chosen} SELECT {}{owner} FROM facts
-                 WHERE id IN (SELECT id FROM chosen) ORDER BY seq",
+                 WHERE id IN (SELECT id FROM chosen){current} ORDER BY seq",
                 fact_columns!()
             ),
             format!(
