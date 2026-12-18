@@ -775,6 +775,31 @@ pub(crate) const KIND_STEP: &str = "
     CREATE INDEX IF NOT EXISTS source_items_by_kind ON source_items (kind);
 ";
 
+/// Gives `key`'s row the kind `kind` where it has none: a row kept before
+/// items had a kind, which `GET items` and trust policies read by.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+pub async fn keep_kind(
+    held: &Database,
+    source: &str,
+    key: &str,
+    kind: &str,
+) -> Result<(), Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    sqlx::query(
+        "UPDATE source_items SET kind = $3 WHERE source = $1 AND key = $2 AND kind IS NULL",
+    )
+    .bind(source)
+    .bind(key)
+    .bind(kind)
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)
+}
+
 /// Whether `item` carries details other than the ones `before` kept.
 #[must_use]
 pub fn details_differ(item: &Item, before: &Held) -> bool {
