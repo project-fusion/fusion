@@ -2519,6 +2519,7 @@ const SHARED: &str = "
     );
     CREATE INDEX IF NOT EXISTS changes_by_fact ON changes (fact);
     CREATE INDEX IF NOT EXISTS changes_by_episode ON changes (episode);
+    CREATE INDEX IF NOT EXISTS changes_by_at ON changes (at);
     ALTER TABLE episodes ADD COLUMN IF NOT EXISTS claimed_by TEXT;
     ALTER TABLE episodes ADD COLUMN IF NOT EXISTS claimed_until TIMESTAMPTZ;
     ALTER TABLE episodes ADD COLUMN IF NOT EXISTS reservation TEXT;

@@ -97,7 +97,7 @@ than now. Every member reads it.
 | `since`, `until` | The span, as RFC 3339 times such as `2026-12-14T00:00:00Z`. |
 | `kinds` | Keeps only these kinds, comma-separated, such as `fact.contested,fact.asserted`. |
 | `most` | Rows on a page, 1 to 500. The default is 200. |
-| `before` | The `next` of the page before, to read the page after it. |
+| `before` | The `next` of the page before, to read the page after it. Name `since` and `until` with it, as the first page gave them. |
 
 The answer is `{since, until, changes, next, settings}`:
 
@@ -108,11 +108,17 @@ The answer is `{since, until, changes, next, settings}`:
 - `next` is set when the page is full.
 - `settings` is set on the first page only. It lists the changes in the span
   to what memory trusts, each with `at`, `kind` and `by`:
-  - `source.approved`, `source.declined`, `source.writer_replaced` and
-    `source.writer_kept`, with `source`;
+  - `source.approved` and `source.writer_replaced`, a request's yes, and
+    `source.declined` and `source.writer_kept`, a request's no, with `source`;
+  - `source.changed`, a source approved or changed on its own page, with
+    `source`;
   - `source.trusted`, a trust policy turned on, with `source` and `kinds`;
   - `setting.changed`, with `setting` and `value`.
-- A source or setting changed twice in the span shows only its last change.
+- It is not a full history. A source or setting changed twice in the span
+  shows only its last change. A trust policy turned off or stopped, and a
+  source forgotten, are not listed.
+- A change commits a moment after its time, so a read that ends now can
+  miss one still committing. A read that ended a minute ago counts it.
 
 ## A Request
 

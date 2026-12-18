@@ -1740,7 +1740,7 @@ impl Server {
             get("before"),
             get("kinds"),
             get("most"),
-            Utc::now(),
+            fusion_cortex_engram::now(),
         )
         .map_err(bad)?;
         let changes = on

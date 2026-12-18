@@ -4038,7 +4038,10 @@ async fn activity_names_the_source_item_kind_of_an_episode_so_a_week_counts_its_
         assert_eq!(kinds.iter().filter(|kind| **kind == "decision").count(), 1);
         let settings = week["settings"].as_array().unwrap();
         assert_eq!(settings.len(), 1, "{week}");
-        assert_eq!(settings[0]["kind"], "source.approved");
+        assert_eq!(
+            settings[0]["kind"], "source.changed",
+            "approved on its own page, which reads the same as a later change to it"
+        );
         assert_eq!(settings[0]["source"], "feed");
         assert!(settings[0]["by"].as_str().unwrap().contains("carol"));
     })
