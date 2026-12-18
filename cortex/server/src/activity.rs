@@ -191,6 +191,10 @@ fn failed(error: impl std::fmt::Display) -> Refusal {
 /// # Errors
 ///
 /// A refusal where the tables cannot be read.
+#[expect(
+    clippy::too_many_lines,
+    reason = "four reads and the rows each gives, which read best in one place"
+)]
 pub async fn settings_changed(
     held: &Database,
     since: DateTime<Utc>,
