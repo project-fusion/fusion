@@ -355,7 +355,9 @@ async fn a_pass_consolidates_one_persons_episodes_and_the_facts_are_theirs() {
             near["facts"][0]["fact"]["content"],
             "Deploys are on Fridays."
         );
-        let (status, _) = world
+        // The workbench's Ask asks with the person's view token, and is
+        // answered as their client is.
+        let (status, by_page) = world
             .call(
                 Kind::View,
                 "carol",
@@ -363,11 +365,8 @@ async fn a_pass_consolidates_one_persons_episodes_and_the_facts_are_theirs() {
                 json!({ "question": "when do we ship?" }),
             )
             .await;
-        assert_eq!(
-            status,
-            StatusCode::FORBIDDEN,
-            "a page asks the client, which asks"
-        );
+        assert_eq!(status, StatusCode::OK, "{by_page}");
+        assert_eq!(by_page["facts"], near["facts"]);
     })
     .await;
 }

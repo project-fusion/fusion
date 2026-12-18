@@ -83,12 +83,25 @@ impl Stores {
         held.migrate(crate::requests::COMPONENT, crate::requests::STEPS)
             .await?;
         open.insert(organization, opened.clone());
-        drop(open);
-        // The change log's index by time, built without locking writes and
-        // apart from this open, which holds every organization's opens; a
-        // build that fails is said on the service's log and tried again at
-        // the next open.
-        let indexing = opened.clone();
+        Ok(opened)
+    }
+
+    /// Starts building `organization`'s change log index by time, once for
+    /// each time its store is opened, where `GET activity` first reads it:
+    /// the only read the index serves. It is built without locking writes
+    /// and apart from the read, which goes on without it; a build that fails
+    /// is said on the service's log and tried again once the store is opened
+    /// again, after the service restarts or the store is forgotten. A store no one reads activity from never builds one, so
+    /// opening a store, which holds every organization's opens, never waits
+    /// on it or races it.
+    pub(crate) fn index_by_time(&self, organization: Uuid, store: &Postgres) {
+        let Ok(mut builds) = self.indexing.lock() else {
+            return;
+        };
+        if builds.contains_key(&organization) {
+            return;
+        }
+        let indexing = store.clone();
         let build = tokio::spawn(async move {
             if let Err(error) = indexing.index_changes_by_time().await {
                 eprintln!(
@@ -96,10 +109,7 @@ impl Stores {
                 );
             }
         });
-        if let Ok(mut builds) = self.indexing.lock() {
-            builds.insert(organization, build);
-        }
-        Ok(opened)
+        builds.insert(organization, build);
     }
 
     /// Forgets the handle kept for `organization`, so the next request opens
@@ -107,6 +117,9 @@ impl Stores {
     /// instance's removal leaves behind.
     pub async fn forget(&self, organization: Uuid) {
         self.open.lock().await.remove(&organization);
+        if let Ok(mut builds) = self.indexing.lock() {
+            builds.remove(&organization);
+        }
     }
 
     /// The login's own pool, for the one connection that listens for every
