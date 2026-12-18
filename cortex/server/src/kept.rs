@@ -12,7 +12,9 @@
 //! count it was read under, read before the answer is, so a change that
 //! lands during the read ends it too. A write this service answers ends
 //! the organization's kept answers at once, before its own notification
-//! arrives, so a page that writes and then reads sees its write.
+//! arrives, and any read begun before it keeps nothing, so a page that
+//! writes and then reads sees its write. Dropping an organization's schema
+//! and relabeling a deleted account notify the channel too.
 //!
 //! **What is kept is bounded:** at most [`MOST`] answers and [`BYTES`]
 //! together, the oldest going first, and no answer over [`LARGEST`].
@@ -64,12 +66,21 @@ pub(crate) struct Kept {
     pub body: Bytes,
 }
 
-/// The answers kept, and each organization's change channel, which costs a
-/// read to learn.
+/// The answers kept, and each organization's count of writes.
 #[derive(Default)]
 pub(crate) struct Answers {
     answers: Mutex<HashMap<(Uuid, String), Answer>>,
-    channels: Mutex<HashMap<Uuid, String>>,
+    /// Each organization's count of writes this service answered, so a read
+    /// that began before one keeps nothing.
+    generations: Mutex<HashMap<Uuid, u64>>,
+}
+
+/// What a read was begun under: the change channel's count, and the
+/// organization's count of writes this service answered.
+pub(crate) struct Under {
+    pub wake: watch::Receiver<u64>,
+    pub seen: u64,
+    pub generation: u64,
 }
 
 impl Answers {
@@ -93,18 +104,13 @@ impl Answers {
         None
     }
 
-    /// Keeps `answer` for `organization` at `key`, read under change count
-    /// `seen` on `wake`.
-    pub(crate) fn keep(
-        &self,
-        organization: Uuid,
-        key: &str,
-        (wake, seen): (watch::Receiver<u64>, u64),
-        answer: Kept,
-    ) {
-        if answer.body.len() > LARGEST {
+    /// Keeps `answer` for `organization` at `key`, read `under` a change
+    /// count; nothing where a write this service answered came since.
+    pub(crate) fn keep(&self, organization: Uuid, key: &str, under: Under, answer: Kept) {
+        if answer.body.len() > LARGEST || self.generation(organization) != under.generation {
             return;
         }
+        let Under { wake, seen, .. } = under;
         let mut answers = self
             .answers
             .lock()
@@ -137,39 +143,31 @@ impl Answers {
         );
     }
 
-    /// Ends every answer kept for `organization`, after a write to it.
+    /// Ends every answer kept for `organization`, after a write to it, and
+    /// any read begun before it.
     pub(crate) fn forget(&self, organization: Uuid) {
+        // The count goes up before the answers go, so a read that finishes
+        // in between keeps nothing.
+        *self
+            .generations
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .entry(organization)
+            .or_default() += 1;
         self.answers
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .retain(|(kept, _), _| *kept != organization);
     }
 
-    /// `organization`'s change channel, where it was learned before.
-    pub(crate) fn channel(&self, organization: Uuid) -> Option<String> {
-        self.channels
+    /// `organization`'s count of writes this service answered.
+    pub(crate) fn generation(&self, organization: Uuid) -> u64 {
+        self.generations
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(&organization)
-            .cloned()
-    }
-
-    /// Notes `organization`'s change channel.
-    pub(crate) fn learned(&self, organization: Uuid, channel: String) {
-        self.channels
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(organization, channel);
-    }
-
-    /// Lets go of what is kept for `organization`: its answers and its
-    /// channel, after its store was opened again.
-    pub(crate) fn drop_organization(&self, organization: Uuid) {
-        self.forget(organization);
-        self.channels
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(&organization);
+            .copied()
+            .unwrap_or_default()
     }
 }
 
@@ -181,7 +179,11 @@ mod tests {
         answers.keep(
             organization,
             "graph?most=1",
-            (wake.subscribe(), *wake.borrow()),
+            Under {
+                wake: wake.subscribe(),
+                seen: *wake.borrow(),
+                generation: answers.generation(organization),
+            },
             Kept {
                 status: StatusCode::OK,
                 headers: HeaderMap::new(),
@@ -224,7 +226,11 @@ mod tests {
             answers.keep(
                 *organization,
                 "graph",
-                (wake.subscribe(), 0),
+                Under {
+                    wake: wake.subscribe(),
+                    seen: 0,
+                    generation: 0,
+                },
                 Kept {
                     status: StatusCode::OK,
                     headers: HeaderMap::new(),
@@ -253,7 +259,11 @@ mod tests {
         answers.keep(
             huge,
             "graph",
-            (wake.subscribe(), 0),
+            Under {
+                wake: wake.subscribe(),
+                seen: 0,
+                generation: 0,
+            },
             Kept {
                 status: StatusCode::OK,
                 headers: HeaderMap::new(),
@@ -261,6 +271,30 @@ mod tests {
             },
         );
         assert!(answers.get(huge, "graph").is_none());
+    }
+
+    #[test]
+    fn a_read_begun_before_a_write_keeps_nothing() {
+        let answers = Answers::default();
+        let organization = Uuid::now_v7();
+        let (wake, _) = watch::channel(0_u64);
+        let under = Under {
+            wake: wake.subscribe(),
+            seen: 0,
+            generation: answers.generation(organization),
+        };
+        answers.forget(organization);
+        answers.keep(
+            organization,
+            "facts",
+            under,
+            Kept {
+                status: StatusCode::OK,
+                headers: HeaderMap::new(),
+                body: Bytes::from_static(b"{}"),
+            },
+        );
+        assert!(answers.get(organization, "facts").is_none());
     }
 
     #[test]

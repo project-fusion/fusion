@@ -198,7 +198,22 @@ impl Stores {
         crate::requests::relabel(&self.held(organization)?, &author, DELETED_ACCOUNT)
             .await
             .map_err(|refusal| Error::Storage(refusal.message))?;
-        store.relabel(&author, DELETED_ACCOUNT).await.map(drop)
+        store.relabel(&author, DELETED_ACCOUNT).await?;
+        // A relabel writes outside the store's change log, so its readers
+        // are told here: a service keeping the graph lets it go.
+        let held = self.held(organization)?;
+        let mut transaction = held.begin().await?;
+        sqlx::query(
+            "SELECT pg_notify('cortex_changes_' || oid::text, '')
+                 FROM pg_namespace WHERE nspname = current_schema()",
+        )
+        .execute(&mut *transaction)
+        .await
+        .map_err(|error| Error::Storage(error.to_string()))?;
+        transaction
+            .commit()
+            .await
+            .map_err(|error| Error::Storage(error.to_string()))
     }
 
     /// Drops `organization`'s schema, with everything its store held, and
@@ -211,7 +226,9 @@ impl Stores {
     ///
     /// Another instance of the service keeps its handle until a request
     /// there fails on the missing schema, and opens it again after; so
-    /// provisioning an organization again needs no restart.
+    /// provisioning an organization again needs no restart. The drop
+    /// notifies the schema's change channel as it commits, so no instance
+    /// keeps an answer from the dropped schema.
     pub async fn remove(&self, organization: Uuid) -> Result<()> {
         let mut open = self.open.lock().await;
         open.remove(&organization);
@@ -231,7 +248,10 @@ impl Stores {
         // never goes back to the pool as an organization's role.
         let mut transaction = self.database.pool().begin().await.map_err(failed)?;
         sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-            "SET LOCAL ROLE {role}; DROP SCHEMA IF EXISTS {schema} CASCADE"
+            "SET LOCAL ROLE {role};
+             SELECT pg_notify('cortex_changes_' || oid::text, '')
+                 FROM pg_namespace WHERE nspname = '{schema}';
+             DROP SCHEMA IF EXISTS {schema} CASCADE"
         )))
         .execute(&mut *transaction)
         .await
