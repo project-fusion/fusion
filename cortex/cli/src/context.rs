@@ -23,7 +23,7 @@ use crate::{
     decisions::{self, Paragraph, Reference},
     hartley::{self, Backlog, Item, Note},
     search::Query,
-    settings::scope_text,
+    settings::{scope_text, Settings},
 };
 
 /// The line printed above the records, and carried as `note` in `--json`,
@@ -127,6 +127,10 @@ pub struct Context {
     /// The command that leaves this item's next handover, where an item was
     /// read: a session starts from this context and ends with that command.
     pub handover_with: Option<String>,
+    /// The facts of the organization's shared memory nearest the item's
+    /// title, where the reader is signed in to it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub team: Option<crate::recall::Report>,
 }
 
 /// An item with a handover, when no item is named.
@@ -320,13 +324,41 @@ fn decisions_where(
     found
 }
 
+/// The facts of the organization's shared memory nearest `context`'s item
+/// title, at most `most`, set on `context`, where the config names shared
+/// memory. Where it cannot be read, as with no sign-in, the context says so
+/// in `skipped` and is printed without them.
+async fn team(context: &mut Context, settings: &Settings, most: usize) {
+    // Without shared memory in the config, there is none to read.
+    if settings.shared.is_none() {
+        return;
+    }
+    let Some(title) = context.item.as_ref().map(|item| item.title.clone()) else {
+        return;
+    };
+    let read = async {
+        let (shared, _) = crate::reach(settings).await?;
+        crate::recall::recall(&shared, &title, &settings.read, most).await
+    };
+    match read.await {
+        Ok(found) => context.team = Some(found),
+        Err(failure) => context
+            .skipped
+            .push(format!("team memory: {}: {}", failure.what, failure.why)),
+    }
+}
+
 /// Runs `cortex context`: assembles the context and prints it.
 ///
 /// # Errors
 ///
 /// [`Failure`] where [`assemble`] fails.
-pub async fn run(ask: Ask, read: &[Scope], json: bool, paint: Paint) -> Outcome<Code> {
-    let report = assemble(ask, read).await?;
+pub async fn run(ask: Ask, settings: &Settings, json: bool, paint: Paint) -> Outcome<Code> {
+    let most = ask.most;
+    let mut report = assemble(ask, &settings.read).await?;
+    if let Report::One(context) = &mut report {
+        team(context, settings, most).await;
+    }
     crate::emit(&report, json, |report| render(report, paint));
     Ok(Code::Ok)
 }
@@ -376,6 +408,7 @@ pub async fn assemble(ask: Ask, read: &[Scope]) -> Outcome<Report> {
         decisions: Vec::new(),
         skipped: Vec::new(),
         handover_with: None,
+        team: None,
     };
     let mut reference = reference;
     if !question {
@@ -720,6 +753,10 @@ fn render_one(context: &Context, paint: Paint) -> String {
         for found in &context.decisions {
             decision(&mut out, found, paint);
         }
+    }
+    if let Some(team) = &context.team {
+        let _ = writeln!(out, "\n{}", paint.bold("Team memory near its title"));
+        let _ = writeln!(out, "{}", crate::recall::render(team, paint));
     }
     for skipped in &context.skipped {
         let _ = writeln!(out, "\n{}", paint.dim(&format!("Not read: {skipped}.")));

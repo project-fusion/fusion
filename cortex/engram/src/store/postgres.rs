@@ -110,6 +110,11 @@ const INDEXES: &[&str] = &[
          WHERE superseded_by IS NULL",
     "CREATE INDEX IF NOT EXISTS pending_episodes ON episodes (id)
          WHERE consolidated_at IS NULL",
+    // The words of each current fact, for [`Postgres::by_words`]: a
+    // recall by words reads the facts that hold a word, never every fact.
+    // Added on December 18, 2026.
+    "CREATE INDEX IF NOT EXISTS current_facts_by_words ON facts
+         USING GIN (to_tsvector('simple', content)) WHERE superseded_by IS NULL",
 ];
 
 /// The schema, a step at a time. A released step is never edited, and a
@@ -780,6 +785,110 @@ impl Postgres {
         let facts = self.read(&mut transaction, rows).await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(facts)
+    }
+
+    /// The current facts in `scopes` that hold any of `words`, at most
+    /// `most`, the facts that hold the most of them, and the rarest, first.
+    ///
+    /// **The words are matched whole, in any case, through the word index**,
+    /// so the read costs the facts that hold a word and not every fact. Each
+    /// word must be letters and digits alone, as Recall's word ranking splits
+    /// a question: anything else is left out, so no word is read as an
+    /// operator. A caller ranks what this returns by its own measure.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the database fails.
+    pub async fn by_words(
+        &self,
+        words: &[String],
+        scopes: &[Scope],
+        most: usize,
+    ) -> Result<Vec<Fact>> {
+        let query = words
+            .iter()
+            .filter(|word| !word.is_empty() && word.chars().all(char::is_alphanumeric))
+            .map(|word| format!("'{}'", word.to_lowercase()))
+            .collect::<Vec<_>>()
+            .join(" | ");
+        if query.is_empty() || most == 0 || scopes.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut transaction = self.database.begin().await?;
+        let rows = self
+            .database
+            .query(concat!(
+                "SELECT ",
+                fact_columns!(),
+                " FROM facts, to_tsquery('simple', $1) AS asked
+                 WHERE superseded_by IS NULL
+                   AND to_tsvector('simple', content) @@ asked
+                   AND EXISTS (
+                       SELECT 1 FROM unnest($2::text[], $3::text[]) AS readable (kind, name)
+                       WHERE readable.kind = facts.scope
+                         AND readable.name IS NOT DISTINCT FROM facts.scope_name
+                   )
+                 ORDER BY ts_rank_cd(to_tsvector('simple', content), asked) DESC, seq DESC
+                 LIMIT $4"
+            ))
+            .bind(&query)
+            .bind(scopes.iter().map(Scope::kind).collect::<Vec<_>>())
+            .bind(scopes.iter().map(Scope::name).collect::<Vec<_>>())
+            .bind(i64::try_from(most).unwrap_or(i64::MAX))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let facts = self.read(&mut transaction, rows).await?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(facts)
+    }
+
+    /// For each of `facts`, the facts on the other side of its open
+    /// contests: those it contests and those that contest it, in a column or
+    /// a row. A contest counts only where the fact that makes it is current,
+    /// as [`Postgres::facts_in_contest`] counts it. A fact in no contest is
+    /// not in the map.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the database fails.
+    pub async fn contests_of(&self, facts: &[Id]) -> Result<HashMap<Id, Vec<Id>>> {
+        let mut found: HashMap<Id, Vec<Id>> = HashMap::new();
+        if facts.is_empty() {
+            return Ok(found);
+        }
+        let ids: Vec<uuid::Uuid> = facts.iter().map(|fact| fact.0).collect();
+        let mut transaction = self.database.begin().await?;
+        let rows = self
+            .database
+            .query(
+                "SELECT f.id AS fact, f.contests AS contested FROM facts f
+                     WHERE f.superseded_by IS NULL AND f.contests IS NOT NULL
+                       AND (f.id = ANY($1::uuid[]) OR f.contests = ANY($1::uuid[]))
+                 UNION
+                 SELECT fc.fact, fc.contested FROM fact_contests fc
+                     JOIN facts f ON f.id = fc.fact
+                     WHERE f.superseded_by IS NULL
+                       AND (fc.fact = ANY($1::uuid[]) OR fc.contested = ANY($1::uuid[]))",
+            )
+            .bind(&ids)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        for row in rows {
+            let fact = Id(row.try_get("fact").map_err(storage_error)?);
+            let contested = Id(row.try_get("contested").map_err(storage_error)?);
+            for (one, other) in [(fact, contested), (contested, fact)] {
+                if facts.contains(&one) {
+                    let others = found.entry(one).or_default();
+                    if !others.contains(&other) {
+                        others.push(other);
+                    }
+                }
+            }
+        }
+        Ok(found)
     }
 
     /// Whether the facts `a` and `b` are in contest, either way, in a
@@ -4989,6 +5098,107 @@ mod tests {
             ids.push(fact.id);
         }
         (ids[0], ids[1], ids[2])
+    }
+
+    #[tokio::test]
+    async fn by_words_reads_current_facts_in_the_scopes_named_and_no_operator() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let (signed, pending, void) = three(&store).await;
+            let elsewhere = by("carol", "api", "the addendum is signed in the api project");
+            store.record(&elsewhere).await.unwrap();
+            let other = Fact::new(
+                "the addendum is signed in the api project",
+                vec![elsewhere.id],
+                0.8,
+            );
+            store.assert_fact(&other, None).await.unwrap();
+            let web = [Scope::Project("web".to_owned())];
+            let words = |list: &[&str]| {
+                list.iter()
+                    .map(|word| (*word).to_owned())
+                    .collect::<Vec<_>>()
+            };
+
+            let found: Vec<Id> = store
+                .by_words(&words(&["SIGNED", "void"]), &web, 10)
+                .await
+                .unwrap()
+                .iter()
+                .map(|fact| fact.id)
+                .collect();
+            assert_eq!(found.len(), 2, "both words, any case, one scope");
+            assert!(found.contains(&signed) && found.contains(&void));
+            assert!(!found.contains(&pending) && !found.contains(&other));
+            assert_eq!(
+                store
+                    .by_words(&words(&["addendum"]), &web, 1)
+                    .await
+                    .unwrap()
+                    .len(),
+                1,
+                "at most"
+            );
+            assert!(
+                store
+                    .by_words(&words(&["sign"]), &web, 10)
+                    .await
+                    .unwrap()
+                    .is_empty(),
+                "a word is matched whole"
+            );
+            assert!(
+                store
+                    .by_words(&words(&["signed') | ('void", "!signed", "a&b"]), &web, 10)
+                    .await
+                    .unwrap()
+                    .is_empty(),
+                "a word that is not letters and digits is left out"
+            );
+
+            let newer = by("alice", "web", "the addendum is void, not signed");
+            store.record(&newer).await.unwrap();
+            let replacing = Fact::new("the addendum is void, not signed", vec![newer.id], 0.8);
+            store.assert_fact(&replacing, Some(void)).await.unwrap();
+            let current: Vec<Id> = store
+                .by_words(&words(&["void"]), &web, 10)
+                .await
+                .unwrap()
+                .iter()
+                .map(|fact| fact.id)
+                .collect();
+            assert_eq!(
+                current,
+                vec![replacing.id],
+                "a replaced fact is not current"
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn contests_of_names_both_sides_of_each_open_contest() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let (y, z, x) = three(&store).await;
+            assert!(store.contest(x, y).await.unwrap());
+            assert!(store.contest(x, z).await.unwrap());
+
+            let found = store.contests_of(&[x, y]).await.unwrap();
+            let mut of_x = found[&x].clone();
+            of_x.sort_by_key(|id| id.0);
+            let mut both = vec![y, z];
+            both.sort_by_key(|id| id.0);
+            assert_eq!(of_x, both, "a column and a row");
+            assert_eq!(found[&y], vec![x], "the contested side too");
+            assert!(!found.contains_key(&z), "only the facts asked about");
+
+            assert!(store.resolve(x, y).await.unwrap());
+            let after = store.contests_of(&[x, y]).await.unwrap();
+            assert_eq!(after[&x], vec![z]);
+            assert!(!after.contains_key(&y), "an ended contest is no contest");
+        })
+        .await;
     }
 
     #[tokio::test]

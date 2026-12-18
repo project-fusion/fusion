@@ -419,7 +419,7 @@ pub async fn nearest(
         .collect())
 }
 
-fn refused(what: &str, error: &Error) -> Failure {
+pub(crate) fn refused(what: &str, error: &Error) -> Failure {
     match error {
         Error::Status { status: 401, .. } => {
             Failure::input(what, "the service refused the sign-in").hint("cortex login")

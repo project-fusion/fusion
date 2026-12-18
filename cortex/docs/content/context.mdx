@@ -145,6 +145,32 @@ question when it says `question 23`, `questions 5 and 23`, or `Q23`. A row of
 another queue, such as `console 12` or `console#12`, is not row 12. Fenced code
 is skipped.
 
+## Team Memory
+
+Where your config names your organization's shared memory and you are signed
+in, an item's context ends with the facts of team memory nearest its title,
+as `cortex recall` prints them. Ask team memory anything with:
+
+```bash
+cortex recall why did builds cost so much in November
+```
+
+- **Each fact names where it came from**: its id, its scope, the source that
+  wrote it, and each pull request or decision it rests on, with its link.
+- **Only facts to use are given.** A fact in an open contest, or one a person
+  has not confirmed, is listed apart with why, and left out.
+- **No model answers.** The service ranks by meaning where your organization
+  pinned an embedding model, and by the words a fact shares with the question
+  where it pinned none. Where no fact shares a word, recall says team memory
+  does not know.
+- **Every recall is logged** by the service, with who asked and which facts it
+  returned. The question is not kept.
+- **A fact prints with no image and no link of its own.** An image becomes its
+  alt text, a link its words, and an address the host it names.
+
+Where team memory cannot be read, as with no sign-in, the context says so
+under Not Read and prints the rest.
+
 ## Scopes
 
 `cortex context` shows only what is in the scopes `--read` names:

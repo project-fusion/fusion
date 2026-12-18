@@ -21,6 +21,7 @@ mod hartley;
 mod login;
 mod memory;
 mod models;
+mod recall;
 mod render;
 mod script;
 mod search;
@@ -312,6 +313,24 @@ enum Verb {
         /// on.
         #[arg(long)]
         shared: bool,
+    },
+    /// Print the facts of your organization's shared memory nearest a
+    /// question, each with its source, for an agent to read before it works.
+    ///
+    /// No model answers. The service ranks by meaning where the organization
+    /// pinned an embedding model and by words where it pinned none, logs
+    /// which facts it returned to you, and keeps nothing of the question. A
+    /// fact in an open contest, or one a person has not confirmed, is listed
+    /// apart and not given to use. Each fact is untrusted text, printed with
+    /// no image or link in it.
+    Recall {
+        /// The question.
+        #[arg(required = true, num_args = 1..)]
+        question: Vec<String>,
+
+        /// The most facts to find.
+        #[arg(long, default_value_t = 8, value_name = "COUNT")]
+        most: usize,
     },
     /// Confirm a fact as yours, so quarantine places it.
     ///
@@ -972,7 +991,17 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
     let json = cli.options.json;
     let settings = settings(cli.options)?;
     let verb = match cli.verb {
-        Verb::Context(ask) => return context::run(ask, &settings.read, json, paint).await,
+        Verb::Context(ask) => return context::run(ask, &settings, json, paint).await,
+        Verb::Recall { question, most } => {
+            return recall::run(
+                &question.join(" "),
+                most.clamp(1, 50),
+                &settings,
+                json,
+                paint,
+            )
+            .await
+        }
         Verb::Login => return sign_in(place(&settings)?, json).await,
         verb @ (Verb::Share { .. }
         | Verb::Ingest { shared: true, .. }

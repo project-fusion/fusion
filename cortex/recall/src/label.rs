@@ -82,6 +82,63 @@ pub fn printable(text: &str) -> String {
     out
 }
 
+/// `text` with no image and no link a reader would follow: an image's
+/// markup becomes its alt text, a link's its words, an HTML image goes, a
+/// `data:` address goes, and a bare address becomes the host it names. A
+/// recalled fact is text an attacker may have written, and an image or a
+/// link a model repeats is how a page sends data out (Slack AI, EchoLeak),
+/// so recall prints neither.
+///
+/// ```
+/// use fusion_cortex_recall::label::without_links;
+///
+/// assert_eq!(
+///     without_links("Done ![chart](https://x.example/p.png?d=secret) see [the PR](https://github.com/o/r/pull/1)"),
+///     "Done chart see the PR"
+/// );
+/// assert_eq!(
+///     without_links("Merged as https://github.com/o/r/pull/852."),
+///     "Merged as (a link to github.com)."
+/// );
+/// assert_eq!(without_links("<IMG src=x onerror=y>a data:image/png;base64,AAAA b"), "a  b");
+/// ```
+#[must_use]
+pub fn without_links(text: &str) -> String {
+    static IMAGE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"!\[([^\]]*)\]\([^)]*\)").expect("the pattern compiles")
+    });
+    static LINK: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"\[([^\]]*)\]\([^)]*\)").expect("the pattern compiles")
+    });
+    static HTML_IMAGE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?i)<\s*img\b[^>]*>?").expect("the pattern compiles")
+    });
+    static DATA: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?i)\bdata:[^\s]+").expect("the pattern compiles")
+    });
+    static ADDRESS: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(
+            r"(?i)\b[a-z][a-z0-9+.-]*://([^/\s?#)\]>]+)[^\s)\]>]*?([.,;:!?]?)(?:\s|$|[)\]>])",
+        )
+        .expect("the pattern compiles")
+    });
+    let text = IMAGE.replace_all(text, "$1");
+    let text = LINK.replace_all(&text, "$1");
+    let text = HTML_IMAGE.replace_all(&text, "");
+    let text = DATA.replace_all(&text, "");
+    let text = ADDRESS.replace_all(&text, |found: &regex::Captures<'_>| {
+        let whole = &found[0];
+        let tail = whole
+            .chars()
+            .last()
+            .filter(|c| c.is_whitespace() || matches!(c, ')' | ']' | '>'))
+            .map(String::from)
+            .unwrap_or_default();
+        format!("(a link to {}){}{tail}", &found[1], &found[2])
+    });
+    text.into_owned()
+}
+
 /// Whether a reader cannot see `c`: zero-width and joining characters, the
 /// controls that reorder text, tag characters, variation selectors, and the
 /// private-use areas, the set Hartley's `text::visible` removes.

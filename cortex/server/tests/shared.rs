@@ -187,13 +187,62 @@ async fn a_member_shares_reads_and_forgets_through_the_client() {
             let bob = Shared::exchange(&base, "cli-bob", organization)
                 .await
                 .unwrap();
+            // No embedding model is pinned, so recall ranks by words.
+            let recall = alice
+                .recall("When do deploys happen?", &[], 5)
+                .await
+                .unwrap();
+            assert_eq!(recall.ranking, "words");
+            assert_eq!(recall.facts.len(), 1);
+            assert_eq!(recall.facts[0].fact.content, "Deploys are on Fridays.");
+            assert!(recall.facts[0].contested_with.is_empty(), "current");
+            assert_eq!(recall.facts[0].cites.len(), 1, "the episode it rests on");
+            assert_eq!(recall.facts[0].cites[0].episode, episode);
             assert!(
-                matches!(
-                    alice.nearest("when?", &[], 5).await,
-                    Err(Error::Conflict(_))
-                ),
-                "no embedding model pinned"
+                alice
+                    .recall("Why Supabase?", &[], 5)
+                    .await
+                    .unwrap()
+                    .facts
+                    .is_empty(),
+                "no word in common, nothing recalled"
             );
+            assert!(
+                alice.nearest("when?", &[], 5).await.unwrap().is_empty(),
+                "no word recall counts"
+            );
+            let rival = Fact::new("Deploys are on Mondays.", vec![episode], 0.8);
+            store.assert_fact(&rival, None).await.unwrap();
+            assert!(store.contest(rival.id, fact.id).await.unwrap());
+            let contested = alice.recall("deploys", &[], 5).await.unwrap();
+            assert_eq!(contested.facts.len(), 2);
+            for found in &contested.facts {
+                let other = if found.fact.id == fact.id {
+                    rival.id
+                } else {
+                    fact.id
+                };
+                assert_eq!(found.contested_with, vec![other], "both sides");
+            }
+            let held = stores.held(organization).unwrap();
+            let mut reading = held.begin().await.unwrap();
+            let reads: Vec<(String, String, String, Vec<Uuid>)> =
+                sqlx::query_as("SELECT author, kind, route, facts FROM reads ORDER BY at")
+                    .fetch_all(&mut *reading)
+                    .await
+                    .unwrap();
+            reading.commit().await.unwrap();
+            assert_eq!(reads.len(), 4, "every read, an empty one too");
+            assert_eq!(
+                reads[0],
+                (
+                    "account:alice".to_owned(),
+                    "member".to_owned(),
+                    "nearest".to_owned(),
+                    vec![fact.id.0]
+                )
+            );
+            assert!(reads[1].3.is_empty());
 
             assert!(bob.forget(episode).await.is_err(), "not bob's to forget");
             let gone = alice.forget(episode).await.unwrap();

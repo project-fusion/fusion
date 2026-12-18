@@ -63,6 +63,44 @@ pub struct SharedFact {
     /// When it last changed, which recall decays it by.
     #[serde(default)]
     pub updated_at: Option<DateTime<Utc>>,
+    /// The source that wrote it, such as `fusion-decisions`, where a source
+    /// did; none for a person's.
+    #[serde(default)]
+    pub source: Option<String>,
+}
+
+/// An episode a recalled fact rests on, with the kind and the link of the
+/// source item that wrote it where one did: what an answer cites.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Cite {
+    pub episode: Id,
+    /// `pr`, `decision`, or `queue`, where a source item names one.
+    #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub url: Option<String>,
+}
+
+/// A fact the service recalled for a question.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Recalled {
+    pub fact: SharedFact,
+    /// By meaning, the cosine similarity; by words, the share of the fact's
+    /// words the question holds.
+    pub score: f32,
+    /// The facts on the other side of its open contests. A fact with any is
+    /// contested, and an agent leaves it out.
+    pub contested_with: Vec<Id>,
+    pub cites: Vec<Cite>,
+}
+
+/// What the service recalled for a question, and how it ranked.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Recall {
+    /// `meaning` where the organization pinned an embedding model, and
+    /// `words` where it pinned none.
+    pub ranking: String,
+    pub facts: Vec<Recalled>,
 }
 
 /// A page of facts, and where the change stream stood when it was read.
@@ -374,18 +412,36 @@ impl Shared {
 
     /// The current facts nearest `question`, in `scopes` (the
     /// organization's alone where empty), each with its score. The question
-    /// goes to the service, which embeds it and keeps nothing of it.
+    /// goes to the service, which ranks and keeps nothing of it.
     ///
     /// # Errors
     ///
-    /// What the service answers: a conflict where the organization pinned no
-    /// embedding model.
+    /// What the service answers.
     pub async fn nearest(
         &self,
         question: &str,
         scopes: &[Scope],
         most: usize,
     ) -> Result<Vec<(SharedFact, f32)>> {
+        Ok(self
+            .recall(question, scopes, most)
+            .await?
+            .facts
+            .into_iter()
+            .map(|found| (found.fact, found.score))
+            .collect())
+    }
+
+    /// The current facts nearest `question`, in `scopes` (the
+    /// organization's alone where empty), each with its score, the facts it
+    /// is in contest with, and the episodes it rests on. The service ranks
+    /// by meaning or by words, logs which facts it returned to whom, and
+    /// keeps nothing of the question.
+    ///
+    /// # Errors
+    ///
+    /// What the service answers.
+    pub async fn recall(&self, question: &str, scopes: &[Scope], most: usize) -> Result<Recall> {
         let answer = self
             .organization_call(
                 reqwest::Method::POST,
@@ -394,16 +450,29 @@ impl Shared {
             )
             .await?;
         let found = answer["facts"].as_array().cloned().unwrap_or_default();
-        found
+        let facts = found
             .into_iter()
             .map(|entry| {
                 let fact: SharedFact = serde_json::from_value(entry["fact"].clone())
                     .map_err(|error| Error::Storage(format!("a fact did not read: {error}")))?;
                 #[expect(clippy::cast_possible_truncation, reason = "a score from -1 to 1")]
                 let score = entry["score"].as_f64().unwrap_or_default() as f32;
-                Ok((fact, score))
+                let contested_with: Vec<Id> =
+                    serde_json::from_value(entry["contests"].clone()).unwrap_or_default();
+                let cites: Vec<Cite> =
+                    serde_json::from_value(entry["cites"].clone()).unwrap_or_default();
+                Ok(Recalled {
+                    fact,
+                    score,
+                    contested_with,
+                    cites,
+                })
             })
-            .collect()
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Recall {
+            ranking: answer["ranking"].as_str().unwrap_or("meaning").to_owned(),
+            facts,
+        })
     }
 
     /// Which of `facts`, at most 500, the organization no longer holds: each
