@@ -228,6 +228,7 @@ const warned = new WeakSet<HelixHeadlessNavigation>()
  * @anatomy nav
  * @anatomy indicator
  * @practice Mark the current link with `aria-current`. - The marker reads it, so the attribute a screen reader announces also places the marker.
+ * @practice Set `bleed` on a navigation whose words start on the content keyline. - Each fill then hangs 12px past the keyline, as a selected row's does, and the words stay on it.
  * @documentation https://fusion.dev/design/components/navigation
  *
  * @slot - The destinations: Navigation Items, or links of your own.

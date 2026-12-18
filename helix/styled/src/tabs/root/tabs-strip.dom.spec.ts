@@ -164,3 +164,38 @@ describe("a tab's label, in the middle of its tab", () => {
     }
   }
 })
+
+/* The keyline rule of December 18, 2026, as Toggle Group draws it: under
+   `bleed` the segmented track draws no border and starts 12px before the
+   strip's edge, and the first tab's words land on that edge. */
+describe('segmented tabs with `bleed`', () => {
+  test('bleed reflects, and rests on nothing', async () => {
+    const host = (await mount('<helix-tabs label="Pages"></helix-tabs>')) as Updatable & {
+      bleed: boolean
+    }
+    expect(host.hasAttribute('bleed')).toBe(false)
+    host.bleed = true
+    await host.updateComplete
+    expect(host.hasAttribute('bleed')).toBe(true)
+  })
+
+  if (hasLayout()) {
+    test('hang the track 12px and set the first label on the edge', async () => {
+      const region = (await mount(
+        `<div style="padding: 2rem"><helix-tabs bleed default-active="one" label="Pages" marker="segmented">
+          <helix-tab value="one">One</helix-tab>
+          <helix-tab value="two">Two</helix-tab>
+        </helix-tabs></div>`,
+      )) as HTMLElement
+      const tabs = region.querySelector('helix-tabs') as Updatable
+      await tabs.updateComplete
+      const edge = tabs.getBoundingClientRect().left
+      const track = part(tabs, 'tabs') as HTMLElement
+      expect(edge - track.getBoundingClientRect().left).toBeCloseTo(12, 0)
+      expect(getComputedStyle(track).borderInlineStartWidth).toBe('0px')
+      const range = document.createRange()
+      range.selectNodeContents(region.querySelector('helix-tab')?.firstChild as Node)
+      expect(range.getBoundingClientRect().left).toBeCloseTo(edge, 0)
+    })
+  }
+})

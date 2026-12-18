@@ -1,6 +1,7 @@
 import { customElement } from '@fusion.dev/helix-core'
 import { HelixHeadlessNavigation } from '@fusion.dev/helix-headless/navigation'
 import type { CSSResultGroup } from 'lit'
+import { property } from 'lit/decorators.js'
 import { styles } from './navigation-root.css.js'
 import '../../menu/index.js'
 
@@ -30,6 +31,7 @@ import '../../menu/index.js'
  * @anatomy nav
  * @anatomy indicator
  * @practice Mark the current link with `aria-current`. - The marker reads it, so the attribute a screen reader announces also places the marker.
+ * @practice Set `bleed` on a navigation whose words start on the content keyline. - Each fill then hangs 12px past the keyline, as a selected row's does, and the words stay on it.
  * @documentation https://fusion.dev/design/components/navigation
  *
  * @cssproperty --navigation-block-size - Height of the bar in a row. Each destination fills it.
@@ -52,6 +54,25 @@ import '../../menu/index.js'
  */
 @customElement('helix-navigation')
 export class HelixNavigation extends HelixHeadlessNavigation {
+  /**
+   * Sets the destinations' words on the navigation's own edge, with each fill
+   * reaching past it.
+   *
+   * Each destination's inset becomes `--helix-space-fill-outdent`, 12px, and
+   * the navigation is pulled out by the same amount on each side, so a hover,
+   * a press, or the current pill hangs 12px past the keyline and the words sit
+   * on it. Under `marker="segmented"` the track loses its border and starts
+   * 12px before the edge, with each inset shrunk by the track's padding, as
+   * Toggle Group and Tabs draw it. `underlined` and a collapsed column are
+   * left as they are, since the rule and the tiles have no words to align.
+   *
+   * **Off by default**, because a navigation is often set
+   * flush in a bar or a sidebar that clips, and there the fill would be cut at
+   * its edge. The parent leaves the room.
+   */
+  @property({ reflect: true, type: Boolean })
+  bleed = false
+
   static override styles: CSSResultGroup = styles
   static override tier = 'helix-'
 }

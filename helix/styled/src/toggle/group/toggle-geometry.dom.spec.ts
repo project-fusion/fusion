@@ -147,5 +147,26 @@ if (hasLayout()) {
       expect(style.textOverflow).toBe('ellipsis')
       expect(style.display).not.toContain('flex')
     })
+
+    /* The keyline rule of December 18, 2026: under `bleed` a segmented groove
+       draws no border and starts the fill outdent, 12px, before the group's
+       edge, and the first label lands on that edge. */
+    test('under `bleed`, a segmented groove hangs 12px and the first label is on the edge', async () => {
+      const region = (await mount(
+        `<div style="padding: 2rem"><helix-toggle-group label="Show" marker="segmented" bleed default-value="waiting">
+          <helix-toggle value="waiting">Waiting</helix-toggle>
+          <helix-toggle value="done">Done</helix-toggle>
+        </helix-toggle-group></div>`,
+      )) as HTMLElement
+      const group = region.querySelector('helix-toggle-group') as unknown as Updatable & HTMLElement
+      await settle(group)
+      const edge = group.getBoundingClientRect().left
+      const track = part(group, 'track') as HTMLElement
+      expect(edge - track.getBoundingClientRect().left).toBeCloseTo(12, 0)
+      expect(getComputedStyle(track).borderInlineStartWidth).toBe('0px')
+      const range = document.createRange()
+      range.selectNodeContents(region.querySelector('helix-toggle')?.firstChild as Node)
+      expect(range.getBoundingClientRect().left).toBeCloseTo(edge, 0)
+    })
   })
 }

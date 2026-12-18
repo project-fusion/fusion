@@ -156,6 +156,23 @@
   border-radius: var(--toggle-group-radius, var(--helix-radii-sm));
 }
 
+/* **Hanging on the keyline**, under `bleed`, the owner's rule of December 18,
+   2026. The groove starts the fill outdent before the group's edge and draws
+   no border, so it reads as a fill that hangs as a selected row does. Each
+   item's inset is the outdent less the groove's padding, which puts the first
+   label on the edge: 12 back, 4 of padding, and 8 of inset. A `plain` group
+   has no groove, and its thumb hangs the same way. */
+:host([bleed][marker="segmented"]) {
+  --toggle-item-padding-inline: calc(var(--helix-space-fill-outdent) - var(--helix-space-2xs));
+}
+
+:host([bleed][marker="segmented"]) [part="track"] {
+  --_toggle-height: calc(var(--helix-size-control) - var(--helix-space-2xs) * 2);
+  border-width: 0;
+  box-shadow: none;
+  margin-inline-start: calc(var(--helix-space-fill-outdent) * -1);
+}
+
 /* The segments share what is left over, and each label keeps the same space
    around it. `flex-basis: auto` and not `0`, which is the whole point. Still
    fills the track, which is `flex-grow: 1`'s job. */

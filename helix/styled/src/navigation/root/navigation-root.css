@@ -39,6 +39,22 @@
   --_navigation-item-floor: 0px;
 }
 
+/* **On the keyline**, under `bleed`, the owner's rule of December 18, 2026:
+   each destination's inset is the fill outdent and the navigation is pulled
+   out by its inset, so the words sit on the navigation's edge and a fill
+   hangs past it. The margin reads the hook, so an inset
+   of your own moves both together. */
+:host([bleed]:not([marker], [collapsed])) {
+  --navigation-item-padding-inline: var(--helix-space-fill-outdent);
+  margin-inline: calc(var(--navigation-item-padding-inline) * -1);
+}
+
+/* A segmented track hangs as Toggle Group's does: no border, the outdent
+   before the edge, and an inset that is the outdent less the track's padding. */
+:host([bleed][marker="segmented"]) {
+  --navigation-item-padding-inline: calc(var(--helix-space-fill-outdent) - var(--helix-space-2xs));
+}
+
 /* The gliding highlight draws the hover wash, so an item draws none. */
 :host(:state(gliding)) {
   --_navigation-item-hover-surface: transparent;
@@ -383,6 +399,12 @@
   inline-size: fit-content;
   max-inline-size: 100%;
   padding: var(--helix-space-2xs);
+}
+
+/* The track under `bleed`, which the rule over the host explains. */
+:host([bleed][marker="segmented"]) [part="nav"] {
+  border-width: 0;
+  margin-inline-start: calc(var(--helix-space-fill-outdent) * -1);
 }
 
 /* **Toggle Group's thumb corner**, as segmented Tabs take it: `radii-inset`,

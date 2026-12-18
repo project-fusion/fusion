@@ -367,3 +367,34 @@ describe('a row too narrow for its destinations', () => {
     })
   }
 })
+
+/* The keyline rule of December 18, 2026: under `bleed` each destination's
+   inset is the fill outdent, 12px, and the navigation is pulled out by it, so
+   the words sit on the navigation's edge and a fill hangs 12px past it. */
+describe('navigation with `bleed`', () => {
+  test('writes the rule that pulls it out by its inset', () => {
+    expect(sheet()).toContain(':host([bleed]:not([marker], [collapsed]))')
+    expect(sheet()).toContain('--navigation-item-padding-inline: var(--helix-space-fill-outdent)')
+  })
+
+  if (hasLayout()) {
+    test('sets a column’s words on its edge and hangs the current fill 12px', async () => {
+      const region = (await mount(
+        `<div style="padding: 2rem"><helix-navigation bleed label="Sections" orientation="vertical">
+          <a aria-current="page" href="#one">One</a>
+          <a href="#two">Two</a>
+        </helix-navigation></div>`,
+      )) as HTMLElement
+      const nav = region.querySelector('helix-navigation') as HTMLElement & {
+        updateComplete: Promise<unknown>
+      }
+      await nav.updateComplete
+      const edge = region.getBoundingClientRect().left + 32
+      const link = region.querySelector('a') as HTMLElement
+      expect(link.getBoundingClientRect().left).toBeCloseTo(edge - 12, 0)
+      const range = document.createRange()
+      range.selectNodeContents(link.firstChild as Node)
+      expect(range.getBoundingClientRect().left).toBeCloseTo(edge, 0)
+    })
+  }
+})
