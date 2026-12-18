@@ -64,6 +64,11 @@ spine, not a module.
   new one names the old in `contests`. The rule holds after trust changes
   too: a fact whose trust falls below one it superseded gives it back, and
   contests it. Every store holds this in its conformance suite.
+- **Only the same owner supersedes.** A later fact replaces an earlier one
+  only where both have one owner: one person's own facts, or one source's
+  facts that rest on one principal's items, such as one account's pins. A
+  source quotes many people, so another principal's word through the same
+  source contests, and a source's fact never replaces a person's.
 - **Consolidation reads each trust level apart, the most trusted first, and
   shows a batch only the known facts at its trust or above.** The model says
   which episodes a fact rests on, so a batch that mixed levels would let an
