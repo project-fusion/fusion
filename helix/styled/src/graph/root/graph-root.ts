@@ -44,6 +44,8 @@ import '../../tooltip/index.js'
  * @cssproperty --graph-background-color - The color behind the drawing while it loads.
  * @cssproperty --graph-block-size - The frame's height, as a length.
  * @cssproperty --graph-border-color - The frame's border color.
+ * @cssproperty --graph-controls-border-width - The edge of the column the zoom and full screen buttons sit in. Defaults to the theme's floating edge.
+ * @cssproperty --graph-controls-shadow - The lift of the column the zoom and full screen buttons sit in. Defaults to the theme's floating shadow.
  * @cssproperty --graph-legend-find-background-color - The fill of the field in the panel `legend-overflow="more"` opens. Defaults to the page's color.
  * @cssproperty --graph-legend-panel-background-color - The fill of the panel the legend's "+N more" opens. Defaults to the surface a menu opens on.
  * @cssproperty --graph-legend-panel-size - The width of the panel the legend's "+N more" opens. Defaults to 18rem, and never wider than the window.
