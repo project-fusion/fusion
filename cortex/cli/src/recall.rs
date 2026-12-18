@@ -236,11 +236,18 @@ fn content(fact: &FactView) -> String {
     let cites: Vec<String> = fact
         .cites
         .iter()
-        .filter_map(|cite| match (&cite.kind, &cite.url) {
-            (Some(kind), Some(url)) => Some(format!("{kind} {url}")),
-            (Some(kind), None) => Some(format!("{kind} {}", cite.episode)),
-            (None, Some(url)) => Some(url.clone()),
-            (None, None) => None,
+        // An unverified fact's item is no person's vouched word: it names
+        // the item, never a link a reader might follow.
+        .filter_map(|cite| {
+            match (
+                &cite.kind,
+                cite.url.as_ref().filter(|_| fact.status != "unverified"),
+            ) {
+                (Some(kind), Some(url)) => Some(format!("{kind} {url}")),
+                (Some(kind), None) => Some(format!("{kind} {}", cite.episode)),
+                (None, Some(url)) => Some(url.clone()),
+                (None, None) => None,
+            }
         })
         .collect();
     if !cites.is_empty() {

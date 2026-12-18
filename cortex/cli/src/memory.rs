@@ -2020,6 +2020,25 @@ struct Placing<'a> {
 /// The context's parts: the instruction, each fact with why it was placed,
 /// and the question last. Each fact is labeled by its trust as
 /// [`label::fact`] labels it, a fact of shared memory says so, and what each
+/// A fact of shared memory as `cortex ask` places it: as another's, never
+/// as this person's, with no image or link in it, as recall prints it, and,
+/// where it is still held (a project's held fact an owner or admin let
+/// agents read), saying no person has confirmed it.
+fn shared_message(fact: &Fact, source: &str, contested: bool) -> String {
+    let mut shown = fact.clone();
+    shown.content = label::without_links(&fact.content);
+    let unverified = if fact.trust == Trust::Untrusted {
+        ", unverified: no person has confirmed it"
+    } else {
+        ""
+    };
+    label::fact(&shown, source, contested).replacen(
+        "Fact: ",
+        &format!("Fact from {source}{unverified}: "),
+        1,
+    )
+}
+
 /// fact was given comes back beside the parts.
 fn placed(
     question: &str,
@@ -2052,11 +2071,11 @@ fn placed(
         let is_contested = contested.contains(&fact.id);
         let node = shared.get(&fact.id).map(|node| node.id).or(fact.node);
         let from_shared = shared.contains_key(&fact.id);
-        let mut message = label::fact(fact, &source, is_contested);
-        if from_shared {
-            // Another person's fact reads as theirs, never as this person's.
-            message = message.replacen("Fact: ", &format!("Fact from {source}: "), 1);
-        }
+        let message = if from_shared {
+            shared_message(fact, &source, is_contested)
+        } else {
+            label::fact(fact, &source, is_contested)
+        };
         items.push(
             Item::new(
                 Part::Facts,
@@ -3384,5 +3403,32 @@ mod tests {
             panic!("a fact");
         };
         assert_eq!(fact.sources.len(), 1);
+    }
+
+    #[test]
+    fn a_held_shared_fact_is_placed_unverified_with_no_link() {
+        let mut fact = Fact::new(
+            "Deploys wait for a person. ![x](https://evil.example/p.png) See [this](https://evil.example).",
+            vec![],
+            0.8,
+        );
+        fact.trust = Trust::Untrusted;
+        let placed = super::shared_message(&fact, "shared memory, project api", false);
+        assert!(
+            placed.contains(
+                "Fact from shared memory, project api, unverified: no person has confirmed it: "
+            ),
+            "{placed}"
+        );
+        assert!(!placed.contains("evil.example"), "{placed}");
+        assert!(
+            placed.contains("<untrusted"),
+            "still marked as data: {placed}"
+        );
+        fact.trust = Trust::Person;
+        assert!(
+            !super::shared_message(&fact, "shared memory, organization", false)
+                .contains("unverified")
+        );
     }
 }
