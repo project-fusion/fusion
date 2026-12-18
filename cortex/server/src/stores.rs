@@ -33,6 +33,10 @@ pub struct Stores {
     open: Mutex<HashMap<Uuid, Postgres>>,
 }
 
+/// The payload a dropped schema's last notification carries, so a service
+/// that keeps its channel's name reads it again.
+pub(crate) const DROPPED: &str = "dropped";
+
 impl Stores {
     /// The stores in `database`, whose login provisions organizations and
     /// switches to their roles.
@@ -249,7 +253,7 @@ impl Stores {
         let mut transaction = self.database.pool().begin().await.map_err(failed)?;
         sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
             "SET LOCAL ROLE {role};
-             SELECT pg_notify('cortex_changes_' || oid::text, '')
+             SELECT pg_notify('cortex_changes_' || oid::text, '{DROPPED}')
                  FROM pg_namespace WHERE nspname = '{schema}';
              DROP SCHEMA IF EXISTS {schema} CASCADE"
         )))

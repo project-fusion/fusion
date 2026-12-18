@@ -714,18 +714,23 @@ impl Server {
     /// What a read for the organization `on` reads is begun under: the
     /// count of its change channel and of the writes this service answered,
     /// read before the answer is, so a change or a write that lands during
-    /// the read ends what is kept of it. The channel is read again once a
-    /// minute, so a schema dropped and made again is followed within one.
+    /// the read ends what is kept of it. The channel's name is kept a minute,
+    /// and read again at once after a schema is heard dropped.
     async fn under(&self, on: &On<'_>) -> Result<crate::kept::Under, Refusal> {
         let organization = on.caller.organization;
         let generation = self.kept().map_or(0, |kept| kept.generation(organization));
-        let known = self.kept().and_then(|kept| kept.channel(organization));
+        // Read before the channel is, so a drop heard during the read
+        // leaves the name unkept.
+        let unsure = self.notifier().unsure();
+        let known = self
+            .kept()
+            .and_then(|kept| kept.channel(organization, unsure));
         let channel = if let Some(channel) = known {
             channel
         } else {
             let channel = on.store.channel().await.map_err(stored)?;
             if let Some(kept) = self.kept() {
-                kept.learned(organization, channel.clone());
+                kept.learned(organization, channel.clone(), unsure);
             }
             channel
         };
@@ -1033,7 +1038,8 @@ impl Server {
         let total = most.map(|_| total);
         let compact = asked.get("compact").map(String::as_str) == Some("1");
         // Where each episode the graph holds came from, for those a source
-        // item wrote; a map without it still draws.
+        // item wrote, read in the graph's own batch: a graph whose links do
+        // not read is sent and not kept.
         let origins = sources::origins_of(&links);
         let partial = origins.is_err();
         let origins = origins.unwrap_or_default();

@@ -20,8 +20,11 @@
 //! together, the oldest going first, and no answer over [`LARGEST`].
 //!
 //! **An organization's change channel is kept [`CHANNEL_FRESH`]**, since
-//! reading it costs a transaction; a schema made again is followed within
-//! that, and a store that fails lets it go at once.
+//! reading it costs a transaction. Its name holds the schema's oid, which
+//! changes only when the schema is dropped and made again; a drop notifies
+//! the old channel with `stores::DROPPED`, and every name kept is read
+//! again after that, or after the listener may have lost a notification,
+//! so a schema made again is never followed on the old name.
 //!
 //! **Nothing is kept longer than [`FRESH`]**, so a notification lost while
 //! the listening connection reconnects, or one sent before this instance
@@ -80,7 +83,7 @@ pub(crate) struct Answers {
     /// Each organization's change channel, and when it was read: it names
     /// the schema's oid, which changes only when the schema is made again,
     /// so it is read again after [`CHANNEL_FRESH`] and kept no longer.
-    channels: Mutex<HashMap<Uuid, (String, Instant)>>,
+    channels: Mutex<HashMap<Uuid, (String, Instant, u64)>>,
 }
 
 /// The longest an organization's change channel is kept before it is read
@@ -173,22 +176,24 @@ impl Answers {
     }
 
     /// `organization`'s change channel, where it was read within
-    /// [`CHANNEL_FRESH`].
-    pub(crate) fn channel(&self, organization: Uuid) -> Option<String> {
+    /// [`CHANNEL_FRESH`] and no schema has been heard dropped, nor any
+    /// notification lost, since: `unsure` is the listener's count of those.
+    pub(crate) fn channel(&self, organization: Uuid, unsure: u64) -> Option<String> {
         self.channels
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(&organization)
-            .filter(|(_, at)| at.elapsed() < CHANNEL_FRESH)
-            .map(|(channel, _)| channel.clone())
+            .filter(|(_, at, learned)| at.elapsed() < CHANNEL_FRESH && *learned == unsure)
+            .map(|(channel, ..)| channel.clone())
     }
 
-    /// Notes `organization`'s change channel, as just read.
-    pub(crate) fn learned(&self, organization: Uuid, channel: String) {
+    /// Notes `organization`'s change channel, as just read, with the
+    /// listener's count `unsure` read before it.
+    pub(crate) fn learned(&self, organization: Uuid, channel: String, unsure: u64) {
         self.channels
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(organization, (channel, Instant::now()));
+            .insert(organization, (channel, Instant::now(), unsure));
     }
 
     /// Lets go of `organization`'s channel, after its store failed and is
@@ -341,14 +346,19 @@ mod tests {
     fn a_channel_is_kept_until_its_store_fails() {
         let answers = Answers::default();
         let organization = Uuid::now_v7();
-        assert_eq!(answers.channel(organization), None);
-        answers.learned(organization, "cortex_changes_1".to_owned());
+        assert_eq!(answers.channel(organization, 0), None);
+        answers.learned(organization, "cortex_changes_1".to_owned(), 0);
         assert_eq!(
-            answers.channel(organization).as_deref(),
+            answers.channel(organization, 0).as_deref(),
             Some("cortex_changes_1")
         );
+        assert_eq!(
+            answers.channel(organization, 1),
+            None,
+            "a schema was heard dropped since"
+        );
         answers.forget_channel(organization);
-        assert_eq!(answers.channel(organization), None);
+        assert_eq!(answers.channel(organization, 0), None);
     }
 
     #[test]

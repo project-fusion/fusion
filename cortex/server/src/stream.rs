@@ -46,6 +46,9 @@ const BATCH: usize = 100;
 pub(crate) struct Notifier {
     listen: mpsc::UnboundedSender<String>,
     wakes: Mutex<HashMap<String, watch::Sender<u64>>>,
+    /// How many times a schema was heard dropped, or notifications may have
+    /// been lost: a channel's name learned before is read again after.
+    unsure: std::sync::atomic::AtomicU64,
 }
 
 impl Notifier {
@@ -55,6 +58,7 @@ impl Notifier {
         let notifier = Arc::new(Self {
             listen,
             wakes: Mutex::new(HashMap::new()),
+            unsure: std::sync::atomic::AtomicU64::new(0),
         });
         tokio::spawn(listening(pool, asked, Arc::downgrade(&notifier)));
         notifier
@@ -76,6 +80,27 @@ impl Notifier {
         // the log on their own every KEEPALIVE.
         let _ = self.listen.send(channel.to_owned());
         receiver
+    }
+
+    /// How many times a schema was heard dropped or notifications may have
+    /// been lost, since this notifier started.
+    pub(crate) fn unsure(&self) -> u64 {
+        self.unsure.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Wakes every channel, and counts a time a channel's name may have
+    /// changed: after notifications may have been lost, or a schema was
+    /// dropped.
+    fn wake_all(&self) {
+        self.unsure
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let wakes = self
+            .wakes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for sender in wakes.values() {
+            sender.send_modify(|count| *count = count.wrapping_add(1));
+        }
     }
 
     fn wake(&self, channel: &str) {
@@ -118,8 +143,14 @@ async fn listening(
             note = listener.recv() => {
                 let Some(notifier) = notifier.upgrade() else { return };
                 match note {
+                    Ok(note) if note.payload() == crate::stores::DROPPED => notifier.wake_all(),
                     Ok(note) => notifier.wake(note.channel()),
-                    Err(_) => tokio::time::sleep(Duration::from_secs(1)).await,
+                    // The connection was lost, and what was notified while
+                    // it was gone with it: every kept answer ends.
+                    Err(_) => {
+                        notifier.wake_all();
+                        tokio::time::sleep(Duration::from_secs(1)).await;
+                    }
                 }
             }
         }
