@@ -156,9 +156,10 @@ cortex recall why did builds cost so much in November
 ```
 
 - **Each fact names where it came from**: its id, its scope, the source that
-  wrote it, and each pull request or decision it rests on, with its link.
-- **Only facts to use are given.** A fact in an open contest, or one a person
-  has not confirmed, is listed apart with why, and left out.
+  wrote it, and each pull request or decision it rests on.
+- **Only facts to use are given.** A fact in an open contest, one not yet
+  checked for a contest, or one a person has not confirmed, is listed apart
+  with why, and left out.
 - **No model answers.** The service ranks by meaning where your organization
   pinned an embedding model, and by the words a fact shares with the question
   where it pinned none. Where no fact shares a word, recall says team memory
@@ -166,10 +167,13 @@ cortex recall why did builds cost so much in November
 - **Every recall is logged** by the service, with who asked and which facts it
   returned. The question is not kept.
 - **A fact prints with no image and no link of its own.** An image becomes its
-  alt text, a link its words, and an address the host it names.
+  alt text, a link its words, an HTML tag goes, and every address becomes
+  "(a link)". What a fact rests on is printed inside its untrusted block, and
+  a link there is a plain `https` address or none.
 
 Where team memory cannot be read, as with no sign-in, the context says so
-under Not Read and prints the rest.
+under Not Read and prints the rest. `--no-team` leaves team memory out, so the
+item's title goes to no service.
 
 ## Scopes
 

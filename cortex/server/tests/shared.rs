@@ -187,7 +187,18 @@ async fn a_member_shares_reads_and_forgets_through_the_client() {
             let bob = Shared::exchange(&base, "cli-bob", organization)
                 .await
                 .unwrap();
-            // No embedding model is pinned, so recall ranks by words.
+            let held = stores.held(organization).unwrap();
+            // No embedding model is pinned, so recall ranks by words. No
+            // worker ran, so the fact is not yet checked for a contest.
+            let unchecked = alice.recall("deploys", &[], 5).await.unwrap();
+            assert_eq!(unchecked.facts[0].status, "unchecked");
+            let mut marking = held.begin().await.unwrap();
+            sqlx::query("INSERT INTO contest_checks (fact, checked_at) VALUES ($1, now())")
+                .bind(fact.id.0)
+                .execute(&mut *marking)
+                .await
+                .unwrap();
+            marking.commit().await.unwrap();
             let recall = alice
                 .recall("When do deploys happen?", &[], 5)
                 .await
@@ -195,7 +206,8 @@ async fn a_member_shares_reads_and_forgets_through_the_client() {
             assert_eq!(recall.ranking, "words");
             assert_eq!(recall.facts.len(), 1);
             assert_eq!(recall.facts[0].fact.content, "Deploys are on Fridays.");
-            assert!(recall.facts[0].contested_with.is_empty(), "current");
+            assert_eq!(recall.facts[0].status, "current");
+            assert!(recall.facts[0].contested_with.is_empty());
             assert_eq!(recall.facts[0].cites.len(), 1, "the episode it rests on");
             assert_eq!(recall.facts[0].cites[0].episode, episode);
             assert!(
@@ -223,8 +235,8 @@ async fn a_member_shares_reads_and_forgets_through_the_client() {
                     fact.id
                 };
                 assert_eq!(found.contested_with, vec![other], "both sides");
+                assert_eq!(found.status, "contested");
             }
-            let held = stores.held(organization).unwrap();
             let mut reading = held.begin().await.unwrap();
             let reads: Vec<(String, String, String, Vec<Uuid>)> =
                 sqlx::query_as("SELECT author, kind, route, facts FROM reads ORDER BY at")
@@ -232,9 +244,9 @@ async fn a_member_shares_reads_and_forgets_through_the_client() {
                     .await
                     .unwrap();
             reading.commit().await.unwrap();
-            assert_eq!(reads.len(), 4, "every read, an empty one too");
+            assert_eq!(reads.len(), 5, "every read, an empty one too");
             assert_eq!(
-                reads[0],
+                reads[1],
                 (
                     "account:alice".to_owned(),
                     "member".to_owned(),
@@ -242,7 +254,7 @@ async fn a_member_shares_reads_and_forgets_through_the_client() {
                     vec![fact.id.0]
                 )
             );
-            assert!(reads[1].3.is_empty());
+            assert!(reads[2].3.is_empty());
 
             assert!(bob.forget(episode).await.is_err(), "not bob's to forget");
             let gone = alice.forget(episode).await.unwrap();

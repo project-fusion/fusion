@@ -1628,9 +1628,10 @@ impl Server {
     /// facts that hold the question's words, through the word index, scored
     /// by Recall's [`Overlap`], so the read stays flat as memory grows.
     ///
-    /// **Each fact carries its `status`**, `current` or `contested`, and in
-    /// `contests` the facts on the other side of its open contests, so an
-    /// agent leaves a contested fact out. **Every read is logged**, with who
+    /// **Each fact carries its `status`**: `contested`, with the facts on the
+    /// other side of its open contests in `contests`; `unchecked`, where the
+    /// worker has not checked it for a contest, or parked its check; or
+    /// `current`. An agent uses only a `current` fact. **Every read is logged**, with who
     /// asked and which facts it returned, and a read the log cannot record
     /// is refused.
     async fn nearest(&self, on: &On<'_>) -> Answered {
@@ -1691,6 +1692,9 @@ impl Server {
         };
         let ids: Vec<Id> = found.iter().map(|(fact, _)| fact.id).collect();
         let contests = on.store.contests_of(&ids).await.map_err(stored)?;
+        let checked =
+            crate::contests::checked(&on.held, &ids.iter().map(|id| id.0).collect::<Vec<_>>())
+                .await?;
         let sources = quoted(on, &ids).await?;
         let episodes: Vec<Uuid> = found
             .iter()
@@ -1709,7 +1713,13 @@ impl Server {
                 json!({
                     "fact": with_source(fact_json(fact), &sources),
                     "score": score,
-                    "status": if against.is_empty() { "current" } else { "contested" },
+                    "status": if !against.is_empty() {
+                        "contested"
+                    } else if checked.contains(&fact.id.0) {
+                        "current"
+                    } else {
+                        "unchecked"
+                    },
                     "contests": against,
                     "cites": cites(fact, &origins),
                 })
@@ -1732,11 +1742,29 @@ fn cites(fact: &Fact, origins: &HashMap<Uuid, sources::Origin>) -> Vec<Value> {
             json!({
                 "episode": episode.0,
                 "kind": origin.and_then(|one| one.kind),
-                "url": origin.and_then(|one| one.url.clone()),
+                "url": origin.and_then(|one| one.url.as_deref()).and_then(citable),
             })
         })
         .collect()
 }
+
+/// `url` as an answer may cite it: an `https` address of plain characters,
+/// with no query and no fragment, or none. A source item's text ends with
+/// its link, and whoever writes the item writes the link, so a link that
+/// could carry markup or data is not cited.
+fn citable(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("https://")?;
+    let cut = rest.find(['?', '#']).unwrap_or(rest.len());
+    let rest = &rest[..cut];
+    let host = rest.split('/').next()?;
+    let plain =
+        |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_' | '~' | '/' | '%');
+    (!host.is_empty() && host.contains('.') && rest.chars().all(plain))
+        .then(|| format!("https://{rest}"))
+}
+
+/// The most words of a question a recall by words looks for.
+const WORDS: usize = 32;
 
 /// The current facts in `scopes` that share the most words with
 /// `question`, at most `most`, each with its [`Overlap`] score: the share of
@@ -1749,7 +1777,12 @@ async fn by_words(
     scopes: &[Scope],
     most: usize,
 ) -> Result<Vec<(Fact, f32)>, Refusal> {
-    let words: Vec<String> = fusion_cortex_recall::words(question).into_iter().collect();
+    // At most this many words are looked for: a question is short, and
+    // each word is one more branch of the index's search.
+    let words: Vec<String> = fusion_cortex_recall::words(question)
+        .into_iter()
+        .take(WORDS)
+        .collect();
     // More than are wanted, since the index ranks by its own measure.
     let candidates = (most * 5).clamp(50, 250);
     let facts = on
