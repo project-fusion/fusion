@@ -224,7 +224,11 @@ impl Route {
             | Self::ChangeSettings => &[Kind::View],
             // A source's writer writes its items and does nothing else.
             Self::Ingest(_) | Self::Remove(_) => &[Kind::Source],
-            Self::Ask | Self::Nearest => &[Kind::Member],
+            Self::Ask => &[Kind::Member],
+            // A question is a read, asked by an agent with a member token or
+            // by a person on the workbench's Ask with their view token, which
+            // already reads the whole graph.
+            Self::Nearest => &[Kind::Member, Kind::View],
             // Forgetting an episode: its own author from either, anyone
             // else's only from a session, as the handler checks.
             Self::Me

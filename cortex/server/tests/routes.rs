@@ -947,6 +947,38 @@ async fn a_question_the_workspace_cannot_pay_for_is_refused_as_that() {
 }
 
 #[tokio::test]
+async fn a_person_asks_from_the_workbench_with_their_view_token_as_an_agent_asks_with_a_member_token(
+) {
+    within(|world| async move {
+        let ask = json!({ "question": "who owns the release notes?" });
+        let (member, by_member) = world
+            .call("cli-alice", Method::POST, "nearest", ask.clone())
+            .await;
+        let (view, by_view) = world.call("page-alice", Method::POST, "nearest", ask).await;
+        assert_ne!(by_view["error"]["code"], "wrong_kind", "{by_view}");
+        assert_eq!(
+            view, member,
+            "the same answer either way: {by_view} {by_member}"
+        );
+        let (asked, refused) = world
+            .call(
+                "page-alice",
+                Method::POST,
+                "requests",
+                json!({ "purpose": "share", "items": [] }),
+            )
+            .await;
+        assert_eq!(
+            asked,
+            StatusCode::FORBIDDEN,
+            "asking to share stays a member's: {refused}"
+        );
+        assert_eq!(refused["error"]["code"], "wrong_kind");
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn an_organization_without_hosted_memory_is_not_found() {
     within(|world| async move {
         world.stores.remove(world.organization).await.unwrap();
