@@ -581,6 +581,7 @@ impl Server {
                     self.stores().forget(caller.organization).await;
                     if let Some(kept) = self.kept() {
                         kept.forget(caller.organization);
+                        kept.forget_channel(caller.organization);
                     }
                     return Err(refusal(&error));
                 }
@@ -713,12 +714,21 @@ impl Server {
     /// What a read for the organization `on` reads is begun under: the
     /// count of its change channel and of the writes this service answered,
     /// read before the answer is, so a change or a write that lands during
-    /// the read ends what is kept of it. The channel is read each time, so a
-    /// schema dropped and made again is followed at once.
+    /// the read ends what is kept of it. The channel is read again once a
+    /// minute, so a schema dropped and made again is followed within one.
     async fn under(&self, on: &On<'_>) -> Result<crate::kept::Under, Refusal> {
         let organization = on.caller.organization;
         let generation = self.kept().map_or(0, |kept| kept.generation(organization));
-        let channel = on.store.channel().await.map_err(stored)?;
+        let known = self.kept().and_then(|kept| kept.channel(organization));
+        let channel = if let Some(channel) = known {
+            channel
+        } else {
+            let channel = on.store.channel().await.map_err(stored)?;
+            if let Some(kept) = self.kept() {
+                kept.learned(organization, channel.clone());
+            }
+            channel
+        };
         let wake = self.notifier().subscribe(&channel);
         let seen = *wake.borrow();
         Ok(crate::kept::Under {
@@ -1013,22 +1023,18 @@ impl Server {
             .get("most")
             .and_then(|most| most.parse().ok())
             .map(|most: usize| most.clamp(1, GRAPH_MOST));
-        let (graph, total) = match most {
-            Some(most) => {
-                let (graph, total) = on
-                    .store
-                    .graph_newest(&reading, most)
-                    .await
-                    .map_err(stored)?;
-                (graph, Some(total))
-            }
-            None => (on.store.graph(&reading).await.map_err(stored)?, None),
-        };
+        // The source links of the episodes it shows come in the same batch,
+        // in no second read.
+        let (graph, total, links) = on
+            .store
+            .graph_with(&reading, most, sources::ORIGINS_SHOWN)
+            .await
+            .map_err(stored)?;
+        let total = most.map(|_| total);
         let compact = asked.get("compact").map(String::as_str) == Some("1");
         // Where each episode the graph holds came from, for those a source
         // item wrote; a map without it still draws.
-        let cited: Vec<Uuid> = graph.episodes.iter().map(|moment| moment.id.0).collect();
-        let origins = sources::origins(&on.held, &cited).await;
+        let origins = sources::origins_of(&links);
         let partial = origins.is_err();
         let origins = origins.unwrap_or_default();
         if graph.facts.len() + graph.superseded.len() + graph.episodes.len() > GRAPH_MOST {

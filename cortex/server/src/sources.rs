@@ -1033,6 +1033,37 @@ pub fn kind_of(key: &str) -> Option<&'static str> {
     }
 }
 
+/// The origins of the source items whose episodes a graph shows, as a
+/// statement of its batch: `shown` names the episodes, and each row is an
+/// item's `episode`, `key` and `url`, as [`origins`] reads them.
+pub(crate) const ORIGINS_SHOWN: &str = "SELECT si.episode, si.key,
+        substring(e.content from E'\\n\\n(https?://[^[:space:]]+)[[:space:]]*$') AS url
+     FROM source_items si JOIN episodes e ON e.id = si.episode
+     WHERE si.episode IN (SELECT id FROM shown)";
+
+/// The origins the rows of [`ORIGINS_SHOWN`] name, by episode.
+///
+/// # Errors
+///
+/// A refusal where a row does not read.
+pub(crate) fn origins_of(rows: &[sqlx::postgres::PgRow]) -> Result<HashMap<Uuid, Origin>, Refusal> {
+    use sqlx::Row as _;
+    rows.iter()
+        .map(|row| {
+            let episode: Uuid = row.try_get("episode").map_err(failed)?;
+            let key: String = row.try_get("key").map_err(failed)?;
+            let url: Option<String> = row.try_get("url").map_err(failed)?;
+            Ok((
+                episode,
+                Origin {
+                    kind: kind_of(&key),
+                    url,
+                },
+            ))
+        })
+        .collect()
+}
+
 /// The origin of each source item whose episode is one of `episodes`, by
 /// its episode.
 ///
