@@ -2577,6 +2577,26 @@ END";
 /// owner's own, never change it.
 const FACT_OWNER: &str = "facts.owner";
 
+/// One row of the change log as a [`Change`].
+fn change_of(row: &sqlx::postgres::PgRow) -> Result<Change> {
+    let kind: Option<String> = row.try_get("scope").map_err(storage_error)?;
+    let name: Option<String> = row.try_get("scope_name").map_err(storage_error)?;
+    let fact: Option<uuid::Uuid> = row.try_get("fact").map_err(storage_error)?;
+    let episode: Option<uuid::Uuid> = row.try_get("episode").map_err(storage_error)?;
+    Ok(Change {
+        seq: row.try_get("seq").map_err(storage_error)?,
+        at: row.try_get("at").map_err(storage_error)?,
+        kind: row.try_get("kind").map_err(storage_error)?,
+        fact: fact.map(Id),
+        episode: episode.map(Id),
+        author: row.try_get("author").map_err(storage_error)?,
+        summary: row.try_get("summary").map_err(storage_error)?,
+        scope: kind.and_then(|kind| Scope::parts(&kind, name.as_deref())),
+        trust: trust(row)?,
+        state: row.try_get("state").map_err(storage_error)?,
+    })
+}
+
 /// One change to a shared store, as its change log holds it: what changed,
 /// which fact or episode, and enough to place and color it without reading
 /// the fact itself. A forgotten item's rows keep no text.
@@ -3327,26 +3347,51 @@ impl Postgres {
             .await
             .map_err(storage_error)?;
         transaction.commit().await.map_err(storage_error)?;
-        rows.iter()
-            .map(|row| {
-                let kind: Option<String> = row.try_get("scope").map_err(storage_error)?;
-                let name: Option<String> = row.try_get("scope_name").map_err(storage_error)?;
-                let fact: Option<uuid::Uuid> = row.try_get("fact").map_err(storage_error)?;
-                let episode: Option<uuid::Uuid> = row.try_get("episode").map_err(storage_error)?;
-                Ok(Change {
-                    seq: row.try_get("seq").map_err(storage_error)?,
-                    at: row.try_get("at").map_err(storage_error)?,
-                    kind: row.try_get("kind").map_err(storage_error)?,
-                    fact: fact.map(Id),
-                    episode: episode.map(Id),
-                    author: row.try_get("author").map_err(storage_error)?,
-                    summary: row.try_get("summary").map_err(storage_error)?,
-                    scope: kind.and_then(|kind| Scope::parts(&kind, name.as_deref())),
-                    trust: trust(row)?,
-                    state: row.try_get("state").map_err(storage_error)?,
-                })
-            })
-            .collect()
+        rows.iter().map(change_of).collect()
+    }
+
+    /// The change log from `since` up to `until`, newest first, at most
+    /// `most` rows, and only those before `before` where it is given: the
+    /// `seq` of the last row of the page before, so a reader pages back
+    /// through a busy week without missing or repeating a row. `kinds`, where
+    /// it is not empty, keeps only rows of those kinds.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store is not shared, or the log cannot be
+    /// read.
+    pub async fn changes_between(
+        &self,
+        since: DateTime<Utc>,
+        until: DateTime<Utc>,
+        before: Option<i64>,
+        kinds: &[String],
+        most: usize,
+    ) -> Result<Vec<Change>> {
+        if !self.shared {
+            return Err(Error::Storage(
+                "only a shared store keeps a change log".to_owned(),
+            ));
+        }
+        let mut transaction = self.database.begin().await?;
+        let rows = self
+            .database
+            .query(
+                "SELECT * FROM changes
+                 WHERE at >= $1 AND at < $2 AND seq < $3
+                   AND (cardinality($4::text[]) = 0 OR kind = ANY($4::text[]))
+                 ORDER BY seq DESC LIMIT $5",
+            )
+            .bind(since)
+            .bind(until)
+            .bind(before.unwrap_or(i64::MAX))
+            .bind(kinds)
+            .bind(i64::try_from(most).unwrap_or(i64::MAX))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        rows.iter().map(change_of).collect()
     }
 
     /// Claims unconsolidated episodes for `worker` until `lease` has passed:

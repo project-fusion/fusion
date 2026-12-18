@@ -85,6 +85,35 @@ as `GET changes` returns it:
   fact, and `pending` or `recorded` for an episode.
 - The earlier rows of a forgotten item carry an empty `summary`.
 
+## A Span of Changes
+
+`GET activity?since=&until=` reads the change log over a span of time, newest
+first, for an Activity page or a weekly digest. With neither end named, it
+reads the last 7 days. A span is at most 92 days, and it never ends later
+than now. Every member reads it.
+
+| Parameter | What it does |
+|---|---|
+| `since`, `until` | The span, as RFC 3339 times such as `2026-12-14T00:00:00Z`. |
+| `kinds` | Keeps only these kinds, comma-separated, such as `fact.contested,fact.asserted`. |
+| `most` | Rows on a page, 1 to 500. The default is 200. |
+| `before` | The `next` of the page before, to read the page after it. |
+
+The answer is `{since, until, changes, next, settings}`:
+
+- Each change is as `GET changes` sends it, with `source`. Where a source
+  wrote its episode, `source` is `{kind, url}`, and `kind` is `pr`,
+  `decision` or `queue`. That lets a digest count the pull requests a week
+  brought.
+- `next` is set when the page is full.
+- `settings` is set on the first page only. It lists the changes in the span
+  to what memory trusts, each with `at`, `kind` and `by`:
+  - `source.approved`, `source.declined`, `source.writer_replaced` and
+    `source.writer_kept`, with `source`;
+  - `source.trusted`, a trust policy turned on, with `source` and `kinds`;
+  - `setting.changed`, with `setting` and `value`.
+- A source or setting changed twice in the span shows only its last change.
+
 ## A Request
 
 Each request is `{id, kind, author, trust, scope, text, expires_at}`:

@@ -115,6 +115,9 @@ pub(crate) enum Route {
     Usage,
     /// `GET changes?after=`: the change stream.
     Changes,
+    /// `GET activity?since=&until=`: a span of the change log, and the
+    /// settings changed in it.
+    Activity,
     /// `POST nearest`: the current facts nearest a question.
     Nearest,
     /// `POST facts/known`: which of some facts the organization no longer
@@ -163,6 +166,7 @@ impl Route {
             (&Method::DELETE, ["authors", account]) => Self::ForgetAuthor((*account).to_owned()),
             (&Method::GET, ["usage"]) => Self::Usage,
             (&Method::GET, ["changes"]) => Self::Changes,
+            (&Method::GET, ["activity"]) => Self::Activity,
             (&Method::POST, ["nearest"]) => Self::Nearest,
             (&Method::POST, ["facts", "known"]) => Self::Known,
             (&Method::GET, ["facts", "held"]) => Self::HeldCount,
@@ -237,6 +241,7 @@ impl Route {
             | Self::Graph
             | Self::Usage
             | Self::Changes
+            | Self::Activity
             | Self::Known
             | Self::Sources
             | Self::SourceRequests => &[Kind::Member, Kind::View],
@@ -678,6 +683,7 @@ impl Server {
             Route::ForgetAuthor(account) => Self::forget_author(&on, &account).await,
             Route::Usage => self.usage(&on).await,
             Route::Changes => self.changes(on).await,
+            Route::Activity => Self::activity(&on).await,
             Route::Nearest => self.nearest(&on).await,
             Route::Known => Self::known(&on).await,
             Route::Sources => Self::sources(&on).await,
@@ -1716,6 +1722,62 @@ impl Server {
         Ok(answer(
             StatusCode::OK,
             json!({ "facts": facts, "cap": limits.facts }),
+        ))
+    }
+
+    /// `GET activity?since=&until=&before=&kinds=&most=`: the change log from
+    /// `since` up to `until` (the last week where neither is named), newest
+    /// first, a page of at most `most` rows, each as the stream sends it
+    /// with its source item's kind; `next` is the `before` that asks for the
+    /// page after. The first page also gives `settings`: what changed in
+    /// the span about what memory trusts, with who changed it.
+    async fn activity(on: &On<'_>) -> Answered {
+        let asked = query(on.request);
+        let get = |name: &str| asked.get(name).map(String::as_str);
+        let span = crate::activity::Span::of(
+            get("since"),
+            get("until"),
+            get("before"),
+            get("kinds"),
+            get("most"),
+            Utc::now(),
+        )
+        .map_err(bad)?;
+        let changes = on
+            .store
+            .changes_between(span.since, span.until, span.before, &span.kinds, span.most)
+            .await
+            .map_err(stored)?;
+        let episodes: Vec<Uuid> = changes
+            .iter()
+            .filter_map(|change| change.episode.map(|id| id.0))
+            .collect();
+        let origins = sources::origins(&on.held, &episodes).await?;
+        let rows: Vec<Value> = changes
+            .iter()
+            .map(|change| {
+                let origin = change.episode.and_then(|id| origins.get(&id.0));
+                crate::activity::row(change, origin)
+            })
+            .collect();
+        let next = (changes.len() == span.most)
+            .then(|| changes.last().map(|change| change.seq))
+            .flatten();
+        let settings = match span.before {
+            None => {
+                Some(crate::activity::settings_changed(&on.held, span.since, span.until).await?)
+            }
+            Some(_) => None,
+        };
+        Ok(answer(
+            StatusCode::OK,
+            json!({
+                "since": span.since,
+                "until": span.until,
+                "changes": rows,
+                "next": next,
+                "settings": settings,
+            }),
         ))
     }
 
