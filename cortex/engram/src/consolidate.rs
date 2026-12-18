@@ -50,7 +50,10 @@
 //! Like extraction, the pass writes no trace: it returns the nodes, parents
 //! first, for the caller to append.
 
-use std::{collections::HashMap, fmt::Write as _};
+use std::{
+    collections::{HashMap, HashSet},
+    fmt::Write as _,
+};
 
 use fusion_cortex_core::{
     embed::{Embedder, Embedding, Purpose},
@@ -103,7 +106,7 @@ pub struct Claim {
 }
 
 /// How much one call asks of the model.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
     /// The most episodes one extraction reads.
     pub batch: usize,
@@ -113,6 +116,11 @@ pub struct Options {
     /// fact it draws rests on one person's word, as a shared store requires.
     /// Off by default: a personal store has one person in it.
     pub by_author: bool,
+    /// Episodes read apart from the rest, in batches of their own, and shown
+    /// only the known facts at [`Trust::Workspace`] or above: those a policy
+    /// may trust unseen, so no other episode's words, and no held fact's or
+    /// tool's, can reach a fact that cites only them.
+    pub apart: HashSet<Id>,
 }
 
 impl Default for Options {
@@ -121,9 +129,14 @@ impl Default for Options {
             batch: 20,
             known: 50,
             by_author: false,
+            apart: HashSet::new(),
         }
     }
 }
+
+/// Episodes read together: their scope, trust, author where each author is
+/// read alone, and whether they are read apart (`Options::apart`).
+type Group = (Scope, Trust, Option<String>, bool, Vec<Episode>);
 
 /// A batch whose extraction failed, which the next pass reads again.
 #[derive(Debug)]
@@ -258,31 +271,43 @@ pub async fn consolidate_with(
         Schema::of::<Claims>("facts").map_err(|error| Error::InvalidOutput(error.to_string()))?;
     let prompt = prompt();
     let mut pass = Consolidation::default();
-    let mut groups: Vec<(Scope, Trust, Option<String>, Vec<Episode>)> = Vec::new();
+    let mut groups: Vec<Group> = Vec::new();
     for episode in store.unconsolidated().await? {
         let author = if options.by_author {
             episode.author.clone()
         } else {
             None
         };
-        match groups.iter_mut().find(|(scope, trust, by, _)| {
-            *scope == episode.scope && *trust == episode.trust && *by == author
+        let apart = options.apart.contains(&episode.id);
+        match groups.iter_mut().find(|(scope, trust, by, alone, _)| {
+            *scope == episode.scope && *trust == episode.trust && *by == author && *alone == apart
         }) {
-            Some((_, _, _, episodes)) => episodes.push(episode),
-            None => groups.push((episode.scope.clone(), episode.trust, author, vec![episode])),
+            Some((_, _, _, _, episodes)) => episodes.push(episode),
+            None => groups.push((
+                episode.scope.clone(),
+                episode.trust,
+                author,
+                apart,
+                vec![episode],
+            )),
         }
     }
     // The most trusted first, so a less trusted batch is shown what a more
     // trusted one asserted, and a contradiction of it contests it.
     groups.sort_by_key(|group| std::cmp::Reverse(group.1));
-    for (scope, trust, author, episodes) in groups {
+    for (scope, trust, author, apart, episodes) in groups {
         let quoted = author.as_deref().is_some_and(crate::from_source);
+        let shown = if apart {
+            trust.max(Trust::Workspace)
+        } else {
+            trust
+        };
         for batch in episodes.chunks(options.batch.max(1)) {
             let known: Vec<Fact> = store
                 .current_facts()
                 .await?
                 .into_iter()
-                .filter(|fact| fact.scope == scope && fact.trust >= trust)
+                .filter(|fact| fact.scope == scope && fact.trust >= shown)
                 .take(options.known)
                 .collect();
             Batch {

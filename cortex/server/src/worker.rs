@@ -285,11 +285,7 @@ impl Worker {
     /// be read, or the model fails in a way the pass cannot hand back.
     pub async fn pass(&self, organization: Uuid) -> Result<Pass> {
         let store = self.stores.store(organization).await?;
-        // Requests nothing needs go first, with any words they still held,
-        // whether or not the settings answer or a model runs.
-        crate::requests::sweep(&self.stores.held(organization)?, chrono::Utc::now())
-            .await
-            .map_err(|refusal| Error::Storage(refusal.message))?;
+        self.sweep(&store, organization).await?;
         let settings = self
             .authorizer
             .organization(organization)
@@ -342,11 +338,7 @@ impl Worker {
             fresh
         };
         let fenced = store.clone().fenced(&self.id);
-        let options = Options {
-            batch: self.batch,
-            by_author: true,
-            ..Options::default()
-        };
+        let options = self.options(organization, &episodes).await;
         let done =
             consolidate_with(provider.as_ref(), embedder.as_deref(), &fenced, &options).await;
         // A model may have been called under the reservation whatever the
@@ -401,8 +393,14 @@ impl Worker {
             .await;
         self.settle(&store, organization, &reservation, episodes.len())
             .await?;
-        self.settle_replaced(&store, organization, provider.as_ref(), consolidated)
-            .await;
+        self.after(
+            &store,
+            organization,
+            provider.as_ref(),
+            &outcome,
+            &options.apart,
+        )
+        .await;
         outcome
     }
 
@@ -640,6 +638,58 @@ impl Worker {
         if let Some(embedder) = embedder.filter(|_| consolidated) {
             self.reembed(store, embedder, REEMBED).await;
         }
+    }
+
+    /// What a pass asks of the model: one author's episodes at a time, and a
+    /// source's items of a kind that can be trusted apart from the rest
+    /// (`crate::trusted::apart`). Where that cannot be read, nothing is read
+    /// apart, and no fact will be confirmed unseen.
+    async fn options(&self, organization: Uuid, episodes: &[Id]) -> Options {
+        let apart = match self.stores.held(organization) {
+            Ok(held) => crate::trusted::apart(&held, episodes).await,
+            Err(_) => std::collections::HashSet::new(),
+        };
+        Options {
+            batch: self.batch,
+            by_author: true,
+            apart,
+            ..Options::default()
+        }
+    }
+
+    /// After a pass: forgets the old episodes of source items consolidated
+    /// again, then raises the items read apart that a standing trust policy
+    /// trusts (`crate::trusted`).
+    async fn after(
+        &self,
+        store: &Postgres,
+        organization: Uuid,
+        provider: &dyn Provider,
+        outcome: &Result<Pass>,
+        apart: &std::collections::HashSet<Id>,
+    ) {
+        let consolidated = matches!(outcome, Ok(Pass::Consolidated { .. }));
+        self.settle_replaced(store, organization, provider, consolidated)
+            .await;
+        let Ok(held) = self.stores.held(organization) else {
+            return;
+        };
+        if let Ok(Pass::Consolidated { episodes, .. }) = outcome {
+            let authorizer = self.authorizer.as_ref();
+            crate::trusted::raise(&held, store, authorizer, organization, episodes, apart).await;
+        }
+    }
+
+    /// What every pass does first, whether or not the settings answer or a
+    /// model runs: requests nothing needs go, with any words they still held,
+    /// and what a trust policy that no longer stands raised is held again.
+    async fn sweep(&self, store: &Postgres, organization: Uuid) -> Result<()> {
+        let held = self.stores.held(organization)?;
+        crate::requests::sweep(&held, chrono::Utc::now())
+            .await
+            .map_err(|refusal| Error::Storage(refusal.message))?;
+        crate::trusted::rehold(&held, store, Some(self.authorizer.as_ref()), organization).await;
+        Ok(())
     }
 
     async fn settle_replaced(

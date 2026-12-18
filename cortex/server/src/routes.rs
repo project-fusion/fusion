@@ -27,7 +27,7 @@ use crate::{
     requests::{self, marks, Asked, Pending},
     source_requests, sources,
     tokens::{Caller, Kind},
-    Refusal, CONFIRM_WITHIN,
+    trusted, Refusal, CONFIRM_WITHIN,
 };
 
 /// The most facts one `POST facts/known` asks about.
@@ -91,6 +91,12 @@ pub(crate) enum Route {
     /// `POST contests/recheck`: an owner puts the facts whose contest check
     /// was parked back for the worker.
     RecheckParked,
+    /// `PUT sources/{name}/trusted`: the kind of a source's items a trust policy raises.
+    TrustSource(String),
+    /// `GET policy-trusted`: what trust policies raised in the last day.
+    PolicyTrusted,
+    /// `POST policy-trusted/{fact}/forget`: forgets one, with the item it rests on.
+    ForgetPolicyTrusted(Uuid),
     /// `POST facts/confirm`: an owner's or admin's yes to up to [`MANY`] facts sources wrote.
     ConfirmMany,
     /// `POST facts/forget`: an owner's or admin's no to up to [`MANY`] held facts sources wrote.
@@ -157,6 +163,11 @@ impl Route {
             (&Method::POST, ["facts", "known"]) => Self::Known,
             (&Method::GET, ["facts", "held"]) => Self::HeldCount,
             (&Method::POST, ["contests", "recheck"]) => Self::RecheckParked,
+            (&Method::PUT, ["sources", name, "trusted"]) => Self::TrustSource(named(name)?),
+            (&Method::GET, ["policy-trusted"]) => Self::PolicyTrusted,
+            (&Method::POST, ["policy-trusted", fact, "forget"]) => {
+                Self::ForgetPolicyTrusted(id(fact)?)
+            }
             (&Method::POST, ["facts", "confirm"]) => Self::ConfirmMany,
             (&Method::POST, ["facts", "forget"]) => Self::ForgetMany,
             (&Method::GET, ["sources"]) => Self::Sources,
@@ -190,6 +201,8 @@ impl Route {
             | Self::Confirm(_)
             | Self::ConfirmMany
             | Self::ForgetMany
+            | Self::TrustSource(_)
+            | Self::ForgetPolicyTrusted(_)
             | Self::Resolve(_)
             | Self::ForgetAuthor(_)
             | Self::ApproveSource(_)
@@ -211,6 +224,7 @@ impl Route {
             | Self::Facts
             | Self::HeldCount
             | Self::RecheckParked
+            | Self::PolicyTrusted
             | Self::Why(_)
             | Self::Graph
             | Self::Usage
@@ -616,6 +630,9 @@ impl Server {
             Route::Confirm(id) => Self::confirm(&on, id).await,
             Route::HeldCount => Self::held_count(&on).await,
             Route::RecheckParked => Self::recheck_parked(&on).await,
+            Route::TrustSource(name) => Self::trust_source(&on, &name).await,
+            Route::PolicyTrusted => Self::policy_trusted(&on).await,
+            Route::ForgetPolicyTrusted(fact) => Self::forget_policy_trusted(&on, fact).await,
             Route::ConfirmMany => Self::confirm_many(&on).await,
             Route::ForgetMany => Self::forget_many(&on).await,
             Route::Resolve(id) => Self::resolve(&on, id).await,
@@ -981,12 +998,24 @@ impl Server {
                 reinforcements.push(episode_json(&found));
             }
         }
+        // A policy's trust names the policy, never a person's yes.
+        let episodes: Vec<Id> = fact
+            .derived_from
+            .iter()
+            .chain(fact.reinforced_by.iter())
+            .copied()
+            .collect();
+        let policy = trusted::voucher(&on.held, &episodes).await?.map(|one| {
+            json!({ "source": one.source, "kind": one.kind, "enabled_by": one.enabled_by,
+                    "enabled_at": one.enabled_at, "at": one.at })
+        });
         Ok(answer(
             StatusCode::OK,
             json!({
                 "fact": with_source(fact_json(&fact), &quoted(on, &[fact.id]).await?),
                 "sources": sources,
                 "reinforcements": reinforcements,
+                "policy": policy,
             }),
         ))
     }
@@ -1194,6 +1223,131 @@ impl Server {
         let facts =
             crate::contests::recheck(&on.held, &on.caller.author(), checked_before, most).await?;
         Ok(answer(StatusCode::OK, json!({ "rechecked": facts })))
+    }
+
+    /// `PUT sources/{name}/trusted` with `{"kinds": ["answer"]}`: an owner
+    /// or admin, from their own session and a sign-in in the last ten
+    /// minutes, turns on a trust policy for the source's items of that kind,
+    /// which raises them to `tool` as their facts are drawn
+    /// (`crate::trusted`). No kinds turns it off, and what it raised is held
+    /// again at once.
+    async fn trust_source(on: &On<'_>, name: &str) -> Answered {
+        if !on.caller.decides_from_a_session() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin, in their own session, trusts a source.",
+            ));
+        }
+        if Utc::now() - on.caller.signed_in_at > CONFIRM_WITHIN {
+            return Err(Refusal::new(
+                403,
+                "step_up",
+                "Trusting a source needs a sign-in in the last ten minutes: sign in again.",
+            ));
+        }
+        let trusting: trusted::Trusting = serde_json::from_slice(on.request.body())
+            .map_err(|_| bad("Name the kinds to trust as {\"kinds\": [...]}."))?;
+        let grant = trusted::set(&on.held, name, &trusting, &on.caller.author()).await?;
+        if grant.trusted_kinds.is_empty() {
+            trusted::rehold(&on.held, &on.store, None, on.caller.organization).await;
+        }
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "source": grant.name, "trusted_kinds": grant.trusted_kinds }),
+        ))
+    }
+
+    /// `GET policy-trusted`: the facts trust policies raised in the last
+    /// day, newest first, each with its words, its source and the policy:
+    /// who turned it on and when.
+    async fn policy_trusted(on: &On<'_>) -> Answered {
+        if !on.caller.role.decides() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin sees what trust policies raised.",
+            ));
+        }
+        let mut listed = Vec::new();
+        for one in trusted::recent(&on.held).await? {
+            for fact in &one.facts {
+                let Some(found) = on.store.fact(Id(*fact)).await.map_err(stored)? else {
+                    continue;
+                };
+                if found.superseded_by.is_some() {
+                    continue;
+                }
+                listed.push(json!({
+                    "fact": fact, "content": found.content, "source": one.source,
+                    "kind": one.kind, "at": one.at,
+                    "policy": { "enabled_by": one.enabled_by, "enabled_at": one.enabled_at },
+                }));
+            }
+        }
+        Ok(answer(StatusCode::OK, json!({ "facts": listed })))
+    }
+
+    /// `POST policy-trusted/{fact}/forget`: an owner or admin, from their
+    /// own session, forgets a fact a trust policy raised, with the item it
+    /// rests on and every fact drawn from that item, which the list shows
+    /// together. Another person's confirmation of any of them refuses it,
+    /// since forgetting would take it too. Forgetting more than one in ten
+    /// of what a source's policy raised in a week turns the policy off.
+    async fn forget_policy_trusted(on: &On<'_>, fact: Uuid) -> Answered {
+        if !on.caller.decides_from_a_session() {
+            return Err(Refusal::forbidden(
+                "Only an owner or admin, in their own session, forgets a trusted fact.",
+            ));
+        }
+        let found = on
+            .store
+            .fact(Id(fact))
+            .await
+            .map_err(stored)?
+            .ok_or_else(|| Refusal::not_found("The fact is gone."))?;
+        let episodes: Vec<Id> = found
+            .derived_from
+            .iter()
+            .chain(found.reinforced_by.iter())
+            .copied()
+            .collect();
+        let Some(one) = trusted::voucher(&on.held, &episodes).await? else {
+            return Err(Refusal::not_found(
+                "No trust policy holds that fact trusted now.",
+            ));
+        };
+        for other in on
+            .store
+            .derived_from(&[Id(one.episode)])
+            .await
+            .map_err(stored)?
+        {
+            let Some(other) = on.store.fact(other).await.map_err(stored)? else {
+                continue;
+            };
+            for episode in other.derived_from.iter().chain(other.reinforced_by.iter()) {
+                let vouched = on
+                    .store
+                    .episode(*episode)
+                    .await
+                    .map_err(stored)?
+                    .is_some_and(|read| read.trust == Trust::Person);
+                if vouched {
+                    return Err(Refusal::new(
+                        409,
+                        "vouched",
+                        "Someone confirmed a fact drawn from the same item: forget it on its own page.",
+                    ));
+                }
+            }
+        }
+        let gone = Self::forget_items(on, vec![one.episode]).await?;
+        let stopped = trusted::forgotten(&on.held, one.episode, &one.source).await?;
+        if stopped {
+            trusted::rehold(&on.held, &on.store, None, on.caller.organization).await;
+        }
+        let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "forgotten": gone, "policy_stopped": stopped }),
+        ))
     }
 
     /// The facts `POST facts/confirm` or `POST facts/forget` names: 1 to
@@ -1531,6 +1685,10 @@ impl Server {
                     "last_written": last,
                     "last_run_commit": grant.last_commit,
                     "workflow_changed": grant.workflow_changed,
+                    "trusted_kinds": grant.trusted_kinds,
+                    "trusted_by": grant.trusted_by,
+                    "trusted_at": grant.trusted_at,
+                    "trust_stopped": grant.trust_stopped,
                 })
             })
             .collect();
