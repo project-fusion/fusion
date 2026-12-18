@@ -218,6 +218,18 @@ impl Route {
     }
 }
 
+/// The key a kept answer for `caller` at `path` is kept under: the token's
+/// kind, the caller's role now, their account, and the path with its query
+/// (which names the scopes, the page, and whether held or contested facts
+/// are read). No route kept today answers by any of the caller's own, but
+/// one that comes to can never hand one caller another's answer.
+fn kept_key(caller: &Caller, path: &str) -> String {
+    format!(
+        "{:?} {:?} {} {path}",
+        caller.kind, caller.role, caller.account
+    )
+}
+
 /// A kept answer, sent again.
 fn again(kept: crate::kept::Kept) -> Response<Body> {
     let mut response = Response::new(http_body_util::BodyExt::boxed_unsync(
@@ -514,7 +526,7 @@ impl Server {
         let organization = caller.organization;
         // A read every member is given alike is answered from memory while
         // the organization has not changed since it was read.
-        let key = self.kept_key(&route, request);
+        let key = self.kept_key(&route, caller, request);
         let found = key
             .as_deref()
             .and_then(|key| self.kept()?.get(organization, key));
@@ -572,13 +584,14 @@ impl Server {
     }
 
     /// Where answers are kept and `request` reads a route whose answer may
-    /// be, the key it is kept at: its path and query.
-    fn kept_key(&self, route: &Route, request: &Request<Bytes>) -> Option<String> {
+    /// be, the key it is kept at: [`kept_key`] of the caller and the path.
+    fn kept_key(&self, route: &Route, caller: &Caller, request: &Request<Bytes>) -> Option<String> {
         (self.kept().is_some() && request.method() == Method::GET && route.kept()).then(|| {
-            request
+            let path = request
                 .uri()
                 .path_and_query()
-                .map_or_else(String::new, |path| path.as_str().to_owned())
+                .map_or_else(String::new, ToString::to_string);
+            kept_key(caller, &path)
         })
     }
 
@@ -1975,6 +1988,39 @@ fn chosen(body: &[u8], found: &Pending) -> Result<Vec<Uuid>, Refusal> {
 #[cfg(test)]
 mod tests {
     use super::decoded;
+
+    #[test]
+    fn a_kept_answer_is_one_callers_alone() {
+        use super::kept_key;
+        use crate::{
+            authorize::Role,
+            tokens::{Caller, Kind},
+        };
+        let caller = |kind, role, account: &str| Caller {
+            kind,
+            organization: uuid::Uuid::nil(),
+            account: account.to_owned(),
+            role,
+            signed_in_at: chrono::Utc::now(),
+            issued_at: chrono::Utc::now(),
+            expires_at: chrono::Utc::now(),
+            source: None,
+        };
+        let path = "/v1/x/facts?held=true";
+        let keys = [
+            kept_key(&caller(Kind::View, Role::Owner, "alice"), path),
+            kept_key(&caller(Kind::View, Role::Member, "alice"), path),
+            kept_key(&caller(Kind::Member, Role::Owner, "alice"), path),
+            kept_key(&caller(Kind::View, Role::Owner, "bob"), path),
+            kept_key(&caller(Kind::View, Role::Owner, "alice"), "/v1/x/facts"),
+        ];
+        for (at, key) in keys.iter().enumerate() {
+            assert!(
+                keys.iter().skip(at + 1).all(|other| other != key),
+                "a role, a kind, an account or a path keeps apart: {key}"
+            );
+        }
+    }
 
     #[test]
     fn a_query_value_is_read_as_a_form_encodes_it() {
