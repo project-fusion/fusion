@@ -955,6 +955,7 @@ mod tests {
                 episode: "e".to_owned(),
                 kind: Some("decision".to_owned()),
                 url: None,
+                by: None,
             }],
             score,
             text: text.to_owned(),

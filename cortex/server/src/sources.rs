@@ -1063,11 +1063,24 @@ pub async fn drop_grant(held: &Database, name: &str) -> Result<(), Refusal> {
 
 /// Where a source item came from, for a graph's sources: its kind, read
 /// from the item's key (`pr:`, `decision:` or `answer:`, `queue:`), and its
-/// link, the last paragraph of its episode's text where that is one.
+/// link, the last paragraph of its episode's text where that is one, and
+/// who it names as its principal: the person who decided a decision, or a
+/// pull request's author.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Origin {
     pub kind: Option<&'static str>,
     pub url: Option<String>,
+    /// The item's principal, `person:<name>`, `github:<login>` or
+    /// `account:<id>`, as the source wrote it: the source's claim, which
+    /// the service checks for shape only.
+    pub by: Option<String>,
+}
+
+/// A source item's principal as a cite names it: only one of the plain
+/// shapes the service took it in, so a row written before that check, or
+/// changed by hand, names no one.
+fn principal_of(author: String) -> Option<String> {
+    plain_principal(&author).then_some(author)
 }
 
 /// The kind of item a source item's key names, where it names one.
@@ -1083,8 +1096,8 @@ pub fn kind_of(key: &str) -> Option<&'static str> {
 
 /// The origins of the source items whose episodes a graph shows, as a
 /// statement of its batch: `shown` names the episodes, and each row is an
-/// item's `episode`, `key` and `url`, as [`origins`] reads them.
-pub(crate) const ORIGINS_SHOWN: &str = "SELECT si.episode, si.key,
+/// item's `episode`, `key`, `author` and `url`, as [`origins`] reads them.
+pub(crate) const ORIGINS_SHOWN: &str = "SELECT si.episode, si.key, si.author,
         substring(e.content from E'\\n\\n(https?://[^[:space:]]+)[[:space:]]*$') AS url
      FROM source_items si JOIN episodes e ON e.id = si.episode
      WHERE si.episode IN (SELECT id FROM shown)";
@@ -1101,11 +1114,13 @@ pub(crate) fn origins_of(rows: &[sqlx::postgres::PgRow]) -> Result<HashMap<Uuid,
             let episode: Uuid = row.try_get("episode").map_err(failed)?;
             let key: String = row.try_get("key").map_err(failed)?;
             let url: Option<String> = row.try_get("url").map_err(failed)?;
+            let author: String = row.try_get("author").map_err(failed)?;
             Ok((
                 episode,
                 Origin {
                     kind: kind_of(&key),
                     url,
+                    by: principal_of(author),
                 },
             ))
         })
@@ -1123,8 +1138,8 @@ pub async fn origins(held: &Database, episodes: &[Uuid]) -> Result<HashMap<Uuid,
         return Ok(HashMap::new());
     }
     let mut tx = held.begin().await.map_err(failed)?;
-    let rows: Vec<(Uuid, String, Option<String>)> = sqlx::query_as(
-        "SELECT si.episode, si.key,
+    let rows: Vec<(Uuid, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT si.episode, si.key, si.author,
                 substring(e.content from E'\\n\\n(https?://[^[:space:]]+)[[:space:]]*$')
              FROM source_items si JOIN episodes e ON e.id = si.episode
              WHERE si.episode = ANY($1::uuid[])",
@@ -1136,12 +1151,13 @@ pub async fn origins(held: &Database, episodes: &[Uuid]) -> Result<HashMap<Uuid,
     tx.commit().await.map_err(failed)?;
     Ok(rows
         .into_iter()
-        .map(|(episode, key, url)| {
+        .map(|(episode, key, author, url)| {
             (
                 episode,
                 Origin {
                     kind: kind_of(&key),
                     url,
+                    by: principal_of(author),
                 },
             )
         })
@@ -1227,5 +1243,11 @@ mod tests {
         assert!(!plain_name("a:b"));
         assert!(!plain_name(""));
         assert_eq!(author("fusion-work"), "source:fusion-work");
+        assert_eq!(
+            principal_of("person:owner".to_owned()).as_deref(),
+            Some("person:owner")
+        );
+        assert_eq!(principal_of("source:fusion-work".to_owned()), None);
+        assert_eq!(principal_of("person:<b>x</b>".to_owned()), None);
     }
 }

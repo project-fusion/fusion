@@ -427,8 +427,9 @@ fn drop_summaries(why: &mut Value) {
     }
 }
 
-/// `why`, each fact's lineage as the graph gives it, with the kind and the
-/// link of each source episode a source item wrote, and null for the rest.
+/// `why`, each fact's lineage as the graph gives it, with the kind, the
+/// link and the principal of each source episode a source item wrote, and
+/// null for the rest.
 fn with_origins(mut why: Value, origins: &HashMap<Uuid, sources::Origin>) -> Value {
     if let Value::Object(facts) = &mut why {
         for lineage in facts.values_mut() {
@@ -445,6 +446,10 @@ fn with_origins(mut why: Value, origins: &HashMap<Uuid, sources::Origin>) -> Val
                     fields.insert(
                         "url".to_owned(),
                         json!(origin.and_then(|one| one.url.clone())),
+                    );
+                    fields.insert(
+                        "by".to_owned(),
+                        json!(origin.and_then(|one| one.by.clone())),
                     );
                 }
             }
@@ -2272,6 +2277,7 @@ fn cites(fact: &Fact, origins: &HashMap<Uuid, sources::Origin>) -> Vec<Value> {
                 "episode": episode.0,
                 "kind": origin.and_then(|one| one.kind),
                 "url": origin.and_then(|one| one.url.as_deref()).and_then(citable),
+                "by": origin.and_then(|one| one.by.as_deref()),
             })
         })
         .collect()

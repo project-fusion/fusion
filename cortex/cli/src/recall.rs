@@ -75,6 +75,9 @@ pub struct CiteView {
     pub episode: String,
     pub kind: Option<String>,
     pub url: Option<String>,
+    /// Who the source item names, such as `person:owner` for who decided:
+    /// the source's claim.
+    pub by: Option<String>,
 }
 
 /// What `cortex recall` prints.
@@ -126,6 +129,7 @@ fn view(found: &Recalled) -> FactView {
                 // writer wrote: kept only as a plain https address, and
                 // printed inside the fact's block.
                 url: cite.url.as_deref().and_then(citable),
+                by: cite.by.as_deref().map(printable),
             })
             .collect(),
         score: found.score,
@@ -239,15 +243,19 @@ fn content(fact: &FactView) -> String {
         // An unverified fact's item is no person's vouched word: it names
         // the item, never a link a reader might follow.
         .filter_map(|cite| {
-            match (
+            let named = match (
                 &cite.kind,
                 cite.url.as_ref().filter(|_| fact.status != "unverified"),
             ) {
-                (Some(kind), Some(url)) => Some(format!("{kind} {url}")),
-                (Some(kind), None) => Some(format!("{kind} {}", cite.episode)),
-                (None, Some(url)) => Some(url.clone()),
-                (None, None) => None,
-            }
+                (Some(kind), Some(url)) => format!("{kind} {url}"),
+                (Some(kind), None) => format!("{kind} {}", cite.episode),
+                (None, Some(url)) => url.clone(),
+                (None, None) => return None,
+            };
+            Some(match &cite.by {
+                Some(by) => format!("{named} by {by}"),
+                None => named,
+            })
         })
         .collect();
     if !cites.is_empty() {
@@ -360,6 +368,7 @@ mod tests {
                 episode: Id::new(),
                 kind: Some("pr".to_owned()),
                 url: Some("https://github.com/o/r/pull/1".to_owned()),
+                by: Some("person:owner".to_owned()),
             }],
         }
     }
@@ -425,7 +434,7 @@ mod tests {
         assert_eq!(shown.matches("</untrusted>").count(), 1, "{shown}");
         let block = shown.split("<untrusted source").nth(1).unwrap_or_default();
         assert!(
-            block.contains("Rests on: pr https://github.com/o/r/pull/1"),
+            block.contains("Rests on: pr https://github.com/o/r/pull/1 by person:owner"),
             "the citation is inside the block: {shown}"
         );
         assert!(shown.contains("ranked by the words they share"), "{shown}");
