@@ -820,6 +820,11 @@ impl Postgres {
     /// the one contested, read in one snapshot. A contest counts only where
     /// the fact that makes it is current: a replaced fact contests nothing.
     ///
+    /// **A contest follows the contested fact's chain** (as the store keeps
+    /// it: a third fact's contest of a replaced fact stays): the current
+    /// version is read in its place, and the contesting fact's `contests`
+    /// names that version, so a reader pairs the two that stand.
+    ///
     /// # Errors
     ///
     /// [`Error::Storage`] if the database fails.
@@ -836,6 +841,24 @@ impl Postgres {
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
+        // Each fact named, and the current head of its chain.
+        let walked = self
+            .database
+            .query(HEADS)
+            .bind(&ids)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let mut heads: HashMap<uuid::Uuid, uuid::Uuid> = HashMap::new();
+        for row in &walked {
+            let start: uuid::Uuid = row.try_get("start").map_err(storage_error)?;
+            let head: uuid::Uuid = row.try_get("id").map_err(storage_error)?;
+            heads.insert(start, head);
+        }
+        let mut wanted = ids;
+        wanted.extend(heads.values().copied());
+        wanted.sort_unstable();
+        wanted.dedup();
         let rows = self
             .database
             .query(concat!(
@@ -843,12 +866,21 @@ impl Postgres {
                 fact_columns!(),
                 " FROM facts WHERE id = ANY($1::uuid[]) AND superseded_by IS NULL ORDER BY seq"
             ))
-            .bind(&ids)
+            .bind(&wanted)
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
-        let facts = self.read(&mut transaction, rows).await?;
+        let mut facts = self.read(&mut transaction, rows).await?;
         transaction.commit().await.map_err(storage_error)?;
+        for fact in &mut facts {
+            if let Some(contested) = fact.contests {
+                if let Some(head) = heads.get(&contested.0) {
+                    if *head != fact.id.0 {
+                        fact.contests = Some(Id(*head));
+                    }
+                }
+            }
+        }
         Ok(facts)
     }
 
@@ -1279,7 +1311,11 @@ impl Postgres {
         };
         // A pair already in contest, either way, in a column or a row, stays
         // as it is.
-        if self.in_contest(&mut transaction, challenger, held).await? {
+        if self.in_contest(&mut transaction, challenger, held).await?
+            || self
+                .in_contest_by_heads(&mut transaction, challenger, held)
+                .await?
+        {
             transaction.commit().await.map_err(storage_error)?;
             return Ok(false);
         }
@@ -2932,6 +2968,11 @@ impl Postgres {
         if fact == held || self.in_contest(connection, fact, held).await? {
             return Ok(());
         }
+        // A contest of an older version of either is the same contest: what
+        // each already contests is compared by the heads of their chains.
+        if self.in_contest_by_heads(connection, fact, held).await? {
+            return Ok(());
+        }
         let set = self
             .database
             .query("UPDATE facts SET contests = $2 WHERE id = $1 AND contests IS NULL")
@@ -2955,6 +2996,49 @@ impl Postgres {
                 .map_err(storage_error)?;
         }
         Ok(())
+    }
+
+    /// Whether `a` or `b` already contests a fact whose chain leads to the
+    /// other's head, in the column or a row: the same contest, made of an
+    /// older version.
+    async fn in_contest_by_heads(
+        &self,
+        connection: &mut PgConnection,
+        a: uuid::Uuid,
+        b: uuid::Uuid,
+    ) -> Result<bool> {
+        let made = self
+            .pairs(
+                connection,
+                "SELECT id AS fact, contests AS contested FROM facts
+                     WHERE contests IS NOT NULL AND id = ANY($1::uuid[])
+                 UNION SELECT fact, contested FROM fact_contests WHERE fact = ANY($1::uuid[])",
+                &[a, b],
+            )
+            .await?;
+        if made.is_empty() {
+            return Ok(false);
+        }
+        let mut named: Vec<uuid::Uuid> = made.iter().map(|(_, contested)| *contested).collect();
+        named.extend([a, b]);
+        let walked = self
+            .database
+            .query(HEADS)
+            .bind(&named)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        let mut heads: HashMap<uuid::Uuid, uuid::Uuid> = HashMap::new();
+        for row in &walked {
+            let start: uuid::Uuid = row.try_get("start").map_err(storage_error)?;
+            let head: uuid::Uuid = row.try_get("id").map_err(storage_error)?;
+            heads.insert(start, head);
+        }
+        let head = |id: uuid::Uuid| heads.get(&id).copied().unwrap_or(id);
+        Ok(made.iter().any(|&(fact, contested)| {
+            let other = if fact == a { b } else { a };
+            head(contested) == head(other)
+        }))
     }
 
     /// Whether `a` and `b` are in contest either way, in the column or a row.
@@ -4358,6 +4442,19 @@ impl Postgres {
     }
 }
 
+/// Each fact `$1` names, and the current head of its chain: the fact itself
+/// where nothing replaced it, and none where a cycle or a missing link leaves
+/// no head within a hundred steps.
+const HEADS: &str = "
+    WITH RECURSIVE walk (start, id, next, depth) AS (
+        SELECT id, id, superseded_by, 0 FROM facts WHERE id = ANY($1::uuid[])
+        UNION ALL
+        SELECT walk.start, f.id, f.superseded_by, walk.depth + 1
+            FROM walk JOIN facts f ON f.id = walk.next
+            WHERE walk.depth < 100
+    )
+    SELECT start, id FROM walk WHERE next IS NULL";
+
 #[cfg(test)]
 mod tests {
     //! Organizations kept apart in one database, each in its own schema with
@@ -5525,6 +5622,37 @@ mod tests {
                 store.fact(w).await.unwrap().unwrap().contests,
                 Some(y),
                 "W's contest stays, and follows y's chain to x"
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn the_contested_read_follows_a_replaced_facts_chain_to_what_stands() {
+        with_organizations(1, |admin, organizations| async move {
+            let store = shared(&admin, &organizations[0]).await;
+            let y = written(&store, "alice", "the build runs nightly", Trust::Workspace).await;
+            let x = written(&store, "alice", "the build runs hourly", Trust::Workspace).await;
+            let w = written(&store, "alice", "the build runs weekly", Trust::Workspace).await;
+            assert!(store.contest(x, y).await.unwrap());
+            assert!(store.contest(w, y).await.unwrap());
+            store.confirm(x, "person:alice").await.unwrap();
+            assert_eq!(store.fact(y).await.unwrap().unwrap().superseded_by, Some(x));
+            let read = store.facts_in_contest().await.unwrap();
+            let ids: Vec<Id> = read.iter().map(|fact| fact.id).collect();
+            assert!(ids.contains(&x), "the current version is read: {ids:?}");
+            assert!(!ids.contains(&y), "the replaced one is not");
+            let weekly = read.iter().find(|fact| fact.id == w).unwrap();
+            assert_eq!(weekly.contests, Some(x), "W is paired with what stands");
+            assert_eq!(
+                store.fact(w).await.unwrap().unwrap().contests,
+                Some(y),
+                "and the store keeps the contest as made"
+            );
+            // Contesting the current version again is the same contest.
+            assert!(
+                !store.contest(w, x).await.unwrap(),
+                "compared by chain heads"
             );
         })
         .await;
