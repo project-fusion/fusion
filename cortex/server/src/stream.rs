@@ -49,6 +49,8 @@ pub(crate) struct Notifier {
     /// How many times a schema was heard dropped, or notifications may have
     /// been lost: a channel's name learned before is read again after.
     unsure: std::sync::atomic::AtomicU64,
+    /// The channels the listening connection has confirmed it listens on.
+    listening: Mutex<std::collections::HashSet<String>>,
 }
 
 impl Notifier {
@@ -59,6 +61,7 @@ impl Notifier {
             listen,
             wakes: Mutex::new(HashMap::new()),
             unsure: std::sync::atomic::AtomicU64::new(0),
+            listening: Mutex::new(std::collections::HashSet::new()),
         });
         tokio::spawn(listening(pool, asked, Arc::downgrade(&notifier)));
         notifier
@@ -80,6 +83,22 @@ impl Notifier {
         // the log on their own every KEEPALIVE.
         let _ = self.listen.send(channel.to_owned());
         receiver
+    }
+
+    /// Whether the listening connection has confirmed it listens on
+    /// `channel`, so a change there is heard.
+    pub(crate) fn listening(&self, channel: &str) -> bool {
+        self.listening
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(channel)
+    }
+
+    fn listened(&self, channel: String) {
+        self.listening
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(channel);
     }
 
     /// How many times a schema was heard dropped or notifications may have
@@ -137,16 +156,28 @@ async fn listening(
         tokio::select! {
             channel = asked.recv() => {
                 let Some(channel) = channel else { return };
-                // A channel that cannot be listened on is read every KEEPALIVE.
-                let _ = listener.listen(&channel).await;
+                let listened = listener.listen(&channel).await;
+                let Some(notifier) = notifier.upgrade() else { return };
+                // Listening may reconnect without saying so, losing what was
+                // notified meanwhile: every kept answer ends. A channel that
+                // cannot be listened on is read every KEEPALIVE, and never
+                // confirmed, so nothing is kept under it.
+                notifier.wake_all();
+                if listened.is_ok() {
+                    notifier.listened(channel);
+                }
             }
-            note = listener.recv() => {
+            note = listener.try_recv() => {
                 let Some(notifier) = notifier.upgrade() else { return };
                 match note {
-                    Ok(note) if note.payload() == crate::stores::DROPPED => notifier.wake_all(),
-                    Ok(note) => notifier.wake(note.channel()),
-                    // The connection was lost, and what was notified while
-                    // it was gone with it: every kept answer ends.
+                    Ok(Some(note)) if note.payload() == crate::stores::DROPPED => {
+                        notifier.wake_all();
+                    }
+                    Ok(Some(note)) => notifier.wake(note.channel()),
+                    // The connection was lost and made again, and what was
+                    // notified while it was gone went with it: every kept
+                    // answer ends.
+                    Ok(None) => notifier.wake_all(),
                     Err(_) => {
                         notifier.wake_all();
                         tokio::time::sleep(Duration::from_secs(1)).await;

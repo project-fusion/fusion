@@ -97,6 +97,13 @@ pub(crate) struct Under {
     pub wake: watch::Receiver<u64>,
     pub seen: u64,
     pub generation: u64,
+    /// The listener's count of drops heard and notifications maybe lost,
+    /// as the read began: an answer read across one is not kept.
+    pub unsure: u64,
+    /// Whether the listening connection had confirmed it listens on the
+    /// channel: an answer read before is not kept, since a change during
+    /// the read may have gone unheard.
+    pub listening: bool,
 }
 
 impl Answers {
@@ -121,9 +128,22 @@ impl Answers {
     }
 
     /// Keeps `answer` for `organization` at `key`, read `under` a change
-    /// count; nothing where a write this service answered came since.
-    pub(crate) fn keep(&self, organization: Uuid, key: &str, under: Under, answer: Kept) {
-        if answer.body.len() > LARGEST || self.generation(organization) != under.generation {
+    /// count; nothing where a write this service answered came since, where
+    /// the channel was not yet listened on, or where the listener's count
+    /// `unsure` moved during the read.
+    pub(crate) fn keep(
+        &self,
+        organization: Uuid,
+        key: &str,
+        under: Under,
+        answer: Kept,
+        unsure: u64,
+    ) {
+        if answer.body.len() > LARGEST
+            || self.generation(organization) != under.generation
+            || !under.listening
+            || under.unsure != unsure
+        {
             return;
         }
         let Under { wake, seen, .. } = under;
@@ -229,12 +249,15 @@ mod tests {
                 wake: wake.subscribe(),
                 seen: *wake.borrow(),
                 generation: answers.generation(organization),
+                unsure: 0,
+                listening: true,
             },
             Kept {
                 status: StatusCode::OK,
                 headers: HeaderMap::new(),
                 body: Bytes::from_static(b"{}"),
             },
+            0,
         );
     }
 
@@ -276,12 +299,15 @@ mod tests {
                     wake: wake.subscribe(),
                     seen: 0,
                     generation: 0,
+                    unsure: 0,
+                    listening: true,
                 },
                 Kept {
                     status: StatusCode::OK,
                     headers: HeaderMap::new(),
                     body: quarter.clone(),
                 },
+                0,
             );
         }
         let held: usize = answers
@@ -309,12 +335,15 @@ mod tests {
                 wake: wake.subscribe(),
                 seen: 0,
                 generation: 0,
+                unsure: 0,
+                listening: true,
             },
             Kept {
                 status: StatusCode::OK,
                 headers: HeaderMap::new(),
                 body: Bytes::from(vec![b' '; LARGEST + 1]),
             },
+            0,
         );
         assert!(answers.get(huge, "graph").is_none());
     }
@@ -328,6 +357,8 @@ mod tests {
             wake: wake.subscribe(),
             seen: 0,
             generation: answers.generation(organization),
+            unsure: 0,
+            listening: true,
         };
         answers.forget(organization);
         answers.keep(
@@ -339,6 +370,7 @@ mod tests {
                 headers: HeaderMap::new(),
                 body: Bytes::from_static(b"{}"),
             },
+            0,
         );
         assert!(answers.get(organization, "facts").is_none());
     }
