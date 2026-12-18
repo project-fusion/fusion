@@ -225,10 +225,6 @@ impl Route {
             // A source's writer writes its items and does nothing else.
             Self::Ingest(_) | Self::Remove(_) => &[Kind::Source],
             Self::Ask => &[Kind::Member],
-            // A question is a read, asked by an agent with a member token or
-            // by a person on the workbench's Ask with their view token, which
-            // already reads the whole graph.
-            Self::Nearest => &[Kind::Member, Kind::View],
             // Forgetting an episode: its own author from either, anyone
             // else's only from a session, as the handler checks.
             Self::Me
@@ -246,6 +242,10 @@ impl Route {
             | Self::Usage
             | Self::Changes
             | Self::Activity
+            // A question is a read, asked by an agent with a member token or
+            // by a person on the workbench's Ask with their view token, which
+            // already reads the whole graph.
+            | Self::Nearest
             | Self::Known
             | Self::Sources
             | Self::SourceRequests => &[Kind::Member, Kind::View],
@@ -687,7 +687,10 @@ impl Server {
             Route::ForgetAuthor(account) => Self::forget_author(&on, &account).await,
             Route::Usage => self.usage(&on).await,
             Route::Changes => self.changes(on).await,
-            Route::Activity => Self::activity(&on).await,
+            Route::Activity => {
+                self.stores().index_by_time(organization, &on.store);
+                Self::activity(&on).await
+            }
             Route::Nearest => self.nearest(&on).await,
             Route::Known => Self::known(&on).await,
             Route::Sources => Self::sources(&on).await,
