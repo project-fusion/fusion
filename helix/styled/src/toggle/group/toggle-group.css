@@ -149,9 +149,12 @@
   );
   --_indicator-edge: inset 0 0 0 var(--helix-border-thin)
     light-dark(#0000, var(--helix-color-border));
+  /* The edge's width, which the hanging groove under `bleed` counts in its
+     inset. */
+  --_toggle-edge: var(--helix-border-surface);
   background-color: var(--toggle-group-background-color, var(--helix-color-surface-sunken));
   box-shadow: var(--helix-shadow-surface);
-  border: var(--helix-border-surface) solid
+  border: var(--_toggle-edge) solid
     var(--toggle-group-border-color, var(--helix-color-border));
   border-radius: var(--toggle-group-radius, var(--helix-radii-sm));
 }
@@ -191,7 +194,7 @@
 }
 
 :host([bleed][marker="segmented"]:not([separation])) [part="track"] {
-  --_toggle-inset: calc(var(--helix-border-surface) + var(--helix-space-2xs));
+  --_toggle-inset: calc(var(--_toggle-edge) + var(--helix-space-2xs));
   --_toggle-radius-hooked: calc(var(--toggle-group-radius) - var(--_toggle-inset));
   border-color: transparent;
 }
