@@ -1270,6 +1270,7 @@ dependencies = [
  "chrono",
  "fusion-cortex-core",
  "fusion-cortex-engram",
+ "fusion-cortex-recall",
  "futures-util",
  "http-body-util",
  "hyper",

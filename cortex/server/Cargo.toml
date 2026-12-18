@@ -14,6 +14,8 @@ base64.workspace = true
 chrono.workspace = true
 fusion-cortex-core = { workspace = true, features = ["postgres"] }
 fusion-cortex-engram = { workspace = true, features = ["consolidate", "postgres"] }
+# Word ranking, as a local recall ranks.
+fusion-cortex-recall.workspace = true
 futures-util.workspace = true
 http-body-util.workspace = true
 hyper.workspace = true

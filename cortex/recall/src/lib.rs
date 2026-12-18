@@ -712,7 +712,18 @@ const COMMON: &[&str] = &[
     "you", "your",
 ];
 
-fn words(text: &str) -> std::collections::HashSet<String> {
+/// The words [`Overlap`] scores by: letters and digits of three or more,
+/// in lower case, with the common words left out. A shared store's word
+/// search reads the same words, so it finds the facts [`Overlap`] would
+/// score above zero.
+///
+/// ```
+/// let words = fusion_cortex_recall::words("Why did the Fly.io addendum stall?");
+/// assert!(words.contains("addendum") && words.contains("fly"));
+/// assert!(!words.contains("why") && !words.contains("io"), "common, and short");
+/// ```
+#[must_use]
+pub fn words(text: &str) -> std::collections::HashSet<String> {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|word| word.chars().count() >= 3)
         .map(str::to_lowercase)

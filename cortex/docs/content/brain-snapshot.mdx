@@ -218,5 +218,11 @@ an `http` or `https` address.
 - **Time travel happens in the reader.** A fact was current at a time T when it
   was asserted by T and not superseded by T, which `why` and `changes` show. It
   needs no route of its own.
-- **A question goes to `POST nearest`.** The service embeds the question and
-  ranks the current facts with Recall's scorer.
+- **A question goes to `POST nearest`.** Where the organization pinned an
+  embedding model, the service embeds the question and ranks by meaning;
+  where it pinned none, it ranks the current facts that share the question's
+  words with Recall's word scorer. `ranking` says which. Each fact carries
+  `status`, `current` or `contested`, the facts in contest with it in
+  `contests`, and the episodes it rests on in `cites`, each with its source
+  item's kind and link. Every answer is logged with who asked and the facts it
+  returned.

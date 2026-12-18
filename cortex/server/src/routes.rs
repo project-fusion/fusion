@@ -16,6 +16,7 @@ use fusion_cortex_engram::{
     store::{Postgres, Store},
     Episode, Fact, Scope, Trust,
 };
+use fusion_cortex_recall::{Overlap, Scorer};
 use hyper::{body::Bytes, Method, Request, Response, StatusCode};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -1619,9 +1620,19 @@ impl Server {
 
     /// `POST nearest` with `{"question": …, "scopes": [...], "most": n}`:
     /// the current facts nearest a question, in the scopes named (the
-    /// organization's alone where none are), embedded with the model the
-    /// organization pinned. Held facts come labeled, for the client's recall
-    /// to hold. The question is neither logged nor kept.
+    /// organization's alone where none are). Held facts come labeled, for
+    /// the client's recall to hold. The question is neither logged nor kept.
+    ///
+    /// **It ranks by meaning where the organization pinned an embedding
+    /// model, and by words where it pinned none**, as `ranking` says: the
+    /// facts that hold the question's words, through the word index, scored
+    /// by Recall's [`Overlap`], so the read stays flat as memory grows.
+    ///
+    /// **Each fact carries its `status`**, `current` or `contested`, and in
+    /// `contests` the facts on the other side of its open contests, so an
+    /// agent leaves a contested fact out. **Every read is logged**, with who
+    /// asked and which facts it returned, and a read the log cannot record
+    /// is refused.
     async fn nearest(&self, on: &On<'_>) -> Answered {
         #[derive(Deserialize)]
         struct Asked {
@@ -1648,48 +1659,115 @@ impl Server {
                 "Shared memory holds organization and project scopes only.",
             ));
         }
+        let most = asked.most.unwrap_or(10).clamp(1, 50);
         let settings = self
             .authorizer()
             .organization(on.caller.organization)
             .await?;
-        let embedder = self
-            .models()
-            .and_then(|models| models.embedder(&settings))
-            .ok_or_else(|| {
-                Refusal::new(
-                    409,
-                    "no_model",
-                    "The organization has pinned no embedding model.",
-                )
-            })?;
-        let query = embedder
-            .embed_one(&asked.question, fusion_cortex_core::embed::Purpose::Query)
-            .await
-            .map_err(|error| match error {
-                // The host that pays for the call refused it: the
-                // workspace's balance, not the model.
-                fusion_cortex_core::Error::Exhausted(_) => Refusal::new(
-                    402,
-                    "out_of_ai",
-                    "The organization's AI usage cannot cover this question now.",
-                ),
-                _ => Refusal::unavailable("The embedding model did not answer."),
-            })?;
-        let found = on
-            .store
-            .nearest(&query, &scopes, asked.most.unwrap_or(10).clamp(1, 50))
-            .await
-            .map_err(stored)?;
+        let embedder = self.models().and_then(|models| models.embedder(&settings));
+        let (found, ranking) = match embedder {
+            Some(embedder) => {
+                let query = embedder
+                    .embed_one(&asked.question, fusion_cortex_core::embed::Purpose::Query)
+                    .await
+                    .map_err(|error| match error {
+                        // The host that pays for the call refused it: the
+                        // workspace's balance, not the model.
+                        fusion_cortex_core::Error::Exhausted(_) => Refusal::new(
+                            402,
+                            "out_of_ai",
+                            "The organization's AI usage cannot cover this question now.",
+                        ),
+                        _ => Refusal::unavailable("The embedding model did not answer."),
+                    })?;
+                let found = on
+                    .store
+                    .nearest(&query, &scopes, most)
+                    .await
+                    .map_err(stored)?;
+                (found, "meaning")
+            }
+            None => (by_words(on, &asked.question, &scopes, most).await?, "words"),
+        };
         let ids: Vec<Id> = found.iter().map(|(fact, _)| fact.id).collect();
+        let contests = on.store.contests_of(&ids).await.map_err(stored)?;
         let sources = quoted(on, &ids).await?;
+        let episodes: Vec<Uuid> = found
+            .iter()
+            .flat_map(|(fact, _)| fact.derived_from.iter().map(|episode| episode.0))
+            .collect();
+        let origins = sources::origins(&on.held, &episodes).await?;
+        let returned: Vec<Uuid> = ids.iter().map(|id| id.0).collect();
+        crate::reads::log(&on.held, on.caller, "nearest", &returned).await?;
         let facts: Vec<Value> = found
             .iter()
             .map(|(fact, score)| {
-                json!({ "fact": with_source(fact_json(fact), &sources), "score": score })
+                let against: Vec<Uuid> = contests
+                    .get(&fact.id)
+                    .map(|ids| ids.iter().map(|id| id.0).collect())
+                    .unwrap_or_default();
+                json!({
+                    "fact": with_source(fact_json(fact), &sources),
+                    "score": score,
+                    "status": if against.is_empty() { "current" } else { "contested" },
+                    "contests": against,
+                    "cites": cites(fact, &origins),
+                })
             })
             .collect();
-        Ok(answer(StatusCode::OK, json!({ "facts": facts })))
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "facts": facts, "ranking": ranking }),
+        ))
     }
+}
+
+/// The episodes `fact` rests on, each with the kind and the link of the
+/// source item that wrote it, and null for the rest: what an answer cites.
+fn cites(fact: &Fact, origins: &HashMap<Uuid, sources::Origin>) -> Vec<Value> {
+    fact.derived_from
+        .iter()
+        .map(|episode| {
+            let origin = origins.get(&episode.0);
+            json!({
+                "episode": episode.0,
+                "kind": origin.and_then(|one| one.kind),
+                "url": origin.and_then(|one| one.url.clone()),
+            })
+        })
+        .collect()
+}
+
+/// The current facts in `scopes` that share the most words with
+/// `question`, at most `most`, each with its [`Overlap`] score: the share of
+/// the fact's words the question holds. The word index finds the facts that
+/// hold any of the question's words, and [`Overlap`] ranks them, so a
+/// question with no word Recall counts finds nothing.
+async fn by_words(
+    on: &On<'_>,
+    question: &str,
+    scopes: &[Scope],
+    most: usize,
+) -> Result<Vec<(Fact, f32)>, Refusal> {
+    let words: Vec<String> = fusion_cortex_recall::words(question).into_iter().collect();
+    // More than are wanted, since the index ranks by its own measure.
+    let candidates = (most * 5).clamp(50, 250);
+    let facts = on
+        .store
+        .by_words(&words, scopes, candidates)
+        .await
+        .map_err(stored)?;
+    let mut scored: Vec<(Fact, f32)> = facts
+        .into_iter()
+        .map(|fact| {
+            let score = Overlap.score(question, &fact);
+            (fact, score)
+        })
+        .filter(|(_, score)| *score > 0.0)
+        .collect();
+    scored.sort_by(|a, b| b.1.total_cmp(&a.1));
+    scored.truncate(most);
+    Ok(scored)
 }
 
 /// The items a person leaves out of an approval, from the body
