@@ -166,8 +166,9 @@ describe("a tab's label, in the middle of its tab", () => {
 })
 
 /* The keyline rule of December 18, 2026, as Toggle Group draws it: under
-   `bleed` the segmented track draws no border and starts 12px before the
-   strip's edge, and the first tab's words land on that edge. */
+   `bleed` the segmented thumb starts 12px before the strip's edge, the track
+   that and its inset further out, and the first tab's words land on the edge.
+   The thumb's corner is the track's less that inset, so the two nest. */
 describe('segmented tabs with `bleed`', () => {
   test('bleed reflects, and rests on nothing', async () => {
     const host = (await mount('<helix-tabs label="Pages"></helix-tabs>')) as Updatable & {
@@ -180,7 +181,7 @@ describe('segmented tabs with `bleed`', () => {
   })
 
   if (hasLayout()) {
-    test('hang the track 12px and set the first label on the edge', async () => {
+    test('hang the thumb 12px, nest it in the track, and set the first label on the edge', async () => {
       const region = (await mount(
         `<div style="padding: 2rem"><helix-tabs bleed default-active="one" label="Pages" marker="segmented">
           <helix-tab value="one">One</helix-tab>
@@ -189,10 +190,20 @@ describe('segmented tabs with `bleed`', () => {
       )) as HTMLElement
       const tabs = region.querySelector('helix-tabs') as Updatable
       await tabs.updateComplete
+      await new Promise((resolve) => setTimeout(resolve, 400))
       const edge = tabs.getBoundingClientRect().left
       const track = part(tabs, 'tabs') as HTMLElement
-      expect(edge - track.getBoundingClientRect().left).toBeCloseTo(12, 0)
-      expect(getComputedStyle(track).borderInlineStartWidth).toBe('0px')
+      const thumb = part(tabs, 'indicator') as HTMLElement
+      const style = getComputedStyle(track)
+      const inset =
+        Number.parseFloat(style.borderInlineStartWidth) +
+        Number.parseFloat(style.paddingInlineStart)
+      expect(edge - thumb.getBoundingClientRect().left).toBeCloseTo(12, 0)
+      expect(edge - track.getBoundingClientRect().left).toBeCloseTo(12 + inset, 0)
+      expect(Number.parseFloat(style.borderStartStartRadius)).toBeCloseTo(
+        Number.parseFloat(getComputedStyle(thumb).borderStartStartRadius) + inset,
+        1,
+      )
       const range = document.createRange()
       range.selectNodeContents(region.querySelector('helix-tab')?.firstChild as Node)
       expect(range.getBoundingClientRect().left).toBeCloseTo(edge, 0)

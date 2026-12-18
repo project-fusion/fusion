@@ -195,17 +195,24 @@ slot[name="scroll-end-icon"]::slotted(*) {
   inline-size: fit-content;
 }
 
-/* **Hanging on the keyline**, under `bleed`, Toggle Group's rule: the track
-   starts the fill outdent before the strip's edge with no border, and each
-   tab's inset is the outdent less the track's padding, so the first label is
-   on the edge. */
+/* **Hanging on the keyline**, under `bleed`, Toggle Group's rule. The thumb is
+   the state fill, so the thumb starts the fill outdent before the strip's edge
+   and each tab's inset is the outdent, which puts the first label on the edge.
+   The track keeps its edge, drawn clear, and its padding, so the thumb sits
+   the same inset in on every side, and the track starts the outdent and that
+   inset before the edge. The thumb takes a row fill's corner and the track
+   that corner plus the inset, so the two nest at every density. The cap
+   counts the hang, as Toggle Group's does. */
 :host([bleed][marker="segmented"]) {
-  --tabs-tab-padding-inline: calc(var(--helix-space-fill-outdent) - var(--helix-space-2xs));
+  --tabs-tab-padding-inline: var(--helix-space-fill-outdent);
 }
 
 :host([bleed][marker="segmented"]) [part="tabs"] {
-  border-width: 0;
-  margin-inline-start: calc(var(--helix-space-fill-outdent) * -1);
+  --_tabs-inset: calc(var(--helix-border-thin) + var(--helix-space-2xs));
+  border-color: transparent;
+  border-radius: calc(var(--tabs-indicator-radius, var(--helix-radii-sm)) + var(--_tabs-inset));
+  margin-inline-start: calc((var(--helix-space-fill-outdent) + var(--_tabs-inset)) * -1);
+  max-inline-size: calc(100% + var(--helix-space-fill-outdent) + var(--_tabs-inset));
 }
 
 /* Panels share one cell rather than stacking. */
@@ -339,6 +346,12 @@ slot[name="scroll-end-icon"]::slotted(*) {
 
 :host([marker="segmented"]) {
   --_tab-selected-surface: transparent;
+}
+
+/* The thumb under `bleed` takes a row fill's corner, which the track's corner
+   is derived from above. */
+:host([bleed][marker="segmented"]) [part="indicator"] {
+  --_indicator-radius: var(--helix-radii-sm);
 }
 
 /* **The default mark is Navigation's pill**, `surface-sunken`, as App

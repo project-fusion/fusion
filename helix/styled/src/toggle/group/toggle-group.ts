@@ -46,19 +46,20 @@ import { styles } from './toggle-group.css.js'
 @customElement('helix-toggle-group')
 export class HelixToggleGroup extends HelixHeadlessToggleGroup {
   /**
-   * Sets the first item's words on the group's own edge, with the groove
+   * Sets the first item's words on the group's own edge, with the thumb
    * hanging past it, under `marker="segmented"`.
    *
-   * The groove loses its border and starts `--helix-space-fill-outdent`, 12px,
-   * before the group's edge, and each item's inset shrinks by the groove's
-   * padding, so the first label lands on the keyline the content around it
-   * starts on. The groove then reads as a fill, which hangs as a selected row
-   * hangs below it.
+   * The thumb, which is the state fill, starts `--helix-space-fill-outdent`,
+   * 12px, before the group's edge, and each item's inset is the outdent, so
+   * the first label lands on the keyline the content around it starts on, and
+   * the thumb hangs as a selected row's fill below it does. The groove keeps
+   * its padding and its edge, drawn clear, and starts that much further out,
+   * and its corner is the thumb's plus that inset, so the two nest.
    *
-   * **Off by default**, because only you know that the
-   * group starts a line on the keyline. The parent leaves the room. The joined
-   * form is a bordered control, which puts its outer edge on the keyline, so
-   * `bleed` changes nothing there.
+   * **Off by default**, because only you know that the group starts a line on
+   * the keyline. The parent leaves the room. The joined form is a bordered
+   * control, which puts its outer edge on the keyline, so `bleed` changes
+   * nothing there.
    */
   @property({ reflect: true, type: Boolean })
   bleed = false

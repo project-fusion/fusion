@@ -20,7 +20,7 @@ import { styles } from './toggle-root.css.js'
  * @anatomy group
  * @anatomy item
  * @anatomy label
- * @practice Set `bleed` on a `marker="segmented"` group that starts a line on the content keyline. - The groove then hangs 12px before the keyline as a selected row's fill does, and the first label lands on it.
+ * @practice Set `bleed` on a `marker="segmented"` group that starts a line on the content keyline. - The thumb then hangs 12px before the keyline as a selected row's fill does, and the first label lands on it.
  * @documentation https://fusion.dev/design/components/toggle
  *
  * @slot - The item's label.
