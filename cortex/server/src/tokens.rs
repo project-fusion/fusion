@@ -33,8 +33,9 @@ pub enum Kind {
     /// for the nearest, and forgets or withdraws their own; never approves,
     /// confirms, or decides about anyone else's memory.
     Member,
-    /// A person's own session's, for a page: reads, follows the stream, and
-    /// approves a pending request.
+    /// A person's own session's, for a page: reads, asks for the nearest
+    /// (the workbench's Ask), follows the stream, and approves a pending
+    /// request.
     View,
     /// A source's writer's: writes the items of the one source it names, and
     /// nothing else; it reads nothing and decides nothing.

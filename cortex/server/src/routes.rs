@@ -2211,7 +2211,7 @@ impl Server {
     }
 
     /// `POST nearest` with `{"question": …, "scopes": [...], "most": n}`:
-    /// the current facts nearest a question, in the scopes named (the
+    /// the facts nearest a question that nothing replaced, in the scopes named (the
     /// organization's alone where none are). Held facts come labeled, for
     /// the client's recall to hold. The question is neither logged nor kept.
     ///
