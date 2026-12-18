@@ -65,6 +65,9 @@ export class HelixCommand extends HelixHeadlessCommand {
 
   static override styles: CSSResultGroup = [liveStyles, styles]
 
+  /** The dialog the material was last handed to, so a dialog drawn anew gets it too. */
+  private materialDialog: HTMLElement | undefined
+
   protected override updated(changed: PropertyValues): void {
     super.updated?.(changed)
     // The dialog is rendered by the headless tier, which knows no material, so
@@ -72,12 +75,24 @@ export class HelixCommand extends HelixHeadlessCommand {
     const dialog = this.renderRoot.querySelector<HTMLElement & { material?: string }>(
       'helix-dialog',
     )
-    if (dialog && dialog.material !== this.material) {
-      if (this.material === undefined) {
-        dialog.removeAttribute('material')
-      } else {
-        dialog.material = this.material
-      }
+    if (!dialog) {
+      return
+    }
+    const fresh = dialog !== this.materialDialog
+    this.materialDialog = dialog
+    /* **Only a material the author named or changed is handed over.** An unset
+       palette leaves the dialog alone, so the dialog keeps the theme's
+       `--helix-material-default` its own controller wrote: removing it on every
+       update dropped a Glass theme's palette to solid, and the controller then
+       read the removal as the author's and stopped reading the theme. */
+    const authored = changed.has('material') || (fresh && this.material !== undefined)
+    if (!authored || dialog.material === this.material) {
+      return
+    }
+    if (this.material === undefined) {
+      dialog.removeAttribute('material')
+    } else {
+      dialog.material = this.material
     }
   }
 }
