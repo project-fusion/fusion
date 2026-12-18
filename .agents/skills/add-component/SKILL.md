@@ -81,6 +81,7 @@ change included. Fix each finding before Verify.
 | 7 | ARIA in specs | each reference resolved with `getElementById` on the root node |
 | 8 | Prose the reader sees (JSDoc, `@practice`, examples) | `.github/VOICE.md`: no contractions, no "rather than", no em dash, American spelling |
 | 9 | Examples | no inline `style=`, no commentary, the two syntaxes written by hand |
+| 10 | Keyline | content starts on the 24px `--helix-space-keyline`; a bordered control puts its outer edge on it and a borderless one its words; a selected, hover, or focus fill hangs `--helix-space-fill-outdent`, 12px, before it, read through a `--<family>-bleed` hook, with a line in the `data-keyline` rules of `base.css` for a family whose rows sit in a pane, and a `bleed` attribute for a segmented track. The rules are under "One content keyline" in `helix/CONVENTIONS.md` |
 
 ## 4. Verify
 

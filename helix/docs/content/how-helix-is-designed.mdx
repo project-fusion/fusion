@@ -1,5 +1,5 @@
 ---
-description: The eight principles every Helix component follows, and the rules Helix names its components by.
+description: The nine principles every Helix component follows, and the rules Helix names its components by.
 pinned: true
 section: Foundations
 title: How Helix Is Designed
@@ -7,7 +7,7 @@ title: How Helix Is Designed
 
 # How Helix Is Designed
 
-Every Helix component follows the eight principles on this page. Each one is
+Every Helix component follows the nine principles on this page. Each one is
 true in the code today, and each links to the page that goes deeper. The rules
 Helix names its components by close the page.
 
@@ -57,6 +57,16 @@ A component works the same at 390 pixels as at 1440. A Menu's submenu replaces
 the panel it opens from, so a menu three levels deep still fits a phone.
 
 Read more in [Overlays](./overlays).
+
+## Content Starts on One Keyline
+
+A pane sets its content on one keyline, 24 pixels in: headings, group labels,
+avatars, icons, and the words of each row. A bordered control, such as a button
+or a field, puts its outer edge on the keyline. A selected, hover, or focus fill
+starts 12 pixels before the keyline, so the words inside it stay on the line.
+Set `data-keyline` on the pane, and the lists and tables in it follow.
+
+Read more in [Space and size](./space-and-size).
 
 ## People and Agents Read One Description
 
