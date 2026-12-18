@@ -667,8 +667,13 @@ impl Server {
     /// Where answers are kept and `request` reads a route whose answer may
     /// be, the key it is kept at: [`kept_key`] of the caller and the path.
     fn kept_key(&self, route: &Route, caller: &Caller, request: &Request<Bytes>) -> Option<String> {
-        (self.kept().is_some() && *request.method() == Method::GET && route.kept())
-            .then(|| kept_key(caller, request.uri().path(), &query(request)))
+        // While the listener has not heard its own heartbeat lately, a
+        // change may go unheard: nothing is read from memory or kept.
+        (self.kept().is_some()
+            && *request.method() == Method::GET
+            && route.kept()
+            && self.notifier().healthy())
+        .then(|| kept_key(caller, request.uri().path(), &query(request)))
     }
 
     /// `response`, kept for `organization` at `key` where it is an `OK`,

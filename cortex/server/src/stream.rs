@@ -17,7 +17,7 @@ use std::{
     collections::{HashMap, VecDeque},
     convert::Infallible,
     sync::{Arc, Mutex, Weak},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use chrono::Utc;
@@ -42,6 +42,67 @@ pub const KEEPALIVE: Duration = Duration::from_secs(15);
 /// The most changes one read of the log takes.
 const BATCH: usize = 100;
 
+/// How often the listener sends itself a heartbeat through the database.
+pub const BEAT: Duration = Duration::from_secs(1);
+
+/// How long a heartbeat may take to come back before the listening
+/// connection counts as dead: a connection that dies with no word from
+/// either end loses every notification, and nothing else would tell.
+pub const LATE: Duration = Duration::from_secs(3);
+
+/// The listener's heartbeats: when one was sent and not yet heard, and when
+/// one was last heard.
+#[derive(Debug, Default)]
+pub(crate) struct Beats {
+    sent: Option<Instant>,
+    heard: Option<Instant>,
+}
+
+/// What the listener does at a tick of its heartbeat.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Tick {
+    /// Send a heartbeat.
+    Send,
+    /// Wait: one is on its way.
+    Wait,
+    /// The last one is [`LATE`]: the connection is dead.
+    Lost,
+}
+
+impl Beats {
+    /// What to do at `now`.
+    pub(crate) fn tick(&mut self, now: Instant) -> Tick {
+        match self.sent {
+            Some(sent) if now.saturating_duration_since(sent) >= LATE => Tick::Lost,
+            Some(_) => Tick::Wait,
+            None => {
+                self.sent = Some(now);
+                Tick::Send
+            }
+        }
+    }
+
+    /// A heartbeat came back at `now`.
+    pub(crate) fn heard(&mut self, now: Instant) {
+        self.sent = None;
+        self.heard = Some(now);
+    }
+
+    /// The connection was made again: no heartbeat is on its way, and none
+    /// counts as heard until the next comes back.
+    pub(crate) fn restarted(&mut self) {
+        self.sent = None;
+        self.heard = None;
+    }
+
+    /// Whether a heartbeat came back within [`LATE`] of `now`, so the
+    /// connection was hearing notifications then.
+    pub(crate) fn healthy(&self, now: Instant) -> bool {
+        self.heard
+            .is_some_and(|heard| now.saturating_duration_since(heard) < LATE)
+    }
+}
+
 /// The one connection that listens, and the streams it wakes.
 pub(crate) struct Notifier {
     listen: mpsc::UnboundedSender<String>,
@@ -51,6 +112,8 @@ pub(crate) struct Notifier {
     unsure: std::sync::atomic::AtomicU64,
     /// The channels the listening connection has confirmed it listens on.
     listening: Mutex<std::collections::HashSet<String>>,
+    /// The heartbeats that tell a live listening connection from a dead one.
+    beats: Mutex<Beats>,
 }
 
 impl Notifier {
@@ -62,6 +125,7 @@ impl Notifier {
             wakes: Mutex::new(HashMap::new()),
             unsure: std::sync::atomic::AtomicU64::new(0),
             listening: Mutex::new(std::collections::HashSet::new()),
+            beats: Mutex::new(Beats::default()),
         });
         tokio::spawn(listening(pool, asked, Arc::downgrade(&notifier)));
         notifier
@@ -92,6 +156,27 @@ impl Notifier {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .contains(channel)
+    }
+
+    /// Whether the listening connection heard its own heartbeat within
+    /// [`LATE`]: a read may be kept only while it is.
+    pub(crate) fn healthy(&self) -> bool {
+        self.beats().healthy(Instant::now())
+    }
+
+    fn beats(&self) -> std::sync::MutexGuard<'_, Beats> {
+        self.beats
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn channels(&self) -> Vec<String> {
+        self.listening
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .cloned()
+            .collect()
     }
 
     fn listened(&self, channel: String) {
@@ -141,19 +226,50 @@ async fn listening(
     notifier: Weak<Notifier>,
 ) {
     // Until the database answers, streams read the log every KEEPALIVE.
-    let mut wait = Duration::from_secs(1);
-    let mut listener = loop {
-        if let Ok(listener) = sqlx::postgres::PgListener::connect_with(&pool).await {
-            break listener;
-        }
-        if notifier.strong_count() == 0 {
-            return;
-        }
-        tokio::time::sleep(wait).await;
-        wait = (wait * 2).min(Duration::from_secs(60));
+    // This process's own heartbeat channel: what it sends there comes back
+    // through the database only while the connection hears.
+    let heartbeat = format!("cortex_heartbeat_{}", Uuid::now_v7().simple());
+    let Some(mut listener) = connected(&pool, &[heartbeat.clone()], &notifier).await else {
+        return;
     };
+    let mut ticks = tokio::time::interval(BEAT);
+    ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tokio::select! {
+            _ = ticks.tick() => {
+                let Some(alive) = notifier.upgrade() else { return };
+                let tick = alive.beats().tick(Instant::now());
+                match tick {
+                    Tick::Send => {
+                        // Through the pool, so it travels to the listener as
+                        // any write's notification does.
+                        let sent = sqlx::query("SELECT pg_notify($1, '')")
+                            .bind(&heartbeat)
+                            .execute(&pool)
+                            .await;
+                        if sent.is_err() {
+                            alive.beats().restarted();
+                        }
+                    }
+                    Tick::Wait => {}
+                    Tick::Lost => {
+                        // The connection is dead with no word from either
+                        // end: make a new one, listening on every channel,
+                        // and only then end every kept answer.
+                        alive.wake_all();
+                        let mut channels = alive.channels();
+                        channels.push(heartbeat.clone());
+                        drop(alive);
+                        let Some(fresh) = connected(&pool, &channels, &notifier).await else {
+                            return;
+                        };
+                        listener = fresh;
+                        let Some(alive) = notifier.upgrade() else { return };
+                        alive.beats().restarted();
+                        alive.wake_all();
+                    }
+                }
+            }
             channel = asked.recv() => {
                 let Some(channel) = channel else { return };
                 let heard = listener.listen(&channel).await;
@@ -174,6 +290,9 @@ async fn listening(
                 let weak = notifier.clone();
                 let Some(notifier) = notifier.upgrade() else { return };
                 match note {
+                    Ok(Some(note)) if note.channel() == heartbeat => {
+                        notifier.beats().heard(Instant::now());
+                    }
                     Ok(Some(note)) if note.payload() == crate::stores::DROPPED => {
                         notifier.wake_all();
                     }
@@ -192,6 +311,29 @@ async fn listening(
                 }
             }
         }
+    }
+}
+
+/// A new listening connection, listening on `channels`, tried again with a
+/// wait that doubles up to a minute; none once the notifier is gone.
+async fn connected(
+    pool: &sqlx::PgPool,
+    channels: &[String],
+    notifier: &Weak<Notifier>,
+) -> Option<sqlx::postgres::PgListener> {
+    let mut wait = Duration::from_secs(1);
+    loop {
+        if let Ok(mut listener) = sqlx::postgres::PgListener::connect_with(pool).await {
+            let names: Vec<&str> = channels.iter().map(String::as_str).collect();
+            if listener.listen_all(names).await.is_ok() {
+                return Some(listener);
+            }
+        }
+        if notifier.strong_count() == 0 {
+            return None;
+        }
+        tokio::time::sleep(wait).await;
+        wait = (wait * 2).min(Duration::from_secs(60));
     }
 }
 
@@ -356,4 +498,37 @@ pub(crate) fn follow(
     headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-cache"));
     headers.insert("cortex-schema", HeaderValue::from(SCHEMA));
     response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_heartbeat_late_counts_the_connection_dead_and_none_heard_is_unhealthy() {
+        let start = Instant::now();
+        let mut beats = Beats::default();
+        assert!(!beats.healthy(start), "nothing heard yet");
+        assert_eq!(beats.tick(start), Tick::Send);
+        assert_eq!(beats.tick(start + BEAT), Tick::Wait, "one is on its way");
+        beats.heard(start + BEAT);
+        assert!(beats.healthy(start + BEAT));
+        assert_eq!(beats.tick(start + BEAT * 2), Tick::Send);
+        assert!(
+            beats.healthy(start + BEAT * 2),
+            "the last came back within LATE"
+        );
+        assert_eq!(
+            beats.tick(start + BEAT * 2 + LATE),
+            Tick::Lost,
+            "never came back"
+        );
+        assert!(
+            !beats.healthy(start + BEAT + LATE),
+            "and nothing heard within LATE"
+        );
+        beats.restarted();
+        assert!(!beats.healthy(start + BEAT * 2 + LATE));
+        assert_eq!(beats.tick(start + BEAT * 3 + LATE), Tick::Send);
+    }
 }
