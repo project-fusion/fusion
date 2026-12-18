@@ -245,6 +245,25 @@ pub fn author(name: &str) -> String {
     format!("{}{name}", fusion_cortex_engram::SOURCE_AUTHOR)
 }
 
+/// The principals whose items `episodes` came from, each once: empty where
+/// none came from a source item, or where the table cannot be read.
+pub(crate) async fn principals_of(held: &Database, episodes: &[Id]) -> Vec<String> {
+    let ids: Vec<uuid::Uuid> = episodes.iter().map(|id| id.0).collect();
+    let read = async {
+        let mut tx = held.begin().await.ok()?;
+        let rows: Vec<String> = sqlx::query_scalar(
+            "SELECT DISTINCT principal FROM source_items WHERE episode = ANY($1::uuid[]) ORDER BY principal",
+        )
+        .bind(&ids)
+        .fetch_all(&mut *tx)
+        .await
+        .ok()?;
+        tx.commit().await.ok()?;
+        Some(rows)
+    };
+    read.await.unwrap_or_default()
+}
+
 /// Whether `principal` names who an item came from as `<kind>:<id>`: a
 /// platform account (`account:`), a GitHub login (`github:`), a person
 /// with no account here (`person:`), or an agent that wrote the words

@@ -1045,52 +1045,117 @@ async fn a_replacement_a_recheck_causes_is_recorded_against_it() {
     .await;
 }
 
-#[tokio::test]
-async fn one_sources_newer_statement_replaces_its_older_one_rather_than_contesting_it() {
+/// Two pins from `source:fusion-work`, the first from `first`'s item and the
+/// second from `second`'s, with the first raised to `trust` before the second
+/// is drawn: whether the second replaced the first, and what it contests.
+async fn two_pins(
+    first: &'static str,
+    second: &'static str,
+    trust: fusion_cortex_engram::Trust,
+) -> (bool, bool) {
     let models = scripts(&[
         r#"{"facts": [{"statement": "The cortex pins the fusion main branch to fusion#900.", "confidence": 0.9, "episodes": [1]}]}"#,
         r#"{"facts": [{"statement": "The cortex pins the fusion main branch to fusion#902.", "confidence": 0.9, "episodes": [1]}]}"#,
         r#"{"contradictions": [{"fact": 1, "earlier": "a"}]}"#,
     ]);
+    let outcome = Arc::new(std::sync::Mutex::new((false, false)));
+    let seen = Arc::clone(&outcome);
     within(Arc::clone(&models), |world| async move {
         use fusion_cortex_core::Id;
         use fusion_cortex_engram::{Episode, Scope, Trust};
         let store = world.stores.store(world.organization).await.unwrap();
-        let written = |text: &str| {
-            Episode::new(text, Id::new())
+        let worker = world.worker(models, Arc::new(Recording::default()));
+        let mut drawn = Vec::new();
+        for (at, (text, principal)) in [("products#798 pins fusion main at #900.", first), ("products#801 pins fusion main at #902.", second)]
+            .into_iter()
+            .enumerate()
+        {
+            let episode = Episode::new(text, Id::new())
                 .within(Scope::Project("company".to_owned()))
                 .trusted(Trust::Untrusted)
-                .by("source:fusion-work")
-        };
-        let worker = world.worker(models, Arc::new(Recording::default()));
-        store
-            .record(&written("products#798 pins fusion main at #900."))
-            .await
-            .unwrap();
-        let Pass::Consolidated { asserted, .. } = worker.pass(world.organization).await.unwrap()
-        else {
-            panic!("the first pin");
-        };
-        let older = asserted[0];
-        store
-            .record(&written("products#801 pins fusion main at #902."))
-            .await
-            .unwrap();
-        let Pass::Consolidated { asserted, .. } = worker.pass(world.organization).await.unwrap()
-        else {
-            panic!("the second pin");
-        };
-        let newer = asserted[0];
-        assert_eq!(
-            store.fact(older).await.unwrap().unwrap().superseded_by,
-            Some(newer),
-            "one source's newer pin replaces its older one"
-        );
-        assert_eq!(
-            store.fact(newer).await.unwrap().unwrap().contests,
-            None,
-            "and contests nothing"
-        );
+                .by("source:fusion-work");
+            store.record(&episode).await.unwrap();
+            sql(
+                &world,
+                &format!(
+                    "INSERT INTO source_items (source, key, hash, episode, replaces, principal, batch, written_at)
+                     VALUES ('fusion-work', 'pr:{at}', 'h{at}', '{}', NULL, '{principal}', '{}', now())",
+                    episode.id.0,
+                    Uuid::now_v7()
+                ),
+            )
+            .await;
+            if at == 1 && trust > Trust::Untrusted {
+                let first = store.fact(drawn[0]).await.unwrap().unwrap();
+                store.set_trust(first.derived_from[0], trust).await.unwrap();
+            }
+            let Pass::Consolidated { asserted, .. } = worker.pass(world.organization).await.unwrap() else {
+                panic!("a pin");
+            };
+            drawn.push(asserted[0]);
+        }
+        let replaced = store.fact(drawn[0]).await.unwrap().unwrap().superseded_by == Some(drawn[1]);
+        let contests = store.fact(drawn[1]).await.unwrap().unwrap().contests == Some(drawn[0]);
+        *seen.lock().unwrap() = (replaced, contests);
     })
     .await;
+    let result = *outcome.lock().unwrap();
+    result
+}
+
+#[tokio::test]
+async fn one_principals_newer_pin_from_a_source_replaces_the_older() {
+    let (replaced, contests) = two_pins(
+        "github:ross",
+        "github:ross",
+        fusion_cortex_engram::Trust::Untrusted,
+    )
+    .await;
+    if (replaced, contests) == (false, false)
+        && std::env::var(fusion_cortex_core::postgres::TEST_DATABASE).is_err()
+    {
+        return;
+    }
+    assert!(
+        replaced && !contests,
+        "one account's newer pin replaces its older one"
+    );
+}
+
+#[tokio::test]
+async fn another_principals_word_through_the_same_source_contests() {
+    let (replaced, contests) = two_pins(
+        "github:ross",
+        "github:stranger",
+        fusion_cortex_engram::Trust::Untrusted,
+    )
+    .await;
+    if (replaced, contests) == (false, false)
+        && std::env::var(fusion_cortex_core::postgres::TEST_DATABASE).is_err()
+    {
+        return;
+    }
+    assert!(
+        !replaced && contests,
+        "a source quotes many people: one's word on another's is a contest"
+    );
+}
+
+#[tokio::test]
+async fn a_newer_pin_never_replaces_a_more_trusted_one() {
+    let (replaced, contests) = two_pins(
+        "github:ross",
+        "github:ross",
+        fusion_cortex_engram::Trust::Tool,
+    )
+    .await;
+    if (replaced, contests) == (false, false)
+        && std::env::var(fusion_cortex_core::postgres::TEST_DATABASE).is_err()
+    {
+        return;
+    }
+    assert!(
+        !replaced && contests,
+        "a policy-trusted pin is contested, not replaced"
+    );
 }

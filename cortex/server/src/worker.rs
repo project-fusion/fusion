@@ -582,10 +582,10 @@ impl Worker {
     }
 
     /// Writes one pair a check found. From one person's own facts, or one
-    /// source's (a newer statement of the same thing, such as each pin of a
-    /// dependency), the later replaces the earlier unless the earlier is more
-    /// trusted; any other pair is a contest, and a source's word never
-    /// replaces a person's.
+    /// source's resting on one principal's items (a newer statement of the
+    /// same thing, such as each pin of a dependency), the later replaces the
+    /// earlier unless the earlier is more trusted; any other pair is a
+    /// contest, and a source's word never replaces a person's.
     async fn record_pair(
         &self,
         store: &Postgres,
@@ -598,13 +598,21 @@ impl Worker {
         let (Some(later), Some(earlier)) = (later, earlier) else {
             return Ok(Recorded::Already);
         };
-        let one_sources = {
+        // One source's pair replaces only where both rest on one principal's
+        // items, such as one account's pins: a source quotes many people,
+        // and one person's later word on another's is a contest to review.
+        let one_sources = !one_persons && {
             let owners = store.owners(&[pair.fact, pair.earlier]).await?;
-            matches!(
+            let same_source = matches!(
                 (owners.get(&pair.fact), owners.get(&pair.earlier)),
                 (Some(later), Some(earlier))
                     if later == earlier && fusion_cortex_engram::from_source(later)
-            )
+            );
+            same_source && {
+                let of_later = crate::sources::principals_of(held, &later.derived_from).await;
+                let of_earlier = crate::sources::principals_of(held, &earlier.derived_from).await;
+                of_later.len() == 1 && of_later == of_earlier
+            }
         };
         let written = if (one_persons || one_sources) && earlier.trust <= later.trust {
             let replaced = store.supersede(pair.earlier, pair.fact).await?;

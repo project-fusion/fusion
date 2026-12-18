@@ -68,8 +68,9 @@ use serde::{Deserialize, Serialize};
 pub const SOURCE_AUTHOR: &str = "source:";
 
 /// Whether `author` is a source, which writes quoted material: its facts
-/// contest a fact and never replace one, and a person's yes keeps them below
-/// what people state ([`Trust::Workspace`] at most).
+/// contest another's fact and never replace it, a newer one replaces one of
+/// its own only where both rest on one principal's items, and a person's yes
+/// keeps them below what people state ([`Trust::Workspace`] at most).
 #[must_use]
 pub fn from_source(author: &str) -> bool {
     author.starts_with(SOURCE_AUTHOR)
