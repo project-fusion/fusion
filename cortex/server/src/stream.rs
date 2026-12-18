@@ -232,7 +232,8 @@ async fn listening(
     // This process's own heartbeat channel: what it sends there comes back
     // through the database only while the connection hears.
     let heartbeat = format!("cortex_heartbeat_{}", Uuid::now_v7().simple());
-    let Some(mut listener) = connected(&pool, &[heartbeat.clone()], &notifier).await else {
+    let Some(mut listener) = connected(&pool, std::slice::from_ref(&heartbeat), &notifier).await
+    else {
         return;
     };
     let mut ticks = tokio::time::interval(BEAT);
