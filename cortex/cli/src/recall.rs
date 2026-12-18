@@ -39,8 +39,9 @@ pub struct FactView {
     pub scope: String,
     /// The source that wrote it, or none for a person's.
     pub source: Option<String>,
-    /// `current`, `contested`, or `held`.
-    pub status: &'static str,
+    /// `current`; `contested`, in an open contest; `unchecked`, not yet
+    /// checked for a contest; or `held`, until a person confirms it.
+    pub status: String,
     /// The facts in contest with it, by id.
     pub contested_with: Vec<String>,
     /// What it rests on: each episode's kind and link, where a source item
@@ -63,7 +64,10 @@ pub struct CiteView {
 #[derive(Debug, Serialize)]
 pub struct Report {
     pub note: &'static str,
-    pub question: String,
+    /// The question, where a person asked it. A context's recall asks with
+    /// an item's title, which is untrusted, so it is not printed again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub question: Option<String>,
     /// `words` or `meaning`.
     pub ranking: String,
     /// The facts to use, best first.
@@ -74,12 +78,11 @@ pub struct Report {
 
 fn view(found: &Recalled) -> FactView {
     let fact = &found.fact;
-    let status = if !found.contested_with.is_empty() {
-        "contested"
-    } else if fact.held {
-        "held"
-    } else {
-        "current"
+    let status = match found.status.as_str() {
+        "current" if fact.held => "held".to_owned(),
+        "current" | "contested" => found.status.clone(),
+        // Anything else, from a newer service too, is not vouched for.
+        _ => "unchecked".to_owned(),
     };
     FactView {
         untrusted: true,
@@ -99,9 +102,10 @@ fn view(found: &Recalled) -> FactView {
             .map(|cite| CiteView {
                 episode: cite.episode.0.to_string(),
                 kind: cite.kind.as_deref().map(printable),
-                // The link a source item's own text ends with: printed for
-                // the person and the agent to cite, never followed here.
-                url: cite.url.as_deref().map(printable),
+                // The link a source item's own text ends with, which its
+                // writer wrote: kept only as a plain https address, and
+                // printed inside the fact's block.
+                url: cite.url.as_deref().and_then(citable),
             })
             .collect(),
         score: found.score,
@@ -156,7 +160,7 @@ pub async fn recall(
     let (facts, left_out) = sorted(&recall, &scopes);
     Ok(Report {
         note: DATA_NOTE,
-        question: printable(question),
+        question: Some(printable(question)),
         ranking: recall.ranking.clone(),
         facts,
         left_out,
@@ -184,46 +188,59 @@ pub async fn run(
     Ok(Code::Ok)
 }
 
-/// One fact's line of where it came from, outside its block.
-fn cited(fact: &FactView) -> String {
-    let mut line = format!(
-        "{}, {}, from {}",
-        fact.id,
-        fact.scope,
-        fact.source.as_deref().unwrap_or("a person")
-    );
-    for cite in &fact.cites {
-        match (&cite.kind, &cite.url) {
-            (Some(kind), Some(url)) => {
-                let _ = write!(line, "; {kind} {url}");
-            }
-            (Some(kind), None) => {
-                let _ = write!(line, "; {kind} {}", cite.episode);
-            }
-            (None, Some(url)) => {
-                let _ = write!(line, "; {url}");
-            }
-            (None, None) => {}
-        }
-    }
-    line
+/// `url` as a citation: a plain `https` address with no query, no
+/// fragment, and no character that markup reads, or none.
+fn citable(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("https://")?;
+    let host = rest.split('/').next()?;
+    let plain =
+        |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_' | '~' | '/' | '%');
+    (!host.is_empty() && host.contains('.') && rest.chars().all(plain)).then(|| url.to_owned())
 }
 
-/// One fact as a context places it: where it came from, then its text
-/// between `<untrusted>` tags.
+/// One fact's line of where it is kept, outside its block: only what the
+/// service wrote, never the fact's or a source item's text.
+fn kept(fact: &FactView) -> String {
+    format!(
+        "{}, {}, from {}",
+        fact.id,
+        printable(&fact.scope),
+        fact.source.as_deref().unwrap_or("a person")
+    )
+}
+
+/// The fact's text and what it rests on, as its block holds them.
+fn content(fact: &FactView) -> String {
+    let mut text = fact.text.clone();
+    let cites: Vec<String> = fact
+        .cites
+        .iter()
+        .filter_map(|cite| match (&cite.kind, &cite.url) {
+            (Some(kind), Some(url)) => Some(format!("{kind} {url}")),
+            (Some(kind), None) => Some(format!("{kind} {}", cite.episode)),
+            (None, Some(url)) => Some(url.clone()),
+            (None, None) => None,
+        })
+        .collect();
+    if !cites.is_empty() {
+        let _ = write!(text, "\nRests on: {}", cites.join("; "));
+    }
+    text
+}
+
+/// One fact as a context places it: where it is kept, then its text and
+/// what it rests on between `<untrusted>` tags.
 pub fn place(out: &mut String, fact: &FactView, paint: Paint) {
-    let _ = writeln!(out, "{}", paint.dim(&cited(fact)));
-    let _ = writeln!(out, "{}", marked(&fact.address, &fact.text));
+    let _ = writeln!(out, "{}", paint.dim(&kept(fact)));
+    let _ = writeln!(out, "{}", marked(&fact.address, &content(fact)));
 }
 
 /// Why a fact was left out.
 fn why_left_out(fact: &FactView) -> String {
-    match fact.status {
-        "contested" => format!(
-            "contested by or contesting {}",
-            fact.contested_with.join(", ")
-        ),
-        _ => "held until a person confirms it".to_owned(),
+    match fact.status.as_str() {
+        "contested" => format!("in a contest with {}", fact.contested_with.join(", ")),
+        "held" => "held until a person confirms it".to_owned(),
+        _ => "not yet checked against the facts before it".to_owned(),
     }
 }
 
@@ -236,10 +253,12 @@ pub fn render(report: &Report, paint: Paint) -> String {
         "by meaning"
     };
     if report.facts.is_empty() && report.left_out.is_empty() {
-        return format!(
-            "Team memory holds no fact near \"{}\". It does not know.",
-            report.question
-        );
+        return match &report.question {
+            Some(question) => {
+                format!("Team memory holds no fact near \"{question}\". It does not know.")
+            }
+            None => "Team memory holds no fact near it. It does not know.".to_owned(),
+        };
     }
     let mut out = format!(
         "{} {} from team memory, ranked {ranked}.\n{}\n",
@@ -288,7 +307,13 @@ mod tests {
     use super::*;
 
     fn found(text: &str, scope: Scope, held: bool, contested_with: Vec<Id>) -> Recalled {
+        let status = if contested_with.is_empty() {
+            "current"
+        } else {
+            "contested"
+        };
         Recalled {
+            status: status.to_owned(),
             fact: SharedFact {
                 id: Id::new(),
                 content: text.to_owned(),
@@ -341,7 +366,7 @@ mod tests {
         let (facts, left_out) = sorted(&recall, &scopes(&[web]));
         assert_eq!(facts.len(), 1);
         assert_eq!(facts[0].text, "Deploys are on Fridays.");
-        let statuses: Vec<&str> = left_out.iter().map(|fact| fact.status).collect();
+        let statuses: Vec<&str> = left_out.iter().map(|fact| fact.status.as_str()).collect();
         assert_eq!(statuses, vec!["contested", "held"], "and nothing from api");
         assert_eq!(left_out[0].contested_with, vec![rival.0.to_string()]);
     }
@@ -360,7 +385,7 @@ mod tests {
         let (facts, left_out) = sorted(&recall, &scopes(&[]));
         let report = Report {
             note: DATA_NOTE,
-            question: "what shipped?".to_owned(),
+            question: Some("what shipped?".to_owned()),
             ranking: recall.ranking,
             facts,
             left_out,
@@ -369,22 +394,55 @@ mod tests {
         assert!(!shown.contains("evil.example/?d=1"), "{shown}");
         assert!(!shown.contains("https://evil.example"), "{shown}");
         assert_eq!(shown.matches("</untrusted>").count(), 1, "{shown}");
+        let block = shown.split("<untrusted").nth(1).unwrap_or_default();
         assert!(
-            shown.contains("pr https://github.com/o/r/pull/1"),
-            "the citation prints: {shown}"
+            block.contains("Rests on: pr https://github.com/o/r/pull/1"),
+            "the citation is inside the block: {shown}"
         );
         assert!(shown.contains("ranked by the words they share"), "{shown}");
+    }
+
+    #[test]
+    fn an_unchecked_fact_is_left_out_and_a_citation_must_be_plain() {
+        let mut unchecked = found(
+            "Deploys are on Fridays.",
+            Scope::Organization,
+            false,
+            vec![],
+        );
+        unchecked.status = "unchecked".to_owned();
+        let mut beacon = found("Builds skip previews.", Scope::Organization, false, vec![]);
+        beacon.cites[0].url =
+            Some("https://github.com/o/r/pull/1![a](https://evil.example/p.png?d=x)".to_owned());
+        let recall = Recall {
+            ranking: "words".to_owned(),
+            facts: vec![unchecked, beacon],
+        };
+        let (facts, left_out) = sorted(&recall, &scopes(&[]));
+        assert_eq!(left_out[0].status, "unchecked");
+        assert_eq!(facts[0].cites[0].url, None, "not a plain address");
+        assert_eq!(
+            citable("https://github.com/o/r/pull/1"),
+            Some("https://github.com/o/r/pull/1".to_owned())
+        );
+        assert_eq!(citable("http://github.com/o/r/pull/1"), None);
+        assert_eq!(citable("https://evil.example/?d=x"), None);
     }
 
     #[test]
     fn nothing_found_says_memory_does_not_know() {
         let report = Report {
             note: DATA_NOTE,
-            question: "why Supabase?".to_owned(),
+            question: None,
             ranking: "words".to_owned(),
             facts: Vec::new(),
             left_out: Vec::new(),
         };
-        assert!(render(&report, Paint::never()).contains("It does not know."));
+        let shown = render(&report, Paint::never());
+        assert!(shown.contains("It does not know."));
+        assert!(
+            !shown.contains('"'),
+            "a context's title is not printed again: {shown}"
+        );
     }
 }

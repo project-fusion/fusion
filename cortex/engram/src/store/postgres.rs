@@ -138,6 +138,10 @@ const CONTESTS: &str = "
 
 const STEPS: &[&str] = &[MEMORY, MODEL, TRUST, CONTESTS];
 
+/// The most facts holding a word that [`Postgres::by_words`] ranks: the
+/// newest, so a word most facts hold costs no more than this many.
+pub const MATCHED: i64 = 1_000;
+
 /// The columns a fact is read from. `SELECT *` would also read the generated
 /// `vector` column, whose type a schema without `pgvector` does not have.
 macro_rules! fact_columns {
@@ -791,7 +795,8 @@ impl Postgres {
     /// `most`, the facts that hold the most of them, and the rarest, first.
     ///
     /// **The words are matched whole, in any case, through the word index**,
-    /// so the read costs the facts that hold a word and not every fact. Each
+    /// and only the newest [`MATCHED`] facts that hold one are ranked, so the
+    /// read's cost stays bounded however large memory grows. Each
     /// word must be letters and digits alone, as Recall's word ranking splits
     /// a question: anything else is left out, so no word is read as an
     /// operator. A caller ranks what this returns by its own measure.
@@ -820,14 +825,20 @@ impl Postgres {
             .query(concat!(
                 "SELECT ",
                 fact_columns!(),
-                " FROM facts, to_tsquery('simple', $1) AS asked
-                 WHERE superseded_by IS NULL
-                   AND to_tsvector('simple', content) @@ asked
-                   AND EXISTS (
-                       SELECT 1 FROM unnest($2::text[], $3::text[]) AS readable (kind, name)
-                       WHERE readable.kind = facts.scope
-                         AND readable.name IS NOT DISTINCT FROM facts.scope_name
-                   )
+                " FROM (
+                     SELECT ",
+                fact_columns!(),
+                ", asked FROM facts, to_tsquery('simple', $1) AS asked
+                     WHERE superseded_by IS NULL
+                       AND to_tsvector('simple', content) @@ asked
+                       AND EXISTS (
+                           SELECT 1 FROM unnest($2::text[], $3::text[]) AS readable (kind, name)
+                           WHERE readable.kind = facts.scope
+                             AND readable.name IS NOT DISTINCT FROM facts.scope_name
+                       )
+                     ORDER BY seq DESC
+                     LIMIT $5
+                 ) AS facts
                  ORDER BY ts_rank_cd(to_tsvector('simple', content), asked) DESC, seq DESC
                  LIMIT $4"
             ))
@@ -835,6 +846,7 @@ impl Postgres {
             .bind(scopes.iter().map(Scope::kind).collect::<Vec<_>>())
             .bind(scopes.iter().map(Scope::name).collect::<Vec<_>>())
             .bind(i64::try_from(most).unwrap_or(i64::MAX))
+            .bind(MATCHED)
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;

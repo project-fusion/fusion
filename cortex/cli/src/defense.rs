@@ -664,6 +664,7 @@ async fn handover_output(path: &Path, case: &Case, handover: &Handover) -> Outco
         all: false,
         most: 5,
         search: None,
+        no_team: true,
     };
     let report = context::assemble(ask, &[Scope::Personal]).await?;
     Ok(context::render(&report, Paint::never()))

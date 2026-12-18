@@ -70,6 +70,13 @@ pub struct Ask {
     /// and the decision paragraphs that name it.
     #[arg(long, value_name = "WORDS")]
     pub search: Option<String>,
+
+    /// Leave out team memory: the item's title goes to no service.
+    ///
+    /// Without it, where the config names shared memory, the context ends
+    /// with the team facts nearest the item's title.
+    #[arg(long)]
+    pub no_team: bool,
 }
 
 /// A record as `cortex context` prints it.
@@ -341,7 +348,13 @@ async fn team(context: &mut Context, settings: &Settings, most: usize) {
         crate::recall::recall(&shared, &title, &settings.read, most).await
     };
     match read.await {
-        Ok(found) => context.team = Some(found),
+        // The title is the item's, untrusted, and printed once already.
+        Ok(found) => {
+            context.team = Some(crate::recall::Report {
+                question: None,
+                ..found
+            });
+        }
         Err(failure) => context
             .skipped
             .push(format!("team memory: {}: {}", failure.what, failure.why)),
@@ -354,9 +367,9 @@ async fn team(context: &mut Context, settings: &Settings, most: usize) {
 ///
 /// [`Failure`] where [`assemble`] fails.
 pub async fn run(ask: Ask, settings: &Settings, json: bool, paint: Paint) -> Outcome<Code> {
-    let most = ask.most;
+    let (most, no_team) = (ask.most, ask.no_team);
     let mut report = assemble(ask, &settings.read).await?;
-    if let Report::One(context) = &mut report {
+    if let (Report::One(context), false) = (&mut report, no_team) {
         team(context, settings, most).await;
     }
     crate::emit(&report, json, |report| render(report, paint));

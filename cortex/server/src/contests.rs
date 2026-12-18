@@ -168,6 +168,32 @@ pub async fn recheck_parked(held: &Database, author: &str) -> Result<usize, Refu
     Ok(facts.len())
 }
 
+/// Which of `facts` the worker has checked for a contest. A fact not yet
+/// checked, or whose check was parked, is not, so recall can say it may be
+/// in a contest no one has found.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be read.
+pub async fn checked(
+    held: &Database,
+    facts: &[Uuid],
+) -> Result<std::collections::HashSet<Uuid>, Refusal> {
+    if facts.is_empty() {
+        return Ok(std::collections::HashSet::new());
+    }
+    let mut tx = held.begin().await.map_err(failed)?;
+    let ids: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT fact FROM contest_checks WHERE fact = ANY($1::uuid[]) AND checked_at IS NOT NULL",
+    )
+    .bind(facts)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(ids.into_iter().collect())
+}
+
 /// Every current fact's id, in the order they were written.
 ///
 /// # Errors

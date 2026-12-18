@@ -88,8 +88,10 @@ pub struct Recalled {
     /// By meaning, the cosine similarity; by words, the share of the fact's
     /// words the question holds.
     pub score: f32,
-    /// The facts on the other side of its open contests. A fact with any is
-    /// contested, and an agent leaves it out.
+    /// `current`; `contested`, in an open contest; or `unchecked`, not yet
+    /// checked for a contest. An agent uses only a current fact.
+    pub status: String,
+    /// The facts on the other side of its open contests.
     pub contested_with: Vec<Id>,
     pub cites: Vec<Cite>,
 }
@@ -464,6 +466,8 @@ impl Shared {
                 Ok(Recalled {
                     fact,
                     score,
+                    // A service from before statuses vouches for none.
+                    status: entry["status"].as_str().unwrap_or("unchecked").to_owned(),
                     contested_with,
                     cites,
                 })
