@@ -581,9 +581,11 @@ impl Worker {
         Ok(groups)
     }
 
-    /// Writes one pair a check found. From one person's own facts, the later
-    /// replaces the earlier unless the earlier is more trusted; from any
-    /// other call, it is a contest.
+    /// Writes one pair a check found. From one person's own facts, or one
+    /// source's (a newer statement of the same thing, such as each pin of a
+    /// dependency), the later replaces the earlier unless the earlier is more
+    /// trusted; any other pair is a contest, and a source's word never
+    /// replaces a person's.
     async fn record_pair(
         &self,
         store: &Postgres,
@@ -596,7 +598,15 @@ impl Worker {
         let (Some(later), Some(earlier)) = (later, earlier) else {
             return Ok(Recorded::Already);
         };
-        let written = if one_persons && earlier.trust <= later.trust {
+        let one_sources = {
+            let owners = store.owners(&[pair.fact, pair.earlier]).await?;
+            matches!(
+                (owners.get(&pair.fact), owners.get(&pair.earlier)),
+                (Some(later), Some(earlier))
+                    if later == earlier && fusion_cortex_engram::from_source(later)
+            )
+        };
+        let written = if (one_persons || one_sources) && earlier.trust <= later.trust {
             let replaced = store.supersede(pair.earlier, pair.fact).await?;
             if replaced {
                 // A replacement a re-check caused is recorded against it, so
