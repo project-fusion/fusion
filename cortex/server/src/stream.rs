@@ -157,6 +157,9 @@ async fn listening(
             channel = asked.recv() => {
                 let Some(channel) = channel else { return };
                 let listened = listener.listen(&channel).await;
+                if listened.is_err() && !reconnected(&mut listener, &notifier).await {
+                    return;
+                }
                 let Some(notifier) = notifier.upgrade() else { return };
                 // Listening may reconnect without saying so, losing what was
                 // notified meanwhile: every kept answer ends. A channel that
@@ -168,6 +171,7 @@ async fn listening(
                 }
             }
             note = listener.try_recv() => {
+                let weak = notifier.clone();
                 let Some(notifier) = notifier.upgrade() else { return };
                 match note {
                     Ok(Some(note)) if note.payload() == crate::stores::DROPPED => {
@@ -180,11 +184,43 @@ async fn listening(
                     Ok(None) => notifier.wake_all(),
                     Err(_) => {
                         notifier.wake_all();
-                        tokio::time::sleep(Duration::from_secs(1)).await;
+                        drop(notifier);
+                        if !reconnected(&mut listener, &weak).await {
+                            return;
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/// Makes the listening connection again after an error, and only then ends
+/// every kept answer: after a failed reconnect, the next use of `listener`
+/// would reconnect without saying so, and what was notified until then
+/// would be lost with nothing ending the answers read meanwhile. Waits a
+/// second between tries, longer after each up to a minute; false once the
+/// notifier is gone.
+async fn reconnected(listener: &mut sqlx::postgres::PgListener, notifier: &Weak<Notifier>) -> bool {
+    let mut wait = Duration::from_secs(1);
+    loop {
+        tokio::time::sleep(wait).await;
+        if notifier.strong_count() == 0 {
+            return false;
+        }
+        // A query reconnects the listener where it must, and listens on
+        // every channel again.
+        if sqlx::query("SELECT 1")
+            .execute(&mut *listener)
+            .await
+            .is_ok()
+        {
+            if let Some(notifier) = notifier.upgrade() {
+                notifier.wake_all();
+            }
+            return true;
+        }
+        wait = (wait * 2).min(Duration::from_secs(60));
     }
 }
 
