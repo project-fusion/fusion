@@ -64,6 +64,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -305,7 +306,30 @@ const installFromRegistry = (again = false) => {
     console.log('The registry does not show every package yet. Asking again in 20 seconds.')
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20_000)
     installFromRegistry(true)
+    return
   }
+
+  /* **An optional dependency whose tarball 404s gives no error either.** On
+     December 18, 2026, Helix 0.309.0's `helix-cli-linux-x64` showed in the
+     listing, the install three minutes after its publish got no tarball, and bun
+     dropped the package and reported success. The tarball was whole when asked
+     later, and the release stopped with the number spent. So a platform package
+     for this machine that did not land is asked again, within the same deadline,
+     from a clean install so the lockfile bun just wrote does not keep it out. */
+  const absent = packed.filter((name) => !existsSync(join(project, 'node_modules', name)))
+  if (registryTag === undefined || absent.length === 0) {
+    return
+  }
+  if (Date.now() - installStarted > VISIBLE_WITHIN_MS) {
+    return
+  }
+  console.log(
+    `Installed without ${absent.join(', ')}, whose tarball may lag its listing. Asking again in 20 seconds.`,
+  )
+  rmSync(join(project, 'node_modules'), { force: true, recursive: true })
+  rmSync(join(project, 'bun.lock'), { force: true })
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20_000)
+  installFromRegistry(true)
 }
 
 try {
@@ -382,7 +406,12 @@ const unplaced = []
 for (const name of packed) {
   const installed = join(project, 'node_modules', name)
   if (!existsSync(installed)) {
-    problems.push(`${name}: installed nothing. The tarball is not what the manifest describes.`)
+    problems.push(
+      registryTag === undefined
+        ? `${name}: installed nothing. The tarball is not what the manifest describes.`
+        : `${name}: installed nothing from the registry, within ${VISIBLE_WITHIN_MS / 60_000} minutes of asking. ` +
+            'A platform package is optional, so bun skips one whose tarball does not answer.',
+    )
     continue
   }
   const manifest = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'))
