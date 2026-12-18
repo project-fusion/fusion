@@ -4079,3 +4079,83 @@ async fn activity_names_the_source_item_kind_of_an_episode_so_a_week_counts_its_
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_graph_says_how_long_each_step_of_its_read_took() {
+    within(|world| async move {
+        a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let request = Request::builder()
+            .method(Method::GET)
+            .uri(format!(
+                "/v1/{}/graph?compact=1&most=10",
+                world.organization
+            ))
+            .header(
+                "authorization",
+                format!("Bearer {}", world.tokens["page-bob"]),
+            )
+            .body(Bytes::new())
+            .unwrap();
+        let response = world.server.respond(request).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let timing = response
+            .headers()
+            .get("server-timing")
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .to_owned();
+        for step in ["begin", "batch", "commit", "build", "shape", "write"] {
+            assert!(
+                timing.contains(&format!("{step};dur=")),
+                "{step} in {timing}"
+            );
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_graph_read_afresh_says_its_steps_and_one_from_memory_says_kept() {
+    keeping(|world| async move {
+        a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let timing = || async {
+            let request = Request::builder()
+                .method(Method::GET)
+                .uri(format!(
+                    "/v1/{}/graph?compact=1&most=10",
+                    world.organization
+                ))
+                .header(
+                    "authorization",
+                    format!("Bearer {}", world.tokens["page-bob"]),
+                )
+                .body(Bytes::new())
+                .unwrap();
+            world
+                .server
+                .respond(request)
+                .await
+                .headers()
+                .get("server-timing")
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or_default()
+                .to_owned()
+        };
+        let mut seen = Vec::new();
+        for _ in 0..100 {
+            let read = timing().await;
+            if read == "kept;dur=0" {
+                assert!(
+                    seen.iter()
+                        .any(|earlier: &String| earlier.contains("batch;dur=")),
+                    "a read afresh came first and said its steps: {seen:?}"
+                );
+                return;
+            }
+            seen.push(read);
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        panic!("no read came from memory: {seen:?}");
+    })
+    .await;
+}

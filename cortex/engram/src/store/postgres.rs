@@ -984,7 +984,7 @@ impl Postgres {
     ///
     /// [`Error::Storage`] if the database fails.
     pub async fn graph_newest(&self, reading: &Reading, most: usize) -> Result<(Graph, usize)> {
-        let (graph, total, _) = self.graph_read(reading, Some(most), None).await?;
+        let (graph, total, ..) = self.graph_read(reading, Some(most), None).await?;
         Ok((graph, total))
     }
 
@@ -993,7 +993,8 @@ impl Postgres {
     /// current facts it holds in all, and the rows `extra` selects in the
     /// same batch and snapshot. `extra` is a `SELECT` that may name `shown`,
     /// a table of the ids of the episodes the graph holds, so a reader of
-    /// its own tables beside the store's adds no round trip.
+    /// its own tables beside the store's adds no round trip. With them
+    /// comes how long each step of the read took.
     ///
     /// # Errors
     ///
@@ -1003,7 +1004,7 @@ impl Postgres {
         reading: &Reading,
         most: Option<usize>,
         extra: &str,
-    ) -> Result<(Graph, usize, Vec<PgRow>)> {
+    ) -> Result<(Graph, usize, Vec<PgRow>, ReadTimes)> {
         self.graph_read(reading, most, Some(extra)).await
     }
 
@@ -1120,9 +1121,19 @@ impl Postgres {
     /// The rows each statement of `batch` answers, sent as one batch in one
     /// repeatable-read snapshot.
     async fn answers(&self, batch: &[String]) -> Result<Vec<Vec<PgRow>>> {
+        Ok(self.answers_timed(batch).await?.0)
+    }
+
+    /// [`Postgres::answers`], with how long the snapshot took to begin, the
+    /// batch to answer, and the commit.
+    async fn answers_timed(&self, batch: &[String]) -> Result<(Vec<Vec<PgRow>>, ReadTimes)> {
         use futures_util::TryStreamExt as _;
 
+        let mut times = ReadTimes::default();
+        let started = std::time::Instant::now();
         let mut transaction = self.database.snapshot().await?;
+        times.begin = started.elapsed();
+        let asked = std::time::Instant::now();
         let mut sets: Vec<Vec<PgRow>> = vec![Vec::new()];
         {
             let mut answers =
@@ -1138,7 +1149,10 @@ impl Postgres {
                 }
             }
         }
+        times.batch = asked.elapsed();
+        let committing = std::time::Instant::now();
         transaction.commit().await.map_err(storage_error)?;
+        times.commit = committing.elapsed();
         if sets.len() < batch.len() {
             return Err(Error::Storage(
                 "the graph's batch answered short".to_owned(),
@@ -1147,7 +1161,7 @@ impl Postgres {
         // Each statement's rows end at its result; past the last there are
         // none.
         sets.truncate(batch.len());
-        Ok(sets)
+        Ok((sets, times))
     }
 
     /// The graph `reading` reads, of every fact or of the newest `most`
@@ -1163,9 +1177,10 @@ impl Postgres {
         reading: &Reading,
         most: Option<usize>,
         extra: Option<&str>,
-    ) -> Result<(Graph, usize, Vec<PgRow>)> {
+    ) -> Result<(Graph, usize, Vec<PgRow>, ReadTimes)> {
         let batch = self.graph_batch(reading, most, extra)?;
-        let mut sets = self.answers(&batch).await?;
+        let (mut sets, mut times) = self.answers_timed(&batch).await?;
+        let building = std::time::Instant::now();
         let extra = if extra.is_some() {
             sets.pop().unwrap_or_default()
         } else {
@@ -1225,7 +1240,13 @@ impl Postgres {
         }
         graph.seq = newest;
         graph.owners = owners;
-        Ok((graph, usize::try_from(total).unwrap_or_default(), extra))
+        times.build = building.elapsed();
+        Ok((
+            graph,
+            usize::try_from(total).unwrap_or_default(),
+            extra,
+            times,
+        ))
     }
 
     /// Whether the facts `a` and `b` are in contest, either way, in a
@@ -2641,6 +2662,17 @@ pub struct Change {
     /// `recorded` for an episode; `current`, `held`, `contested` or
     /// `superseded` for a fact; `forgotten` for either.
     pub state: String,
+}
+
+/// How long each step of a batched read took: beginning its snapshot,
+/// the batch's answer (one round trip, and the database's work), the
+/// commit, and building what was read.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ReadTimes {
+    pub begin: std::time::Duration,
+    pub batch: std::time::Duration,
+    pub commit: std::time::Duration,
+    pub build: std::time::Duration,
 }
 
 /// A page of a shared store's current facts, and where the change log stood

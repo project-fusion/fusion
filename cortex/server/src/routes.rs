@@ -312,7 +312,41 @@ fn kept_key(caller: &Caller, path: &str, parameters: &HashMap<String, String>) -
     )
 }
 
-/// A kept answer, sent again.
+/// `sent` with a `Server-Timing` header saying how long each step of a
+/// graph's read took, for a reader's tools: the snapshot's begin, the batch,
+/// the commit, building the graph, shaping the answer, and writing it out.
+fn timed(
+    sent: &mut Response<Body>,
+    times: fusion_cortex_engram::store::ReadTimes,
+    shaped: std::time::Duration,
+    written: std::time::Duration,
+) {
+    let ms = |taken: std::time::Duration| taken.as_secs_f64() * 1000.0;
+    let timing = format!(
+        "begin;dur={:.1}, batch;dur={:.1}, commit;dur={:.1}, build;dur={:.1}, shape;dur={:.1}, write;dur={:.1}",
+        ms(times.begin),
+        ms(times.batch),
+        ms(times.commit),
+        ms(times.build),
+        ms(shaped),
+        ms(written),
+    );
+    if let Ok(value) = hyper::header::HeaderValue::from_str(&timing) {
+        sent.headers_mut().insert("server-timing", value);
+    }
+}
+
+/// A kept answer found in memory, sent again: it read nothing, and its
+/// timing says so.
+fn from_memory(mut kept: crate::kept::Kept) -> Response<Body> {
+    kept.headers.insert(
+        "server-timing",
+        hyper::header::HeaderValue::from_static("kept;dur=0"),
+    );
+    again(kept)
+}
+
+/// A kept answer, sent.
 fn again(kept: crate::kept::Kept) -> Response<Body> {
     let mut response = Response::new(http_body_util::BodyExt::boxed_unsync(
         http_body_util::Full::new(kept.body),
@@ -652,7 +686,7 @@ impl Server {
             .as_deref()
             .and_then(|key| self.kept()?.get(organization, key, refreshed.is_none()));
         if let Some(kept) = found {
-            return Ok(again(kept));
+            return Ok(from_memory(kept));
         }
         let writes = route.writes(request.method());
         let under = match &key {
@@ -1145,11 +1179,12 @@ impl Server {
             .map(|most: usize| most.clamp(1, GRAPH_MOST));
         // The source links of the episodes it shows come in the same batch,
         // in no second read.
-        let (graph, total, links) = on
+        let (graph, total, links, times) = on
             .store
             .graph_with(&reading, most, sources::ORIGINS_SHOWN)
             .await
             .map_err(stored)?;
+        let shaping = std::time::Instant::now();
         let total = most.map(|_| total);
         let compact = asked.get("compact").map(String::as_str) == Some("1");
         // Where each episode the graph holds came from, for those a source
@@ -1200,7 +1235,10 @@ impl Server {
             body["total"] = json!(total);
             body["capped"] = json!(total > graph.facts.len());
         }
+        let shaped = shaping.elapsed();
+        let writing = std::time::Instant::now();
         let mut sent = answer(StatusCode::OK, body);
+        timed(&mut sent, times, shaped, writing.elapsed());
         if partial {
             sent.headers_mut().insert(
                 UNKEPT,
