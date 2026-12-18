@@ -3452,17 +3452,22 @@ async fn an_owner_puts_finished_checks_back_before_a_time_and_can_count_first() 
             vec![vec![early.id.0]],
             "one row, for the call that changed something"
         );
+    })
+    .await;
+}
 
-        // A dry run says until when a run is refused, and a cap of nothing is refused.
-        let (_, answer) = world
-            .call(
-                "cli-dana",
-                Method::POST,
-                "contests/recheck",
-                json!({ "dry": true, "most": 1 }),
-            )
-            .await;
-        assert!(answer["cooldown_until"].is_string(), "{answer}");
+#[tokio::test]
+async fn a_recheck_waits_after_one_that_changed_something_and_a_dry_run_says_until_when() {
+    within(|world| async move {
+        let fact = a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        sqlx::query("INSERT INTO contest_checks (fact, attempts) VALUES ($1, 3)")
+            .bind(fact.id.0)
+            .execute(&mut *transaction)
+            .await
+            .unwrap();
+        transaction.commit().await.unwrap();
         assert_eq!(
             world
                 .call(
@@ -3473,8 +3478,27 @@ async fn an_owner_puts_finished_checks_back_before_a_time_and_can_count_first() 
                 )
                 .await
                 .0,
-            StatusCode::BAD_REQUEST
+            StatusCode::BAD_REQUEST,
+            "a cap of nothing"
         );
+        let (status, answer) = world
+            .call("cli-dana", Method::POST, "contests/recheck", json!({}))
+            .await;
+        assert_eq!(
+            (status, answer["rechecked"].clone()),
+            (StatusCode::OK, json!(1))
+        );
+        let (status, answer) = world
+            .call(
+                "cli-dana",
+                Method::POST,
+                "contests/recheck",
+                json!({ "dry": true, "most": 1 }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert!(answer["cooldown_until"].is_string(), "{answer}");
+        assert_eq!(answer["most"], 1);
     })
     .await;
 }
