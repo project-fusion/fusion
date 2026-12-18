@@ -11,14 +11,20 @@
 //! trust policy, and the organization's own settings are kept apart from the
 //! change log, each as its latest state. The page lists those whose time
 //! falls in the span, with who made them, so a leader sees who changed what
-//! memory trusts. A source or setting changed twice in the span shows its
-//! last change. A source approved again keeps only its latest approval.
+//! memory trusts. **It is not a full history**: a source or setting changed
+//! twice in the span shows only its last change, and a trust policy turned
+//! off or stopped, and a source forgotten, keep no time and are not listed.
+//! An append-only log of these changes would list every one.
+//!
+//! **Paging reads one span.** The first page's answer names `since` and
+//! `until`; a later page names them with `before`, so the span does not
+//! move as time passes between pages.
 //!
 //! **Who reads it.** Every member, as every member reads the graph and the
 //! stream: a shared store's scopes are the organization's and its projects',
 //! all read by every member, held facts labeled.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use chrono::{DateTime, Duration, Utc};
 use fusion_cortex_core::postgres::Database;
@@ -35,9 +41,10 @@ pub const SPAN: Duration = Duration::days(92);
 /// The span a read covers where it names no start.
 pub const WEEK: Duration = Duration::days(7);
 
-/// The most rows one page holds, and the number a read gives where it asks
-/// for none.
+/// The most rows one page holds.
 pub const MOST: usize = 500;
+
+/// The rows a page holds where a read asks for no number.
 pub const PAGE: usize = 200;
 
 /// The kinds the change log writes, which `kinds=` may name.
@@ -84,6 +91,12 @@ impl Span {
         most: Option<&str>,
         now: DateTime<Utc>,
     ) -> Result<Self, String> {
+        if before.is_some() && (since.is_none() || until.is_none()) {
+            return Err(
+                "Name since and until with before, as the first page gave them, so every page reads one span."
+                    .to_owned(),
+            );
+        }
         let time = |text: &str| {
             DateTime::parse_from_rfc3339(text)
                 .map(|at| at.with_timezone(&Utc))
@@ -223,23 +236,34 @@ pub async fn settings_changed(
     .map_err(failed)?;
     tx.commit().await.map_err(failed)?;
     let mut changed: Vec<(DateTime<Utc>, Value)> = Vec::new();
-    // A source's approval, by its own page or by a request's yes, is its
-    // grant's; a yes that replaced its writer says so.
-    let mut new_writer: HashSet<String> = HashSet::new();
+    // A request's yes writes the grant with the same person and time, so a
+    // grant written with them was that yes: a source approved, or its writer
+    // replaced. Any other write of a grant is an owner or admin approving a
+    // source on its own page, or changing one, which the grant cannot tell
+    // apart.
+    let mut yeses: HashMap<(String, String, DateTime<Utc>), bool> = HashMap::new();
     for row in &decided {
         let state: String = row.try_get("state").map_err(failed)?;
-        let replaces: bool = row.try_get("replaces").map_err(failed)?;
-        if state == "approved" && replaces {
-            new_writer.insert(row.try_get("name").map_err(failed)?);
+        let by: Option<String> = row.try_get("decided_by").map_err(failed)?;
+        if let (true, Some(by)) = (state == "approved", by) {
+            yeses.insert(
+                (
+                    row.try_get("name").map_err(failed)?,
+                    by,
+                    row.try_get("decided_at").map_err(failed)?,
+                ),
+                row.try_get("replaces").map_err(failed)?,
+            );
         }
     }
     for row in &approved {
         let at: DateTime<Utc> = row.try_get("approved_at").map_err(failed)?;
         let name: String = row.try_get("name").map_err(failed)?;
-        let kind = if new_writer.contains(&name) {
-            "source.writer_replaced"
-        } else {
-            "source.approved"
+        let by: String = row.try_get("approved_by").map_err(failed)?;
+        let kind = match yeses.get(&(name.clone(), by.clone(), at)) {
+            Some(true) => "source.writer_replaced",
+            Some(false) => "source.approved",
+            None => "source.changed",
         };
         changed.push((
             at,
@@ -247,7 +271,7 @@ pub async fn settings_changed(
                 "at": at,
                 "kind": kind,
                 "source": name,
-                "by": row.try_get::<String, _>("approved_by").map_err(failed)?,
+                "by": by,
             }),
         ));
     }
@@ -345,8 +369,8 @@ mod tests {
     fn kinds_before_and_most_are_checked() {
         let now = at("2026-12-18T12:00:00Z");
         let span = Span::of(
-            None,
-            None,
+            Some("2026-12-11T00:00:00Z"),
+            Some("2026-12-18T00:00:00Z"),
             Some("42"),
             Some("fact.contested,fact.asserted,fact.contested"),
             Some("50"),
@@ -357,7 +381,13 @@ mod tests {
         assert_eq!(span.kinds, vec!["fact.contested", "fact.asserted"]);
         assert_eq!(span.most, 50);
         assert!(Span::of(None, None, None, Some("fact.anything"), None, now).is_err());
-        assert!(Span::of(None, None, Some("0"), None, None, now).is_err());
+        let week = (Some("2026-12-11T00:00:00Z"), Some("2026-12-18T00:00:00Z"));
+        assert!(Span::of(week.0, week.1, Some("0"), None, None, now).is_err());
+        assert!(
+            Span::of(None, None, Some("42"), None, None, now).is_err(),
+            "a later page names its span"
+        );
+        assert!(Span::of(week.0, None, Some("42"), None, None, now).is_err());
         assert!(Span::of(None, None, None, None, Some("501"), now).is_err());
         assert!(Span::of(None, None, None, None, Some("0"), now).is_err());
     }

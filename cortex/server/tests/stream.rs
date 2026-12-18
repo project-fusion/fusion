@@ -366,8 +366,21 @@ async fn activity_reads_a_span_of_the_log_newest_first_in_pages() {
         let (_, first) = world.activity(&member, "?most=1").await;
         let next = first["next"].as_i64().expect("a full page names the next");
         assert_eq!(first["changes"][0]["seq"].as_i64(), Some(seqs[0]));
-        let (_, second) = world
+        let span = format!(
+            "since={}&until={}",
+            first["since"].as_str().unwrap(),
+            first["until"].as_str().unwrap()
+        );
+        let (status, moving) = world
             .activity(&member, &format!("?most=1&before={next}"))
+            .await;
+        assert_eq!(
+            status,
+            StatusCode::BAD_REQUEST,
+            "a later page names its span: {moving}"
+        );
+        let (_, second) = world
+            .activity(&member, &format!("?most=1&before={next}&{span}"))
             .await;
         assert_eq!(second["changes"][0]["seq"].as_i64(), Some(seqs[1]));
         assert_eq!(
@@ -410,7 +423,7 @@ async fn activity_refuses_a_bad_span_and_anyone_not_a_member() {
             "?since=2026-01-01T00:00:00Z&until=2026-12-01T00:00:00Z",
             "?kinds=fact.made-up",
             "?most=0",
-            "?before=-3",
+            "?since=2026-12-11T00:00:00Z&until=2026-12-12T00:00:00Z&before=-3",
         ] {
             let (status, _) = world.activity(&member, query).await;
             assert_eq!(status, StatusCode::BAD_REQUEST, "{query}");
