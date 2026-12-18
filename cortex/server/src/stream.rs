@@ -156,8 +156,8 @@ async fn listening(
         tokio::select! {
             channel = asked.recv() => {
                 let Some(channel) = channel else { return };
-                let listened = listener.listen(&channel).await;
-                if listened.is_err() && !reconnected(&mut listener, &notifier).await {
+                let heard = listener.listen(&channel).await;
+                if heard.is_err() && !reconnected(&mut listener, &notifier).await {
                     return;
                 }
                 let Some(notifier) = notifier.upgrade() else { return };
@@ -166,7 +166,7 @@ async fn listening(
                 // cannot be listened on is read every KEEPALIVE, and never
                 // confirmed, so nothing is kept under it.
                 notifier.wake_all();
-                if listened.is_ok() {
+                if heard.is_ok() {
                     notifier.listened(channel);
                 }
             }
