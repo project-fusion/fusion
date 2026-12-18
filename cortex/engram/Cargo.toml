@@ -13,7 +13,7 @@ default = ["consolidate", "postgres", "sqlite"]
 # and records each step in Trace.
 consolidate = ["dep:fusion-cortex-extract", "dep:fusion-cortex-trace", "dep:schemars"]
 # The Postgres store, for a local database or a hosted one by its URL.
-postgres = ["dep:sqlx", "dep:tokio", "fusion-cortex-core/postgres", "sqlx/postgres"]
+postgres = ["dep:futures-util", "dep:sqlx", "dep:tokio", "fusion-cortex-core/postgres", "sqlx/postgres"]
 # The client of hosted team memory: what Hartley and `cortex` reach an
 # organization's shared memory through, over HTTPS.
 shared = ["dep:reqwest"]
@@ -25,6 +25,8 @@ async-trait.workspace = true
 chrono.workspace = true
 fusion-cortex-extract = { workspace = true, optional = true }
 fusion-cortex-trace = { workspace = true, optional = true }
+# A graph's reads sent as one batch, read back statement by statement.
+futures-util = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }
 schemars = { workspace = true, optional = true }
 serde.workspace = true
