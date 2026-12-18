@@ -42,7 +42,7 @@ import '../../checkbox/index.js'
  * @csspart live - A live region that repeats the empty and loading text, and says each step of a move, so screen readers announce it when it changes. Visually hidden in the styled tier.
  * @csspart table - The grid.
  *
- * @cssproperty --table-bleed - How far the headings' fill and a row's fill reach past their words. Defaults to `--helix-space-row-bleed`, which follows the density. No effect with `bleed="none"`.
+ * @cssproperty --table-bleed - How far the headings' fill and a row's fill reach past their words. Defaults to `--helix-space-row-bleed`, which follows the density, and `--helix-space-fill-outdent`, which does not, inside a `data-keyline` region. No effect with `bleed="none"`.
  * @cssproperty --table-block-size - How tall the table's box is while `windowed`, when it scrolls its rows. 24em by default.
  * @cssproperty --table-columns - Track list for the columns. It overrides the track list worked out from the columns.
  * @cssproperty --table-drag-preview-background-color - The fill behind the copy of a row a pointer drags.

@@ -294,3 +294,36 @@ describe('a data table with `bleed`', () => {
     },
   )
 })
+
+/* The keyline rule of December 18, 2026: a `data-keyline` region sets its
+   content 24px in, and a list or a data table in it hangs a row's fill 12px
+   before the keyline at every density. */
+describe('a `data-keyline` region', () => {
+  geometry('puts a list’s words on the keyline and its fill 12px before it', async () => {
+    for (const density of ['sm', 'md', 'lg']) {
+      const region = await mount(
+        `<section data-density="${density}" data-keyline><helix-list bleed label="Inbox"><helix-list-item current="page">One</helix-list-item></helix-list></section>`,
+      )
+      await settleAll(region)
+      const edge = box(region).left
+      const item = region.querySelector('helix-list-item')
+      expect(wordsAt(item as Node) - edge).toBeCloseTo(24, 0)
+      expect(box(partOf(item, 'row')).left - edge).toBeCloseTo(12, 0)
+    }
+  })
+
+  geometry('hangs a data table’s row fill by the same 12px', async () => {
+    const region = await mount(
+      `<section data-keyline><helix-data-table label="Services">
+        <helix-table-column field="name">Name</helix-table-column>
+      </helix-data-table></section>`,
+    )
+    const host = region.querySelector('helix-data-table') as HTMLElement & {
+      rows: readonly Record<string, unknown>[]
+    }
+    host.rows = [{ name: 'api' }]
+    await settleAll(region)
+    expect(box(host).left - box(region).left).toBeCloseTo(24, 0)
+    expect(box(partOf(host, 'table')).left).toBeCloseTo(box(host).left - 12, 0)
+  })
+})

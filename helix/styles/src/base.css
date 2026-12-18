@@ -1002,6 +1002,52 @@ helix-button-group[orientation="vertical"]:not([layout="spaced"]) > button:not(:
   }
 }
 
+/* **A region on the content keyline**, the owner's rule of December 18, 2026.
+   Three parts, and `data-keyline` carries the two that are spacing:
+
+   1. Content starts on one keyline, `--helix-space-keyline`, 24px: headings,
+      group labels, avatars, icons, and the words of each row. The region takes
+      it as its inline padding.
+   2. A bordered control, such as a button, a field, a select, or a framed
+      switch, puts its outer edge on the keyline and pads its label inside. A
+      borderless one, such as a ghost button, puts its words there. Nothing
+      here does that: a bordered control already sits on its container's edge.
+   3. A selected, hover, or focus fill hangs `--helix-space-fill-outdent`,
+      12px, past the keyline, so the words inside it stay on the line. The
+      families whose rows sit in a pane take it as their bleed: a List or a
+      Tree with `bleed`, and a Table or a Data Table unless `bleed="none"`.
+
+   **Each family's own hook carries the outdent.** `--helix-space-row-bleed`
+   is inherited by everything under the region, a Menu's or a Select's panel
+   included, and a floating panel keeps its own inset: a menu item's margin
+   is the field inset less the bleed, so at 12 it comes to nothing and the
+   fill spans the panel. The hook names one family, so a Menu in a List row
+   keeps its own reach. The outdent does not follow the density, so a density
+   region inside the keyline keeps it.
+
+   All at no specificity, so a class of yours wins. Toggle Group, Tabs, and
+   Navigation take `bleed` on the element instead: a segmented track hangs by
+   the outdent only where you say it starts a line. */
+:where([data-keyline]) {
+  padding-inline: var(--helix-space-keyline);
+}
+
+:where([data-keyline]) :where(helix-list) {
+  --list-bleed: var(--helix-space-fill-outdent);
+}
+
+:where([data-keyline]) :where(helix-tree) {
+  --tree-bleed: var(--helix-space-fill-outdent);
+}
+
+:where([data-keyline]) :where(helix-table) {
+  --table-bleed: var(--helix-space-fill-outdent);
+}
+
+:where([data-keyline]) :where(helix-data-table) {
+  --data-table-bleed: var(--helix-space-fill-outdent);
+}
+
 helix-toggle::part(item) {
   align-items: center;
   background: none;
