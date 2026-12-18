@@ -37,6 +37,16 @@ pub const KNOWN: usize = 500;
 pub const MANY: usize = 100;
 
 /// `POST facts/confirm`'s and `POST facts/forget`'s body: the facts, by id.
+/// What `POST contests/recheck` asks: which checks to put back, or only how many.
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Recheck {
+    #[serde(default)]
+    checked_before: Option<chrono::DateTime<Utc>>,
+    #[serde(default)]
+    dry: bool,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Many {
@@ -1093,13 +1103,35 @@ impl Server {
     /// could not finish. Each fact is checked once more, and paid for again;
     /// the service logs who asked and which facts, and refuses another
     /// re-check within an hour of one that put facts back.
+    ///
+    /// With `{"checked_before": time}` it puts back the facts whose check
+    /// finished before then too, and with `{"dry": true}` it only counts
+    /// what it would put back, changing and logging nothing.
     async fn recheck_parked(on: &On<'_>) -> Answered {
         if on.caller.role != crate::authorize::Role::Owner {
             return Err(Refusal::forbidden(
                 "Only an owner checks parked facts again.",
             ));
         }
-        let facts = crate::contests::recheck_parked(&on.held, &on.caller.author()).await?;
+        let body = on.request.body();
+        let Recheck {
+            checked_before,
+            dry,
+        } = if body.is_empty() {
+            Recheck::default()
+        } else {
+            serde_json::from_slice(body).map_err(|_| {
+                bad("Send {} or {\"checked_before\": an RFC 3339 time, \"dry\": true}.")
+            })?
+        };
+        if checked_before.is_some_and(|at| at > Utc::now()) {
+            return Err(bad("checked_before is a time in the past."));
+        }
+        if dry {
+            let facts = crate::contests::rechecking(&on.held, checked_before).await?;
+            return Ok(answer(StatusCode::OK, json!({ "would_recheck": facts })));
+        }
+        let facts = crate::contests::recheck(&on.held, &on.caller.author(), checked_before).await?;
         Ok(answer(StatusCode::OK, json!({ "rechecked": facts })))
     }
 

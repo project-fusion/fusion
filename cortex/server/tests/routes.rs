@@ -3367,3 +3367,88 @@ async fn a_kept_read_ends_at_a_write_through_the_service_and_at_a_change() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn an_owner_puts_finished_checks_back_before_a_time_and_can_count_first() {
+    within(|world| async move {
+        let early = a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let late = a_fact(&world, "alice", "share", "Deploys are on Mondays.").await;
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        sqlx::query(
+            "INSERT INTO contest_checks (fact, attempts, checked_at) VALUES
+                 ($1, 0, now() - interval '2 days'), ($2, 0, now() - interval '1 hour')",
+        )
+        .bind(early.id.0)
+        .bind(late.id.0)
+        .execute(&mut *transaction)
+        .await
+        .unwrap();
+        transaction.commit().await.unwrap();
+        let cutoff = (Utc::now() - chrono::Duration::days(1)).to_rfc3339();
+
+        let (status, answer) = world
+            .call(
+                "cli-dana",
+                Method::POST,
+                "contests/recheck",
+                json!({ "checked_before": (Utc::now() + chrono::Duration::hours(1)).to_rfc3339() }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}: a time to come");
+        let (status, answer) = world
+            .call(
+                "cli-dana",
+                Method::POST,
+                "contests/recheck",
+                json!({ "checked_before": cutoff, "dry": true }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(
+            answer["would_recheck"], 1,
+            "the check finished before the time"
+        );
+        let (status, answer) = world
+            .call(
+                "cli-dana",
+                Method::POST,
+                "contests/recheck",
+                json!({ "checked_before": cutoff }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(
+            answer["rechecked"], 1,
+            "a dry run changed nothing and started no wait"
+        );
+
+        let mut transaction = held.begin().await.unwrap();
+        let rows: Vec<(Uuid, Option<chrono::DateTime<Utc>>)> =
+            sqlx::query_as("SELECT fact, checked_at FROM contest_checks")
+                .fetch_all(&mut *transaction)
+                .await
+                .unwrap();
+        let log: Vec<Vec<Uuid>> = sqlx::query_scalar("SELECT facts FROM contest_rechecks")
+            .fetch_all(&mut *transaction)
+            .await
+            .unwrap();
+        transaction.commit().await.unwrap();
+        assert!(
+            rows.iter()
+                .any(|(fact, at)| *fact == early.id.0 && at.is_none()),
+            "the early check is to do again"
+        );
+        assert!(
+            rows.iter()
+                .any(|(fact, at)| *fact == late.id.0 && at.is_some()),
+            "a check since the time stands"
+        );
+        assert_eq!(
+            log,
+            vec![vec![early.id.0]],
+            "one row, for the call that changed something"
+        );
+    })
+    .await;
+}
