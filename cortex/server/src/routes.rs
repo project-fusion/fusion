@@ -2183,6 +2183,12 @@ impl Server {
             let before = sources::held_item(&on.held, name, &item.key).await?;
             match before {
                 Some(held) if held.hash == hash => {
+                    // A row kept before items had a kind takes the one its
+                    // source sends now: the same approved kind, so nothing
+                    // is written and nothing counts against a limit.
+                    if held.kind.is_none() {
+                        sources::keep_kind(&on.held, name, &item.key, &item.kind).await?;
+                    }
                     // The same text: only its details may have changed.
                     if sources::details_differ(item, &held) {
                         changed.push((item, held));

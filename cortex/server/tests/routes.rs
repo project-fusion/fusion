@@ -4283,3 +4283,70 @@ async fn a_decisions_details_are_kept_changed_alone_and_read_back_with_its_facts
     })
     .await;
 }
+
+#[tokio::test]
+async fn an_item_kept_before_items_had_a_kind_takes_the_kind_its_source_sends_again() {
+    within(|world| async move {
+        world
+            .call(
+                "page-carol",
+                Method::PUT,
+                "sources/decisions",
+                json!({ "scopes": ["helix"], "kinds": ["decision"], "writer": "owner" }),
+            )
+            .await;
+        let token = world.source_token("cli-carol", "decisions").await.unwrap();
+        let decision = item(
+            "decision:OLD",
+            "decision",
+            "helix",
+            "Asked: Keep the legend?",
+            "person:owner",
+        );
+        let (status, answer) = world
+            .call_with(
+                &token,
+                Method::POST,
+                "sources/decisions/episodes",
+                json!({ "items": [decision.clone()] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        // As a row written before the kind was kept.
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        sqlx::query("UPDATE source_items SET kind = NULL WHERE key = 'decision:OLD'")
+            .execute(&mut *transaction)
+            .await
+            .unwrap();
+        transaction.commit().await.unwrap();
+        let (_, read) = world
+            .call("cli-bob", Method::GET, "items?kind=decision", json!({}))
+            .await;
+        assert_eq!(
+            read["items"],
+            json!([]),
+            "a row with no kind is not read as a decision"
+        );
+
+        let (status, answer) = world
+            .call_with(
+                &token,
+                Method::POST,
+                "sources/decisions/episodes",
+                json!({ "items": [decision] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(
+            (answer["written"].clone(), answer["updated"].clone()),
+            (json!(0), json!(0)),
+            "{answer}"
+        );
+        let (_, read) = world
+            .call("cli-bob", Method::GET, "items?kind=decision", json!({}))
+            .await;
+        assert_eq!(read["items"][0]["key"], "decision:OLD", "{read}");
+    })
+    .await;
+}
