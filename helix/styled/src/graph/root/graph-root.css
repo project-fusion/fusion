@@ -191,7 +191,7 @@
    from the Workbench review, December 17, 2026). The graph's `material`
    decides the fill, the blur, and the edge, and the zoom column and every
    legend group draw the same three. Solid is the overlay a floating panel is
-   drawn on, with its floating edge. */
+   drawn on. Glass and clear add the theme's lit edge to the column's lift. */
 [part="region"] {
   --_graph-control-backdrop: none;
   --_graph-control-edge: var(--helix-color-border-floating);
@@ -199,14 +199,13 @@
     --viewport-control-background-color,
     var(--helix-color-surface-overlay)
   );
-  --_graph-control-lift: var(--helix-shadow-floating);
 }
 
 :host([material="glass"]) [part="region"] {
   --_graph-control-backdrop: var(--helix-material-backdrop);
   --_graph-control-edge: var(--helix-material-border);
   --_graph-control-fill: var(--viewport-control-background-color, var(--helix-material-panel));
-  --_graph-control-lift: var(--helix-material-highlight), var(--helix-shadow-floating);
+  --_graph-control-highlight: var(--helix-material-highlight);
 }
 
 :host([material="frosted"]) [part="region"] {
@@ -222,7 +221,7 @@
   --_graph-control-backdrop: var(--helix-material-clear-backdrop);
   --_graph-control-edge: var(--helix-material-border);
   --_graph-control-fill: var(--viewport-control-background-color, var(--helix-material-clear));
-  --_graph-control-lift: var(--helix-material-highlight), var(--helix-shadow-floating);
+  --_graph-control-highlight: var(--helix-material-highlight);
 }
 
 /* **The zoom column is one surface**, the controls stacked in it with a
@@ -230,7 +229,9 @@
    keeps its material for its ink and its press, and gives its own ground,
    edge, and lift to the column: as separate squares, three raised buttons
    read as three things over the drawing. The buttons at either end take the
-   column's corner, less its edge, so a hover fills the corner it is in.
+   column's corner, less its edge, so a hover fills the corner it is in. The
+   column floats, so it takes the floating corner, edge, and lift, with the
+   edge and the lift behind hooks.
    `transparent` draws no surface, and its buttons stand apart as before. */
 :host(:not([material="transparent"])) [part="controls"]:not(:has([part="pan-up"])) {
   --icon-button-backdrop: none;
@@ -248,13 +249,19 @@
   --icon-button-border-width: 0px;
   --icon-button-radius: var(--helix-radii-none);
   --icon-button-shadow: 0 0 0 transparent;
-  --_graph-control-corner: calc(var(--helix-radii-sm) - var(--helix-border-thin));
+  --_graph-control-corner: calc(
+    var(--helix-radii-floating) -
+    var(--graph-controls-border-width, var(--helix-border-floating))
+  );
 
   backdrop-filter: var(--_graph-control-backdrop);
   background-color: var(--_graph-control-fill);
-  border: var(--helix-border-thin) solid var(--_graph-control-edge);
-  border-radius: var(--helix-radii-sm);
-  box-shadow: var(--_graph-control-lift);
+  border: var(--graph-controls-border-width, var(--helix-border-floating)) solid
+    var(--_graph-control-edge);
+  border-radius: var(--helix-radii-floating);
+  box-shadow:
+    var(--_graph-control-highlight, 0 0 0 transparent),
+    var(--graph-controls-shadow, var(--helix-shadow-floating));
   gap: var(--helix-space-none);
 }
 

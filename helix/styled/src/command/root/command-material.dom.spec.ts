@@ -43,7 +43,7 @@ describe('command material', () => {
 describe('command under a theme material', () => {
   type Host = HTMLElement & {
     label: string
-    material?: string
+    material?: string | undefined
     updateComplete: Promise<boolean>
   }
 
