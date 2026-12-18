@@ -71,15 +71,18 @@ pub(crate) enum Tick {
 
 impl Beats {
     /// What to do at `now`.
-    pub(crate) fn tick(&mut self, now: Instant) -> Tick {
+    pub(crate) fn tick(&self, now: Instant) -> Tick {
         match self.sent {
             Some(sent) if now.saturating_duration_since(sent) >= LATE => Tick::Lost,
             Some(_) => Tick::Wait,
-            None => {
-                self.sent = Some(now);
-                Tick::Send
-            }
+            None => Tick::Send,
         }
+    }
+
+    /// A heartbeat was sent, its notification committed, at `now`: its
+    /// lateness counts from here, so a slow send is no dead connection.
+    pub(crate) fn sent(&mut self, now: Instant) {
+        self.sent = Some(now);
     }
 
     /// A heartbeat came back at `now`.
@@ -242,13 +245,15 @@ async fn listening(
                 match tick {
                     Tick::Send => {
                         // Through the pool, so it travels to the listener as
-                        // any write's notification does.
-                        let sent = sqlx::query("SELECT pg_notify($1, '')")
+                        // any write's notification does, and no longer than
+                        // LATE: a send that cannot finish leaves the
+                        // connection counted unhealthy, never the loop stuck.
+                        let send = sqlx::query("SELECT pg_notify($1, '')")
                             .bind(&heartbeat)
-                            .execute(&pool)
-                            .await;
-                        if sent.is_err() {
-                            alive.beats().restarted();
+                            .execute(&pool);
+                        match tokio::time::timeout(LATE, send).await {
+                            Ok(Ok(_)) => alive.beats().sent(Instant::now()),
+                            _ => alive.beats().restarted(),
                         }
                     }
                     Tick::Wait => {}
@@ -273,8 +278,13 @@ async fn listening(
             channel = asked.recv() => {
                 let Some(channel) = channel else { return };
                 let heard = listener.listen(&channel).await;
-                if heard.is_err() && !reconnected(&mut listener, &notifier).await {
-                    return;
+                if heard.is_err() {
+                    if let Some(alive) = notifier.upgrade() {
+                        alive.beats().restarted();
+                    }
+                    if !reconnected(&mut listener, &notifier).await {
+                        return;
+                    }
                 }
                 let Some(notifier) = notifier.upgrade() else { return };
                 // Listening may reconnect without saying so, losing what was
@@ -300,8 +310,12 @@ async fn listening(
                     // The connection was lost and made again, and what was
                     // notified while it was gone went with it: every kept
                     // answer ends.
-                    Ok(None) => notifier.wake_all(),
+                    Ok(None) => {
+                        notifier.beats().restarted();
+                        notifier.wake_all();
+                    }
                     Err(_) => {
+                        notifier.beats().restarted();
                         notifier.wake_all();
                         drop(notifier);
                         if !reconnected(&mut listener, &weak).await {
@@ -323,7 +337,13 @@ async fn connected(
 ) -> Option<sqlx::postgres::PgListener> {
     let mut wait = Duration::from_secs(1);
     loop {
-        if let Ok(mut listener) = sqlx::postgres::PgListener::connect_with(pool).await {
+        // Each listening connection comes from a pool of its own, so one
+        // left hanging on a dead socket as it is dropped holds none of the
+        // service's connections.
+        let own = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect_lazy_with((*pool.connect_options()).clone());
+        if let Ok(mut listener) = sqlx::postgres::PgListener::connect_with(&own).await {
             let names: Vec<&str> = channels.iter().map(String::as_str).collect();
             if listener.listen_all(names).await.is_ok() {
                 return Some(listener);
@@ -510,10 +530,12 @@ mod tests {
         let mut beats = Beats::default();
         assert!(!beats.healthy(start), "nothing heard yet");
         assert_eq!(beats.tick(start), Tick::Send);
+        beats.sent(start);
         assert_eq!(beats.tick(start + BEAT), Tick::Wait, "one is on its way");
         beats.heard(start + BEAT);
         assert!(beats.healthy(start + BEAT));
         assert_eq!(beats.tick(start + BEAT * 2), Tick::Send);
+        beats.sent(start + BEAT * 2);
         assert!(
             beats.healthy(start + BEAT * 2),
             "the last came back within LATE"
@@ -522,6 +544,10 @@ mod tests {
             beats.tick(start + BEAT * 2 + LATE),
             Tick::Lost,
             "never came back"
+        );
+        assert!(
+            !beats.healthy(start + BEAT * 2 + LATE),
+            "a lost heartbeat is never a healthy connection"
         );
         assert!(
             !beats.healthy(start + BEAT + LATE),
