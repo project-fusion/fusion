@@ -41,7 +41,7 @@ import { styles } from './divider-root.css.js'
  * @cssproperty --divider-padding - The space removed from both ends of the line.
  * @cssproperty --divider-padding-end - The space removed from the end of the line only.
  * @cssproperty --divider-padding-start - The space removed from the start of the line only.
- * @cssproperty --divider-thickness - The thickness of the line.
+ * @cssproperty --divider-thickness - The thickness of the line. Defaults to `--helix-border-separator`, which a theme sets to zero to hold parts apart by space.
  *
  * @replaces hr
  */

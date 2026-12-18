@@ -43,6 +43,23 @@
   margin: var(--helix-space-none);
 }
 
+/* **The material, for every family that composes this sheet** (the owner,
+   December 18, 2026: a Select's list drew solid under a Glass theme, so the
+   workbench painted it by hand). `glass` is the page's translucent ground over
+   the theme's blur, `frosted` the same pair turned up, and `clear` draws
+   `glass` because a list holds text. A family with a background hook of its
+   own, as Menu has, says its material again in its own sheet, which comes
+   after this one. */
+:host(:is([material="glass"], [material="clear"])) [part="surface"] {
+  --_floating-background-color: var(--helix-material-panel);
+  backdrop-filter: var(--helix-material-backdrop);
+}
+
+:host([material="frosted"]) [part="surface"] {
+  --_floating-background-color: var(--helix-material-translucent-strong);
+  backdrop-filter: blur(var(--helix-material-blur-lg));
+}
+
 /* Closed, and held closed by two things, each enough on its own. `[hidden]` is
    what the server renders, and the only thing holding the panel shut before the
    element upgrades; restated because the UA's own `[hidden]` loses to any

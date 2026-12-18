@@ -70,12 +70,15 @@ A theme that squares off everything else does not change them.
 | `--helix-border-thick` | `2px` |
 | `--helix-border-surface` | `var(--helix-border-thin)` |
 | `--helix-border-floating` | `var(--helix-border-thin)` |
+| `--helix-border-separator` | `var(--helix-border-thin)` |
 
 [//]: # (/tokens)
 
-You pick from the first two. The last two are policy tokens, described in
-[Surfaces and separation](./surfaces-and-separation). A theme sets them to zero
-to go shadow-first, or to a width to go border-first.
+You pick from the first two. The last three are policy tokens, described in
+[Surfaces and separation](./surfaces-and-separation). A theme sets the surface
+and floating widths to zero to go shadow-first, or to a width to go
+border-first, and the separator to zero to hold the parts of a surface apart by
+space and fill.
 
 For this reason, each component reads its border width from its own hook. A
 theme can recolor a width written inline but cannot remove it. A theme also

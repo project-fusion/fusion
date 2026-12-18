@@ -24,7 +24,7 @@
   align-items: center;
   background-color: var(--helix-color-well);
   block-size: var(--helix-size-control);
-  border: var(--helix-border-thin) solid var(--helix-color-border);
+  border: var(--helix-border-thin) solid var(--select-field-border-color, var(--helix-color-border));
   border-radius: var(--helix-radii-sm);
   box-sizing: border-box;
   color: var(--helix-color-foreground);

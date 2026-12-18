@@ -14,7 +14,7 @@ input {
   appearance: none;
   background-color: var(--menu-background-color, var(--helix-color-surface-overlay));
   border: none;
-  border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
+  border-block-end: var(--helix-border-separator) solid var(--helix-color-border);
   box-sizing: border-box;
   color: var(--helix-color-foreground);
   display: block;

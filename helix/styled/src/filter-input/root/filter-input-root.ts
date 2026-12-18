@@ -1,6 +1,7 @@
-import { customElement } from '@fusion.dev/helix-core'
+import { customElement, MaterialDefaultController } from '@fusion.dev/helix-core'
 import { HelixHeadlessFilterInput } from '@fusion.dev/helix-headless/filter-input'
 import type { CSSResultGroup } from 'lit'
+import { property } from 'lit/decorators.js'
 import { styles as collectionStateStyles } from '../../shared/collection/state.css.js'
 import { styles as dictationStyles } from '../../shared/dictation/dictation.css.js'
 import { styles as fieldStyles } from '../../shared/field/field.css.js'
@@ -72,6 +73,26 @@ import '../../voice-level/index.js'
  */
 @customElement('helix-filter-input')
 export class HelixFilterInput extends HelixHeadlessFilterInput {
+  /**
+   * The list's surface: `frosted` or `glass`, as on `Menu` and `Popover`.
+   *
+   * Absent is the opaque overlay surface. `glass` is the page's translucent
+   * ground over the theme's blur, `frosted` the same pair turned up, and
+   * `clear` draws `glass`, because the list holds text.
+   *
+   * Unset, it takes the theme's `--helix-material-default`, when the field
+   * connects and each time its list opens, so a theme that names its floating
+   * surfaces' material once reaches this list as well.
+   */
+  @property({ reflect: true })
+  material?: 'clear' | 'frosted' | 'glass'
+
+  constructor() {
+    super()
+    /* The theme's `--helix-material-default` where no `material` is set: see `MaterialDefaultController`. */
+    new MaterialDefaultController(this)
+  }
+
   /* So the chips `chips` writes are this tier's `helix-filter-chip`. */
   static override tier = 'helix-'
 

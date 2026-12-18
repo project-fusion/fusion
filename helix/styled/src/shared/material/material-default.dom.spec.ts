@@ -18,8 +18,20 @@ afterEach(() => {
 
 type Surface = HTMLElement & { material?: string; updateComplete: Promise<unknown> }
 
-/** Every floating family that draws a material, as its own sheet does. */
-const FLOATING = ['helix-dialog', 'helix-drawer', 'helix-menu', 'helix-popover', 'helix-tooltip']
+/** Every floating family that draws a material, and every field whose list floats (December 18, 2026). */
+const FLOATING = [
+  'helix-color-input',
+  'helix-combobox',
+  'helix-date-input',
+  'helix-dialog',
+  'helix-drawer',
+  'helix-filter-input',
+  'helix-menu',
+  'helix-popover',
+  'helix-select',
+  'helix-time-input',
+  'helix-tooltip',
+]
 
 describe('a floating surface under a theme that names glass', () => {
   for (const tag of FLOATING) {

@@ -8,7 +8,9 @@
      divider had a break in it. The space belongs to the content, which takes it
      away with it when there is none. */
 
-  --_divider-thickness: var(--divider-thickness, var(--helix-border-thin));
+  /* The theme's separator width, so a theme that holds parts apart by space
+     and fill draws no rule here and keeps the space around it. */
+  --_divider-thickness: var(--divider-thickness, var(--helix-border-separator));
   align-items: center;
   display: flex;
 }

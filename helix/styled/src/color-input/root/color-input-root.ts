@@ -1,6 +1,7 @@
-import { customElement } from '@fusion.dev/helix-core'
+import { customElement, MaterialDefaultController } from '@fusion.dev/helix-core'
 import { HelixHeadlessColorInput } from '@fusion.dev/helix-headless/color-input'
 import type { CSSResultGroup } from 'lit'
+import { property } from 'lit/decorators.js'
 /* Inherited from the base along with the template: this file has no
    `<helix-color-picker>` in it to remind anyone. */
 import '../../color-picker/index.js'
@@ -53,6 +54,26 @@ import { styles } from './color-input-root.css.js'
  */
 @customElement('helix-color-input')
 export class HelixColorInput extends HelixHeadlessColorInput {
+  /**
+   * The list's surface: `frosted` or `glass`, as on `Menu` and `Popover`.
+   *
+   * Absent is the opaque overlay surface. `glass` is the page's translucent
+   * ground over the theme's blur, `frosted` the same pair turned up, and
+   * `clear` draws `glass`, because the list holds text.
+   *
+   * Unset, it takes the theme's `--helix-material-default`, when the field
+   * connects and each time its list opens, so a theme that names its floating
+   * surfaces' material once reaches this list as well.
+   */
+  @property({ reflect: true })
+  material?: 'clear' | 'frosted' | 'glass'
+
+  constructor() {
+    super()
+    /* The theme's `--helix-material-default` where no `material` is set: see `MaterialDefaultController`. */
+    new MaterialDefaultController(this)
+  }
+
   static override tier = 'helix-'
 
   static override styles: CSSResultGroup = [

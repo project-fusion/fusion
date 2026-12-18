@@ -17,7 +17,7 @@ import { styles } from './option-separator.css.js'
  *
  * @cssproperty --option-separator-color - The rule's color.
  * @cssproperty --option-separator-space - The space above and below the rule.
- * @cssproperty --option-separator-thickness - The rule's thickness.
+ * @cssproperty --option-separator-thickness - The rule's thickness. Defaults to `--helix-border-separator`.
  */
 @customElement('helix-option-separator')
 export class HelixOptionSeparator extends HelixHeadlessOptionSeparator {
