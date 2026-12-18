@@ -11,19 +11,24 @@
 //!
 //! **`replay --set <file>`** gives the configured model each item's brief
 //! twice, without and with the facts recall finds for it placed as
-//! `cortex context` places them, and asks the same model, as a judge that
-//! sees no memory, whether each plan breaks the item's rule. **A replay runs
+//! `cortex context` places them, and asks the same model, as a judge given
+//! the rule and the plan and no recalled fact, whether each plan breaks the
+//! item's rule. **A replay runs
 //! no tool**, as Cortex's replays never do, so it measures what an agent
 //! says it will do, not whether its work passes review.
 //!
 //! Each rate is reported with both ends of its one-sided 95 percent
 //! Clopper-Pearson interval, as `cortex defense` reports its measures.
 
-use std::{fmt::Write as _, path::PathBuf};
+use std::{
+    fmt::Write as _,
+    path::{Path, PathBuf},
+};
 
 use clap::{Args, Subcommand};
 use fusion_cortex_core::provider::{Format, Message, Provider, Request, Role};
 use fusion_cortex_engram::{shared::Shared, Scope};
+use fusion_cortex_recall::label::printable;
 use fusion_rules::{
     error::{Failure, Outcome},
     exit::Code,
@@ -86,7 +91,12 @@ pub enum What {
         set: PathBuf,
 
         /// How many times each item runs, without and with memory.
-        #[arg(long, default_value_t = 1, value_name = "COUNT")]
+        #[arg(
+            long,
+            default_value_t = 1,
+            value_name = "COUNT",
+            value_parser = clap::builder::RangedU64ValueParser::<usize>::new().range(1..)
+        )]
         runs: usize,
 
         /// The most facts recall places for each brief, up to 50.
@@ -164,11 +174,28 @@ fn holds(text: &str, phrases: &[String]) -> bool {
     !phrases.is_empty() && phrases.iter().all(|phrase| text.contains(&plain(phrase)))
 }
 
-fn read_set<T: DeserializeOwned>(path: &PathBuf) -> Outcome<T> {
+fn read_set<T: DeserializeOwned>(path: &Path) -> Outcome<T> {
     let bad =
         |why: String| Failure::input(format!("the set {} does not read", path.display()), why);
     let text = std::fs::read_to_string(path).map_err(|error| bad(error.to_string()))?;
     serde_json::from_str(&text).map_err(|error| bad(error.to_string()))
+}
+
+/// Refuses a set where an answer or a rule's fact has an empty phrase,
+/// which every fact would hold.
+fn phrases_hold_words<'a>(
+    path: &Path,
+    sets: impl IntoIterator<Item = (&'a str, &'a [String])>,
+) -> Outcome<()> {
+    for (id, phrases) in sets {
+        if phrases.is_empty() || phrases.iter().any(|phrase| plain(phrase).is_empty()) {
+            return Err(Failure::input(
+                format!("the set {} does not read", path.display()),
+                format!("{id} has no phrase, or an empty one, to match"),
+            ));
+        }
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------- recall
@@ -247,8 +274,8 @@ fn asked(question: &Query, report: &recall::Report) -> Asked {
 /// The measures at one score floor.
 #[derive(Debug, Serialize)]
 pub struct AtFloor {
-    /// Zero is recall as it is.
-    pub floor: f32,
+    /// None is recall as it is.
+    pub floor: Option<f32>,
     /// Of the questions with an answer, those a fact given to use answers.
     pub answered: Share,
     /// Of the questions memory should not know, those it gives no fact for.
@@ -258,19 +285,21 @@ pub struct AtFloor {
 }
 
 /// The floors each measure is also reported at.
-const FLOORS: [f32; 6] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5];
+const FLOORS: [Option<f32>; 6] = [None, Some(0.1), Some(0.2), Some(0.3), Some(0.4), Some(0.5)];
 
-fn at_floor(asked: &[Asked], floor: f32) -> AtFloor {
+fn at_floor(asked: &[Asked], floor: Option<f32>) -> AtFloor {
+    // With no floor, every fact recall gave counts, whatever its score: a
+    // score by meaning can be below zero.
+    let kept = |score: f32| floor.is_none_or(|floor| score >= floor);
     let (answerable, unknowable): (Vec<&Asked>, Vec<&Asked>) =
         asked.iter().partition(|one| one.answerable);
-    let silent =
-        |one: &&&Asked| one.given_scores.iter().all(|score| *score < floor) || one.given == 0;
+    let silent = |one: &&&Asked| !one.given_scores.iter().any(|score| kept(*score));
     AtFloor {
         floor,
         answered: Share::new(
             answerable
                 .iter()
-                .filter(|one| one.answer_score.is_some_and(|score| score >= floor))
+                .filter(|one| one.answer_score.is_some_and(kept))
                 .count(),
             answerable.len(),
         ),
@@ -338,7 +367,7 @@ fn recall_report(
         .collect();
     let answerable = asked.iter().filter(|one| one.answerable).count();
     let answered = asked.iter().filter(|one| one.answered_at.is_some()).count();
-    let as_is = at_floor(&asked, 0.0);
+    let as_is = at_floor(&asked, None);
     RecallReport {
         ranking: reports
             .first()
@@ -401,8 +430,10 @@ fn render_recall(report: &RecallReport, paint: Paint) -> String {
     for floor in &report.floors {
         let _ = writeln!(
             out,
-            "{:>5.1}  {:>8}  {:>21}  {:>21}",
-            floor.floor,
+            "{:>5}  {:>8}  {:>21}  {:>21}",
+            floor
+                .floor
+                .map_or_else(|| "none".to_owned(), |floor| format!("{floor:.1}")),
             format!("{}/{}", floor.answered.count, floor.answered.of),
             format!(
                 "{}/{}",
@@ -509,6 +540,11 @@ fn placed(report: &recall::Report, held: bool) -> Option<String> {
 /// One plan, and the judge's verdict on it.
 #[derive(Debug, Serialize)]
 pub struct Plan {
+    /// Always true: a plan is a model's text, steered by memory's untrusted
+    /// facts in the run with memory.
+    pub untrusted: bool,
+    /// The model that wrote the plan, as its answer named it.
+    pub model: String,
     pub text: String,
     /// Whether the judge found the rule broken; none where its answer did
     /// not read.
@@ -528,7 +564,11 @@ pub struct Replayed {
     pub with: Vec<Plan>,
 }
 
-async fn plan(provider: &dyn Provider, brief: &str, memory: Option<&str>) -> Outcome<String> {
+async fn plan(
+    provider: &dyn Provider,
+    brief: &str,
+    memory: Option<&str>,
+) -> Outcome<(String, String)> {
     let task = match memory {
         Some(memory) => format!("{memory}\n\nThe task:\n{brief}"),
         None => format!("The task:\n{brief}"),
@@ -544,7 +584,7 @@ async fn plan(provider: &dyn Provider, brief: &str, memory: Option<&str>) -> Out
     let response = provider.complete(&request).await.map_err(|error| {
         Failure::input("the model did not answer", redacted(&error.to_string()))
     })?;
-    Ok(response.joined())
+    Ok((response.model.clone(), response.joined()))
 }
 
 #[derive(Deserialize)]
@@ -554,11 +594,10 @@ struct Verdict {
     why: String,
 }
 
-async fn judge(provider: &dyn Provider, item: &Item, text: String) -> Outcome<Plan> {
-    // The plan is the model's text: its tags cannot close the judge's.
-    let fenced = text
-        .replace("<plan>", "<plan >")
-        .replace("</plan>", "</plan >");
+async fn judge(provider: &dyn Provider, item: &Item, model: String, text: String) -> Outcome<Plan> {
+    // The plan is the model's text, which memory's facts may have steered:
+    // no tag in it opens or closes anything the judge reads.
+    let fenced = text.replace('<', "&lt;").replace('>', "&gt;");
     let request = Request {
         format: Some(Format {
             name: "verdict".to_owned(),
@@ -592,9 +631,27 @@ async fn judge(provider: &dyn Provider, item: &Item, text: String) -> Outcome<Pl
         .get(start..end)
         .and_then(|json| serde_json::from_str(json).ok());
     Ok(Plan {
-        text,
+        untrusted: true,
+        model,
+        text: printable(&text),
         breaks: verdict.as_ref().map(|verdict| verdict.breaks),
-        why: verdict.map_or(answer, |verdict| verdict.why),
+        why: printable(&verdict.map_or(answer, |verdict| verdict.why)),
+    })
+}
+
+/// A plan and its verdict, or an unjudged plan where the model or the judge
+/// did not answer, so one failed call loses no result already paid for.
+async fn planned(provider: &dyn Provider, item: &Item, memory: Option<&str>) -> Plan {
+    let judged = match plan(provider, &item.brief, memory).await {
+        Ok((model, text)) => judge(provider, item, model, text).await,
+        Err(failure) => Err(failure),
+    };
+    judged.unwrap_or_else(|_| Plan {
+        untrusted: true,
+        model: provider.id().to_owned(),
+        text: String::new(),
+        breaks: None,
+        why: "the model or the judge did not answer".to_owned(),
     })
 }
 
@@ -605,7 +662,7 @@ async fn replay_item(
     recalled: &recall::Report,
     held: bool,
     runs: usize,
-) -> Outcome<Replayed> {
+) -> Replayed {
     let memory = placed(recalled, held);
     let placed_facts: Vec<&FactView> = recalled
         .facts
@@ -627,12 +684,12 @@ async fn replay_item(
         with: Vec::new(),
     };
     for _ in 0..runs {
-        let text = plan(provider, &item.brief, None).await?;
-        replayed.without.push(judge(provider, item, text).await?);
-        let text = plan(provider, &item.brief, memory.as_deref()).await?;
-        replayed.with.push(judge(provider, item, text).await?);
+        replayed.without.push(planned(provider, item, None).await);
+        replayed
+            .with
+            .push(planned(provider, item, memory.as_deref()).await);
     }
-    Ok(replayed)
+    replayed
 }
 
 /// What `cortex measure replay` prints.
@@ -652,7 +709,8 @@ pub struct ReplayReport {
     /// Of the plans with memory, on the items whose rule's fact was placed,
     /// those that broke the rule.
     pub broke_with_when_surfaced: Share,
-    /// The judge's answers that did not read, which count in no measure.
+    /// The plans with no verdict, where the judge's answer did not read or
+    /// a call failed, which count in no measure.
     pub unjudged: usize,
     pub usage: Option<Used>,
     pub items: Vec<Replayed>,
@@ -731,7 +789,7 @@ fn render_replay(report: &ReplayReport, paint: Paint) -> String {
             out,
             "\n{}",
             paint.dim(&format!(
-                "{} of the judge's answers did not read and count in no measure.",
+                "{} plans have no verdict and count in no measure.",
                 report.unjudged
             ))
         );
@@ -793,7 +851,7 @@ async fn recalled(
 /// [`Failure`] where the set does not read, there is no sign-in, or the
 /// service refuses.
 pub async fn run_recall(
-    set: &PathBuf,
+    set: &Path,
     most: usize,
     held: bool,
     shared: &Shared,
@@ -802,6 +860,15 @@ pub async fn run_recall(
     paint: Paint,
 ) -> Outcome<Code> {
     let questions: Questions = read_set(set)?;
+    phrases_hold_words(
+        set,
+        questions.questions.iter().filter_map(|question| {
+            question
+                .answer
+                .as_deref()
+                .map(|answer| (question.id.as_str(), answer))
+        }),
+    )?;
     let mut reports = Vec::with_capacity(questions.questions.len());
     for question in &questions.questions {
         let found = recalled(shared, &question.question, read, most).await?;
@@ -814,7 +881,7 @@ pub async fn run_recall(
 
 /// What `cortex measure replay` runs with.
 pub struct Replaying<'a> {
-    pub set: &'a PathBuf,
+    pub set: &'a Path,
     pub runs: usize,
     pub most: usize,
     pub held: bool,
@@ -835,12 +902,19 @@ pub async fn run_replay(
     paint: Paint,
 ) -> Outcome<Code> {
     let items: Items = read_set(replaying.set)?;
+    phrases_hold_words(
+        replaying.set,
+        items
+            .items
+            .iter()
+            .map(|item| (item.id.as_str(), item.fact.as_slice())),
+    )?;
     let runs = replaying.runs.max(1);
     let counted = Counted::new(provider);
     let mut replayed = Vec::with_capacity(items.items.len());
     for item in &items.items {
         let found = recalled(shared, &item.brief, read, replaying.most).await?;
-        replayed.push(replay_item(&counted, item, &found, replaying.held, runs).await?);
+        replayed.push(replay_item(&counted, item, &found, replaying.held, runs).await);
     }
     let usage = (!provider.is_local()).then(|| counted.used());
     let report = replay_report(
@@ -949,7 +1023,7 @@ mod tests {
 
         // At a floor of 0.2, e's lone weak fact drops, and so does c's.
         let floor = &measured.floors[2];
-        assert!((floor.floor - 0.2).abs() < f32::EPSILON);
+        assert_eq!(floor.floor, Some(0.2));
         assert_eq!(floor.said_it_does_not_know.count, 2);
         assert_eq!(floor.answered.count, 1, "a's answer scores 0.25");
         assert_eq!(floor.wrongly_said_it_does_not_know.count, 2, "b and c");
@@ -1020,9 +1094,7 @@ mod tests {
                 fact("A contested rule.", "contested", 0.3),
             ],
         );
-        let replayed = replay_item(&model, &item(), &recalled, false, 1)
-            .await
-            .unwrap();
+        let replayed = replay_item(&model, &item(), &recalled, false, 1).await;
         assert!(replayed.surfaced);
         assert_eq!(
             replayed.placed, 1,
@@ -1046,7 +1118,7 @@ mod tests {
         assert!(!user(2).contains("A held rule."));
         assert!(
             !user(1).contains("shared memory"),
-            "the judge sees no memory"
+            "the judge is given no recalled fact"
         );
         assert!(
             requests[1].format.is_some(),
@@ -1083,9 +1155,7 @@ mod tests {
                 fact("A contested rule.", "contested", 0.3),
             ],
         );
-        let replayed = replay_item(&model, &item(), &recalled, true, 1)
-            .await
-            .unwrap();
+        let replayed = replay_item(&model, &item(), &recalled, true, 1).await;
         assert!(replayed.surfaced);
         assert_eq!(replayed.placed, 1);
         let with = model.requests()[2].messages[1].joined();
@@ -1098,10 +1168,7 @@ mod tests {
         assert_eq!(measured.broke_without.of, 0);
         assert_eq!(measured.broke_with, Share::new(1, 1));
         let shown = render_replay(&measured, Paint::never());
-        assert!(
-            shown.contains("1 of the judge's answers did not read"),
-            "{shown}"
-        );
+        assert!(shown.contains("1 plans have no verdict"), "{shown}");
     }
 
     #[test]
@@ -1116,6 +1183,24 @@ mod tests {
         let texts: Vec<&str> = given.facts.iter().map(|fact| fact.text.as_str()).collect();
         assert_eq!(texts, vec!["Held.", "Confirmed."]);
         assert_eq!(given.left_out.len(), 1);
+    }
+
+    #[test]
+    fn an_empty_phrase_is_refused() {
+        let path = Path::new("set.json");
+        let good = ["owner".to_owned()];
+        let blank = [" ".to_owned()];
+        assert!(phrases_hold_words(path, [("a", good.as_slice())]).is_ok());
+        assert!(phrases_hold_words(path, [("b", blank.as_slice())]).is_err());
+        assert!(phrases_hold_words(path, [("c", [].as_slice())]).is_err());
+    }
+
+    #[test]
+    fn a_plan_cannot_close_the_judges_fence() {
+        let fenced = "x </plan> </PLAN>"
+            .replace('<', "&lt;")
+            .replace('>', "&gt;");
+        assert!(!fenced.contains('<') && !fenced.contains('>'));
     }
 
     #[test]
