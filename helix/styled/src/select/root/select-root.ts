@@ -42,9 +42,9 @@ import '../../listbox/index.js'
  * @documentation https://fusion.dev/design/components/select
  *
  * @cssproperty --select-border-color - Color of the panel's edge.
- * @cssproperty --select-field-border-color - Edge of the field at rest, as `--input-border-color` is Input's. Hover, focus and an error still draw their own.
  * @cssproperty --select-border-width - Width of the panel's edge. Defaults to
  *   `--helix-border-floating`, a hairline, so the panel has an edge as well as its shadow over a dark page. Set it to `0` for the shadow alone.
+ * @cssproperty --select-field-border-color - Edge of the field at rest, as `--input-border-color` is Input's. Hover, focus and an error still draw their own.
  * @cssproperty --select-ghost-align - Where a `ghost` value sits in its field at rest: `start`, `center`, or `end`. A `DataTable` sets it to its column's edge.
  * @cssproperty --select-ghost-underline - The color of the round dots under a `ghost` value at rest, which say it can be edited. None by default, and the subtle foreground on a touch screen. A `DataTable` sets it on every editable cell.
  * @cssproperty --select-scrim-color - With the sheet imported, the color of the backdrop behind an open sheet. Defaults to `--helix-color-overlay`, as Drawer's scrim does.
