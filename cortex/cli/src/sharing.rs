@@ -413,6 +413,7 @@ pub async fn nearest(
             Found {
                 fact: placed,
                 held: fact.held,
+                unverified: fact.unverified,
                 similarity,
             }
         })
