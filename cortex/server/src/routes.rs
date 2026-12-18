@@ -707,6 +707,7 @@ impl Server {
                 headers: parts.headers,
                 body,
             },
+            self.notifier().unsure(),
         );
         Ok(answer)
     }
@@ -728,18 +729,22 @@ impl Server {
         let channel = if let Some(channel) = known {
             channel
         } else {
-            let channel = on.store.channel().await.map_err(stored)?;
-            if let Some(kept) = self.kept() {
-                kept.learned(organization, channel.clone(), unsure);
-            }
-            channel
+            on.store.channel().await.map_err(stored)?
         };
         let wake = self.notifier().subscribe(&channel);
         let seen = *wake.borrow();
+        // Until the listener confirms it listens on the channel, a change
+        // may go unheard: nothing read now is kept, nor the channel's name.
+        let listening = self.notifier().listening(&channel);
+        if let (Some(kept), true) = (self.kept(), listening) {
+            kept.learned(organization, channel, unsure);
+        }
         Ok(crate::kept::Under {
             wake,
             seen,
             generation,
+            unsure,
+            listening,
         })
     }
 
