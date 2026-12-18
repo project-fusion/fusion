@@ -25,6 +25,16 @@ pub(crate) const STEP: &str = "
     );
 ";
 
+/// The log of re-checks an owner asked for: when, who, and how many parked
+/// facts each put back for the worker.
+pub(crate) const RECHECKS_STEP: &str = "
+    CREATE TABLE IF NOT EXISTS contest_rechecks (
+        at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        author TEXT NOT NULL,
+        facts INTEGER NOT NULL
+    );
+";
+
 /// How long a claim holds a fact for the worker that took it: longer than a
 /// pass of the most facts, each in calls of its own, takes.
 pub const LEASE: Duration = Duration::minutes(30);
@@ -98,6 +108,40 @@ pub async fn finish(held: &Database, checked: &[Uuid], failing: &[Uuid]) -> Resu
     .map_err(failed)?;
     tx.commit().await.map_err(failed)?;
     Ok(())
+}
+
+/// Puts every current fact whose check was parked back for the worker, with
+/// its tries counted from none, and logs who asked and how many it put back,
+/// in one transaction. A fact checked already, or still under its tries, is
+/// left as it is.
+///
+/// # Errors
+///
+/// A refusal where the tables cannot be written.
+pub async fn recheck_parked(held: &Database, author: &str) -> Result<i64, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let facts: i64 = sqlx::query_scalar(
+        "WITH put AS (
+             UPDATE contest_checks c SET attempts = 0, claimed_until = NULL
+                 FROM facts f
+                 WHERE f.id = c.fact AND f.superseded_by IS NULL
+                   AND c.checked_at IS NULL AND c.attempts >= $1
+                 RETURNING c.fact
+         )
+         SELECT COUNT(*) FROM put",
+    )
+    .bind(ATTEMPTS)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(failed)?;
+    sqlx::query("INSERT INTO contest_rechecks (author, facts) VALUES ($1, $2)")
+        .bind(author)
+        .bind(i32::try_from(facts).unwrap_or(i32::MAX))
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(facts)
 }
 
 /// Every current fact's id, in the order they were written.

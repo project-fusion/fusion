@@ -74,6 +74,9 @@ pub(crate) enum Route {
     Confirm(Uuid),
     /// `GET facts/held`: how many facts sources wrote are held for review.
     HeldCount,
+    /// `POST contests/recheck`: an owner puts the facts whose contest check
+    /// was parked back for the worker.
+    RecheckParked,
     /// `POST facts/confirm`: an owner's or admin's yes to up to [`MANY`] facts sources wrote.
     ConfirmMany,
     /// `POST facts/forget`: an owner's or admin's no to up to [`MANY`] held facts sources wrote.
@@ -139,6 +142,7 @@ impl Route {
             (&Method::POST, ["nearest"]) => Self::Nearest,
             (&Method::POST, ["facts", "known"]) => Self::Known,
             (&Method::GET, ["facts", "held"]) => Self::HeldCount,
+            (&Method::POST, ["contests", "recheck"]) => Self::RecheckParked,
             (&Method::POST, ["facts", "confirm"]) => Self::ConfirmMany,
             (&Method::POST, ["facts", "forget"]) => Self::ForgetMany,
             (&Method::GET, ["sources"]) => Self::Sources,
@@ -192,6 +196,7 @@ impl Route {
             | Self::Withdraw(_)
             | Self::Facts
             | Self::HeldCount
+            | Self::RecheckParked
             | Self::Why(_)
             | Self::Graph
             | Self::Usage
@@ -495,6 +500,7 @@ impl Server {
             Route::Graph => Self::graph(&on).await,
             Route::Confirm(id) => Self::confirm(&on, id).await,
             Route::HeldCount => Self::held_count(&on).await,
+            Route::RecheckParked => Self::recheck_parked(&on).await,
             Route::ConfirmMany => Self::confirm_many(&on).await,
             Route::ForgetMany => Self::forget_many(&on).await,
             Route::Resolve(id) => Self::resolve(&on, id).await,
@@ -892,6 +898,20 @@ impl Server {
     async fn held_count(on: &On<'_>) -> Answered {
         let held = on.store.held_from_sources().await.map_err(stored)?;
         Ok(answer(StatusCode::OK, json!({ "held": held })))
+    }
+
+    /// `POST contests/recheck`: the owner's re-check of the facts whose
+    /// contest check failed until it was parked, such as checks a release
+    /// could not finish. Each fact is checked once more, and paid for again;
+    /// the service logs who asked and how many.
+    async fn recheck_parked(on: &On<'_>) -> Answered {
+        if on.caller.role != crate::authorize::Role::Owner {
+            return Err(Refusal::forbidden(
+                "Only an owner checks parked facts again.",
+            ));
+        }
+        let facts = crate::contests::recheck_parked(&on.held, &on.caller.author()).await?;
+        Ok(answer(StatusCode::OK, json!({ "rechecked": facts })))
     }
 
     /// The facts `POST facts/confirm` or `POST facts/forget` names: 1 to
