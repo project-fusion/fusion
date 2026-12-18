@@ -194,7 +194,6 @@
   --_toggle-inset: calc(var(--helix-border-surface) + var(--helix-space-2xs));
   --_toggle-radius-hooked: calc(var(--toggle-group-radius) - var(--_toggle-inset));
   border-color: transparent;
-  box-shadow: none;
 }
 
 /* The segments share what is left over, and each label keeps the same space
