@@ -31,6 +31,24 @@ export const levelsThatFit = (height: number, line: number): number => {
   return Math.min(RESTING_LEVELS, Math.max(FEWEST_LEVELS, fit))
 }
 
+/**
+ * How many numbers this many characters wide stand side by side across a
+ * plot this wide, with a line's space between each two. The first stands at
+ * the start and the last at the end, so the plot holds one fewer gap than
+ * numbers.
+ *
+ * @param width The plot's width, in pixels.
+ * @param characters The widest number's length, in characters.
+ * @param char The widest character of the numbers, in pixels.
+ * @param line The height of a line of the numbers, which is the space kept between two.
+ */
+export const levelsAcross = (
+  width: number,
+  characters: number,
+  char: number,
+  line: number,
+): number => Math.floor(width / (characters * char + line)) + 1
+
 /** A line of text's height in pixels from its computed style, `normal` taken as 1.2 of the type. */
 const lineOf = (style: CSSStyleDeclaration): number => {
   const line = Number.parseFloat(style.lineHeight)
@@ -65,6 +83,8 @@ export class PlotLevelsController implements ReactiveController {
   /** The `plot` part the observer last saw, so a new one is watched. */
   private plot: Element | null = null
   private fit = RESTING_LEVELS
+  /** The plot's width, and the width of a character and a line of its numbers, once measured. */
+  private across: { char: number; line: number; width: number } | undefined
 
   constructor(host: PlotLevelsHost) {
     this.host = host
@@ -74,6 +94,31 @@ export class PlotLevelsController implements ReactiveController {
   /** How many levels the plot has room for, or five before it is measured. */
   get count(): number {
     return this.fit
+  }
+
+  /**
+   * How many numbers this many characters wide stand side by side across the
+   * plot with a line's space between each two, for a scale that runs across:
+   * a horizontal Bar Chart's. Unbounded before the plot and its numbers are
+   * measured.
+   *
+   * **A scale across the plot was five levels at any width**, and at 390px a
+   * horizontal Bar Chart ran "1,200" into "1,400" (December 18, 2026).
+   */
+  /** How many times the room across the plot has been measured anew, for a host that holds what it fitted. */
+  get measuredAcross(): number {
+    return this.changes
+  }
+
+  /** How many times `across` has moved. */
+  private changes = 0
+
+  fitsAcross(characters: number): number {
+    const across = this.across
+    if (!across || !(across.width > 0) || !(across.char > 0)) {
+      return Number.POSITIVE_INFINITY
+    }
+    return levelsAcross(across.width, characters, across.char, across.line)
   }
 
   hostConnected(): void {
@@ -88,6 +133,11 @@ export class PlotLevelsController implements ReactiveController {
 
   hostUpdated(): void {
     this.watch()
+    /* The numbers are drawn after the first measure, so a character's width
+       is read once they are there. */
+    if (this.across === undefined && this.host.renderRoot.querySelector('[part~="tick"]')) {
+      this.measure()
+    }
   }
 
   /** Watches the `plot` part the host has drawn, where it is a new one. */
@@ -117,8 +167,29 @@ export class PlotLevelsController implements ReactiveController {
        fit, and the plot's own text otherwise, for a chart that rules levels
        without numbering them. */
     const tick = this.host.renderRoot.querySelector('[part~="tick"]') ?? plot
-    const fit = levelsThatFit(plot.getBoundingClientRect().height, lineOf(getComputedStyle(tick)))
-    if (fit !== this.fit) {
+    const box = plot.getBoundingClientRect()
+    const line = lineOf(getComputedStyle(tick))
+    const fit = levelsThatFit(box.height, line)
+    const numbers = [...this.host.renderRoot.querySelectorAll('[part~="tick"]')]
+    let char = 0
+    for (const one of numbers) {
+      const text = one.textContent?.trim() ?? ''
+      if (text !== '') {
+        char = Math.max(char, one.getBoundingClientRect().width / text.length)
+      }
+    }
+    const was = this.across
+    const across = char > 0 ? { char, line, width: box.width } : undefined
+    const moved =
+      across !== undefined &&
+      (was === undefined ||
+        Math.abs(was.width - across.width) >= 1 ||
+        Math.abs(was.char - across.char) >= 0.5)
+    if (moved) {
+      this.across = across
+      this.changes += 1
+    }
+    if (fit !== this.fit || moved) {
       this.fit = fit
       this.host.requestUpdate()
     }
