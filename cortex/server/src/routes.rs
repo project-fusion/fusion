@@ -514,6 +514,47 @@ fn drop_summaries(why: &mut Value) {
     }
 }
 
+/// The graph's current facts as an answer sends them, each with the source
+/// that wrote it; a compact read sends each fact's sources once, in `why`.
+fn nodes_of(
+    graph: &fusion_cortex_engram::graph::Graph,
+    sources: &HashMap<Uuid, String>,
+    compact: bool,
+) -> Vec<Value> {
+    graph
+        .facts
+        .iter()
+        .map(|node| {
+            let mut value = with_source(json!(node), sources);
+            if let (true, Value::Object(fields)) = (compact, &mut value) {
+                fields.remove("sources");
+            }
+            value
+        })
+        .collect()
+}
+
+/// `why` as a compact read sends it: each fact's sources, and the ids of
+/// the facts it replaced. The fact itself, and the facts that contest or
+/// replace it, are in `facts` and `edges` already, so they are left out:
+/// they were half of what a map read.
+fn only_lineage(why: &mut Value) {
+    if let Value::Object(facts) = why {
+        for lineage in facts.values_mut() {
+            if let Value::Object(fields) = lineage {
+                fields.remove("fact");
+                fields.remove("contested_by");
+                fields.remove("superseded_by");
+                if let Some(Value::Array(replaced)) = fields.get_mut("supersedes") {
+                    for older in replaced.iter_mut() {
+                        *older = older.get("id").cloned().unwrap_or(Value::Null);
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// `why`, each fact's lineage as the graph gives it, with the kind, the
 /// link and the principal of each source episode a source item wrote, and
 /// null for the rest.
@@ -1278,14 +1319,11 @@ impl Server {
                     .map(|name| (fact.0, name.to_owned()))
             })
             .collect();
-        let nodes: Vec<Value> = graph
-            .facts
-            .iter()
-            .map(|node| with_source(json!(node), &sources))
-            .collect();
+        let nodes = nodes_of(&graph, &sources, compact);
         let mut why = with_origins(json!(graph.why()), &origins);
         if compact {
             drop_summaries(&mut why);
+            only_lineage(&mut why);
         }
         let mut body = json!({
             "format": "cortex.brain/1",

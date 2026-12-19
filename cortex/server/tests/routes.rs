@@ -3240,6 +3240,14 @@ async fn a_map_reads_the_newest_facts_compactly_and_a_member_reads_every_contest
             "a compact read leaves summaries to the episodes"
         );
         assert_eq!(source["kind"], "pr");
+        let lineage = &newest["why"][facts[2].0.to_string()];
+        assert_eq!(
+            (lineage.get("fact"), lineage.get("contested_by")),
+            (None, None),
+            "a compact read sends each fact once, in facts"
+        );
+        assert!(lineage["supersedes"].is_array(), "what it replaced, by id");
+        assert_eq!(kept[0].get("sources"), None, "and its sources once, in why");
 
         let (status, contested) = world
             .call("page-carol", Method::GET, "facts?contested=true", json!({}))
