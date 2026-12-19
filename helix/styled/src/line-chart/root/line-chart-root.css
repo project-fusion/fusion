@@ -1,6 +1,12 @@
 /* A grid of two rows, the drawing and the words under it, so the labels line up
    with the readings without either knowing the other's size. */
 :host {
+  /* **Rows as tall as what is in them.** A page that set a height on the host
+     stretched the rows, and the axis with them, while the plot kept its own
+     height: at `height: 400px` the plot was 168px and the axis 270px, so every
+     number stood away from its rule (December 18, 2026). The plot's height is
+     `--line-chart-block-size`. */
+  align-content: start;
   display: grid;
   position: relative;
   gap: var(--line-chart-gap, var(--helix-space-2xs));
@@ -91,19 +97,11 @@
   white-space: nowrap;
 }
 
-/* Relative, so a tick's percentage resolves against the axis, which is
-   exactly as tall as the plot it sits beside. As wide as its widest number,
-   which the chart writes, since a positioned tick gives no width, and a
-   character more, since a sign or a percent is wider than a digit.
-
-   **The plot's height, not the row's.** A page that set a height on the host
-   stretched the row, and the axis with it, while the plot kept its own: at
-   `height: 400px` the plot was 168px and the axis 270px, so every number
-   stood away from its gridline (December 18, 2026). `--line-chart-block-size` sizes
-   the chart. */
+/* Relative, so a tick's percentage resolves against the axis, which the grid
+   makes exactly as tall as the plot it sits beside. As wide as its widest
+   number, which the chart writes, since a positioned tick gives no width, and
+   a character more, since a sign or a percent is wider than a digit. */
 [part="axis"] {
-  align-self: start;
-  block-size: var(--line-chart-block-size, 12em);
   color: var(--helix-color-foreground-muted);
   font-size: var(--helix-text-xs);
   font-variant-numeric: tabular-nums;
