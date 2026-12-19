@@ -22,6 +22,9 @@
  * they were being resolved against a taller box than the one they describe.
  */
 [part="plot"] {
+  /* Its own height wherever the host is no grid, such as a page that sets
+     `display: block` on it; in the grid it fills the row. */
+  min-block-size: var(--line-chart-block-size, 12em);
   position: relative;
 }
 

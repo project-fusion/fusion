@@ -39,11 +39,13 @@ import '../../tooltip/index.js'
  * @slot start - Below the strip, at the leading edge.
  * @slot summary - Below the strip, in the middle.
  *
+ * @csspart about - Not drawn by this chart, which has no value axis. Line, Area, and Bar Chart draw it: what the chart is, its series and readings, and its value axis, in `about-label`.
  * @csspart cell - One reading.
  * @csspart cell-active - The cell the pointer or the keys rest on, ringed as a hovered cell is. Set alongside `cell`.
  * @csspart footer - The three-slot row under the strip.
  * @csspart live - The readout, a polite live region the sheet hides visually.
  * @csspart mark - The invisible point the tooltip is anchored to.
+ * @csspart reading - The reading the keys rest on, named with the reading in words, which the plot names with `aria-activedescendant` so a screen reader's focus follows the keys. One pixel square, placed at the reading, so a screen magnifier follows it.
  * @csspart strip - The grid of cells, which takes focus to be read by key.
  * @csspart tooltip-anchor - The `Tooltip` element itself.
  * @csspart tooltip-arrow - The bubble's point, forwarded from `Tooltip`.

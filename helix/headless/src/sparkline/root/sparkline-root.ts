@@ -121,6 +121,7 @@ const STRIP_HEIGHT = 32
  * @csspart low - The mark on the lowest reading, under `marks="low"`. Placed as `cursor` is.
  * @csspart overview - What the readings come to, in `overview-label`, which describes the drawing. Rendered `hidden` with a name, since it is read through the description and not shown.
  * @csspart range - The band between the two values of `range`, drawn behind the line.
+ * @csspart reading - The reading the keys rest on, named with the reading in words, which the plot names with `aria-activedescendant` so a screen reader's focus follows the keys. One pixel square, placed at the reading, so a screen magnifier follows it.
  * @csspart readout - The reading a pointer or a key rests on, as the table or `values` writes it, rendered only while there is one. Placed as `cursor` is.
  * @csspart svg - The drawing, which takes focus to be read by key where there is a `label`.
  * @csspart terminus - The mark on the last value. It carries `data-jumped` for the drawing where the line took a new shape at once, with a value more or fewer, so a stylesheet moving the mark can move it at once too.

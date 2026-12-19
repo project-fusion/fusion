@@ -188,6 +188,7 @@ interface DrawnRun {
  * @event {HelixReadingChangeEvent} helix-reading-change - The reading shown moved, or was put away: `index` is the row, or `-1` for none, with its `label`, the `series` the keys rest on, and the `pointerType` that moved it.
  * @event {HelixReadingPressEvent} helix-reading-press - A reading was clicked, tapped, or pressed with Enter or Space, with the same detail as `helix-reading-change`.
  *
+ * @csspart about - What the chart is, how many series and readings it draws, and the ends of its value axis, in `about-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart area - The wash under one line, where `area` is set.
  * @csspart area-hidden - The `area` of a series a legend hid, kept where it was last drawn and hidden, so a stylesheet can fade it out. Set alongside `area`.
  * @csspart axis - The numbers of the scale beside the plot, unless `value-axis` is `none`.
@@ -214,6 +215,7 @@ interface DrawnRun {
  * @csspart marker-ring-hidden - The `marker-ring` of a series a legend hid. Set alongside `marker-ring`.
  * @csspart overview - What each series came to, in `overview-label`, which describes the plot. Rendered `hidden`, since it is read through the description and not shown.
  * @csspart plot - The drawing, which takes focus to be read by key. With nothing to draw, a group named as the chart is, holding the `empty` or `loading` part.
+ * @csspart reading - The reading the keys rest on, named with the reading in words, which the plot names with `aria-activedescendant` so a screen reader's focus follows the keys. One pixel square, placed at the reading, so a screen magnifier follows it.
  * @csspart sonify - The button that plays the chart as sound, under `sonify`.
  * @csspart summary - The chart's name and each series' latest reading, written as a sentence for screen readers. Hide it visually.
  * @csspart svg - The drawing surface the lines and areas sit on.
@@ -375,6 +377,22 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
    */
   @property({ reflect: true, type: Boolean })
   markers = false
+
+  /**
+   * The top of the value axis, which replaces the data's highest reading and
+   * is kept exactly. A reading above it is drawn past the plot's edge.
+   */
+  @property({ type: Number })
+  max?: number
+
+  /**
+   * The bottom of the value axis, which replaces the data's lowest reading
+   * and is kept exactly. Set it, with `max`, to draw several charts on one
+   * scale or against a known range. A reading below it is drawn past the
+   * plot's edge.
+   */
+  @property({ type: Number })
+  min?: number
 
   /**
    * What each series came to, the `overview` part, which describes the plot
@@ -613,22 +631,6 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
 
   /** Measures the plot and says how many levels its scale has room for. */
   private readonly levels = new PlotLevelsController(this)
-
-  /**
-   * The top of the value axis, which replaces the data's highest reading and
-   * is kept exactly. A reading above it is drawn past the plot's edge.
-   */
-  @property({ type: Number })
-  max?: number
-
-  /**
-   * The bottom of the value axis, which replaces the data's lowest reading
-   * and is kept exactly. Set it, with `max`, to draw several charts on one
-   * scale or against a known range. A reading below it is drawn past the
-   * plot's edge.
-   */
-  @property({ type: Number })
-  min?: number
 
   /**
    * Whether the range always includes zero.

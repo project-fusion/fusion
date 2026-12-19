@@ -19,6 +19,9 @@
  * host, every percentage resolves against a taller box than the one it
  * describes and the bubble lands low, worst at the bottom of the range. */
 [part="plot"] {
+  /* Its own height wherever the host is no grid, such as a page that sets
+     `display: block` on it; in the grid it fills the row. */
+  min-block-size: var(--bar-chart-block-size, 12em);
   position: relative;
 }
 
