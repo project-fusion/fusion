@@ -1,6 +1,12 @@
 /* A grid of two rows, the drawing and the words under it, so the labels line up
    with the columns without either knowing the other's size. */
 :host {
+  /* **Rows as tall as what is in them.** A page that set a height on the host
+     stretched the rows, and the axis with them, while the plot kept its own
+     height: at `height: 400px` the plot was 168px and the axis 270px, so every
+     number stood away from its rule (December 18, 2026). The plot's height is
+     `--bar-chart-block-size`. */
+  align-content: start;
   display: grid;
   position: relative;
   gap: var(--bar-chart-gap, var(--helix-space-2xs));
@@ -478,12 +484,7 @@ path[part~="bar"],
   position: relative;
 }
 
-/* The plot's height, not the row's, as the names beside horizontal bars
-   keep: a page that set a height on the host stretched the row and the axis
-   with it, and the numbers stood away from their gridlines. */
 :host(:not([orientation="horizontal"])) [part="axis"] {
-  align-self: start;
-  block-size: var(--bar-chart-block-size, 12em);
   inline-size: var(--bar-chart-axis, 3ch);
 }
 

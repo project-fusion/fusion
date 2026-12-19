@@ -160,11 +160,60 @@ reading a chart is usually read for:
 and last readings, its highest and lowest, and how many readings it has, in
 `overview-label`.
 
+`Line Chart`, `Area Chart`, and `Bar Chart` then say what they are, how many
+series and readings they draw, and the ends of their value axis, such as "Line
+chart, 3 series. 120 readings, Jan 2016 to Dec 2025. Values from 0 to 2,000."
+The words are `about-label`.
+
 A chart whose plot takes focus is read by key. A screen reader calls the plot a
 chart, from `role-description-label`, and reads what the keys do after the
-summary, from `keys-label`. The readout says the reading the keys moved to once
-they have rested for a quarter of a second, so holding an arrow down is heard
-once, as the reading it stopped on.
+summary, from `keys-label`. The reading the keys rest on is the plot's active
+descendant: an element named with the reading in words, which the plot names
+with `aria-activedescendant`. A screen reader says each reading as the keys
+reach it, a braille display shows it, and a screen magnifier follows it. The
+first reading is current as soon as the plot takes focus, so it is said with
+the chart's name and summary.
+
+Set `announce-changes` to have the chart say its summary when its readings
+change, such as on a dashboard a reader leaves open. The words are
+`changed-label`.
+
+## Charts Drawn From Data
+
+Where your page has no table to show, give the chart its readings in `data`,
+in the shape a table has. The chart renders its own hidden table for a screen
+reader.
+
+```js
+chart.data = {
+  caption: 'Sessions by channel',
+  columns: ['Month', { key: 'direct', label: 'Direct' }, 'Referral'],
+  rows: [
+    ['Jan', 1180, 940],
+    ['Feb', 1240, 1010],
+  ],
+}
+```
+
+A table is still the better source where your page can show one: it is in the
+document before any script runs, and a reader can sort and copy it. A chart
+draws `data` on the client only.
+
+## Name a Series by Key
+
+`lines`, `secondary`, `dashed`, `hidden-series`, and the styled tier's
+`outlined`, `subtle`, and `glass` name series by their headings. A heading is
+words, and a translated or renamed heading stops matching. Give a series a key
+that stays the same, and name it by its key:
+
+```html
+<th data-key="direct">Directo</th>
+```
+
+In `data`, a column given as `{ key, label }` has the key. A list matches a
+series by its key or by its heading, without regard to case. Two headings that
+differ only in case name one series in a list, and a development build says so
+in the console. Give each a key to tell them apart.
 
 ## The Scale Beside the Plot
 
@@ -183,6 +232,15 @@ is drawn halfway up, with that value as the one number on the scale.
 - `value-axis="none"` and `gridlines="none"` take the numbers and the rules
   away, for a chart read for its shape, such as one in a card beside the figure
   it explains.
+- `min` and `max` set the ends of the scale, exactly, in place of the round
+  numbers around the data. Set them to draw several charts on one scale or
+  against a known range, such as 0 to 100 percent. A reading outside them is
+  drawn past the plot's edge. Columns still stand on zero.
+
+The plot's height is `--line-chart-block-size`, `--area-chart-block-size`, or
+`--bar-chart-block-size`, 12em by default. Set it to size a chart. A height set
+on the chart element itself leaves the plot at its own height, and the numbers
+beside it stay on their rules.
 
 `Sparkline` draws no scale, and `Scatter Chart` draws both of its axes.
 
@@ -192,6 +250,11 @@ A chart follows its table. It redraws when you edit a cell, add a row, or
 replace the table with a new one under the same id. It also draws a table that
 arrives after the chart does, such as one a framework renders once its data
 loads.
+
+An edit inside a row reads that row again, and the chart redraws from there.
+At 100,000 rows, reading the edited row takes under a millisecond, measured in
+Chromium on December 18, 2026. Adding or removing a row, or renaming a heading,
+reads the table again.
 
 A blank cell, or one that does not hold a number, is a gap in its series. The
 row keeps its place on the axis, a line breaks at the gap, a bar chart draws no
@@ -215,8 +278,11 @@ The table and the tooltip still show `$1.2k`.
 
 ## Charts With Many Readings
 
-A chart builds what it can show, and that is bounded by its size. The readings
-themselves are read again each time the table or the data changes.
+A chart builds what it can show, and that is bounded by its size. It holds
+each reading once, as a number in its series, and writes a reading's words only
+when they are shown: in the tooltip, as the reading the keys rest on, or on the
+page of the hidden table drawn from `data`. A line chart of 100,000 readings in
+three series holds 14.6 MB, measured in Chromium on December 18, 2026.
 
 - **Names on the axis.** `Line Chart`, `Area Chart`, and `Bar Chart` draw every
   reading's name where every name fits. Where they do not, the chart draws a
@@ -277,6 +343,15 @@ the drawing order.
 
 The legend reads the same table as the chart, so their names and colors always
 match. They can differ only if you point them at two different tables.
+
+For a chart drawn from `data`, point the legend's `for` at the chart:
+
+```html
+<helix-legend for="sessions" toggles></helix-legend>
+<helix-line-chart id="sessions"></helix-line-chart>
+```
+
+The legend names the chart's series, and its toggles hide them on that chart.
 
 ## Charts on Right-to-Left Pages
 
