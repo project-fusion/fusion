@@ -139,8 +139,10 @@ export type ReadingCursor = Pick<ChartPointerController, 'column' | 'keyed'> &
  * while the keys rest on a reading: an element named with the reading in
  * words, which the plot names with `aria-activedescendant`, so a screen
  * reader's focus follows the keys. It also renders the `live` part, a polite
- * region holding the pointer's `announcement`, such as that the readings
- * changed. The cell the series keys rest on is named `tooltip-cell-current`
+ * region that says the same reading once the keys have rested for
+ * `SPEAK_AFTER`, for a screen reader that does not follow an active
+ * descendant, and the pointer's `announcement`, such as that the readings
+ * changed, otherwise. The cell the series keys rest on is named `tooltip-cell-current`
  * as well.
  */
 export const drawTooltip = (
@@ -160,7 +162,19 @@ export const drawTooltip = (
   const live =
     reading === undefined || rows.length === 0
       ? nothing
-      : html`<span aria-live="polite" part="live" role="status">${reading.announcement ?? ''}</span>`
+      : html`<span aria-live="polite" part="live" role="status">${
+          /* The reading again, once the keys rest, for a screen reader that
+             does not follow the plot's active descendant. */
+          reading.keyed && reading.settled !== false && row
+            ? spokenReading(
+                row,
+                reading.column,
+                (cell) => reading.shows?.(cell) !== false,
+                reading.position,
+                reading.state,
+              )
+            : (reading.announcement ?? '')
+        }</span>`
   if (!row || rows.length === 0) {
     return live
   }

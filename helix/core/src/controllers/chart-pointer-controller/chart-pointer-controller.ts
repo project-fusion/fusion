@@ -180,8 +180,10 @@ export class ChartPointerController implements ReactiveController {
 
   /**
    * Whether the keys have rested for `SPEAK_AFTER` since they last moved the
-   * reading, for a chart whose own polite region says the reading once the
-   * keys rest, as the spatial charts' do. A held arrow is then said once.
+   * reading, which is when a chart's polite region says it: a fallback for a
+   * screen reader that does not follow the plot's active descendant. A held
+   * arrow is then said there once, and the reading the plot is reached on is
+   * said after the plot's own announcement.
    */
   settled = true
 
@@ -768,6 +770,9 @@ export class ChartPointerController implements ReactiveController {
     this.at = first
     this.keyed = true
     this.moved = true
+    /* The polite region says it once the keys rest, after the plot's own
+       announcement, and not over it. */
+    this.unsettle()
     this.host.requestUpdate()
   }
 

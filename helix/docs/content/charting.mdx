@@ -286,7 +286,8 @@ three series holds 14.6 MB, measured in Chromium on December 18, 2026.
 
 - **Names on the axis.** `Line Chart`, `Area Chart`, and `Bar Chart` draw every
   reading's name where every name fits. Where they do not, the chart draws a
-  regular share of them, and always the first and the last. Where every row
+  regular share of them, one step apart, starting with the first. The last is
+  drawn where it falls on the step. Where every row
   header holds a `<time>`, the names drawn start a period, such as the first
   reading of each month or each year. Where the names are numbers in order,
   such as years, they are round numbers. Other names are drawn every so many
@@ -347,8 +348,10 @@ match. They can differ only if you point them at two different tables.
 For a chart drawn from `data`, point the legend's `for` at the chart:
 
 ```html
-<helix-legend for="sessions" toggles></helix-legend>
-<helix-line-chart id="sessions"></helix-line-chart>
+<helix-flex direction="column" gap="md">
+  <helix-legend for="sessions" toggles></helix-legend>
+  <helix-line-chart id="sessions"></helix-line-chart>
+</helix-flex>
 ```
 
 The legend names the chart's series, and its toggles hide them on that chart.
