@@ -96,6 +96,14 @@ export class PlotLevelsController implements ReactiveController {
     return this.fit
   }
 
+  /** How many times the room across the plot has been measured anew, for a host that holds what it fitted. */
+  get measuredAcross(): number {
+    return this.changes
+  }
+
+  /** How many times `across` has moved. */
+  private changes = 0
+
   /**
    * How many numbers this many characters wide stand side by side across the
    * plot with a line's space between each two, for a scale that runs across:
@@ -105,14 +113,6 @@ export class PlotLevelsController implements ReactiveController {
    * **A scale across the plot was five levels at any width**, and at 390px a
    * horizontal Bar Chart ran "1,200" into "1,400" (December 18, 2026).
    */
-  /** How many times the room across the plot has been measured anew, for a host that holds what it fitted. */
-  get measuredAcross(): number {
-    return this.changes
-  }
-
-  /** How many times `across` has moved. */
-  private changes = 0
-
   fitsAcross(characters: number): number {
     const across = this.across
     if (!across || !(across.width > 0) || !(across.char > 0)) {
