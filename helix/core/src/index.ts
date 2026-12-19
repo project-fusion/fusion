@@ -30,6 +30,7 @@ export {
   ChartPointerController,
   type ChartPointerHost,
   type ReadingHeard,
+  readingId,
   SPEAK_AFTER,
 } from './controllers/chart-pointer-controller/chart-pointer-controller.js'
 export { ChildrenController } from './controllers/children-controller/children-controller.js'
@@ -201,6 +202,7 @@ export {
 export {
   SourceController,
   type SourceHost,
+  type SourceOptions,
 } from './controllers/source-controller/source-controller.js'
 export {
   drawStatus,
@@ -307,7 +309,9 @@ export { untilReactHydrated } from './helix-element/react-bridge.js'
 export { HelixFormElement } from './helix-form-element/helix-form-element.js'
 export { HelixFormElementBase } from './helix-form-element/helix-form-element-base.js'
 export {
+  CHART_ABOUT,
   CHART_KEYS,
+  type ChartAbout,
   MixinChartSource,
   type MixinChartSourceInterface,
   PALETTE,
@@ -614,6 +618,16 @@ export { inlineStep } from './utils/inline-step/inline-step.js'
 export { isRtl } from './utils/is-rtl/is-rtl.js'
 export { keyClaimed } from './utils/key-claimed/key-claimed.js'
 export { labelsOf } from './utils/labels-of/labels-of.js'
+export {
+  lazyRows,
+  type RowHeading,
+  type RowShape,
+  type RowSource,
+  rowLabels,
+  rowShape,
+  rowValues,
+  slotValues,
+} from './utils/lazy-rows/lazy-rows.js'
 export { type Curve, columnPoints, linePath, type Point } from './utils/line-path/line-path.js'
 export { type EndInSight, endInSight } from './utils/load-more/load-more.js'
 export { localeOf, runtimeLocale } from './utils/locale-of/locale-of.js'
@@ -677,8 +691,11 @@ export {
   rgbOf,
 } from './utils/read-color/read-color.js'
 export {
+  type ChartColumn,
   type ChartData,
   type ChartDatum,
+  type DataRead,
+  readData,
   rowsFromData,
   seriesFromData,
 } from './utils/read-data/read-data.js'
@@ -687,15 +704,20 @@ export {
   cellNumber,
   type Extremes,
   extremesOf,
+  listsSeries,
   type OverviewPlaces,
   overviewOf,
+  patchTable,
   type Row,
   type RowCell,
   readRows,
   readSeries,
+  readTable,
   type Series,
   type SeriesPoint,
+  seriesId,
   seriesKey,
+  type TableRead,
   type UnreadCell,
   unbroken,
 } from './utils/read-series/read-series.js'
@@ -781,7 +803,7 @@ export {
   ScaleMemory,
 } from './utils/scale/levels.js'
 export { extent, linear, type Scale } from './utils/scale/scale.js'
-export { headroom, ticks } from './utils/scale/ticks.js'
+export { boundedDomain, headroom, ticks } from './utils/scale/ticks.js'
 export {
   type ScrollerOptions,
   type ScrollItemOptions,

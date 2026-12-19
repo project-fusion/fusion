@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import { currentReading, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
 /** How long the readout waits for the keys to rest, read from core once the DOM is up. */
 let speakAfter = 0
@@ -280,7 +280,7 @@ describe('reading by key', () => {
     )
     await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('E: Spend 5, Revenue 10 (5 of 5)')
+    expect(currentReading(host)).toBe('E: Spend 5, Revenue 10 (5 of 5)')
     expect(part(host, 'tooltip-label')?.textContent).toBe('E')
     expect(part(host, 'point-active')).not.toBeNull()
   })
@@ -306,7 +306,7 @@ describe('reading by key', () => {
     }
     expect(said).toEqual(['A', 'B', 'C'])
     await rested(host)
-    expect(part(host, 'live')?.textContent).toContain('(3 of 3)')
+    expect(currentReading(host)).toContain('(3 of 3)')
   })
 
   /* The plane is drawn left to right on every page, and the arrows followed the
@@ -389,11 +389,11 @@ describe('size-by', () => {
     key('Home')
     await host.updateComplete
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('1: Rate 100, p50 10, p95 30 (1 of 3)')
+    expect(currentReading(host)).toBe('1: Rate 100, p50 10, p95 30 (1 of 3)')
     key('ArrowRight')
     await host.updateComplete
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('2: Rate 200, p50 12 (2 of 3)')
+    expect(currentReading(host)).toBe('2: Rate 200, p50 12 (2 of 3)')
     expect((host as Chart & { seriesOf(cell: number): number | undefined }).seriesOf(3)).toBe(
       undefined,
     )

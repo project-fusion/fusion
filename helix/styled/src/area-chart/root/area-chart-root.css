@@ -119,11 +119,19 @@
   white-space: nowrap;
 }
 
-/* Relative, so a tick's percentage resolves against the axis, which the grid
-   makes exactly as tall as the plot it sits beside. As wide as its widest
-   number, which the chart writes, since a positioned tick gives no width, and
-   a character more, since a sign or a percent is wider than a digit. */
+/* Relative, so a tick's percentage resolves against the axis, which is
+   exactly as tall as the plot it sits beside. As wide as its widest number,
+   which the chart writes, since a positioned tick gives no width, and a
+   character more, since a sign or a percent is wider than a digit.
+
+   **The plot's height, not the row's.** A page that set a height on the host
+   stretched the row, and the axis with it, while the plot kept its own: at
+   `height: 400px` the plot was 168px and the axis 270px, so every number
+   stood away from its gridline (December 18, 2026). `--area-chart-block-size` sizes
+   the chart. */
 [part="axis"] {
+  align-self: start;
+  block-size: var(--area-chart-block-size, 12em);
   color: var(--helix-color-foreground-muted);
   font-size: var(--helix-text-xs);
   font-variant-numeric: tabular-nums;

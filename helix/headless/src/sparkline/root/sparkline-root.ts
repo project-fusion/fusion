@@ -15,6 +15,8 @@ import {
   MIRROR_RULE,
   PLOT_WIDTH,
   type Point,
+  readingId,
+  rowShape,
   type Series,
   SourceController,
   unbroken,
@@ -470,9 +472,7 @@ export class HelixHeadlessSparkline extends HelixElement {
     }
     /* The first column any row holds a number in, which is the one
        `readSeries` drew first. */
-    const column = row.cells.findIndex((_, index) =>
-      rows.some((one) => one.cells[index]?.value !== undefined),
-    )
+    const column = rowShape(rows).numeric.indexOf(true)
     return { label: row.label, text: row.cells[column]?.text ?? '' }
   }
 
@@ -768,7 +768,9 @@ export class HelixHeadlessSparkline extends HelixElement {
 
   /**
    * The reading a pointer or a key rests on: a mark on it and its words
-   * beside it. Hidden from a screen reader, which hears the `live` part.
+   * beside it, hidden from a screen reader. A reading the keys rest on is
+   * also the `reading` part, which the drawing names as its active
+   * descendant, so a screen reader's focus follows the keys.
    */
   protected renderReading(
     slots: (number | undefined)[],
@@ -781,29 +783,28 @@ export class HelixHeadlessSparkline extends HelixElement {
     }
     const { label, text } = this.reading(index, value)
     const place = at(index, value)
+    const current = this.pointer.keyed
+      ? html`<span
+          aria-label=${readingWords(label, text, this.pointer.position)}
+          id=${readingId(index, undefined)}
+          part="reading"
+          role="graphics-symbol img"
+          style=${`${place}; block-size: 1px; inline-size: 1px; pointer-events: none; position: absolute`}
+        ></span>`
+      : nothing
     return html`<span aria-hidden="true" part="cursor" style=${place}></span
       ><span aria-hidden="true" part="readout" style=${place}
         >${readingWords(label, text, '')}</span
-      >`
+      >${current}`
   }
 
   /**
-   * The polite region that says a reading the keys moved to, in words and
-   * with where it stands, once the keys have rested. Rendered from the first
-   * drawing and empty until a key moves the reading, so it is heard when its
-   * words change.
+   * The polite region, which says the pointer's `announcement`, such as that
+   * the readings changed. Rendered from the first drawing, so it is heard
+   * when its words change.
    */
-  protected renderLive(slots: (number | undefined)[]): TemplateResult {
-    const index = this.pointer.at
-    /* Once the keys rest, as every chart's readout, so a burst of presses is
-       said once. */
-    const said =
-      this.pointer.keyed && this.pointer.settled && index >= 0
-        ? this.reading(index, slots[index])
-        : undefined
-    return html`<span aria-live="polite" part="live" role="status"
-      >${said ? readingWords(said.label, said.text, this.pointer.position) : ''}</span
-    >`
+  protected renderLive(_slots: (number | undefined)[]): TemplateResult {
+    return html`<span aria-live="polite" part="live" role="status">${this.pointer.announcement}</span>`
   }
 }
 

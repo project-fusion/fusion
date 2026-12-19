@@ -21,6 +21,7 @@ let Controller: new (
   series: unknown[]
   hidden: ReadonlySet<string>
   hide(names: Iterable<string>, among?: Iterable<string>): Element | null
+  idOf(name: string): string
   hostConnected(): void
   hostDisconnected(): void
   watch(): void
@@ -242,6 +243,84 @@ describe('what it parsed', () => {
     document.body.innerHTML = TABLE('src', ROW('June', 6))
     expect(one.controller.rows).not.toBe(rows)
     expect(one.controller.rows.map((each) => each.label)).toEqual(['June'])
+  })
+})
+
+/* An edit to one cell of a long table read the whole table again: 348
+   milliseconds at 100,000 rows. Now the rows the edit touched are read, and a
+   series no edit touched is the same object it was. */
+describe('an edit inside a row', () => {
+  const TABLE = `<table id="src"><thead><tr><th>Month</th><th>Direct</th><th>Referral</th></tr></thead><tbody>
+    <tr><th>Jan</th><td>10</td><td>4</td></tr>
+    <tr><th>Feb</th><td>20</td><td>8</td></tr>
+    <tr><th>Mar</th><td>30</td><td>12</td></tr>
+  </tbody></table>`
+
+  test('reads that row again, and keeps every other series as it was', async () => {
+    document.body.innerHTML = TABLE
+    const one = chart('src')
+    one.controller.hostConnected()
+    const [direct, referral] = one.controller.series as Array<{ points: { value: number }[] }>
+    const cell = document.querySelector('tbody tr:nth-child(2) td') as HTMLElement
+    cell.textContent = '25'
+    await new Promise((done) => setTimeout(done, 0))
+    const [nextDirect, nextReferral] = one.controller.series as (typeof direct)[]
+    expect(nextDirect?.points.map((point) => point.value)).toEqual([10, 25, 30])
+    expect(nextReferral).toBe(referral)
+    expect(nextDirect).not.toBe(direct)
+    expect(one.controller.rows[1]?.label).toBe('Feb')
+    expect(
+      (one.controller.rows[1] as unknown as { cells: { text: string }[] }).cells[0]?.text,
+    ).toBe('25')
+  })
+
+  test('takes a blank out of its series, and a number back in, at its row', async () => {
+    document.body.innerHTML = TABLE
+    const one = chart('src')
+    one.controller.hostConnected()
+    void one.controller.series
+    const cell = document.querySelector('tbody tr:nth-child(2) td') as HTMLElement
+    cell.textContent = ''
+    await new Promise((done) => setTimeout(done, 0))
+    const at = () =>
+      (one.controller.series as Array<{ points: { at: number }[] }>)[0]?.points.map(
+        (point) => point.at,
+      )
+    expect(at()).toEqual([0, 2])
+    cell.textContent = '7'
+    await new Promise((done) => setTimeout(done, 0))
+    expect(at()).toEqual([0, 1, 2])
+  })
+
+  test('renamed in its heading, renames that reading', async () => {
+    document.body.innerHTML = TABLE
+    const one = chart('src')
+    one.controller.hostConnected()
+    void one.controller.series
+    ;(document.querySelector('tbody tr:nth-child(3) th') as HTMLElement).textContent = 'March'
+    await new Promise((done) => setTimeout(done, 0))
+    const series = one.controller.series as Array<{ points: { label: string }[] }>
+    expect(series.map((each) => each.points[2]?.label)).toEqual(['March', 'March'])
+    expect(one.controller.rows[2]?.label).toBe('March')
+  })
+})
+
+/* A heading is words a page translates and renames, so a list of series
+   matched by heading stopped matching when it did. A key on the heading is
+   matched first, and the heading still works. */
+describe('a series key', () => {
+  test('names a series in a list as its heading does', () => {
+    document.body.innerHTML = `<table id="src"><thead><tr><th>Month</th><th data-key="direct">Directo</th><th>Referral</th></tr></thead><tbody>
+      <tr><th>Jan</th><td>10</td><td>4</td></tr></tbody></table>`
+    const one = chart('src')
+    one.controller.hostConnected()
+    expect(one.controller.idOf('direct')).toBe('direct')
+    expect(one.controller.idOf('Directo')).toBe('direct')
+    expect(one.controller.idOf('REFERRAL')).toBe('referral')
+    one.controller.hide(['Directo'])
+    expect([...one.controller.hidden]).toEqual(['direct'])
+    one.controller.hide(['direct', 'Referral'])
+    expect([...one.controller.hidden]).toEqual(['direct', 'referral'])
   })
 })
 

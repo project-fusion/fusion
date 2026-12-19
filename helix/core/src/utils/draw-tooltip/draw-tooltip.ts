@@ -4,6 +4,7 @@ import { html, type StaticValue } from 'lit/static-html.js'
 import {
   CHART_PLOT,
   type ChartPointerController,
+  readingId,
 } from '../../controllers/chart-pointer-controller/chart-pointer-controller.js'
 import { seriesIndex } from '../../mixins/mixin-chart-source/mixin-chart-source.js'
 import type { Row } from '../read-series/read-series.js'
@@ -93,7 +94,7 @@ export interface TooltipAt {
  * "selected" said after where the reading stands.
  */
 export type ReadingCursor = Pick<ChartPointerController, 'column' | 'keyed'> &
-  Partial<Pick<ChartPointerController, 'position' | 'settled' | 'shows'>> & {
+  Partial<Pick<ChartPointerController, 'announcement' | 'position' | 'settled' | 'shows'>> & {
     /** A word said after the reading's position, such as "selected", or nothing. */
     state?: string
   }
@@ -131,13 +132,16 @@ export type ReadingCursor = Pick<ChartPointerController, 'column' | 'keyed'> &
  * here, including columns nothing was plotted from, because a note beside the
  * figures is most of the reason to want a tooltip.
  *
- * **The bubble is hidden from assistive technology, and the readout is what is
- * heard.** The bubble carries `aria-hidden`, and so does the mark, because a
- * bubble of figures announced on every move is noise. Given `reading`, which
- * is the chart's `pointer`, this also renders the `live` part: a polite region
- * that says the reading in words once the keys that moved it have rested for
- * `SPEAK_AFTER`, so a burst of presses is said once, and is empty otherwise.
- * The cell the series keys rest on is named `tooltip-cell-current` as well.
+ * **The bubble is hidden from assistive technology, and the `reading` part is
+ * what is heard.** The bubble carries `aria-hidden`, and so does the mark,
+ * because a bubble of figures announced on every move is noise. Given
+ * `reading`, which is the chart's `pointer`, this renders the `reading` part
+ * while the keys rest on a reading: an element named with the reading in
+ * words, which the plot names with `aria-activedescendant`, so a screen
+ * reader's focus follows the keys. It also renders the `live` part, a polite
+ * region holding the pointer's `announcement`, such as that the readings
+ * changed. The cell the series keys rest on is named `tooltip-cell-current`
+ * as well.
  */
 export const drawTooltip = (
   rows: Row[],
@@ -156,17 +160,7 @@ export const drawTooltip = (
   const live =
     reading === undefined || rows.length === 0
       ? nothing
-      : html`<span aria-live="polite" part="live" role="status">${
-          reading.keyed && reading.settled !== false && row
-            ? spokenReading(
-                row,
-                reading.column,
-                (cell) => reading.shows?.(cell) !== false,
-                reading.position,
-                reading.state,
-              )
-            : ''
-        }</span>`
+      : html`<span aria-live="polite" part="live" role="status">${reading.announcement ?? ''}</span>`
   if (!row || rows.length === 0) {
     return live
   }
@@ -176,6 +170,26 @@ export const drawTooltip = (
     x: `${at * slot + slot / 2}%`,
     y: '0%',
   }
+  const spot = place.fixed
+    ? { left: place.x, top: place.y }
+    : { insetBlockStart: place.y, insetInlineStart: place.x }
+  /* The reading the keys rest on, which the plot names as its active
+     descendant: in words, and where it is drawn, so a magnifier follows it. */
+  const current = reading?.keyed
+    ? html`<span
+        aria-label=${spokenReading(
+          row,
+          reading.column,
+          (cell) => reading.shows?.(cell) !== false,
+          reading.position,
+          reading.state,
+        )}
+        id=${readingId(at, reading.column)}
+        part="reading"
+        role="graphics-symbol img"
+        style=${styleMap({ ...spot, blockSize: '1px', inlineSize: '1px', pointerEvents: 'none', position: 'absolute' })}
+      ></span>`
+    : nothing
   /* The mark and the bubble are siblings, and the id is fixed rather than
      generated: it is scoped to this chart's shadow root, where it is the only
      one, so nothing can collide with it and nothing has to be threaded through
@@ -197,12 +211,9 @@ export const drawTooltip = (
       aria-hidden="true"
       id="helix-chart-mark"
       part="mark"
-      style=${styleMap(
-        place.fixed
-          ? { left: place.x, top: place.y }
-          : { insetBlockStart: place.y, insetInlineStart: place.x },
-      )}
+      style=${styleMap(spot)}
     ></div>
+    ${current}
     <${tag}
       aria-hidden="true"
       dir=${place.dir ?? nothing}

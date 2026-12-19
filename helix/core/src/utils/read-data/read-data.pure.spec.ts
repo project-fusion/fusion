@@ -74,3 +74,22 @@ describe('the shape of data', () => {
     expect(isChartData('Jan,1')).toBe(false)
   })
 })
+
+/* A heading is words a page translates. A column given a key is matched by
+   it in every list of series, and shown by its label. */
+describe('a column with a key', () => {
+  test('names its series by its label and carries the key', () => {
+    const [direct, referral] = seriesFromData({
+      columns: ['Month', { key: 'direct', label: 'Directo' }, 'Referral'],
+      rows: [['Jan', 1, 2]],
+    })
+    expect(direct).toMatchObject({ key: 'direct', name: 'Directo' })
+    expect(referral?.key).toBeUndefined()
+    expect(
+      rowsFromData({
+        columns: ['Month', { key: 'direct', label: 'Directo' }],
+        rows: [['Jan', 1]],
+      })[0]?.cells[0]?.name,
+    ).toBe('Directo')
+  })
+})

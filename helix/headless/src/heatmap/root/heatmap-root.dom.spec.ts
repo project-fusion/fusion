@@ -1,6 +1,13 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { hasState, mount, part, registerDom, role } from '@fusion.dev/helix-testing/dom'
+import {
+  currentReading,
+  hasState,
+  mount,
+  part,
+  registerDom,
+  role,
+} from '@fusion.dev/helix-testing/dom'
 import type { HelixHeadlessHeatmap } from './heatmap-root.js'
 
 /** How long the readout waits for the keys to rest, read from core once the DOM is up. */
@@ -427,7 +434,7 @@ describe('reading by key', () => {
     press(element, 'End')
     await element.updateComplete
     await rested(element)
-    expect(part(element, 'live')?.textContent).toBe('Tue: 2 (2 of 2)')
+    expect(currentReading(element)).toBe('Tue: 2 (2 of 2)')
     expect(cells(element).map((one) => one.getAttribute('part'))).toEqual([
       'cell',
       'cell cell-active',
@@ -442,7 +449,7 @@ describe('reading by key', () => {
     press(element, 'ArrowRight')
     await element.updateComplete
     await rested(element)
-    expect(part(element, 'live')?.textContent).toBe('Day 8: 7 (8 of 14)')
+    expect(currentReading(element)).toBe('Day 8: 7 (8 of 14)')
   })
 })
 
@@ -489,7 +496,7 @@ describe('a page of cells by key', () => {
     }
     await element.updateComplete
     await rested(element)
-    expect(part(element, 'live')?.textContent).toBe('Day 29: 28 (29 of 70)')
+    expect(currentReading(element)).toBe('Day 29: 28 (29 of 70)')
   })
 })
 
@@ -659,7 +666,7 @@ describe('a month by key', () => {
     }
     await element.updateComplete
     await rested(element)
-    expect(part(element, 'live')?.textContent).toBe('2026-02-02: 32 (33 of 70)')
+    expect(currentReading(element)).toBe('2026-02-02: 32 (33 of 70)')
   })
 })
 

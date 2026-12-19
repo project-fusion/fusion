@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import { currentReading, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
 /** How long the readout waits for the keys to rest, read from core once the DOM is up. */
 let speakAfter = 0
@@ -328,11 +328,11 @@ describe('reading by key', () => {
 
   test('the arrows move the reading, and the readout says it', async () => {
     const host = await chart(REVENUE, 'for="revenue"')
-    expect(part(host, 'live')?.textContent).toBe('')
+    expect(currentReading(host)).toBe('')
     press(host, 'ArrowRight')
     await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('Q1: Revenue $100k (1 of 3)')
+    expect(currentReading(host)).toBe('Q1: Revenue $100k (1 of 3)')
     expect(part(host, 'tooltip-label')?.textContent).toBe('Q1')
   })
 })
@@ -371,7 +371,7 @@ describe('a series a legend hid', () => {
     /* One series is left, so the down arrow walks the readings, as it does on
        a chart of one series, and never rests on the hidden one. */
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('Mar: Referral 9 (2 of 2)')
+    expect(currentReading(host)).toBe('Mar: Referral 9 (2 of 2)')
     /* Its columns stay, of no length on the baseline and hidden, so a
        stylesheet can shrink and fade them, and the one left takes the room. */
     const hidden = [...(host.shadowRoot?.querySelectorAll('[part~="bar-hidden"]') ?? [])]
@@ -816,7 +816,7 @@ describe('more columns than pixels', () => {
     press('ArrowRight')
     await host.updateComplete
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('p1: Load 2 (2 of 1,500)')
+    expect(currentReading(host)).toBe('p1: Load 2 (2 of 1,500)')
     const bar = host.shadowRoot?.querySelector('[part~="group-active"] [part~="bar"]')
     const middle = Number(bar?.getAttribute('x')) + Number(bar?.getAttribute('width')) / 2
     expect(middle).toBeCloseTo((1.5 * 100) / 1500, 3)

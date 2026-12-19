@@ -27,10 +27,14 @@ let drawTooltip: typeof import('./draw-tooltip.js').drawTooltip
 let render: typeof import('lit').render
 let unsafeStatic: typeof import('lit/static-html.js').unsafeStatic
 let nothing: typeof import('lit').nothing
+let readingId: typeof import('../../controllers/chart-pointer-controller/chart-pointer-controller.js').readingId
 
 beforeAll(async () => {
   registerDom()
   ;({ drawTooltip } = await import('./draw-tooltip.js'))
+  ;({ readingId } = await import(
+    '../../controllers/chart-pointer-controller/chart-pointer-controller.js'
+  ))
   ;({ unsafeStatic } = await import('lit/static-html.js'))
   ;({ nothing, render } = await import('lit'))
 })
@@ -232,21 +236,45 @@ describe('the readout', () => {
   })
 
   test('stays quiet while the pointer moves the reading', () => {
-    expect(read(0, { keyed: false }).querySelector('[part="live"]')?.textContent).toBe('')
+    const into = read(0, { keyed: false })
+    expect(into.querySelector('[part="live"]')?.textContent).toBe('')
+    expect(into.querySelector('[part="reading"]')).toBeNull()
   })
 
-  test('says the whole reading, as the table writes it, when a key moved it', () => {
-    expect(read(0, { keyed: true }).querySelector('[part="live"]')?.textContent).toBe(
-      'March: Revenue $128k, Note Outage',
-    )
+  /* The reading a key moved to is an element the plot names as its active
+     descendant, so a screen reader's focus follows the keys. Written to the
+     polite region, the first reading competed with the plot's own name and
+     summary as focus arrived, and was often dropped. */
+  test('names the whole reading, as the table writes it, when a key moved it', () => {
+    const into = read(0, { keyed: true })
+    const reading = into.querySelector('[part="reading"]')
+    expect(reading?.getAttribute('aria-label')).toBe('March: Revenue $128k, Note Outage')
+    expect(reading?.getAttribute('role')).toBe('graphics-symbol img')
+    expect(reading?.id).toBe(readingId(0, undefined))
+    expect(into.querySelector('[part="live"]')?.textContent).toBe('')
   })
 
-  test('says the one cell the series keys rest on, and marks it in the bubble', () => {
+  test('names the one cell the series keys rest on, and marks it in the bubble', () => {
     const into = read(0, { column: 1, keyed: true })
-    expect(into.querySelector('[part="live"]')?.textContent).toBe('March, Note Outage')
+    const reading = into.querySelector('[part="reading"]')
+    expect(reading?.getAttribute('aria-label')).toBe('March, Note Outage')
+    expect(reading?.id).toBe(readingId(0, 1))
     expect(
       [...into.querySelectorAll('[part~="tooltip-cell"]')].map((one) => one.getAttribute('part')),
     ).toEqual(['tooltip-cell', 'tooltip-cell tooltip-cell-current'])
+  })
+
+  test('says the announcement it is given, such as that the readings changed', () => {
+    const into = document.createElement('div')
+    render(
+      drawTooltip(ROWS, -1, unsafeStatic(TAG), undefined, undefined, {
+        announcement: 'Readings changed.',
+        column: undefined,
+        keyed: false,
+      }),
+      into,
+    )
+    expect(into.querySelector('[part="live"]')?.textContent).toBe('Readings changed.')
   })
 
   test('is not drawn for a caller that passes no reading', () => {

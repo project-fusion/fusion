@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { headroom, ticks } from './ticks.js'
+import { boundedDomain, headroom, ticks } from './ticks.js'
 
 describe('ticks', () => {
   test('lands on numbers a reader would have picked', () => {
@@ -131,5 +131,26 @@ describe('headroom', () => {
     const [low, high] = headroom([1e16, 1e16 + 2])
     expect(low).toBeLessThanOrEqual(1e16)
     expect(high).toBeGreaterThanOrEqual(1e16 + 2)
+  })
+})
+
+/* `min` and `max` pin a value axis, so several charts share one scale. The
+   padding stays the default, and an end that is set is kept exactly. */
+describe('boundedDomain', () => {
+  const pad = (span: [number, number]): [number, number] => headroom(span)
+
+  test('pads the data where neither end is set', () => {
+    expect(boundedDomain([1180, 1410], undefined, undefined, pad)).toEqual([1150, 1450])
+  })
+
+  test('keeps a set end exactly, and pads the other from it', () => {
+    expect(boundedDomain([600, 1800], 0, undefined, pad)).toEqual([0, 2000])
+    expect(boundedDomain([600, 1800], undefined, 1500, pad)[1]).toBe(1500)
+    expect(boundedDomain([600, 1800], 0, 1500, pad)).toEqual([0, 1500])
+  })
+
+  test('takes no range from a min at or above the max', () => {
+    expect(boundedDomain([1180, 1410], 10, 10, pad)).toEqual([1150, 1450])
+    expect(boundedDomain([1180, 1410], Number.NaN, undefined, pad)).toEqual([1150, 1450])
   })
 })

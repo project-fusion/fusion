@@ -175,11 +175,11 @@ export class HelixLegend extends HelixHeadlessLegend {
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed)
 
-    const showing = this.names().map((name) => name.trim().toLowerCase())
+    const showing = this.names().map(this.idOf)
     const slots = (value: string | undefined): Set<number> =>
       new Set(
         seriesNames(value).flatMap((name) => {
-          const at = showing.indexOf(name)
+          const at = showing.indexOf(this.idOf(name))
           return at < 0 ? [] : [at]
         }),
       )

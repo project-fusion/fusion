@@ -1,5 +1,7 @@
 import {
+  boundedDomain,
   CategoryAxisController,
+  CHART_ABOUT,
   CHART_KEYS,
   CHART_PLOT,
   type Curve,
@@ -14,6 +16,7 @@ import {
   HelixReadingPressEvent,
   headroom,
   heldInside,
+  lazyRows,
   levelsOf,
   linear,
   linePath,
@@ -26,7 +29,12 @@ import {
   PlotLevelsController,
   type Point,
   type Row,
+  type RowCell,
+  type RowHeading,
   reportRuntime,
+  rowLabels,
+  rowShape,
+  rowValues,
   ScaleMemory,
   seriesIndex,
   words,
@@ -328,6 +336,22 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
   gridlines?: 'both' | 'category' | 'none' | 'value'
 
   /**
+   * The top of the value axis, which replaces the data's highest reading and
+   * is kept exactly. A reading above it is drawn past the plot's edge.
+   */
+  @property({ type: Number })
+  max?: number
+
+  /**
+   * The bottom of the value axis, which replaces the data's lowest reading
+   * and is kept exactly. Set it, with `max`, to draw several charts on one
+   * scale or against a known range. A reading below it is drawn past the
+   * plot's edge.
+   */
+  @property({ type: Number })
+  min?: number
+
+  /**
    * Draws every band from zero, in front of the next, so a band's height is
    * its own part's amount and not its place in a stack.
    *
@@ -460,19 +484,20 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     /* A part a legend hid is none of the total, so its band closes and the
        top edge is the sum of the parts still drawn. It keeps its place, and so
        its color. */
-    const values = columns.map((column, depth) =>
-      rows.map((row) => {
-        if (!this.showsSeries(names[depth] ?? '')) {
+    const values = columns.map((column, depth) => {
+      const shown = this.showsSeries(names[depth] ?? '')
+      return rowValues(rows, column).map((one) => {
+        if (!shown) {
           return 0
         }
-        const value = row.cells[column]?.value ?? 0
+        const value = one ?? 0
         if (value < 0) {
           this.warnNegative()
         }
         return Math.max(0, value)
-      }),
-    )
-    const totals = rows.map((_, index) =>
+      })
+    })
+    const totals = Array.from({ length: rows.length }, (_, index) =>
       values.reduce((sum, column) => sum + (column[index] ?? 0), 0),
     )
     const drawn = this.share
@@ -484,7 +509,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
         )
       : values
     const layers: number[][] = []
-    let running = rows.map(() => 0)
+    let running: number[] = new Array(rows.length).fill(0)
     for (const column of drawn) {
       running = this.overlap ? column : running.map((sum, index) => sum + (column[index] ?? 0))
       layers.push(running)
@@ -536,14 +561,26 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
        reason `LineChart` gives. A share fills the height by definition, and
        its top is 100 percent, already a level. */
     const extent: [number, number] = [0, top > 0 ? top : 1]
-    const domain =
-      !this.share && (this.drawsAxis || this.rulesValue)
-        ? headroom(extent, this.levels.count)
-        : extent
+    const pad = (span: [number, number]): [number, number] =>
+      !this.share && (this.drawsAxis || this.rulesValue) ? headroom(span, this.levels.count) : span
+    /* A share is the whole, from 0 to 1, whatever `min` and `max` say. */
+    const domain = this.share ? extent : boundedDomain(extent, this.min, this.max, pad)
     const { x, y } = this.scalesOf(domain, rows.length)
     this.domainBefore = this.scaleBefore.before(domain)
     return html`${this.drawsAxis ? this.renderAxis(y, domain) : nothing}${this.renderPlot(stack, rows.length, x, y, domain)}
-      ${this.renderLabels(this.labelsOf(rows))} ${this.renderSummary(stack, rows)}${this.renderOverview(stack, rows)}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
+      ${this.renderLabels(this.labelsOf(rows))} ${this.renderSummary(stack, rows)}${
+        /* A share's axis is the whole, which the summary already says. */
+        this.share
+          ? nothing
+          : this.renderAbout({
+              count: rows.length,
+              first: this.labelsOf(rows)[0] ?? '',
+              high: domain[1],
+              last: this.labelsOf(rows).at(-1) ?? '',
+              low: domain[0],
+              series: stack.names.filter((name) => this.showsSeries(name)).length,
+            })
+      }${this.renderOverview(stack, rows)}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
   }
 
   /** The highest edge of each stack, held by stack, since it is a walk over every reading. */
@@ -568,7 +605,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
 
   private labelsOf(rows: Row[]): string[] {
     if (this.labeled?.rows !== rows) {
-      this.labeled = { labels: rows.map((row) => row.label), rows }
+      this.labeled = { labels: rowLabels(rows), rows }
     }
     return this.labeled.labels
   }
@@ -651,6 +688,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
     const order = stack.layers.map((_, depth) => depth).reverse()
     const described = [
       this.named ? 'helix-chart-summary' : '',
+      this.share ? '' : CHART_ABOUT,
       this.overviewWords(stack, this.sourceRows) === '' ? '' : CHART_OVERVIEW,
       this.keysLabel === '' ? '' : CHART_KEYS,
     ].filter(Boolean)
@@ -911,7 +949,7 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
       if (!this.showsSeries(name)) {
         return []
       }
-      const slots = rows.map((row) => row.cells[column]?.value)
+      const slots = rowValues(rows, column)
       const places = overviewOf(slots)
       if (places === undefined) {
         return []
@@ -967,25 +1005,37 @@ export class HelixHeadlessAreaChart extends MixinChartStatus(MixinChartSource(He
   /** The rows the tooltip last read, and the rows, stack and words they were made from. */
   private tallies: { key: string; rows: Row[]; stack: AreaStack; tallied: Row[] } | undefined
 
+  /**
+   * Each row with its total, and each part's share under `share`, built when
+   * the tooltip asks for the row: built ahead, it was a second copy of every
+   * reading.
+   */
   private tally(rows: Row[], stack: AreaStack): Row[] {
     const locale = wordsLocale(this)
     const format = formatNumbers(locale)
-    return rows.map((row, index) => {
+    const shape = rowShape(rows)
+    const cells = (index: number): RowCell[] => {
+      const row = rows[index] as Row
       const total = stack.totals[index] ?? 0
-      return {
-        ...row,
-        cells: [
-          ...row.cells.map((cell, column) =>
-            this.share && cell.value !== undefined && stack.columns.includes(column) && total > 0
-              ? {
-                  ...cell,
-                  text: `${cell.text} (${percentIn(locale).format(Math.max(0, cell.value) / total)})`,
-                }
-              : cell,
-          ),
-          { name: this.totalLabel, text: format(total) },
-        ],
-      }
+      return [
+        ...row.cells.map((cell, column) =>
+          this.share && cell.value !== undefined && stack.columns.includes(column) && total > 0
+            ? {
+                ...cell,
+                text: `${cell.text} (${percentIn(locale).format(Math.max(0, cell.value) / total)})`,
+              }
+            : cell,
+        ),
+        { name: this.totalLabel, text: format(total) },
+      ]
+    }
+    const heading = (index: number): RowHeading => {
+      const { label, when } = rows[index] as Row
+      return when ? { label, when } : { label }
+    }
+    return lazyRows(rows.length, heading, cells, {
+      names: [...shape.names, this.totalLabel],
+      numeric: [...shape.numeric, false],
     })
   }
 

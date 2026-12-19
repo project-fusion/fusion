@@ -1,11 +1,12 @@
 import {
+  boundedDomain,
   byRow,
   CategoryAxisController,
+  CHART_ABOUT,
   CHART_KEYS,
   CHART_PLOT,
   type Curve,
   columnPoints,
-  commaList,
   customElement,
   drawTooltip,
   drawValueAxis,
@@ -19,6 +20,7 @@ import {
   levelsOf,
   linear,
   linePath,
+  listsSeries,
   MIRROR_RULE,
   MixinChartSource,
   MixinChartStatus,
@@ -27,11 +29,13 @@ import {
   PLOT_WIDTH,
   PlotLevelsController,
   type Point,
+  rowLabels,
   ScaleMemory,
   type Series,
   type SeriesPoint,
   seriesIndex,
   seriesKey,
+  seriesNames,
   unbroken,
   words,
   wordsLocale,
@@ -73,6 +77,17 @@ const zeroIn = (y: (value: number) => number, sample: number): number => {
  * moved 22 pixels when the data came.
  */
 const LABELS_KEPT = html`<div aria-hidden="true" part="labels"><span part="label" style="visibility: hidden">&nbsp;</span></div>`
+
+/**
+ * One unbroken run of a series as drawn: its path, and its two ends, which
+ * the wash closes along zero. Only the ends are kept, since a point for every
+ * reading held is a pair of numbers per reading, 16 MB at 300,000 readings.
+ */
+interface DrawnRun {
+  first: Point
+  last: Point
+  path: string
+}
 
 /**
  * @summary A chart that draws series over time as lines, read from a table.
@@ -435,7 +450,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
   private range(series: Series[]): [number, number] {
     /* Over the series drawn, so hiding one from a legend fits the scale to
        the rest, which is what hiding a series in a chart is for. */
-    const key = `${this.zero} ${this.drawsAxis || this.rulesValue} ${this.levels.count} ${series.map((one) => (this.showsSeries(one.name) ? 1 : 0)).join('')}`
+    const key = `${this.zero} ${this.min} ${this.max} ${this.drawsAxis || this.rulesValue} ${this.levels.count} ${series.map((one) => (this.showsSeries(one) ? 1 : 0)).join('')}`
     if (this.ranged?.series === series && this.ranged.key === key) {
       return this.ranged.domain
     }
@@ -444,7 +459,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     let low = Number.POSITIVE_INFINITY
     let high = Number.NEGATIVE_INFINITY
     for (const one of series) {
-      if (!this.showsSeries(one.name)) {
+      if (!this.showsSeries(one)) {
         continue
       }
       for (const point of one.points) {
@@ -459,7 +474,9 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     /* Room above the peak wherever the scale is drawn, so the top edge is a
        numbered level and the highest reading stands clear of it. A chart with
        no axis and no rules is read as a shape, and keeps the whole height. */
-    const domain = this.drawsAxis || this.rulesValue ? headroom(extent, this.levels.count) : extent
+    const pad = (span: [number, number]): [number, number] =>
+      this.drawsAxis || this.rulesValue ? headroom(span, this.levels.count) : span
+    const domain = boundedDomain(extent, this.min, this.max, pad)
     this.ranged = { domain, key, series }
     return domain
   }
@@ -527,7 +544,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
       columns: number
       curve: Curve
       marks?: { lone: string; markers: boolean; marks: string }
-      runs: Array<{ path: string; points: Point[] }>
+      runs: DrawnRun[]
       x: (value: number) => number
       y: (value: number) => number
     }
@@ -538,7 +555,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     one: Series,
     x: (value: number) => number,
     y: (value: number) => number,
-  ): Array<{ path: string; points: Point[] }> {
+  ): DrawnRun[] {
     const curve = this.curve ?? 'smooth'
     /* The device's pixels across the plot, which a path of more readings than
        that is drawn at. Before the plot is measured, the window's: that render
@@ -553,7 +570,11 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     const runs = this.unbrokenOf(one)
       .map((run) => {
         const points: Point[] = run.map((point) => [x(point.at), y(point.value)])
-        return { path: linePath(columnPoints(points, columns, PLOT_WIDTH), curve), points }
+        return {
+          first: points[0] as Point,
+          last: points.at(-1) as Point,
+          path: linePath(columnPoints(points, columns, PLOT_WIDTH), curve),
+        }
       })
       .filter((run) => run.path !== '')
     this.drawn.set(one, { columns, curve, runs, x, y })
@@ -594,6 +615,22 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
   private readonly levels = new PlotLevelsController(this)
 
   /**
+   * The top of the value axis, which replaces the data's highest reading and
+   * is kept exactly. A reading above it is drawn past the plot's edge.
+   */
+  @property({ type: Number })
+  max?: number
+
+  /**
+   * The bottom of the value axis, which replaces the data's lowest reading
+   * and is kept exactly. Set it, with `max`, to draw several charts on one
+   * scale or against a known range. A reading below it is drawn past the
+   * plot's edge.
+   */
+  @property({ type: Number })
+  min?: number
+
+  /**
    * Whether the range always includes zero.
    *
    * Absent measures from the data's own extent, which is what a line is for.
@@ -630,7 +667,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     x: (value: number) => number,
     y: (value: number) => number,
   ): { hidden: boolean; x: (value: number) => number; y: (value: number) => number } | undefined {
-    if (this.showsSeries(one.name)) {
+    if (this.showsSeries(one)) {
       return { hidden: false, x, y }
     }
     const held = this.shownWith.get(seriesKey(one.name))
@@ -691,7 +728,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     const series = this.series
     /* Every row is a reading's place, whether or not each series has a number
        in it, which is also how the pointer and the tooltip count them. */
-    const readings = series.length === 0 ? [] : this.sourceRows.map((row) => row.label)
+    const readings = series.length === 0 ? [] : rowLabels(this.sourceRows)
     if (readings.length === 0) {
       return html`${this.renderEmpty()}${LABELS_KEPT}`
     }
@@ -700,12 +737,21 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     const { x, y } = this.scalesOf(domain, readings.length)
     this.domainBefore = this.scaleBefore.before(domain)
     for (const one of series) {
-      if (this.showsSeries(one.name)) {
+      if (this.showsSeries(one)) {
         this.shownWith.set(seriesKey(one.name), { x, y })
       }
     }
 
-    return html`${this.drawsAxis ? this.renderAxis(y, domain) : nothing}${this.renderPlot(series, x, y, domain)} ${this.renderLabels(readings)}${this.renderSummary(series)}${this.renderOverview(series)}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
+    return html`${this.drawsAxis ? this.renderAxis(y, domain) : nothing}${this.renderPlot(series, x, y, domain)} ${this.renderLabels(readings)}${this.renderSummary(series)}${this.renderAbout(
+      {
+        count: readings.length,
+        first: readings[0] ?? '',
+        high: domain[1],
+        last: readings.at(-1) ?? '',
+        low: domain[0],
+        series: series.filter((one) => this.showsSeries(one)).length,
+      },
+    )}${this.renderOverview(series)}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
   }
 
   /**
@@ -739,7 +785,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     const columns = this.plottedColumns
     const latest = series.flatMap((one, depth) => {
       const last = one.points.at(-1)
-      if (last === undefined || !this.showsSeries(one.name)) {
+      if (last === undefined || !this.showsSeries(one)) {
         return []
       }
       const text = rows[last.at]?.cells[columns[depth] ?? -1]?.text ?? String(last.value)
@@ -769,7 +815,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     const key = [
       this.overviewLabel,
       wordsLocale(this),
-      series.map((one) => (this.showsSeries(one.name) ? 1 : 0)).join(''),
+      series.map((one) => (this.showsSeries(one) ? 1 : 0)).join(''),
     ].join(' ')
     if (this.overviewed?.series === series && this.overviewed.key === key) {
       return this.overviewed.words
@@ -777,7 +823,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     const rows = this.sourceRows
     const columns = this.plottedColumns
     const said = series.flatMap((one, depth) => {
-      if (!this.showsSeries(one.name)) {
+      if (!this.showsSeries(one)) {
         return []
       }
       const slots = byRow(one, rows.length).map((point) => point?.value)
@@ -852,6 +898,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
 
     const described = [
       this.named ? 'helix-chart-summary' : '',
+      CHART_ABOUT,
       this.overviewWords(series) === '' ? '' : CHART_OVERVIEW,
       this.keysLabel === '' ? '' : CHART_KEYS,
     ].filter(Boolean)
@@ -1138,10 +1185,9 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     return found
   }
 
-  /** Whether `dashed` names this series, matched as a heading is. */
-  private dashes(name: string): boolean {
-    const key = seriesKey(name)
-    return this.dashed !== '' && commaList(this.dashed).some((one) => seriesKey(one) === key)
+  /** Whether `dashed` names this series, by its key or its heading. */
+  private dashes(series: Series): boolean {
+    return this.dashed !== '' && listsSeries(new Set(seriesNames(this.dashed)), series)
   }
 
   /**
@@ -1187,9 +1233,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
     const base = round(zeroIn(scales.y, one.points[0]?.value ?? 0))
     const wash = runs
       .map((run) => {
-        const first = run.points[0] as Point
-        const last = run.points.at(-1) as Point
-        return `${run.path}L${last[0]},${base}L${first[0]},${base}Z`
+        return `${run.path}L${run.last[0]},${base}L${run.first[0]},${base}Z`
       })
       .join('')
     if (piece === 'area') {
@@ -1207,7 +1251,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
       d=${path}
       data-series=${index}
       fill="none"
-      part="line${this.dashes(one.name) ? ' line-dashed' : ''}${hidden ? ' line-hidden' : ''}"
+      part="line${this.dashes(one) ? ' line-dashed' : ''}${hidden ? ' line-hidden' : ''}"
       style="--chart-series: var(--chart-series-${index})"
       visibility=${hidden ? 'hidden' : nothing}
     />`
@@ -1262,7 +1306,7 @@ export class HelixHeadlessLineChart extends MixinChartStatus(MixinChartSource(He
        Infinity. */
     const { y: scale } = this.scalesOf(this.range(series), this.readings)
     const tops = series
-      .filter((one) => this.showsSeries(one.name))
+      .filter((one) => this.showsSeries(one))
       .map((one) => this.slotsOf(one)[at]?.value)
       .filter((one): one is number => one !== undefined)
       .map((one) => scale(one))

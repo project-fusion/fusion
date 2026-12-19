@@ -24,10 +24,17 @@ export const namesIn = (list: NameList): string[] =>
     ? commaList(list)
     : list.map((name) => String(name).trim()).filter((name) => name !== '')
 
-/** Whether a name is in the list, matched without regard to case, as a heading is. */
-export const isHidden = (list: NameList, name: string): boolean => {
-  const key = seriesKey(name)
-  return namesIn(list).some((one) => seriesKey(one) === key)
+/**
+ * Whether a name is in the list, matched without regard to case, as a
+ * heading is. `id` reads a key and a heading of one series as one name.
+ */
+export const isHidden = (
+  list: NameList,
+  name: string,
+  id: (name: string) => string = seriesKey,
+): boolean => {
+  const key = id(name)
+  return namesIn(list).some((one) => id(one) === key)
 }
 
 /**
@@ -35,11 +42,15 @@ export const isHidden = (list: NameList, name: string): boolean => {
  * with it at the end where it was shown. Written back with a comma and a
  * space, as a person writes a list.
  */
-export const toggledNames = (list: NameList, name: string): string => {
-  const key = seriesKey(name)
+export const toggledNames = (
+  list: NameList,
+  name: string,
+  id: (name: string) => string = seriesKey,
+): string => {
+  const key = id(name)
   const now = namesIn(list)
-  const next = isHidden(list, name)
-    ? now.filter((one) => seriesKey(one) !== key)
+  const next = isHidden(list, name, id)
+    ? now.filter((one) => id(one) !== key)
     : [...now, name.trim()]
   return next.join(', ')
 }

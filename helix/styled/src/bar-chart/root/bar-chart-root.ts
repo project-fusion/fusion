@@ -1,4 +1,4 @@
-import { customElement, seriesIndex, seriesNames } from '@fusion.dev/helix-core'
+import { customElement, listsSeries, seriesIndex, seriesNames } from '@fusion.dev/helix-core'
 import { HelixHeadlessBarChart } from '@fusion.dev/helix-headless/bar-chart'
 import type { CSSResultGroup, PropertyValues } from 'lit'
 import { property } from 'lit/decorators.js'
@@ -217,7 +217,7 @@ export class HelixBarChart extends HelixHeadlessBarChart {
     const slots = (list?: string): Set<number> =>
       new Set(
         seriesNames(list).flatMap((name) => {
-          const at = this.series.findIndex((one) => one.name.trim().toLowerCase() === name)
+          const at = this.series.findIndex((one) => listsSeries(new Set([name]), one))
           return at < 0 ? [] : [seriesIndex(at)]
         }),
       )

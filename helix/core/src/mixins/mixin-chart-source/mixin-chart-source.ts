@@ -6,9 +6,10 @@ import { SourceController } from '../../controllers/source-controller/source-con
 import type { HelixElement } from '../../helix-element/helix-element.js'
 import { drawIcon } from '../../utils/draw-icon/draw-icon.js'
 import { keyClaimed } from '../../utils/key-claimed/key-claimed.js'
+import { rowShape } from '../../utils/lazy-rows/lazy-rows.js'
 import { timeConverter } from '../../utils/number-converter/number-converter.js'
-import type { ChartData } from '../../utils/read-data/read-data.js'
-import { type Row, type Series, seriesKey } from '../../utils/read-series/read-series.js'
+import { type ChartData, columnHeading } from '../../utils/read-data/read-data.js'
+import { type Row, type Series, seriesId, seriesKey } from '../../utils/read-series/read-series.js'
 import {
   ChartSound,
   panOf,
@@ -136,6 +137,20 @@ export const seriesNames = (list: string | undefined): string[] => writtenList(l
  */
 export declare class MixinChartSourceInterface {
   /**
+   * What the chart is, how many series and readings it draws, and the range
+   * of its value axis, said after its summary.
+   */
+  aboutLabel: string
+  /**
+   * Whether the chart says its summary when its readings change.
+   */
+  announceChanges: boolean
+  /**
+   * What the chart says when its readings change, with `{summary}` replaced
+   * by its summary.
+   */
+  changedLabel: string
+  /**
    * The readings as data, in the shape of a table, where the page has no
    * table to point `for` at. `for` wins where both are set.
    */
@@ -232,7 +247,7 @@ export declare class MixinChartSourceInterface {
    * Whether the series of this name is drawn, which it is unless a legend
    * reading the same table hid it.
    */
-  showsSeries(name: string): boolean
+  showsSeries(series: string | Pick<Series, 'key' | 'name'>): boolean
   /**
    * Whether the series read from the cell at this place in a row is drawn,
    * by its column's heading. The keys and the readout pass over one a legend
@@ -281,6 +296,8 @@ export declare class MixinChartSourceInterface {
   protected renderSonify(): TemplateResult | typeof nothing
   /** The `keys` part, the words `keysLabel` holds, which the plot names with `aria-describedby`. */
   protected renderKeys(): TemplateResult
+  /** The `about` part, the words `aboutLabel` holds, which the plot names with `aria-describedby`. */
+  protected renderAbout(about: ChartAbout): TemplateResult
 }
 
 /**
@@ -303,6 +320,40 @@ export const READINGS_PAGE = 200
  * shows as the default; a spec holds the two together.
  */
 export const POSITION_LABEL = '{position} of {count}'
+
+/**
+ * The id of the `about` part, which a chart with a value axis names with
+ * `aria-describedby` after its summary.
+ */
+export const CHART_ABOUT = 'helix-chart-about'
+
+/** What the `about` part says, beside the chart's type. */
+export interface ChartAbout {
+  /**
+   * How many readings the chart draws.
+   */
+  count: number
+  /**
+   * The first reading's label.
+   */
+  first: string
+  /**
+   * The top of the value axis.
+   */
+  high: number
+  /**
+   * The last reading's label.
+   */
+  last: string
+  /**
+   * The bottom of the value axis.
+   */
+  low: number
+  /**
+   * How many series the chart draws.
+   */
+  series: number
+}
 
 /**
  * The id of the `keys` part, which every chart's plot names with
@@ -442,8 +493,46 @@ export const MixinChartSource = <T extends Constructor<HelixElement>>(
       this.sound.close()
     }
 
+    /** The series last drawn, so a change of readings is told apart from a redraw. */
+    private announcedFor: Series[] | undefined
+
+    /**
+     * Writes `changed-label` to the polite region where the readings changed
+     * since the last render that had any, under `announce-changes`. The first
+     * readings are no change, since the plot's summary already says them.
+     */
+    private announceReadings(): void {
+      const series = this.series
+      const before = this.announcedFor
+      if (series.length === 0 || series === before) {
+        return
+      }
+      this.announcedFor = series
+      if (!this.announceChanges || before === undefined) {
+        return
+      }
+      const summary =
+        this.renderRoot.querySelector('#helix-chart-summary')?.textContent?.trim() ?? ''
+      this.pointer.announcement = formatWords(this, 'changedLabel', { summary })
+      this.requestUpdate()
+    }
+
+    /**
+     * The `about` part: what the chart is, how many series and readings it
+     * draws, and its value axis, in `about-label`. A chart that has a value
+     * axis renders it and names it with `aria-describedby`, as `CHART_ABOUT`.
+     */
+    protected renderAbout(about: ChartAbout): TemplateResult {
+      const kind = /(\w+)-chart$/.exec(this.localName)?.[1] ?? ''
+      return html`<p hidden id=${CHART_ABOUT} part="about">${formatWords(this, 'aboutLabel', {
+        ...about,
+        kind,
+      })}</p>`
+    }
+
     protected override updated(changed: PropertyValues<this>): void {
       super.updated(changed)
+      this.announceReadings()
       const { at, keyed, series } = this.pointer
       if (
         !this.sonify ||
@@ -502,6 +591,35 @@ export const MixinChartSource = <T extends Constructor<HelixElement>>(
         }}
       >${drawIcon(speakerHigh)}<span>${this.playingReadings ? this.sonifyStopLabel : this.sonifyLabel}</span></button>`
     }
+
+    /**
+     * What the chart is, how many series and readings it draws, and the range
+     * of its value axis, said to a screen reader after its summary, such as
+     * "Line chart, 3 series. 120 readings, Jan 2016 to Dec 2025. Values from
+     * 0 to 2,000." `{kind}` is the chart's type, `{series}` and `{count}` are
+     * numbers, `{first}` and `{last}` are the first and the last reading's
+     * labels, and `{low}` and `{high}` are the ends of the value axis.
+     */
+    @words
+    @property({ attribute: 'about-label' })
+    aboutLabel =
+      '{kind, select, area {Area chart} bar {Bar chart} line {Line chart} other {Chart}}, {series, plural, one {# series} other {# series}}. {count, plural, one {# reading} other {# readings}}, {first} to {last}. Values from {low} to {high}.'
+
+    /**
+     * Says the chart's summary in its polite region each time its readings
+     * change, such as a new `data` object or an edit to its table. Off by
+     * default, since a chart on a live feed would speak on every update.
+     */
+    @property({ attribute: 'announce-changes', type: Boolean })
+    announceChanges = false
+
+    /**
+     * What the chart says when its readings change under `announce-changes`.
+     * `{summary}` is replaced with the chart's summary.
+     */
+    @words
+    @property({ attribute: 'changed-label' })
+    changedLabel = 'Readings changed. {summary}'
 
     /**
      * The readings as data, in the shape of a table, where the page has no
@@ -788,21 +906,19 @@ export const MixinChartSource = <T extends Constructor<HelixElement>>(
       if (this.plotted?.rows === rows) {
         return this.plotted.columns
       }
-      let width = 0
-      for (const row of rows) {
-        width = Math.max(width, row.cells.length)
-      }
-      const columns = Array.from({ length: width }, (_, column) => column).filter((column) =>
-        rows.some((row) => row.cells[column]?.value !== undefined),
-      )
+      const columns: number[] = []
+      rowShape(rows).numeric.forEach((numeric, column) => {
+        if (numeric) {
+          columns.push(column)
+        }
+      })
       this.plotted = { columns, rows }
       return columns
     }
 
     /**
      * The plotted columns, held against the rows they were read from: the
-     * tooltip asks once for each of its cells and the keys once a press, and
-     * each ask walked every row.
+     * tooltip asks once for each of its cells and the keys once a press.
      */
     private plotted: { columns: number[]; rows: Row[] } | undefined
 
@@ -835,8 +951,9 @@ export const MixinChartSource = <T extends Constructor<HelixElement>>(
      * palette slot while it is hidden, so the colors of the others do not move.
      * For a ring the names are its rows, the slices being the rows.
      */
-    showsSeries(name: string): boolean {
-      return !this.source.hidden.has(seriesKey(name))
+    showsSeries(series: string | Pick<Series, 'key' | 'name'>): boolean {
+      const id = typeof series === 'string' ? this.source.idOf(series) : seriesId(series)
+      return !this.source.hidden.has(id)
     }
 
     /**
@@ -848,7 +965,7 @@ export const MixinChartSource = <T extends Constructor<HelixElement>>(
      * answers for the column.
      */
     showsColumn(cell: number): boolean {
-      const name = this.sourceRows[0]?.cells[cell]?.name
+      const name = rowShape(this.sourceRows).names[cell]
       return name === undefined || this.showsSeries(name)
     }
 
@@ -858,7 +975,7 @@ export const MixinChartSource = <T extends Constructor<HelixElement>>(
      * short first row does not lose the heading. `''` where no row has one.
      */
     columnName(cell: number): string {
-      return this.sourceRows.find((row) => row.cells[cell])?.cells[cell]?.name ?? ''
+      return rowShape(this.sourceRows).names[cell] ?? ''
     }
 
     /** The number of readings, which the pointer position maps onto. */
@@ -889,11 +1006,7 @@ export const MixinChartSource = <T extends Constructor<HelixElement>>(
       if (this.source.element || rows.length === 0) {
         return nothing
       }
-      let width = 0
-      for (const row of rows) {
-        width = Math.max(width, row.cells.length)
-      }
-      const columns = Array.from({ length: width }, (_, cell) => this.columnName(cell))
+      const columns = rowShape(rows).names
       const pages = Math.ceil(rows.length / READINGS_PAGE)
       const page = Math.min(this.tablePage, pages - 1)
       const first = page * READINGS_PAGE
@@ -905,7 +1018,7 @@ export const MixinChartSource = <T extends Constructor<HelixElement>>(
         part="table"
       >
         ${this.named ? html`<caption>${this.named}</caption>` : nothing}
-        <thead><tr aria-rowindex=${paged ? 1 : nothing}><th scope="col">${this.data?.columns[0] ?? ''}</th>${columns.map((name) => html`<th scope="col">${name}</th>`)}</tr></thead>
+        <thead><tr aria-rowindex=${paged ? 1 : nothing}><th scope="col">${columnHeading(this.data?.columns[0]) ?? ''}</th>${columns.map((name) => html`<th scope="col">${name}</th>`)}</tr></thead>
         <tbody>${shown.map(
           (row, place) =>
             html`<tr aria-rowindex=${paged ? first + place + 2 : nothing}><th scope="row">${row.label}</th>${columns.map((_, cell) => html`<td>${row.cells[cell]?.text ?? ''}</td>`)}</tr>`,
