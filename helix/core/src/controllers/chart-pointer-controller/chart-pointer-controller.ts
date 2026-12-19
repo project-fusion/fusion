@@ -21,6 +21,17 @@ import { stepReading } from './reading-step.js'
 export const CHART_PLOT = 'helix-chart-plot'
 
 /**
+ * The id of the element that stands for the reading the keys rest on, which
+ * the plot names with `aria-activedescendant`.
+ *
+ * **A new id for each reading.** A screen reader hears a reading when the
+ * active descendant changes. Changing only the words of one element is a
+ * change some readers do not say.
+ */
+export const readingId = (at: number, column: number | undefined): string =>
+  `helix-chart-reading-${at}-${column ?? 'all'}`
+
+/**
  * How long the readout waits after the last key that moved the reading before
  * it says the reading, in milliseconds: longer than the gap between presses
  * of a held arrow, and short enough to sound like an answer to the last one.
@@ -125,15 +136,20 @@ export type ReadingHeard = 'change' | 'press'
  * readings, Home and End go to the first and the last, PageUp and PageDown
  * move a page of readings, and the other pair of arrows walks the series
  * within a reading. Escape puts the bubble away, as it
- * does a tooltip. The tooltip follows because it already follows `at`, and the
- * chart's readout, a polite live region `drawTooltip` renders, says the
- * reading in words. It speaks only for a key: a pointer crossing a chart is a
- * sighted reader looking, and a region speaking on every slot it crossed would
- * talk over everything else on the page.
+ * does a tooltip. The tooltip follows because it already follows `at`.
  *
- * No peer charting library ships this, which is the reason it is spelled out
- * rather than assumed: the table beside the chart has every number, and this
- * is for a reader who wants the picture's own order, a reading at a time.
+ * **A screen reader's focus follows the keys.** `drawTooltip` renders an
+ * element for the reading the keys rest on, named with the reading in words
+ * and placed where it is drawn, and the plot names it with
+ * `aria-activedescendant`, as a listbox names its current option. A reader
+ * then says each reading as the keys reach it, a braille display shows it,
+ * and a magnifier follows it. The plot is reached with the first reading
+ * already current, so the reading is said with the plot's name and summary.
+ * A pointer crossing a chart is a sighted reader looking, and moves no focus.
+ *
+ * Highcharts and amCharts walk a chart's points from the keyboard too. The
+ * table beside the chart has every number, and this is for a reader who wants
+ * the picture's own order, a reading at a time.
  */
 export class ChartPointerController implements ReactiveController {
   private host: ChartPointerHost
@@ -153,19 +169,19 @@ export class ChartPointerController implements ReactiveController {
    */
   grid = 1
 
-  /** Whether the reading was last moved by a key, which is when the readout speaks. */
+  /** Whether the reading was last moved by a key, which is when the plot names it as current. */
   keyed = false
 
   /**
+   * What the chart's polite region says, such as that its readings changed,
+   * or `''`. `drawTooltip` renders it.
+   */
+  announcement = ''
+
+  /**
    * Whether the keys have rested for `SPEAK_AFTER` since they last moved the
-   * reading, which is when the readout writes its words.
-   *
-   * **A burst of arrow presses is said once.** Each press wrote the readout,
-   * and a polite region queues what it is given, so a reader holding an arrow
-   * across twenty readings heard twenty of them after the keys had stopped.
-   * The words are written once the keys rest, which says the reading they
-   * rested on. Reaching the plot from the keyboard is no burst, and is said
-   * at once.
+   * reading, for a chart whose own polite region says the reading once the
+   * keys rest, as the spatial charts' do. A held arrow is then said once.
    */
   settled = true
 
@@ -353,6 +369,7 @@ export class ChartPointerController implements ReactiveController {
    * position until the render that follows.
    */
   hostUpdated(): void {
+    this.follow()
     this.announce()
     if (!this.moved) {
       return
@@ -364,6 +381,34 @@ export class ChartPointerController implements ReactiveController {
     bubble?.reposition?.()
     this.glideFrom(bubble)
   }
+
+  /**
+   * Names the reading the keys rest on as the plot's active descendant, or
+   * nothing. After the render, so the element it names is in the tree.
+   */
+  private follow(): void {
+    const root = this.host.renderRoot as ParentNode
+    const plot = root.querySelector?.(`#${CHART_PLOT}`)
+    if (!plot) {
+      return
+    }
+    const id = this.keyed && this.at >= 0 ? readingId(this.at, this.column) : ''
+    if (id !== '' && root.querySelector(`#${id}`)) {
+      if (plot.getAttribute('aria-activedescendant') !== id) {
+        plot.setAttribute('aria-activedescendant', id)
+      }
+      this.named = id
+      return
+    }
+    /* Only what this wrote: a heatmap's selection grid names its own cell. */
+    if (this.named !== '' && plot.getAttribute('aria-activedescendant') === this.named) {
+      plot.removeAttribute('aria-activedescendant')
+    }
+    this.named = ''
+  }
+
+  /** The id this last named as the plot's active descendant, or `''`. */
+  private named = ''
 
   /** The bubble last drawn, which glides between readings once it has arrived. */
   private bubble: Element | null = null
@@ -695,7 +740,10 @@ export class ChartPointerController implements ReactiveController {
 
   /**
    * Shows the first reading when the plot is reached from the keyboard, so the
-   * bubble and the readout say where the reader has arrived.
+   * bubble shows where the reader has arrived and the first reading is the
+   * plot's active descendant as its focus is announced. A reading written to
+   * a polite region at the same moment competed with the plot's name and
+   * summary, and was often dropped.
    *
    * A pointer pressing the plot focuses it too, and is left alone: the
    * pointer is already showing a reading, and `:focus-visible` is how the

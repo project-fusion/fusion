@@ -9,7 +9,6 @@ import {
   type SheetController,
   SourceController,
   seriesIndex,
-  seriesKey,
   ToolbarController,
   words,
 } from '@fusion.dev/helix-core'
@@ -171,7 +170,8 @@ export class HelixHeadlessLegend extends HelixElement {
   findLabel = 'Find'
 
   /**
-   * The id of the table to take the names from.
+   * The id of the table to take the names from, or of a chart that draws from
+   * `data`, whose series it then names and hides.
    *
    * Names a table in the same tree, so a legend inside another component's
    * shadow root reads a table in that root rather than one in the document.
@@ -324,7 +324,10 @@ export class HelixHeadlessLegend extends HelixElement {
 
   /* One controller rather than the resolve-and-watch each chart would write
      out for itself, which drifts into two names for the same lookup. */
-  protected readonly source = new SourceController(this)
+  protected readonly source = new SourceController(this, { charts: true })
+
+  /** The name a series is kept by, whether the list gives its key or its heading. */
+  protected readonly idOf = (name: string): string => this.source.idOf(name)
 
   /**
    * The toggles as one tab stop: the arrow keys, Home, End and typed letters
@@ -400,10 +403,10 @@ export class HelixHeadlessLegend extends HelixElement {
   private follow(): void {
     const hidden = this.source.hidden
     const now = namesIn(this.hiddenSeries)
-    const next = this.names().filter((name) => hidden.has(seriesKey(name)))
+    const next = this.names().filter((name) => hidden.has(this.idOf(name)))
     const same =
       next.length === now.length &&
-      next.every((name) => now.some((one) => seriesKey(one) === seriesKey(name)))
+      next.every((name) => now.some((one) => this.idOf(one) === this.idOf(name)))
     if (!same) {
       this.hiddenSeries = next.join(', ')
     }
@@ -554,7 +557,7 @@ export class HelixHeadlessLegend extends HelixElement {
    * once the series is hidden or shown.
    */
   protected toggle(name: string): void {
-    requestValue(this, toggledNames(this.hiddenSeries, name), (value) => {
+    requestValue(this, toggledNames(this.hiddenSeries, name, this.idOf), (value) => {
       this.hiddenSeries = value
     })
   }
@@ -611,7 +614,12 @@ export class HelixHeadlessLegend extends HelixElement {
      * missed, and a legend naming a ninth series beside a chart painting it in
      * the first color is the one failure this component exists to prevent. This
      * was the sixth copy. */
-    const named = this.label || this.source.element?.querySelector('caption')?.textContent?.trim()
+    const source = this.source.element
+    const named =
+      this.label ||
+      (source && 'named' in source
+        ? String(source.named)
+        : source?.querySelector('caption')?.textContent?.trim())
     const names = this.names()
     /* **Toggles are a toolbar**, the role that says the arrows move among
        its buttons; a list of pressed buttons said nothing of the one tab
@@ -625,7 +633,7 @@ export class HelixHeadlessLegend extends HelixElement {
         role=${toolbar ? 'toolbar' : 'list'}
       >
         ${names.map((name, index) => {
-          const off = isHidden(this.hiddenSeries, name)
+          const off = isHidden(this.hiddenSeries, name, this.idOf)
           return html`<li
             data-series=${seriesIndex(index)}
             part="entry${off ? ' entry-hidden' : ''}"
@@ -661,7 +669,7 @@ export class HelixHeadlessLegend extends HelixElement {
     const counts = this.counts()
     const entries: ListedEntry[] = names.map((name, index) => ({
       count: counts?.get(name),
-      hidden: isHidden(this.hiddenSeries, name),
+      hidden: isHidden(this.hiddenSeries, name, this.idOf),
       index: seriesIndex(index),
       name,
     }))

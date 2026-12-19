@@ -1,6 +1,8 @@
 import {
+  boundedDomain,
   byRow,
   CategoryAxisController,
+  CHART_ABOUT,
   CHART_KEYS,
   CHART_PLOT,
   columnPoints,
@@ -17,6 +19,7 @@ import {
   levelsOf,
   linear,
   linePath,
+  listsSeries,
   MIRROR_RULE,
   MixinChartSource,
   MixinChartStatus,
@@ -26,11 +29,11 @@ import {
   type Point,
   RESTING_LEVELS,
   type Row,
+  rowLabels,
   ScaleMemory,
   type Series,
   type SeriesPoint,
   seriesIndex,
-  seriesKey,
   seriesNames,
   ticks,
   unbroken,
@@ -365,6 +368,22 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
   lines?: string
 
   /**
+   * The top of the value axis, which replaces the data's highest reading and
+   * is kept exactly. A reading above it is drawn past the plot's edge.
+   */
+  @property({ type: Number })
+  max?: number
+
+  /**
+   * The bottom of the value axis, which replaces the data's lowest reading
+   * and is kept exactly. Set it, with `max`, to draw several charts on one
+   * scale or against a known range. Columns still stand on zero, so a
+   * `min` above zero cuts every column at the plot's foot.
+   */
+  @property({ type: Number })
+  min?: number
+
+  /**
    * Where the categories run. Leave it unset for categories along the bottom,
    * or set `horizontal` to run them down the side.
    *
@@ -530,7 +549,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
        category off the axis and every other series slid one place left. */
     const rows = this.sourceRows
     if (this.categorized?.rows !== rows) {
-      this.categorized = { categories: rows.map((row) => row.label), rows }
+      this.categorized = { categories: rowLabels(rows), rows }
     }
     const categories = series.length === 0 ? [] : this.categorized.categories
     if (categories.length === 0) {
@@ -554,7 +573,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
        down and never sideways: written onto the plot, both axes come out the
        neutral. */
     const scaled = this.scaled
-    const lone = series.filter((one) => scaled.has(seriesKey(one.name)))
+    const lone = series.filter((one) => listsSeries(scaled, one))
     const tint =
       lone.length === 1 && lone[0] !== undefined
         ? `--bar-chart-secondary: var(--chart-series-${seriesIndex(series.indexOf(lone[0]))})`
@@ -568,7 +587,14 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       z === undefined
         ? nothing
         : this.renderAxis(z, other, 'secondary', sideways, widest, tint, otherBefore)
-    }${this.renderLabels(categories)}${this.renderSummary(series)}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
+    }${this.renderLabels(categories)}${this.renderSummary(series)}${this.renderAbout({
+      count: categories.length,
+      first: categories[0] ?? '',
+      high: domain[1],
+      last: categories.at(-1) ?? '',
+      low: domain[0],
+      series: series.filter((one) => this.showsSeries(one)).length,
+    })}${this.renderKeys()}${this.renderSonify()}${this.renderTable()}`
   }
 
   /**
@@ -592,8 +618,10 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       this.drawsAxis,
       this.rulesValue,
       this.levelCount,
+      this.min,
+      this.max,
       wordsLocale(this),
-      series.map((one) => (this.showsSeries(one.name) ? 1 : 0)).join(''),
+      series.map((one) => (this.showsSeries(one) ? 1 : 0)).join(''),
     ].join(' ')
     if (this.framed?.series === series && this.framed.key === key) {
       return this.framed.frame
@@ -604,7 +632,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
        rather than per series, because two series drawn to different scales are
        two charts sharing a picture. */
     const scaled = this.scaled
-    const own = (one: Series): boolean => scaled.has(seriesKey(one.name))
+    const own = (one: Series): boolean => listsSeries(scaled, one)
     /* Two extents where a series asked for its own, and the primary is taken
        over the series that did *not*: measuring the primary over everything
        would stretch it to hold numbers no column is drawn against, which is the
@@ -613,14 +641,14 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
        there leaves a chart rather than a blank. */
     /* Over the series drawn, so hiding one from a legend fits the scale to
        the rest. */
-    const shown = series.filter((one) => this.showsSeries(one.name))
+    const shown = series.filter((one) => this.showsSeries(one))
     const values = shown.flatMap((one) => one.points.map((point) => point.value))
     /* Stacked, a scale holds the stacks: the lines' own readings and the top
        and foot of each category's columns. */
     const lined = this.lined
     const readingsOf = (group: Series[]): number[] =>
       this.stacked
-        ? stackedReadings(group, count, (one) => lined.has(seriesKey(one.name)))
+        ? stackedReadings(group, count, (one) => listsSeries(lined, one))
         : group.flatMap((one) => one.points.map((point) => point.value))
     const on = (which: (one: Series) => boolean): number[] => {
       const found = readingsOf(shown.filter(which))
@@ -644,7 +672,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
     const aim = this.levelCount
     const room = (span: [number, number]): [number, number] =>
       measured ? headroom(span, aim) : span
-    const domain = room([Math.min(0, low), Math.max(0, high)])
+    const domain = boundedDomain([Math.min(0, low), Math.max(0, high)], this.min, this.max, room)
     const range: [number, number] =
       this.orientation === 'horizontal' ? [0, PLOT_HEIGHT] : [PLOT_HEIGHT, 0]
     const y = linear(domain, range)
@@ -724,7 +752,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
     const columns = this.plottedColumns
     const highest = series.flatMap((one, depth) => {
       const top = this.highestOf(one)
-      if (top === undefined || !this.showsSeries(one.name)) {
+      if (top === undefined || !this.showsSeries(one)) {
         return []
       }
       const text = rows[top.at]?.cells[columns[depth] ?? -1]?.text ?? String(top.value)
@@ -770,7 +798,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
        paints three columns in the first three colors and the line in the third
        one as well. */
     const scaled = this.scaled
-    const own = (one: Series): boolean => scaled.has(seriesKey(one.name))
+    const own = (one: Series): boolean => listsSeries(scaled, one)
     /* The scale a series is measured against, resolved once per series rather
        than per point. `z` is absent unless `secondary` named something, so the
        ordinary chart takes exactly the path it took before this existed. */
@@ -781,12 +809,12 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
        stood, so a stylesheet can fade them as they shrink. */
     const drawn: ColumnSeries[] = series
       .map((one, index) => ({
-        hidden: !this.showsSeries(one.name),
+        hidden: !this.showsSeries(one),
         one,
         slots: this.slotsOf(one, categories.length),
         tone: index,
       }))
-      .filter(({ one }) => !lined.has(seriesKey(one.name)))
+      .filter(({ one }) => !listsSeries(lined, one))
     const columns = drawn.filter(({ hidden }) => !hidden)
     /* **The stride is what the columns share and the thickness is what they
        draw.** Back to back, two columns meet on one coordinate and each one's
@@ -1022,7 +1050,11 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
 
     return html`<div
       aria-describedby=${
-        [this.named ? 'helix-chart-summary' : '', this.keysLabel === '' ? '' : CHART_KEYS]
+        [
+          this.named ? 'helix-chart-summary' : '',
+          CHART_ABOUT,
+          this.keysLabel === '' ? '' : CHART_KEYS,
+        ]
           .filter(Boolean)
           .join(' ') || nothing
       }
@@ -1095,7 +1127,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
              category and a line crosses all of them, so it belongs to the plot
              rather than to any one slot. */
           series.map((one) =>
-            lined.has(seriesKey(one.name))
+            listsSeries(lined, one)
               ? this.renderLine(one, series.indexOf(one), slot, against(one), sideways)
               : nothing,
           )
@@ -1543,7 +1575,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
     /* A series a legend hid keeps the line it was last drawn with, hidden,
        so a stylesheet can fade it out where it stood while the columns and
        the scale move. Hidden since the chart first drew it, it has none. */
-    const hidden = !this.showsSeries(one.name)
+    const hidden = !this.showsSeries(one)
     if (hidden) {
       return held
         ? svg`<path
@@ -1615,7 +1647,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
        so the far end is along x: rightward, or leftward where the drawing is
        mirrored, and the bubble goes on that side because a placement is
        physical. */
-    const shown = series.filter((one) => this.showsSeries(one.name))
+    const shown = series.filter((one) => this.showsSeries(one))
     const reached = shown
       .map((one) => this.slotsOf(one, this.readings)[at]?.value)
       .filter((one): one is number => one !== undefined)

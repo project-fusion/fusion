@@ -95,6 +95,11 @@ export type RuntimeKind =
   /** A React handler prop is a removed callback, which never ran from JSX. Development builds only. */
   | 'removed-callback'
   /**
+   * A chart read two series whose names match in a list of series, such as two headings that
+   * differ only in case, so `lines` or `hidden-series` sets both.
+   */
+  | 'same-series-name'
+  /**
    * A Data Table's first drawn page differs from the rows the page served, so the rows change
    * once it draws. Development builds only.
    */

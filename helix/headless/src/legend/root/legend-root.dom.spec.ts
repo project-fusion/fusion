@@ -566,3 +566,69 @@ describe('a legend of many entries, with `overflow="more"`', () => {
     expect(part(host, 'more-show-all')?.textContent?.trim()).toBe('Show All')
   })
 })
+
+/* A chart drawn from `data` has no table, and a legend read only tables, so
+   that chart could have no legend and no toggles. A legend now names the
+   chart. */
+describe('a legend naming a chart drawn from data', () => {
+  const DATA = {
+    caption: 'Sessions by channel',
+    columns: ['Month', { key: 'direct', label: 'Direct' }, 'Referral'],
+    rows: [
+      ['Jan', 10, 4],
+      ['Feb', 20, 8],
+    ],
+  }
+
+  type Legend = HTMLElement & { hiddenSeries: string; updateComplete: Promise<unknown> }
+  const toggles = (host: HTMLElement): HTMLButtonElement[] => [
+    ...(host.shadowRoot?.querySelectorAll<HTMLButtonElement>('[part="toggle"]') ?? []),
+  ]
+
+  type Chart = HTMLElement & {
+    data: unknown
+    showsSeries(name: string): boolean
+    updateComplete: Promise<unknown>
+  }
+
+  const setUp = async (attributes: string): Promise<{ chart: Chart; key: Legend }> => {
+    await import('../../line-chart/index.js')
+    await mount(
+      `<div><helix-headless-line-chart id="sessions"></helix-headless-line-chart><helix-headless-legend for="sessions" ${attributes}></helix-headless-legend></div>`,
+    )
+    const chart = document.querySelector('helix-headless-line-chart') as Chart
+    const key = document.querySelector('helix-headless-legend') as Legend
+    chart.data = DATA
+    await chart.updateComplete
+    await key.updateComplete
+    await chart.updateComplete
+    return { chart, key }
+  }
+
+  test('lists its series, named by the chart', async () => {
+    const { key } = await setUp('')
+    expect(names(key)).toEqual(['Direct', 'Referral'])
+    expect(part(key, 'list')?.getAttribute('aria-label')).toBe('Sessions by channel')
+  })
+
+  test('hides a series on the chart, by its heading or its key', async () => {
+    const { chart, key } = await setUp('toggles hidden-series="direct"')
+    await key.updateComplete
+    await chart.updateComplete
+    expect(chart.showsSeries('Direct')).toBe(false)
+    expect(chart.showsSeries('Referral')).toBe(true)
+    expect(toggles(key)[0]?.getAttribute('aria-pressed')).toBe('false')
+    toggles(key)[1]?.click()
+    await key.updateComplete
+    await chart.updateComplete
+    expect(chart.showsSeries('Referral')).toBe(false)
+  })
+
+  test('follows new data', async () => {
+    const { chart, key } = await setUp('')
+    chart.data = { columns: ['Month', 'Search'], rows: [['Jan', 3]] }
+    await chart.updateComplete
+    await key.updateComplete
+    expect(names(key)).toEqual(['Search'])
+  })
+})

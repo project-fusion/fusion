@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import { currentReading, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
 /** How long the readout waits for the keys to rest, read from core once the DOM is up. */
 let speakAfter = 0
@@ -283,14 +283,14 @@ describe('reading a sparkline', () => {
 
   test('the keys walk the readings, and the readout says each with where it stands', async () => {
     const host = (await spark('label="Sessions" values="1240 1318 1102" locale="en"')) as Spark
-    expect(part(host, 'live')?.textContent).toBe('')
+    expect(currentReading(host)).toBe('')
     await press(host, 'ArrowRight')
     await press(host, 'ArrowRight')
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('1,318 (2 of 3)')
+    expect(currentReading(host)).toBe('1,318 (2 of 3)')
     await press(host, 'End')
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('1,102 (3 of 3)')
+    expect(currentReading(host)).toBe('1,102 (3 of 3)')
     expect(part(host, 'readout')?.textContent).toBe('1,102')
     await press(host, 'Escape')
     expect(part(host, 'cursor')).toBeNull()
@@ -304,7 +304,7 @@ describe('reading a sparkline', () => {
     await host.updateComplete
     await press(host, 'Home')
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('Mon: $4k (1 of 2)')
+    expect(currentReading(host)).toBe('Mon: $4k (1 of 2)')
   })
 
   test('a pointer resting on a reading marks it and writes it, at its place', async () => {

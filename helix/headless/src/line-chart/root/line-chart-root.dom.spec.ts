@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { hasLayout, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import { currentReading, hasLayout, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
 /** How long the readout waits for the keys to rest, read from core once the DOM is up. */
 let speakAfter = 0
@@ -405,29 +405,46 @@ describe('reading by key', () => {
 
   test('the arrows move the reading, and the readout says it', async () => {
     const host = await chart(CHANNELS, 'for="channels"')
-    expect(part(host, 'live')?.textContent).toBe('')
+    expect(currentReading(host)).toBe('')
     press(host, 'End')
     await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('Feb: Direct 20, Referral 8 (2 of 2)')
+    expect(currentReading(host)).toBe('Feb: Direct 20, Referral 8 (2 of 2)')
     expect(part(host, 'tooltip-label')?.textContent).toBe('Feb')
   })
 
-  /* A polite region queues each thing it is given, so a held arrow across
-     twenty readings was heard twenty times after the keys had stopped. */
-  test('a burst of presses is said once, after the keys rest', async () => {
+  /* The reading a key moves to is the plot's active descendant at once, so a
+     screen reader says each as the keys reach it, and stops one when the
+     next arrives. A polite region queued every reading of a held arrow and
+     said them after the keys had stopped. */
+  test('each press makes the reading it reaches the active descendant, with a new id', async () => {
     const host = await chart(CHANNELS, 'for="channels"')
+    const plot = part(host, 'plot') as HTMLElement
     const said: string[] = []
+    const ids: string[] = []
     for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'End']) {
       press(host, key)
       await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
-      said.push(part(host, 'live')?.textContent ?? '')
+      said.push(currentReading(host))
+      ids.push(plot.getAttribute('aria-activedescendant') ?? '')
     }
-    expect(said).toEqual(['', '', '', ''])
-    await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('Feb: Direct 20, Referral 8 (2 of 2)')
-    /* The tooltip follows every press at once: only the words wait. */
+    expect(said).toEqual([
+      'Jan: Direct 10, Referral 4 (1 of 2)',
+      'Feb: Direct 20, Referral 8 (2 of 2)',
+      'Jan: Direct 10, Referral 4 (1 of 2)',
+      'Feb: Direct 20, Referral 8 (2 of 2)',
+    ])
+    expect(ids).toEqual([
+      'helix-chart-reading-0-all',
+      'helix-chart-reading-1-all',
+      'helix-chart-reading-0-all',
+      'helix-chart-reading-1-all',
+    ])
+    expect(part(host, 'live')?.textContent).toBe('')
     expect(part(host, 'tooltip-label')?.textContent).toBe('Feb')
+    press(host, 'Escape')
+    await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
+    expect(plot.hasAttribute('aria-activedescendant')).toBe(false)
   })
 })
 
@@ -442,7 +459,7 @@ describe('reading one series by key', () => {
     }
     await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('Jan, Referral 4 (1 of 2)')
+    expect(currentReading(host)).toBe('Jan, Referral 4 (1 of 2)')
     expect(part(host, 'tooltip-cell-current')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       'Referral 4',
     )
@@ -473,12 +490,12 @@ describe('a series a legend hid', () => {
     }
     await press('ArrowRight')
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('Jan: Referral 4 (1 of 2)')
+    expect(currentReading(host)).toBe('Jan: Referral 4 (1 of 2)')
     /* One series is left, so the up and down arrows walk the readings, as
        they do on a chart of one series, and never rest on the hidden one. */
     await press('ArrowDown')
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('Feb: Referral 8 (2 of 2)')
+    expect(currentReading(host)).toBe('Feb: Referral 8 (2 of 2)')
   })
 
   /* Hidden after it was drawn, its line and its mark stay where they stood,
@@ -560,11 +577,11 @@ describe('naming and placing a reading', () => {
     }
     await press('End')
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('Feb: Direct 20, Referral 8 (٢ von ٢)')
+    expect(currentReading(host)).toBe('Feb: Direct 20, Referral 8 (٢ von ٢)')
     host.positionLabel = ''
     await press('Home')
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('Jan: Direct 10, Referral 4')
+    expect(currentReading(host)).toBe('Jan: Direct 10, Referral 4')
   })
 })
 
@@ -637,6 +654,25 @@ describe('dashed', () => {
     const host = await chart(CHANNELS, 'for="channels"')
     expect(drawn(host).every((one) => one.getAttribute('part') === 'line')).toBe(true)
   })
+
+  /* A heading is words a page translates, and a translated heading turned
+     `dashed="Referral"` off with no warning. A key stays. */
+  test('marks a series by the key its heading carries, and by its heading', async () => {
+    const keyed = CHANNELS.replace(
+      '<th scope="col">Referral</th>',
+      '<th scope="col" data-key="ref">Empfehlung</th>',
+    )
+    const byKey = await chart(keyed, 'for="channels" dashed="ref"')
+    expect(drawn(byKey).map((one) => one.getAttribute('part'))).toEqual([
+      'line',
+      'line line-dashed',
+    ])
+    const byHeading = await chart(keyed, 'for="channels" dashed="Empfehlung"')
+    expect(drawn(byHeading).map((one) => one.getAttribute('part'))).toEqual([
+      'line',
+      'line line-dashed',
+    ])
+  })
 })
 
 /* A page could not hear which reading a reader was on, or that one was pressed. */
@@ -682,6 +718,16 @@ describe('the value axis', () => {
     )
   const rules = (host: HTMLElement): number =>
     host.shadowRoot?.querySelectorAll('[part="gridline"]').length ?? 0
+
+  /* A page could not pin the scale across several charts or to a known
+     range: only `zero` moved it. */
+  test('`min` and `max` set the ends of the scale, exactly', async () => {
+    const host = await chart(SESSIONS, 'for="sessions" min="900" max="1100"')
+    expect(ticks(host).at(0)).toBe('900')
+    expect(ticks(host).at(-1)).toBe('1,100')
+    const floor = await chart(SESSIONS, 'for="sessions" min="0"')
+    expect(ticks(floor).at(0)).toBe('0')
+  })
 
   test("draws the scale's numbers beside the plot by default, at the levels the grid rules", async () => {
     const host = await chart(SESSIONS, 'for="sessions"')
@@ -806,6 +852,39 @@ describe('from data', () => {
     chart.data = { columns: ['Month', 'Direct', 'Referral'], rows: [] }
     await chart.updateComplete
     expect(part(chart, 'empty')?.textContent?.trim()).toBe('No readings')
+  })
+
+  /* A page with live data could not hear that the readings changed: the
+     summary is a description, which is read when the plot takes focus. */
+  test('says its summary when the readings change, under `announce-changes`', async () => {
+    const chart = (await mount(
+      '<helix-headless-line-chart announce-changes></helix-headless-line-chart>',
+    )) as HTMLElement & { data: unknown; updateComplete: Promise<boolean> }
+    chart.data = DATA
+    await chart.updateComplete
+    await chart.updateComplete
+    expect(part(chart, 'live')?.textContent).toBe('')
+    chart.data = { ...DATA, rows: [['Apr', 30, 12]] }
+    await chart.updateComplete
+    await chart.updateComplete
+    expect(part(chart, 'live')?.textContent).toBe(
+      `Readings changed. ${part(chart, 'summary')?.textContent?.trim()}`,
+    )
+  })
+
+  test('and says nothing when the readings change without it', async () => {
+    const chart = (await mount(
+      '<helix-headless-line-chart></helix-headless-line-chart>',
+    )) as HTMLElement & {
+      data: unknown
+      updateComplete: Promise<boolean>
+    }
+    chart.data = DATA
+    await chart.updateComplete
+    chart.data = { ...DATA, rows: [['Apr', 30, 12]] }
+    await chart.updateComplete
+    await chart.updateComplete
+    expect(part(chart, 'live')?.textContent).toBe('')
   })
 
   test('a table named by for wins over data', async () => {
@@ -1017,13 +1096,21 @@ describe('the overview', () => {
 /* A screen reader heard "application" and nothing about which keys did
    anything. */
 describe('the plot, to a screen reader', () => {
-  test('is called a chart, and its description says the summary, the overview and the keys', async () => {
+  test('is called a chart, and its description says the summary, what it is, the overview and the keys', async () => {
     const host = await chart(CHANNELS, 'for="channels"')
     const plot = part(host, 'plot') as HTMLElement
     expect(plot.getAttribute('role')).toBe('application')
     expect(plot.getAttribute('aria-roledescription')).toBe('chart')
     expect(plot.getAttribute('aria-describedby')).toBe(
-      'helix-chart-summary helix-chart-overview helix-chart-keys',
+      'helix-chart-summary helix-chart-about helix-chart-overview helix-chart-keys',
+    )
+    /* The chart's type, its series, its readings and the ends of its value
+       axis, which a sighted reader takes in at a glance. */
+    const about = host.shadowRoot?.getElementById('helix-chart-about') as HTMLElement
+    expect(about.getAttribute('part')).toBe('about')
+    expect(about.hidden).toBe(true)
+    expect(about.textContent).toBe(
+      'Line chart, 2 series. 2 readings, Jan to Feb. Values from 0 to 25.',
     )
     const keys = host.shadowRoot?.getElementById('helix-chart-keys') as HTMLElement
     expect(keys.getAttribute('part')).toBe('keys')
@@ -1037,7 +1124,9 @@ describe('the plot, to a screen reader', () => {
     const host = await chart(SWING, 'for="swing"')
     const plot = part(host, 'plot') as HTMLElement
     expect(plot.getAttribute('aria-labelledby')).toBe('helix-chart-summary')
-    expect(plot.getAttribute('aria-describedby')).toBe('helix-chart-overview helix-chart-keys')
+    expect(plot.getAttribute('aria-describedby')).toBe(
+      'helix-chart-about helix-chart-overview helix-chart-keys',
+    )
   })
 
   test('the page can change the words, and empty says none', async () => {
@@ -1047,7 +1136,9 @@ describe('the plot, to a screen reader', () => {
     )
     const plot = part(host, 'plot') as HTMLElement
     expect(plot.getAttribute('aria-roledescription')).toBe('Diagramm')
-    expect(plot.getAttribute('aria-describedby')).toBe('helix-chart-summary helix-chart-overview')
+    expect(plot.getAttribute('aria-describedby')).toBe(
+      'helix-chart-summary helix-chart-about helix-chart-overview',
+    )
   })
 })
 

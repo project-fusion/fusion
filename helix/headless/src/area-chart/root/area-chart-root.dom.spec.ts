@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import { currentReading, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
 /** How long the readout waits for the keys to rest, read from core once the DOM is up. */
 let speakAfter = 0
@@ -165,7 +165,7 @@ describe('what a reader is told', () => {
     expect(part(host, 'svg')?.getAttribute('aria-hidden')).toBe('true')
     expect(part(host, 'summary')?.hasAttribute('aria-hidden')).toBe(false)
     expect(part(host, 'plot')?.getAttribute('aria-describedby')).toBe(
-      'helix-chart-summary helix-chart-overview helix-chart-keys',
+      'helix-chart-summary helix-chart-about helix-chart-overview helix-chart-keys',
     )
   })
 
@@ -266,9 +266,7 @@ describe('reading by key', () => {
     )
     await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe(
-      'Mar: Search 25, Direct 15, Social 10, Total 50 (3 of 3)',
-    )
+    expect(currentReading(host)).toBe('Mar: Search 25, Direct 15, Social 10, Total 50 (3 of 3)')
   })
 })
 
@@ -290,7 +288,7 @@ describe('a band a legend hid', () => {
     }
     await host.updateComplete
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('Jan, Direct 6 (1 of 3)')
+    expect(currentReading(host)).toBe('Jan, Direct 6 (1 of 3)')
   })
 
   /* Its band closes where it stood and stays, hidden, so a stylesheet can

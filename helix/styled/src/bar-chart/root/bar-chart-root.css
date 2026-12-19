@@ -478,7 +478,12 @@ path[part~="bar"],
   position: relative;
 }
 
+/* The plot's height, not the row's, as the names beside horizontal bars
+   keep: a page that set a height on the host stretched the row and the axis
+   with it, and the numbers stood away from their gridlines. */
 :host(:not([orientation="horizontal"])) [part="axis"] {
+  align-self: start;
+  block-size: var(--bar-chart-block-size, 12em);
   inline-size: var(--bar-chart-axis, 3ch);
 }
 

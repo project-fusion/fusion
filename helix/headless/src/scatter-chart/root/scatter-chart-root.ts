@@ -15,6 +15,7 @@ import {
   PLOT_HEIGHT,
   PLOT_WIDTH,
   type Row,
+  rowValues,
   seriesIndex,
   ticks,
   words,
@@ -539,13 +540,14 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
     const pairs: Array<Array<[number, number]>> = ups.map(() => [])
     const from: number[][] = ups.map(() => [])
     let [left, right, low, high] = [Infinity, -Infinity, Infinity, -Infinity]
-    rows.forEach((row, index) => {
-      const acrossValue = across === undefined ? undefined : row.cells[across]?.value
+    const acrossValues = across === undefined ? [] : rowValues(rows, across)
+    const upValues = ups.map((column) => rowValues(rows, column))
+    acrossValues.forEach((acrossValue, index) => {
       if (acrossValue === undefined) {
         return
       }
-      ups.forEach((column, depth) => {
-        const upValue = row.cells[column]?.value
+      upValues.forEach((values, depth) => {
+        const upValue = values[index]
         if (upValue === undefined) {
           return
         }
@@ -567,7 +569,7 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
     /* By area, so a point twice the measure is twice the ink, to the nearest
        of `WEIGHTS` steps. */
     const weights = bubbleWeights(
-      rows.map((row) => (size === undefined ? undefined : row.cells[size]?.value)),
+      size === undefined ? new Array(rows.length).fill(undefined) : rowValues(rows, size),
     ).map((one) => (one === undefined ? undefined : Math.round(one * WEIGHTS) / WEIGHTS))
     const field = {
       pairs,
@@ -600,10 +602,11 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
     if (this.ordered?.rows === rows && this.ordered.across === across) {
       return this.ordered.order
     }
-    const x = (at: number): number =>
-      (across === undefined ? undefined : rows[at]?.cells[across]?.value) ??
-      Number.POSITIVE_INFINITY
-    const order = rows.map((_, at) => at).sort((one, two) => x(one) - x(two) || one - two)
+    const values = across === undefined ? [] : rowValues(rows, across)
+    const x = (at: number): number => values[at] ?? Number.POSITIVE_INFINITY
+    const order = Array.from({ length: rows.length }, (_, at) => at).sort(
+      (one, two) => x(one) - x(two) || one - two,
+    )
     this.ordered = { across, order, rows }
     return order
   }

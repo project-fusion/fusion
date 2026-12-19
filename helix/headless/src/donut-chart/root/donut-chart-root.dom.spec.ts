@@ -1,6 +1,12 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { internalsOf, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import {
+  currentReading,
+  internalsOf,
+  mount,
+  part,
+  registerDom,
+} from '@fusion.dev/helix-testing/dom'
 
 /** How long the readout waits for the keys to rest, read from core once the DOM is up. */
 let speakAfter = 0
@@ -372,7 +378,7 @@ describe('reading by key', () => {
     }
     await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('Search: Share 30 (30%) (2 of 3)')
+    expect(currentReading(host)).toBe('Search: Share 30 (30%) (2 of 3)')
     expect(segments(host).map((one) => one.getAttribute('part'))).toEqual([
       'segment',
       'segment segment-active',

@@ -1,4 +1,4 @@
-import { customElement, PLOT_WIDTH, reducedMotion } from '@fusion.dev/helix-core'
+import { customElement, PLOT_WIDTH, reducedMotion, rowLabels } from '@fusion.dev/helix-core'
 import { HelixHeadlessLineChart } from '@fusion.dev/helix-headless/line-chart'
 import type { CSSResultGroup, PropertyValues } from 'lit'
 import { property } from 'lit/decorators.js'
@@ -168,7 +168,7 @@ export class HelixLineChart extends HelixHeadlessLineChart {
    */
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed)
-    const names = this.sourceRows.map((row) => row.label)
+    const names = rowLabels(this.sourceRows)
     const before = this.namesBefore
     this.namesBefore = names
     if (!before || before.length !== names.length || names.length < 3 || reducedMotion()) {

@@ -150,3 +150,28 @@ export const headroom = (domain: readonly [number, number], count = 5): [number,
   }
   return [floor, top]
 }
+
+/**
+ * A domain with a chart's `min` and `max` in place of the data's ends, where
+ * either is set, and `pad` applied to the ends that are not.
+ *
+ * The data's extent is widened to the set ends first, so a `min` of 0 under
+ * readings from 600 to 1,800 pads 0 to 1,800 and rules from zero. A set end
+ * is kept exactly. A `min` at or above the `max` is no range, and leaves the
+ * data's own.
+ */
+export const boundedDomain = (
+  extent: readonly [number, number],
+  min: number | undefined,
+  max: number | undefined,
+  pad: (domain: [number, number]) => [number, number],
+): [number, number] => {
+  const set = (value: number | undefined): value is number =>
+    value !== undefined && value !== null && Number.isFinite(value)
+  const [low, high] = [set(min) ? min : extent[0], set(max) ? max : extent[1]]
+  if ((!set(min) && !set(max)) || low >= high) {
+    return pad([extent[0], extent[1]])
+  }
+  const padded = pad([low, high])
+  return [set(min) ? min : padded[0], set(max) ? max : padded[1]]
+}

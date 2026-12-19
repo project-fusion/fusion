@@ -4,7 +4,13 @@ import type {
   clearWords as ClearWords,
   registerWords as RegisterWords,
 } from '@fusion.dev/helix-core'
-import { part, registerDom, settle, type Updatable } from '@fusion.dev/helix-testing/dom'
+import {
+  currentReading,
+  part,
+  registerDom,
+  settle,
+  type Updatable,
+} from '@fusion.dev/helix-testing/dom'
 
 /** How long the readout waits for the keys to rest, read from core once the DOM is up. */
 let speakAfter = 0
@@ -72,7 +78,7 @@ describe('sparkline words', () => {
     const host = await spark('lang="de"')
     await press(host, 'End')
     await rested(host)
-    expect(part(host, 'live')?.textContent).toBe('1.102 (3 von 3)')
+    expect(currentReading(host)).toBe('1.102 (3 von 3)')
   })
 
   test('registering words later updates a sparkline already drawn', async () => {

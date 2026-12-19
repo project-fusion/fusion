@@ -426,6 +426,7 @@ diagnostics counts it by kind and tag. None fails a CI job.
 | `react-props-missing` | React has a root on the page and no element found the props it holds, so `onhelix-*` handlers and object properties never arrive. Printed as an error. Development builds only (the `development` export condition) |
 | `refused-length` | A grid's `min` is not a length it can write, so it lays out by `columns` |
 | `removed-callback` | A React prop is a callback that was removed and never ran from JSX. Development builds only (the `development` export condition) |
+| `same-series-name` | A chart read two series whose names match in a list of series, such as two headings that differ only in case, so `lines` or `hidden-series` sets both |
 | `served-rows-differ` | A data table's first drawn page differs from the rows the page served, so the rows change once it draws. Development builds only (the `development` export condition) |
 | `solid-handler-syntax` | A React prop uses Solid's `on:` syntax. Development builds only (the `development` export condition) |
 | `stale-worker` | A page's copy of the sandbox's compiler worker file is from another release, so its messages may not match |

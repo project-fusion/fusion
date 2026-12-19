@@ -1,18 +1,15 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
 import { auditData, auditSource } from '#audit-source'
 import { elementById, searchableById } from '../../utils/element-by-id/element-by-id.js'
+import { type ChartData, isChartData, readData } from '../../utils/read-data/read-data.js'
 import {
-  type ChartData,
-  isChartData,
-  rowsFromData,
-  seriesFromData,
-} from '../../utils/read-data/read-data.js'
-import {
+  patchTable,
   type Row,
-  readRows,
-  readSeries,
+  readTable,
   type Series,
+  seriesId,
   seriesKey,
+  type TableRead,
   type UnreadCell,
 } from '../../utils/read-series/read-series.js'
 import { reportRuntime } from '../../utils/report-runtime/report-runtime.js'
@@ -53,6 +50,49 @@ const HIDDEN = new WeakMap<Element, ReadonlySet<string>>()
 const READERS = new WeakMap<Element, Set<SourceController>>()
 
 const NONE: ReadonlySet<string> = new Set()
+
+/** A chart a legend reads where the chart draws from `data`. */
+interface ChartSource extends Element {
+  /**
+   * What the chart draws from, a table's id where it reads one.
+   */
+  readonly for?: string
+  /**
+   * The chart's series.
+   */
+  readonly series: Series[]
+  /**
+   * The chart's rows.
+   */
+  readonly sourceRows: Row[]
+}
+
+/** Whether an element is a table or a grid a chart reads. */
+const isTable = (found: Element): boolean => {
+  /* `tagName` rather than `instanceof HTMLTableElement`, which is not a guard
+     on the server: the constructor is not defined there, so naming it throws
+     before the comparison can answer false. It is also the check that
+     survives an element from another document. */
+  const role = found.getAttribute('role')
+  return (
+    found.tagName === 'TABLE' ||
+    role === 'table' ||
+    role === 'grid' ||
+    /^helix-(headless-)?table$/i.test(found.tagName)
+  )
+}
+
+/** Whether an element is a chart, with series and rows of its own. */
+const isChart = (found: Element): found is ChartSource => 'sourceRows' in found && 'series' in found
+
+/** What a controller reads, beyond a table. */
+export interface SourceOptions {
+  /**
+   * Whether `for` may name a chart, whose series are then read: a legend's
+   * source, so a chart drawn from `data` has a legend.
+   */
+  charts?: boolean
+}
 
 /** A host that names the element it reads from. */
 export interface SourceHost extends ReactiveControllerHost, HTMLElement {
@@ -136,8 +176,7 @@ export class SourceController implements ReactiveController {
   /** The last `data` checked for a table's shape, and whether it had it. */
   private checked: { data: unknown; fits: boolean } | undefined
 
-  private heldRows: Parsed<Row[]> | undefined
-  private heldSeries: Parsed<Series[]> | undefined
+  private held: Parsed<TableRead> | undefined
 
   /** Whether a cell of words in a column of numbers has been reported, which it is once. */
   private warnedUnread = false
@@ -167,8 +206,18 @@ export class SourceController implements ReactiveController {
     })
   }
 
-  constructor(host: SourceHost) {
+  /** Whether `for` may name a chart. */
+  private readonly charts: boolean
+
+  /** The element this controller is counted a reader of. */
+  private enlisted: Element | null = null
+
+  /** Whether two series sharing a key has been reported, which it is once. */
+  private warnedKeys = false
+
+  constructor(host: SourceHost, options: SourceOptions = {}) {
     this.host = host
+    this.charts = options.charts === true
     host.addController(this)
   }
 
@@ -256,17 +305,28 @@ export class SourceController implements ReactiveController {
     if (!found) {
       return null
     }
-    /* `tagName` rather than `instanceof HTMLTableElement`, which is not a guard
-       on the server: the constructor is not defined there, so naming it throws
-       before the comparison can answer false. It is also the check that
-       survives an element from another document. */
-    const role = found.getAttribute('role')
-    return found.tagName === 'TABLE' ||
-      role === 'table' ||
-      role === 'grid' ||
-      /^helix-(headless-)?table$/i.test(found.tagName)
-      ? found
-      : null
+    if (isTable(found)) {
+      return found
+    }
+    /* A chart named by a legend: the table it reads where it reads one, since
+       that is where every other chart and legend on it keeps what is hidden,
+       and the chart itself where it draws from `data`. */
+    if (this.charts && found !== (host as Element) && isChart(found)) {
+      const table = found.for ? elementById(found, found.for) : null
+      return table && isTable(table) ? table : found
+    }
+    return null
+  }
+
+  /**
+   * The element what is hidden is kept on: the table, the chart a legend
+   * names, or the host itself where it draws from `data`.
+   */
+  private anchor(element: Element | null): Element | null {
+    if (element) {
+      return element
+    }
+    return this.data === undefined ? null : this.host
   }
 
   /**
@@ -287,18 +347,117 @@ export class SourceController implements ReactiveController {
    * compare by identity.
    */
   get series(): Series[] {
-    this.heldSeries = this.parsed(this.heldSeries, (table, data) =>
-      table ? readSeries(table, this.unread) : data ? seriesFromData(data) : [],
-    )
-    return this.heldSeries.value
+    return this.read().series
   }
 
-  /** Every row it holds, text and number alike, or none. Held the way `series` is. */
+  /**
+   * Every row it holds, text and number alike, or none. Each row is read when
+   * it is asked for, from the same parse as `series`.
+   */
   get rows(): Row[] {
-    this.heldRows = this.parsed(this.heldRows, (table, data) =>
-      table ? readRows(table) : data ? rowsFromData(data, wordsLocale(this.host)) : [],
+    return this.read().rows
+  }
+
+  /** The held parse of the table or the data, or a fresh one. */
+  private read(): TableRead {
+    const element = this.element
+    if (element && isChart(element)) {
+      return { rows: element.sourceRows, series: element.series }
+    }
+    const held = this.held
+    this.held = this.parsed(held, (table, data) =>
+      table
+        ? readTable(table, this.unread)
+        : data
+          ? readData(data, wordsLocale(this.host))
+          : { rows: [], series: [] },
     )
-    return this.heldRows.value
+    if (this.held !== held) {
+      this.checkKeys(this.held.value.series)
+      /* A legend reading this chart's `data` is told the data moved. */
+      if (this.held.data !== undefined) {
+        for (const reader of READERS.get(this.host) ?? []) {
+          if (reader !== this) {
+            reader.host.requestUpdate()
+          }
+        }
+      }
+    }
+    return this.held.value
+  }
+
+  /**
+   * Says once where two series answer to the same name in a list of series,
+   * such as two headings that differ only in case: `lines`, `hidden-series`
+   * and the rest then set both. A key on each tells them apart.
+   */
+  private checkKeys(series: readonly Series[]): void {
+    if (this.warnedKeys || typeof window === 'undefined' || series.length < 2) {
+      return
+    }
+    const seen = new Set<string>()
+    for (const one of series) {
+      const id = seriesId(one)
+      if (seen.has(id)) {
+        this.warnedKeys = true
+        const tag = (this.host as Partial<Element>).localName ?? ''
+        reportRuntime({
+          kind: 'same-series-name',
+          message:
+            `<${tag}> read two series named "${one.key || one.name}", and a list of series ` +
+            'such as lines or hidden-series sets both. Give each column a key: data-key on ' +
+            'its heading, or { key, label } in data.columns.',
+          tag,
+        })
+        return
+      }
+      seen.add(id)
+    }
+  }
+
+  /**
+   * The name a list of series matches a series by: the key of the series
+   * whose key or heading this is, or the name itself, trimmed and in lower
+   * case, where no series has it.
+   */
+  idOf(name: string): string {
+    const key = seriesKey(name)
+    const found =
+      this.series.find((one) => one.key !== undefined && seriesKey(one.key) === key) ??
+      this.series.find((one) => seriesKey(one.name) === key)
+    return found ? seriesId(found) : key
+  }
+
+  /**
+   * Reads again only the rows an edit touched, where every change the
+   * watcher heard is inside a row of the table's body, and moves the held
+   * parse on to the next version. Anything else, such as a row added or a
+   * heading renamed, leaves the parse to be read whole.
+   */
+  private patch(records: readonly MutationRecord[]): void {
+    const held = this.held
+    const table = this.watched
+    if (!held || !table || held.element !== table || held.version !== this.version) {
+      return
+    }
+    const changed = new Set<Element>()
+    for (const record of records) {
+      const node = record.target
+      const element = node.nodeType === 1 ? (node as Element) : node.parentElement
+      const row = element?.closest('tr')
+      if (
+        !row ||
+        row.parentElement?.parentElement !== table ||
+        row.parentElement.tagName !== 'TBODY'
+      ) {
+        return
+      }
+      changed.add(row)
+    }
+    const value = patchTable(held.value, table, changed, this.unread)
+    if (value) {
+      this.held = { ...held, value, version: this.version + 1 }
+    }
   }
 
   /**
@@ -323,8 +482,8 @@ export class SourceController implements ReactiveController {
    * no table, which is every server render.
    */
   get hidden(): ReadonlySet<string> {
-    const element = this.element
-    return element ? (HIDDEN.get(element) ?? NONE) : NONE
+    const anchor = this.anchor(this.element)
+    return anchor ? (HIDDEN.get(anchor) ?? NONE) : NONE
   }
 
   /**
@@ -343,14 +502,15 @@ export class SourceController implements ReactiveController {
    * asking each other to redraw.
    */
   hide(names: Iterable<string>, among?: Iterable<string>): Element | null {
-    const element = this.resolve()
+    const element = this.anchor(this.resolve())
     if (!element) {
       return null
     }
     const now = HIDDEN.get(element) ?? NONE
-    const mine = among === undefined ? undefined : new Set([...among].map(seriesKey))
+    const id = (name: string): string => this.idOf(name)
+    const mine = among === undefined ? undefined : new Set([...among].map(id))
     const kept = mine === undefined ? [] : [...now].filter((one) => !mine.has(one))
-    const next = new Set([...kept, ...[...names].map(seriesKey)].filter(Boolean))
+    const next = new Set([...kept, ...[...names].map(id)].filter(Boolean))
     if (next.size === now.size && [...next].every((one) => now.has(one))) {
       return element
     }
@@ -367,9 +527,10 @@ export class SourceController implements ReactiveController {
 
   /** Counts this controller among the readers of the table it watches, or of none. */
   private enlist(element: Element | null): void {
-    if (this.watched) {
-      READERS.get(this.watched)?.delete(this)
+    if (this.enlisted) {
+      READERS.get(this.enlisted)?.delete(this)
     }
+    this.enlisted = element
     if (element) {
       let readers = READERS.get(element)
       if (!readers) {
@@ -415,7 +576,9 @@ export class SourceController implements ReactiveController {
     this.tree?.disconnect()
     this.version += 1
     const element = this.resolve()
-    this.enlist(element)
+    /* Counted a reader of itself where there is no table, so a legend that
+       names this chart redraws it. */
+    this.enlist(element ?? this.host)
     this.watched = element
     if (typeof MutationObserver === 'undefined') {
       return
@@ -424,7 +587,8 @@ export class SourceController implements ReactiveController {
     if (!element) {
       return
     }
-    this.observer ??= new MutationObserver(() => {
+    this.observer ??= new MutationObserver((records) => {
+      this.patch(records)
       this.version += 1
       this.host.requestUpdate()
     })
