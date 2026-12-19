@@ -4469,3 +4469,44 @@ async fn an_old_answer_removed_and_sent_again_edited_is_never_the_first_sent() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_compact_graph_names_what_a_fact_replaced_by_id_and_repeats_no_lineage() {
+    within(|world| async move {
+        let old = a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        let store = world.stores.store(world.organization).await.unwrap();
+        let newer = Fact::new("Deploys are on Thursdays.", old.derived_from.clone(), 0.8);
+        store.assert_fact(&newer, Some(old.id)).await.unwrap();
+        let rival = a_fact(&world, "alice", "share", "Deploys are on Mondays.").await;
+        assert!(store.contest(rival.id, newer.id).await.unwrap());
+
+        let (status, graph) = world
+            .call("page-bob", Method::GET, "graph?compact=1", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{graph}");
+        let lineage = &graph["why"][newer.id.0.to_string()];
+        assert_eq!(
+            lineage["supersedes"],
+            json!([old.id.0]),
+            "what it replaced, by id"
+        );
+        for repeated in ["fact", "superseded_by", "contested_by"] {
+            assert_eq!(lineage.get(repeated), None, "{repeated} is not repeated");
+        }
+        let rival_lineage = &graph["why"][rival.id.0.to_string()];
+        assert_eq!(rival_lineage.get("contested_by"), None);
+        assert!(
+            graph["edges"].as_array().unwrap().iter().any(|edge| {
+                edge["kind"] == "contests"
+                    && edge["from"] == json!(rival.id.0)
+                    && edge["to"] == json!(newer.id.0)
+            }),
+            "the contest still reaches the reader, in edges: {}",
+            graph["edges"]
+        );
+        for fact in graph["facts"].as_array().unwrap() {
+            assert_eq!(fact.get("sources"), None, "sources once, in why");
+        }
+    })
+    .await;
+}
