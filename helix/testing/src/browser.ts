@@ -990,6 +990,17 @@ export const hasState = (host: Element, name: string): boolean => host.matches(`
 export const part = (host: HTMLElement, name: string): Element | null =>
   host.shadowRoot?.querySelector(`[part~="${name}"]`) ?? null
 
+/**
+ * The words of the reading a chart's keys rest on, as a screen reader hears
+ * them: the label of the element the plot names with
+ * `aria-activedescendant`, or `''` where it names none.
+ */
+export const currentReading = (host: HTMLElement): string => {
+  const plot = host.shadowRoot?.querySelector('#helix-chart-plot')
+  const id = plot?.getAttribute('aria-activedescendant')
+  return id ? (host.shadowRoot?.getElementById(id)?.getAttribute('aria-label') ?? '') : ''
+}
+
 /** How many names `notYetDefined` has handed out, so each is new. */
 let undefinedNames = 0
 
