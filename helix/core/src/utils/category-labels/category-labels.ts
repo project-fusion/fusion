@@ -56,6 +56,8 @@ interface Rung {
   bucket: (at: number) => number
   /** About how many buckets the readings span, to pass over a rung far too fine to fit. */
   estimate: number
+  /** Whether the first reading falls on the step, as it does for plain names. */
+  from?: boolean
 }
 
 /** The 1, 2 and 5 steps `ticks` takes, for the rung of this place on the ladder. */
@@ -69,7 +71,7 @@ const roundStep = (rung: number): number =>
 const plainRungs = function* (count: number): Generator<Rung> {
   for (let rung = 0; ; rung += 1) {
     const step = roundStep(rung)
-    yield { bucket: (at) => Math.floor(at / step), estimate: count / step }
+    yield { bucket: (at) => Math.floor(at / step), estimate: count / step, from: true }
     if (step >= count) {
       return
     }
@@ -241,32 +243,35 @@ const extentOf =
 /**
  * The names kept from these candidates, or nothing where two of them collide.
  *
- * **The first and the last are always kept**, so the axis always says where
- * it starts and where it ends. A candidate too near either of them is dropped,
- * since the first is wherever the readings happen to start and is no round
- * place of its own; a collision between two candidates means the rung is too
- * fine for the axis, and the caller tries the next.
+ * **The first is always kept**, so the axis says where it starts. Where the
+ * readings are instants or numbers, a candidate too near it is dropped, since
+ * the first is wherever the readings happen to start and is no round place of
+ * its own. Plain names count their step from the first, so there a candidate
+ * too near it means the step is too fine.
+ *
+ * **The last is kept only where it falls on the step.** Forced in, it took
+ * the place of the step before it wherever the two collided, and twelve
+ * months at 390px read Jan, Mar, May, Jul, Sep, then a gap, then Dec
+ * (December 18, 2026). The names keep one step apart, and the axis ends with
+ * the last name that falls on it. A collision between two candidates means the
+ * rung is too fine for the axis, and the caller tries the next.
  */
 const keep = (
   candidates: readonly number[],
   count: number,
   lengths: AxisLengths,
+  from = false,
 ): number[] | undefined => {
-  const last = count - 1
   const extent = extentOf(count, lengths)
   const kept = [0]
   let end = extent(0)[1]
-  const tail = last > 0 ? extent(last)[0] : Number.POSITIVE_INFINITY
   for (const at of candidates) {
-    if (at === 0 || at === last) {
+    if (at === 0) {
       continue
     }
     const [low, high] = extent(at)
-    if (high + lengths.gap > tail) {
-      break
-    }
     if (low < end + lengths.gap) {
-      if (kept.length === 1) {
+      if (kept.length === 1 && !from) {
         continue
       }
       return undefined
@@ -274,10 +279,9 @@ const keep = (
     kept.push(at)
     end = high
   }
-  if (last > 0) {
-    kept.push(last)
-  }
-  return kept
+  /* The first alone is no step: the caller shares the axis between the two
+     ends. */
+  return kept.length === 1 && count > 1 ? undefined : kept
 }
 
 /** A number for a style, short enough to read in an inspector. */
@@ -353,7 +357,7 @@ const rooms = (
  * to its column and, past a few hundred readings, laid them over one another:
  * 10,000 readings across 900 pixels gave each name under a tenth of a pixel and
  * built ten thousand elements to draw nothing legible. So the names that fit
- * are drawn and the rest are left out, with the first and the last always kept.
+ * are drawn and the rest are left out, one step apart from the first.
  *
  * **Which share depends on what the names are.** Instants, from a `<time>` in
  * every row, are named where they cross into a new period: the first of each
@@ -384,7 +388,7 @@ export const placeLabels = (
       step = roundStep(rung + 1)
     }
     const kept = Array.from({ length: Math.ceil(count / step) }, (_, place) => place * step)
-    return rooms(kept.at(-1) === count - 1 ? kept : [...kept, count - 1], count, undefined)
+    return rooms(kept, count, undefined)
   }
   /* A rung that would put more names on the axis than it has gaps for cannot
      fit, so it is passed over without being walked. The estimate is a span
@@ -393,7 +397,7 @@ export const placeLabels = (
   const most = (2 * lengths.length) / Math.max(lengths.gap, 1)
   if (count <= most) {
     const every = Array.from({ length: count }, (_, at) => at)
-    const all = keep(every, count, lengths)
+    const all = keep(every, count, lengths, true)
     if (all && all.length === count) {
       return rooms(all, count, lengths)
     }
@@ -406,7 +410,7 @@ export const placeLabels = (
     if (candidates.length === count) {
       continue
     }
-    const kept = keep(candidates, count, lengths)
+    const kept = keep(candidates, count, lengths, rung.from)
     if (kept) {
       return rooms(kept, count, lengths)
     }

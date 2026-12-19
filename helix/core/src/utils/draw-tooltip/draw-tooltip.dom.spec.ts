@@ -251,7 +251,27 @@ describe('the readout', () => {
     expect(reading?.getAttribute('aria-label')).toBe('March: Revenue $128k, Note Outage')
     expect(reading?.getAttribute('role')).toBe('graphics-symbol img')
     expect(reading?.id).toBe(readingId(0, undefined))
+    /* And in the polite region once the keys rest, for a reader that does
+       not follow an active descendant. */
+    expect(into.querySelector('[part="live"]')?.textContent).toBe(
+      'March: Revenue $128k, Note Outage',
+    )
+  })
+
+  test('holds the polite region quiet while the keys are still moving', () => {
+    const into = document.createElement('div')
+    render(
+      drawTooltip(ROWS, 0, unsafeStatic(TAG), undefined, undefined, {
+        column: undefined,
+        keyed: true,
+        settled: false,
+      }),
+      into,
+    )
     expect(into.querySelector('[part="live"]')?.textContent).toBe('')
+    expect(into.querySelector('[part="reading"]')?.getAttribute('aria-label')).toBe(
+      'March: Revenue $128k, Note Outage',
+    )
   })
 
   test('names the one cell the series keys rest on, and marks it in the bubble', () => {

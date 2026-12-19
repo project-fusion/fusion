@@ -799,12 +799,20 @@ export class HelixHeadlessSparkline extends HelixElement {
   }
 
   /**
-   * The polite region, which says the pointer's `announcement`, such as that
-   * the readings changed. Rendered from the first drawing, so it is heard
-   * when its words change.
+   * The polite region: the reading the keys moved to, once they have rested,
+   * for a screen reader that does not follow the active descendant, and the
+   * pointer's `announcement` otherwise. Rendered from the first drawing, so
+   * it is heard when its words change.
    */
-  protected renderLive(_slots: (number | undefined)[]): TemplateResult {
-    return html`<span aria-live="polite" part="live" role="status">${this.pointer.announcement}</span>`
+  protected renderLive(slots: (number | undefined)[]): TemplateResult {
+    const index = this.pointer.at
+    const said =
+      this.pointer.keyed && this.pointer.settled && index >= 0
+        ? this.reading(index, slots[index])
+        : undefined
+    return html`<span aria-live="polite" part="live" role="status"
+      >${said ? readingWords(said.label, said.text, this.pointer.position) : this.pointer.announcement}</span
+    >`
   }
 }
 

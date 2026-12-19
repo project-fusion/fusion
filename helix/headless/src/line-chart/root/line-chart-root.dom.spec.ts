@@ -440,7 +440,11 @@ describe('reading by key', () => {
       'helix-chart-reading-0-all',
       'helix-chart-reading-1-all',
     ])
+    /* The polite region, a fallback for a reader that does not follow the
+       active descendant, says the burst once, after the keys rest. */
     expect(part(host, 'live')?.textContent).toBe('')
+    await rested(host)
+    expect(part(host, 'live')?.textContent).toBe('Feb: Direct 20, Referral 8 (2 of 2)')
     expect(part(host, 'tooltip-label')?.textContent).toBe('Feb')
     press(host, 'Escape')
     await (host as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete

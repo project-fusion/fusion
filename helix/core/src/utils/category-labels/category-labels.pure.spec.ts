@@ -55,15 +55,28 @@ describe('the names on a category axis', () => {
     expect(placed[1]).toEqual({ at: 1, size: 8.3333, start: 8.3333 })
   })
 
-  test('never collide at any width, and always keep the first and the last', () => {
+  /* The last was forced in, and took the place of the step before it: twelve
+     months at 390px read Jan, Mar, May, Jul, Sep, then a gap, then Dec. */
+  test('never collide at any width, keep the first, and stay one step apart', () => {
     const readings = named(10_000)
     for (const width of [120, 240, 390, 600, 900, 1440, 2560]) {
       const lengths = axis(readings, width)
       const placed = placeLabels(readings, lengths)
       expect(apart(placed, lengths)).toBe(true)
       expect(placed[0]?.at).toBe(0)
-      expect(placed.at(-1)?.at).toBe(9999)
+      const steps = new Set(placed.slice(1).map((one, place) => one.at - (placed[place]?.at ?? 0)))
+      expect(steps.size).toBe(1)
     }
+  })
+
+  test('draw twelve months at 390 one step apart, the last where it falls on the step', () => {
+    const months = named(
+      12,
+      (at) => 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[at] ?? '',
+    )
+    const placed = placeLabels(months, axis(months, 330))
+    const steps = new Set(placed.slice(1).map((one, place) => one.at - (placed[place]?.at ?? 0)))
+    expect(steps.size).toBe(1)
   })
 
   test('are bounded by the length of the axis, whatever the number of readings', () => {
@@ -109,7 +122,8 @@ describe('the names on a category axis', () => {
   })
 
   test('give a name at either end room that keeps it on the axis', () => {
-    const readings = named(500, (at) => `Reading number ${at}`)
+    /* 401, so the last falls on the step these names take. */
+    const readings = named(401, (at) => `Reading number ${at}`)
     const lengths = axis(readings, 600)
     const placed = placeLabels(readings, lengths)
     const [first] = texts(placed, lengths)
@@ -132,7 +146,8 @@ describe('the names on a category axis', () => {
     expect(placeLabels(named(4))[1]).toEqual({ at: 1, size: 25, start: 25 })
     const many = placeLabels(named(10_000))
     expect(many.length).toBeLessThanOrEqual(UNMEASURED_LABELS + 1)
-    expect([many[0]?.at, many.at(-1)?.at]).toEqual([0, 9999])
+    expect(many[0]?.at).toBe(0)
+    expect(new Set(many.slice(1).map((one, place) => one.at - (many[place]?.at ?? 0))).size).toBe(1)
   })
 
   test('are none for no readings', () => {

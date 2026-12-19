@@ -1,12 +1,12 @@
 /* A grid of two rows, the drawing and the words under it, so the labels line up
    with the columns without either knowing the other's size. */
 :host {
-  /* **Rows as tall as what is in them.** A page that set a height on the host
-     stretched the rows, and the axis with them, while the plot kept its own
-     height: at `height: 400px` the plot was 168px and the axis 270px, so every
-     number stood away from its rule (December 18, 2026). The plot's height is
-     `--bar-chart-block-size`. */
-  align-content: start;
+  /* **The plot's row takes a height set on the host.** It is at least
+     `--bar-chart-block-size`, and grows to fill the chart less the rows under
+     it. With a fixed plot, a host given `height: 400px` drew a 168px plot
+     over an empty block, and the axis stretched to the row stood away from
+     it (December 18, 2026). */
+  grid-template-rows: minmax(var(--bar-chart-block-size, 12em), 1fr);
   display: grid;
   position: relative;
   gap: var(--bar-chart-gap, var(--helix-space-2xs));
@@ -20,13 +20,15 @@
  * describes and the bubble lands low, worst at the bottom of the range. */
 [part="plot"] {
   position: relative;
-
-  block-size: var(--bar-chart-block-size, 12em);
 }
 
+/* Placed over the whole plot, so the drawing takes the plot's height and
+   gives none of its own to the row: its viewBox would otherwise size it. */
 [part="plot"] svg {
   block-size: 100%;
   inline-size: 100%;
+  inset: 0;
+  position: absolute;
   /* The baseline is a stroke and sits astride its own line, so half of it falls
      outside the box. Visible rather than an inset, for the reason the sparkline
      gives: an inset costs amplitude and grows with the box. */
@@ -185,14 +187,6 @@ path[part~="bar"],
 :host([orientation="horizontal"]) [part="labels"] {
   grid-template-columns: auto;
   grid-template-rows: minmax(0, 1fr);
-
-  /* **The plot's height, not the row's.** The two sit in one row, and a page
-     that sized the host itself, `block-size` in place of
-     `--bar-chart-block-size`, made the row taller than the plot: the names
-     stretched to the row and the bars kept to the plot, so each name sat
-     further below its bar than the one above it. */
-  align-self: start;
-  block-size: var(--bar-chart-block-size, 12em);
 }
 
 /* Centered on its bar, one line tall: the middle of the room the tier below
@@ -408,7 +402,7 @@ path[part~="bar"],
    the secondary above them, and the names still in their own column beside. */
 :host([orientation="horizontal"][secondary]) {
   grid-template-columns: auto 1fr;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto minmax(var(--bar-chart-block-size, 12em), 1fr) auto;
 }
 
 :host([orientation="horizontal"][secondary]) [part="axis"][data-axis="secondary"] {
@@ -465,7 +459,7 @@ path[part~="bar"],
 }
 
 :host([orientation="horizontal"]:not([value-axis="none"]):not([secondary])) {
-  grid-template-rows: 1fr auto;
+  grid-template-rows: minmax(var(--bar-chart-block-size, 12em), 1fr) auto;
 }
 
 :host([orientation="horizontal"]:not([value-axis="none"]):not([secondary]))
