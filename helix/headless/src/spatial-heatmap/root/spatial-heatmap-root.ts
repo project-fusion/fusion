@@ -150,6 +150,7 @@ const TURNS: Record<string, { across: number; up: number }> = {
  * @event {HelixPlotChangeEvent} helix-plot-change - The readings drawn or the reading the keys rest on changed, or a frame of a move drew the readings on their way, which a renderer is told. It stays on the chart.
  * @event {HelixPlotTurnEvent} helix-plot-turn - Shift with an arrow asked a renderer's view to turn, by a step across or up.
  *
+ * @csspart about - Not drawn by this chart, which has no value axis. Line, Area, and Bar Chart draw it: what the chart is, its series and readings, and its value axis, in `about-label`.
  * @csspart base - The slab the prisms stand on: a group holding its top and its two sides. Hidden from screen readers.
  * @csspart base-left - The slab's side toward the viewer at the lower left, under the strip's last row.
  * @csspart base-right - The slab's side toward the viewer at the lower right, under the newest column.
@@ -157,6 +158,7 @@ const TURNS: Record<string, { across: number; up: number }> = {
  * @csspart cell - One reading drawn as a prism: a group holding the faces the view shows. Under `selection-mode` it is the picture of a grid cell, hidden from screen readers.
  * @csspart drawing - The SVG every prism is drawn in. It is mirrored on a right-to-left page.
  * @csspart left-face - The side of a prism facing the light more: from the isometric view, the side toward the next row, drawn at its lower left. Left out where the view shows no side.
+ * @csspart reading - The reading the keys rest on, named with the reading in words, which the plot names with `aria-activedescendant` so a screen reader's focus follows the keys. One pixel square, placed at the reading, so a screen magnifier follows it.
  * @csspart right-face - The side of a prism facing the light less: from the isometric view, the side toward the next column, drawn at its lower right. Left out where the view shows one side or none.
  * @csspart row - A column of the strip, which a grid reads as a row, under `selection-mode`. It holds the column's grid cells, which draw nothing: the prisms are painted apart, in the order the view needs.
  * @csspart sonify - The button that plays the chart as sound, under `sonify`.

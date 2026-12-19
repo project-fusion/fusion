@@ -15,6 +15,9 @@
    reading's position is a percentage of the plot, not of the plot and its
    labels together. */
 [part="plot"] {
+  /* Its own height wherever the host is no grid, such as a page that sets
+     `display: block` on it; in the grid it fills the row. */
+  min-block-size: var(--area-chart-block-size, 12em);
   cursor: crosshair;
   position: relative;
 }

@@ -123,6 +123,7 @@ const TURNS: Record<string, { across: number; up: number }> = {
  * @event {HelixReadingChangeEvent} helix-reading-change - The reading moved, or was put away: `index` is the row, or `-1` for none, with its `label` and the `pointerType` that moved it.
  * @event {HelixReadingPressEvent} helix-reading-press - A point was clicked, tapped, or pressed with Enter or Space, with the same detail as `helix-reading-change`.
  *
+ * @csspart about - Not drawn by this chart, which has no value axis. Line, Area, and Bar Chart draw it: what the chart is, its series and readings, and its value axis, in `about-label`.
  * @csspart axis-name - A measure's name, along its edge of the box, in the chart's own drawing.
  * @csspart drawing - The chart's own drawing in SVG: the box, its grid and numbers, and the points.
  * @csspart drop-line - The line from a point straight down to the floor of the box, drawn under `drop-lines`, in its group's color.
@@ -137,6 +138,7 @@ const TURNS: Record<string, { across: number; up: number }> = {
  * @csspart plot - The box the drawing fills, which takes focus to be read by key. It is named by the host's `aria-labelledby` or `aria-label`, then by `label`, then by the caption of the table.
  * @csspart point - One point of the chart's own drawing.
  * @csspart point-active - The point the pointer or the keys rest on, in the chart's own drawing. Set alongside `point`.
+ * @csspart reading - The reading the keys rest on, named with the reading in words, which the plot names with `aria-activedescendant` so a screen reader's focus follows the keys. One pixel square, placed at the reading, so a screen magnifier follows it.
  * @csspart ring - The ring around the point the pointer or the keys rest on, drawn over every point.
  * @csspart sonify - The button that plays the chart as sound, under `sonify`.
  * @csspart summary - The three measures and the number of points, written as a sentence for screen readers, which describes the plot. Hide it visually.

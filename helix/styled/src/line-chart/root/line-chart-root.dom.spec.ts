@@ -150,14 +150,19 @@ describe('the names under the plot', () => {
     return host
   }
 
-  run('are the names that fit, none touching, with the first and the last', async () => {
+  /* The last name was forced in and took the place of the step before it,
+     so the names stood unevenly at the end. They keep one step now, and the
+     last is drawn where it falls on the step. */
+  run('are the names that fit, none touching, one step apart from the first', async () => {
     for (const width of [900, 390]) {
       const host = await long(width)
       const drawn = names(host)
       const row = (part(host, 'labels') as HTMLElement).getBoundingClientRect()
       expect(drawn.length).toBeLessThan(width / 20)
       expect(apart(drawn)).toBe(true)
-      expect([drawn[0]?.text, drawn.at(-1)?.text]).toEqual(['p0', 'p9999'])
+      expect(drawn[0]?.text).toBe('p0')
+      const at = drawn.map((one) => Number(one.text.slice(1)))
+      expect(new Set(at.slice(1).map((one, place) => one - (at[place] ?? 0))).size).toBe(1)
       expect(Math.min(...drawn.map((one) => one.left))).toBeGreaterThanOrEqual(row.left)
       expect(Math.max(...drawn.map((one) => one.right))).toBeLessThanOrEqual(row.right)
     }
