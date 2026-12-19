@@ -87,6 +87,8 @@ interface ColumnSeries {
 
 /** What every render of one set of readings shares: the scales, and what is drawn from them. */
 interface BarFrame {
+  /** How many levels the scales aim for, fitted to the room the numbers have. */
+  aim: number
   /** The domain of the primary scale, zero at both ends. */
   domain: [number, number]
   /** Where zero is on the primary scale. */
@@ -491,12 +493,18 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
   private readonly levels = new PlotLevelsController(this)
 
   /**
-   * How many levels the value scale aims for: as many as the plot's height
-   * has room for where the columns stand up it, and five where the bars run
-   * across, whose numbers stand side by side along the width.
+   * How many levels the value scale aims for before it is fitted: as many as
+   * the plot's height has room for where the columns stand up it, and five
+   * where the bars run across. `frameOf` lowers the second until the numbers,
+   * side by side along the width, fit.
    */
   private get levelCount(): number {
     return this.orientation === 'horizontal' ? RESTING_LEVELS : this.levels.count
+  }
+
+  /** How many levels the scales drawn aim for, as `frameOf` fitted them. */
+  private get aim(): number {
+    return this.framed?.frame.aim ?? this.levelCount
   }
 
   /** The series names on the second scale, lowercased and trimmed. */
@@ -618,6 +626,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       this.drawsAxis,
       this.rulesValue,
       this.levelCount,
+      this.orientation === 'horizontal' ? this.levels.measuredAcross : 0,
       this.min,
       this.max,
       wordsLocale(this),
@@ -669,33 +678,47 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
        numbered level as well. Columns with no axis and no rules keep the whole
        height. */
     const measured = this.drawsAxis || this.rulesValue || scaled.size > 0
-    const aim = this.levelCount
-    const room = (span: [number, number]): [number, number] =>
-      measured ? headroom(span, aim) : span
-    const domain = boundedDomain([Math.min(0, low), Math.max(0, high)], this.min, this.max, room)
     const range: [number, number] =
       this.orientation === 'horizontal' ? [0, PLOT_HEIGHT] : [PLOT_HEIGHT, 0]
-    const y = linear(domain, range)
-    const floor = y(0)
-
     const [second, top] = extent(scaled.size > 0 ? on(own) : [0])
-    const other = room([Math.min(0, second), Math.max(0, top)])
-    const z = scaled.size > 0 ? linear(other, range) : undefined
+    const format = formatNumbers(wordsLocale(this))
 
-    /* Widest number on either scale, in characters, so the axis column is the
-       size of its own contents.
+    /* The scales at an aim, and the widest number on either, in characters, so
+       the axis column is the size of its own contents.
      *
      * The ticks are absolutely positioned, which is what puts each one on the
      * level it names and also what stops any of them contributing a width: an
      * axis of six numbers laid out that way is an empty box. The count is known
      * here and unknowable to a selector, so it is written as a length and the
        stylesheet reads it. */
-    const format = formatNumbers(wordsLocale(this))
-    const levels = [...ticks(domain, aim), ...(z === undefined ? [] : ticks(other, aim))]
-    const widest =
-      z === undefined && !this.drawsAxis
-        ? 0
-        : Math.max(1, ...levels.map((level) => format(level).length))
+    const scalesAt = (aim: number) => {
+      const room = (span: [number, number]): [number, number] =>
+        measured ? headroom(span, aim) : span
+      const domain = boundedDomain([Math.min(0, low), Math.max(0, high)], this.min, this.max, room)
+      const other = room([Math.min(0, second), Math.max(0, top)])
+      const levels = [ticks(domain, aim), scaled.size > 0 ? ticks(other, aim) : []]
+      const widest =
+        scaled.size === 0 && !this.drawsAxis
+          ? 0
+          : Math.max(1, ...levels.flat().map((level) => format(level).length))
+      return { aim, domain, levels, other, widest }
+    }
+    /* **Across the plot, the numbers stand side by side**, so the aim is
+       lowered until each scale's numbers fit along the width, one step apart.
+       Up the plot, its height already decided the aim. */
+    let scales = scalesAt(this.levelCount)
+    if (this.orientation === 'horizontal') {
+      while (
+        scales.aim > 2 &&
+        scales.levels.some((one) => one.length > this.levels.fitsAcross(scales.widest))
+      ) {
+        scales = scalesAt(scales.aim - 1)
+      }
+    }
+    const { aim, domain, other, widest } = scales
+    const y = linear(domain, range)
+    const floor = y(0)
+    const z = scaled.size > 0 ? linear(other, range) : undefined
 
     /* The tooltip stands off the far end of a category's columns, measured
        over every series shown, on whichever scale each is drawn. */
@@ -705,7 +728,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       reach = linear([Math.min(0, near), Math.max(0, far)], range)
     }
 
-    const frame = { domain, floor, other, reach, widest, y, z }
+    const frame = { aim, domain, floor, other, reach, widest, y, z }
     this.framed = { frame, key, series }
     return frame
   }
@@ -1397,7 +1420,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
       style=${[sizing, tint].filter(Boolean).join('; ') || nothing}
     >
       ${repeat(
-        levelsOf(domain, before, this.levelCount),
+        levelsOf(domain, before, this.aim),
         (one) => one.level,
         ({ leaving, level }) => {
           /* A number the scale dropped stays, hidden, at its place on the new
@@ -1455,7 +1478,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
        moves to its new level, and one it drops stays hidden for its fade. */
     const levels = this.rulesValue
       ? repeat(
-          levelsOf(domain, this.domainBefore, this.levelCount),
+          levelsOf(domain, this.domainBefore, this.aim),
           (one) => one.level,
           ({ leaving, level }) => {
             const at = leaving ? heldInside(y(level)) : y(level)
