@@ -200,6 +200,7 @@ bare leaf names recur across domains.
 | | typed extraction | `cortex/extract` |
 | | the model clients, one per API | `cortex/provider` |
 | | context assembly | `cortex/recall` |
+| | hosted team memory | `cortex/server` |
 | | the documentation, as content | [cortex/docs](cortex/docs/README.md) |
 | **[Fusion](fusion/README.md)** | what belongs to the company | |
 | | the published writing | `fusion/docs` |
