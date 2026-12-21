@@ -10,10 +10,12 @@ internal to the build.
 | Package | Publishes as | What it is |
 |---|---|---|
 | `cli` | `helix-cli` | `helix`, the Rust command line, and the visual tests it runs. [npm/README.md](cli/npm/README.md) lists its verbs |
+| `code-editor` | `helix-code-editor` | connects Code Editor to CodeMirror, themed with your tokens |
 | `create-app` | `create-helix-app` | `npm create @fusion.dev/helix-app`, which runs `helix new` |
 | `core` | `helix-core` | base classes, mixins, decorators, utilities |
 | `diagnostics` | `helix-diagnostics` | finds the mistakes that are valid CSS |
 | `docs` | `helix-docs` | the documentation as content, versioned with the library |
+| `editor` | `helix-editor` | connects the Editor frame to ProseMirror |
 | `graph` | `helix-graph` | connects the Graph frame to a graph renderer, such as Sigma.js or cosmos.gl |
 | `headless` | `helix-headless` | behavior, accessibility and form participation, no styling |
 | `icons` | `helix-icons` | the icon set |
@@ -24,6 +26,7 @@ internal to the build.
 | `styled` | `helix` | the headless tier with token-driven presentation |
 | `styles` | `helix-styles` | tokens and the base layer, pure CSS |
 | `templates` | `helix-templates` | the project templates `helix new` scaffolds from |
+| `terminal` | `helix-terminal` | connects the Terminal frame to a terminal emulator, such as xterm.js |
 | `theme` | `helix-theme` | the derivation engine, Rust compiled to WASM |
 | `plugin` | the `helix` Claude Code plugin | the agent guide as a skill, and the Helix MCP server |
 | `visual` | in `helix-cli` | the Rust crate behind `helix visual` |

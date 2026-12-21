@@ -7,7 +7,7 @@ Packages are flat inside this folder, one directory each, the same arrangement
 
 | Package | Publishes as | What it is |
 |---|---|---|
-| `cli` | none | the `cortex` command |
+| `cli` | `cortex-cli` | the `cortex` command |
 | `core` | none | the substrate itself |
 | `defense` | none | the memory defense test set, which `cortex defense` runs |
 | `docs` | `cortex-docs` | the documentation as content, versioned with Cortex |
@@ -15,12 +15,12 @@ Packages are flat inside this folder, one directory each, the same arrangement
 | `extract` | none | typed extraction |
 | `provider` | none | the model clients, one per API |
 | `recall` | none | context assembly |
+| `server` | none | hosted team memory: an HTTP service over shared Postgres stores |
 | `trace` | none | provenance capture |
 
-Only `docs` publishes today, and the release stamps its number into the manifest.
-The `cortex` command installs with cargo from the repository.
-The crates are not on the registry yet and rest at `0.0.0-dev`, because nothing
-stamps them.
+`cli` and `docs` publish today, and the release stamps their numbers into the
+manifests. The crates are not on the registry yet and rest at `0.0.0-dev`,
+because nothing stamps them.
 
 **Versioning is per domain, not per repository.** `cortex-v*` tags allocate
 Cortex's versions and `helix-v*` allocate Helix's, so a release of either does
