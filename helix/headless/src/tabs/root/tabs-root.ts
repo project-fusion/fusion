@@ -239,8 +239,8 @@ export class HelixHeadlessTabs extends MixinControllerActive(HelixElement) {
    *
    * **`segmented` is `ToggleGroup`'s `marker="segmented"`.** The two draw the
    * same groove, token for token, and the sheets already say so where the
-   * height is fixed. Both opt into it: a toggle group rests as joined segments
-   * (the owner, December 14, 2026), and a row of tabs is a row until something
+   * height is fixed. Both opt into it: a toggle group rests as joined segments,
+   * and a row of tabs is a row until something
    * says otherwise.
    *
    * Reflected and left unset by default, so the host carries nothing a

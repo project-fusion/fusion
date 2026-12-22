@@ -76,8 +76,7 @@ export class HelixBadge extends HelixHeadlessBadge {
    * count, or `sm`, a step down at 14px with a 10px count.
    *
    * Absent is `md`. `sm` is for a count on a navigation tile, where the mark
-   * sits over a small icon and the full size crowded it (the owner, December
-   * 14, 2026). The weight and the corner stay the same. Its 10px count is
+   * sits over a small icon and the full size crowded it. The weight and the corner stay the same. Its 10px count is
    * the badge's own, not a step of the type scale.
    */
   @property({ reflect: true })

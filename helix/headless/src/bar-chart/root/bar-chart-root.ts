@@ -1379,7 +1379,7 @@ export class HelixHeadlessBarChart extends MixinChartStatus(MixinChartSource(Hel
   /**
    * The numbers along one scale.
    *
-   * **Drawn by default, decided by the owner on November 3, 2026.** A column
+   * **Drawn by default.** A column
    * is read against the level beside it, and the tooltip answers one column at
    * a time. `value-axis="none"` takes the primary away for columns compared
    * with each other at a glance. With two scales both are drawn whatever it

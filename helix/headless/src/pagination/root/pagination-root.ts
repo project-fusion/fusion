@@ -385,8 +385,8 @@ export class HelixHeadlessPagination extends HelixElement {
    * Whether the full row does not fit the control's own width, so it shows the
    * compact form until the width can hold the row again. Its own width and not
    * the screen's, so a pagination in a narrow column of a wide page folds too.
-   * Decided by the owner on November 3, 2026: a default Pagination wrapped into
-   * three rows, back arrow, numbers, forward arrow, at 280 and 390.
+   * Without it a default Pagination wrapped into three rows, back arrow, numbers,
+   * forward arrow, at 280 and 390 (November 3, 2026).
    */
   @state()
   private narrow = false

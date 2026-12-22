@@ -183,7 +183,7 @@ export class HelixHeadlessToggle extends MixinSelectableItem(HelixElement) {
   /**
    * Says on the host whether the toggle holds only an icon, so a sheet can draw
    * it square, as an Icon Button is: a segment sized to a label it does not
-   * have read as a wide pill around one glyph (the owner, December 9, 2026).
+   * have read as a wide pill around one glyph.
    *
    * **Read from the toggle's own children, not from a slot's text.** An icon in
    * `start` or in the label slot, and nothing else that draws: no words, and no
