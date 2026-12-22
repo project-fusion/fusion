@@ -232,7 +232,7 @@ export const FOLIO_PLANS = {
  * **Only the owner's recorded decisions**: Hartley is free at launch, and Pro
  * at $20 a month waits for hosted Hartley (launch plan D5); Helix is free under
  * MIT; Maps is free during its beta, its price set later; Cortex's local
- * memory is free, and hosted team memory is free during its beta, which
+ * memory is free, and Cortex for Teams is free during its beta, which
  * opened by invitation on December 13, 2026, with per-person pricing set
  * before it ends (the owner, December 13, 2026). No other price or date is given.
  */
@@ -245,9 +245,10 @@ export interface ProductOffer {
   terms: string
   /**
    * A paid part with a state of its own, with what it costs: Coming Soon where
-   * it is not open yet, Beta where it is open and not finished.
+   * it is not open yet, Beta where it is open and not finished. Its name links
+   * to its page where it has one.
    */
-  later?: { label: string; state: 'Beta' | 'Coming Soon'; value: string }
+  later?: { href?: string; label: string; state: 'Beta' | 'Coming Soon'; value: string }
   name: string
   state: ProductState
 }
@@ -284,7 +285,8 @@ export const OFFERS: ProductOffer[] = [
     action: { href: '/cortex', label: 'Read About Cortex' },
     href: '/cortex',
     later: {
-      label: 'Hosted team memory',
+      href: '/cortex/teams',
+      label: 'Cortex for Teams',
       state: 'Beta',
       value: 'Free during its invitation-only beta. Per-person pricing comes before the beta ends.',
     },
