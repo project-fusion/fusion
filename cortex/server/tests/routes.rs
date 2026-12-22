@@ -5274,6 +5274,33 @@ async fn forgetting_a_person_or_a_call_takes_their_text_another_is_replacing() {
 }
 
 #[tokio::test]
+async fn forgetting_a_call_takes_its_text_after_a_later_call_changed_the_details() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let token = world.feed(100).await;
+        // The call that wrote the text, then the one that sent its details.
+        for forgets in [0, 1] {
+            let mut calls = Vec::new();
+            let text = format!("The text of round {forgets}.");
+            for note in ["a note", "another note"] {
+                let (status, answer) = world.sends(&token, noted(&text, note)).await;
+                assert_eq!(status, StatusCode::OK, "{answer}");
+                calls.push(answer["batch"].as_str().unwrap().to_owned());
+            }
+            assert_eq!(store.authored("source:feed").await.unwrap().len(), 1);
+            let path = format!("sources/feed/batches/{}", calls[forgets]);
+            let (status, answer) = world
+                .call("page-carol", Method::DELETE, &path, json!({}))
+                .await;
+            assert_eq!(status, StatusCode::OK, "{answer}");
+            assert!(store.authored("source:feed").await.unwrap().is_empty());
+            assert_eq!(world.number(DETAILS).await, 0);
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn what_an_earlier_release_left_of_a_forgotten_item_goes() {
     within(|world| async move {
         let store = world.stores.store(world.organization).await.unwrap();

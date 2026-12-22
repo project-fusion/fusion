@@ -1200,9 +1200,7 @@ pub(crate) async fn keep(
              written_at = EXCLUDED.written_at, kind = EXCLUDED.kind,
              details = EXCLUDED.details,
              replaced_principal = CASE WHEN source_items.replaces IS NULL
-                 THEN source_items.principal ELSE source_items.replaced_principal END,
-             replaced_batch = CASE WHEN source_items.replaces IS NULL
-                 THEN source_items.batch ELSE source_items.replaced_batch END",
+                 THEN source_items.principal ELSE source_items.replaced_principal END",
     )
     .bind(source)
     .bind(batch)
@@ -1253,7 +1251,9 @@ pub(crate) async fn wrote(
 pub(crate) enum Which<'a> {
     /// The items one source holds under these keys.
     Keys(&'a str, &'a [String]),
-    /// The items one call wrote for one source.
+    /// The items one call wrote for one source: those whose text is its
+    /// own, which its episode's trace says, and those whose details it sent
+    /// last, which the row's `batch` says.
     Batch(&'a str, Uuid),
     /// Every source's items from one principal, such as `github:<login>`.
     Principal(&'a str),
@@ -1295,7 +1295,8 @@ pub(crate) async fn written(
         Which::Batch(source, batch) => {
             sqlx::query(
                 "SELECT source, key, episode, replaces FROM source_items
-                 WHERE source = $1 AND batch = $2
+                 WHERE source = $1
+                   AND (batch = $2 OR episode IN (SELECT id FROM episodes WHERE trace = $2))
                  ORDER BY source, key LIMIT $3 FOR UPDATE",
             )
             .bind(source)
@@ -1353,7 +1354,8 @@ pub(crate) async fn replaced(
         "WITH old AS (
              SELECT source, key, replaces FROM source_items
              WHERE replaces IS NOT NULL
-               AND ((source = $1 AND replaced_batch = $2) OR replaced_principal = $3)
+               AND ((source = $1 AND replaces IN (SELECT id FROM episodes WHERE trace = $2))
+                    OR replaced_principal = $3)
              ORDER BY source, key LIMIT $4 FOR UPDATE
          )
          UPDATE source_items SET replaces = NULL FROM old
@@ -1432,23 +1434,21 @@ pub(crate) async fn forgetting(
         .collect())
 }
 
-/// Whose text an item is about to replace, and the call that wrote it, kept
-/// until the new text is consolidated: the row's own `principal` and `batch`
-/// are the new text's by then, and forgetting either takes the old.
+/// Whose text an item is about to replace, kept until the new text is
+/// consolidated: the row's own `principal` is the new text's by then, and
+/// forgetting either person takes the old.
 const REPLACED: &str = "
-    ALTER TABLE source_items
-        ADD COLUMN IF NOT EXISTS replaced_principal TEXT,
-        ADD COLUMN IF NOT EXISTS replaced_batch UUID;
+    ALTER TABLE source_items ADD COLUMN IF NOT EXISTS replaced_principal TEXT;
 ";
 
-/// Adds [`REPLACED`]'s columns where a store has none, each time one is
+/// Adds [`REPLACED`]'s column where a store has none, each time one is
 /// opened. As with [`crate::trusted::prepare`] it is no step of the schema's
 /// version, so an earlier release still opens the store, and never reads
-/// them.
+/// it.
 ///
 /// # Errors
 ///
-/// [`Error::Storage`] where the columns cannot be added.
+/// [`Error::Storage`] where the column cannot be added.
 ///
 /// [`Error::Storage`]: fusion_cortex_core::Error::Storage
 pub(crate) async fn prepare(held: &Database) -> fusion_cortex_core::Result<()> {
@@ -1459,7 +1459,7 @@ pub(crate) async fn prepare(held: &Database) -> fusion_cortex_core::Result<()> {
     let made: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM pg_attribute
                         WHERE attrelid = to_regclass('source_items')
-                          AND attname = 'replaced_batch' AND NOT attisdropped)",
+                          AND attname = 'replaced_principal' AND NOT attisdropped)",
     )
     .fetch_one(&mut *tx)
     .await
