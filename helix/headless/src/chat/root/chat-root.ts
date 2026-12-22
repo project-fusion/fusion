@@ -17,6 +17,7 @@ import {
   numberConverter,
   onUnlessFalse,
   type Rendered,
+  repeat,
   reportRuntime,
   requestChange,
   SCROLLER_RULE,
@@ -31,7 +32,6 @@ import { arrowDown } from '@fusion.dev/helix-icons'
 import { nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { keyed } from 'lit/directives/keyed.js'
-import { repeat } from 'lit/directives/repeat.js'
 /* `static-html`'s `html`, because a turn fed as data is drawn with the tier's
    own message tag, and an interpolated tag is a static value. */
 import { html } from 'lit/static-html.js'

@@ -1,5 +1,5 @@
 import { html, type TemplateResult } from 'lit'
-import { repeat } from 'lit/directives/repeat.js'
+import { repeat } from '../repeat/repeat.js'
 import { heldInside, levelsOf } from '../scale/levels.js'
 
 /**

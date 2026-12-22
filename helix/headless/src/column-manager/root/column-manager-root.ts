@@ -4,12 +4,12 @@ import {
   type HelixBeforeCheckEvent,
   HelixElement,
   LayoutMotionController,
+  repeat,
   words,
 } from '@fusion.dev/helix-core'
 import { dotsSixVertical, pushPin, pushPinSlash } from '@fusion.dev/helix-icons'
 import { nothing, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 import { html } from 'lit/static-html.js'
 import {

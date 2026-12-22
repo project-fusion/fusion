@@ -16,6 +16,7 @@ import {
   inlineStep,
   numberConverter,
   pageRows,
+  repeat,
   requestChange,
   SCROLLER_RULE,
   SHUT_RULE,
@@ -33,11 +34,12 @@ import {
 import { caretDown } from '@fusion.dev/helix-icons'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
+import { guard } from 'lit/directives/guard.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 import { html as staticHtml } from 'lit/static-html.js'
 import '../../copy-button/index.js'
 import {
+  copyText,
   cursorFor,
   entries,
   flatten,
@@ -46,6 +48,7 @@ import {
   seed,
   siblingBranches,
   withAncestors,
+  written,
 } from '../rows.js'
 
 /** What a `renderValue` function is told about the entry it draws. */
@@ -140,7 +143,8 @@ const kindOf = (value: unknown): ObjectInspectorEntry['type'] => {
  * opens to `default-depth`.
  *
  * The copy button copies the active row, a branch as JSON and a string as its
- * text. So do Command+C and Control+C while the tree has focus and no text is
+ * text. A value inside itself is copied as `"[Circular]"`, and a `bigint` in a
+ * branch as a string with its suffix, `"12n"`. So do Command+C and Control+C while the tree has focus and no text is
  * selected. The button sits beside the tree, because assistive technology
  * cannot reliably reach a button inside a tree item.
  *
@@ -183,6 +187,7 @@ const kindOf = (value: unknown): ObjectInspectorEntry['type'] => {
  * @csspart after - The space the rows below the drawn rows would take, when `windowed` is set.
  * @csspart before - The space the rows above the drawn rows would take, when `windowed` is set.
  * @csspart boolean - A `true` or `false`.
+ * @csspart circular - The words in place of a value that contains the entry it is under.
  * @csspart copy - The copy button, which copies the active row: at the end of the header where there is one, and beside the tree where there is not.
  * @csspart copy-button - The button inside the copy control.
  * @csspart copy-live - The live region inside the copy button, which says its `pending-label` when the copy becomes pending under focus.
@@ -254,6 +259,14 @@ export class HelixHeadlessObjectInspector extends HelixElement {
     this.wanted = path
     this.requestUpdate('active', previous)
   }
+
+  /**
+   * What stands in place of a value that contains the entry it is under, such
+   * as a node's `parent`. The entry does not open, since it would never end.
+   */
+  @words
+  @property({ attribute: 'circular-label' })
+  circularLabel = 'Circular'
 
   /**
    * The copy button's accessible name on a row with a key, with the key filled
@@ -453,8 +466,9 @@ export class HelixHeadlessObjectInspector extends HelixElement {
   /**
    * The value to show, when your code already holds it as an object.
    *
-   * Takes precedence over `for`. Anything JSON can say is drawn; anything else
-   * is shown as its string.
+   * Takes precedence over `for`. Anything JSON can say is drawn, a `bigint` is
+   * drawn as `12n`, and a value inside itself is marked and does not open.
+   * Anything else is shown as its string.
    */
   @property({ attribute: false })
   value: unknown = undefined
@@ -759,17 +773,6 @@ export class HelixHeadlessObjectInspector extends HelixElement {
     })
   }
 
-  /** What copying takes: a branch as indented JSON, a string as itself. */
-  private copyable(row: Row | undefined): string {
-    if (!row) {
-      return ''
-    }
-    if (typeof row.value === 'string') {
-      return row.value
-    }
-    return JSON.stringify(row.value, null, 2) ?? String(row.value)
-  }
-
   /**
    * Asks to open or close branches, and then does and says so:
    * `helix-before-open` or `helix-before-close`, which a listener can cancel,
@@ -869,7 +872,7 @@ export class HelixHeadlessObjectInspector extends HelixElement {
       if (globalThis.getSelection?.()?.toString()) {
         return
       }
-      void this.copier.copy(this.copyable(row))
+      void this.copier.copy(copyText(row.value))
       event.preventDefault()
       return
     }
@@ -1028,6 +1031,9 @@ export class HelixHeadlessObjectInspector extends HelixElement {
     if (drawn !== undefined) {
       return html`<span part="value">${drawn}</span>`
     }
+    if (row.circular) {
+      return html`<span part="circular" dir="auto">${this.circularLabel}</span>`
+    }
     if (row.branch) {
       const count = entries(value as object).length
       const array = Array.isArray(value)
@@ -1037,8 +1043,8 @@ export class HelixHeadlessObjectInspector extends HelixElement {
     if (typeof value === 'string') {
       return html`<span part="string" dir="ltr">${JSON.stringify(value)}</span>`
     }
-    if (typeof value === 'number') {
-      return html`<span part="number" dir="ltr">${String(value)}</span>`
+    if (typeof value === 'number' || typeof value === 'bigint') {
+      return html`<span part="number" dir="ltr">${written(value)}</span>`
     }
     if (typeof value === 'boolean') {
       return html`<span part="boolean" dir="ltr">${String(value)}</span>`
@@ -1046,7 +1052,7 @@ export class HelixHeadlessObjectInspector extends HelixElement {
     if (value === null) {
       return html`<span part="null" dir="ltr">null</span>`
     }
-    return html`<span part="string" dir="ltr">${String(value)}</span>`
+    return html`<span part="string" dir="ltr">${written(value)}</span>`
   }
 
   /**
@@ -1097,6 +1103,19 @@ export class HelixHeadlessObjectInspector extends HelixElement {
     </div>`
   }
 
+  /**
+   * A row, drawn again only when what it shows changed.
+   *
+   * An arrow key changes two rows, and comparing every value of the other
+   * 9,998 took most of the press. A `renderValue` draws every time, since what
+   * it reads beside the value is not known here.
+   */
+  private keepRow(row: Row, index: number, worded: string): unknown {
+    return this.renderValue
+      ? this.renderRow(row, index)
+      : guard([row, index, index === this.cursor, worded], () => this.renderRow(row, index))
+  }
+
   /** Whether a row of the tree holds focus. */
   private hasFocusedRow(): boolean {
     return this.focusedIndex() !== undefined
@@ -1135,6 +1154,23 @@ export class HelixHeadlessObjectInspector extends HelixElement {
     }
   }
 
+  /**
+   * Gives the copy button its text as it is pressed, ahead of its own handler.
+   *
+   * **At the press and never in the render.** Written with every render, it
+   * wrote the whole value as JSON for each arrow key on the root, and a value
+   * JSON has no word for stopped the tree from drawing.
+   */
+  private readonly fillCopy = {
+    capture: true,
+    handleEvent: (event: Event): void => {
+      const row = this.rows[this.cursor]
+      ;(event.currentTarget as HTMLElement & { value: string }).value = row
+        ? copyText(row.value)
+        : ''
+    },
+  }
+
   /** The copy button, behind the seam Code Block's uses, so each tier renders its own. */
   protected renderCopyButton(row: Row | undefined): TemplateResult {
     return staticHtml`<${this.tag('copy-button')}
@@ -1146,7 +1182,7 @@ export class HelixHeadlessObjectInspector extends HelixElement {
         tooltip-surface-left: copy-tooltip-surface-left, tooltip-surface-right: copy-tooltip-surface-right,
         tooltip-surface-top: copy-tooltip-surface-top"
       label=${row?.key === undefined ? this.copyValueLabel : formatWords(this, 'copyLabel', { name: row.key })}
-      .value=${this.copyable(row)}
+      @click=${this.fillCopy}
     ></${this.tag('copy-button')}>`
   }
 
@@ -1182,6 +1218,15 @@ export class HelixHeadlessObjectInspector extends HelixElement {
     /* **In the header where there is one**, as Code Block's is. Beside the
        tree, under a header, the button stood in the body below the bar that
        names what it copies. */
+    /* Every word a row draws, so a row is drawn again when one changes. */
+    const worded = [
+      this.circularLabel,
+      this.itemLabel,
+      this.itemsLabel,
+      this.keyLabel,
+      this.keysLabel,
+      wordsLocale(this),
+    ].join('\n')
     const copy = this.noCopy ? nothing : this.renderCopyButton(rows[this.cursor])
     return html`${
       this.label
@@ -1224,7 +1269,7 @@ export class HelixHeadlessObjectInspector extends HelixElement {
             repeat(
               shown,
               ([row]) => row.path,
-              ([row, at]) => this.renderRow(row, at),
+              ([row, at]) => this.keepRow(row, at, worded),
             )
           }${
             /* A row, so the tree holds only rows, and one a reader can find:

@@ -31,6 +31,7 @@ import {
   type Row,
   type RowCell,
   type RowHeading,
+  repeat,
   reportRuntime,
   rowLabels,
   rowShape,
@@ -42,7 +43,6 @@ import {
 } from '@fusion.dev/helix-core'
 import { html, nothing, svg, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
 import '../../tooltip/index.js'
 
 /**

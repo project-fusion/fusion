@@ -29,6 +29,7 @@ import {
   type Point,
   RESTING_LEVELS,
   type Row,
+  repeat,
   rowLabels,
   ScaleMemory,
   type Series,
@@ -42,7 +43,6 @@ import {
 } from '@fusion.dev/helix-core'
 import { html, nothing, type PropertyValues, svg, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
 import { type StackEnd, stackEnds, stackedReadings, stackFarEnds, stackSpans } from '../stack.js'
 import '../../tooltip/index.js'
 

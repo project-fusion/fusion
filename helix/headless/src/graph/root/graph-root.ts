@@ -9,6 +9,7 @@ import {
   MixinViewport,
   numberConverter,
   PopoverController,
+  repeat,
   SCROLLER_RULE,
   type SheetController,
   scrollRoom,
@@ -42,7 +43,6 @@ import '../../button/index.js'
 import '../../checkbox/index.js'
 import '../../icon-button/index.js'
 import '../../tooltip/index.js'
-import { repeat } from 'lit/directives/repeat.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 import { drawMoreList, fitEntries } from '../../legend/overflow.js'
 import {

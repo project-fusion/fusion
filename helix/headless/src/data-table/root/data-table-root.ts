@@ -50,6 +50,7 @@ import {
   ReorderController,
   type ReorderMove,
   rangeAdd,
+  repeat,
   reportRuntime,
   requestChange,
   requestReorder,
@@ -75,7 +76,6 @@ import { caretDown, dotsSixVertical } from '@fusion.dev/helix-icons'
 import { nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { live } from 'lit/directives/live.js'
-import { repeat } from 'lit/directives/repeat.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 /* `static-html`'s `html`, because the pagination's tag is interpolated: a
    template naming a literal `helix-pagination` renders the styled element from

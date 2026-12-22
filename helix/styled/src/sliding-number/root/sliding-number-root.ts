@@ -3,12 +3,12 @@ import {
   formatNumber,
   formatNumberParts,
   HelixElement,
+  repeat,
   SPOKEN_RULE,
   wordsLocale,
 } from '@fusion.dev/helix-core'
 import { type CSSResultGroup, html, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
 import { styles } from './sliding-number-root.css.js'
 
 /** The ten digits, as each column of the number holds them. */
