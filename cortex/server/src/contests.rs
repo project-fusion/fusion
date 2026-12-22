@@ -43,6 +43,10 @@ pub const RECHECK_COOLDOWN: Duration = Duration::hours(1);
 /// pass of the most facts, each in calls of its own, takes.
 pub const LEASE: Duration = Duration::minutes(30);
 
+/// How long a fact waits after its first failed check. Each later wait is
+/// twice the one before.
+pub const FAILED_WAIT: Duration = Duration::minutes(10);
+
 /// How many failed checks park a fact.
 pub const ATTEMPTS: i32 = 3;
 
@@ -86,7 +90,7 @@ pub async fn claim(held: &Database, most: i64) -> Result<Vec<Uuid>, Refusal> {
 }
 
 /// Records `checked` checked, and one more failed try for each of `failing`,
-/// and lets every claim go.
+/// which no worker claims again until its wait is over.
 ///
 /// # Errors
 ///
@@ -102,10 +106,12 @@ pub async fn finish(held: &Database, checked: &[Uuid], failing: &[Uuid]) -> Resu
     .await
     .map_err(failed)?;
     sqlx::query(
-        "UPDATE contest_checks SET attempts = attempts + 1, claimed_until = NULL
+        "UPDATE contest_checks SET attempts = attempts + 1,
+                 claimed_until = now() + $2 * power(2, attempts)
              WHERE fact = ANY($1::uuid[]) AND checked_at IS NULL",
     )
     .bind(failing)
+    .bind(FAILED_WAIT)
     .execute(&mut *tx)
     .await
     .map_err(failed)?;

@@ -10,7 +10,7 @@
 //! written once the lease lapses; and settles the reservation. A busy store
 //! hands the episodes back for a moment; a lease that lapsed is dropped, for
 //! the next claimant to finish with the same reservation; a model that fails
-//! on a batch hands it back for longer, so it does not lead the queue.
+//! on a batch hands it back for longer each time, then stops ([`crate::unread`]).
 //!
 //! **What a model reads is held, whatever it says.** Ingested documents are
 //! untrusted, so every fact drawn from them is held until a person confirms
@@ -39,7 +39,7 @@ use fusion_cortex_engram::{
 };
 use uuid::Uuid;
 
-use crate::{Authorizer, Organization, Refusal, Stores};
+use crate::{unread::Reason, Authorizer, Organization, Refusal, Stores};
 
 /// The models an organization's memory is consolidated and embedded with,
 /// as the host chooses them from its settings.
@@ -84,7 +84,9 @@ pub trait Ledger: Send + Sync {
     ) -> std::result::Result<String, Refusal>;
 
     /// Charges the reservation `reservation`, which covered `episodes`
-    /// episodes.
+    /// episodes, for the calls a model answered under it. A call no provider
+    /// answered, or that it refused, costs nothing, so a reservation with no
+    /// other call goes back whole.
     ///
     /// # Errors
     ///
@@ -175,9 +177,11 @@ pub struct Worker {
     looked: Mutex<HashMap<Uuid, Instant>>,
 }
 
-/// How long a batch the model failed on, or the store was too busy for,
-/// waits before a worker claims it again.
+/// How long a batch the balance could not cover waits before a worker claims
+/// it again, and a fact the embedding model refused before it is tried again.
 const FAILED_WAIT: Duration = Duration::from_secs(600);
+
+/// How long a batch the store was too busy for waits.
 const BUSY_WAIT: Duration = Duration::from_secs(5);
 
 /// The most facts one pass re-embeds, after a change of model or for facts
@@ -201,8 +205,8 @@ const LOOK_EVERY: Duration = Duration::from_secs(300);
 /// before it is left to expire.
 const SETTLE_TRIES: usize = 3;
 
-/// A pass's model, which remembers whether it was asked anything: a call is
-/// paid for whatever became of its reply.
+/// A pass's model, which remembers whether it was asked anything: a pass that
+/// asked settles its reservation, and the host says what its calls cost.
 struct Asked<'a> {
     provider: &'a dyn Provider,
     any: AtomicBool,
@@ -384,20 +388,32 @@ impl Worker {
             any: AtomicBool::new(false),
         };
         let done = consolidate_with(&asked, embedder.as_deref(), &fenced, &options).await;
-        // A model that was called under the reservation is paid for whatever
-        // the outcome, once, by whoever closes it. One that was not, as when
-        // the store failed first, is not.
+        // A reservation a model was called under is settled whatever the
+        // outcome, once, by whoever closes it. One it was not, as when the
+        // store failed first, goes back.
         let called = asked.any.load(Ordering::Relaxed);
         let mut dropped = false;
         let outcome = match done {
             Ok(done) => {
-                let failed: Vec<Id> = done
-                    .failed
-                    .iter()
-                    .flat_map(|batch| batch.episodes.iter().copied())
-                    .collect();
-                if !failed.is_empty() {
-                    store.release(&self.id, &failed, FAILED_WAIT).await?;
+                let mut failed: Vec<Id> = Vec::new();
+                for batch in &done.failed {
+                    let unanswered = batch.error.is_unanswered();
+                    let reason = if unanswered {
+                        Reason::Unanswered
+                    } else {
+                        Reason::Unreadable
+                    };
+                    self.not_read(&store, organization, &batch.episodes, !unanswered, reason)
+                        .await?;
+                    failed.extend(batch.episodes.iter().copied());
+                }
+                if !done.consolidated.is_empty() {
+                    // A row left behind names an item already read, which
+                    // no list shows.
+                    let held = self.stores.held(organization)?;
+                    if let Err(error) = crate::unread::read(&held, &done.consolidated).await {
+                        crate::logged::error(&error);
+                    }
                 }
                 // An episode forgotten while the model read its batch leaves
                 // the rest of the batch unread: they go back for the next
@@ -433,7 +449,8 @@ impl Worker {
                 Ok(Pass::Dropped)
             }
             Err(error) => {
-                store.release(&self.id, &episodes, FAILED_WAIT).await?;
+                self.not_read(&store, organization, &episodes, called, Reason::Store)
+                    .await?;
                 Err(error)
             }
         };
@@ -449,7 +466,7 @@ impl Worker {
         // of model, are a step nearer under the same reservation, but only
         // where this pass consolidated: a lapsed lease may no longer be this
         // worker's to settle.
-        let consolidated = matches!(outcome, Ok(Pass::Consolidated { .. }));
+        let consolidated = drew(&outcome);
         self.reembed_after(&store, embedder.as_deref(), consolidated)
             .await;
         let settled = self
@@ -467,6 +484,24 @@ impl Worker {
         .await;
         settled?;
         outcome
+    }
+
+    /// Hands back `episodes`, which a try did not read, each to wait longer
+    /// than it did before, or for a person where it was tried enough
+    /// ([`crate::unread`]).
+    async fn not_read(
+        &self,
+        store: &Postgres,
+        organization: Uuid,
+        episodes: &[Id],
+        answered: bool,
+        reason: Reason,
+    ) -> Result<()> {
+        let held = self.stores.held(organization)?;
+        for (wait, episodes) in crate::unread::record(&held, episodes, answered, reason).await? {
+            store.release(&self.id, &episodes, wait).await?;
+        }
+        Ok(())
     }
 
     /// A pass with nothing to consolidate: facts not yet checked for a
@@ -744,8 +779,16 @@ impl Worker {
             Ok(held) => crate::trusted::apart(&held, episodes).await,
             Err(_) => HashSet::new(),
         };
+        let alone = match self.stores.held(organization) {
+            Ok(held) => crate::unread::last_chance(&held, episodes).await,
+            Err(error) => Err(error),
+        };
         Options {
-            batch: self.batch,
+            batch: if alone.unwrap_or(false) {
+                1
+            } else {
+                self.batch
+            },
             by_author: true,
             apart,
             ..Options::default()
@@ -763,7 +806,7 @@ impl Worker {
         outcome: &Result<Pass>,
         apart: &HashSet<Id>,
     ) {
-        let consolidated = matches!(outcome, Ok(Pass::Consolidated { .. }));
+        let consolidated = drew(outcome);
         self.settle_replaced(store, organization, provider, consolidated)
             .await;
         let Ok(held) = self.stores.held(organization) else {
@@ -1036,6 +1079,12 @@ impl Worker {
         }
         (called, done)
     }
+}
+
+/// Whether a pass read any episode: one whose every batch failed did not, and
+/// asks the model nothing more.
+fn drew(outcome: &Result<Pass>) -> bool {
+    matches!(outcome, Ok(Pass::Consolidated { episodes, .. }) if !episodes.is_empty())
 }
 
 /// Whether `error` says the model would not take the input it was sent, so

@@ -1353,3 +1353,123 @@ async fn a_call_the_ledger_did_not_take_is_charged_by_a_later_pass() {
     })
     .await;
 }
+
+/// A model that gives `script`, and the scripted embedder.
+fn answering(script: Vec<fusion_cortex_core::Result<Response>>) -> (Arc<Scripts>, Arc<Scripted>) {
+    let model = Arc::new(Scripted::new(MODEL, script));
+    let models = Arc::new(Scripts {
+        provider: Some(model.clone()),
+        embedder: Arc::clone(&scripts(&[]).embedder),
+    });
+    (models, model)
+}
+
+/// How many seconds the one waiting episode waits before a worker claims it.
+async fn waits(world: &World) -> f64 {
+    let held = world.stores.held(world.organization).unwrap();
+    let mut transaction = held.begin().await.unwrap();
+    let left = sqlx::query_scalar(
+        "SELECT extract(epoch FROM claimed_until - clock_timestamp())::float8
+             FROM episodes WHERE consolidated_at IS NULL",
+    )
+    .fetch_one(&mut *transaction)
+    .await
+    .unwrap();
+    transaction.commit().await.unwrap();
+    left
+}
+
+/// The items `account`'s own session puts back for the worker.
+async fn retried(world: &World, account: &str) -> Value {
+    let (status, answer) = world
+        .call(Kind::View, account, "unread/retry", json!({}))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    answer["retried"].clone()
+}
+
+#[tokio::test]
+async fn an_item_no_model_answers_for_waits_longer_each_time_then_stops_until_a_person_asks() {
+    use fusion_cortex_core::Error;
+    let refused = |status| {
+        Err(Error::Status {
+            message: "no".to_owned(),
+            retry_after: None,
+            status,
+        })
+    };
+    let mut script: Vec<_> = (0..5)
+        .map(|_| Err(Error::Transport("no route".to_owned())))
+        .collect();
+    script.extend([refused(429), refused(500), refused(401), Ok(reply(GO))]);
+    let (models, model) = answering(script);
+    within(Arc::clone(&models), |world| async move {
+        world.share("bob", "The API is written in Go.").await;
+        let ledger = Arc::new(Recording::default());
+        let worker = world.worker(models, ledger.clone());
+        for tried in 1..=8 {
+            let Pass::Consolidated { episodes, .. } =
+                worker.pass(world.organization).await.unwrap()
+            else {
+                panic!("try {tried} asks the model");
+            };
+            assert!(episodes.is_empty(), "try {tried} reads nothing");
+            assert_eq!(model.requests().len(), tried);
+            let waits = waits(&world).await;
+            if tried == 8 {
+                assert!(waits > 1e9, "stopped: {waits}");
+                break;
+            }
+            let expected = 600.0 * f64::from(1 << (tried - 1));
+            assert!(
+                (expected - 60.0..=expected).contains(&waits),
+                "try {tried} waits {waits}, not {expected}"
+            );
+            assert_eq!(retried(&world, "bob").await, 0, "it is still being tried");
+            sql(&world, "UPDATE episodes SET claimed_until = NULL").await;
+        }
+        assert_eq!(worker.pass(world.organization).await.unwrap(), Pass::Idle);
+        assert_eq!(model.requests().len(), 8, "no model is asked again");
+        ledger.each_once();
+
+        assert_eq!(retried(&world, "alice").await, 0, "another person's item");
+        assert_eq!(retried(&world, "bob").await, 1);
+        let Pass::Consolidated { episodes, .. } = worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("the item is read once asked for again");
+        };
+        assert_eq!(episodes.len(), 1);
+        assert_eq!(retried(&world, "bob").await, 0, "nothing is left unread");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn an_item_a_model_cannot_read_stops_after_three_tries_and_the_others_are_read() {
+    let mut script: Vec<_> = (0..6).map(|_| Ok(reply("not json"))).collect();
+    script.push(Ok(reply(GO)));
+    let (models, model) = answering(script);
+    within(Arc::clone(&models), |world| async move {
+        world.share("bob", "Something no model reads.").await;
+        world.share("bob", "The API is written in Go.").await;
+        let ledger = Arc::new(Recording::default());
+        let worker = world.worker(models, ledger.clone());
+        for _ in 0..2 {
+            worker.pass(world.organization).await.unwrap();
+            sql(&world, "UPDATE episodes SET claimed_until = NULL").await;
+        }
+        assert_eq!(model.requests().len(), 4, "each try asks once more");
+        // The last try reads each item alone, so one spoils no other.
+        let Pass::Consolidated { episodes, .. } = worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("the other item is read");
+        };
+        assert_eq!(episodes.len(), 1);
+        assert_eq!(model.requests().len(), 7);
+        assert!(waits(&world).await > 1e9, "stopped");
+        assert_eq!(worker.pass(world.organization).await.unwrap(), Pass::Idle);
+        assert_eq!(model.requests().len(), 7);
+        ledger.each_once();
+    })
+    .await;
+}

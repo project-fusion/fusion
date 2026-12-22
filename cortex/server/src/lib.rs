@@ -34,6 +34,7 @@ mod stores;
 mod stream;
 mod tokens;
 pub mod trusted;
+pub mod unread;
 mod wake;
 mod worker;
 
