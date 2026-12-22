@@ -1,6 +1,6 @@
 /**
- * The `package.json` npm will read from a packed tarball, and a refusal of any
- * tarball where that is open to question.
+ * The `package.json` npm will read from a packed tarball, a refusal of any
+ * tarball where that is open to question, and the archive that was read.
  *
  * **npm drops the first folder of every entry and lets the last one win**, so
  * `zz/package.json` after `package/package.json` is the manifest it publishes,
@@ -8,12 +8,15 @@
  * first. The job that publishes reads tarballs another job made, so it holds
  * them to the plain form `bun pm pack` writes: regular files alone, each at one
  * exact path under `package/`, and nothing after the end. Measured December
- * 22, 2026, on four released packages of up to 1,405 entries.
+ * 22, 2026, on all 31 released packages, the largest of 1,405 entries.
  *
  * Written here rather than read through `tar`, so no second reader can see an
- * entry this one did not.
+ * entry this one did not. **Publish what `readTarball` returns, never the file
+ * it was given.** Two programs can also disagree on where a gzip file ends, and
+ * the archive returned is packed again from the bytes that were read.
  */
-import { gunzipSync } from 'node:zlib'
+import { isDeepStrictEqual } from 'node:util'
+import { gunzipSync, gzipSync } from 'node:zlib'
 
 const BLOCK = 512
 
@@ -36,27 +39,33 @@ const octal = (field, name) => {
 const checksum = (header) =>
   header.reduce((sum, byte, at) => sum + (at >= 148 && at < 156 ? 32 : byte), 0)
 
-/** Whether npm unpacks `path` to one place, and under `package/`. */
+/**
+ * Whether npm unpacks `path` to one place, and under `package/`.
+ *
+ * The characters are the ones our packages use. A colon is one to keep out: npm
+ * drops a Windows drive on every platform, so `package/c:/package.json` is the
+ * manifest too.
+ */
 const plain = (path) => {
   const [first, ...rest] = path.split('/')
   return (
     first === 'package' &&
     rest.length > 0 &&
-    rest.every((part) => part !== '' && part !== '.' && part !== '..') &&
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: a control character is what this refuses
-    !/[\\\u0000-\u001f\u007f]/.test(path)
+    rest.every((part) => /^[\w.@+-]+$/.test(part) && part !== '.' && part !== '..')
   )
 }
 
 /**
- * The manifest inside `bytes`, a gzipped tarball.
+ * The manifest inside `bytes`, a gzipped tarball, and that tarball packed again
+ * from what was read.
  *
  * @param {Uint8Array} bytes - The file's bytes
- * @returns {Record<string, unknown>} The parsed `package/package.json`
+ * @returns {{ manifest: Record<string, unknown>, tarball: Uint8Array }} The parsed
+ *   `package/package.json`, and the tarball to publish
  * @throws where an entry is anything but a regular file under `package/`, a
  *   path comes twice, or there is no manifest
  */
-export function readManifest(bytes) {
+export function readTarball(bytes) {
   const archive = gunzipSync(bytes)
   const seen = new Set()
   let manifest
@@ -65,6 +74,10 @@ export function readManifest(bytes) {
     const header = archive.subarray(at, at + BLOCK)
     if (octal(header.subarray(148, 156), 'checksum') !== checksum(header)) {
       throw new Error("an entry's checksum does not match its header")
+    }
+    /* npm reads the prefix field only under these exact bytes. */
+    if (header.toString('latin1', 257, 265) !== 'ustar\x0000') {
+      throw new Error('an entry is not in the ustar format')
     }
     const prefix = text(header.subarray(345, 500))
     const name = text(header.subarray(0, 100))
@@ -97,5 +110,42 @@ export function readManifest(bytes) {
   if (manifest === undefined) {
     throw new Error('there is no `package/package.json`')
   }
-  return manifest
+  const end = Buffer.alloc(2 * BLOCK)
+  return { manifest, tarball: gzipSync(Buffer.concat([archive.subarray(0, at), end])) }
+}
+
+/**
+ * The fields of `packed` that are not what packing `manifest` at `version` gives.
+ *
+ * Packing changes two things: the version, and each `workspace:*`, which becomes
+ * the sibling's. Everything else has to be the checkout's, since npm acts on
+ * fields a manifest here never has: a top-level `tag` wins over `--tag`, and
+ * `publishConfig` can name a registry.
+ *
+ * @param {Record<string, unknown>} packed - The manifest in the tarball
+ * @param {Record<string, unknown>} manifest - The one in this checkout
+ * @param {string} version - The release's version
+ * @param {(name: string) => string | undefined} versionOf - A workspace package's version
+ * @returns {string[]} The fields that differ
+ */
+export function changedFields(packed, manifest, version, versionOf) {
+  const wanted = { ...manifest, version }
+  for (const field of [
+    'dependencies',
+    'devDependencies',
+    'optionalDependencies',
+    'peerDependencies',
+  ]) {
+    if (manifest[field] !== undefined) {
+      wanted[field] = Object.fromEntries(
+        Object.entries(manifest[field]).map(([name, range]) => [
+          name,
+          range === 'workspace:*' ? versionOf(name) : range,
+        ]),
+      )
+    }
+  }
+  return [...new Set([...Object.keys(wanted), ...Object.keys(packed)])].filter(
+    (field) => !isDeepStrictEqual(packed[field], wanted[field]),
+  )
 }

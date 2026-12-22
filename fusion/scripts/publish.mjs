@@ -62,7 +62,7 @@ import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { argument, flag } from '@fusion.dev/scripts/argv'
 import { minifyJson } from '@fusion.dev/scripts/minify-json'
-import { readManifest } from '@fusion.dev/scripts/read-tarball'
+import { changedFields, readTarball } from '@fusion.dev/scripts/read-tarball'
 import { stripMapComment } from '@fusion.dev/scripts/strip-map-comment'
 import { DOMAINS, domainOf, manifests, publishes, root } from '@fusion.dev/scripts/workspace'
 
@@ -632,10 +632,10 @@ const incomplete = (directory, manifest) => {
 /** The list `--pack` leaves beside the tarballs, and `--from` reads. */
 const PACKED = 'packed.json'
 
-/** The `package.json` npm will publish from a tarball, or a refusal of the tarball. */
-const manifestIn = (tarball) => {
+/** The manifest npm will read from a tarball and the tarball to publish, or a refusal of it. */
+const contentsOf = (tarball) => {
   try {
-    return readManifest(readFileSync(tarball))
+    return readTarball(readFileSync(tarball))
   } catch (error) {
     return fail(`${tarball}: ${error.message}.`)
   }
@@ -703,7 +703,7 @@ const pack = (staging) => {
       fail(`${directory}: packed nothing.`)
     }
     const tarball = join(into, file)
-    refuseStaleSiblings(name, manifestIn(tarball), version)
+    refuseStaleSiblings(name, contentsOf(tarball).manifest, version)
 
     console.log(
       `  ${name}@${version} (${file}, ${dropped} source maps stripped, ` +
@@ -716,8 +716,10 @@ const pack = (staging) => {
 
 /**
  * What `--pack` left in `directory`, held to this release: the domain's packages
- * and no others, each at `--version`. The manifests in this checkout carry the
- * last release's number, so the version comes from the command.
+ * and no others, each with this checkout's manifest at `--version`. The manifests
+ * here carry the last release's number, so the version comes from the command.
+ *
+ * Returns tarballs of its own, written from what was checked.
  */
 const unpackedFrom = (directory) => {
   const listed = JSON.parse(readFileSync(join(directory, PACKED), 'utf8'))
@@ -728,23 +730,24 @@ const unpackedFrom = (directory) => {
         `${names.length} that ${domain} publishes.`,
     )
   }
+  const versions = new Map([...manifests()].map(([name, { manifest }]) => [name, manifest.version]))
+  const checked = mkdtempSync(join(tmpdir(), `${domain}-checked-`))
   const tarballs = packages.map(([name, { manifest }]) => {
-    const tarball = resolve(
-      directory,
-      name.replace('@', '').replace('/', '-'),
-      basename(listed[name]),
-    )
-    const packed = manifestIn(tarball)
-    if (packed.name !== name || packed.version !== pinned) {
-      fail(`${tarball} holds ${packed.name}@${packed.version}, not ${name}@${pinned}.`)
-    }
-    /* npm takes a tag and a registry from the manifest it is handed, so a tarball
-       that names its own would publish somewhere this command did not say. */
-    if (JSON.stringify(packed.publishConfig) !== JSON.stringify(manifest.publishConfig)) {
-      fail(`${tarball} carries a \`publishConfig\` that ${name} does not have in this checkout.`)
-    }
+    const file = resolve(directory, name.replace('@', '').replace('/', '-'), basename(listed[name]))
+    const { manifest: packed, tarball } = contentsOf(file)
     refuseStaleSiblings(name, packed, pinned)
-    return [name, tarball]
+    const changed = changedFields(packed, manifest, pinned, (dependency) =>
+      domainOf(dependency) === domain ? pinned : versions.get(dependency),
+    )
+    if (changed.length > 0) {
+      fail(
+        `${file} is not ${name}@${pinned} as this checkout has it. Its \`package.json\` differs ` +
+          `in: ${changed.join(', ')}.`,
+      )
+    }
+    const into = join(checked, `${name.replace('@', '').replace('/', '-')}.tgz`)
+    writeFileSync(into, tarball)
+    return [name, into]
   })
   return { tarballs, version: pinned }
 }
