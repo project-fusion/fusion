@@ -7,6 +7,7 @@ import {
   auditChildren,
   auditServed,
   commaList,
+  composing,
   countLabel,
   customElement,
   cycle,
@@ -43,7 +44,6 @@ import {
   markRegion,
   numberConverter,
   onAndroid,
-  ordered,
   pageRows,
   parse,
   placeKey,
@@ -97,8 +97,15 @@ import '../../option/index.js'
 import { HelixHeadlessMenu } from '../../menu/root/menu-root.js'
 import '../../pagination/index.js'
 import '../../select/index.js'
-import { changedKeys, everyRow, rowsByKey } from '../changes.js'
-import { checkEdit, type EditProblem, readEdit, withValue } from '../edit.js'
+import { changedKeys, everyRow, rowsByKey, sameList } from '../changes.js'
+import {
+  checkEdit,
+  type EditProblem,
+  readEdit,
+  rowFollower,
+  sameValue,
+  withValue,
+} from '../edit.js'
 import {
   HelixBeforeCellCommitEvent,
   HelixBeforeCellEditEvent,
@@ -155,6 +162,16 @@ const CONTROL = [
   '[contenteditable]:not([contenteditable="false"])',
   '[tabindex]',
 ].join(',')
+
+/** One edit not yet in `rows`. */
+interface HeldEdit {
+  /** Settles once a check under way is over, so a later edit of the same cell is written after it. */
+  done?: Promise<unknown>
+  state: 'saving' | 'unsaved'
+  /** The edit of the same cell that this one was typed over, put back where this one is refused. */
+  under?: HeldEdit | undefined
+  value: unknown
+}
 
 /** What a column holds, for its filters: its `type` where it has one, and text otherwise. */
 const columnTypeOf = (column: HelixHeadlessTableColumn): ColumnType => column.type ?? 'text'
@@ -379,7 +396,10 @@ const isControl = (element: HTMLElement): boolean =>
  * shows that it is saving. Then the table writes a copy of the row into `rows`
  * and fires `helix-cell-commit`. `batch-edits` holds the saved cells as
  * unsaved changes, marked in their corners, until a bar under the grid saves
- * or discards them. Editing is not offered in a tree grid.
+ * or discards them. Editing is not offered in a tree grid. Set `row-key`, so
+ * an open cell and the unsaved changes stay with their row when you set `rows`
+ * again. A row without one is found again only while its data is the same, and
+ * a change whose row is not found is never written.
  *
  * **Export.** `exportRows` writes the rows as CSV, TSV or JSON, with a choice
  * of the selected, filtered or all rows, the visible or all columns, and the
@@ -1209,8 +1229,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * Whether a row can be selected, in a `selectable` table. A row it answers
    * `false` for has no checkbox, and a click, Space, Shift and the box in the
    * heading pass it by: a row that has to be answered on its own, such as a
-   * fact that contradicts another (the owner, December 17, 2026). Unset,
-   * every row can be.
+   * fact that contradicts another. Unset, every row can be.
    */
   @property({ attribute: false })
   rowSelectable?: (row: DataRow) => boolean
@@ -1439,14 +1458,37 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     undefined
 
   /** The edits not yet in `rows`: saving, or held unsaved under `batch-edits`, by row and field. */
-  @state()
-  private edits: ReadonlyMap<
-    DataRow,
-    ReadonlyMap<string, { previous: unknown; state: 'saving' | 'unsaved'; value: unknown }>
-  > = new Map()
+  private readonly edits = new Map<DataRow, Map<string, HeldEdit>>()
+
+  /**
+   * The row each edited row was replaced by, whether the table wrote a value
+   * into a copy of it or the page set `rows` again.
+   */
+  private readonly became = new WeakMap<DataRow, DataRow>()
+
+  /** The `rows` the edited rows were last found in. */
+  private followed: readonly DataRow[] = []
+
+  /** Edited rows whose key another row held too, which are not followed by key. */
+  private readonly sharedKeys = new WeakSet<DataRow>()
+
+  /** Rows followed while a step that may replace them runs, beside those with an edit. */
+  private readonly holds = new Set<{ row: DataRow }>()
+
+  /** Called after the next update, for a refused edit waiting on the cell open now. */
+  private afterUpdate: (() => void)[] = []
+
+  /** When the row under a reader's typing went away, or when they last typed on after it. */
+  private lostAt: number | undefined = undefined
+
+  /** Whether the open cell has been drawn, so one that is no longer drawn was left. */
+  private openDrawn = false
 
   /** Whether the next update moves focus into the open cell's field. */
-  private editFocus: 'end' | 'select' | undefined = undefined
+  private editFocus: 'end' | 'keep' | 'select' | undefined = undefined
+
+  /** The caret in the open cell's field, put back where a render moved its row. */
+  private caret: { end: number; start: number } | undefined = undefined
 
   @state()
   private pinnedState: Readonly<Record<string, PinEdge>> = {}
@@ -1803,12 +1845,19 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * spent before a cell is drawn. Held against the inputs that change it, a
    * scroll costs a slice.
    *
-   * The windowed path uses this, and so does a grouped table, which groups
-   * the whole result before it takes a page. An ungrouped paged table
-   * re-renders when the reader asks for a page, which is rare enough that
-   * holding a second copy of the result to save a sort is the wrong trade.
+   * Every path uses it. A paged table draws again for an arrow key and for a
+   * row selected, and reads the result about three times in each: sorted afresh
+   * each time, one arrow key took 726 ms at 10,000 rows (December 22, 2026).
    */
-  private held: { key: string; source: readonly DataRow[]; value: Arranged } | undefined
+  private held:
+    | {
+        compares: readonly unknown[]
+        key: string
+        read: readonly unknown[]
+        source: readonly DataRow[]
+        value: Arranged
+      }
+    | undefined
 
   /** The tree last laid out, kept against what laid it out. */
   private grown: { key: string; source: readonly DataRow[]; value: Grown } | undefined
@@ -1957,12 +2006,50 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const axes = this.axes
     const key = `${this.query}\u0000${this.sort}\u0000${axes.map((axis) => axis.field).join('\u0001')}`
     const source = this.source
-    if (this.held?.key === key && this.held.source === source) {
+    /* A column's own `compare` decides the order as its field does. */
+    const compares = this.tableColumns.map((column) => column.compare)
+    if (
+      this.held?.key === key &&
+      this.held.source === source &&
+      sameList(this.held.compares, compares)
+    ) {
       return this.held.value
     }
     const value = arranged(source, axes, { query: this.query, spec: this.sort })
-    this.held = { key, source, value }
+    this.held = { compares, key, read: this.readFor(source, axes), source, value }
     return value
+  }
+
+  /**
+   * What the order and the search read: each row, and its value in the sorted
+   * column, or in every column while a search is on. Nothing while `windowed`.
+   */
+  private readFor(source: readonly DataRow[], axes: readonly Axis[]): unknown[] {
+    if (this.windowing) {
+      return []
+    }
+    const sorted = parse(this.sort)?.field
+    const used = this.query.trim() ? axes : axes.filter((axis) => axis.field === sorted)
+    return source.flatMap((row) => [row, ...used.map((axis) => axis.order(row))])
+  }
+
+  /**
+   * Drops the held result where the rows no longer read as they did, once a
+   * render.
+   *
+   * **For a page that changes a row in place and asks for an update**, which no
+   * identity shows, and for a `compare` that reads something outside the row.
+   * A read of 10,000 rows is about 1 ms and a sort of them many times that. A
+   * windowed table renders on every scroll, so it is not asked there, and takes
+   * a new `rows` array.
+   */
+  private checkHeld(): void {
+    const held = this.held
+    if (held && !this.windowing && this.mode !== 'server') {
+      if (!sameList(held.read, this.readFor(held.source, this.axes))) {
+        this.held = undefined
+      }
+    }
   }
 
   /**
@@ -2352,26 +2439,14 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       }
       return { available: page.length, matched: inOrder.length, page, total }
     }
-    if (!this.windowing) {
-      const view = ordered(this.source, this.axes, {
-        page: this.page,
-        query: this.query,
-        size: this.pageSize,
-        spec: this.sort,
-      })
-      this.warnIfCrowded(view.rows.length)
-      return {
-        available: view.rows.length,
-        matched: view.matched,
-        page: view.rows,
-        total: view.total,
-      }
-    }
-    /* No crowding warning on this path. Windowing is the answer to the warning
-       rather than a case of it: the result being larger than a table can draw
-       is the reason the window exists. */
     const { rows: inOrder, total } = this.arrange()
     const page = window_(inOrder, this.page, this.pageSize)
+    /* Windowing is the answer to the crowding warning rather than a case of it:
+       the result being larger than a table can draw is the reason the window
+       exists. */
+    if (!this.windowing) {
+      this.warnIfCrowded(page.length)
+    }
     return { available: page.length, matched: inOrder.length, page, total }
   }
 
@@ -2401,21 +2476,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (this.childField) {
       return this.tree().rows.length
     }
-    const query = this.query.trim()
-    const source = this.source
-    if (query === '') {
-      return source.length
-    }
-    const axes = this.axes
-    const needle = query.toLocaleLowerCase()
-    return source.filter((row) =>
-      axes.some((axis) => {
-        const value = axis.order(row)
-        return value === null || value === undefined
-          ? false
-          : String(value).toLocaleLowerCase().includes(needle)
-      }),
-    ).length
+    return this.query.trim() === '' ? this.source.length : this.arrange().rows.length
   }
 
   /**
@@ -2988,6 +3049,32 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     return this.flat().rows.filter((row, place) => chosen.has(this.keyOf(row, place)))
   }
 
+  /** Whether the reader has selected text in this cell. */
+  private selectedIn(cell: HTMLElement): boolean {
+    const selection = this.ownerDocument.getSelection?.()
+    if (!selection?.toString()) {
+      return false
+    }
+    /* A selection in a shadow root is given to its own tree only when asked for
+       by root, and a browser without `getComposedRanges` says it outside: its
+       own `getSelection` on the root is what older Chromium has. */
+    const root = this.shadowRoot as (ShadowRoot & { getSelection?: () => Selection | null }) | null
+    const composed = selection.getComposedRanges?.({ shadowRoots: root ? [root] : [] })[0]
+    const own = root?.getSelection?.() ?? selection
+    const range = composed ?? (own.rangeCount > 0 ? own.getRangeAt(0) : undefined)
+    if (!range) {
+      return false
+    }
+    const spanned = this.ownerDocument.createRange()
+    try {
+      spanned.setStart(range.startContainer, range.startOffset)
+      spanned.setEnd(range.endContainer, range.endOffset)
+      return spanned.intersectsNode(cell)
+    } catch {
+      return false
+    }
+  }
+
   /**
    * Copies to the clipboard: the selected rows as TSV under their headings,
    * where some are selected, and otherwise the value in the cell that holds
@@ -3465,6 +3552,8 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     }
     this.hideWanted()
     super.willUpdate(changed)
+    this.followRows()
+    this.checkHeld()
     this.fit()
     this.hadFocus = this.hasUpdated && this.gridHasFocus()
     this.announced = this.news()
@@ -3542,6 +3631,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       )
     }
     this.servedLast = this.serving
+    this.leaveHidden()
     this.focusEditor()
     this.placePins()
     this.markSearch()
@@ -3556,6 +3646,9 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       this.virtualize.measure()
     }
     this.askNearEnd()
+    for (const wake of this.afterUpdate.splice(0)) {
+      wake()
+    }
   }
 
   /**
@@ -3990,9 +4083,15 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const name = column.textContent?.trim() || column.field
     if (column.editor) {
       return column.editor({
-        cancel: () => this.cancelEdit(),
+        cancel: () => {
+          if (this.isOpen(row, column.field)) {
+            this.cancelEdit()
+          }
+        },
+        /* Only into its own cell: a field that answers late, after another cell
+           was opened, would write its value there. */
         commit: (value) => {
-          if (this.editing) {
+          if (this.editing && this.isOpen(row, column.field)) {
             this.editing = { ...this.editing, draft: value }
             void this.commitEdit()
           }
@@ -4009,7 +4108,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       }
     }
     const take = (event: Event) => {
-      if (this.editing?.row === row && this.editing.field === column.field) {
+      if (this.editing && this.isOpen(row, column.field)) {
         this.editing = {
           ...this.editing,
           draft: (event.target as unknown as { value: unknown }).value,
@@ -4057,29 +4156,184 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     return this.keyOf(row, place < 0 ? -1 : place)
   }
 
+  /** Whether this cell is the one open for an edit. */
+  private isOpen(row: DataRow, field: string): boolean {
+    const now = this.editing
+    return now?.field === field && (now.row === row || now.row === this.standing(row))
+  }
+
+  /**
+   * The object an edited row is known by now, where the table or the page has
+   * replaced it since. Its last one, where it has left `rows`.
+   */
+  private standing(row: DataRow): DataRow {
+    let at = row
+    for (let next = this.became.get(at); next; next = this.became.get(at)) {
+      if (this.rows.includes(at)) {
+        break
+      }
+      at = next
+    }
+    return at
+  }
+
+  /** The row as `rows` holds it now, or nothing where it holds it no longer. */
+  private live(row: DataRow): DataRow | undefined {
+    this.followRows()
+    const at = this.standing(row)
+    return this.rows.includes(at) ? at : undefined
+  }
+
+  /** Runs a step whose listeners may replace `rows`, and returns the row as it is after it. */
+  private rowAfter(row: DataRow, step: () => void): DataRow | undefined {
+    const hold = { row }
+    this.holds.add(hold)
+    try {
+      step()
+      this.followRows()
+    } finally {
+      this.holds.delete(hold)
+    }
+    return this.live(hold.row)
+  }
+
+  /**
+   * Finds the row of the open cell and of each edit again, where `rows` was
+   * set since. Asked before every step that reads one, because a page may set
+   * `rows` between two of them with no render in between.
+   *
+   * A cell whose row is gone closes. An edit whose row is gone is kept and not
+   * written, since the row may come back: a page that clears `rows` while it
+   * loads, or a server page turned and turned back.
+   */
+  private followRows(): void {
+    const before = this.followed
+    if (before === this.rows) {
+      return
+    }
+    this.followed = this.rows
+    const edited = new Set([...this.edits.keys(), ...[...this.holds].map((hold) => hold.row)])
+    if (this.editing) {
+      edited.add(this.editing.row)
+    }
+    if (edited.size === 0) {
+      return
+    }
+    const find = rowFollower({
+      before,
+      now: this.rows,
+      rowKey: this.rowKey,
+      shared: this.sharedKeys,
+    })
+    for (const row of edited) {
+      const now = find(row)
+      if (now === undefined) {
+        if (this.editing?.row === row) {
+          /* Focus goes to a cell, and what the reader is still typing is let
+             go: it would open that cell and replace another row's value. */
+          if (this.editorFocused()) {
+            this.focusWanted = true
+            this.lostAt = performance.now()
+          }
+          this.editing = undefined
+        }
+        this.warnUnfollowed()
+      } else if (now !== row) {
+        this.carry(row, now)
+      }
+    }
+    if (this.editing && this.editorFocused()) {
+      this.keepEditorFocus()
+    }
+  }
+
+  /** Says once that an edit lost its row for want of a `row-key`. */
+  private warnUnfollowed(): void {
+    if (this.rowKey || this.warnedAboutKey || typeof window === 'undefined') {
+      return
+    }
+    this.warnedAboutKey = true
+    reportRuntime({
+      kind: 'missing-row-key',
+      message: `<${this.localName}> has no \`row-key\`, so when \`rows\` was set again it could not tell which row an edit belongs to, and did not write it. Set \`row-key\` to the field that identifies a row.`,
+      tag: this.localName,
+    })
+  }
+
+  /** Moves the open cell and the edits of a row to the row that replaced it. */
+  private carry(from: DataRow, to: DataRow): void {
+    const now = this.editing?.row === from ? this.editing : undefined
+    const type = this.tableColumns.find((one) => one.field === now?.field)?.type ?? 'text'
+    /* A field nobody has typed in shows the new row's value. Left at the old
+       one, closing the cell would write it back over what the page just set. */
+    const untouched =
+      now !== undefined &&
+      sameValue(readEdit(now.draft, type), valueAt(this.shownRow(from), now.field))
+    this.became.set(from, to)
+    this.became.delete(to)
+    const fields = this.edits.get(from)
+    if (fields) {
+      this.edits.delete(from)
+      this.edits.set(to, new Map([...(this.edits.get(to) ?? []), ...fields]))
+    }
+    for (const hold of this.holds) {
+      if (hold.row === from) {
+        hold.row = to
+      }
+    }
+    if (now) {
+      this.editing = {
+        ...now,
+        draft: untouched ? valueAt(this.shownRow(to), now.field) : now.draft,
+        row: to,
+      }
+    }
+  }
+
+  /** Whether focus is in the open cell's field. */
+  private editorFocused(): boolean {
+    const editor = this.openCell()?.querySelector('[part="editor"]')
+    const active = deepActiveElement()
+    return Boolean(editor && active && deepContains(editor, active))
+  }
+
+  /**
+   * Keeps focus and the caret in the open cell's field through the next
+   * render, which may move its row: a moved element loses focus, and in a
+   * table with no `row-key` another element draws the row.
+   */
+  private keepEditorFocus(): void {
+    this.editFocus ??= 'keep'
+    const control = this.openCell()
+      ?.querySelector('[part="editor"]')
+      ?.shadowRoot?.querySelector('input')
+    this.caret =
+      control && typeof control.selectionStart === 'number'
+        ? { end: control.selectionEnd ?? control.selectionStart, start: control.selectionStart }
+        : undefined
+  }
+
   /**
    * Opens a cell for an edit, as Enter, F2, a double click or typing does.
-   * Asks first with `helix-before-cell-edit`. `typed` starts the field with
-   * those characters in place of the value. Returns whether the cell opened.
+   * Saves another open cell first, and asks with `helix-before-cell-edit`.
+   * `typed` starts the field with those characters in place of the value.
+   * Returns whether the cell opened.
    */
   editCell(row: DataRow, field: string, typed?: string): boolean {
     const column = this.tableColumns.find((one) => one.field === field)
-    if (!column || !this.canEdit(column, row) || column.type === 'boolean') {
+    const now = this.live(row)
+    if (!column || !now || !this.canEdit(column, now) || column.type === 'boolean') {
       return false
     }
-    const value = valueAt(this.shownRow(row), field)
-    const detail = { field, key: this.editKey(row), row, value }
-    if (this.editing?.row === row && this.editing.field === field) {
+    if (this.editing && this.isOpen(now, field)) {
       this.editing = { ...this.editing, draft: typed ?? this.editing.draft }
       this.editFocus = typed === undefined ? 'select' : 'end'
       return true
     }
-    if (!this.dispatchEvent(new HelixBeforeCellEditEvent(detail))) {
+    if (!this.openEdit(now, field, typed)) {
       return false
     }
-    this.editing = { draft: typed ?? value, field, message: '', row }
     this.editFocus = typed === undefined ? 'select' : 'end'
-    this.dispatchEvent(new HelixCellEditEvent(detail))
     return true
   }
 
@@ -4089,29 +4343,95 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * saved first, as leaving it saves it. Returns whether the cell is open.
    */
   private beginEdit(row: DataRow, field: string): boolean {
-    const now = this.editing
-    if (now?.row === row && now.field === field) {
+    if (this.isOpen(row, field)) {
       return true
     }
     const column = this.tableColumns.find((one) => one.field === field)
-    if (!column || !this.canEdit(column, row)) {
+    const now = this.live(row)
+    if (!column || !now || !this.canEdit(column, now)) {
       return false
     }
-    if (now) {
-      void this.commitEdit(0, 0, false)
-    }
-    const value = valueAt(this.shownRow(row), field)
-    const detail = { field, key: this.editKey(row), row, value }
-    if (!this.dispatchEvent(new HelixBeforeCellEditEvent(detail))) {
+    const left = this.editing !== undefined
+    if (!this.openEdit(now, field)) {
       return false
     }
-    this.editing = { draft: value, field, message: '', row }
-    this.dispatchEvent(new HelixCellEditEvent(detail))
+    /* Saving the other cell may sort this row to another place, away from the
+       focus that has just reached it. */
+    if (left) {
+      this.keepEditorFocus()
+    }
     return true
+  }
+
+  /** Saves the open cell, asks for this one, and opens it. Returns whether it opened. */
+  private openEdit(row: DataRow, field: string, typed?: string): boolean {
+    let stays = false
+    const now = this.rowAfter(row, () => {
+      stays = !this.leaveEdit()
+    })
+    if (stays || !now) {
+      return false
+    }
+    const value = valueAt(this.shownRow(now), field)
+    const detail = { field, key: this.editKey(now), row: now, value }
+    let opens = false
+    const at = this.rowAfter(now, () => {
+      opens = this.dispatchEvent(new HelixBeforeCellEditEvent(detail))
+    })
+    if (!opens || !at) {
+      return false
+    }
+    this.openDrawn = false
+    this.editing = {
+      draft: typed ?? valueAt(this.shownRow(at), field),
+      field,
+      message: '',
+      row: at,
+    }
+    this.dispatchEvent(new HelixCellEditEvent({ ...detail, row: at }))
+    return true
+  }
+
+  /**
+   * Saves the open cell, as leaving it does. Returns whether another may open:
+   * not while a rule refuses its value, which would drop what the reader
+   * typed, so focus goes back to it with its message.
+   */
+  private leaveEdit(): boolean {
+    if (!this.editing) {
+      return true
+    }
+    void this.commitEdit(0, 0, false)
+    if (this.editing && this.openCell()) {
+      this.editFocus = 'end'
+      return false
+    }
+    return true
+  }
+
+  /**
+   * Saves the open cell once it is no longer drawn, such as after a filter
+   * that leaves its row out, as leaving it any other way does. A value a rule
+   * refuses is dropped, there being no field left to correct it in.
+   */
+  private leaveHidden(): void {
+    if (!this.editing || this.openCell()) {
+      this.openDrawn = this.editing !== undefined
+      return
+    }
+    if (this.openDrawn) {
+      this.openDrawn = false
+      const { field, row } = this.editing
+      void this.commitEdit(0, 0, false)
+      if (this.isOpen(row, field)) {
+        this.editing = undefined
+      }
+    }
   }
 
   /** Closes the open cell and puts its old value back, as Escape does. */
   cancelEdit(): void {
+    this.followRows()
     const editing = this.editing
     if (!editing) {
       return
@@ -4122,7 +4442,9 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
 
   /** Moves the grid's tab stop to the cell of a row and a field, by some rows and columns. */
   private focusCell(row: DataRow, field: string, rows: number, columns: number): void {
-    const at = this.drawnPage.indexOf(row)
+    /* The page is drawn from the rows before the last render, which `rows` may
+       have replaced since. */
+    const at = this.drawnPage.findIndex((one) => one === row || this.became.get(one) === row)
     const column = this.shownColumns.findIndex((one) => one.field === field)
     if (at < 0 || column < 0) {
       return
@@ -4151,25 +4473,37 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     }
   }
 
-  /** Sets one edit's state for a row and field, or takes it away with `undefined`. */
-  private markEdit(
-    row: DataRow,
-    field: string,
-    edit: { previous: unknown; state: 'saving' | 'unsaved'; value: unknown } | undefined,
-  ): void {
-    const next = new Map(this.edits)
-    const fields = new Map(next.get(row))
+  /** Holds an edit of a cell that is not in `rows` yet, or takes it away with `undefined`. */
+  private holdEdit(row: DataRow, field: string, edit: HeldEdit | undefined): void {
+    const fields = this.edits.get(row) ?? new Map<string, HeldEdit>()
     if (edit) {
       fields.set(field, edit)
     } else {
       fields.delete(field)
     }
     if (fields.size > 0) {
-      next.set(row, fields)
+      this.edits.set(row, fields)
     } else {
-      next.delete(row)
+      this.edits.delete(row)
     }
-    this.edits = next
+    this.requestUpdate()
+  }
+
+  /**
+   * Takes a settled edit out from its cell, and leaves `rest` in its place: the
+   * edit it was typed over where it was refused, and nothing where it stands.
+   */
+  private releaseEdit(row: DataRow, field: string, edit: HeldEdit, rest?: HeldEdit): void {
+    const top = this.edits.get(row)?.get(field)
+    if (top === edit) {
+      this.holdEdit(row, field, rest)
+      return
+    }
+    for (let above = top; above; above = above.under) {
+      if (above.under === edit) {
+        above.under = rest
+      }
+    }
   }
 
   /**
@@ -4181,6 +4515,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
    * value is held as an unsaved change. Returns whether the value was saved.
    */
   async commitEdit(rows = 0, columns = 0, refocus = true): Promise<boolean> {
+    this.followRows()
     const editing = this.editing
     const column = editing
       ? this.tableColumns.find((one) => one.field === editing.field)
@@ -4192,7 +4527,7 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     const type = column.type ?? 'text'
     const value = readEdit(editing.draft, type)
     const previous = valueAt(this.shownRow(row), field)
-    if (value === previous || (value === '' && (previous === undefined || previous === null))) {
+    if (sameValue(value, previous)) {
       this.editing = undefined
       if (refocus) {
         this.focusCell(row, field, rows, columns)
@@ -4230,41 +4565,127 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       this.cancelEdit()
       return false
     }
+    /* The listener may have set `rows`. */
+    const now = this.live(row)
     this.editing = undefined
+    if (!now) {
+      return false
+    }
     if (refocus) {
-      this.focusCell(row, field, rows, columns)
+      this.focusCell(now, field, rows, columns)
     }
-    if (checks.length > 0) {
-      this.markEdit(row, field, { previous, state: 'saving', value })
-      let message: string | undefined
-      try {
-        message = (await Promise.all(checks)).find(
-          (one): one is string => typeof one === 'string' && one !== '',
-        )
-      } catch (error) {
-        message = error instanceof Error ? error.message : String(error)
+    /* An edit of this cell still under a check is settled first, so the two are
+       written in the order they were made. */
+    const under = this.edits.get(now)?.get(field)
+    if (under?.done) {
+      checks.push(under.done.then(() => undefined))
+    }
+    if (checks.length === 0) {
+      return this.saveEdit(now, field, value)
+    }
+    const edit: HeldEdit = { state: 'saving', under, value }
+    this.holdEdit(now, field, edit)
+    const done = this.finishEdit({ checks, edit, field, refocus, row: now })
+    edit.done = done
+    return done
+  }
+
+  /** Waits on the checks of an edit, then saves it, or opens its cell again with the message. */
+  private async finishEdit({
+    checks,
+    edit,
+    field,
+    refocus,
+    row,
+  }: {
+    checks: PromiseLike<string | undefined | void>[]
+    edit: HeldEdit
+    field: string
+    refocus: boolean
+    row: DataRow
+  }): Promise<boolean> {
+    let message: string | undefined
+    try {
+      message = (await Promise.all(checks)).find(
+        (one): one is string => typeof one === 'string' && one !== '',
+      )
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error)
+    }
+    if (!message) {
+      return this.saveEdit(row, field, edit.value, edit)
+    }
+    const latest = (): boolean => {
+      this.followRows()
+      return this.edits.get(this.standing(row))?.get(field) === edit
+    }
+    /* A reader may be typing in another cell by now. Opening this one would
+       drop that, so it keeps its value and opens once the other closes. */
+    let waited = false
+    while (latest() && this.editing && !this.isOpen(row, field)) {
+      waited = true
+      await new Promise<void>((resolve) => this.afterUpdate.push(resolve))
+    }
+    const reopens = latest()
+    this.releaseEdit(this.standing(row), field, edit, edit.under)
+    const now = this.live(row)
+    if (reopens && now) {
+      this.openDrawn = false
+      this.editing = {
+        draft: this.editing ? this.editing.draft : edit.value,
+        field,
+        message,
+        row: now,
       }
-      this.markEdit(row, field, undefined)
-      if (message) {
-        this.editing = { draft: value, field, message, row }
-        this.editFocus = refocus ? 'end' : undefined
-        return false
+      this.editFocus = refocus && !waited ? 'end' : undefined
+    }
+    return false
+  }
+
+  /**
+   * Holds a checked value as an unsaved change under `batch-edits`, and writes
+   * it otherwise. Returns whether it did, which it does not for a row `rows`
+   * no longer holds.
+   */
+  private saveEdit(row: DataRow, field: string, value: unknown, edit?: HeldEdit): boolean {
+    const now = this.live(row)
+    const at = now ?? this.standing(row)
+    const unsaved: HeldEdit | undefined = this.batchEdits ? { state: 'unsaved', value } : undefined
+    if (!now && !this.writesUnheld) {
+      if (edit) {
+        this.releaseEdit(at, field, edit, edit.under)
       }
+      return false
     }
-    if (this.batchEdits) {
-      this.markEdit(row, field, { previous, state: 'unsaved', value })
-      return true
+    if (edit) {
+      this.releaseEdit(at, field, edit, unsaved)
+    } else {
+      this.holdEdit(at, field, unsaved)
     }
-    this.writeEdit(row, field, value, previous)
+    if (!unsaved) {
+      this.writeEdit(at, field, value)
+    }
     return true
   }
 
+  /**
+   * Whether an edit is saved for a row that `rows` does not hold. In `server`
+   * mode it is a row of another page, which the page writes to its server when
+   * `helix-cell-commit` says so. In `client` mode the row was removed.
+   */
+  private get writesUnheld(): boolean {
+    return this.mode === 'server'
+  }
+
   /** Writes a saved value into a copy of its row, and says so. */
-  private writeEdit(row: DataRow, field: string, value: unknown, previous: unknown): void {
+  private writeEdit(row: DataRow, field: string, value: unknown): void {
     const next = withValue(row, field, value)
     const key = this.editKey(row)
+    const previous = valueAt(row, field)
     this.ownRows.add(next)
     this.rows = this.rows.map((one) => (one === row ? next : one))
+    this.followed = this.rows
+    this.carry(row, next)
     this.dispatchEvent(
       new HelixCellCommitEvent({
         field,
@@ -4282,46 +4703,67 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (!this.canEdit(column, row)) {
       return
     }
-    const value = !valueAt(this.shownRow(row), column.field)
-    this.editing = { draft: value, field: column.field, message: '', row }
+    let stays = false
+    const now = this.rowAfter(row, () => {
+      stays = !this.isOpen(row, column.field) && !this.leaveEdit()
+    })
+    if (stays || !now) {
+      return
+    }
+    const value = !valueAt(this.shownRow(now), column.field)
+    this.editing = { draft: value, field: column.field, message: '', row: now }
     void this.commitEdit()
+  }
+
+  /** Every change held unsaved for a row that can be saved now. */
+  private get unsaved(): { edit: HeldEdit; field: string; row: DataRow }[] {
+    if (this.edits.size === 0) {
+      return []
+    }
+    this.followRows()
+    const rows = this.writesUnheld ? undefined : new Set(this.rows)
+    return [...this.edits]
+      .filter(([row]) => !rows || rows.has(row))
+      .flatMap(([row, fields]) =>
+        [...fields]
+          .filter(([, edit]) => edit.state === 'unsaved')
+          .map(([field, edit]) => ({ edit, field, row })),
+      )
   }
 
   /** How many changes are held unsaved, under `batch-edits`. */
   get unsavedCount(): number {
-    let count = 0
-    for (const fields of this.edits.values()) {
-      for (const edit of fields.values()) {
-        count += edit.state === 'unsaved' ? 1 : 0
-      }
-    }
-    return count
+    return this.unsaved.length
   }
 
   /** Writes every unsaved change into `rows`, as the bar's Save does, under `batch-edits`. */
   saveEdits(): void {
-    const held = [...this.edits].flatMap(([row, fields]) =>
-      [...fields]
-        .filter(([, edit]) => edit.state === 'unsaved')
-        .map(([field, edit]) => ({ edit, field, row })),
-    )
-    for (const { edit, field, row } of held) {
-      this.markEdit(row, field, undefined)
-      const now = this.rows.find((one) => one === row) ?? row
-      this.writeEdit(now, field, edit.value, edit.previous)
+    for (const { edit, field, row } of this.unsaved) {
+      /* Found again for each, since the one before replaced its row and its
+         listener may have set `rows` or discarded the rest. */
+      const now = this.live(row) ?? this.standing(row)
+      if (this.edits.get(now)?.get(field) !== edit) {
+        continue
+      }
+      if (!this.writesUnheld && !this.rows.includes(now)) {
+        continue
+      }
+      this.holdEdit(now, field, undefined)
+      this.writeEdit(now, field, edit.value)
     }
   }
 
   /** Drops every unsaved change, as the bar's Discard does, under `batch-edits`. */
   discardEdits(): void {
-    this.edits = new Map(
-      [...this.edits]
-        .map(
-          ([row, fields]) =>
-            [row, new Map([...fields].filter(([, edit]) => edit.state !== 'unsaved'))] as const,
-        )
-        .filter(([, fields]) => fields.size > 0),
-    )
+    for (const [row, fields] of [...this.edits]) {
+      for (const [field, edit] of [...fields]) {
+        if (edit.state === 'unsaved') {
+          this.holdEdit(row, field, undefined)
+        } else if (edit.under?.state === 'unsaved') {
+          edit.under = undefined
+        }
+      }
+    }
   }
 
   /** The bar that saves or discards every unsaved change, under `batch-edits`. */
@@ -4342,6 +4784,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (!this.editing || !this.partIn(event, 'editor') || event.defaultPrevented) {
       return false
     }
+    /* An input method's own Enter ends a word, and saves nothing. */
+    if (composing(event)) {
+      return true
+    }
     if (event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
@@ -4359,6 +4805,23 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       return true
     }
     return true
+  }
+
+  /**
+   * Whether a key is the rest of what a reader was typing in a cell whose row
+   * went away: a character or Enter with no pause of a second before it.
+   */
+  private typesOn(event: KeyboardEvent): boolean {
+    if (this.lostAt === undefined) {
+      return false
+    }
+    const now = performance.now()
+    if (now - this.lostAt < 1000 && (typesCharacter(event) || event.key === 'Enter')) {
+      this.lostAt = now
+      return true
+    }
+    this.lostAt = undefined
+    return false
   }
 
   /** The keys on an editable cell that open it, or flip a boolean. */
@@ -4458,6 +4921,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       return
     }
     this.editFocus = undefined
+    const caret = this.caret
+    this.caret = undefined
+    if (how === 'keep' && this.editorFocused()) {
+      return
+    }
     /* After the field has drawn its own input, which a field arriving with the
        cell has not yet: focus sent to it before then has nothing to land on. */
     const ready =
@@ -4470,7 +4938,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       const control = editor.shadowRoot?.querySelector('input')
       if (control) {
         const end = control.value.length
-        if (how === 'select') {
+        if (how === 'keep') {
+          if (caret) {
+            control.setSelectionRange?.(caret.start, caret.end)
+          }
+        } else if (how === 'select') {
           control.select()
         } else {
           control.setSelectionRange?.(end, end)
@@ -5612,6 +6084,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (this.handleEditKey(event)) {
       return
     }
+    if (this.typesOn(event)) {
+      event.preventDefault()
+      return
+    }
     if (event.composedPath()[0] !== place.cell) {
       this.handleControlKey(event, place)
       return
@@ -5621,6 +6097,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     }
     const last = this.drawnPage.length - 1 + (this.moreDrawn ? 1 : 0)
     if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'c') {
+      /* Text the reader selected in the cell is the browser's to copy. */
+      if (this.selectedIn(place.cell)) {
+        return
+      }
       event.preventDefault()
       this.copyCells(place)
       return

@@ -124,4 +124,23 @@ describe('a view panel', () => {
     part(panel, 'show').click()
     expect(drawer.open).toBe(false)
   })
+
+  test('moves focus to Back in a section, and to its button on return', async () => {
+    const { panel, table } = await page()
+    const button = panel.shadowRoot?.querySelectorAll<HTMLElement>('[part="section"]')[1]
+    button?.focus()
+    button?.click()
+    await settle(panel, table)
+    expect(panel.shadowRoot?.activeElement).toBe(part(panel, 'back'))
+    part(panel, 'back').click()
+    await settle(panel, table)
+    expect(panel.shadowRoot?.activeElement).toBe(button as HTMLElement)
+  })
+
+  test('leaves focus on the page when the page opens a section', async () => {
+    const { panel, table } = await page()
+    ;(panel as unknown as { openSection: (name: string) => void }).openSection('sort')
+    await settle(panel, table)
+    expect(panel.shadowRoot?.activeElement ?? null).toBeNull()
+  })
 })

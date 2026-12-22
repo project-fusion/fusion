@@ -42,6 +42,18 @@ const KEYS = new Set([
   ' ',
 ])
 
+/** What one read of the whole tree says. */
+interface Survey {
+  /** The items that hold others. */
+  branches: ReadonlySet<HelixHeadlessTreeItem>
+  /** Every item, in the order a reader meets them. */
+  items: readonly HelixHeadlessTreeItem[]
+  /** The values of the enabled leaves under each branch, at any depth, in order. */
+  leaves: ReadonlyMap<HelixHeadlessTreeItem, readonly string[]>
+  /** How deep each item sits, from 1. */
+  levels: ReadonlyMap<HelixHeadlessTreeItem, number>
+}
+
 /**
  * @summary A hierarchy of items, with branches that open and close.
  *
@@ -452,7 +464,12 @@ export class HelixHeadlessTree extends MixinCollection(MixinControllerActive(Hel
 
   /** Items a reader can actually reach: not inside a collapsed branch. */
   private get visibleItems(): HelixHeadlessTreeItem[] {
-    return this.items.filter((item) => {
+    return this.shownOf(this.items)
+  }
+
+  /** The items of a list that no closed branch hides. */
+  private shownOf(items: readonly HelixHeadlessTreeItem[]): HelixHeadlessTreeItem[] {
+    return items.filter((item) => {
       let parent = item.parentElement
       while (parent && parent !== this) {
         if (parent instanceof HelixHeadlessTreeItem && !parent.open) {
@@ -483,7 +500,7 @@ export class HelixHeadlessTree extends MixinCollection(MixinControllerActive(Hel
     if (!event.defaultPrevented) {
       this.requestActive(
         this.multiple
-          ? pressRow(this.rowOf(origin), this.values, this.order).join(',')
+          ? pressRow(this.rowOf(origin, this.survey()), this.values, this.order).join(',')
           : (event as CustomEvent<{ value: string }>).detail.value,
       )
       this.anchor = origin
@@ -497,34 +514,67 @@ export class HelixHeadlessTree extends MixinCollection(MixinControllerActive(Hel
   }
 
   /**
-   * Whether an item holds others, read from the tree as well as from the item.
+   * Reads the tree once: every item in order, how deep each sits, which hold
+   * others, and the leaves under each branch.
+   *
+   * **One pass for everything a sync or a press asks.** Each `items` read
+   * walks the whole subtree, and asking it per item made a tree of check marks
+   * quadratic: 2,000 items took 1.7 s to open and 1.3 s for each press
+   * (December 22, 2026).
    *
    * **An item hydrating what a server sent has not said it is a branch yet**:
    * it learns that from its children on the render after, and nothing then
    * asks the tree again. Read from its own render alone, a folder served with
    * one of its files checked was counted a leaf and drawn unchecked rather
-   * than partly checked, once hydrated.
+   * than partly checked, once hydrated. So a branch is read from the tree as
+   * well as from the item.
    */
-  private holds(item: HelixHeadlessTreeItem): boolean {
-    return item.isBranch || this.items.some((other) => other !== item && item.contains(other))
+  private survey(): Survey {
+    const items = this.items
+    const around = new Map<HelixHeadlessTreeItem, HelixHeadlessTreeItem | undefined>()
+    const levels = new Map<HelixHeadlessTreeItem, number>()
+    const branches = new Set<HelixHeadlessTreeItem>()
+    const leaves = new Map<HelixHeadlessTreeItem, string[]>()
+    for (const item of items) {
+      let node = item.parentElement
+      while (node && node !== this && !(node instanceof HelixHeadlessTreeItem)) {
+        node = node.parentElement
+      }
+      const parent = node instanceof HelixHeadlessTreeItem ? node : undefined
+      around.set(item, parent)
+      /* In document order, so the item around this one is here already. */
+      levels.set(item, (parent ? (levels.get(parent) ?? 0) : 0) + 1)
+      if (item.isBranch) {
+        branches.add(item)
+      }
+      if (parent) {
+        branches.add(parent)
+      }
+    }
+    for (const item of items) {
+      if (branches.has(item) || item.disabled || item.value === '') {
+        continue
+      }
+      for (let above = around.get(item); above; above = around.get(above)) {
+        const held = leaves.get(above)
+        if (held) {
+          held.push(item.value)
+        } else {
+          leaves.set(above, [item.value])
+        }
+      }
+    }
+    return { branches, items, leaves, levels }
   }
 
   /** What the multiple selection reads of an item. */
-  private rowOf(item: HelixHeadlessTreeItem): CheckableRow {
-    const branch = this.holds(item)
-    const leaves = branch
-      ? this.items
-          .filter(
-            (other) =>
-              other !== item &&
-              item.contains(other) &&
-              !this.holds(other) &&
-              !other.disabled &&
-              other.value !== '',
-          )
-          .map((other) => other.value)
-      : []
-    return { branch, disabled: item.disabled, leaves, value: item.value }
+  private rowOf(item: HelixHeadlessTreeItem, { branches, leaves }: Survey): CheckableRow {
+    return {
+      branch: branches.has(item),
+      disabled: item.disabled,
+      leaves: leaves.get(item) ?? [],
+      value: item.value,
+    }
   }
 
   /**
@@ -535,7 +585,8 @@ export class HelixHeadlessTree extends MixinCollection(MixinControllerActive(Hel
    * so an item moved in the tree gets the right indent without knowing it moved.
    */
   private syncItems(): void {
-    const visible = this.visibleItems
+    const tree = this.survey()
+    const visible = this.shownOf(tree.items)
     /* Through the mixin, which resolves an exact match and otherwise falls back
        to the first item that is not disabled. */
     const chosen = this.resolveActive(visible)
@@ -548,7 +599,10 @@ export class HelixHeadlessTree extends MixinCollection(MixinControllerActive(Hel
        is. */
     const held =
       visible.find((item) => item.focusable) ??
-      this.visibleAncestor(this.items.find((item) => item.focusable))
+      this.visibleAncestor(
+        tree.items.find((item) => item.focusable),
+        visible,
+      )
     const stop = held ?? chosen
     /* A branch under `leaf` is not chosen, which is what heading a list
        already means to an item. */
@@ -558,7 +612,7 @@ export class HelixHeadlessTree extends MixinCollection(MixinControllerActive(Hel
 
     /* Each item's place among its siblings, read once per parent. */
     const places = new Map<HelixHeadlessTreeItem, { position: number; size: number }>()
-    for (const item of this.items) {
+    for (const item of tree.items) {
       if (!places.has(item)) {
         const siblings = this.siblingsOf(item)
         siblings.forEach((one, at) => {
@@ -567,20 +621,13 @@ export class HelixHeadlessTree extends MixinCollection(MixinControllerActive(Hel
       }
     }
 
-    for (const item of this.items) {
+    for (const item of tree.items) {
       const key = this.keyOf(item)
       const place = places.get(item)
       const selected = !multiple && item.value !== '' && item.value === this.active
-      const state = multiple ? checkedState(this.rowOf(item), checked) : false
+      const state = multiple ? checkedState(this.rowOf(item, tree), checked) : false
       const focusable = item === stop
-      let level = 1
-      let parent = item.parentElement
-      while (parent && parent !== this) {
-        if (parent instanceof HelixHeadlessTreeItem) {
-          level += 1
-        }
-        parent = parent.parentElement
-      }
+      const level = tree.levels.get(item) ?? 1
       /* Not into a row still hydrating what a server sent: see `whenHydrated`.
          `Steps` writes into its children the same way, and here the write is
          load-bearing rather than tidy. A row serves no `aria-level` at all,
@@ -607,8 +654,8 @@ export class HelixHeadlessTree extends MixinCollection(MixinControllerActive(Hel
   /** The nearest item around `item` that a reader can see, if any. */
   private visibleAncestor(
     item: HelixHeadlessTreeItem | undefined,
+    visible: readonly HelixHeadlessTreeItem[],
   ): HelixHeadlessTreeItem | undefined {
-    const visible = this.visibleItems
     let node = item?.parentElement ?? null
     while (node && node !== this) {
       if (node instanceof HelixHeadlessTreeItem && visible.includes(node)) {
@@ -663,8 +710,9 @@ export class HelixHeadlessTree extends MixinCollection(MixinControllerActive(Hel
    */
   private handleMultiple(current: HelixHeadlessTreeItem, event: KeyboardEvent): boolean {
     if (selectsAll(event)) {
-      const leaves = this.items
-        .filter((item) => !this.holds(item) && !item.disabled && item.value !== '')
+      const { branches, items } = this.survey()
+      const leaves = items
+        .filter((item) => !branches.has(item) && !item.disabled && item.value !== '')
         .map((item) => item.value)
       this.requestActive(
         pressRow(
@@ -708,9 +756,10 @@ export class HelixHeadlessTree extends MixinCollection(MixinControllerActive(Hel
 
   /** Checks every item of a range, and keeps the ones already checked. */
   private checkRange(range: HelixHeadlessTreeItem[]): void {
+    const tree = this.survey()
     this.requestActive(
       checkRows(
-        range.map((item) => this.rowOf(item)),
+        range.map((item) => this.rowOf(item, tree)),
         this.values,
         this.order,
       ).join(','),

@@ -1,6 +1,7 @@
 import {
   customElement,
   elementById,
+  fragmentId,
   HelixElement,
   plainClick,
   reportRuntime,
@@ -103,7 +104,7 @@ export class HelixHeadlessSkipLink extends HelixElement {
     if (!this.href.startsWith('#') || this.href.length < 2) {
       return null
     }
-    return elementById(this, decodeURIComponent(this.href.slice(1)), { orDocument: true })
+    return elementById(this, fragmentId(this.href), { orDocument: true })
   }
 
   /**

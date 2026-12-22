@@ -54,6 +54,10 @@ export const sameData = (a: unknown, b: unknown, skip?: string, depth = 0): bool
   )
 }
 
+/** Whether two lists hold the same values, by identity, in the same order. */
+export const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+  a.length === b.length && a.every((one, at) => Object.is(one, b[at]))
+
 /** Every row, the rows under each row with `childField` included, in reading order. */
 export const everyRow = (rows: readonly DataRow[], childField?: string): DataRow[] => {
   if (!childField) {

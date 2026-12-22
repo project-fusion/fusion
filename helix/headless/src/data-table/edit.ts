@@ -6,7 +6,9 @@
  * the events and the drawing.
  */
 
+import { type DataRow, valueAt } from '@fusion.dev/helix-core'
 import type { ColumnType } from '../table/column-type.js'
+import { sameData } from './changes.js'
 
 /** The rules a column sets on what its cells may hold. */
 export interface EditRules {
@@ -113,5 +115,78 @@ export const withValue = (
       rest.join('.'),
       value,
     ),
+  }
+}
+
+/** Whether a value read from a field is what the cell held already, an empty field counting as no value. */
+export const sameValue = (value: unknown, held: unknown): boolean =>
+  value === held || (value === '' && (held === undefined || held === null))
+
+/** What `rowFollower` reads. */
+export interface FollowOptions {
+  /** The `rows` the edited rows were last found in. */
+  before: readonly DataRow[]
+  /** The `rows` set since. */
+  now: readonly DataRow[]
+  /** The field that identifies a row, or nothing. */
+  rowKey: string
+  /** Rows whose key another row held too, added to here and never followed by key again. */
+  shared: WeakSet<DataRow>
+}
+
+/**
+ * Finds the row of `now` that an edited row of `before` has become, or nothing
+ * where no row certainly is it.
+ *
+ * **Certain or nothing, because an edit written to another row is worse than
+ * one that is dropped.** The same object is the row. Otherwise the row with the
+ * same key is, where one row held that key before and one holds it now. A row
+ * with no key, or with a key others share, is the one row whose data is the
+ * same. Its place is never used: a row added above it would take its edit.
+ */
+export const rowFollower = ({
+  before,
+  now,
+  rowKey,
+  shared,
+}: FollowOptions): ((row: DataRow) => DataRow | undefined) => {
+  const keyOf = (row: DataRow): string | undefined => {
+    const value = rowKey ? valueAt(row, rowKey) : undefined
+    return value === undefined || value === null ? undefined : String(value)
+  }
+  const old = new Set(before)
+  const held = new Set(now)
+  const counts = new Map<string, number>()
+  for (const row of old) {
+    const key = keyOf(row)
+    if (key !== undefined) {
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+  }
+  /* An object that was in `rows` already is its own row and no other's. */
+  const fresh = [...held].filter((row) => !old.has(row))
+  const byKey = new Map<string, DataRow[]>()
+  for (const row of now) {
+    const key = keyOf(row)
+    if (key !== undefined) {
+      byKey.set(key, [...(byKey.get(key) ?? []), row])
+    }
+  }
+  return (row) => {
+    if (held.has(row)) {
+      return row
+    }
+    const key = keyOf(row)
+    if (key !== undefined) {
+      if ((counts.get(key) ?? 0) > 1) {
+        shared.add(row)
+      }
+      const found = byKey.get(key) ?? []
+      if (!shared.has(row) && found.length < 2) {
+        return found[0]
+      }
+    }
+    const same = fresh.filter((one) => sameData(row, one))
+    return same.length === 1 ? same[0] : undefined
   }
 }

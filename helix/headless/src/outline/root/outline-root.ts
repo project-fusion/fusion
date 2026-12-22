@@ -2,6 +2,7 @@ import {
   assignSlot,
   customElement,
   elementById,
+  fragmentId,
   HelixActivateEvent,
   HelixElement,
   IndicatorController,
@@ -334,7 +335,7 @@ export class HelixHeadlessOutline extends HelixElement {
    */
   private get sections(): { link: HTMLAnchorElement; target: Element }[] {
     return this.links.flatMap((link) => {
-      const id = decodeURIComponent(link.getAttribute('href')?.slice(1) ?? '')
+      const id = fragmentId(link.getAttribute('href') ?? '')
       const target = elementById(this, id)
       /* A section that is not rendered is not one that can be read.
        *

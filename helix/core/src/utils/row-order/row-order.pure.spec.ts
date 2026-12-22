@@ -273,3 +273,38 @@ describe('ordered', () => {
     expect(names(result.rows)).toEqual(['charlie', 'delta'])
   })
 })
+
+test('words sort exactly as localeCompare orders them', () => {
+  const words = [
+    'é',
+    'e',
+    'E',
+    'f',
+    'item 10',
+    'item 9',
+    'Item 9',
+    'ß',
+    'ss',
+    'ä',
+    'z',
+    '-1',
+    '1',
+    'ñ',
+    'n',
+    '_',
+    ' a',
+    '日本',
+    'あ',
+    '10',
+    '9.5',
+    'I',
+    'ı',
+    'i',
+  ]
+  const rows = [...words, ...words.map((word) => `${word}x`)].map((word) => ({ word }))
+  const axes = [{ field: 'word', order: (row: DataRow) => row.word }]
+  const expected = [...rows].sort((a, b) =>
+    a.word.localeCompare(b.word, undefined, { numeric: true, sensitivity: 'base' }),
+  )
+  expect(sort(rows, parse('word:asc'), axes)).toEqual(expected)
+})
