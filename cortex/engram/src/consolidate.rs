@@ -64,7 +64,10 @@ use fusion_cortex_extract::{extract, JsonSchema, Prompt, Schema};
 use fusion_cortex_trace::{Detail, Node};
 use serde::Deserialize;
 
-use crate::{store::Store, Episode, Fact, Scope, Trust};
+use crate::{
+    store::{Derived, Store},
+    Episode, Fact, Scope, Trust,
+};
 
 /// The name and version every output of the pass records.
 pub const PROMPT_VERSION: &str = "consolidate/v1";
@@ -341,6 +344,16 @@ struct Batch<'a> {
     quoted: bool,
 }
 
+/// What became of one claim.
+enum Applied {
+    /// A new fact, and whether it was written with a vector.
+    Asserted { fact: Id, embedded: bool },
+    /// An episode the model read was forgotten: the batch ends here.
+    Gone,
+    /// Nothing new: a source added, a repeat, or a claim passed over.
+    Nothing,
+}
+
 /// Each fact a batch touched, by its normalized statement, with its sources
 /// and its latest node.
 type Held = HashMap<String, (Id, Vec<Id>, Option<Id>)>;
@@ -389,6 +402,10 @@ impl Batch<'_> {
         let extraction =
             match extract::<Claims>(provider, prompt, schema, &self.input(), &shown).await {
                 Ok(extraction) => extraction,
+                Err(_) if self.forgotten(&ids).await? => {
+                    pass.nodes.truncate(before);
+                    return Ok(());
+                }
                 Err(error) => {
                     pass.nodes.extend(error.nodes().iter().cloned());
                     pass.failed.push(Failed {
@@ -401,11 +418,9 @@ impl Batch<'_> {
         // An episode forgotten while the model read it takes the whole reply
         // with it: the prompt holds its text, so no node of this batch is kept.
         // The other episodes wait for the next pass.
-        for id in &ids {
-            if self.store.episode(*id).await?.is_none() {
-                pass.nodes.truncate(before);
-                return Ok(());
-            }
+        if self.forgotten(&ids).await? {
+            pass.nodes.truncate(before);
+            return Ok(());
         }
         pass.nodes.extend(extraction.nodes);
 
@@ -422,7 +437,7 @@ impl Batch<'_> {
         let vectors = self.vectors(&extraction.value.facts).await;
         let mut unembedded = Vec::new();
         for claim in extraction.value.facts {
-            let asserted = self
+            let applied = self
                 .apply(
                     claim,
                     extraction.id,
@@ -432,8 +447,19 @@ impl Batch<'_> {
                     pass,
                 )
                 .await?;
-            if let Some((fact, false)) = asserted {
-                unembedded.push(fact);
+            match applied {
+                // A fact written before the forget keeps its place, as any
+                // fact with another source does. What it was read from goes,
+                // as deleting the episode's node from a trace removes it.
+                Applied::Gone => {
+                    pass.nodes.truncate(before);
+                    return Ok(());
+                }
+                Applied::Asserted {
+                    fact,
+                    embedded: false,
+                } => unembedded.push(fact),
+                Applied::Asserted { .. } | Applied::Nothing => {}
             }
         }
         if let (Err(error), false) = (vectors, unembedded.is_empty()) {
@@ -443,9 +469,23 @@ impl Batch<'_> {
             });
         }
 
+        if self.forgotten(&ids).await? {
+            pass.nodes.truncate(before);
+            return Ok(());
+        }
         self.store.mark_consolidated(&ids).await?;
         pass.consolidated.extend(ids);
         Ok(())
+    }
+
+    /// Whether an episode of `ids` is gone from the store.
+    async fn forgotten(&self, ids: &[Id]) -> Result<bool> {
+        for id in ids {
+            if self.store.episode(*id).await?.is_none() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// The vector for each claim's statement, by the statement, from one call
@@ -472,8 +512,7 @@ impl Batch<'_> {
     }
 
     /// Stores one claim: a source added to the fact it says again, or a new
-    /// fact, superseding the one it contradicts. Returns a new fact's id, and
-    /// whether it was written with a vector where an embedder is configured.
+    /// fact, superseding the one it contradicts.
     async fn apply(
         &self,
         claim: Claim,
@@ -482,7 +521,8 @@ impl Batch<'_> {
         held: &mut Held,
         vectors: Option<&HashMap<String, Embedding>>,
         pass: &mut Consolidation,
-    ) -> Result<Option<(Id, bool)>> {
+    ) -> Result<Applied> {
+        let read: Vec<Id> = self.episodes.iter().map(|episode| episode.id).collect();
         let mut rests_on: Vec<(Id, Id)> = Vec::new();
         for number in &claim.episodes {
             let found = usize::try_from(*number)
@@ -496,7 +536,7 @@ impl Batch<'_> {
         let statement = claim.statement.trim();
         if rests_on.is_empty() || statement.is_empty() {
             pass.skipped.push(claim);
-            return Ok(None);
+            return Ok(Applied::Nothing);
         }
         let key = normalized(statement);
         let known = |number: Option<u32>| {
@@ -517,24 +557,37 @@ impl Batch<'_> {
                 .filter(|(episode, _)| !sources.contains(episode))
                 .collect();
             if added.is_empty() {
-                return Ok(None);
+                return Ok(Applied::Nothing);
             }
             let mut parents = vec![extraction];
             parents.extend(added.iter().map(|(_, shown)| *shown));
             parents.extend(*node);
             let recorded = memory_node(*fact, parents, pass);
+            let mut wrote = false;
             for (episode, _) in added {
-                if self
+                match self
                     .store
-                    .derive_source(*fact, episode, Some(recorded))
+                    .derive_source(*fact, episode, Some(recorded), &read)
                     .await?
                 {
-                    sources.push(episode);
-                    pass.sourced.push((*fact, episode));
+                    Derived::Written => {
+                        wrote = true;
+                        sources.push(episode);
+                        pass.sourced.push((*fact, episode));
+                    }
+                    Derived::Gone => return Ok(Applied::Gone),
+                    // The fact it says again was replaced while the model
+                    // read, so what it says is settled already.
+                    Derived::Replaced => {
+                        if !wrote {
+                            pass.nodes.pop();
+                        }
+                        return Ok(Applied::Nothing);
+                    }
                 }
             }
             *node = Some(recorded);
-            return Ok(None);
+            return Ok(Applied::Nothing);
         }
 
         #[expect(
@@ -557,9 +610,8 @@ impl Batch<'_> {
             contradicted.map(|old| old.id)
         };
         // An episode forgotten since the check above leaves no fact behind.
-        if !self.store.derive_fact(&fact, supersedes).await? {
-            pass.nodes.pop();
-            return Ok(None);
+        if self.store.derive_fact(&fact, supersedes, &read).await? != Derived::Written {
+            return Ok(Applied::Gone);
         }
         pass.asserted.push(fact.id);
         match contradicted {
@@ -570,7 +622,10 @@ impl Batch<'_> {
             None => {}
         }
         held.insert(key, (fact.id, episodes, fact.node));
-        Ok(Some((fact.id, fact.embedding.is_some())))
+        Ok(Applied::Asserted {
+            fact: fact.id,
+            embedded: fact.embedding.is_some(),
+        })
     }
 
     /// The known facts and the episodes, each numbered from one.

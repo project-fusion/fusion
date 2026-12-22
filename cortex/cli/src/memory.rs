@@ -2448,8 +2448,13 @@ mod tests {
             self.store.assert_fact(fact, supersedes).await
         }
 
-        async fn derive_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<bool> {
-            self.store.derive_fact(fact, supersedes).await
+        async fn derive_fact(
+            &self,
+            fact: &Fact,
+            supersedes: Option<Id>,
+            read: &[Id],
+        ) -> Result<fusion_cortex_engram::store::Derived> {
+            self.store.derive_fact(fact, supersedes, read).await
         }
 
         async fn set_embedding(&self, fact: Id, embedding: &Embedding) -> Result<bool> {
@@ -2488,8 +2493,14 @@ mod tests {
             self.store.add_source(fact, episode, node).await
         }
 
-        async fn derive_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
-            self.store.derive_source(fact, episode, node).await
+        async fn derive_source(
+            &self,
+            fact: Id,
+            episode: Id,
+            node: Option<Id>,
+            read: &[Id],
+        ) -> Result<fusion_cortex_engram::store::Derived> {
+            self.store.derive_source(fact, episode, node, read).await
         }
 
         async fn mark_consolidated(&self, episodes: &[Id]) -> Result<()> {

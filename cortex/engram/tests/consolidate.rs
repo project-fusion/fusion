@@ -1,11 +1,12 @@
 //! The consolidation pass, on a scripted model, against both stores.
 
 use fusion_cortex_core::{
+    embed::{Embedder, Embedding, Purpose},
     provider::{Block, Events, Provider, Request, Response, Scripted, Stop, Usage},
     Id, Result,
 };
 use fusion_cortex_engram::{
-    consolidate::{consolidate, Consolidation, Options},
+    consolidate::{consolidate, consolidate_with, Consolidation, Options},
     store::{InMemory, Sqlite, Store},
     Episode, Fact, Scope, Trust,
 };
@@ -83,6 +84,140 @@ async fn an_episode_forgotten_while_the_model_reads_it_does_not_come_back() {
         let waiting = store.unconsolidated().await.unwrap();
         assert_eq!(waiting.len(), 1, "{name}: the other episode waits");
         assert_eq!(waiting[0].id, kept.id, "{name}");
+    }
+}
+
+/// An embedder whose vectors arrive after `gone` was forgotten.
+struct SlowEmbedder<'a> {
+    gone: Id,
+    store: &'a dyn Store,
+}
+
+#[async_trait::async_trait]
+impl Embedder for SlowEmbedder<'_> {
+    fn model(&self) -> &str {
+        "scripted/embed"
+    }
+
+    fn dimensions(&self) -> Option<usize> {
+        Some(2)
+    }
+
+    fn is_local(&self) -> bool {
+        true
+    }
+
+    async fn embed(&self, texts: &[&str], _: Purpose) -> Result<Vec<Embedding>> {
+        self.store.forget_episode(self.gone).await?;
+        Ok(texts
+            .iter()
+            .map(|_| Embedding::new("scripted/embed", vec![1.0, 0.0]))
+            .collect())
+    }
+}
+
+#[tokio::test]
+async fn words_of_an_episode_forgotten_late_stay_in_no_fact_that_names_another() {
+    for (name, store) in stores().await {
+        let store = store.as_ref();
+        let gone = Episode::new("The codename is marmalade.", Id::new());
+        let kept = Episode::new("Standup is at nine.", Id::new());
+        for episode in [&gone, &kept] {
+            store.record(episode).await.unwrap();
+        }
+        // The model puts the first episode's words down to the second.
+        let model = scripted(&[
+            r#"{"facts":[{"statement":"The codename is marmalade.","confidence":0.9,"episodes":[2]}]}"#,
+        ]);
+        let embedder = SlowEmbedder {
+            gone: gone.id,
+            store,
+        };
+        let pass = consolidate_with(&model, Some(&embedder), store, &Options::default())
+            .await
+            .unwrap();
+        assert!(current(store).await.is_empty(), "{name}");
+        assert!(pass.nodes.is_empty(), "{name}: its prompt held the text");
+        assert!(pass.consolidated.is_empty(), "{name}");
+        assert_eq!(store.unconsolidated().await.unwrap().len(), 1, "{name}");
+    }
+}
+
+#[tokio::test]
+async fn a_failed_extraction_keeps_no_text_forgotten_while_it_ran() {
+    for (name, store) in stores().await {
+        let store = store.as_ref();
+        let gone = Episode::new("The codename is marmalade.", Id::new());
+        store.record(&gone).await.unwrap();
+        let slow = Slow {
+            gone: gone.id,
+            model: scripted(&["not json", "still not json"]),
+            store,
+        };
+        let pass = consolidate(&slow, store, &Options::default())
+            .await
+            .unwrap();
+        assert!(pass.nodes.is_empty(), "{name}");
+        assert!(pass.failed.is_empty(), "{name}: nothing is left to retry");
+    }
+}
+
+/// A model whose reply arrives after another fact replaced `old`.
+struct Overtaken<'a> {
+    model: Scripted,
+    next: Fact,
+    old: Id,
+    store: &'a dyn Store,
+}
+
+#[async_trait::async_trait]
+impl Provider for Overtaken<'_> {
+    fn id(&self) -> &str {
+        self.model.id()
+    }
+
+    fn is_local(&self) -> bool {
+        true
+    }
+
+    async fn stream(&self, request: &Request) -> Result<Events> {
+        self.store.assert_fact(&self.next, Some(self.old)).await?;
+        self.model.stream(request).await
+    }
+}
+
+#[tokio::test]
+async fn a_restatement_gives_nothing_to_a_fact_that_replaced_the_one_shown() {
+    for (name, store) in stores().await {
+        let store = store.as_ref();
+        let first = Episode::new("The tests run with bun.", Id::new());
+        let page = Episode::new("The tests run with deno.", Id::new());
+        for episode in [&first, &page] {
+            store.record(episode).await.unwrap();
+        }
+        let old = Fact::new("The tests run with bun.", vec![first.id], 0.9);
+        store.assert_fact(&old, None).await.unwrap();
+        store.mark_consolidated(&[first.id, page.id]).await.unwrap();
+        let said = Episode::new("Bun runs the tests.", Id::new());
+        store.record(&said).await.unwrap();
+        let next = Fact::new("The tests run with deno.", vec![page.id], 0.9);
+        let overtaken = Overtaken {
+            model: scripted(&[
+                r#"{"facts":[{"statement":"Bun runs the tests.","confidence":0.9,"episodes":[1],"restates":1}]}"#,
+            ]),
+            next: next.clone(),
+            old: old.id,
+            store,
+        };
+        let pass = consolidate(&overtaken, store, &Options::default())
+            .await
+            .unwrap();
+        let held = current(store).await;
+        assert_eq!(held.len(), 1, "{name}");
+        assert_eq!(held[0].id, next.id, "{name}");
+        assert_eq!(held[0].derived_from, [page.id], "{name}");
+        assert!(pass.sourced.is_empty(), "{name}");
+        assert_eq!(pass.consolidated, [said.id], "{name}");
     }
 }
 
