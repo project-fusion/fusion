@@ -17,7 +17,10 @@ use std::fmt::Write as _;
 ///   U+FFA0;
 /// - a variation selector, except U+FE0E or U+FE0F directly after a
 ///   character that has an emoji form, which it chooses;
-/// - the interlinear annotation marks U+FFF9 to U+FFFB.
+/// - the interlinear annotation marks U+FFF9 to U+FFFB;
+/// - the blank braille cell U+2800, and the line and paragraph separators
+///   U+2028 and U+2029, which one program draws as a new line and another as
+///   nothing.
 ///
 /// ```
 /// use fusion_cortex_core::hidden::hidden;
@@ -58,8 +61,9 @@ fn unseen(character: char) -> bool {
                 | '\u{17B4}'..='\u{17B5}'
                 | '\u{180B}'..='\u{180F}'
                 | '\u{200B}'..='\u{200F}'
-                | '\u{202A}'..='\u{202E}'
+                | '\u{2028}'..='\u{202E}'
                 | '\u{2060}'..='\u{206F}'
+                | '\u{2800}'
                 | '\u{3164}'
                 | '\u{FE00}'..='\u{FE0F}'
                 | '\u{FEFF}'
@@ -129,11 +133,14 @@ mod tests {
             '\u{200B}',
             '\u{200D}',
             '\u{200F}',
+            '\u{2028}',
+            '\u{2029}',
             '\u{202E}',
             '\u{2060}',
             '\u{2064}',
             '\u{2066}',
             '\u{206F}',
+            '\u{2800}',
             '\u{3164}',
             '\u{FE00}',
             '\u{FE0F}',
