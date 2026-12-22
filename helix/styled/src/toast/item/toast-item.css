@@ -363,7 +363,9 @@ slot[name="icon"]::slotted(*) {
   /* The way back for a message a consumer opens again, which is a change of
      state after the first frame, so a transition carries it. */
   :host(:not([data-closed])) [part="item"] {
-    transition: padding-block var(--helix-duration-normal) var(--helix-easing-decelerate);
+    transition:
+      padding-block-start var(--helix-duration-normal) var(--helix-easing-decelerate),
+      padding-block-end var(--helix-duration-normal) var(--helix-easing-decelerate);
   }
 }
 
@@ -393,9 +395,15 @@ slot[name="icon"]::slotted(*) {
 /* Gone, and it takes its own space with it, once it has gone from view: see
    the leaving rule below. */
 :host([data-closed]) [part="item"] {
-  /* The last thing holding the box open. */
+  /* The last thing holding the box open. **Both sides named**, here and
+     wherever this sheet moves the padding: WebKit does not transition
+     `padding-block`, the shorthand, so in Safari the box dropped its 24 pixels
+     at once and the messages beside it jumped. */
   padding-block: 0;
-  transition: padding-block var(--helix-duration-normal) var(--helix-easing-standard)
+  transition:
+    padding-block-start var(--helix-duration-normal) var(--helix-easing-standard)
+    var(--helix-duration-fast),
+    padding-block-end var(--helix-duration-normal) var(--helix-easing-standard)
     var(--helix-duration-fast);
 }
 
@@ -485,7 +493,8 @@ slot[name="icon"]::slotted(*) {
     opacity: 0;
     transition:
       opacity var(--helix-duration-fade) var(--helix-easing-accelerate),
-      padding-block 0s var(--helix-duration-fade);
+      padding-block-start 0s var(--helix-duration-fade),
+      padding-block-end 0s var(--helix-duration-fade);
   }
 
   [part="timer"] {
