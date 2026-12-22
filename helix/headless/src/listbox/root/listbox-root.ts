@@ -1580,8 +1580,9 @@ export class HelixHeadlessListbox extends MixinVoice(
       this.filter.trim(),
     )
     /* An error taken down is a page trying again, so the same number of options
-       can ask again, and a reader still at the end need not scroll for it. */
-    if (changed.get('errorText') && !this.errorText) {
+       can ask again, and a reader still at the end need not scroll for it.
+       Not where `loading` is set with it: that page is fetching already. */
+    if (changed.get('errorText') && !this.errorText && !this.loading) {
       this.askedAt = -1
       this.askNearEnd()
     }

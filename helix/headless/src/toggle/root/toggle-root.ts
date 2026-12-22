@@ -72,6 +72,7 @@ export class HelixHeadlessToggle extends MixinSelectableItem(HelixElement) {
    */
   protected readonly aria = new AriaForwardController(this, {
     label: true,
+    own: ['aria-pressed'],
     target: () => this.partNamed('item'),
     unnamed: 'toggle',
   })
