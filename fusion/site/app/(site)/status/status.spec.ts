@@ -44,7 +44,7 @@ describe('uptime', () => {
       { day: '2026-12-09', ok: 284, total: 284 },
       { day: '2026-12-22', ok: 228, total: 228 },
     ]
-    expect(uptime(days, now)).toBe('100% uptime since December 9, 2026')
+    expect(uptime(days, now)).toBe('100% uptime since December 9')
   })
 
   test('names 30 days once the checks fill them, and counts no day before', () => {
@@ -55,7 +55,7 @@ describe('uptime', () => {
     expect(uptime(days, now)).toBe('100% uptime over 30 days')
     expect(uptime([{ day: '2026-11-23', ok: 1, total: 1 }], now)).toBe('100% uptime over 30 days')
     expect(uptime([{ day: '2026-11-24', ok: 1, total: 1 }], now)).toBe(
-      '100% uptime since November 24, 2026',
+      '100% uptime since November 24',
     )
   })
 
