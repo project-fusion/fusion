@@ -1,5 +1,6 @@
 import {
   CopyController,
+  composing,
   customElement,
   drawIcon,
   FullscreenController,
@@ -949,7 +950,7 @@ export class HelixHeadlessTerminal extends HelixElement {
    * a key the frame takes never reaches the program.
    */
   private readonly handleKeys = (event: KeyboardEvent): void => {
-    if (event.defaultPrevented || event.isComposing) {
+    if (event.defaultPrevented || composing(event)) {
       return
     }
     /* A key pressed in the grid: in the page's child that fills the default

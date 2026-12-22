@@ -1,6 +1,7 @@
 import {
   AriaForwardController,
   auditChildren,
+  composing,
   countLabel,
   customElement,
   DelayController,
@@ -1294,7 +1295,7 @@ export class HelixHeadlessFilterInput extends MixinVoice(
     /* A key that an input method is composing with is the input method's.
        Enter there accepts a candidate in Japanese, Chinese or Korean, and read
        here it chose a suggestion or turned half a word into a chip. */
-    if (event.isComposing) {
+    if (composing(event)) {
       return
     }
     if (this.tokenKeydown(event, this.value)) {

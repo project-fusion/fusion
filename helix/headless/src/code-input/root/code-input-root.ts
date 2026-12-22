@@ -1,4 +1,10 @@
-import { customElement, LAYERS_RULE, SCROLLER_RULE, SPOKEN_RULE } from '@fusion.dev/helix-core'
+import {
+  composing,
+  customElement,
+  LAYERS_RULE,
+  SCROLLER_RULE,
+  SPOKEN_RULE,
+} from '@fusion.dev/helix-core'
 import { html, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
 import { highlightedLines } from '../../code-block/highlight.js'
@@ -224,7 +230,7 @@ export class HelixHeadlessCodeInput extends HelixHeadlessTextarea {
     this.escaped = false
     if (
       this.readOnly ||
-      event.isComposing ||
+      composing(event) ||
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||

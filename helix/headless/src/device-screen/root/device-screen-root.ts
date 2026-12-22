@@ -1,6 +1,7 @@
 import {
   auditName,
   ChildrenController,
+  composing,
   customElement,
   drawIcon,
   FullscreenController,
@@ -988,7 +989,7 @@ export class HelixHeadlessDeviceScreen extends HelixElement {
    * shortcut always reaches the browser, which pastes into the screen.
    */
   private readonly handleKeydown = (event: KeyboardEvent): void => {
-    if (this.readonly || event.isComposing || leaves(event) || pastes(event)) {
+    if (this.readonly || composing(event) || leaves(event) || pastes(event)) {
       return
     }
     const shortcut =

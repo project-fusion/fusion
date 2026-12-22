@@ -1,4 +1,5 @@
 import {
+  composing,
   customElement,
   deepActiveElement,
   deepContains,
@@ -668,7 +669,7 @@ export class HelixHeadlessFind extends MixinControllerOpen(HelixElement) {
   private readonly handleShortcut = (event: KeyboardEvent): void => {
     if (
       event.defaultPrevented ||
-      event.isComposing ||
+      composing(event) ||
       this.shortcut === '' ||
       !matchesChord(event, this.shortcut, onApple()) ||
       !(this.inside || this.within(event)) ||
@@ -690,7 +691,7 @@ export class HelixHeadlessFind extends MixinControllerOpen(HelixElement) {
 
   /** Escape closes the bar from anywhere in it, and Enter moves between matches or replaces. */
   private readonly handleKeys = (event: KeyboardEvent): void => {
-    if (event.defaultPrevented || event.isComposing) {
+    if (event.defaultPrevented || composing(event)) {
       return
     }
     if (event.key === 'Escape') {

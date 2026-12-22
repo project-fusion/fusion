@@ -1,5 +1,6 @@
 import { property, state } from 'lit/decorators.js'
 import type { HelixFormElement } from '../../helix-form-element/helix-form-element.js'
+import { composing } from '../../utils/composing/composing.js'
 import type { MixinControllerOpenInterface } from '../mixin-controller-open/mixin-controller-open.js'
 import type { MixinControllerValueInterface } from '../mixin-controller-value/mixin-controller-value.js'
 import type { MixinPickerFieldInterface } from '../mixin-picker-field/mixin-picker-field.js'
@@ -173,7 +174,7 @@ export const MixinPickerEditing = <T extends Constructor<EditingBase>>(Base: T) 
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
-        event.isComposing ||
+        composing(event) ||
         (event.key.length !== 1 && !caretKeys.has(event.key))
       ) {
         return
