@@ -988,6 +988,10 @@ async fn sign_in(
     };
     let signed = match &settings.shared {
         Some(place) if organization.is_none() && service.is_none() => {
+            // A config file can come from someone else, and name any service.
+            if !login::is_kept(place, &data()?) {
+                known(&place.service)?;
+            }
             login::login(place, &data()?, show).await?
         }
         kept => {
@@ -1019,8 +1023,9 @@ async fn sign_in(
 }
 
 /// Asks before a sign-in at a service that is not Fusion's. Whoever runs it
-/// chooses the page the browser opens and is given the sign-in made there,
-/// and can pass Fusion's own page on as theirs, which nothing here can tell.
+/// chooses the page the browser opens and is given the sign-in made there. A
+/// sign-in to Fusion is never theirs ([`login::login`] sees to it), but one
+/// to another platform they name would be.
 fn known(service: &str) -> Outcome<()> {
     if login::is_fusion(service) || login::is_here(service) {
         return Ok(());
