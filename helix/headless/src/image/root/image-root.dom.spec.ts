@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { hasLayout, internalsOf, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import { hasLayout, hasState, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
 beforeAll(async () => {
   registerDom()
@@ -323,7 +323,6 @@ describe('placeholder delay and states', () => {
   }
   const placeholderHidden = (host: HTMLElement): boolean =>
     part(host, 'placeholder')?.hasAttribute('hidden') ?? true
-  const states = (host: HTMLElement): ElementInternals['states'] => internalsOf(host).states
 
   test('keeps the placeholder hidden until the wait is over', async () => {
     const host = stillLoading(await image('src="/pier.avif" placeholder-delay="30"'))
@@ -350,14 +349,14 @@ describe('placeholder delay and states', () => {
     const host = await image('src="/pier.avif"')
     host.shadowRoot?.querySelector('img')?.dispatchEvent(new Event('load'))
     await host.updateComplete
-    expect(states(host).has('loaded')).toBe(true)
-    expect(states(host).has('error')).toBe(false)
+    expect(hasState(host, 'loaded')).toBe(true)
+    expect(hasState(host, 'error')).toBe(false)
     host.src = '/missing.avif'
     await host.updateComplete
     host.shadowRoot?.querySelector('img')?.dispatchEvent(new Event('error'))
     await host.updateComplete
-    expect(states(host).has('loaded')).toBe(false)
-    expect(states(host).has('error')).toBe(true)
+    expect(hasState(host, 'loaded')).toBe(false)
+    expect(hasState(host, 'error')).toBe(true)
   })
 })
 
@@ -365,7 +364,6 @@ describe('placeholder delay and states', () => {
    `:not(:state(loaded)):not(:state(error))`, and the delay before the
    placeholder had no name at all. */
 describe('the states before an answer', () => {
-  const states = (host: HTMLElement): ElementInternals['states'] => internalsOf(host).states
   /* The browser's own answers are kept from the component, so a picture stays
      on its way until the spec dispatches one. */
   const stillLoading = (host: Picture): Picture => {
@@ -385,24 +383,24 @@ describe('the states before an answer', () => {
 
   test('says loading until the picture loads or fails', async () => {
     const host = stillLoading(await image('src="/pier.avif"'))
-    expect(states(host).has('loading')).toBe(true)
+    expect(hasState(host, 'loading')).toBe(true)
     img(host).dispatchEvent(new Event('load'))
     await host.updateComplete
-    expect(states(host).has('loading')).toBe(false)
+    expect(hasState(host, 'loading')).toBe(false)
     const failed = stillLoading(await image('src="/gone.avif"'))
-    expect(states(failed).has('loading')).toBe(true)
+    expect(hasState(failed, 'loading')).toBe(true)
     img(failed).dispatchEvent(new Event('error'))
     await failed.updateComplete
-    expect(states(failed).has('loading')).toBe(false)
+    expect(hasState(failed, 'loading')).toBe(false)
   })
 
   test('says waiting while the delay holds the placeholder back, and not after', async () => {
     const host = stillLoading(await image('src="/pier.avif" placeholder-delay="30"'))
-    expect(states(host).has('waiting')).toBe(true)
+    expect(hasState(host, 'waiting')).toBe(true)
     await new Promise((resolve) => setTimeout(resolve, 60))
     await host.updateComplete
-    expect(states(host).has('waiting')).toBe(false)
-    expect(states(await image('src="/pier.avif"')).has('waiting')).toBe(false)
+    expect(hasState(host, 'waiting')).toBe(false)
+    expect(hasState(await image('src="/pier.avif"'), 'waiting')).toBe(false)
   })
 })
 

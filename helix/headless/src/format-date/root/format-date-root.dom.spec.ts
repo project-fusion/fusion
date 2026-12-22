@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
-import { internalsOf, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import { hasState, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
 /* The reading, after hydration. What is asserted here is what the element
    decides: which of the two modes it is in, where it takes its value from, and
@@ -211,23 +211,22 @@ describe('a frozen reading', () => {
 
 describe('which side of now a reading is on', () => {
   test('is a state a page can style, and a date is on neither side', async () => {
-    const states = (element: Stamp) => internalsOf(element).states
     const ago = await stamp(
       `<helix-headless-format-date relative="long" date="${at}"></helix-headless-format-date>`,
     )
-    expect(states(ago).has('past')).toBe(true)
-    expect(states(ago).has('future')).toBe(false)
+    expect(hasState(ago, 'past')).toBe(true)
+    expect(hasState(ago, 'future')).toBe(false)
     const ahead = new Date(Date.now() + 3 * 3_600_000).toISOString()
     const soon = await stamp(
       `<helix-headless-format-date elapsed date="${ahead}"></helix-headless-format-date>`,
     )
-    expect(states(soon).has('future')).toBe(true)
-    expect(states(soon).has('past')).toBe(false)
+    expect(hasState(soon, 'future')).toBe(true)
+    expect(hasState(soon, 'past')).toBe(false)
     const date = await stamp(
       `<helix-headless-format-date date="${at}"></helix-headless-format-date>`,
     )
-    expect(states(date).has('past')).toBe(false)
-    expect(states(date).has('future')).toBe(false)
+    expect(hasState(date, 'past')).toBe(false)
+    expect(hasState(date, 'future')).toBe(false)
   })
 })
 

@@ -2,6 +2,7 @@ import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import {
   hasLayout,
+  hasState,
   internalsOf,
   mount,
   registerDom,
@@ -190,10 +191,9 @@ describe('a required field checked from a script', () => {
   }
 
   const shown = (host: Checked): boolean => {
-    const internals = internalsOf(host)
     return (
-      (internals.states as unknown as Set<string>).has('invalid') ||
-      internals.ariaInvalid === 'true' ||
+      hasState(host, 'invalid') ||
+      internalsOf(host).ariaInvalid === 'true' ||
       invalid(host as unknown as Field).some((node) => node.getAttribute('aria-invalid') === 'true')
     )
   }
@@ -289,13 +289,7 @@ describe('a form checked from a script', () => {
       expect(fired.size).toBe(hosts.length)
       await Promise.all(hosts.map((host) => settle(host)))
       const marked = hosts
-        .filter((host) => {
-          const internals = internalsOf(host)
-          return (
-            (internals.states as unknown as Set<string>).has('invalid') ||
-            internals.ariaInvalid === 'true'
-          )
-        })
+        .filter((host) => hasState(host, 'invalid') || internalsOf(host).ariaInvalid === 'true')
         .map((host) => host.localName)
       expect(marked).toEqual([])
     },

@@ -1,6 +1,7 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import {
+  hasState,
   internalsOf,
   part,
   registerDom,
@@ -402,9 +403,6 @@ describe('the highlighted suggestion', () => {
 /* WA's combobox and this library's Combobox give their panel a loading line and
    a no-results line, each with a slot; the suggestions panel had neither. */
 describe('a panel that is loading or finds nothing', () => {
-  const states = (host: Updatable): Set<string> =>
-    internalsOf(host).states as unknown as Set<string>
-
   test('opens on the loading line, says it, and shows the suggestions once they come', async () => {
     const host = await mount([], 'loading')
     await enter(host)
@@ -413,7 +411,7 @@ describe('a panel that is loading or finds nothing', () => {
     expect((part(host as HTMLElement, 'loading') as HTMLElement | null)?.hidden).toBe(false)
     expect(part(host as HTMLElement, 'loading')?.textContent?.trim()).toBe('Loading')
     expect(part(host as HTMLElement, 'live')?.textContent).toBe('Loading')
-    expect(states(host).has('loading')).toBe(true)
+    expect(hasState(host, 'loading')).toBe(true)
     const option = document.createElement('helix-headless-option')
     option.slot = 'suggestions'
     option.setAttribute('value', 'open')
@@ -423,7 +421,7 @@ describe('a panel that is loading or finds nothing', () => {
     await settle(host)
     expect((part(host as HTMLElement, 'loading') as HTMLElement | null)?.hidden).toBe(true)
     expect(part(host as HTMLElement, 'live')?.textContent).toBe('1 suggestion')
-    expect(states(host).has('loading')).toBe(false)
+    expect(hasState(host, 'loading')).toBe(false)
   })
 
   test('says no-results-text when the filter hides every suggestion, and closes without it', async () => {
@@ -437,7 +435,7 @@ describe('a panel that is loading or finds nothing', () => {
     expect((part(host as HTMLElement, 'empty') as HTMLElement | null)?.hidden).toBe(false)
     expect(part(host as HTMLElement, 'empty')?.textContent?.trim()).toBe('No filters match')
     expect(part(host as HTMLElement, 'live')?.textContent).toBe('No filters match')
-    expect(states(host).has('no-results')).toBe(true)
+    expect(hasState(host, 'no-results')).toBe(true)
     const quiet = await mount(['Open', 'Closed'], 'filter-suggestions')
     await enter(quiet)
     await type(quiet, 'zzz')
