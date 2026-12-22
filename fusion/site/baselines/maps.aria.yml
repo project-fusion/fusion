@@ -2,12 +2,12 @@
   - /url: /
 - navigation "Sections":
   - button "Products"
-  - link "Pricing":
-    - /url: /pricing
+  - button "Developers"
   - link "Services":
     - /url: /company/services
-  - link "Insights":
-    - /url: /insights
+  - button "Resources"
+  - link "Pricing":
+    - /url: /pricing
 - button "Search"
 - link "Fusion source on GitHub":
   - /url: https://github.com/project-fusion
@@ -36,6 +36,7 @@
     - button "Terry Black’s Barbecue"
     - button "Barton Springs Pool"
     - button "The Driskill and 1886 Café & Bakery"
+    - status: Map tiles could not load.
     - list "Map layers":
       - listitem: Walking route, From UT Tower to Barton Springs Pool, past all seven places in order
       - listitem: Walk from UT Tower to the route
@@ -257,10 +258,10 @@
     - /url: https://x.com/fusiondotdev
   - navigation "Footer":
     - text: Products
-    - link "Folio":
-      - /url: /folio
     - link "Hartley":
       - /url: /hartley
+    - link "Folio":
+      - /url: /folio
     - link "Helix":
       - /url: /helix
     - link "Cortex":
