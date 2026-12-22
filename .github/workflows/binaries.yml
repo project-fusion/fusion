@@ -36,12 +36,16 @@ on:
       # The crates each binary is built from, beside its own.
       - cortex/cli/**
       - cortex/core/**
+      - cortex/defense/cases/**
       - cortex/engram/**
       - cortex/extract/**
       - cortex/provider/**
       - cortex/recall/**
       - cortex/trace/**
       - fusion/licenses/**
+      - fusion/plugins/host/**
+      - fusion/plugins/rules/**
+      - fusion/plugins/wit/**
       - fusion/rules/**
       - fusion/scripts/crate-licenses.mjs
       - fusion/scripts/lib/crate-notices.mjs
@@ -131,6 +135,11 @@ jobs:
       # `helix/theme/rust`. `cortex/cli/**` holds manifests the same way, and
       # the demo and tests, so Cortex hashes each crate's `src`.
       #
+      # **And what a crate compiles in from outside its own folder**: the
+      # plugin interfaces in `fusion/plugins/wit`, and the cases Cortex's
+      # `defense` runs. A crate or a file left out ships the binary built
+      # before it changed. `cargo tree` on the domain's crate lists the crates.
+      #
       # **Each domain hashes its own crates**, so a pull request that changes
       # one domain's Rust restores the other's binary.
       - name: Restore a binary built from these sources
@@ -142,6 +151,9 @@ jobs:
             '.github/workflows/binaries.yml', 'Cargo.lock', 'Cargo.toml',
             'fusion/licenses/**', 'fusion/scripts/crate-licenses.mjs',
             'fusion/scripts/lib/crate-notices.mjs',
+            'fusion/plugins/host/Cargo.toml', 'fusion/plugins/host/src/**',
+            'fusion/plugins/rules/Cargo.toml', 'fusion/plugins/rules/src/**',
+            'fusion/plugins/wit/**',
             'fusion/rules/Cargo.toml', 'fusion/rules/src/**',
             'helix/cli/Cargo.toml', 'helix/cli/src/**',
             'helix/theme/Cargo.toml', 'helix/theme/rust/**',
@@ -152,6 +164,7 @@ jobs:
             'fusion/rules/Cargo.toml', 'fusion/rules/src/**',
             'cortex/cli/Cargo.toml', 'cortex/cli/src/**',
             'cortex/core/Cargo.toml', 'cortex/core/src/**',
+            'cortex/defense/cases/**',
             'cortex/engram/Cargo.toml', 'cortex/engram/src/**',
             'cortex/extract/Cargo.toml', 'cortex/extract/src/**',
             'cortex/provider/Cargo.toml', 'cortex/provider/src/**',
