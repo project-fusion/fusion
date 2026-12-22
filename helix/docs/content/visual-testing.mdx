@@ -190,6 +190,9 @@ tag of the `@fusion.dev/helix-cli` you installed: `helix-v` and its version.
   captures of a failed check the baselines. Both need a `token` with
   `contents: write` and `pull-requests: write`, so start them by hand, with
   `workflow_dispatch`. An accept also needs `actions: read` for the job.
+- **Look at every accepted picture before you merge.** When a run failed more than
+  once, it can hold the pictures of each attempt, and an accept cannot tell them
+  apart.
 
 The command's own reference, with every option and every mode of the Action, is
 the README of `@fusion.dev/helix-cli`.
