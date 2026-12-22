@@ -472,6 +472,7 @@ impl Decode for Decoder {
                     .completion_tokens_details
                     .and_then(|details| details.reasoning_tokens)
                     .unwrap_or(0),
+                inference_geo: None,
             };
         }
 
@@ -610,6 +611,7 @@ data: [DONE]
                 input: 900,
                 output: 40,
                 reasoning: 12,
+                inference_geo: None,
             }
         );
     }
@@ -634,6 +636,7 @@ data: [DONE]
                 input: 32,
                 output: 119,
                 reasoning: 110,
+                inference_geo: None,
             }
         );
     }

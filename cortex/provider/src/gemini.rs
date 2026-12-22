@@ -617,6 +617,7 @@ impl Decode for Decoder {
                     .saturating_add(usage.tool_prompt.unwrap_or(0)),
                 output: usage.candidates.unwrap_or(0).saturating_add(thoughts),
                 reasoning: thoughts,
+                inference_geo: None,
             };
         }
         if let Some(blocked) = chunk
@@ -737,6 +738,7 @@ data: {"candidates":[{"content":{"parts":[{"functionCall":{"id":"8f2b","name":"w
                 input: 500,
                 output: 150,
                 reasoning: 120,
+                inference_geo: None,
             }
         );
     }

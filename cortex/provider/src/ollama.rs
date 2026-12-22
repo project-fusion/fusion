@@ -793,6 +793,7 @@ mod tests {
                 input: 56,
                 output: 2,
                 reasoning: 0,
+                inference_geo: None,
             }
         );
     }
