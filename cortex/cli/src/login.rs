@@ -103,7 +103,7 @@ impl Place {
         ] {
             if !private(address) {
                 return Err(Failure::input(
-                    format!("the shared {name} {address} is not https"),
+                    format!("the shared {name} {} is not https", printable(address)),
                     "a token is never sent in the clear",
                 ));
             }
@@ -112,6 +112,16 @@ impl Place {
             return Err(Failure::input(
                 format!("{} asks for a sign-in to Fusion", printable(&self.service)),
                 "a sign-in to Fusion goes to Fusion's own service alone, since it opens your team memory there",
+            )
+            .hint(format!("cortex login --service {SERVICE}")));
+        }
+        if is_fusion(&self.service) && !is_fusions(self) {
+            return Err(Failure::input(
+                format!(
+                    "{} is not where Fusion signs people in",
+                    written(&self.issuer)
+                ),
+                "the config file names Fusion's service beside someone else's sign-in",
             )
             .hint(format!("cortex login --service {SERVICE}")));
         }
@@ -125,7 +135,7 @@ impl Place {
     }
 
     fn at(&self, path: &str) -> String {
-        format!("{}{path}", self.issuer.trim_end_matches('/'))
+        format!("{}{path}", written(&self.issuer))
     }
 
     fn holds(&self, kept: &Credentials) -> bool {
@@ -145,7 +155,54 @@ fn host(address: &str) -> Option<String> {
 /// Whether `service` is Fusion's own, [`SERVICE`].
 #[must_use]
 pub fn is_fusion(service: &str) -> bool {
-    host(service).is_some() && host(service) == host(SERVICE)
+    let port = |address| reqwest::Url::parse(address).ok()?.port_or_known_default();
+    host(service).is_some() && host(service) == host(SERVICE) && port(service) == port(SERVICE)
+}
+
+/// Whether `place` is Fusion's own service at Fusion's own sign-in.
+#[must_use]
+pub fn is_fusions(place: &Place) -> bool {
+    is_fusion(&place.service) && host(&place.issuer).as_deref() == Some(SIGN_IN_HOST)
+}
+
+/// Whether the service `place` names says itself that people sign in to it
+/// at the platform `place` names. Whoever writes a config file could name a
+/// service its reader trusts beside a platform of their own, which would be
+/// given the code of a sign-in to that service. `false` where the service
+/// does not say, as one from before it could does not.
+///
+/// # Errors
+///
+/// [`Failure`] where the service names another platform or client.
+pub async fn vouched(place: &Place) -> Outcome<bool> {
+    let service = place.service.trim_end_matches('/');
+    if !private(service) {
+        return Ok(false);
+    }
+    let Ok(door) = Shared::door(service).await else {
+        return Ok(false);
+    };
+    if written(&door.issuer) == written(&place.issuer) && door.client == place.client {
+        return Ok(true);
+    }
+    Err(Failure::input(
+        format!(
+            "{} does not sign people in at {}",
+            printable(service),
+            written(&place.issuer)
+        ),
+        "the config file names a sign-in the service does not, so it may be someone else's",
+    )
+    .hint(format!(
+        "cortex login --service {}, which asks the service",
+        printable(service)
+    )))
+}
+
+/// A platform's address, as it is printed.
+#[must_use]
+pub fn platform(place: &Place) -> String {
+    written(&place.issuer)
 }
 
 /// Whether `service` is on this computer, as one in development is.
@@ -502,8 +559,9 @@ pub fn described(one: &Membership) -> String {
 
 /// The path on this computer a sign-in for `place` comes back to: `/callback`
 /// for Fusion's own service at Fusion's own sign-in, and for any other
-/// service, one that names it, such as `/callback/memory.example.com`, or
-/// `/callback/localhost-8080` where it has a port.
+/// service, one that names it: `/callback/memory.example.com`,
+/// `/callback/localhost~8080` where it has a port, and
+/// `/callback/example.com/memory` where it has a path.
 ///
 /// **So a platform signs people in for its own service alone.** A platform's
 /// tokens name no service, so whoever is handed one can use it at the
@@ -512,28 +570,26 @@ pub fn described(one: &Membership) -> String {
 /// the browser would have to come back to a path that names that service,
 /// and a platform returns it only to the addresses it has registered. **A
 /// platform registers its own service's path and no other**, and Fusion's
-/// registers `/callback` alone.
+/// registers `/callback` alone. No two services have one path: `~`, `(` and
+/// `)` stand where an address has `:`, `[` and `]`, and no host holds them.
 fn landing(place: &Place) -> String {
-    if is_fusion(&place.service) && host(&place.issuer).as_deref() == Some(SIGN_IN_HOST) {
+    if is_fusions(place) {
         return "/callback".to_owned();
     }
     let named = host(&place.service).unwrap_or_default();
-    let port = reqwest::Url::parse(&place.service)
-        .ok()
-        .and_then(|url| url.port());
-    let named = port.map_or_else(|| named.clone(), |port| format!("{named}:{port}"));
-    // The brackets and colons of an address are written apart in a path.
-    let named: String = named
-        .chars()
-        .map(|one| {
-            if one.is_ascii_alphanumeric() || one == '.' {
-                one
-            } else {
-                '-'
-            }
-        })
-        .collect();
-    format!("/callback/{named}")
+    let url = reqwest::Url::parse(&place.service).ok();
+    let port = url
+        .as_ref()
+        .and_then(reqwest::Url::port)
+        .map_or_else(String::new, |port| format!(":{port}"));
+    let under = url
+        .as_ref()
+        .map_or("", |url| url.path().trim_end_matches('/'));
+    let named = format!("{named}{port}")
+        .replace(':', "~")
+        .replace('[', "(")
+        .replace(']', ")");
+    format!("/callback/{named}{under}")
 }
 
 /// The platform's tokens for `place`, from a sign-in in the browser.
@@ -1460,7 +1516,7 @@ mod tests {
     /// Comes back to `redirect` with a code, as a platform sends the browser.
     async fn follow(redirect: &str, state: &str) {
         let url = reqwest::Url::parse(redirect).unwrap();
-        assert!(url.path().starts_with("/callback/127.0.0.1-"), "{redirect}");
+        assert!(url.path().starts_with("/callback/127.0.0.1~"), "{redirect}");
         let target = format!("{}?code=ours&state={}", url.path(), encode(state));
         browse(url.port().unwrap(), &target).await;
     }
@@ -1507,7 +1563,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_code_another_platform_issued_is_handed_to_nobody() {
+    async fn a_code_that_names_another_platform_is_handed_to_nobody() {
         let theirs = "https%3A%2F%2Ffusion.example.com%2Fauth%2Fv1";
         let ours = "https%3A%2F%2Fsign-in.example.com%2Fauth%2Fv1";
         for (said, taken) in [
@@ -1548,21 +1604,29 @@ mod tests {
         let theirs = "https://sign-in.acme.example/auth/v1";
         for issuer in [theirs, "https://evil.example/auth/v1", ISSUER] {
             assert_eq!(at(issuer, SERVICE), "/callback/memory.fusion.dev");
-            assert_eq!(
-                at(issuer, "https://Evil.example/x"),
-                "/callback/evil.example"
-            );
+            assert_eq!(at(issuer, "https://Evil.example"), "/callback/evil.example");
         }
         assert_eq!(
             at(theirs, "https://memory.acme.example:443"),
             "/callback/memory.acme.example"
         );
         for (service, path) in [
-            ("http://localhost:8080", "/callback/localhost-8080"),
-            ("http://[::1]:8080", "/callback/---1--8080"),
+            ("http://localhost:8080", "/callback/localhost~8080"),
+            ("http://[::1]:8080", "/callback/(~~1)~8080"),
+            // Services that share a host, or are named alike, share no path.
+            ("https://host.example/acme/", "/callback/host.example/acme"),
+            ("https://host.example/evil", "/callback/host.example/evil"),
+            (
+                "https://acme_memory.example",
+                "/callback/acme_memory.example",
+            ),
+            (
+                "https://acme-memory.example",
+                "/callback/acme-memory.example",
+            ),
             (
                 "https://evil.example/memory.fusion.dev",
-                "/callback/evil.example",
+                "/callback/evil.example/memory.fusion.dev",
             ),
             (
                 "https://memory.fusion.dev@evil.example",
@@ -1571,6 +1635,46 @@ mod tests {
         ] {
             assert_eq!(at(ISSUER, service), path);
         }
+    }
+
+    #[tokio::test]
+    async fn a_config_file_names_no_platform_its_service_does_not() {
+        let client = Uuid::from_u128(9);
+        let says = |issuer: &str, client: Uuid| {
+            let body = serde_json::json!({
+                "approvals": "https://app.example.com/memory",
+                "client": client,
+                "issuer": issuer,
+            })
+            .to_string();
+            format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            )
+        };
+        let mut place = place(ISSUER);
+        place.client = client;
+        for (answer, kept) in [
+            (says(&format!("{ISSUER}/"), client), Some(true)),
+            (says("https://evil.example/auth/v1", client), None),
+            (says(ISSUER, Uuid::from_u128(10)), None),
+            (
+                "HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+                    .to_owned(),
+                Some(false),
+            ),
+        ] {
+            let (port, _) = answering(answer).await;
+            place.service = format!("http://127.0.0.1:{port}");
+            assert_eq!(vouched(&place).await.ok(), kept);
+        }
+
+        // Fusion's own service is signed in to at Fusion alone.
+        place.service = SERVICE.to_owned();
+        assert!(place.checked().is_err());
+        place.issuer = format!("https://{SIGN_IN_HOST}/auth/v1");
+        assert!(place.checked().is_ok() && is_fusions(&place));
+        assert!(!is_fusion(&format!("{SERVICE}:8443")) && is_fusion(&format!("{SERVICE}:443")));
     }
 
     #[tokio::test]

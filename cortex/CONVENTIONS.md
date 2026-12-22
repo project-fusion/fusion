@@ -272,8 +272,12 @@ spine, not a module.
 - **A sign-in to Fusion goes to Fusion's service alone.** Its access token names
   no service, so whoever is given it can use it at `memory.fusion.dev`.
   `Place::checked` refuses Fusion's sign-in for any other service, and
-  `cortex login` asks before it signs in at one. The question matters: a
-  service can relay Fusion's own page as its own, which the command cannot see.
+  `cortex login` asks before it signs in at one. A service can relay another
+  platform's page as its own, which the command cannot see, so **a sign-in
+  comes back to a path that names its service** (`login::landing`), and a
+  platform registers its own service's path alone, on each of the three ports,
+  with no wildcard. A config file that names a platform its service does not is
+  refused.
 - **Stored text goes to a terminal through `render::line` or `indented`**,
   which take out control characters and what a reader cannot see. A fact can be
   a stranger's words, and one printed raw can redraw the screen around it.

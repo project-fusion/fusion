@@ -989,8 +989,9 @@ async fn sign_in(
     let signed = match &settings.shared {
         Some(place) if organization.is_none() && service.is_none() => {
             // A config file can come from someone else, and name any service.
-            if !login::is_kept(place, &data()?) {
-                known(&place.service)?;
+            if !login::is_kept(place, &data()?) && !login::is_fusions(place) {
+                let vouched = login::vouched(place).await?;
+                known(&place.service, (!vouched).then(|| login::platform(place)))?;
             }
             login::login(place, &data()?, show).await?
         }
@@ -999,7 +1000,7 @@ async fn sign_in(
                 .or(kept.as_ref().map(|place| place.service.as_str()))
                 .unwrap_or(login::SERVICE);
             eprintln!("Signing in to team memory at {}.", render::line(service));
-            known(service)?;
+            known(service, None)?;
             let (place, mut signed) =
                 login::set_up(service, organization, &data()?, show, choose).await?;
             signed.config = Some(settings::keep_shared(config, &place)?);
@@ -1025,9 +1026,13 @@ async fn sign_in(
 /// Asks before a sign-in at a service that is not Fusion's. Whoever runs it
 /// chooses the page the browser opens, and is given the sign-in made there
 /// and what the person shares. A platform signs people in for its own service
-/// alone, so no sign-in to another service reaches them.
-fn known(service: &str) -> Outcome<()> {
-    if login::is_fusion(service) || login::is_here(service) {
+/// alone, so no sign-in to another service reaches them. `platform` is where a
+/// config file says to sign in, where the service does not say so itself: it
+/// is named too, since it is given the sign-in first.
+fn known(service: &str, platform: Option<String>) -> Outcome<()> {
+    if platform.as_deref().is_none_or(login::is_here)
+        && (login::is_fusion(service) || login::is_here(service))
+    {
         return Ok(());
     }
     let service = render::line(service);
@@ -1035,10 +1040,19 @@ fn known(service: &str) -> Outcome<()> {
         Failure::input("not signed in", why.to_owned())
             .hint(format!("cortex login --service {}", login::SERVICE))
     };
-    match terminal::confirm(&format!(
-        "{service} is not Fusion's service. Whoever runs it is given this sign-in and what you \
-         share. Do you know who runs it, and trust them?"
-    )) {
+    let question = match platform {
+        Some(platform) => format!(
+            "Your config file signs you in to {service} at {}, and the service does not say \
+             whether that is right. Whoever runs either is given this sign-in. Do you know who \
+             runs both, and trust them?",
+            render::line(&platform)
+        ),
+        None => format!(
+            "{service} is not Fusion's service. Whoever runs it is given this sign-in and what \
+             you share. Do you know who runs it, and trust them?"
+        ),
+    };
+    match terminal::confirm(&question) {
         Some(true) => Ok(()),
         Some(false) => Err(refused("you did not say you trust the service")),
         None => Err(refused(
