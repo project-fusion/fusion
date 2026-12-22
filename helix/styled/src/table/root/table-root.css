@@ -141,7 +141,8 @@
 
 /* A table that scrolls and has focus: the ring is on the box the columns
    scroll in, and not on the table, which they run past. No fade meanwhile,
-   since it fades the ring's sides with the cells. */
+   since it fades the ring's sides with the cells. Outside the box, since the
+   cells and the headings that stick are drawn over a ring inside it. */
 [part="table"]:focus-visible {
   outline: none;
 }
@@ -149,12 +150,6 @@
 :host(:state(scroll-focused)) {
   mask-image: none;
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
-  outline-offset: calc(var(--helix-size-focus-offset) * -1);
-}
-
-/* Outside the box where the headings stick, since they are drawn over a ring
-   inside it. */
-:host([windowed]:state(scroll-focused)) {
   outline-offset: var(--helix-size-focus-offset);
 }
 
