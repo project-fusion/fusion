@@ -995,7 +995,7 @@ describe('a list that asks for more', () => {
     expect(asked).toBe(2)
   })
 
-  test('asks again for the same number of options once an error is taken down', async () => {
+  test('asks again for the same options once an error is taken down and the end is reached anew', async () => {
     const host = (await list()) as Updatable & { errorText: string }
     let asked = 0
     host.addEventListener('helix-load-more', () => {
@@ -1008,7 +1008,9 @@ describe('a list that asks for more', () => {
     expect(asked).toBe(1)
     host.errorText = ''
     await settle(host)
-    expect(asked).toBe(2)
+    scrolled(host, 300)
+    expect(asked).toBe(1)
+    scrolled(host, 50)
     scrolled(host, 300)
     expect(asked).toBe(2)
   })

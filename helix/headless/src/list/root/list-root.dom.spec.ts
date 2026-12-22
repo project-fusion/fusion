@@ -214,7 +214,7 @@ describe('a list that loads more', () => {
       expect(part(list, 'loading')).toBeNull()
     }))
 
-  test('asks again for the same number of rows once an error is taken down', () =>
+  test('asks again for the same rows once an error is taken down and the end is reached anew', () =>
     watching(async () => {
       const list = (await settled(`<helix-headless-list label="Files" load-more>
         <helix-headless-list-item>One</helix-headless-list-item>
@@ -231,6 +231,9 @@ describe('a list that loads more', () => {
       list.errorText = ''
       await list.updateComplete
       reach(true)
+      expect(asked).toBe(1)
+      reach(false)
+      reach(true)
       expect(asked).toBe(2)
     }))
 
@@ -246,8 +249,12 @@ describe('a list that loads more', () => {
       reach(true)
       for (let at = 0; at < 3; at++) {
         list.errorText = ''
+        await list.updateComplete
+        reach(true)
         list.loading = true
         await list.updateComplete
+        /* Placeholder rows push the end out of reach, and it comes back. */
+        reach(false)
         list.loading = false
         list.errorText = 'Could not load more'
         await list.updateComplete

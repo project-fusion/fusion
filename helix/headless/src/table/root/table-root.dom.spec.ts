@@ -866,13 +866,19 @@ describe('a table that loads more', () => {
     box.scrollTop = box.scrollHeight
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(asked).toBe(1)
-    /* A load that failed is tried again once its error is taken down. */
+    /* A load that failed is asked for again once its error is taken down and
+       the reader comes back to the end, and not before. */
     host.errorText = 'Could not load more'
     await settle(host)
     expect(asked).toBe(1)
     host.errorText = ''
     await settle(host)
     await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(asked).toBe(1)
+    box.scrollTop = 0
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    box.scrollTop = box.scrollHeight
+    await new Promise((resolve) => setTimeout(resolve, 100))
     expect(asked).toBe(2)
     /* A page that clears the error as it fetches has asked already, so a
        second failure is not asked about again. */
@@ -1017,6 +1023,10 @@ describe('a table wider than its box', () => {
     ;(part(host, 'table') as HTMLElement).focus({ focusVisible: true } as FocusOptions)
     expect(hasState(host, 'scroll-focused')).toBe(true)
     ;(part(host, 'table') as HTMLElement).blur()
+    expect(hasState(host, 'scroll-focused')).toBe(false)
+    /* Nor once it is moved in the page with focus. */
+    ;(part(host, 'table') as HTMLElement).focus({ focusVisible: true } as FocusOptions)
+    document.body.append(host)
     expect(hasState(host, 'scroll-focused')).toBe(false)
   })
 

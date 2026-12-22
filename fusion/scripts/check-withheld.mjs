@@ -89,7 +89,14 @@ const DATE =
 
 /** A doc comment that says the owner decided it: by a verb, in brackets, or beside a date. */
 const DECIDED = new RegExp(
-  `\\(the owner(?:'s \\w+)?,|\\bthe owner (?:asked|chose|decided|picked|ruled|wanted|wants)\\b|\\bthe owner\\b.{0,40}\\b${DATE}|\\b${DATE}.{0,40}\\bthe owner\\b`,
+  [
+    "\\((?:the )?owner(?:'s \\w+)?[,)]",
+    '\\bthe owner (?:asked|chose|decided|rejected|ruled|wanted|wants)\\b',
+    '\\bthe owner (?:has|had) (?:chosen|decided|rejected|ruled)\\b',
+    '\\b(?:chosen|decided|rejected|ruled) by the owner\\b',
+    `\\bthe owner\\b.{0,40}\\b${DATE}`,
+    `\\b${DATE}.{0,40}\\bthe owner\\b`,
+  ].join('|'),
   'i',
 )
 
