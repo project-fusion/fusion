@@ -1565,3 +1565,98 @@ async fn a_pass_that_reads_each_item_alone_keeps_its_claim_past_one_lease() {
     })
     .await;
 }
+
+/// A model after whose answer another writer holds the store, until the test
+/// lets go.
+struct Crowded {
+    at: Mutex<Option<(Arc<Stores>, Uuid)>>,
+    writer: Mutex<Option<sqlx::Transaction<'static, sqlx::Postgres>>>,
+    then: Scripted,
+}
+
+#[async_trait]
+impl Provider for Crowded {
+    fn id(&self) -> &str {
+        self.then.id()
+    }
+
+    fn is_local(&self) -> bool {
+        true
+    }
+
+    async fn stream(
+        &self,
+        request: &fusion_cortex_core::provider::Request,
+    ) -> fusion_cortex_core::Result<fusion_cortex_core::provider::Events> {
+        let at = self.at.lock().unwrap().take();
+        if let Some((stores, organization)) = at {
+            let mut writer = stores.held(organization)?.begin().await?;
+            // The lock every write of the store takes.
+            sqlx::raw_sql(
+                "SELECT pg_advisory_xact_lock((x'656e6772'::bigint << 32) | oid::bigint)
+                     FROM pg_namespace WHERE nspname = current_schema()",
+            )
+            .execute(&mut *writer)
+            .await
+            .unwrap();
+            *self.writer.lock().unwrap() = Some(writer);
+        }
+        self.then.stream(request).await
+    }
+}
+
+#[tokio::test]
+async fn a_busy_store_on_the_third_answered_try_does_not_stop_the_item() {
+    let model = Arc::new(Crowded {
+        at: Mutex::new(None),
+        writer: Mutex::new(None),
+        then: Scripted::new(MODEL, vec![Ok(reply(GO)), Ok(reply(GO))]),
+    });
+    let models = Arc::new(Scripts {
+        provider: Some(model.clone()),
+        embedder: Arc::clone(&scripts(&[]).embedder),
+    });
+    within(Arc::clone(&models), |world| async move {
+        world.share("bob", "The API is written in Go.").await;
+        sql(
+            &world,
+            "INSERT INTO unread_items (episode, tries, answered, reason, failed_at)
+                 SELECT id, 2, 2, 'unreadable', now() FROM episodes",
+        )
+        .await;
+        *model.at.lock().unwrap() = Some((Arc::clone(&world.stores), world.organization));
+        let worker = world.worker(models, Arc::new(Unmetered));
+
+        // Whether the pass can say so or not: the store stays busy to its end.
+        let _ = worker.pass(world.organization).await;
+        assert_eq!(model.then.requests().len(), 1);
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        let (tries, answered, stopped, claimed): (i32, i32, bool, bool) = sqlx::query_as(
+            "SELECT u.tries, u.answered, u.stopped_at IS NOT NULL, e.claimed_by IS NOT NULL
+                 FROM unread_items u JOIN episodes e ON e.id = u.episode",
+        )
+        .fetch_one(&mut *transaction)
+        .await
+        .unwrap();
+        transaction.commit().await.unwrap();
+        assert_eq!((tries, answered), (3, 2), "counted, short of the limit");
+        assert!(!stopped, "a busy store says nothing of the item");
+        assert!(
+            !claimed,
+            "handed back with the count, though the store is busy"
+        );
+        let left = waits(&world).await;
+        assert!((2_300.0..=2_400.0).contains(&left), "waits {left}");
+
+        let writer = model.writer.lock().unwrap().take();
+        writer.unwrap().rollback().await.unwrap();
+        sql(&world, "UPDATE episodes SET claimed_until = NULL").await;
+        let Pass::Consolidated { episodes, .. } = worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("the item is read once the store is free");
+        };
+        assert_eq!(episodes.len(), 1);
+    })
+    .await;
+}
