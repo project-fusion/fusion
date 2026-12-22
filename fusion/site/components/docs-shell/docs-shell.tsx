@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { DocsNav } from '@/components/docs-nav/docs-nav'
+import { TierChoice } from '@/components/tier-choice/tier-choice'
 import { helixNavigation, type NavSection } from '@/content/helix-nav/helix-nav'
 import styles from './docs-shell.module.css'
 
@@ -22,7 +23,13 @@ export function DocsShell({
 }) {
   return (
     <div className={styles.docsShell}>
-      <DocsNav label={label} path={path} sections={sections ?? helixNavigation()} />
+      {/* Helix's rail opens with the tier its pages show. Cortex has no tiers. */}
+      <DocsNav
+        label={label}
+        lead={sections ? undefined : <TierChoice />}
+        path={path}
+        sections={sections ?? helixNavigation()}
+      />
       {children}
     </div>
   )
