@@ -24,6 +24,9 @@ use crate::{
     Authorizer, Refusal, Stores, SCHEMA,
 };
 
+/// A future laid out by itself, for [`Server::boxed`].
+type Boxed<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'a>>;
+
 /// How often an open stream asks the authorizer whether its person is still
 /// a member.
 pub const RECHECK: Duration = Duration::from_secs(60);
@@ -282,12 +285,12 @@ impl Server {
     /// never the work half way.
     pub async fn respond(&self, request: Request<Bytes>) -> Response<Body> {
         let Some(me) = self.me().and_then(|me| me.upgrade()) else {
-            return self.answered(request).await;
+            return self.boxed(request).await;
         };
         if request.method() == Method::GET {
-            return self.answered(request).await;
+            return self.boxed(request).await;
         }
-        match tokio::spawn(async move { me.answered(request).await }).await {
+        match tokio::spawn(async move { me.boxed(request).await }).await {
             Ok(response) => response,
             Err(stopped) => {
                 // A panic's message is on the log already, from the panic.
@@ -305,6 +308,13 @@ impl Server {
         }
     }
 
+    /// [`Server::answered`], laid out by itself. The compiler works out a
+    /// future's layout through every future inside it, to a set depth, and a
+    /// host's own around these passed it. Boxed as `dyn`, they end there.
+    fn boxed(&self, request: Request<Bytes>) -> Boxed<'_, Response<Body>> {
+        Box::pin(self.answered(request))
+    }
+
     async fn answered(&self, request: Request<Bytes>) -> Response<Body> {
         let started = std::time::Instant::now();
         let mut checked = None;
@@ -313,9 +323,9 @@ impl Server {
             (&Method::GET, ["health"]) => Ok(answer(StatusCode::OK, json!({ "ok": true }))),
             (&Method::GET, ["v1", "sign-in"]) => self.sign_in(),
             (&Method::GET, ["v1", "organizations"]) => self.organizations(&request).await,
-            (&Method::POST, ["v1", "token"]) => self.exchange(&request, Kind::Member).await,
-            (&Method::POST, ["v1", "view-token"]) => self.exchange(&request, Kind::View).await,
-            (&Method::POST, ["v1", "source-token"]) => self.exchange(&request, Kind::Source).await,
+            (&Method::POST, ["v1", "token"]) => self.exchanged(&request, Kind::Member).await,
+            (&Method::POST, ["v1", "view-token"]) => self.exchanged(&request, Kind::View).await,
+            (&Method::POST, ["v1", "source-token"]) => self.exchanged(&request, Kind::Source).await,
             (&Method::POST, ["v1", "source-requests"]) => self.ask_source(&request).await,
             (method, ["v1", organization, rest @ ..]) => {
                 match (organization.parse::<Uuid>(), Route::of(method, rest)) {
@@ -324,7 +334,11 @@ impl Server {
                         let caller = self.caller(&request, organization, route.takes()).await;
                         checked = Some(asking.elapsed());
                         match caller {
-                            Ok(caller) => self.route(route, &caller, &request).await,
+                            Ok(caller) => {
+                                let routed: Boxed<'_, _> =
+                                    Box::pin(self.route(route, &caller, &request));
+                                routed.await
+                            }
                             Err(refusal) => Err(refusal),
                         }
                     }
@@ -399,6 +413,15 @@ impl Server {
             StatusCode::OK,
             json!({ "organizations": organizations }),
         ))
+    }
+
+    /// [`Server::exchange`], laid out by itself, as [`Server::boxed`] is.
+    fn exchanged<'a>(
+        &'a self,
+        request: &'a Request<Bytes>,
+        kind: Kind,
+    ) -> Boxed<'a, Result<Response<Body>, Refusal>> {
+        Box::pin(self.exchange(request, kind))
     }
 
     /// `POST /v1/token` and `POST /v1/view-token`: a platform sign-in, in
