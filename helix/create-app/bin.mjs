@@ -102,11 +102,16 @@ const checking = newer()
  * value on, so `npm create @fusion.dev/helix-app my-app --template react-vite`
  * arrives here as two bare words, and `helix new` refused the second. Nothing
  * else is two bare words, so every package manager can use the one command.
+ *
+ * **`--` before the options is what npm documents**, and npm 11 warns without
+ * it. npm keeps the `--` and pnpm passes it on, so it is taken out here.
  */
-const asked = (args) =>
-  args.length === 2 && !args.some((one) => one.startsWith('-'))
+const asked = (given) => {
+  const args = given.filter((one) => one !== '--')
+  return args.length === 2 && !args.some((one) => one.startsWith('-'))
     ? [args[0], '--template', args[1]]
     : args
+}
 
 /** The package manager that ran this, from what each one sets, or npm. */
 const manager = () =>

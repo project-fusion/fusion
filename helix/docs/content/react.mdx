@@ -11,13 +11,15 @@ The elements are custom elements, and React renders them directly, so there is
 no React package. For React, we ship a `jsx.d.ts` file that types every tag, and
 a runtime bridge in `@fusion.dev/helix-core` that repairs two React behaviors.
 
+Add the typings once, in a declaration file that your `tsconfig.json` includes,
+such as `helix-jsx.d.ts` beside your source:
+
 ```ts
 import '@fusion.dev/helix/jsx'
 ```
 
-Add this types-only import once, anywhere TypeScript sees it. `<helix-button>`
-then has typed props, and a value the component does not accept is a compile
-error.
+`<helix-button>` then has typed props, and a value the component does not accept
+is a compile error.
 
 ## Bind Events With `onhelix-*`
 
@@ -60,9 +62,12 @@ writes nothing for a prop whose value is an object, and hydration never applies
 one. An array prop therefore never reaches the element, and because the server
 and the client agree, React shows no warning. The element assigns these
 properties itself once it upgrades, so a data table can take its rows as a plain
-prop:
+prop. The columns are elements from the `table` family, so import both:
 
 ```tsx
+import '@fusion.dev/helix/data-table'
+import '@fusion.dev/helix/table'
+
 <helix-data-table label="People" rows={rows}>
   <helix-table-column field="name" sortable>Name</helix-table-column>
   <helix-table-column field="team" sortable>Team</helix-table-column>

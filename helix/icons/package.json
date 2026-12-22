@@ -46,11 +46,9 @@
     "typecheck": "bun run icons && tsc -p tsconfig.json --noEmit"
   },
   "bugs": "https://github.com/project-fusion/fusion/issues",
-  "dependencies": {
-    "svgo": "^4.1.0"
-  },
   "devDependencies": {
-    "@phosphor-icons/core": "^2.1.1"
+    "@phosphor-icons/core": "^2.1.1",
+    "svgo": "^4.1.0"
   },
   "homepage": "https://fusion.dev",
   "keywords": [
@@ -59,6 +57,14 @@
     "web-components",
     "design-system"
   ],
+  "peerDependencies": {
+    "svgo": "^4.1.0"
+  },
+  "peerDependenciesMeta": {
+    "svgo": {
+      "optional": true
+    }
+  },
   "publishConfig": {
     "access": "public"
   }

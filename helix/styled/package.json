@@ -24,7 +24,10 @@
     "./api.json": "./api.json",
     "./custom-elements.json": "./custom-elements.json",
     "./examples.json": "./examples.json",
-    "./jsx": "./types/jsx.d.ts",
+    "./jsx": {
+      "types": "./types/jsx.d.ts",
+      "default": "./dist/typings.js"
+    },
     "./lint.json": "./lint.json",
     "./package.json": "./package.json",
     "./rehype": {
@@ -36,8 +39,14 @@
     "./shared/*": null,
     "./skills/*": "./skills/*",
     "./specs": null,
-    "./svelte": "./types/svelte.d.ts",
-    "./vue": "./types/vue.d.ts",
+    "./svelte": {
+      "types": "./types/svelte.d.ts",
+      "default": "./dist/typings.js"
+    },
+    "./vue": {
+      "types": "./types/vue.d.ts",
+      "default": "./dist/typings.js"
+    },
     "./words": {
       "types": "./types/words.d.ts",
       "default": "./dist/words.js"

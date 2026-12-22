@@ -32,11 +32,20 @@
       "types": "./dist/highlight/index.d.ts",
       "default": "./dist/highlight/index.js"
     },
-    "./jsx": "./types/jsx.d.ts",
+    "./jsx": {
+      "types": "./types/jsx.d.ts",
+      "default": "./dist/typings.js"
+    },
     "./lint.json": "./lint.json",
     "./package.json": "./package.json",
-    "./svelte": "./types/svelte.d.ts",
-    "./vue": "./types/vue.d.ts",
+    "./svelte": {
+      "types": "./types/svelte.d.ts",
+      "default": "./dist/typings.js"
+    },
+    "./vue": {
+      "types": "./types/vue.d.ts",
+      "default": "./dist/typings.js"
+    },
     "./words": "./types/words.d.ts"
   },
   "files": [

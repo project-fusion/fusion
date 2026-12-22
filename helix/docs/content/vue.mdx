@@ -7,11 +7,14 @@ title: Vue
 
 # Vue
 
+Add the typings once, in a declaration file that your `tsconfig.json` includes,
+such as `helix-vue.d.ts` beside your source:
+
 ```ts
 import '@fusion.dev/helix/vue'
 ```
 
-Add this types-only import once. It augments Vue's `GlobalComponents`, so every
+The import augments Vue's `GlobalComponents`, so every
 Helix tag in an SFC template has typed props and events. The generated file
 declares the augmentation under both `vue` and `@vue/runtime-core`, because
 different tools read different ones.

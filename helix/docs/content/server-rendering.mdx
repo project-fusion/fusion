@@ -48,7 +48,11 @@ items it cannot see.
 ## Declarative Shadow DOM
 
 If you render with Lit SSR, the declarative shadow DOM it writes hydrates in the
-browser. Load Lit's hydration support before the components:
+browser. Install Lit's hydration support, and load it before the components:
+
+```sh
+npm install @lit-labs/ssr-client
+```
 
 ```ts
 import '@lit-labs/ssr-client/lit-element-hydrate-support.js'

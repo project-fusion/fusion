@@ -17,7 +17,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./jsx": "./types/jsx.d.ts",
+    "./jsx": {
+      "types": "./types/jsx.d.ts",
+      "default": "./dist/typings.js"
+    },
     "./specs": {
       "types": "./dist/specs/index.d.ts",
       "default": "./dist/specs/index.js"

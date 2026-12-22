@@ -72,7 +72,8 @@ compiles with `skipLibCheck: false`.
 - Any other framework: the element or a callback that receives it, and an
   object of style properties.
 
-In Preact and Solid, import the typings once, anywhere TypeScript sees it:
+In Preact and Solid, import the typings once, in a declaration file
+such as `helix-jsx.d.ts` that your `tsconfig.json` includes:
 
 ```ts
 import '@fusion.dev/helix/jsx'

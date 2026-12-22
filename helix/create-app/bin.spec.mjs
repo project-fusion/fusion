@@ -89,6 +89,11 @@ if (process.platform !== 'win32') {
       expect(ran.stdout).toContain('args: new my-app --template react-vite')
     })
 
+    test('takes the options after `--`, which pnpm passes on', () => {
+      const ran = launch(['my-app', '--', '--template', 'react-vite'])
+      expect(ran.stdout).toContain('args: new my-app --template react-vite')
+    })
+
     test('takes the template back from npm, which passes the value of `--template` bare', () => {
       const ran = launch(['my-app', 'react-vite'])
       expect(ran.stdout).toContain('args: new my-app --template react-vite')
