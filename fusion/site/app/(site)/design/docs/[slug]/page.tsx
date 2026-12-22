@@ -62,7 +62,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
 
   return (
     <>
-      <main className={docsShell.docsMain}>
+      <article className={docsShell.docsMain}>
         {/*
          *  The section, and then the document.
          */}
@@ -73,7 +73,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
         <div className={prose.prose} data-prose>
           {await renderMdx(source)}
         </div>
-      </main>
+      </article>
 
       <aside className={docsShell.docsRail}>
         <PageOutline className={docsShell.docsRailTitle} entries={outline} />

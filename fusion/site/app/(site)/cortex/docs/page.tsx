@@ -17,7 +17,7 @@ export const metadata = pageMetadata({
  */
 export default function CortexDocsIndex() {
   return (
-    <main className={`${docsShell.docsMain} ${docsShell.docsMainWide}`}>
+    <article className={`${docsShell.docsMain} ${docsShell.docsMainWide}`}>
       <helix-flex class={styles.head} direction="column" gap="sm">
         <helix-flex align-items="center" data-density="sm" gap="xs">
           <helix-tag>Cortex</helix-tag>
@@ -47,6 +47,6 @@ export default function CortexDocsIndex() {
           </div>
         </helix-flex>
       ))}
-    </main>
+    </article>
   )
 }
