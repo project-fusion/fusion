@@ -1023,9 +1023,9 @@ async fn sign_in(
 }
 
 /// Asks before a sign-in at a service that is not Fusion's. Whoever runs it
-/// chooses the page the browser opens and is given the sign-in made there. A
-/// sign-in to Fusion is never theirs ([`login::login`] sees to it), but one
-/// to another platform they name would be.
+/// chooses the page the browser opens, and is given the sign-in made there
+/// and what the person shares. A platform signs people in for its own service
+/// alone, so no sign-in to another service reaches them.
 fn known(service: &str) -> Outcome<()> {
     if login::is_fusion(service) || login::is_here(service) {
         return Ok(());

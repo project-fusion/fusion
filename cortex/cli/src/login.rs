@@ -500,28 +500,47 @@ pub fn described(one: &Membership) -> String {
     format!("{name} ({})", one.id)
 }
 
-/// The path on this computer a sign-in at `issuer` comes back to: one for
-/// Fusion's, and another for every other platform's.
+/// The path on this computer a sign-in for `place` comes back to: `/callback`
+/// for Fusion's own service at Fusion's own sign-in, and for any other
+/// service, one that names it, such as `/callback/memory.example.com`, or
+/// `/callback/localhost-8080` where it has a port.
 ///
-/// **A code Fusion made can so only come back to a sign-in at Fusion.** A
-/// service can name a platform of its own, whose page sends the browser on to
-/// Fusion's, and would be handed the code that comes back. Fusion returns the
-/// browser only to the addresses it has registered, which hold the first path
-/// and must never hold the second, and a sign-in elsewhere takes no code at
-/// the first. A platform of your own registers the second.
-fn landing(issuer: &str) -> &'static str {
-    if host(issuer).as_deref() == Some(SIGN_IN_HOST) {
-        "/callback"
-    } else {
-        "/callback/other"
+/// **So a platform signs people in for its own service alone.** A platform's
+/// tokens name no service, so whoever is handed one can use it at the
+/// platform's own. A service can name someone else's platform, or a platform
+/// of its own whose page sends the browser on to someone else's. Either way
+/// the browser would have to come back to a path that names that service,
+/// and a platform returns it only to the addresses it has registered. **A
+/// platform registers its own service's path and no other**, and Fusion's
+/// registers `/callback` alone.
+fn landing(place: &Place) -> String {
+    if is_fusion(&place.service) && host(&place.issuer).as_deref() == Some(SIGN_IN_HOST) {
+        return "/callback".to_owned();
     }
+    let named = host(&place.service).unwrap_or_default();
+    let port = reqwest::Url::parse(&place.service)
+        .ok()
+        .and_then(|url| url.port());
+    let named = port.map_or_else(|| named.clone(), |port| format!("{named}:{port}"));
+    // The brackets and colons of an address are written apart in a path.
+    let named: String = named
+        .chars()
+        .map(|one| {
+            if one.is_ascii_alphanumeric() || one == '.' {
+                one
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    format!("/callback/{named}")
 }
 
 /// The platform's tokens for `place`, from a sign-in in the browser.
 async fn browse(place: &Place, show: impl FnOnce(&str)) -> Outcome<Tokens> {
     place.checked()?;
     let (listener, port) = listen(&place.ports).await?;
-    let redirect = format!("http://127.0.0.1:{port}{}", landing(&place.issuer));
+    let redirect = format!("http://127.0.0.1:{port}{}", landing(place));
     let verifier = random(32)?;
     let state = random(16)?;
     show(&authorize_url(
@@ -530,7 +549,7 @@ async fn browse(place: &Place, show: impl FnOnce(&str)) -> Outcome<Tokens> {
         &challenge(&verifier),
         &state,
     ));
-    let code = tokio::time::timeout(WAIT, callback(&listener, &state, &place.issuer))
+    let code = tokio::time::timeout(WAIT, callback(&listener, &state, place))
         .await
         .map_err(|_| {
             Failure::input(
@@ -922,11 +941,12 @@ fn decode(text: &str) -> String {
 /// another path, or with another state, is answered and passed over, so a page
 /// that guesses the port can neither end the wait nor hand in its own code.
 ///
-/// The path is `issuer`'s own ([`landing`]), so no code of Fusion's is taken
-/// for another platform. A return that names its issuer too (`iss`, RFC 9207)
-/// must name `issuer`, where the code is about to go. One that names none is
+/// The path names the service ([`landing`]), so no code made for another
+/// service is taken. A return that names its issuer too (`iss`, RFC 9207)
+/// must name the place's, where the code is about to go. One that names none is
 /// taken, since a platform need not send it.
-async fn callback(listener: &TcpListener, state: &str, issuer: &str) -> Outcome<String> {
+async fn callback(listener: &TcpListener, state: &str, place: &Place) -> Outcome<String> {
+    let (issuer, landing) = (place.issuer.as_str(), landing(place));
     loop {
         let Ok((mut stream, _)) = listener.accept().await else {
             continue;
@@ -975,7 +995,7 @@ async fn callback(listener: &TcpListener, state: &str, issuer: &str) -> Outcome<
                 .find(|(key, _)| key == name)
                 .map(|(_, value)| value.clone())
         };
-        if path != landing(issuer) || get("state").as_deref() != Some(state) {
+        if path != landing || get("state").as_deref() != Some(state) {
             answer(&mut stream, 404, "text/plain", "Not found.").await;
             continue;
         }
@@ -1437,17 +1457,25 @@ mod tests {
         answer
     }
 
+    /// Comes back to `redirect` with a code, as a platform sends the browser.
+    async fn follow(redirect: &str, state: &str) {
+        let url = reqwest::Url::parse(redirect).unwrap();
+        assert!(url.path().starts_with("/callback/127.0.0.1-"), "{redirect}");
+        let target = format!("{}?code=ours&state={}", url.path(), encode(state));
+        browse(url.port().unwrap(), &target).await;
+    }
+
     #[tokio::test]
     async fn the_callback_takes_only_its_own_state() {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let browser = tokio::spawn(async move {
             let other = browse(port, "/favicon.ico").await;
-            let forged = browse(port, "/callback/other?code=theirs&state=guess").await;
-            let real = browse(port, "/callback/other?code=ours&state=right").await;
+            let forged = browse(port, "/callback/memory.example.com?code=theirs&state=guess").await;
+            let real = browse(port, "/callback/memory.example.com?code=ours&state=right").await;
             (other, forged, real)
         });
-        let code = callback(&listener, "right", ISSUER).await.unwrap();
+        let code = callback(&listener, "right", &place(ISSUER)).await.unwrap();
         let (other, forged, real) = browser.await.unwrap();
         assert_eq!(code, "ours");
         assert!(other.starts_with("HTTP/1.1 404"));
@@ -1466,9 +1494,15 @@ mod tests {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let port = listener.local_addr().unwrap().port();
         tokio::spawn(async move {
-            browse(port, "/callback/other?error=access_denied%0A&state=right").await
+            browse(
+                port,
+                "/callback/memory.example.com?error=access_denied%0A&state=right",
+            )
+            .await
         });
-        let failure = callback(&listener, "right", ISSUER).await.unwrap_err();
+        let failure = callback(&listener, "right", &place(ISSUER))
+            .await
+            .unwrap_err();
         assert_eq!(failure.why, "the platform answered access_denied");
     }
 
@@ -1490,40 +1524,71 @@ mod tests {
         ] {
             let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
             let port = listener.local_addr().unwrap().port();
-            let target = format!("/callback/other?code=relayed&state=right{said}");
+            let target = format!("/callback/memory.example.com?code=relayed&state=right{said}");
             let browser = tokio::spawn(async move { browse(port, &target).await });
-            let came = callback(&listener, "right", ISSUER).await;
+            let came = callback(&listener, "right", &place(ISSUER)).await;
             let page = browser.await.unwrap();
             assert_eq!(came.is_ok(), taken, "{said}");
             assert_eq!(page.contains("Signed In to Cortex"), taken, "{said}");
         }
     }
 
-    #[tokio::test]
-    async fn a_code_fusion_made_comes_back_to_a_sign_in_at_fusion_alone() {
+    #[test]
+    fn a_sign_in_comes_back_to_a_path_that_names_its_service() {
         let fusion = format!("https://{SIGN_IN_HOST}/auth/v1");
-        // Fusion returns the browser to the first path alone.
-        for (issuer, status) in [(fusion.as_str(), "200"), (ISSUER, "404")] {
-            let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-            let port = listener.local_addr().unwrap().port();
-            let waiting = callback(&listener, "right", issuer);
-            let browser = browse(port, "/callback?code=fusions&state=right");
-            let page = tokio::select! {
-                came = waiting => {
-                    assert_eq!((came.unwrap().as_str(), status), ("fusions", "200"));
-                    continue;
-                }
-                page = browser => page,
-            };
-            assert!(page.starts_with(&format!("HTTP/1.1 {status}")), "{page}");
-        }
-        for name in [SIGN_IN_HOST.to_uppercase(), format!("{SIGN_IN_HOST}.:443")] {
-            assert_eq!(landing(&format!("https://{name}/auth/v1")), "/callback");
+        let at = |issuer: &str, service: &str| {
+            let mut place = place(issuer);
+            place.service = service.to_owned();
+            landing(&place)
+        };
+        assert_eq!(at(&fusion, SERVICE), "/callback", "as registered");
+        assert_eq!(at(&fusion.to_uppercase(), SERVICE), "/callback");
+        // A platform of a hostile service's, and one it names that is not
+        // its own: neither comes back to a path another service registered.
+        let theirs = "https://sign-in.acme.example/auth/v1";
+        for issuer in [theirs, "https://evil.example/auth/v1", ISSUER] {
+            assert_eq!(at(issuer, SERVICE), "/callback/memory.fusion.dev");
+            assert_eq!(
+                at(issuer, "https://Evil.example/x"),
+                "/callback/evil.example"
+            );
         }
         assert_eq!(
-            landing(&format!("https://{SIGN_IN_HOST}.evil.example/auth/v1")),
-            "/callback/other"
+            at(theirs, "https://memory.acme.example:443"),
+            "/callback/memory.acme.example"
         );
+        for (service, path) in [
+            ("http://localhost:8080", "/callback/localhost-8080"),
+            ("http://[::1]:8080", "/callback/---1--8080"),
+            (
+                "https://evil.example/memory.fusion.dev",
+                "/callback/evil.example",
+            ),
+            (
+                "https://memory.fusion.dev@evil.example",
+                "/callback/evil.example",
+            ),
+        ] {
+            assert_eq!(at(ISSUER, service), path);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_code_made_for_another_service_is_passed_over() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let browser = tokio::spawn(async move {
+            // Fusion's own address, then another service's, then this one's.
+            let fusions = browse(port, "/callback?code=fusions&state=right").await;
+            let acmes = browse(port, "/callback/memory.acme.example?code=acmes&state=right").await;
+            browse(port, "/callback/memory.example.com?code=ours&state=right").await;
+            [fusions, acmes]
+        });
+        let code = callback(&listener, "right", &place(ISSUER)).await.unwrap();
+        assert_eq!(code, "ours");
+        for page in browser.await.unwrap() {
+            assert!(page.starts_with("HTTP/1.1 404"), "{page}");
+        }
     }
 
     #[tokio::test]
@@ -1621,18 +1686,8 @@ mod tests {
                     .map(decode)
                     .unwrap()
             };
-            let redirect = get("redirect_uri");
-            let port: u16 = redirect
-                .trim_start_matches("http://127.0.0.1:")
-                .trim_end_matches("/callback/other")
-                .parse()
-                .unwrap();
             assert_eq!(get("code_challenge_method"), "S256");
-            browse(
-                port,
-                &format!("/callback/other?code=ours&state={}", encode(&get("state"))),
-            )
-            .await;
+            follow(&get("redirect_uri"), &get("state")).await;
             get("code_challenge")
         });
         let mut before = place.clone();
@@ -1769,10 +1824,12 @@ mod tests {
         let silent = tokio::net::TcpStream::connect(("127.0.0.1", port))
             .await
             .unwrap();
-        tokio::spawn(async move { browse(port, "/callback/other?code=ours&state=right").await });
+        tokio::spawn(async move {
+            browse(port, "/callback/memory.example.com?code=ours&state=right").await
+        });
         let code = tokio::time::timeout(
             Duration::from_secs(15),
-            callback(&listener, "right", ISSUER),
+            callback(&listener, "right", &place(ISSUER)),
         )
         .await
         .expect("the real return gets through")
@@ -1980,13 +2037,7 @@ mod tests {
                     .map(decode)
                     .unwrap()
             };
-            let port = get("redirect_uri")
-                .trim_start_matches("http://127.0.0.1:")
-                .trim_end_matches("/callback/other")
-                .parse()
-                .unwrap();
-            let state = encode(&get("state"));
-            browse(port, &format!("/callback/other?code=ours&state={state}")).await;
+            follow(&get("redirect_uri"), &get("state")).await;
         });
     }
 
