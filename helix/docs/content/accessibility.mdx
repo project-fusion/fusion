@@ -158,9 +158,17 @@ The base layer's `[data-hidden-visually]` rule clips the element.
 `display: none` and `visibility: hidden` both remove the element from the
 accessibility tree, so they hide the text from screen readers too.
 
-## What We Do Not Test
+## What We Check
 
-We test Helix in Chromium with automated specs and pixel baselines. We do not
-run it through a screen reader on every release. The component patterns follow
-the ARIA authoring practices, and they have not been certified against them. If
-you find a real failure, report it as a bug.
+No screen reader pass has been recorded for Helix yet. The component patterns
+follow the ARIA authoring practices, and they have not been certified against
+them. If you find a real failure, report it as a bug.
+
+These checks run automatically before a change that touches Helix is merged:
+
+- Component specs, in Chromium and in WebKit.
+- Pictures of every component example, compared with a baseline, in Chromium.
+- The accessibility tree of each example, compared with a baseline, so a lost
+  name or role fails the check.
+- The contrast of the text and controls in each example, in light and in dark.
+- Text that is cut off, and text or controls that overlap, in each example.
