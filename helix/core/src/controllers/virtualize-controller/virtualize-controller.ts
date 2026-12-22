@@ -252,9 +252,6 @@ export class VirtualizeController implements ReactiveController {
   /** The length of the set when `endInSight` last answered true. */
   private askedAt = -1
 
-  /** Whether `endInSight` answers again for this length once the end has been out of sight. */
-  private retries = false
-
   /**
    * How far the drawn rows sit from where the measured heights place them, in
    * pixels, while the reader is scrolling.
@@ -969,32 +966,19 @@ export class VirtualizeController implements ReactiveController {
     /* The rule is core's `endInSight`, which Listbox asks of its own scroll,
        so the two lists ask on the same terms. */
     const box = this.options.container()
-    const remaining = this.remaining()
-    const screen = box ? this.span(box) : 0
-    if (this.retries && screen > 0 && remaining > screen) {
-      this.askedAt = -1
-      this.retries = false
-    }
     if (
       this.options.count() <= 0 ||
-      !endInSight({ askedAt: this.askedAt, count: length, remaining, screen })
+      !endInSight({
+        askedAt: this.askedAt,
+        count: length,
+        remaining: this.remaining(),
+        screen: box ? this.span(box) : 0,
+      })
     ) {
       return false
     }
     this.askedAt = length
     return true
-  }
-
-  /**
-   * Lets `endInSight` answer true again for the length it last answered for,
-   * once the reader has left the end and come back, for a host whose request
-   * failed.
-   *
-   * **Not before they leave.** A host that asked again at once asked without
-   * end while its server kept failing.
-   */
-  askAgain(): void {
-    this.retries = true
   }
 
   /**

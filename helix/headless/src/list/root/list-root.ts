@@ -296,9 +296,9 @@ export class HelixHeadlessList extends HelixElement {
    * Sends `helix-load-more` once the end of the list comes within a screen of
    * view, so you can add the next rows as a reader nears them.
    *
-   * It is sent once for each number of rows. After a load that failed, clear
-   * `error-text` to have it sent again when a reader comes back to the end.
-   * To try again at once, fetch the rows yourself.
+   * It is sent once for each number of rows. After a load that failed, fetch
+   * the rows again yourself, from a button in the `error` slot say. Clearing
+   * `error-text` asks for nothing.
    */
   @property({ attribute: 'load-more', type: Boolean })
   loadMore = false
@@ -904,15 +904,6 @@ export class HelixHeadlessList extends HelixElement {
       this.toggleState('empty', this.rows.length === 0)
     }
     this.toggleState('loading', this.loading)
-    /* **An error taken down never asks by itself.** The page that took it down
-       is often fetching already, and asking then sent a second request, or one
-       after another without end where the server kept failing. */
-    if (changed.get('errorText') && !this.errorText) {
-      this.retries = true
-      if (!this.endInView) {
-        this.leaveEnd()
-      }
-    }
     this.watchEnd()
     /* Rows that arrived without moving the end out of reach, or a fetch that
        finished, change nothing the observer sees, so the list asks again here. */
@@ -1025,9 +1016,6 @@ export class HelixHeadlessList extends HelixElement {
   /** The number of rows `helix-load-more` was last sent for. */
   private askedAt: number | undefined
 
-  /** Whether the same number of rows asks again once the reader has left the end. */
-  private retries = false
-
   /**
    * Starts or stops watching the end of the list. The box it is measured
    * against is the one that scrolls the list, or the page, and a screen of
@@ -1051,25 +1039,11 @@ export class HelixHeadlessList extends HelixElement {
         this.endInView = entries.some((entry) => entry.isIntersecting)
         if (this.endInView) {
           this.askForMore()
-        } else {
-          this.leaveEnd()
         }
       },
       { root: scrollingAncestor(this, { axis: 'y' }), rootMargin: '0px 0px 100% 0px' },
     )
     this.endWatcher.observe(end)
-  }
-
-  /**
-   * Lets the same number of rows ask again once the reader has left the end,
-   * after an error was taken down. Not while loading, whose placeholder rows
-   * can push the end out of reach on their own.
-   */
-  private leaveEnd(): void {
-    if (this.retries && !this.loading && !this.errorText) {
-      this.askedAt = undefined
-      this.retries = false
-    }
   }
 
   /** Sends `helix-load-more`, once for each number of rows, and never while loading. */

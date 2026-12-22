@@ -113,3 +113,31 @@ describe('a windowed table', () => {
     expect(rowIndex(host.querySelector('[value="r0"]'))).toBe(null)
   })
 })
+
+/* Rows that arrived before `loading` cleared spent the table's one request at
+   their length while it could not be sent, and it never asked again. */
+describe('a windowed table that asks for more rows', () => {
+  test('asks at the new length once loading clears after the rows', async () => {
+    const host = (await table(3, 'windowed load-more')) as Windowed & { loading: boolean }
+    const box = part(host, 'table') as HTMLElement
+    if (box.clientHeight === 0) {
+      Object.defineProperty(box, 'clientHeight', { configurable: true, value: 300 })
+    }
+    let asked = 0
+    host.addEventListener('helix-load-more', () => {
+      asked += 1
+    })
+    box.dispatchEvent(new Event('scroll'))
+    await settle(host)
+    const before = asked
+    host.loading = true
+    await settle(host)
+    host.append(host.querySelector('helix-headless-table-row')?.cloneNode(true) as Node)
+    await settle(host)
+    box.dispatchEvent(new Event('scroll'))
+    expect(asked).toBe(before)
+    host.loading = false
+    await settle(host)
+    expect(asked).toBe(before + 1)
+  })
+})
