@@ -76,6 +76,28 @@ const drawn = (over: Partial<Record<string, Partial<NodeLook>>> = {}, raised: st
 }
 
 describe('radialDriver', () => {
+  /* What a reduced motion reset writes. The property stays at `all`, so a size
+     set on the measuring text had not arrived when it was read. Only a browser
+     measures, so elsewhere both are the estimate. */
+  test('a hub is as wide as its name where the page gives everything a short transition', () => {
+    const widths = () => {
+      const { box, svg } = drawn()
+      const out = [...svg.querySelectorAll('[data-hub] rect')].map((rect) =>
+        Number(rect.getAttribute('width')),
+      )
+      box.remove()
+      return out
+    }
+    const plain = widths()
+    const sheet = document.createElement('style')
+    sheet.textContent = '* { transition-duration: 0.01ms !important; }'
+    document.head.append(sheet)
+    const reduced = widths()
+    sheet.remove()
+    expect(plain.length).toBe(3)
+    expect(reduced).toEqual(plain)
+  })
+
   test('draws an SVG in the box, hidden from a reader, who reads the frame’s list', () => {
     const { svg } = drawn()
     expect(svg.getAttribute('aria-hidden')).toBe('true')
