@@ -46,6 +46,9 @@ const config: NextConfig = {
    */
   distDir: process.env.NODE_ENV === 'production' ? '.next' : '.next-dev',
 
+  /** An address no route serves gets `app/global-not-found.tsx`, a whole page. */
+  experimental: { globalNotFound: true },
+
   /**
    * The preview frame's HTML is never cached; everything it points at is.
    *
@@ -210,9 +213,9 @@ const config: NextConfig = {
    *
    * Before the files, so no page, route or public file answers on such a
    * name, but the 404's own scripts, styles and faces still load. The target
-   * is an address no route serves, so the answer is the root `not-found.tsx`,
+   * is an address no route serves, so the answer is `global-not-found.tsx`,
    * rendered on the server and static; its links go to the site's address
-   * (`components/trouble/way.tsx`). A page that threw `notFound()` was tried
+   * (`components/home-links/home-links.tsx`). A page that threw `notFound()` was tried
    * first and dropped: under the root `loading.tsx` its HTML held only the
    * loading mark. Measured with `next start` on Next 16.4.6.
    */

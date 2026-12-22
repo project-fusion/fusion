@@ -1,17 +1,14 @@
+import Link from 'next/link'
 import styles from './trouble.module.css'
-import { Way } from './way'
 
 /**
- * The 404's body, rendered by two files because Next needs two.
+ * The 404's body, rendered by three files because Next needs them.
  *
- * **`app/not-found.tsx` answers a URL that matched no route, and
- * `app/(site)/not-found.tsx` answers `notFound()` thrown inside the group.**
- * Measured against the running server rather than assumed: an unmatched address
- * returns 404 and never reaches the group's file, so a single copy under
- * `(site)` left every mistyped URL on the framework's own black-and-white page.
- * A single copy at the root would answer both and lose the nav and the footer on
- * the one page whose whole job is offering a way onward, since that chrome is
- * the group layout's and the root file renders above it.
+ * **`app/global-not-found.tsx` answers a URL that matched no route, and
+ * `app/(site)/not-found.tsx` answers `notFound()` thrown inside the group**,
+ * both under the masthead and above the footer. `app/not-found.tsx` answers a
+ * `notFound()` thrown anywhere else, and renders above every layout but the
+ * root's, so it has neither.
  *
  * **The status differs between the two and that is the framework's**, not a
  * defect: an unmatched URL is 404, and a `notFound()` inside a streamed response
@@ -19,7 +16,8 @@ import { Way } from './way'
  * knowing before somebody reports the second one as a bug.
  *
  * **It is also the answer for any other name under fusion.dev**, which
- * `next.config.ts` sends here, so its ways on go through `Way`.
+ * `next.config.ts` sends to the first of the three, where `HomeLinks` sends
+ * every link to the site's own address.
  */
 export function NotFoundBody() {
   return (
@@ -31,9 +29,15 @@ export function NotFoundBody() {
       </p>
 
       <div className={styles.troubleWays}>
-        <Way path="/">Home</Way>
-        <Way path="/helix">Helix</Way>
-        <Way path="/insights">Insights</Way>
+        <Link data-link="quiet" href="/">
+          Home
+        </Link>
+        <Link data-link="quiet" href="/helix">
+          Helix
+        </Link>
+        <Link data-link="quiet" href="/insights">
+          Insights
+        </Link>
       </div>
     </div>
   )
