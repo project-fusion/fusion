@@ -18,6 +18,11 @@ pub struct Image {
     pub width: u32,
 }
 
+/// The most pixels a picture may have: 512 MB decoded, and a page 2,880 pixels
+/// wide and 46,000 tall. A PNG says its size in its first bytes, so a file of a
+/// hundred bytes can ask for any amount of memory.
+const PIXELS: u64 = 1 << 27;
+
 /// Decodes a PNG file's bytes into RGBA.
 ///
 /// # Errors
@@ -28,6 +33,12 @@ pub fn decode(bytes: &[u8]) -> Result<Image, String> {
     let mut decoder = png::Decoder::new(Cursor::new(bytes));
     decoder.set_transformations(png::Transformations::normalize_to_color8());
     let mut reader = decoder.read_info().map_err(|error| error.to_string())?;
+    let (width, height) = reader.info().size();
+    if u64::from(width) * u64::from(height) > PIXELS {
+        return Err(format!(
+            "the picture is {width} by {height} pixels, which is too large to decode"
+        ));
+    }
     let size = reader
         .output_buffer_size()
         .ok_or_else(|| "the picture is too large to decode".to_string())?;
@@ -117,6 +128,19 @@ mod tests {
             width: 2,
         };
         assert_eq!(decode(&encode(&image).unwrap()).unwrap(), image);
+    }
+
+    #[test]
+    fn a_picture_too_large_to_hold_is_refused_by_its_first_bytes() {
+        let mut bytes = Vec::new();
+        let mut encoder = png::Encoder::new(&mut bytes, 100_000, 100_000);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_chunk(png::chunk::IDAT, &[]).unwrap();
+        drop(writer);
+        let refused = decode(&bytes).unwrap_err();
+        assert!(refused.contains("100000 by 100000 pixels"), "{refused}");
     }
 
     #[test]

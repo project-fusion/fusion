@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # **The pictures a failed check took, on a branch a reviewer can look at
-# before accepting them.** `publish` writes the captures of the reports in
-# `REPORTS` into the baselines of a checkout of the pull request's head, as
-# `/accept` would, commits them onto `visual-preview/<number>`, and links
-# GitHub's comparison of that branch with the head in the pull request's
-# visual comment. `remove` deletes the branch and takes the link away, once
+# before accepting them.** `publish` writes the captures of the run `RUN` into
+# the baselines of a checkout of the pull request's head with the command
+# `/accept` runs, so both take the same reports of the same attempts. It commits
+# them onto `visual-preview/<number>`, and links GitHub's comparison of that
+# branch with the head in the pull request's visual comment. `remove` deletes the branch and takes the link away, once
 # the pictures pass, are accepted, or the pull request closes.
 #
 # **One branch a pull request, pushed over each time**, so a pull request that
 # fails ten times leaves one branch, and nothing piles up. It is never a pull
 # request and runs no workflow: a push made with `GITHUB_TOKEN` starts none.
 #
-# Reads `GH_REPO`, `GH_TOKEN`, `NUMBER`, and for `publish` `HEAD_SHA`,
-# `REPORTS` and `RUN`.
+# Reads `GH_REPO`, `GH_TOKEN`, `NUMBER`, and for `publish` `HEAD_SHA`
+# and `RUN`.
 set -euo pipefail
 
 mode=${1:?publish or remove}
@@ -56,7 +56,15 @@ remove() {
 }
 
 publish() {
-  bun helix/cli/npm/bin.mjs visual accept "$REPORTS" || true
+  # 1 is a run whose failed shots left nothing to accept. Anything else is no
+  # answer, and a link to what an earlier run took would pass for this one's.
+  local status=0
+  bun helix/cli/npm/bin.mjs visual accept --run "$RUN" || status=$?
+  if [ "$status" -gt 1 ]; then
+    echo "::warning::The captures of this run could not be read, so there is no preview."
+    remove
+    return 0
+  fi
   # What `/accept` commits: the pictures and the accessibility snapshots.
   git add -A -- ':(glob)**/*.png' ':(glob)**/*.aria.yml'
   if git diff --cached --quiet; then

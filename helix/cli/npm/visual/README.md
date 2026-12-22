@@ -55,9 +55,11 @@ helix visual compare a.png b.png     compare two PNG files, with no browser
   whose snapshot changed. It reads the report the run left, `.helix/visual`
   unless you name report directories, so nothing is pictured again and each
   baseline is the picture the report showed. `--run` takes a GitHub Actions
-  run by its ID or the address of its page, downloads its `visual-*`
-  artifacts with the [GitHub CLI](https://cli.github.com), and accepts every
-  report in them. Use it when your machine cannot take baselines, such as a
+  run by its ID or the address of its page, downloads its
+  `visual-*` artifacts with the [GitHub CLI](https://cli.github.com), and accepts
+  every report in them. A report is left out once a later attempt of the run has
+  checked the same shard. End the name of an artifact you upload yourself in
+  `-attempt-${{ github.run_attempt }}`, so two attempts never share one. Use it when your machine cannot take baselines, such as a
   Mac when the baselines are taken on Linux: push, let CI fail, and accept the
   run. It refuses a run of a commit other than the one checked out, because
   those captures show other code, unless you pass `--any-commit`. A shot that
@@ -481,10 +483,15 @@ Give each job the least it needs:
 
 **Run the check on `pull_request`.** GitHub then gives a pull request from a fork
 a token that only reads, and no secrets, unless a private repository's settings
-send them. `pull_request_target`, `workflow_run`, and `issue_comment` hold your
-repository's own token, and a fork's pull request can be behind each, so the
-Action refuses to run where one could be. It cannot undo a step before it: do
+send them. The Action also runs on `push`, `merge_group`, `schedule`, and
+`workflow_dispatch`, and on `pull_request_target` and `workflow_run` when your own
+branch started them. It refuses every other event, because a fork's pull request
+could be behind it with your repository's own token. It cannot undo a step before it: do
 not check out a fork's code in such a workflow, or install its packages.
+
+**Do not give `token` permission to write workflows.** An accept writes only
+pictures and accessibility snapshots, and never into `.github`. A token that
+cannot change a workflow keeps that true whatever a run's artifacts hold.
 
 - **`mode: check`** installs Chromium and its system packages from the cache,
   runs `helix visual test`, writes the summary to the job's summary page, and
@@ -497,10 +504,11 @@ not check out a fork's code in such a workflow, or install its packages.
 - **`mode: accept`** runs `helix visual accept --run` on the check run named by
   `run`, and delivers what it wrote the way a retake does. It installs no
   browser. The job needs `permissions: actions: read` to download the run's
-  artifacts. It refuses a run of a fork, a run of a commit other than the one
-  checked out, and a run that passed when it was run again. When a run failed
-  more than once, it can hold the pictures of each attempt, and an accept cannot
-  tell them apart. Look at every picture it wrote before you merge.
+  artifacts. When you ran some jobs of the run again, it takes the newest result of
+  each job. It refuses
+  a run of a fork, a run of a commit other than the one checked out, and a check
+  that ran on `pull_request_target`, `workflow_run`, or `repository_dispatch`.
+  Look at every picture it wrote before you merge.
 - **`push: true`** commits a retake or an accept onto the branch the workflow
   ran on, with `token`, and comments on the branch's open pull request with the
   files it changed. Your pull request then shows each changed picture, and its
@@ -514,7 +522,7 @@ not check out a fork's code in such a workflow, or install its packages.
 `npx --no-install helix` and `npx --no-install playwright` unless you set them.
 
 - **Every check keeps its run record**, the report's `run.json`, as an
-  artifact named `visual-run-<job>-<index>` for `keep` days, 30 unless you set
+  artifact named `visual-run-<job>-<index>-attempt-<n>` for `keep` days, 30 unless you set
   it. Each record names the commit and the branch it ran on.
 - **`history: 30`** reads the records of the last 30 runs of the workflow and
   adds what they say to the summary. It reads them with the workflow's token,
@@ -525,9 +533,10 @@ not check out a fork's code in such a workflow, or install its packages.
 
 A workflow can let a reviewer accept or retake baselines with a comment, using
 only the baselines workflow you already run. This one takes `/accept` and
-`/retake styled/badge site/home` from the repository's owner, members, and
-collaborators, on a branch of the repository. A pull request from a fork is
-passed over. `/accept` finds the last finished check run of the pull request's
+`/retake styled/badge site/home` from anyone who can write to the repository, on
+a branch of it. It asks GitHub for the commenter's access, because a member or a
+collaborator can have read access alone. A pull request from a fork is passed
+over. `/accept` finds the last finished check run of the pull request's
 head commit and accepts its captures. `/retake` takes the entries named again.
 
 ```yaml
@@ -546,15 +555,19 @@ jobs:
     steps:
       - env:
           BODY: ${{ github.event.comment.body }}
+          COMMENTER: ${{ github.event.comment.user.login }}
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.issue.number }}
         run: |
+          may=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$COMMENTER/permission" --jq .permission)
+          [ "$may" = admin ] || [ "$may" = write ] || exit 0
           pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER")
           [ "$(jq -r .head.repo.full_name <<<"$pr")" = "$GITHUB_REPOSITORY" ] || exit 0
           head=$(jq -r .head.ref <<<"$pr")
           if [ "$(head -n 1 <<<"$BODY" | awk '{ print $1 }')" = /accept ]; then
-            run=$(gh run list --workflow visual.yml --commit "$(jq -r .head.sha <<<"$pr")" --status completed --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            sha=$(jq -r .head.sha <<<"$pr")
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/visual.yml/runs?head_sha=$sha&status=completed" --jq '[.workflow_runs[] | select(.head_repository.full_name == env.GITHUB_REPOSITORY)][0].id // empty')
             [ -n "$run" ] && gh workflow run visual-baselines.yml --ref "$head" -f run="$run"
             exit 0
           fi
