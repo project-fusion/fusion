@@ -233,12 +233,8 @@
 /*
  *  The half of the heading the brand paints.
  *
- * **In the brand, and in the muted gray under ink.** A brand is a second tone
- * on its own, and muted it read as washed out, so the site's blue and a brand a
- * reader picks both take the accent. A reader who picks ink has the accent as the
- * ink itself, and beside a heading already in the foreground it was the same
- * color: near-white on white in dark mode, and near-black on black in light. So
- * a theme painted without `data-site-brand` takes `primary-muted`.
+ * **In the accent**, which is the site's blue, or the brand a reader picked.
+ * Muted, it read as washed out.
  */
 .tDisplayAccent {
   color: var(--helix-color-accent);
@@ -249,10 +245,6 @@
      phrase that starts with the last word of the line above it is not a phrase
      any more. Block, so the accent always begins a line, at every width. */
   display: block;
-}
-
-:global(:root[data-helix-theme]:not([data-site-brand])) .tDisplayAccent {
-  color: var(--helix-color-primary-muted);
 }
 
 .tDisplay {

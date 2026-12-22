@@ -101,7 +101,7 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
 
   const phone = usePhone()
   const theme = useSiteTheme(open)
-  const { change, derived } = theme
+  const { change, report } = theme
   const swatch = useRef<HTMLButtonElement | null>(null)
   const setBrand = useCallback((brand: string) => change({ brand }), [change])
 
@@ -162,7 +162,7 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
             inline={phone}
             key={phone ? 'inline' : 'popover'}
             onBrand={setBrand}
-            primary={derived?.primary ?? ''}
+            primary={theme.settings.brand}
             ref={swatch}
             touched={theme.touched}
           />
@@ -174,7 +174,7 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
           name="chroma"
           onInput={(event) => change({ chromaScale: Number(event.currentTarget.value) })}
           show-value
-          style={{ '--slider-track-image': derived?.saturation ?? '' }}
+          style={{ '--slider-track-image': theme.saturation }}
           value={String(theme.settings.chromaScale)}
         ></helix-slider>
 
@@ -193,7 +193,7 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
             the press that makes it inactive hands its focus to the swatch. */}
         <helix-flex align-items="center" gap="sm" justify-content="between">
           <helix-text emphasis="muted" role="status">
-            {derived ? contrastResult(derived) : ''}
+            {report ? contrastResult(report) : ''}
           </helix-text>
           <helix-button
             disabled={!theme.touched || undefined}
