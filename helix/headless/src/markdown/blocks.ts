@@ -12,6 +12,12 @@
  * drawn long before it.
  *
  * Raw HTML is text. A model's reply is not trusted markup.
+ *
+ * **Each line is read once at each level it is nested in.** Whether a line
+ * without a `>` continues the quote above it depends on whether that quote ends
+ * in a paragraph, at any depth. So a reader keeps what is open at every level
+ * and is given one line at a time. Reading the quote again for each such line
+ * took 4.9 seconds for 80 of them under `>>>>` (measured December 22, 2026).
  */
 
 /** How a table column aligns its cells. */
@@ -45,7 +51,7 @@ export interface MarkdownBlocks {
 
 const BLANK = /^[ \t]*$/
 const FENCE = /^( {0,3})(`{3,}|~{3,})(.*)$/
-const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/
+const HEADING = /^ {0,3}(#{1,6})(?:[ \t](.*))?$/
 const RULE = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/
 const QUOTE = /^ {0,3}> ?/
 const MARKER = /^( {0,3})([-+*]|(\d{1,9})([.)]))(?=[ \t]|$)([ \t]*)(.*)$/
@@ -53,7 +59,33 @@ const DELIMITER = /^:?-+:?$/
 const ALERT = /^\[!(caution|important|note|tip|warning)\][ \t]*$/i
 const TASK = /^\[([ xX])\](?:[ \t]+|$)/
 
+/**
+ * How many quotes and lists nest. Past it a marker is text, so a line of a
+ * thousand `>` cannot run the reader, or whatever draws the result, out of stack.
+ */
+const DEEPEST = 100
+
 const blank = (line: string): boolean => BLANK.test(line)
+
+/* A loop, where `/[ \t]+$/` tries again from every space of a long gap. */
+const trimBlanks = (text: string): string => {
+  let end = text.length
+  while (end > 0 && (text[end - 1] === ' ' || text[end - 1] === '\t')) {
+    end -= 1
+  }
+  return text.slice(0, end)
+}
+
+/** A heading's text, without the run of `#` that may close it. */
+const headingText = (rest: string): string => {
+  const text = trimBlanks(rest)
+  let end = text.length
+  while (text[end - 1] === '#') {
+    end -= 1
+  }
+  const closed = end < text.length && end > 0 && blank(text[end - 1] ?? '')
+  return (closed && !blank(text.slice(0, end)) ? text.slice(0, end) : text).trim()
+}
 
 /** The columns of a line's leading whitespace, a tab reaching the next stop of four. */
 export const indentOf = (line: string): number => {
@@ -185,224 +217,370 @@ const interrupts = (line: string): boolean => {
   return marker !== undefined && marker.rest.trim() !== '' && (marker.number ?? 1) === 1
 }
 
-/** Whether the deepest last block of some blocks is a paragraph, which a lazy line continues. */
-const endsInParagraph = (blocks: MarkdownBlock[]): boolean => {
-  const last = blocks.at(-1)
-  if (last?.kind === 'paragraph') {
-    return true
-  }
-  if (last?.kind === 'quote') {
-    return endsInParagraph(last.children)
-  }
-  if (last?.kind === 'list') {
-    return endsInParagraph(last.items.at(-1)?.children ?? [])
-  }
-  return false
+/** Values in the order they came, the last one first to hand, so an older chain still holds. */
+interface Chain<Value> {
+  before: Chain<Value> | undefined
+  value: Value
 }
 
-/** A line continues a paragraph lazily where it starts no block of its own. */
-const lazy = (inner: string[], line: string, next: string | undefined): boolean =>
-  !blank(line) &&
-  !interrupts(line) &&
-  !startsTable(line, next) &&
-  inner.length > 0 &&
-  !blank(inner.at(-1) ?? '') &&
-  endsInParagraph(parseBlocks(inner).blocks)
-
-/** Reads the lines of a fence from `at`, returning the block and the line after it. */
-const readFence = (lines: string[], at: number): [MarkdownBlock, number] => {
-  const match = FENCE.exec(lines[at] ?? '') as RegExpExecArray
-  const indent = (match[1] ?? '').length
-  const fence = match[2] ?? '```'
-  const info = (match[3] ?? '').trim()
-  const closing = new RegExp(`^ {0,3}${fence[0] === '`' ? '`' : '~'}{${fence.length},}[ \\t]*$`)
-  const body: string[] = []
-  let line = at + 1
-  let open = true
-  while (line < lines.length) {
-    const text = lines[line] ?? ''
-    line += 1
-    if (closing.test(text)) {
-      open = false
-      break
-    }
-    body.push(stripIndent(text, indent))
+const listOf = <Value>(chain: Chain<Value> | undefined): Value[] => {
+  const values: Value[] = []
+  for (let link = chain; link; link = link.before) {
+    values.push(link.value)
   }
-  return [{ info, kind: 'code', open, text: body.join('\n') }, line]
+  return values.reverse()
 }
 
-/** Reads a block quote from `at`, with its lazy lines. */
-const readQuote = (lines: string[], at: number): [MarkdownBlock, number] => {
-  const inner: string[] = []
-  let line = at
-  while (line < lines.length) {
-    const text = lines[line] ?? ''
-    const marker = QUOTE.exec(text)
-    if (marker && indentOf(text) < 4) {
-      inner.push(text.slice(marker[0].length))
-    } else if (lazy(inner, text, lines[line + 1])) {
-      inner.push(text)
-    } else {
-      break
+/** A list being read: the items that have ended, and the one still open. */
+interface OpenList {
+  /** The blank lines after the item, which are its own only if it goes on. */
+  blanks: number
+  checked: boolean | undefined
+  inner: Reader
+  items: Chain<MarkdownItem> | undefined
+  kind: 'list'
+  /**
+   * Whether a task is still in the paragraph its `[ ]` starts, which a lazy
+   * line continues whatever the text after the box would be on its own.
+   */
+  lead: boolean
+  marker: Marker
+  start: number | undefined
+}
+
+/** A block that the next line may still add to. */
+type Open =
+  | {
+      body: Chain<string> | undefined
+      closing: RegExp
+      indent: number
+      info: string
+      kind: 'code'
     }
-    line += 1
-  }
-  const children = parseBlocks(inner).blocks
+  | OpenList
+  | { kind: 'paragraph'; lines: Chain<string> }
+  | { inner: Reader; kind: 'quote' }
+  | {
+      align: MarkdownAlign[] | undefined
+      head: string[]
+      kind: 'table'
+      rows: Chain<string[]> | undefined
+    }
+
+/** What some lines come to. Never changed, so the one before a line can be gone back to. */
+interface Read {
+  /** Whether it is one paragraph and that is only an alert's `[!NOTE]`, which draws no text. */
+  alert: boolean
+  closed: Chain<{ block: MarkdownBlock; start: number }> | undefined
+  open: Open | undefined
+  /** Whether the deepest last block is a paragraph, which a lazy line continues. */
+  paragraph: boolean
+  /** The line the open block starts on. */
+  start: number
+}
+
+/** The lines of one level, read so far. */
+interface Reader {
+  /** What the lines before the last one come to. */
+  before: Read
+  /** How many quotes and lists these lines are inside. */
+  depth: number
+  last: string | undefined
+  now: Read
+  size: number
+}
+
+const NOTHING: Read = {
+  alert: false,
+  closed: undefined,
+  open: undefined,
+  paragraph: false,
+  start: 0,
+}
+
+const readerAt = (depth: number): Reader => ({
+  before: NOTHING,
+  depth,
+  last: undefined,
+  now: NOTHING,
+  size: 0,
+})
+
+/** A quote's block. One that starts with `[!NOTE]` is an alert, and the rest is its text. */
+const quoteOf = (children: MarkdownBlock[]): MarkdownBlock => {
   const first = children[0]
-  const firstLine = first?.kind === 'paragraph' ? (first.text.split('\n')[0] ?? '') : ''
+  if (first?.kind !== 'paragraph') {
+    return { children, kind: 'quote' }
+  }
+  const [firstLine = '', ...others] = first.text.split('\n')
   const alert = ALERT.exec(firstLine.trim())
-  if (alert && first?.kind === 'paragraph') {
-    const rest = first.text.split('\n').slice(1).join('\n')
-    return [
-      {
-        alert: (alert[1] ?? 'note').toLowerCase() as MarkdownAlertKind,
-        children:
-          rest.trim() === ''
-            ? children.slice(1)
-            : [{ kind: 'paragraph', text: rest }, ...children.slice(1)],
-        kind: 'quote',
-      },
-      line,
-    ]
+  if (!alert) {
+    return { children, kind: 'quote' }
   }
-  return [{ children, kind: 'quote' }, line]
+  const text = others.join('\n')
+  return {
+    alert: (alert[1] ?? 'note').toLowerCase() as MarkdownAlertKind,
+    children:
+      text.trim() === '' ? children.slice(1) : [{ kind: 'paragraph', text }, ...children.slice(1)],
+    kind: 'quote',
+  }
 }
 
-/** Reads a list from `at`: its items, the blank lines between them, and each item's own lines. */
-const readList = (lines: string[], at: number): [MarkdownBlock, number] => {
-  const first = markerOf(lines[at] ?? '') as Marker
-  const ordered = first.number !== undefined
-  const items: MarkdownItem[] = []
-  let line = at
-  while (line < lines.length) {
-    const marker = markerOf(lines[line] ?? '')
-    if (!marker || marker.bullet !== first.bullet || indentOf(lines[line] ?? '') > 3) {
-      break
+const itemOf = (list: OpenList): MarkdownItem => {
+  const item: MarkdownItem = { children: blocksOf(list.inner.now).blocks }
+  if (list.checked !== undefined) {
+    item.checked = list.checked
+  }
+  return item
+}
+
+/** An open block as it is if no more lines come. */
+const blockOf = (open: Open): MarkdownBlock => {
+  switch (open.kind) {
+    case 'code':
+      return { info: open.info, kind: 'code', open: true, text: listOf(open.body).join('\n') }
+    case 'list':
+      return {
+        items: [...listOf(open.items), itemOf(open)],
+        kind: 'list',
+        ordered: open.start !== undefined,
+        start: open.start ?? 1,
+      }
+    case 'paragraph':
+      return { kind: 'paragraph', text: trimBlanks(listOf(open.lines).join('\n')) }
+    case 'quote':
+      return quoteOf(blocksOf(open.inner.now).blocks)
+    case 'table':
+      return { align: open.align ?? [], head: open.head, kind: 'table', rows: listOf(open.rows) }
+  }
+}
+
+const blocksOf = (read: Read): MarkdownBlocks => {
+  const { closed } = read.open ? close(read, blockOf(read.open)) : read
+  const placed = listOf(closed)
+  return { blocks: placed.map(({ block }) => block), starts: placed.map(({ start }) => start) }
+}
+
+/** The open block ended as `block`. */
+const close = (read: Read, block: MarkdownBlock): Read => ({
+  ...read,
+  closed: { before: read.closed, value: { block, start: read.start } },
+  open: undefined,
+})
+
+/** The same read with its last block now `open`. */
+const withOpen = (read: Read, open: Open): Read => {
+  let { alert } = read
+  let paragraph = false
+  if (open.kind === 'paragraph') {
+    const text = open.lines.value.trim()
+    alert = open.lines.before ? alert && text === '' : !read.closed && ALERT.test(text)
+    paragraph = true
+  } else {
+    alert = false
+    if (open.kind === 'quote') {
+      paragraph = open.inner.now.paragraph && !open.inner.now.alert
+    } else if (open.kind === 'list') {
+      paragraph = open.inner.now.paragraph
     }
-    const inner = [marker.rest]
-    line += 1
-    while (line < lines.length) {
-      const text = lines[line] ?? ''
+  }
+  return { ...read, alert, open, paragraph }
+}
+
+/** Whether a line that starts no block of its own continues the paragraph some lines end in. */
+const endsInText = (inner: Reader): boolean => inner.now.paragraph && !blank(inner.last ?? '')
+
+/** A list whose open item starts with `marker`. */
+const startItem = (
+  marker: Marker,
+  depth: number,
+  list?: { items: Chain<MarkdownItem>; start: number | undefined },
+): OpenList => {
+  const task = TASK.exec(marker.rest)
+  return {
+    blanks: 0,
+    checked: task ? task[1] !== ' ' : undefined,
+    inner: addLine(readerAt(depth + 1), task ? marker.rest.slice(task[0].length) : marker.rest),
+    items: list?.items,
+    kind: 'list',
+    lead: task !== null,
+    marker,
+    start: list ? list.start : marker.number,
+  }
+}
+
+/** The list with one more line in its open item. */
+const addToItem = (list: OpenList, line: string): OpenList => ({
+  ...list,
+  blanks: 0,
+  inner: addLine(list.inner, line),
+  lead: list.lead && !blank(line) && !interrupts(line) && !startsTable(list.inner.last ?? '', line),
+})
+
+/** Starts the block that `text` starts, everything before it closed. */
+const begin = (read: Read, text: string, at: number, depth: number, table: boolean): Read => {
+  const from: Read = { ...read, start: at }
+  const paragraph = (): Read =>
+    withOpen(from, {
+      kind: 'paragraph',
+      lines: { before: undefined, value: text.replace(/^[ \t]+/, '') },
+    })
+  if (indentOf(text) > 3) {
+    return paragraph()
+  }
+  const fence = FENCE.exec(text)
+  if (fence) {
+    const [, lead = '', run = '```', info = ''] = fence
+    if (run[0] === '~' || !info.includes('`')) {
+      return withOpen(from, {
+        body: undefined,
+        closing: new RegExp(`^ {0,3}${run[0]}{${run.length},}[ \\t]*$`),
+        indent: lead.length,
+        info: info.trim(),
+        kind: 'code',
+      })
+    }
+  }
+  const heading = HEADING.exec(text)
+  if (heading) {
+    const [, run = '#', rest = ''] = heading
+    return close(
+      { ...from, alert: false, paragraph: false },
+      { kind: 'heading', level: run.length, text: headingText(rest) },
+    )
+  }
+  if (RULE.test(text)) {
+    return close({ ...from, alert: false, paragraph: false }, { kind: 'rule' })
+  }
+  if (depth < DEEPEST) {
+    const quote = QUOTE.exec(text)
+    if (quote) {
+      const inner = addLine(readerAt(depth + 1), text.slice(quote[0].length))
+      return withOpen(from, { inner, kind: 'quote' })
+    }
+    const marker = markerOf(text)
+    if (marker) {
+      return withOpen(from, startItem(marker, depth))
+    }
+  }
+  if (table) {
+    return withOpen(from, {
+      align: undefined,
+      head: cellsOf(text),
+      kind: 'table',
+      rows: undefined,
+    })
+  }
+  return paragraph()
+}
+
+/**
+ * What some lines come to with one more. `untabled` is given where the line
+ * after `text` makes it a table's header: it is what `text` came to before that
+ * was known, and still does where the block it is in takes it either way.
+ */
+const advance = (read: Read, text: string, at: number, depth: number, untabled?: Read): Read => {
+  const { open } = read
+  const table = untabled !== undefined
+  switch (open?.kind) {
+    case 'code':
+      if (open.closing.test(text)) {
+        return close(read, { ...blockOf(open), open: false } as MarkdownBlock)
+      }
+      return withOpen(read, {
+        ...open,
+        body: { before: open.body, value: stripIndent(text, open.indent) },
+      })
+    case 'list': {
       if (blank(text)) {
-        let ahead = line
-        while (ahead < lines.length && blank(lines[ahead] ?? '')) {
-          ahead += 1
-        }
-        /* A blank line belongs to the item when the item goes on after it. */
-        if (ahead < lines.length && indentOf(lines[ahead] ?? '') >= marker.content) {
-          inner.push('')
-          line += 1
-          continue
-        }
-        break
+        return withOpen(read, { ...open, blanks: open.blanks + 1 })
       }
-      if (indentOf(text) >= marker.content) {
-        inner.push(stripIndent(text, marker.content))
-      } else if (!markerOf(text) && lazy(inner, text, lines[line + 1])) {
-        inner.push(text)
-      } else {
-        break
+      if (indentOf(text) >= open.marker.content) {
+        if (untabled) {
+          return untabled
+        }
+        let list = open
+        for (let blanks = open.blanks; blanks > 0; blanks -= 1) {
+          list = addToItem(list, '')
+        }
+        return withOpen(read, addToItem(list, stripIndent(text, open.marker.content)))
       }
-      line += 1
-    }
-    const task = TASK.exec(inner[0] ?? '')
-    if (task) {
-      inner[0] = (inner[0] ?? '').slice(task[0].length)
-    }
-    const item: MarkdownItem = { children: parseBlocks(inner).blocks }
-    if (task) {
-      item.checked = task[1] !== ' '
-    }
-    items.push(item)
-    /* Blank lines between two items of the same list. */
-    let ahead = line
-    while (ahead < lines.length && blank(lines[ahead] ?? '')) {
-      ahead += 1
-    }
-    const next = markerOf(lines[ahead] ?? '')
-    if (ahead === line || !next || next.bullet !== first.bullet) {
-      if (ahead === line) {
-        continue
+      const marker = markerOf(text)
+      if (marker?.bullet === open.marker.bullet) {
+        return (
+          untabled ??
+          withOpen(
+            read,
+            startItem(marker, depth, {
+              items: { before: open.items, value: itemOf(open) },
+              start: open.start,
+            }),
+          )
+        )
+      }
+      if (
+        !marker &&
+        !table &&
+        open.blanks === 0 &&
+        (open.lead || endsInText(open.inner)) &&
+        !interrupts(text)
+      ) {
+        return withOpen(read, addToItem(open, text))
       }
       break
     }
-    line = ahead
+    case 'paragraph':
+      if (!blank(text) && !table && !interrupts(text)) {
+        const value = text.replace(/^[ \t]+/, '')
+        return withOpen(read, { ...open, lines: { before: open.lines, value } })
+      }
+      break
+    case 'quote': {
+      const marker = QUOTE.exec(text)
+      if (marker) {
+        return (
+          untabled ??
+          withOpen(read, { ...open, inner: addLine(open.inner, text.slice(marker[0].length)) })
+        )
+      }
+      if (!blank(text) && !table && endsInText(open.inner) && !interrupts(text)) {
+        return withOpen(read, { ...open, inner: addLine(open.inner, text) })
+      }
+      break
+    }
+    case 'table':
+      if (open.align === undefined) {
+        return withOpen(read, { ...open, align: delimiterOf(text, open.head.length) ?? [] })
+      }
+      if (!blank(text) && !interrupts(text)) {
+        const cells = cellsOf(text)
+        const value = open.head.map((_, column) => cells[column] ?? '')
+        return withOpen(read, { ...open, rows: { before: open.rows, value } })
+      }
+      break
   }
-  return [{ items, kind: 'list', ordered, start: first.number ?? 1 }, line]
+  const closed = open ? close(read, blockOf(open)) : read
+  return blank(text) ? closed : begin(closed, text, at, depth, table)
 }
 
-/** Reads a table from `at`, its header and delimiter rows already known to be there. */
-const readTable = (lines: string[], at: number): [MarkdownBlock, number] => {
-  const head = cellsOf(lines[at] ?? '')
-  const align = delimiterOf(lines[at + 1], head.length) ?? []
-  const rows: string[][] = []
-  let line = at + 2
-  while (line < lines.length) {
-    const text = lines[line] ?? ''
-    if (blank(text) || interrupts(text)) {
-      break
-    }
-    const cells = cellsOf(text)
-    rows.push(head.map((_, column) => cells[column] ?? ''))
-    line += 1
-  }
-  return [{ align, head, kind: 'table', rows }, line]
-}
-
-/** Reads a paragraph from `at`: every line up to a blank one or one that starts a block. */
-const readParagraph = (lines: string[], at: number): [MarkdownBlock, number] => {
-  const body = [(lines[at] ?? '').replace(/^[ \t]+/, '')]
-  let line = at + 1
-  while (line < lines.length) {
-    const text = lines[line] ?? ''
-    if (blank(text) || interrupts(text) || startsTable(text, lines[line + 1])) {
-      break
-    }
-    body.push(text.replace(/^[ \t]+/, ''))
-    line += 1
-  }
-  return [{ kind: 'paragraph', text: body.join('\n').replace(/[ \t]+$/, '') }, line]
+/**
+ * The reader with one more line. A table shows only in the line under its
+ * header, so the header is read again, from what came before it, once that
+ * line is here.
+ */
+const addLine = ({ before, depth, last, now, size }: Reader, text: string): Reader => {
+  const from =
+    last !== undefined && startsTable(last, text)
+      ? advance(before, last, size - 1, depth, now)
+      : now
+  return { before: from, depth, last: text, now: advance(from, text, size, depth), size: size + 1 }
 }
 
 /** Every block of some lines, in order, and the line each starts on. */
 export const parseBlocks = (lines: string[]): MarkdownBlocks => {
-  const blocks: MarkdownBlock[] = []
-  const starts: number[] = []
-  let line = 0
-  while (line < lines.length) {
-    const text = lines[line] ?? ''
-    if (blank(text)) {
-      line += 1
-      continue
-    }
-    starts.push(line)
-    let read: [MarkdownBlock, number]
-    if (indentOf(text) > 3) {
-      read = readParagraph(lines, line)
-    } else if (
-      FENCE.test(text) &&
-      !(text.trimStart().startsWith('`') && /`/.test(FENCE.exec(text)?.[3] ?? ''))
-    ) {
-      read = readFence(lines, line)
-    } else if (HEADING.test(text)) {
-      const match = HEADING.exec(text) as RegExpExecArray
-      read = [
-        { kind: 'heading', level: (match[1] ?? '#').length, text: (match[2] ?? '').trim() },
-        line + 1,
-      ]
-    } else if (RULE.test(text)) {
-      read = [{ kind: 'rule' }, line + 1]
-    } else if (QUOTE.test(text)) {
-      read = readQuote(lines, line)
-    } else if (markerOf(text)) {
-      read = readList(lines, line)
-    } else if (startsTable(text, lines[line + 1])) {
-      read = readTable(lines, line)
-    } else {
-      read = readParagraph(lines, line)
-    }
-    blocks.push(read[0])
-    line = read[1]
+  let reader = readerAt(0)
+  for (const line of lines) {
+    reader = addLine(reader, line)
   }
-  return { blocks, starts }
+  return blocksOf(reader.now)
 }

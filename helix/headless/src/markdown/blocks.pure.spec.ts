@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { cellsOf, parseBlocks } from './blocks.js'
+import { cellsOf, type MarkdownBlock, parseBlocks } from './blocks.js'
 
 const blocks = (text: string) => parseBlocks(text.split('\n')).blocks
 
@@ -109,6 +109,82 @@ describe('parseBlocks', () => {
   test('reads a table that interrupts a paragraph, and no table without its delimiter row', () => {
     expect(blocks('text\n| a |\n| - |').map((block) => block.kind)).toEqual(['paragraph', 'table'])
     expect(blocks('| a | b |\n| - |').map((block) => block.kind)).toEqual(['paragraph'])
+  })
+
+  test('continues a paragraph several quotes deep, and ends it as each level does', () => {
+    expect(blocks('>> a\nlazy\n> - b\nlazy\n>\nout')).toEqual([
+      {
+        children: [
+          { children: [{ kind: 'paragraph', text: 'a\nlazy' }], kind: 'quote' },
+          {
+            items: [{ children: [{ kind: 'paragraph', text: 'b\nlazy' }] }],
+            kind: 'list',
+            ordered: false,
+            start: 1,
+          },
+        ],
+        kind: 'quote',
+      },
+      { kind: 'paragraph', text: 'out' },
+    ])
+  })
+
+  test('reads a line that a lazy line would continue as a table where a delimiter row follows', () => {
+    expect(blocks('> a\n| b |\n| - |').map((block) => block.kind)).toEqual(['quote', 'table'])
+    expect(blocks('- a\n| b |\n| - |').map((block) => block.kind)).toEqual(['list', 'table'])
+  })
+
+  test('continues a task whose text is a heading, as the paragraph its box starts', () => {
+    expect(blocks('- [ ] # a\nlazy')).toEqual([
+      {
+        items: [
+          {
+            checked: false,
+            children: [
+              { kind: 'heading', level: 1, text: 'a' },
+              { kind: 'paragraph', text: 'lazy' },
+            ],
+          },
+        ],
+        kind: 'list',
+        ordered: false,
+        start: 1,
+      },
+    ])
+  })
+
+  test("closes a heading's text at its run of hashes", () => {
+    const text = (line: string) => {
+      const [block] = blocks(line)
+      return block?.kind === 'heading' ? block.text : undefined
+    }
+    expect(text('# a ##  ')).toBe('a')
+    expect(text('# a#')).toBe('a#')
+    expect(text('# a ## #')).toBe('a ##')
+    expect(text('# #')).toBe('#')
+    expect(text('#')).toBe('')
+  })
+
+  /* Reading the quote again for each line took 4.9 seconds for 80 lines, and
+     about 20 times as long for twice as many. */
+  test('reads a nested quote with thousands of lazy lines at once', () => {
+    const start = performance.now()
+    const [quote] = blocks(`>>>> wrote${'\nwrapped words'.repeat(3000)}`)
+    expect(performance.now() - start).toBeLessThan(2000)
+    expect(JSON.stringify(quote).match(/wrapped/g)?.length).toBe(3000)
+  })
+
+  test('reads quotes and lists nested past the deepest level as text', () => {
+    const depthOf = (block: MarkdownBlock | undefined): number => {
+      if (block?.kind === 'quote') {
+        return 1 + depthOf(block.children[0])
+      }
+      return block?.kind === 'list' ? 1 + depthOf(block.items[0]?.children[0]) : 0
+    }
+    for (const marker of ['>', '- ', '1. ']) {
+      const [block] = blocks(`${marker.repeat(20_000)}a`)
+      expect(depthOf(block)).toBe(100)
+    }
   })
 
   test('says where each top-level block starts', () => {
