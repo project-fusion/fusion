@@ -1,18 +1,14 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { BrandPicker } from '@/components/brand-picker/brand-picker'
 import type { ApiTier } from '@/hooks/use-api-tier/use-api-tier'
-import { forgetSiteTheme, readSiteTheme } from '@/utils/site-theme/site-theme'
-
-/* Re-exported, because the preview's theme toolbar writes the same preference
-   and two components holding the same string is how they drift. The value
-   itself lives in a plain module: the root layout needs it on the server to
-   build its pre-paint script, and a `'use client'` file cannot hand a server
-   component a string. */
-export { COLOR_MODE_KEY as STORAGE_KEY } from '@/utils/color-mode/color-mode'
-
+import { useSiteTheme } from '@/hooks/use-site-theme/use-site-theme'
 import { type ColorMode, COLOR_MODE_KEY as STORAGE_KEY } from '@/utils/color-mode/color-mode'
 
 import { MOTION_KEY, type Motion } from '@/utils/motion/motion'
+import { PREFERENCES_EVENT } from '@/utils/preferences-event/preferences-event'
+import { BOUNDS } from '@/utils/theme-defaults/theme-defaults'
+import styles from './preferences.module.css'
 
 const TIER_KEY = 'fusion-api-tier'
 
@@ -51,6 +47,22 @@ const applyTier = (tier: ApiTier): void => {
     return
   }
   document.documentElement.dataset.apiTier = tier
+}
+
+/** What the engine found when it measured the reader's palette, as one line. */
+const contrastResult = ({
+  collisions,
+  violations,
+}: {
+  collisions: readonly string[]
+  violations: readonly string[]
+}): string => {
+  if (violations.length > 0) {
+    return violations.length === 1
+      ? '1 pair fails contrast'
+      : `${violations.length} pairs fail contrast`
+  }
+  return collisions.length > 0 ? 'Roles too close to tell apart' : 'Every pair passes contrast'
 }
 
 interface Props {
@@ -114,19 +126,17 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
     window.localStorage.setItem(STORAGE_KEY, next)
   }
 
-  /**
-   * Whether there is a theme to offer to forget.
-   *
-   * Read when the drawer opens rather than once on mount: the reader can derive
-   * a palette on the landing page with this drawer closed and open it a moment
-   * later, and a flag read at mount would say there was nothing to reset.
-   */
-  const [themed, setThemed] = useState(false)
+  const theme = useSiteTheme(open)
+  const { change, derived } = theme
+  const swatch = useRef<HTMLButtonElement | null>(null)
+  const setBrand = useCallback((brand: string) => change({ brand }), [change])
+
+  /* A page opens it too, as the home page's Make It Yours does. */
   useEffect(() => {
-    if (open) {
-      setThemed(readSiteTheme() !== null)
-    }
-  }, [open])
+    const show = () => onOpenChange(true)
+    window.addEventListener(PREFERENCES_EVENT, show)
+    return () => window.removeEventListener(PREFERENCES_EVENT, show)
+  }, [onOpenChange])
 
   const chooseMotion = (next: Motion) => {
     setMotion(next)
@@ -147,6 +157,7 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
        black page, darker than a card (round 18). The command palette keeps its
        glass; it opens over the page, not in place of another panel. */
     <helix-drawer
+      class={styles.drawer}
       dismissible
       label="Preferences"
       onhelix-before-close={() => onOpenChange(false)}
@@ -176,6 +187,56 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
           <helix-toggle value="dark">Dark</helix-toggle>
         </helix-toggle-group>
 
+        <helix-flex align-items="start" direction="column" gap="xs">
+          <helix-text scale="label">Brand color</helix-text>
+          <BrandPicker
+            brand={theme.settings.brand}
+            onBrand={setBrand}
+            primary={derived?.primary ?? ''}
+            ref={swatch}
+            touched={theme.touched}
+          />
+        </helix-flex>
+
+        <helix-slider
+          {...BOUNDS.chromaScale}
+          label="Saturation"
+          name="chroma"
+          onInput={(event) => change({ chromaScale: Number(event.currentTarget.value) })}
+          show-value
+          style={{ '--slider-track-image': derived?.saturation ?? '' }}
+          value={String(theme.settings.chromaScale)}
+        ></helix-slider>
+
+        <helix-slider
+          {...BOUNDS.radius}
+          label="Corner radius"
+          name="radius"
+          onInput={(event) => change({ radius: Number(event.currentTarget.value) })}
+          show-value
+          value={String(theme.settings.radius)}
+        ></helix-slider>
+
+        {/* **What the engine reports is its failures**, so that is what this
+            says, and never a count of the pairs that pass. Reset stays in place
+            and goes inactive, so nothing under it moves as a reader drags, and
+            the press that makes it inactive hands its focus to the swatch. */}
+        <helix-flex align-items="center" gap="sm" justify-content="between">
+          <helix-text emphasis="muted" role="status">
+            {derived ? contrastResult(derived) : ''}
+          </helix-text>
+          <helix-button
+            disabled={!theme.touched || undefined}
+            emphasis="subtle"
+            onClick={() => {
+              theme.reset()
+              swatch.current?.focus()
+            }}
+          >
+            Reset
+          </helix-button>
+        </helix-flex>
+
         {/* **The way to stop the light behind a page**, which moves on its own
             for as long as the page is open. Here, where the reader can reach
             it from any page, rather than as a button over the light itself.
@@ -202,33 +263,6 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
           <helix-toggle value="headless">Headless</helix-toggle>
           <helix-toggle value="styled">Styled</helix-toggle>
         </helix-toggle-group>
-
-        {/*
-         * *Only when there is one, because a reset with nothing to reset is a
-         *             control that reports the feature rather than offering it.** A reader
-         *             who has never touched the theme controls should not have to work out
-         *             what "site theme" means here to conclude it does not concern them.
-         */}
-        {themed && (
-          <helix-flex direction="column" gap="xs">
-            <helix-text scale="label">Site theme</helix-text>
-            {/* **`subtle` rather than `outlined`, which light mode decided.** On
-                the drawer's near-white ground an outlined control is a hairline
-                and a transparent fill: the button reads as a disabled slab
-                rather than as something to press, which is the whole of what it
-                is here. A subtle fill gives it a surface of its own to sit on,
-                and it is what the toggle groups above already stand on. */}
-            <helix-button
-              emphasis="subtle"
-              onClick={() => {
-                forgetSiteTheme()
-                setThemed(false)
-              }}
-            >
-              Reset to the default palette
-            </helix-button>
-          </helix-flex>
-        )}
       </helix-flex>
     </helix-drawer>
   )
