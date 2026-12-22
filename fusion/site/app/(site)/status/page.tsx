@@ -10,7 +10,7 @@ import {
   longDay,
   readStatus,
   recentIncidents,
-  share,
+  uptime,
   when,
 } from './status'
 
@@ -52,10 +52,6 @@ export default async function Page() {
   const began = status ? checksBegan(status) : null
   const incidents = recentIncidents(INCIDENTS, now)
   const open = incidents.filter((incident) => !incident.resolved)
-  /* The window the bars cover starts 29 days before today, so a first probe
-     inside it means the history is shorter than the bars. */
-  const windowStart = new Date(now - 29 * 86_400_000).toISOString().slice(0, 10)
-  const since = began && began > windowStart ? began : null
 
   return (
     <>
@@ -85,7 +81,6 @@ export default async function Page() {
             <div className={styles.list} data-material="glass" data-substrate>
               {status.components.map((component) => {
                 const days = lastThirtyDays(component.days, now)
-                const total = share(component.days)
                 return (
                   <div className={styles.row} key={component.name}>
                     <div className={styles.head}>
@@ -117,7 +112,7 @@ export default async function Page() {
                         30 days ago
                       </helix-text>
                       <helix-text class={styles.uptime} scale="caption">
-                        {total ? `${total} uptime` : 'No checks yet'}
+                        {uptime(component.days, now)}
                       </helix-text>
                       <helix-text emphasis="muted" scale="caption">
                         Today
@@ -127,11 +122,6 @@ export default async function Page() {
                 )
               })}
             </div>
-            {since ? (
-              <helix-text as="p" class={styles.note} emphasis="muted" scale="caption">
-                Checks began on {longDay(since)}. Days before that have no checks.
-              </helix-text>
-            ) : null}
           </div>
         </section>
       ) : null}
