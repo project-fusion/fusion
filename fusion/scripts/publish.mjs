@@ -8,6 +8,9 @@
  * and integrity hash for integrity hash, so "the tests passed" is a statement
  * about the artifact rather than about a build that preceded another build.
  *
+ * With `--from`, each tarball is compressed again from what was checked, so its
+ * contents are the packed ones and its hash can differ.
+ *
  * **Promotion moves a tag, it does not republish.** Staging publishes at the
  * real version under `next`; promotion is `npm dist-tag add pkg@version latest`
  * and nothing is rebuilt. The obvious alternative, a `0.0.1-staging` version
