@@ -3,8 +3,9 @@
  * Vendors Google's font catalog as a typed list the theme builder can offer.
  *
  * **A bigger list, not a new dependency**, which is the whole of why this is
- * allowed. The builder already fetches `fonts.googleapis.com` at runtime and
- * already argues why: a preview is not a deployment, what matters is what the
+ * allowed. The site already reads the faces from Google at runtime, in
+ * `app/design/theme/faces`, and serves only the families listed here. A
+ * preview is not a deployment: what matters is what the
  * emitted artifact does to a *consumer's* page, and that artifact names the
  * family and leaves the loading to whoever pastes it. That
  * policy does not change shape at two thousand families. What changes is that a reader
