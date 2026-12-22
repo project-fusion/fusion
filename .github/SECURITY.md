@@ -8,6 +8,10 @@ repository or at
 It opens a draft advisory that only you and we can read, and it is the fastest
 path to someone who can fix the problem.
 
+For the Fusion app, Folio, or Hartley, write to
+[security@fusion.dev](mailto:security@fusion.dev):
+[what to report and how to test](https://fusion.dev/company/security).
+
 Do not open a public issue for a vulnerability. An issue is world readable the
 moment it is filed, which tells everyone else before it tells us.
 

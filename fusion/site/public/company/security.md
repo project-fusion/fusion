@@ -3,7 +3,7 @@ description: How we protect your account and your data, and how to report a secu
 kicker: Company
 path: /company/security
 title: Security
-updated: 2026-12-13
+updated: 2026-12-22
 ---
 
 This page covers the Fusion app at app.fusion.dev, Folio, and the services they
@@ -11,15 +11,36 @@ use.
 
 ## Report a Security Problem
 
-Write to [security@fusion.dev](mailto:security@fusion.dev). Include:
+Write to [security@fusion.dev](mailto:security@fusion.dev). For Helix, Cortex, or
+anything else in our public repository, you can also [report it privately on
+GitHub](https://github.com/project-fusion/fusion/security/advisories/new).
+Include:
 
 - What you found, and where.
 - The steps that show it.
 - What someone could do with it.
 
-Please test only with an account and data of your own. If you reach data that
-is not yours, stop there and tell us what you saw. Do not publish the problem
-until we have fixed it. We do not pay rewards for reports.
+We aim to reply within two working days. We tell you whether we think it is a
+vulnerability, what we intend to do, and by when.
+
+### What to Report
+
+- The Fusion app at app.fusion.dev, and the services behind it.
+- Folio, and the way it serves Sites. For the content of a Site, write to its
+  owner.
+- This website.
+- Hartley, Helix, Cortex, and every package we publish under `@fusion.dev`.
+
+### How to Test
+
+- Test only with an account and data of your own.
+- If you reach data that is not yours, stop there and tell us what you saw.
+- Do not run denial of service tests, send spam, or try to trick people into
+  giving you access.
+- Do not publish the problem until we have fixed it.
+
+We do not pay rewards for reports. We credit you when we publish the fix, unless
+you ask us not to.
 
 The same address is in our [security.txt](https://fusion.dev/.well-known/security.txt).
 
