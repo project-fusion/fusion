@@ -36,7 +36,11 @@
 //!   (`Options::apart`), in a batch of trustable items shown only facts at
 //!   [`Trust::Workspace`] or above, so no other words reach it: the model
 //!   chooses which episodes a fact cites;
-//! - it contests no fact the organization trusts more;
+//! - the worker finished checking each for a contest: until it has, the
+//!   item waits in `policy_waiting`, for [`WAITS`] at most, and is asked
+//!   about again after each pass that checks facts;
+//! - it is in no open contest with a fact the organization trusts more. A
+//!   contest found later holds the facts again;
 //! - it is in a project the source is approved for;
 //! - it names nothing in [`ALWAYS_HELD`]: legal standing, money, people,
 //!   clients, security;
@@ -111,6 +115,22 @@ pub const FIRST_SENT_STEP: &str = "
     ON CONFLICT (source, key) DO NOTHING;
 ";
 
+/// The items a standing policy may yet raise: read apart, with a fact whose
+/// contest check had not finished. `trusted_at` is the policy they were read
+/// under, so one turned off and on again raises nothing from before.
+pub(crate) const WAITING_STEP: &str = "
+    CREATE TABLE IF NOT EXISTS policy_waiting (
+        episode UUID PRIMARY KEY,
+        trusted_at TIMESTAMPTZ NOT NULL,
+        since TIMESTAMPTZ NOT NULL
+    );
+";
+
+/// How long an item waits for its facts' contest checks before it is left
+/// held for a person: a check that keeps failing is parked, and never
+/// finishes by itself.
+pub const WAITS: Duration = Duration::days(7);
+
 /// The kinds of item a policy can trust: a decision's answer, sent as its
 /// own item, the owner's words alone.
 pub const TRUSTABLE: &[&str] = &["answer"];
@@ -161,11 +181,10 @@ pub struct Trusting {
     pub kinds: Vec<String>,
 }
 
-fn failed(error: impl std::fmt::Display) -> Refusal {
-    let _ = error;
-    Refusal::new(
-        500,
-        "storage",
+#[allow(clippy::needless_pass_by_value, reason = "it is passed to map_err")]
+fn failed<E: std::error::Error + 'static>(error: E) -> Refusal {
+    crate::logged::failed(
+        &error,
         "The organization's trust policies could not be read.",
     )
 }
@@ -322,20 +341,41 @@ pub async fn apart(held: &Database, episodes: &[Id]) -> HashSet<Id> {
     read.await.unwrap_or_default().into_iter().map(Id).collect()
 }
 
+/// What the facts drawn from an episode say about raising it.
+enum Drawn {
+    /// Every one passes: the current ones.
+    Clean(Vec<Id>),
+    /// Every one passes but for a contest check that has not finished.
+    Unchecked,
+    /// One fails, or none was drawn.
+    Refused,
+    /// They could not be read now.
+    Unread,
+}
+
 /// The facts drawn from `episode`, where a policy may raise it: each one's
-/// every episode read apart in this pass, contesting nothing, in an approved
-/// project, and saying nothing always held. None where any fails.
-async fn clean_facts(
+/// every episode read apart, in an approved project, saying nothing always
+/// held, contesting nothing and contested by nothing trusted more, and the
+/// contest check of each current one finished.
+async fn drawn(
+    held: &Database,
     store: &Postgres,
     grant: &sources::Grant,
     episode: Id,
     apart: &HashSet<Id>,
-) -> Option<Vec<Id>> {
+) -> Drawn {
+    let Ok(facts) = store.derived_from(&[episode]).await else {
+        return Drawn::Unread;
+    };
     let mut clean = Vec::new();
-    for fact in store.derived_from(&[episode]).await.ok()? {
+    for fact in facts {
         // Every fact on the episode is raised with it, a replaced one too,
         // which a later change could bring back: each must pass.
-        let found = store.fact(fact).await.ok()??;
+        let found = match store.fact(fact).await {
+            Ok(Some(found)) => found,
+            Ok(None) => return Drawn::Refused,
+            Err(_) => return Drawn::Unread,
+        };
         let in_scope = matches!(&found.scope, Scope::Project(name) if grant.scopes.contains(name));
         let read_apart = found
             .derived_from
@@ -343,17 +383,124 @@ async fn clean_facts(
             .chain(found.reinforced_by.iter())
             .all(|one| apart.contains(one));
         if !in_scope || !read_apart || found.contests.is_some() || always_held(&found.content) {
-            return None;
+            return Drawn::Refused;
         }
         if found.superseded_by.is_none() {
             clean.push(fact);
         }
     }
-    (!clean.is_empty()).then_some(clean)
+    if clean.is_empty() {
+        return Drawn::Refused;
+    }
+    let ids: Vec<Uuid> = clean.iter().map(|fact| fact.0).collect();
+    let (Ok(checked), Ok(outranked)) = (
+        crate::contests::checked(held, &ids).await,
+        outranked(held, &[episode.0]).await,
+    ) else {
+        return Drawn::Unread;
+    };
+    if !outranked.is_empty() {
+        return Drawn::Refused;
+    }
+    if ids.iter().any(|id| !checked.contains(id)) {
+        return Drawn::Unchecked;
+    }
+    Drawn::Clean(clean)
+}
+
+/// Of `episodes`, those a current fact of which is in an open contest,
+/// whichever side began it, with a current fact trusted more than
+/// [`Trust::Tool`] and more than itself: what a policy may not hold raised.
+async fn outranked(held: &Database, episodes: &[Uuid]) -> Result<HashSet<Uuid>, Refusal> {
+    if episodes.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let mut tx = held.begin().await.map_err(failed)?;
+    let found: Vec<Uuid> = sqlx::query_scalar(
+        "WITH levels (trust, level) AS (
+             VALUES ('untrusted', 0), ('tool', 1), ('workspace', 2), ('person', 3)
+         ),
+         pairs (one, other) AS (
+             SELECT id, contests FROM facts WHERE contests IS NOT NULL
+             UNION SELECT contests, id FROM facts WHERE contests IS NOT NULL
+             UNION SELECT fact, contested FROM fact_contests
+             UNION SELECT contested, fact FROM fact_contests
+         )
+         SELECT DISTINCT s.episode
+         FROM sources s
+         JOIN facts mine ON mine.id = s.fact AND mine.superseded_by IS NULL
+         JOIN pairs ON pairs.one = mine.id
+         JOIN facts other ON other.id = pairs.other AND other.superseded_by IS NULL
+         JOIN levels own ON own.trust = mine.trust
+         JOIN levels theirs ON theirs.trust = other.trust
+         WHERE s.episode = ANY($1::uuid[]) AND theirs.level > GREATEST(own.level, 1)",
+    )
+    .bind(episodes)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(found.into_iter().collect())
+}
+
+/// The items waiting for a contest check, each with the time of the policy
+/// it waits under.
+async fn waiting(held: &Database) -> Result<HashMap<Id, DateTime<Utc>>, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let rows: Vec<(Uuid, DateTime<Utc>)> = sqlx::query_as(
+        "SELECT episode, trusted_at FROM policy_waiting WHERE since > $1 ORDER BY since, episode",
+    )
+    .bind(Utc::now() - WAITS)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(rows.into_iter().map(|(one, at)| (Id(one), at)).collect())
+}
+
+/// Has `episode` wait under the policy turned on at `trusted_at`.
+async fn wait(held: &Database, episode: Id, trusted_at: DateTime<Utc>) -> Result<(), Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    sqlx::query(
+        "INSERT INTO policy_waiting (episode, trusted_at, since) VALUES ($1, $2, $3)
+         ON CONFLICT (episode) DO NOTHING",
+    )
+    .bind(episode.0)
+    .bind(trusted_at)
+    .bind(Utc::now())
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)
+}
+
+/// Ends the wait of each of `episodes`, and of every item that waited
+/// longer than [`WAITS`].
+async fn waited(held: &Database, episodes: &[Uuid]) -> Result<(), Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    sqlx::query("DELETE FROM policy_waiting WHERE episode = ANY($1::uuid[]) OR since <= $2")
+        .bind(episodes)
+        .bind(Utc::now() - WAITS)
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    tx.commit().await.map_err(failed)
+}
+
+/// What asking about one episode came to.
+enum Asked {
+    Raised,
+    /// It waits for a contest check, under the policy turned on then.
+    Waits(DateTime<Utc>),
+    /// It stays held, whatever a later pass finds.
+    Held,
+    /// It could not be decided now.
+    Undecided,
 }
 
 /// Raises each of `consolidated` that a standing policy trusts, read apart
-/// in this pass (`apart`), and records it. Returns the episodes raised.
+/// in this pass (`apart`), and each item that waited for a contest check
+/// which has finished since, and records it. Returns the episodes raised.
 /// Anything that cannot be decided now stays held.
 #[allow(clippy::implicit_hasher)]
 pub async fn raise(
@@ -364,105 +511,193 @@ pub async fn raise(
     consolidated: &[Id],
     apart: &HashSet<Id>,
 ) -> Vec<Id> {
+    // Where the waiting items cannot be read, this pass's own are asked
+    // about all the same.
+    let waiting = waiting(held).await.unwrap_or_default();
+    // An item that waits was read apart in the pass that drew its facts.
+    let apart: HashSet<Id> = apart.iter().chain(waiting.keys()).copied().collect();
+    let mut asked: Vec<Id> = consolidated
+        .iter()
+        .filter(|one| apart.contains(one))
+        .copied()
+        .collect();
+    for one in waiting.keys() {
+        if !asked.contains(one) {
+            asked.push(*one);
+        }
+    }
     let mut raised = Vec::new();
+    let mut over = Vec::new();
     let mut roles: HashMap<String, Option<bool>> = HashMap::new();
-    for &episode in consolidated.iter().filter(|one| apart.contains(one)) {
-        let Ok(Some(item)) = item_of(held, episode).await else {
-            continue;
-        };
-        // An answer is trusted once, as first sent, and only one a person
-        // is named as writing: an edited or resent one, or an agent's, waits.
-        // **The name is the writer's word, not proof** (T8): the source's
-        // pinned writer, its repository and workflow, is what is trusted to
-        // say who wrote an answer, until the workbench attests authors.
-        let (Some(kind), true, true) = (item.kind.clone(), item.first, item.by_a_person) else {
-            continue;
-        };
-        let name = item.source.clone();
-        let Ok(Some(grant)) = sources::grant(held, &name).await else {
-            continue;
-        };
-        if !stands(&grant, &kind) {
-            continue;
-        }
-        let (Some(by), Some(at)) = (grant.trusted_by.clone(), grant.trusted_at) else {
-            continue;
-        };
-        if decides(authorizer, organization, &by, &mut roles).await != Some(true) {
-            continue;
-        }
-        let Some(facts) = clean_facts(store, &grant, episode, apart).await else {
-            continue;
-        };
-        let ids: Vec<Uuid> = facts.iter().map(|fact| fact.0).collect();
-        // The record first, then the raise: trust with no record is trust
-        // nobody can see or undo, where a record with no raise lowers
-        // nothing. The day's count and the record are one transaction under
-        // the organization's lock, so two workers at once keep to the cap.
-        let recorded = async {
-            let mut tx = held.begin().await.map_err(failed)?;
-            sqlx::query("SELECT pg_advisory_xact_lock(hashtext('policy_trusted:' || current_schema()))")
-                .execute(&mut *tx)
-                .await
-                .map_err(failed)?;
-            let today: i64 = sqlx::query_scalar(
-                "SELECT COALESCE(SUM(cardinality(facts)), 0)::BIGINT FROM policy_trusted
-                 WHERE raised_at > $1",
-            )
-            .bind(Utc::now() - Duration::days(1))
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(failed)?;
-            if usize::try_from(today).unwrap_or(usize::MAX).saturating_add(ids.len()) > DAILY {
-                tx.commit().await.map_err(failed)?;
-                return Ok(false);
-            }
-            sqlx::query(
-                "INSERT INTO policy_trusted (episode, source, kind, enabled_by, enabled_at, raised_at, facts, key)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-                 ON CONFLICT (episode) DO UPDATE SET source = $2, kind = $3, enabled_by = $4,
-                     enabled_at = $5, raised_at = $6, facts = $7, key = $8,
-                     reheld_at = NULL, reheld_why = NULL, forgotten_at = NULL"
-            )
-            .bind(episode.0)
-            .bind(&name)
-            .bind(&kind)
-            .bind(&by)
-            .bind(at)
-            .bind(Utc::now())
-            .bind(&ids)
-            .bind(&item.key)
-            .execute(&mut *tx)
-            .await
-            .map_err(failed)?;
-            tx.commit().await.map_err(failed)?;
-            Ok::<bool, Refusal>(true)
-        }
+    for episode in asked {
+        let under = waiting.get(&episode).copied();
+        let done = raise_one(
+            held,
+            store,
+            authorizer,
+            organization,
+            (episode, under),
+            &apart,
+            &mut roles,
+        )
         .await;
-        if !matches!(recorded, Ok(true)) {
-            continue;
-        }
-        if !matches!(store.set_trust(episode, Trust::Tool).await, Ok(true)) {
-            // Recorded and not raised: the record says so, and counts no more.
-            let _ = reheld(held, episode.0, "it could not be raised").await;
-            continue;
-        }
-        // Turned off or changed while this was raised: the turn-off's own
-        // rehold ran before this row existed, so this one lowers it now.
-        let still = sources::grant(held, &name)
-            .await
-            .ok()
-            .flatten()
-            .is_some_and(|grant| stands(&grant, &kind) && grant.trusted_at == Some(at));
-        if !still {
-            if store.set_trust(episode, Trust::Untrusted).await.is_ok() {
-                let _ = reheld(held, episode.0, "the policy changed as it raised this").await;
+        match done {
+            Asked::Raised => raised.push(episode),
+            Asked::Waits(at) if under.is_none() => {
+                // Not written, it is held until a person reviews it.
+                let _ = wait(held, episode, at).await;
             }
-            continue;
+            Asked::Waits(_) | Asked::Undecided => continue,
+            Asked::Held => {}
         }
-        raised.push(episode);
+        if under.is_some() {
+            over.push(episode.0);
+        }
+    }
+    if !waiting.is_empty() {
+        let _ = waited(held, &over).await;
     }
     raised
+}
+
+/// Raises `episode` where a standing policy trusts it, and records it: see
+/// [`raise`]. One that waited is raised only under the policy it waited
+/// under.
+async fn raise_one(
+    held: &Database,
+    store: &Postgres,
+    authorizer: &dyn Authorizer,
+    organization: Uuid,
+    (episode, under): (Id, Option<DateTime<Utc>>),
+    apart: &HashSet<Id>,
+    roles: &mut HashMap<String, Option<bool>>,
+) -> Asked {
+    let item = match item_of(held, episode).await {
+        Ok(Some(item)) => item,
+        Ok(None) => return Asked::Held,
+        Err(_) => return Asked::Undecided,
+    };
+    // An answer is trusted once, as first sent, and only one a person
+    // is named as writing: an edited or resent one, or an agent's, waits.
+    // **The name is the writer's word, not proof** (T8): the source's
+    // pinned writer, its repository and workflow, is what is trusted to
+    // say who wrote an answer, until the workbench attests authors.
+    let (Some(kind), true, true) = (item.kind.clone(), item.first, item.by_a_person) else {
+        return Asked::Held;
+    };
+    let name = item.source.clone();
+    let grant = match sources::grant(held, &name).await {
+        Ok(Some(grant)) => grant,
+        Ok(None) => return Asked::Held,
+        Err(_) => return Asked::Undecided,
+    };
+    if !stands(&grant, &kind) {
+        return Asked::Held;
+    }
+    let (Some(by), Some(at)) = (grant.trusted_by.clone(), grant.trusted_at) else {
+        return Asked::Held;
+    };
+    if under.is_some_and(|under| under != at) {
+        return Asked::Held;
+    }
+    match decides(authorizer, organization, &by, roles).await {
+        Some(true) => {}
+        Some(false) => return Asked::Held,
+        None => return Asked::Undecided,
+    }
+    let facts = match drawn(held, store, &grant, episode, apart).await {
+        Drawn::Clean(facts) => facts,
+        Drawn::Unchecked => return Asked::Waits(at),
+        Drawn::Refused => return Asked::Held,
+        Drawn::Unread => return Asked::Undecided,
+    };
+    let facts: Vec<Uuid> = facts.iter().map(|fact| fact.0).collect();
+    // The record first, then the raise: trust with no record is trust
+    // nobody can see or undo, where a record with no raise lowers nothing.
+    let policy = Standing {
+        episode: episode.0,
+        source: name.clone(),
+        kind: kind.clone(),
+        enabled_by: by,
+        enabled_at: at,
+    };
+    match record(held, &policy, &item.key, &facts).await {
+        Ok(true) => {}
+        Ok(false) => return Asked::Held,
+        Err(_) => return Asked::Undecided,
+    }
+    if !matches!(store.set_trust(episode, Trust::Tool).await, Ok(true)) {
+        // Recorded and not raised: the record says so, and counts no more.
+        let _ = reheld(held, episode.0, "it could not be raised").await;
+        return Asked::Held;
+    }
+    // Turned off or changed while this was raised: the turn-off's own
+    // rehold ran before this row existed, so this one lowers it now.
+    let still = sources::grant(held, &name)
+        .await
+        .ok()
+        .flatten()
+        .is_some_and(|grant| stands(&grant, &kind) && grant.trusted_at == Some(at));
+    if !still {
+        if store.set_trust(episode, Trust::Untrusted).await.is_ok() {
+            let _ = reheld(held, episode.0, "the policy changed as it raised this").await;
+        }
+        return Asked::Held;
+    }
+    Asked::Raised
+}
+
+/// Records that `policy` raises its episode, sent as `key`, and the `facts`
+/// drawn from it, unless that would take the day past [`DAILY`]. The day's
+/// count and the record are one transaction under the organization's lock,
+/// so two workers at once keep to the cap.
+async fn record(
+    held: &Database,
+    policy: &Standing,
+    key: &str,
+    facts: &[Uuid],
+) -> Result<bool, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtext('policy_trusted:' || current_schema()))")
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    let today: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(cardinality(facts)), 0)::BIGINT FROM policy_trusted
+         WHERE raised_at > $1",
+    )
+    .bind(Utc::now() - Duration::days(1))
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(failed)?;
+    if usize::try_from(today)
+        .unwrap_or(usize::MAX)
+        .saturating_add(facts.len())
+        > DAILY
+    {
+        tx.commit().await.map_err(failed)?;
+        return Ok(false);
+    }
+    sqlx::query(
+        "INSERT INTO policy_trusted (episode, source, kind, enabled_by, enabled_at, raised_at, facts, key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (episode) DO UPDATE SET source = $2, kind = $3, enabled_by = $4,
+             enabled_at = $5, raised_at = $6, facts = $7, key = $8,
+             reheld_at = NULL, reheld_why = NULL, forgotten_at = NULL",
+    )
+    .bind(policy.episode)
+    .bind(&policy.source)
+    .bind(&policy.kind)
+    .bind(&policy.enabled_by)
+    .bind(policy.enabled_at)
+    .bind(Utc::now())
+    .bind(facts)
+    .bind(key)
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(true)
 }
 
 /// Whether `by` (`account:<id>`) is an owner or admin of `organization` now,
@@ -500,26 +735,46 @@ struct Standing {
     enabled_at: DateTime<Utc>,
 }
 
-/// Lowers every episode a policy raised whose policy no longer stands, so
-/// its facts are held again, unless a person confirmed them. With no
-/// `authorizer`, only the policy itself is asked, not the person's role.
-/// Returns how many were lowered. One that cannot be lowered now is tried
+/// What [`rehold`] did.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Reheld {
+    /// How many items it lowered, or found gone.
+    pub lowered: usize,
+    /// How many could not be asked about or lowered now, which the next
+    /// pass tries again: none where the items could not be read at all.
+    pub left: Option<usize>,
+}
+
+/// Lowers every episode a policy raised that it may no longer hold raised,
+/// so its facts are held again, unless a person confirmed them: its policy
+/// no longer stands, or a fact of it is in an open contest with one the
+/// organization trusts more. With no `authorizer`, only the policy itself is
+/// asked, not the person's role. One that cannot be lowered now is tried
 /// again on the next pass.
 pub async fn rehold(
     held: &Database,
     store: &Postgres,
     authorizer: Option<&dyn Authorizer>,
     organization: Uuid,
-) -> usize {
+) -> Reheld {
     let Ok(standing) = standing(held).await else {
-        return 0;
+        return Reheld::default();
     };
+    let episodes: Vec<Uuid> = standing.iter().map(|one| one.episode).collect();
+    // Where the contests cannot be read, the policies are asked all the
+    // same, and what they raised counts as left.
+    let outranked = outranked(held, &episodes).await.ok();
+    let mut left = 0;
     let mut grants: HashMap<String, Option<sources::Grant>> = HashMap::new();
     let mut roles: HashMap<String, Option<bool>> = HashMap::new();
     let mut lowered = 0;
     for one in standing {
         if !grants.contains_key(&one.source) {
-            let grant = sources::grant(held, &one.source).await.ok().flatten();
+            // An approval that could not be read is not one that is gone.
+            let Ok(grant) = sources::grant(held, &one.source).await else {
+                left += 1;
+                continue;
+            };
             grants.insert(one.source.clone(), grant);
         }
         let grant = grants.get(&one.source).and_then(Option::as_ref);
@@ -533,7 +788,10 @@ pub async fn rehold(
                 match decides(authorizer, organization, &one.enabled_by, &mut roles).await {
                     Some(answer) => still = answer,
                     // The platform did not answer: asked again next pass.
-                    None => continue,
+                    None => {
+                        left += 1;
+                        continue;
+                    }
                 }
             }
         }
@@ -541,7 +799,11 @@ pub async fn rehold(
         let present = match store.episode(Id(one.episode)).await {
             Ok(found) => found.is_some(),
             // The store did not answer: asked again next pass.
-            Err(_) => continue,
+            Err(error) => {
+                crate::logged::error(&error);
+                left += 1;
+                continue;
+            }
         };
         // Gone by any path, a person's forget of the episode, its batch, its
         // principal or its source included: a forget all the same, which
@@ -549,29 +811,43 @@ pub async fn rehold(
         if !present {
             if forgotten(held, one.episode, &one.source).await.is_ok() {
                 lowered += 1;
+            } else {
+                left += 1;
             }
             continue;
         }
-        if still {
+        let contested = match &outranked {
+            Some(outranked) => outranked.contains(&one.episode),
+            None => {
+                left += usize::from(still);
+                false
+            }
+        };
+        if still && !contested {
             continue;
         }
-        if store
-            .set_trust(Id(one.episode), Trust::Untrusted)
-            .await
-            .is_err()
-        {
+        if let Err(error) = store.set_trust(Id(one.episode), Trust::Untrusted).await {
+            crate::logged::error(&error);
+            left += 1;
             continue;
         }
         let why = if grant.is_none() {
             "the source was forgotten"
+        } else if still {
+            "it is in a contest with a fact the organization trusts more"
         } else {
             "the policy no longer stands"
         };
         if reheld(held, one.episode, why).await.is_ok() {
             lowered += 1;
+        } else {
+            left += 1;
         }
     }
-    lowered
+    Reheld {
+        lowered,
+        left: Some(left),
+    }
 }
 
 async fn standing(held: &Database) -> Result<Vec<Standing>, Refusal> {

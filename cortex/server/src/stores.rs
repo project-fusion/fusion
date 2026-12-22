@@ -1,6 +1,6 @@
 //! One shared store for each organization, each in its own schema and role.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 use fusion_cortex_core::{postgres::Database, Error, Result};
 use fusion_cortex_engram::store::Postgres;
@@ -30,11 +30,20 @@ pub const DELETED_ACCOUNT: &str = "deleted account";
 /// the pool every organization shares.
 pub struct Stores {
     database: Database,
-    open: Mutex<HashMap<Uuid, Postgres>>,
+    /// Each organization's store, in a cell of its own: opening, migrating
+    /// or removing one organization's holds its cell and no other's. The
+    /// map's lock is held to find a cell and never across a wait.
+    open: std::sync::Mutex<HashMap<Uuid, Cell>>,
     /// Each organization's build of its change log's index by time, which
     /// runs apart from its open, so a removal ends it first.
     indexing: std::sync::Mutex<HashMap<Uuid, tokio::task::JoinHandle<()>>>,
 }
+
+/// Where one organization's store is kept once it is open. Its lock is held
+/// while the store opens and while its schema is dropped, so a removal
+/// cannot slip between the open and the keeping and leave a handle on a
+/// schema that is gone.
+type Cell = Arc<Mutex<Option<Postgres>>>;
 
 /// The payload a dropped schema's last notification carries, so a service
 /// that keeps its channel's name reads it again.
@@ -47,7 +56,7 @@ impl Stores {
     pub fn new(database: Database) -> Self {
         Self {
             database,
-            open: Mutex::new(HashMap::new()),
+            open: std::sync::Mutex::new(HashMap::new()),
             indexing: std::sync::Mutex::new(HashMap::new()),
         }
     }
@@ -72,18 +81,58 @@ impl Stores {
     /// [`Error::Storage`] where the organization was never provisioned, or its
     /// store cannot be opened.
     pub async fn store(&self, organization: Uuid) -> Result<Postgres> {
-        // Held while opening, so a removal cannot slip between the open and
-        // the keeping and leave a handle on a schema that is gone.
-        let mut open = self.open.lock().await;
-        if let Some(store) = open.get(&organization) {
+        let cell = self.cell(organization);
+        let mut kept = cell.lock().await;
+        if let Some(store) = kept.as_ref() {
             return Ok(store.clone());
         }
+        let opened = self.opened(organization).await;
+        if let Ok(store) = &opened {
+            *kept = Some(store.clone());
+        }
+        drop(kept);
+        if opened.is_err() {
+            self.let_go(organization, cell);
+        }
+        opened
+    }
+
+    /// `organization`'s store, opened shared, with the server's own tables
+    /// brought up to this release.
+    async fn opened(&self, organization: Uuid) -> Result<Postgres> {
         let held = self.held(organization)?;
         let opened = Postgres::over(held.clone()).await?.shared().await?;
         held.migrate(crate::requests::COMPONENT, crate::requests::STEPS)
             .await?;
-        open.insert(organization, opened.clone());
         Ok(opened)
+    }
+
+    fn cells(&self) -> std::sync::MutexGuard<'_, HashMap<Uuid, Cell>> {
+        self.open
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The cell `organization`'s store is kept in, made where there is none.
+    fn cell(&self, organization: Uuid) -> Cell {
+        Arc::clone(self.cells().entry(organization).or_default())
+    }
+
+    /// Takes `organization`'s empty cell out of the map where no one else
+    /// holds it, so an id asked for with no store there, which a stranger may
+    /// send, leaves nothing behind.
+    fn let_go(&self, organization: Uuid, cell: Cell) {
+        let mut cells = self.cells();
+        let ours = cells
+            .get(&organization)
+            .is_some_and(|kept| Arc::ptr_eq(kept, &cell));
+        // The map's own and this one: a cell is only ever handed out under
+        // the lock held here.
+        let unused = Arc::strong_count(&cell) == 2;
+        let empty = cell.try_lock().is_ok_and(|kept| kept.is_none());
+        if ours && unused && empty {
+            cells.remove(&organization);
+        }
     }
 
     /// Starts building `organization`'s change log index by time, once for
@@ -91,9 +140,9 @@ impl Stores {
     /// the only read the index serves. It is built without locking writes
     /// and apart from the read, which goes on without it; a build that fails
     /// is said on the service's log and tried again once the store is opened
-    /// again, after the service restarts or the store is forgotten. A store no one reads activity from never builds one, so
-    /// opening a store, which holds every organization's opens, never waits
-    /// on it or races it.
+    /// again, after the service restarts or the store is forgotten. A store
+    /// no one reads activity from never builds one, so opening a store never
+    /// waits on it or races it.
     pub(crate) fn index_by_time(&self, organization: Uuid, store: &Postgres) {
         let Ok(mut builds) = self.indexing.lock() else {
             return;
@@ -102,13 +151,15 @@ impl Stores {
             return;
         }
         let indexing = store.clone();
-        let build = tokio::spawn(async move {
-            if let Err(error) = indexing.index_changes_by_time().await {
-                eprintln!(
-                    "cortex: {organization}: the change log's index by time was not built: {error}"
-                );
-            }
-        });
+        let build = tokio::spawn(crate::logged::doing(
+            organization,
+            "the change log's index by time was not built",
+            async move {
+                if let Err(error) = indexing.index_changes_by_time().await {
+                    crate::logged::error(&error);
+                }
+            },
+        ));
         builds.insert(organization, build);
     }
 
@@ -116,7 +167,11 @@ impl Stores {
     /// it again: after an error that says its schema is gone, which another
     /// instance's removal leaves behind.
     pub async fn forget(&self, organization: Uuid) {
-        self.open.lock().await.remove(&organization);
+        let cell = self.cells().get(&organization).cloned();
+        if let Some(cell) = cell {
+            *cell.lock().await = None;
+            self.let_go(organization, cell);
+        }
         if let Ok(mut builds) = self.indexing.lock() {
             builds.remove(&organization);
         }
@@ -267,8 +322,18 @@ impl Stores {
     /// notifies the schema's change channel as it commits, so no instance
     /// keeps an answer from the dropped schema.
     pub async fn remove(&self, organization: Uuid) -> Result<()> {
-        let mut open = self.open.lock().await;
-        open.remove(&organization);
+        let cell = self.cell(organization);
+        let mut kept = cell.lock().await;
+        *kept = None;
+        let removed = self.dropped(organization).await;
+        drop(kept);
+        self.let_go(organization, cell);
+        removed
+    }
+
+    /// Drops what `organization` holds in the database, while its cell is
+    /// held.
+    async fn dropped(&self, organization: Uuid) -> Result<()> {
         // A build still running holds the change log; ended here, its
         // connection closes and Postgres stops the build.
         let build = self

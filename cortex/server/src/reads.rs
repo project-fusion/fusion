@@ -21,10 +21,9 @@ pub(crate) const STEP: &str = "
     CREATE INDEX IF NOT EXISTS reads_by_time ON reads (at);
 ";
 
-fn failed(error: impl std::fmt::Display) -> Refusal {
-    // The detail stays out: it names tables and columns.
-    let _ = error;
-    Refusal::new(500, "storage", "The read could not be logged.")
+#[allow(clippy::needless_pass_by_value, reason = "it is passed to map_err")]
+fn failed<E: std::error::Error + 'static>(error: E) -> Refusal {
+    crate::logged::failed(&error, "The read could not be logged.")
 }
 
 /// Records that `caller` read `facts` through `route`.

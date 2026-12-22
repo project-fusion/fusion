@@ -46,10 +46,9 @@ pub const LEASE: Duration = Duration::minutes(30);
 /// How many failed checks park a fact.
 pub const ATTEMPTS: i32 = 3;
 
-fn failed(error: impl std::fmt::Display) -> Refusal {
-    // The detail stays out: it names tables and columns.
-    let _ = error;
-    Refusal::new(500, "storage", "The contest checks could not be read.")
+#[allow(clippy::needless_pass_by_value, reason = "it is passed to map_err")]
+fn failed<E: std::error::Error + 'static>(error: E) -> Refusal {
+    crate::logged::failed(&error, "The contest checks could not be read.")
 }
 
 /// Claims at most `most` current facts no pass has checked, nor parked, nor

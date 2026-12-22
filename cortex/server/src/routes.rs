@@ -56,6 +56,11 @@ struct Many {
     facts: Vec<Uuid>,
 }
 
+/// How many source items one write of a longer forget takes, so other
+/// writers wait a moment and not for all of it: as many as one call to
+/// remove items names, which goes in one write.
+const FORGET_STEP: usize = sources::ITEMS;
+
 /// The most scopes one `GET graph` names.
 pub const GRAPH_SCOPES: usize = 200;
 
@@ -166,7 +171,7 @@ impl Route {
             (&Method::POST, ["facts", fact, "confirm"]) => Self::Confirm(id(fact)?),
             (&Method::POST, ["facts", fact, "resolve"]) => Self::Resolve(id(fact)?),
             (&Method::DELETE, ["episodes", episode]) => Self::ForgetEpisode(id(episode)?),
-            (&Method::DELETE, ["authors", account]) => Self::ForgetAuthor((*account).to_owned()),
+            (&Method::DELETE, ["authors", account]) => Self::ForgetAuthor(unescaped(account)?),
             (&Method::GET, ["usage"]) => Self::Usage,
             (&Method::GET, ["changes"]) => Self::Changes,
             (&Method::GET, ["activity"]) => Self::Activity,
@@ -193,7 +198,7 @@ impl Route {
                 Self::DeclineSourceRequest(id(request)?)
             }
             (&Method::DELETE, ["principals", principal]) => {
-                Self::ForgetPrincipal((*principal).to_owned())
+                Self::ForgetPrincipal(unescaped(principal)?)
             }
             (&Method::PUT, ["sources", name]) => Self::ApproveSource(named(name)?),
             (&Method::DELETE, ["sources", name]) => Self::ForgetSource(named(name)?),
@@ -404,24 +409,9 @@ fn again(kept: crate::kept::Kept) -> Response<Body> {
 /// and an organization never provisioned has no hosted memory.
 fn refusal(error: &Error) -> Refusal {
     match error {
-        Error::Busy(_) => {
-            Refusal::new(503, "busy", "The organization's memory is busy: try again.")
-        }
         Error::Conflict(why) => Refusal::new(409, "conflict", why.clone()),
         Error::NotFound(_) => Refusal::not_found("Not found."),
-        // The switch's own refusal, when the organization's schema is not there.
-        Error::Storage(why)
-            if why.contains(" does not exist")
-                && (why.starts_with("the schema ") || why.contains("role \"org_")) =>
-        {
-            Refusal::not_found("Hosted memory is not set up for this organization.")
-        }
-        // The detail stays out of the answer: it names tables and columns.
-        _ => Refusal::new(
-            500,
-            "storage",
-            "The organization's memory could not be read.",
-        ),
+        _ => crate::logged::failed(error, "The organization's memory could not be read."),
     }
 }
 
@@ -687,6 +677,40 @@ fn decoded(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// `part` of a path with each `%XX` read as its byte, once, as
+/// `encodeURIComponent` writes a principal's colon. A `+` is itself in a
+/// path. None where an escape is broken or the bytes are not UTF-8.
+fn unescaped(part: &str) -> Option<String> {
+    let mut bytes = part.bytes();
+    let mut out = Vec::with_capacity(part.len());
+    while let Some(byte) = bytes.next() {
+        if byte == b'%' {
+            let high = char::from(bytes.next()?).to_digit(16)?;
+            let low = char::from(bytes.next()?).to_digit(16)?;
+            out.push(u8::try_from(high * 16 + low).ok()?);
+        } else {
+            out.push(byte);
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// The number `asked` names as `name`, or none where it names none. One
+/// that does not read is refused, so a client whose cursor broke is told,
+/// and does not read the first page again and again.
+fn numbered<Number: std::str::FromStr>(
+    asked: &HashMap<String, String>,
+    name: &str,
+) -> Result<Option<Number>, Refusal> {
+    asked
+        .get(name)
+        .map(|text| {
+            text.parse()
+                .map_err(|_| bad(format!("`{name}` is not a number this route reads.")))
+        })
+        .transpose()
+}
+
 #[derive(Deserialize)]
 struct Over {
     over: Uuid,
@@ -711,7 +735,16 @@ impl Server {
         caller: &Caller,
         request: &Request<Bytes>,
     ) -> Answered {
-        self.route_as(route, caller, request, None).await
+        // The route's name alone: what follows it in the variant is a
+        // person's or a source's.
+        let named = format!("{route:?}");
+        let named = named.split('(').next().unwrap_or_default().to_owned();
+        crate::logged::doing(
+            caller.organization,
+            named,
+            self.route_as(route, caller, request, None),
+        )
+        .await
     }
 
     /// [`Server::route`], for a reader where `refreshed` is none, and for a
@@ -767,7 +800,7 @@ impl Server {
         let begun = beginning.elapsed();
         let answered = match route {
             Route::Me => unreachable!("answered before the store opens"),
-            Route::Ask => Self::ask(&on).await,
+            Route::Ask => self.ask(&on).await,
             Route::Waiting => Self::waiting(&on).await,
             Route::One(id) => Self::one(&on, id).await,
             Route::Approve(id) => Self::approve(&on, id).await,
@@ -803,7 +836,7 @@ impl Server {
             Route::Sources => Self::sources(&on).await,
             Route::ApproveSource(name) => Self::approve_source(&on, &name).await,
             Route::ForgetSource(name) => Self::forget_source(&on, &name).await,
-            Route::Ingest(name) => Self::ingest(&on, &name).await,
+            Route::Ingest(name) => self.ingest(&on, &name).await,
             Route::Remove(name) => Self::remove(&on, &name).await,
             Route::ForgetBatch(name, batch) => Self::forget_batch(&on, &name, batch).await,
             Route::ForgetPrincipal(principal) => Self::forget_principal(&on, &principal).await,
@@ -988,10 +1021,16 @@ impl Server {
         })
     }
 
-    /// `POST requests`: a member asks to share or ingest.
-    async fn ask(on: &On<'_>) -> Answered {
+    /// `POST requests`: a member asks to share or ingest. Refused once the
+    /// organization keeps as many facts as its plan allows: a yes would write
+    /// words no fact can be drawn from.
+    async fn ask(&self, on: &On<'_>) -> Answered {
         let asked: Asked = serde_json::from_slice(on.request.body())
             .map_err(|error| bad(format!("The request does not read: {error}")))?;
+        let cap = self.cap(on).await?;
+        if settings::facts(&on.held).await? >= cap {
+            return Err(settings::full(cap));
+        }
         let made = requests::make(&on.held, &on.caller.author(), asked).await?;
         Ok(answer(
             StatusCode::CREATED,
@@ -1028,81 +1067,57 @@ impl Server {
 
     /// `POST requests/{id}/approve`: the person who asked says yes, from
     /// their own session, to all of it or, with `{"leave_out": [episode]}`,
-    /// to all but the items they leave out, which go from the request at
-    /// once. The request's episodes are written with the ids it chose when
-    /// it was made, so an approval tried again writes each once.
+    /// to all but the items they leave out.
+    ///
+    /// **The episodes and the request change in one write**, so an approval
+    /// happens whole or not at all: of two at once, the second waits for the
+    /// first and finds the request decided, and one a withdrawal beat writes
+    /// nothing. Neither ever forgets what the other wrote.
     async fn approve(on: &On<'_>, id: Uuid) -> Answered {
         let found = requests::one(&on.held, id)
             .await?
             .ok_or_else(|| Refusal::not_found("No such request."))?;
-        if found.author != on.caller.author() {
+        let author = on.caller.author();
+        if found.author != author {
             return Err(Refusal::forbidden(
                 "Only the person who asked approves a request.",
             ));
         }
-        let resumed = found.state == "approving";
-        let leave_out = chosen(on.request.body(), &found)?;
-        if !resumed
-            && !requests::shift_leaving(&on.held, id, "pending", "approving", &leave_out).await?
-        {
+        let mut write = on.store.together().await.map_err(stored)?;
+        let Some(found) = requests::approving(&mut write, id, &author).await? else {
             return Err(Refusal::new(
                 409,
                 "conflict",
                 "The request no longer waits.",
             ));
-        }
-        let mut written = Vec::new();
-        for item in found
+        };
+        let leave_out = chosen(on.request.body(), &found)?;
+        let episodes: Vec<Episode> = found
             .items
             .iter()
             .filter(|item| !leave_out.contains(&item.episode))
-        {
-            // Forgetting its person withdraws a request: stop writing then.
-            if !requests::still(&on.held, id, "approving").await? {
-                break;
-            }
-            let episode = Episode {
-                id: Id(item.episode),
-                ..Episode::new(item.text.clone(), Id(found.id))
-            }
-            .within(item.scope.clone())
-            .trusted(found.purpose.trust())
-            .by(found.author.clone());
-            match on.store.record(&episode).await {
-                Ok(()) => {}
-                Err(Error::Storage(why)) if why.contains("already held") => {}
-                Err(error) => {
-                    // Withdrawn meanwhile, as forgetting its person does: what
-                    // this approval wrote is forgotten before it answers.
-                    if !requests::still(&on.held, id, "approving").await? {
-                        for episode in &written {
-                            on.store
-                                .forget_episode(Id(*episode))
-                                .await
-                                .map_err(stored)?;
-                        }
-                    }
-                    return Err(refusal(&error));
+            .map(|item| {
+                Episode {
+                    id: Id(item.episode),
+                    ..Episode::new(item.text.clone(), Id(found.id))
                 }
-            }
-            written.push(item.episode);
-        }
-        if !requests::shift(&on.held, id, "approving", "approved").await? {
-            // Withdrawn meanwhile, as forgetting its person does: what this
-            // approval wrote is forgotten too, so forgotten memory never
-            // comes back through an approval that was already running.
-            for episode in &written {
-                on.store
-                    .forget_episode(Id(*episode))
-                    .await
-                    .map_err(stored)?;
-            }
-            return Err(Refusal::new(
-                409,
-                "conflict",
-                "The request was withdrawn while it was approved.",
-            ));
-        }
+                .within(item.scope.clone())
+                .trusted(found.purpose.trust())
+                .by(found.author.clone())
+            })
+            .collect();
+        // An approval an older release left half written holds some of its
+        // episodes already: each is written once.
+        let ids: Vec<Id> = episodes.iter().map(|episode| episode.id).collect();
+        let already = write.holds(&ids).await.map_err(stored)?;
+        let rest: Vec<Episode> = episodes
+            .into_iter()
+            .filter(|episode| !already.contains(&episode.id))
+            .collect();
+        write.record(&rest).await.map_err(stored)?;
+        requests::approved(&mut write, id).await?;
+        write.finish().await.map_err(stored)?;
+        let written: Vec<Uuid> = ids.iter().map(|id| id.0).collect();
         Ok(answer(
             StatusCode::OK,
             json!({ "approved": id, "episodes": written }),
@@ -1120,7 +1135,7 @@ impl Server {
                 "Only its person, or an owner or admin in their own session, withdraws a request.",
             ));
         }
-        if !requests::shift(&on.held, id, "pending", "withdrawn").await? {
+        if !requests::withdraw(&on.held, id).await? {
             return Err(Refusal::new(
                 409,
                 "conflict",
@@ -1138,15 +1153,8 @@ impl Server {
     /// follow the stream from.
     async fn facts(on: &On<'_>) -> Answered {
         let asked = query(on.request);
-        let after: i64 = asked
-            .get("after")
-            .and_then(|at| at.parse().ok())
-            .unwrap_or(0);
-        let most: usize = asked
-            .get("most")
-            .and_then(|most| most.parse().ok())
-            .unwrap_or(100)
-            .clamp(1, 500);
+        let after: i64 = numbered(&asked, "after")?.unwrap_or(0);
+        let most: usize = numbered(&asked, "most")?.unwrap_or(100).clamp(1, 500);
         let held = asked.get("held").map(String::as_str) == Some("true");
         if asked.get("contested").map(String::as_str) == Some("true") {
             return Self::contested(on).await;
@@ -1308,10 +1316,8 @@ impl Server {
         .quarantine();
         // A map asks for the newest facts only, and the store reads only
         // those, so the read stays the same size however much memory holds.
-        let most: Option<usize> = asked
-            .get("most")
-            .and_then(|most| most.parse().ok())
-            .map(|most: usize| most.clamp(1, GRAPH_MOST));
+        let most: Option<usize> =
+            numbered(&asked, "most")?.map(|most: usize| most.clamp(1, GRAPH_MOST));
         // The source links of the episodes it shows come in the same batch,
         // in no second read.
         let (graph, total, links, times) = on
@@ -1479,6 +1485,7 @@ impl Server {
         if most == 0 {
             return Err(bad("most is at least 1."));
         }
+        let most = most.min(crate::contests::RECHECK_MOST);
         if dry {
             let would = crate::contests::rechecking(&on.held, checked_before, most).await?;
             return Ok(answer(
@@ -1518,12 +1525,18 @@ impl Server {
         let trusting: trusted::Trusting = serde_json::from_slice(on.request.body())
             .map_err(|_| bad("Name the kinds to trust as {\"kinds\": [...]}."))?;
         let grant = trusted::set(&on.held, name, &trusting, &on.caller.author()).await?;
-        if grant.trusted_kinds.is_empty() {
-            trusted::rehold(&on.held, &on.store, None, on.caller.organization).await;
-        }
+        let left = if grant.trusted_kinds.is_empty() {
+            Self::hold_again(on).await
+        } else {
+            Some(0)
+        };
         Ok(answer(
             StatusCode::OK,
-            json!({ "source": grant.name, "trusted_kinds": grant.trusted_kinds }),
+            json!({
+                "source": grant.name,
+                "trusted_kinds": grant.trusted_kinds,
+                "waiting_to_lower": left,
+            }),
         ))
     }
 
@@ -1869,8 +1882,8 @@ impl Server {
         requests::withdraw_all(&on.held, &author).await?;
         let mut gone = Vec::new();
         // What any source wrote from them, such as their pull requests.
-        let episodes = sources::release(&on.held, "", sources::Which::Principal(&author)).await?;
-        gone.extend(Self::forget_items(on, episodes).await?);
+        let (_, written) = Self::forget_written(on, sources::Which::Principal(&author)).await?;
+        gone.extend(written);
         for episode in on.store.authored(&author).await.map_err(stored)? {
             gone.extend(on.store.forget_episode(episode).await.map_err(stored)?);
         }
@@ -1891,14 +1904,11 @@ impl Server {
                 "Only an owner or admin reads the usage.",
             ));
         }
-        let limits = self
-            .authorizer()
-            .organization(on.caller.organization)
-            .await?;
-        let facts = on.store.current_facts().await.map_err(stored)?.len();
+        let cap = self.cap(on).await?;
+        let facts = settings::facts(&on.held).await?;
         Ok(answer(
             StatusCode::OK,
-            json!({ "facts": facts, "cap": limits.facts }),
+            json!({ "facts": facts, "cap": cap }),
         ))
     }
 
@@ -1983,14 +1993,11 @@ impl Server {
             .get("last-event-id")
             .and_then(|value| value.to_str().ok())
             .and_then(|value| value.trim().parse::<i64>().ok());
-        let after = resumed
-            .or_else(|| {
-                query(on.request)
-                    .get("after")
-                    .and_then(|at| at.parse().ok())
-            })
-            .unwrap_or(0)
-            .max(0);
+        let after = match resumed {
+            Some(resumed) => resumed,
+            None => numbered(&query(on.request), "after")?.unwrap_or(0),
+        }
+        .max(0);
         let channel = on.store.channel().await.map_err(stored)?;
         let wake = self.notifier().subscribe(&channel);
         Ok(crate::stream::follow(
@@ -2067,7 +2074,14 @@ impl Server {
             ));
         }
         let decided = source_requests::decide(&on.held, id, approve, &on.caller.author()).await?;
-        Ok(answer(StatusCode::OK, json!({ "request": decided })))
+        if !approve {
+            return Ok(answer(StatusCode::OK, json!({ "request": decided })));
+        }
+        let left = Self::hold_again(on).await;
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "request": decided, "waiting_to_lower": left }),
+        ))
     }
 
     /// `PUT sources/{name}`: an owner's or admin's approval, from their own
@@ -2090,21 +2104,72 @@ impl Server {
             .map_err(|error| bad(format!("The approval does not read: {error}")))?;
         sources::checked(&approval)?;
         let grant = sources::approve(&on.held, name, &approval, &on.caller.author()).await?;
-        Ok(answer(StatusCode::OK, json!({ "source": grant })))
+        // A pause, or an approval of anything else, ends the source's trust
+        // policy: what it raised is held again now, before the worker's next pass.
+        let left = Self::hold_again(on).await;
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "source": grant, "waiting_to_lower": left }),
+        ))
+    }
+
+    /// Holds again at once what trust policies that no longer stand raised.
+    /// Returns how many items could not be lowered yet, which the worker's
+    /// next pass tries again, or none where that is not known: the change
+    /// that ended the policy is written either way.
+    async fn hold_again(on: &On<'_>) -> Option<usize> {
+        trusted::rehold(&on.held, &on.store, None, on.caller.organization)
+            .await
+            .left
     }
 
     /// Forgets `episodes`, which a source wrote, and every fact a source
     /// wrote that no source's text supports after: a confirmation vouched for
-    /// the text, and with the text gone it vouches for nothing.
+    /// the text, and with the text gone it vouches for nothing. All of it
+    /// happens in one write, or none of it does.
     async fn forget_items(on: &On<'_>, episodes: Vec<Uuid>) -> Result<Vec<Id>, Refusal> {
         let episodes: Vec<Id> = episodes.into_iter().map(Id).collect();
-        let facts = on.store.derived_from(&episodes).await.map_err(stored)?;
-        let mut gone = Vec::new();
-        for episode in episodes {
-            gone.extend(on.store.forget_episode(episode).await.map_err(stored)?);
-        }
-        gone.extend(on.store.drop_quoted(&facts).await.map_err(stored)?);
+        let mut write = on.store.together().await.map_err(stored)?;
+        let gone = write.forget_quoted(&episodes).await.map_err(stored)?;
+        write.finish().await.map_err(stored)?;
         Ok(gone)
+    }
+
+    /// Forgets the items `which` names, as [`Self::forget_items`] forgets
+    /// episodes, with the rows that name them.
+    ///
+    /// **An item's episodes and its row go in one write**, [`FORGET_STEP`]
+    /// items at a time, so a failure part way leaves every item either whole
+    /// or gone, and asking again finds what is left by its row.
+    ///
+    /// Returns how many items went, and the ids of what went with them.
+    async fn forget_written(
+        on: &On<'_>,
+        which: sources::Which<'_>,
+    ) -> Result<(usize, Vec<Id>), Refusal> {
+        let mut forgotten = 0;
+        let mut gone = Vec::new();
+        loop {
+            let mut write = on.store.together().await.map_err(stored)?;
+            if let sources::Which::Keys(source, _) | sources::Which::Batch(source, _) = which {
+                sources::take(&mut write, source).await?;
+            }
+            let items = sources::written(&mut write, which, FORGET_STEP).await?;
+            if items.is_empty() {
+                return Ok((forgotten, gone));
+            }
+            let episodes: Vec<Id> = items
+                .iter()
+                .flat_map(|item| item.episodes.iter().copied())
+                .collect();
+            gone.extend(write.forget_quoted(&episodes).await.map_err(stored)?);
+            sources::unkeep(&mut write, &items).await?;
+            write.finish().await.map_err(stored)?;
+            forgotten += items.len();
+            if items.len() < FORGET_STEP {
+                return Ok((forgotten, gone));
+            }
+        }
     }
 
     /// `DELETE principals/{principal}`: forgets what every source wrote from
@@ -2118,12 +2183,8 @@ impl Server {
         if !sources::plain_principal(principal) {
             return Err(Refusal::not_found("No such principal."));
         }
-        let episodes = sources::release(&on.held, "", sources::Which::Principal(principal)).await?;
-        let gone: Vec<Uuid> = Self::forget_items(on, episodes)
-            .await?
-            .iter()
-            .map(|id| id.0)
-            .collect();
+        let (_, gone) = Self::forget_written(on, sources::Which::Principal(principal)).await?;
+        let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
         Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))
     }
 
@@ -2153,7 +2214,7 @@ impl Server {
         let lock = sources::lock(&on.held, name).await?;
         // The approval first, so its writer writes nothing more.
         sources::drop_grant(&on.held, name).await?;
-        sources::release(&on.held, name, sources::Which::All).await?;
+        sources::unkeep_all(&on.held, name).await?;
         let written = on.store.authored(&author).await.map_err(stored)?;
         let facts = on.store.derived_from(&written).await.map_err(stored)?;
         let mut gone = Vec::new();
@@ -2179,9 +2240,14 @@ impl Server {
         if on.caller.source.as_deref() != Some(name) {
             return Err(Refusal::forbidden("This token writes another source."));
         }
-        let grant = sources::grant(&on.held, name)
-            .await?
-            .ok_or_else(|| Refusal::not_found("No such source."))?;
+        let grant = sources::grant(&on.held, name).await?;
+        Self::may_write(on, grant)
+    }
+
+    /// `grant`, the approval of the source the caller's token names, where
+    /// it lets the caller write now.
+    fn may_write(on: &On<'_>, grant: Option<sources::Grant>) -> Result<sources::Grant, Refusal> {
+        let grant = grant.ok_or_else(|| Refusal::not_found("No such source."))?;
         if grant.paused {
             return Err(Refusal::forbidden("This source is paused."));
         }
@@ -2218,9 +2284,12 @@ impl Server {
     /// `POST sources/{name}/episodes`: a source's items, all or none, one
     /// call at a time for each source. An item already held with the same
     /// text is skipped; with new text, it is written again, and the worker
-    /// forgets the old episode once the new one is consolidated. A call that
-    /// fails part way undoes what it wrote.
-    async fn ingest(on: &On<'_>, name: &str) -> Answered {
+    /// forgets the old episode once the new one is consolidated.
+    ///
+    /// **The whole call is one write**: the count against the source's
+    /// limits, each episode, and each row that names one, so a call that
+    /// fails part way wrote nothing.
+    async fn ingest(&self, on: &On<'_>, name: &str) -> Answered {
         let grant = Self::writing(on, name).await?;
         if on.request.body().len() > sources::BODY {
             return Err(Refusal::new(
@@ -2233,125 +2302,54 @@ impl Server {
             .map_err(|error| bad(format!("The items do not read: {error}")))?;
         sources::admitted(&grant, &sent.items)?;
         drop(grant);
-        let lock = sources::lock(&on.held, name).await?;
+        let cap = self.cap(on).await?;
+        let mut write = on.store.together().await.map_err(stored)?;
+        sources::take(&mut write, name).await?;
         // Read again under the lock: a forget or a pause that held it first
         // has ended this source's writing.
-        let written = match Self::writing(on, name).await {
-            Ok(grant) => Self::write_items(on, &grant, &sent.items).await,
-            Err(refusal) => Err(refusal),
-        };
-        lock.release().await?;
-        let (batch, written, updated, skipped) = written?;
+        let grant = Self::may_write(on, sources::grant_in(&mut write, name).await?)?;
+        let keys: Vec<&str> = sent.items.iter().map(|item| item.key.as_str()).collect();
+        let held = sources::held_items(&mut write, name, &keys).await?;
+        let batch = Uuid::new_v4();
+        let call = sources::sort(name, &sent.items, &held, batch);
+        let writing = call.fresh.len() + call.changed.len();
+        if writing > 0 {
+            sources::within_limits(&mut write, &grant, writing).await?;
+            if !call.fresh.is_empty() {
+                settings::room(&mut write, cap).await?;
+            }
+            sources::wrote(&mut write, name, batch, writing).await?;
+        }
+        sources::keep_kinds(&mut write, name, &call.unnamed).await?;
+        write.record(&call.episodes).await.map_err(stored)?;
+        sources::keep(&mut write, name, &call.fresh, batch).await?;
+        sources::keep_details(&mut write, name, &call.changed, batch).await?;
+        write.forget(&call.middle).await.map_err(stored)?;
+        write.finish().await.map_err(stored)?;
         Ok(answer(
             StatusCode::OK,
-            json!({ "batch": batch, "written": written, "updated": updated, "skipped": skipped }),
+            json!({
+                "batch": batch,
+                "written": call.fresh.len(),
+                "updated": call.changed.len(),
+                "skipped": sent.items.len() - writing,
+            }),
         ))
     }
 
-    /// Writes `items` under the source's lock: (batch, written, updated,
-    /// skipped). An item whose text is unchanged but whose details changed
-    /// is updated: its details are kept, without writing it again, after
-    /// every new item is written, and it counts against the source's limits
-    /// and is recorded in the call's batch as a written item is.
-    async fn write_items(
-        on: &On<'_>,
-        grant: &sources::Grant,
-        items: &[sources::Item],
-    ) -> Result<(Uuid, usize, usize, usize), Refusal> {
-        let name = grant.name.as_str();
-        let mut fresh = Vec::new();
-        let mut changed = Vec::new();
-        for item in items {
-            let hash = sources::hash(item);
-            let before = sources::held_item(&on.held, name, &item.key).await?;
-            match before {
-                Some(held) if held.hash == hash => {
-                    // A row kept before items had a kind takes the one its
-                    // source sends now: the same approved kind, so nothing
-                    // is written and nothing counts against a limit.
-                    if held.kind.is_none() {
-                        sources::keep_kind(&on.held, name, &item.key, &item.kind).await?;
-                    }
-                    // The same text: only its details may have changed.
-                    if sources::details_differ(item, &held) {
-                        changed.push((item, held));
-                    }
-                }
-                before => fresh.push((item, hash, before)),
-            }
-        }
-        let skipped = items.len() - fresh.len() - changed.len();
-        sources::within_limits(&on.held, grant, fresh.len() + changed.len()).await?;
-        let batch = Uuid::new_v4();
-        let author = sources::author(name);
-        let mut done: Vec<(&str, Id, Option<sources::Held>)> = Vec::new();
-        let mut outcome = Ok(());
-        for (item, hash, before) in &fresh {
-            let episode = Episode {
-                occurred_at: item.at,
-                ..Episode::new(sources::content(item), Id(batch))
-            }
-            .within(sources::scope(item))
-            .trusted(sources::TRUST)
-            .by(author.clone());
-            if let Err(error) = on.store.record(&episode).await {
-                outcome = Err(stored(error));
-                break;
-            }
-            done.push((item.key.as_str(), episode.id, before.clone()));
-            // The old text stays until the new is consolidated; one written
-            // again before that settled was never the one people saw last.
-            let replaces = before
-                .as_ref()
-                .map(|held| held.replaces.unwrap_or(held.episode));
-            if let Err(refusal) =
-                sources::keep(&on.held, name, item, hash, episode.id, replaces, batch).await
-            {
-                outcome = Err(refusal);
-                break;
-            }
-        }
-        let mut updated: Vec<(&str, &sources::Held)> = Vec::new();
-        if outcome.is_ok() {
-            for (item, before) in &changed {
-                if let Err(refusal) = sources::keep_details(&on.held, name, item, batch).await {
-                    outcome = Err(refusal);
-                    break;
-                }
-                updated.push((item.key.as_str(), before));
-            }
-        }
-        if let Err(refusal) = outcome {
-            // Undo, newest first: each changed row is put back, each new
-            // episode goes, and each row is put back as it was, so nothing
-            // is left without its row.
-            for (key, before) in updated.iter().rev() {
-                let _ = sources::restore(&on.held, name, key, Some(before)).await;
-            }
-            for (key, episode, before) in done.iter().rev() {
-                let _ = on.store.forget_episode(*episode).await;
-                let _ = sources::restore(&on.held, name, key, before.as_ref()).await;
-            }
-            return Err(refusal);
-        }
-        // Each superseded middle text, never consolidated as the last, goes.
-        for (_, _, before) in &done {
-            if let Some(held) = before.as_ref().filter(|held| held.replaces.is_some()) {
-                on.store
-                    .forget_episode(Id(held.episode))
-                    .await
-                    .map_err(stored)?;
-            }
-        }
-        if !done.is_empty() || !updated.is_empty() {
-            sources::wrote(&on.held, name, batch, done.len() + updated.len()).await?;
-        }
-        Ok((batch, done.len(), updated.len(), skipped))
+    /// The most facts the organization may keep, which its plan sets.
+    async fn cap(&self, on: &On<'_>) -> Result<usize, Refusal> {
+        Ok(self
+            .authorizer()
+            .organization(on.caller.organization)
+            .await?
+            .facts)
     }
 
     /// `POST sources/{name}/removals`: forgets items by key, as for a
     /// reverted pull request or a row taken off the list, with every fact a
-    /// source wrote that rested on them alone.
+    /// source wrote that rested on them alone. All of them go in one write,
+    /// so a call that fails part way removed none and may be sent again.
     async fn remove(on: &On<'_>, name: &str) -> Answered {
         #[derive(serde::Deserialize)]
         #[serde(deny_unknown_fields)]
@@ -2364,27 +2362,8 @@ impl Server {
         if asked.keys.is_empty() || asked.keys.len() > sources::ITEMS {
             return Err(bad("Name between one and 100 keys."));
         }
-        let lock = sources::lock(&on.held, name).await?;
-        let mut removed = 0_usize;
-        let mut outcome = Ok(());
-        for key in &asked.keys {
-            match sources::release(&on.held, name, sources::Which::Key(key)).await {
-                Ok(episodes) if episodes.is_empty() => {}
-                Ok(episodes) => {
-                    removed += 1;
-                    if let Err(refusal) = Self::forget_items(on, episodes).await {
-                        outcome = Err(refusal);
-                        break;
-                    }
-                }
-                Err(refusal) => {
-                    outcome = Err(refusal);
-                    break;
-                }
-            }
-        }
-        lock.release().await?;
-        outcome?;
+        let (removed, _) =
+            Self::forget_written(on, sources::Which::Keys(name, &asked.keys)).await?;
         Ok(answer(StatusCode::OK, json!({ "removed": removed })))
     }
 
@@ -2396,13 +2375,8 @@ impl Server {
                 "Only an owner or admin forgets a source's batch.",
             ));
         }
-        let lock = sources::lock(&on.held, name).await?;
-        let forgotten = match sources::release(&on.held, name, sources::Which::Batch(batch)).await {
-            Ok(episodes) => Self::forget_items(on, episodes).await,
-            Err(refusal) => Err(refusal),
-        };
-        lock.release().await?;
-        let gone: Vec<Uuid> = forgotten?.iter().map(|id| id.0).collect();
+        let (_, gone) = Self::forget_written(on, sources::Which::Batch(name, batch)).await?;
+        let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
         Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))
     }
 

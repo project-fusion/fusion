@@ -17,15 +17,18 @@
 //! it; the model's own output never raises trust.
 
 use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex},
+    collections::{HashMap, HashSet},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     time::{Duration, Instant},
 };
 
 use async_trait::async_trait;
 use fusion_cortex_core::{
     embed::{Embedder, Purpose},
-    provider::Provider,
+    provider::{Events, Provider, Request, Response},
     Error, Id, Result,
 };
 use fusion_cortex_engram::{
@@ -198,6 +201,34 @@ const LOOK_EVERY: Duration = Duration::from_secs(300);
 /// before it is left to expire.
 const SETTLE_TRIES: usize = 3;
 
+/// A pass's model, which remembers whether it was asked anything: a call is
+/// paid for whatever became of its reply.
+struct Asked<'a> {
+    provider: &'a dyn Provider,
+    any: AtomicBool,
+}
+
+#[async_trait]
+impl Provider for Asked<'_> {
+    fn id(&self) -> &str {
+        self.provider.id()
+    }
+
+    fn is_local(&self) -> bool {
+        self.provider.is_local()
+    }
+
+    async fn stream(&self, request: &Request) -> Result<Events> {
+        self.any.store(true, Ordering::Relaxed);
+        self.provider.stream(request).await
+    }
+
+    async fn complete(&self, request: &Request) -> Result<Response> {
+        self.any.store(true, Ordering::Relaxed);
+        self.provider.complete(request).await
+    }
+}
+
 /// What writing one pair a check found came to.
 enum Recorded {
     /// The pair is written now.
@@ -284,6 +315,10 @@ impl Worker {
     /// [`Error::Storage`] where the organization's settings or store cannot
     /// be read, or the model fails in a way the pass cannot hand back.
     pub async fn pass(&self, organization: Uuid) -> Result<Pass> {
+        crate::logged::doing(organization, "a worker's pass", self.passing(organization)).await
+    }
+
+    async fn passing(&self, organization: Uuid) -> Result<Pass> {
         let store = self.stores.store(organization).await?;
         self.sweep(&store, organization).await?;
         let settings = self
@@ -339,15 +374,20 @@ impl Worker {
         };
         let fenced = store.clone().fenced(&self.id);
         let options = self.options(organization, &episodes).await;
-        let done =
-            consolidate_with(provider.as_ref(), embedder.as_deref(), &fenced, &options).await;
+        let asked = Asked {
+            provider: provider.as_ref(),
+            any: AtomicBool::new(false),
+        };
+        let done = consolidate_with(&asked, embedder.as_deref(), &fenced, &options).await;
         // A model may have been called under the reservation whatever the
         // outcome, so it is charged, once, by whoever closes it.
         // Whether the pass read any episode, so a model may have been called.
         let mut read = true;
+        let mut dropped = false;
         let outcome = match done {
             Ok(done) => {
-                read = !(done.consolidated.is_empty() && done.failed.is_empty());
+                let called = asked.any.load(Ordering::Relaxed);
+                read = called || !(done.consolidated.is_empty() && done.failed.is_empty());
                 let failed: Vec<Id> = done
                     .failed
                     .iter()
@@ -356,9 +396,27 @@ impl Worker {
                 if !failed.is_empty() {
                     store.release(&self.id, &failed, FAILED_WAIT).await?;
                 }
-                Ok(Pass::Consolidated {
-                    episodes: done.consolidated,
-                    asserted: done.asserted,
+                // An episode forgotten while the model read its batch leaves
+                // the rest of the batch unread: they go back for the next
+                // pass, and the call is charged.
+                let left: Vec<Id> = episodes
+                    .iter()
+                    .filter(|one| !done.consolidated.contains(one) && !failed.contains(one))
+                    .copied()
+                    .collect();
+                if called && !left.is_empty() {
+                    store.release(&self.id, &left, BUSY_WAIT).await?;
+                    if done.consolidated.is_empty() && failed.is_empty() {
+                        dropped = true;
+                    }
+                }
+                Ok(if dropped {
+                    Pass::Dropped
+                } else {
+                    Pass::Consolidated {
+                        episodes: done.consolidated,
+                        asserted: done.asserted,
+                    }
                 })
             }
             Err(Error::Busy(_)) => {
@@ -415,8 +473,29 @@ impl Worker {
     ) -> Result<Pass> {
         // A check that cannot be written now waits for the next pass, and
         // the facts waiting for vectors are embedded all the same.
-        let _ = self.contests(store, organization, provider).await;
+        self.checked(store, organization, provider).await;
+        if let Ok(held) = self.stores.held(organization) {
+            // Items that waited for a check this pass or another finished.
+            let (authorizer, none) = (self.authorizer.as_ref(), HashSet::new());
+            crate::trusted::raise(&held, store, authorizer, organization, &[], &none).await;
+        }
         self.embed_only(store, organization, embedder).await
+    }
+
+    /// [`Worker::contests`], for a caller that goes on whatever it comes to:
+    /// a failure is logged, and a new contest holds again at once what a
+    /// trust policy raised and a more trusted fact contradicts.
+    async fn checked(&self, store: &Postgres, organization: Uuid, provider: &dyn Provider) {
+        match self.contests(store, organization, provider).await {
+            Ok(0) => {}
+            Ok(_) => {
+                if let Ok(held) = self.stores.held(organization) {
+                    let authorizer = Some(self.authorizer.as_ref());
+                    crate::trusted::rehold(&held, store, authorizer, organization).await;
+                }
+            }
+            Err(error) => crate::logged::error(&error),
+        }
     }
 
     /// Checks up to [`CONTESTS`] current facts no pass has checked against
@@ -665,7 +744,7 @@ impl Worker {
     async fn options(&self, organization: Uuid, episodes: &[Id]) -> Options {
         let apart = match self.stores.held(organization) {
             Ok(held) => crate::trusted::apart(&held, episodes).await,
-            Err(_) => std::collections::HashSet::new(),
+            Err(_) => HashSet::new(),
         };
         Options {
             batch: self.batch,
@@ -684,7 +763,7 @@ impl Worker {
         organization: Uuid,
         provider: &dyn Provider,
         outcome: &Result<Pass>,
-        apart: &std::collections::HashSet<Id>,
+        apart: &HashSet<Id>,
     ) {
         let consolidated = matches!(outcome, Ok(Pass::Consolidated { .. }));
         self.settle_replaced(store, organization, provider, consolidated)
@@ -722,7 +801,7 @@ impl Worker {
         }
         // The facts the pass drew are checked for a contest; a failure waits
         // for the next pass, which checks every fact not yet checked.
-        let _ = self.contests(store, organization, provider).await;
+        self.checked(store, organization, provider).await;
         let Ok(held) = self.stores.held(organization) else {
             return;
         };
@@ -740,19 +819,34 @@ impl Worker {
             if !done.contains(&Id(episode)) {
                 continue;
             }
-            let Ok(lock) = crate::sources::lock(&held, &source).await else {
-                continue;
-            };
             // Facts the old text alone held, the new one not restating them,
             // go with it, confirmations or not: their text is no longer the
             // source's.
-            let facts = store.derived_from(&[Id(old)]).await.unwrap_or_default();
-            if store.forget_episode(Id(old)).await.is_ok() {
-                let _ = store.drop_quoted(&facts).await;
-                let _ = crate::sources::settled(&held, &source, &key, episode).await;
+            if let Err(error) = Self::settle_item(store, &source, &key, episode, old).await {
+                crate::logged::error(&error);
             }
-            let _ = lock.release().await;
         }
+    }
+
+    /// Forgets `old`, the text `episode` replaced under `key`, and marks the
+    /// item settled, in one write. A source another call is writing waits
+    /// for the next pass.
+    async fn settle_item(
+        store: &Postgres,
+        source: &str,
+        key: &str,
+        episode: Uuid,
+        old: Uuid,
+    ) -> Result<()> {
+        let mut write = store.together().await?;
+        if crate::sources::take(&mut write, source).await.is_err() {
+            return Ok(());
+        }
+        write.forget_quoted(&[Id(old)]).await?;
+        crate::sources::settled(&mut write, source, key, episode)
+            .await
+            .map_err(|refusal| Error::Storage(refusal.message))?;
+        write.finish().await
     }
 
     /// A pass with nothing to consolidate: now and then, where facts wait
