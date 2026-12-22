@@ -498,7 +498,9 @@ not check out a fork's code in such a workflow, or install its packages.
   `run`, and delivers what it wrote the way a retake does. It installs no
   browser. The job needs `permissions: actions: read` to download the run's
   artifacts. It refuses a run of a fork, a run of a commit other than the one
-  checked out, and a run that passed when it was run again.
+  checked out, and a run that passed when it was run again. When a run failed
+  more than once, it can hold the pictures of each attempt, and an accept cannot
+  tell them apart. Look at every picture it wrote before you merge.
 - **`push: true`** commits a retake or an accept onto the branch the workflow
   ran on, with `token`, and comments on the branch's open pull request with the
   files it changed. Your pull request then shows each changed picture, and its
