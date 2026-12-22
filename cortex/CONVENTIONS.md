@@ -45,6 +45,10 @@ spine, not a module.
   episode still supports stays. Trace's cascade is by derivation and goes
   further: deleting an episode's node removes every node computed after it,
   so a consolidation pass's extraction goes with any episode it read.
+- **What a model reads out of an episode is written by `derive_fact` and
+  `derive_source`**, which refuse where the episode is gone by then.
+  `assert_fact` takes a fact whose sources the store does not hold, so a pass
+  that used it would write a forgotten episode's text back.
 - **Every episode and fact carries a scope**: personal, project, team, or
   organization, with the project or team it names. An episode takes its scope
   when it is recorded. A fact takes the narrowest scope of its sources by
@@ -254,6 +258,20 @@ spine, not a module.
   and quotes them with `identifier` and `literal`. A model longer than 2,000
   values has no index and is scanned. The pgvector suite checks the plan uses
   the index.
+
+- **An agent reaches team memory with less than a person does.** `cortex mcp`
+  gives a held, contested, or unchecked fact by its id and the reason, never
+  its text, and any status it does not know counts as held. Its one write
+  asks: the note waits for a person's approval, enters as `Purpose::Ingest`,
+  and its facts wait for a person to confirm them. No tool approves, confirms,
+  or raises trust.
+- **`cortex login` needs no config file.** The service says how to sign in
+  (`GET /v1/sign-in`) and which organizations a person may choose
+  (`GET /v1/organizations`), and the command writes the choice to `shared`. A
+  setting a member would have to be told belongs in that answer.
+- **Stored text goes to a terminal through `render::line` or `indented`**,
+  which take out control characters and what a reader cannot see. A fact can be
+  a stranger's words, and one printed raw can redraw the screen around it.
 
 ## Documentation
 
