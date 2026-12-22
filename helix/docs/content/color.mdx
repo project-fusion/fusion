@@ -86,6 +86,12 @@ Three more grounds sit outside the ladder:
 
 Inks are the colors that go on grounds. The base ink is `foreground`.
 
+| Token | Sample |
+| --- | --- |
+| `--helix-color-foreground` | <span data-token-swatch style={{ background: 'var(--helix-color-foreground)' }} /> |
+| `--helix-color-foreground-muted` | <span data-token-swatch style={{ background: 'var(--helix-color-foreground-muted)' }} /> |
+| `--helix-color-foreground-subtle` | <span data-token-swatch style={{ background: 'var(--helix-color-foreground-subtle)' }} /> |
+
 - `foreground-muted` is for text that recedes and is still read, such as a
   placeholder, a hint, or a caption. The engine solves it to the contrast
   target.
@@ -128,6 +134,15 @@ Inks are the colors that go on grounds. The base ink is `foreground`.
 ### Intent
 
 Intent colors show what something means.
+
+| Tone | Color | `-muted` | `-surface` |
+| --- | --- | --- | --- |
+| `primary` | <span data-token-swatch style={{ background: 'var(--helix-color-primary)' }} /> | <span data-token-swatch style={{ background: 'var(--helix-color-primary-muted)' }} /> | <span data-token-swatch style={{ background: 'var(--helix-color-primary-surface)' }} /> |
+| `accent` | <span data-token-swatch style={{ background: 'var(--helix-color-accent)' }} /> | <span data-token-swatch style={{ background: 'var(--helix-color-accent-muted)' }} /> | <span data-token-swatch style={{ background: 'var(--helix-color-accent-surface)' }} /> |
+| `info` | <span data-token-swatch style={{ background: 'var(--helix-color-info)' }} /> | <span data-token-swatch style={{ background: 'var(--helix-color-info-muted)' }} /> | <span data-token-swatch style={{ background: 'var(--helix-color-info-surface)' }} /> |
+| `success` | <span data-token-swatch style={{ background: 'var(--helix-color-success)' }} /> | <span data-token-swatch style={{ background: 'var(--helix-color-success-muted)' }} /> | <span data-token-swatch style={{ background: 'var(--helix-color-success-surface)' }} /> |
+| `warning` | <span data-token-swatch style={{ background: 'var(--helix-color-warning)' }} /> | <span data-token-swatch style={{ background: 'var(--helix-color-warning-muted)' }} /> | <span data-token-swatch style={{ background: 'var(--helix-color-warning-surface)' }} /> |
+| `danger` | <span data-token-swatch style={{ background: 'var(--helix-color-danger)' }} /> | <span data-token-swatch style={{ background: 'var(--helix-color-danger-muted)' }} /> | <span data-token-swatch style={{ background: 'var(--helix-color-danger-surface)' }} /> |
 
 - `primary` and `accent` are for emphasis. Each has `-hover`, `-active`, and
   `-subtle` variants. With no brand color set, both are ink: near-black in
@@ -173,6 +188,11 @@ are `success` and `danger` unless you set them. Mainland China, Taiwan, and
 Japan draw a rise in red, so a page for one of those markets swaps the two. See
 [Rise and fall colors](./localization#rise-and-fall-colors).
 
+| Token | Sample |
+| --- | --- |
+| `--helix-color-rise` | <span data-token-swatch style={{ background: 'var(--helix-color-rise)' }} /> |
+| `--helix-color-fall` | <span data-token-swatch style={{ background: 'var(--helix-color-fall)' }} /> |
+
 ### Maps
 
 `contour` colors the contour lines of a map, a brown taken 45% of the way toward
@@ -184,11 +204,26 @@ Helix has twenty-four series colors for charts. They are ordered, so a chart
 with three lines uses the first three. We chose the colors so that the first
 ones in the list stay easy to tell apart, however many a chart uses.
 
+The colors from `--helix-color-series-1` to `--helix-color-series-24`, in order:
+
+<span data-token-series />
+
 ### Syntax
 
 The eight syntax roles for code are `callable`, `comment`, `constant`,
 `invalid`, `keyword`, `name`, `string`, and `tag`. A full editor theme has more
 roles. Helix has fewer because code in documentation only needs to be read.
+
+| Token | Sample |
+| --- | --- |
+| `--helix-color-syntax-callable` | <span data-token-swatch style={{ background: 'var(--helix-color-syntax-callable)' }} /> |
+| `--helix-color-syntax-comment` | <span data-token-swatch style={{ background: 'var(--helix-color-syntax-comment)' }} /> |
+| `--helix-color-syntax-constant` | <span data-token-swatch style={{ background: 'var(--helix-color-syntax-constant)' }} /> |
+| `--helix-color-syntax-invalid` | <span data-token-swatch style={{ background: 'var(--helix-color-syntax-invalid)' }} /> |
+| `--helix-color-syntax-keyword` | <span data-token-swatch style={{ background: 'var(--helix-color-syntax-keyword)' }} /> |
+| `--helix-color-syntax-name` | <span data-token-swatch style={{ background: 'var(--helix-color-syntax-name)' }} /> |
+| `--helix-color-syntax-string` | <span data-token-swatch style={{ background: 'var(--helix-color-syntax-string)' }} /> |
+| `--helix-color-syntax-tag` | <span data-token-swatch style={{ background: 'var(--helix-color-syntax-tag)' }} /> |
 
 ### Scrollbars
 
