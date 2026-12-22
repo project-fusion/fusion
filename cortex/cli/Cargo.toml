@@ -38,7 +38,7 @@ serde.workspace = true
 serde_json.workspace = true
 # Hartley's backlog, opened read-only by `cortex context`.
 sqlx = { workspace = true, features = ["sqlite"] }
-tokio.workspace = true
+tokio = { workspace = true, features = ["sync"] }
 uuid.workspace = true
 
 [dev-dependencies]

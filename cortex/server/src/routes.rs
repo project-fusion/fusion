@@ -1196,7 +1196,11 @@ impl Server {
     }
 
     /// `GET facts/{id}/why`: a fact, its sources and its reinforcements,
-    /// each with its author and time.
+    /// each with its author and time, and where the fact stands, as
+    /// `nearest` says it: its `status`, the facts in open contest with it in
+    /// `contests_with`, and whether agents may read it unverified. A reader
+    /// that followed an id from elsewhere knows from this alone whether the
+    /// fact is one to use.
     async fn why(on: &On<'_>, id: Uuid) -> Answered {
         let fact = on
             .store
@@ -1227,10 +1231,33 @@ impl Server {
             json!({ "source": one.source, "kind": one.kind, "enabled_by": one.enabled_by,
                     "enabled_at": one.enabled_at, "at": one.at })
         });
+        // An agent's read of a fact is logged as its recall is.
+        if on.caller.kind == Kind::Member {
+            crate::reads::log(&on.held, on.caller, "why", &[fact.id.0]).await?;
+        }
+        let against: Vec<Uuid> = on
+            .store
+            .contests_of(&[fact.id])
+            .await
+            .map_err(stored)?
+            .remove(&fact.id)
+            .unwrap_or_default()
+            .iter()
+            .map(|id| id.0)
+            .collect();
+        let checked = crate::contests::checked(&on.held, &[fact.id.0]).await?;
+        let unverified = settings::readable_unverified(&fact)
+            && settings::read(&on.held)
+                .await
+                .is_ok_and(|read| read.unverified_in_projects);
+        let mut shown = with_source(fact_json(&fact), &quoted(on, &[fact.id]).await?);
+        shown["unverified"] = json!(unverified);
+        shown["status"] = json!(standing(&fact, &against, &checked));
+        shown["contests_with"] = json!(against);
         Ok(answer(
             StatusCode::OK,
             json!({
-                "fact": with_source(fact_json(&fact), &quoted(on, &[fact.id]).await?),
+                "fact": shown,
                 "sources": sources,
                 "reinforcements": reinforcements,
                 "policy": policy,
@@ -2505,13 +2532,7 @@ impl Server {
                 json!({
                     "fact": shown,
                     "score": score,
-                    "status": if !against.is_empty() {
-                        "contested"
-                    } else if checked.contains(&fact.id.0) {
-                        "current"
-                    } else {
-                        "unchecked"
-                    },
+                    "status": standing(fact, &against, &checked),
                     "contests": against,
                     "cites": cites(fact, &origins),
                 })
@@ -2521,6 +2542,25 @@ impl Server {
             StatusCode::OK,
             json!({ "facts": facts, "ranking": ranking }),
         ))
+    }
+}
+
+/// Where `fact` stands: `superseded` by a later one, `contested` by the
+/// facts `against` it, `unchecked` where it is not among those the worker
+/// `checked` for a contest, or `current`. An agent uses only a current fact.
+fn standing(
+    fact: &Fact,
+    against: &[Uuid],
+    checked: &std::collections::HashSet<Uuid>,
+) -> &'static str {
+    if fact.superseded_by.is_some() {
+        "superseded"
+    } else if !against.is_empty() {
+        "contested"
+    } else if checked.contains(&fact.id.0) {
+        "current"
+    } else {
+        "unchecked"
     }
 }
 

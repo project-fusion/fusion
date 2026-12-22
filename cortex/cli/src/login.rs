@@ -1705,4 +1705,142 @@ mod tests {
         assert!(!logout(&data).await.unwrap().forgotten);
         fs::remove_dir_all(&data).unwrap();
     }
+
+    fn member(id: u128, name: &str) -> Membership {
+        Membership {
+            id: Uuid::from_u128(id),
+            name: name.to_owned(),
+        }
+    }
+
+    #[test]
+    fn an_organization_is_the_only_one_the_named_one_or_the_chosen_one() {
+        let never = |_: &[Membership]| -> Outcome<usize> { panic!("nothing to choose") };
+        let two = [member(1, "Acme"), member(2, "Birch")];
+        let same = [member(1, "Acme"), member(2, "acme ")];
+        assert!(pick(&[], None, never).is_err());
+        assert_eq!(pick(&two[..1], None, never).unwrap(), 0);
+        assert_eq!(pick(&two, None, |_| Ok(1)).unwrap(), 1);
+        assert_eq!(pick(&two, Some(" birch "), never).unwrap(), 1);
+        assert_eq!(
+            pick(&same, Some(&Uuid::from_u128(2).to_string()), never).unwrap(),
+            1
+        );
+        assert!(
+            pick(&same, Some("Acme"), never).is_err(),
+            "a shared name is not a choice"
+        );
+        assert!(
+            pick(&two[..1], Some("Birch"), never).is_err(),
+            "the only one is not taken for another that was named"
+        );
+    }
+
+    /// The platform and the service in one, on this computer: `listed` are the
+    /// person's organizations. Returns its address and the request lines.
+    async fn hosted(listed: Value) -> (String, Arc<std::sync::Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let (seen, own) = (Arc::clone(&asked), base.clone());
+        tokio::spawn(async move {
+            loop {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut buffer = vec![0_u8; 8192];
+                let read = stream.read(&mut buffer).await.unwrap();
+                let text = String::from_utf8_lossy(&buffer[..read]).into_owned();
+                let line = text.lines().next().unwrap_or_default().to_owned();
+                let answer = if line.contains("/v1/sign-in") {
+                    assert!(!text.to_lowercase().contains("authorization:"));
+                    serde_json::json!({
+                        "approvals": "https://app.example.com/memory",
+                        "client": Uuid::from_u128(3),
+                        "issuer": format!("{own}/auth/v1"),
+                    })
+                } else if line.contains("/v1/organizations") {
+                    serde_json::json!({ "organizations": listed })
+                } else {
+                    serde_json::json!({
+                        "access_token": "access",
+                        "refresh_token": "refresh",
+                        "expires_in": 3600,
+                        "token": "service",
+                    })
+                }
+                .to_string();
+                seen.lock().unwrap().push(line);
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{answer}",
+                    answer.len()
+                );
+                stream.write_all(response.as_bytes()).await.unwrap();
+            }
+        });
+        (base, asked)
+    }
+
+    /// The person's browser: follows the address back with a code.
+    fn consent(address: &str) {
+        let query = address.split_once('?').unwrap().1.to_owned();
+        tokio::spawn(async move {
+            let get = |name: &str| {
+                query
+                    .split('&')
+                    .find_map(|pair| pair.strip_prefix(&format!("{name}=")))
+                    .map(decode)
+                    .unwrap()
+            };
+            let port = get("redirect_uri")
+                .trim_start_matches("http://127.0.0.1:")
+                .trim_end_matches("/callback")
+                .parse()
+                .unwrap();
+            let state = encode(&get("state"));
+            browse(port, &format!("/callback?code=ours&state={state}")).await;
+        });
+    }
+
+    /// One test, since both sign-ins listen on the registered ports.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn signing_in_with_nothing_configured_finds_the_place_and_keeps_only_a_choice() {
+        let listed =
+            serde_json::json!([{ "id": Uuid::from_u128(7), "name": "Acme", "role": "member" }]);
+        let (base, _) = hosted(listed).await;
+        let data = scratch();
+        let none = |_: &[Membership]| -> Outcome<usize> { panic!("there is one") };
+        let (place, signed) = set_up(&format!("{base}/"), None, &data, consent, none)
+            .await
+            .unwrap();
+        assert_eq!(signed.name.as_deref(), Some("Acme"));
+        assert_eq!(place.service, base);
+        assert_eq!(place.client, Uuid::from_u128(3));
+        assert_eq!(
+            place.approvals,
+            format!("https://app.example.com/memory/{}", Uuid::from_u128(7))
+        );
+        assert!(shared(&place, &data).await.is_ok(), "the sign-in is kept");
+        fs::remove_dir_all(&data).unwrap();
+
+        let (base, asked) = hosted(serde_json::json!([])).await;
+        let data = scratch();
+        let none = |_: &[Membership]| -> Outcome<usize> { panic!("there are none") };
+        assert!(set_up(&base, None, &data, consent, none).await.is_err());
+        assert!(read(&data).unwrap().is_none(), "nothing is kept");
+        assert!(
+            asked
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|line| line.contains("/logout")),
+            "and the sign-in is ended at the platform"
+        );
+        fs::remove_dir_all(&data).unwrap();
+
+        assert!(
+            set_up("http://memory.example.com", None, &data, |_| (), none)
+                .await
+                .is_err(),
+            "a service in the clear is refused before anything is asked"
+        );
+    }
 }

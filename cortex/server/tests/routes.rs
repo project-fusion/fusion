@@ -711,6 +711,12 @@ async fn an_ingested_fact_is_held_and_left_out_until_a_person_confirms_it() {
             .await;
         assert_eq!(why["fact"]["trust"], "person");
         assert_eq!(why["fact"]["held"], false);
+        assert_eq!(
+            why["fact"]["status"], "unchecked",
+            "no worker has checked it for a contest"
+        );
+        assert_eq!(why["fact"]["unverified"], false);
+        assert_eq!(why["fact"]["contests_with"], json!([]));
         let authors: Vec<&str> = why["sources"]
             .as_array()
             .unwrap()

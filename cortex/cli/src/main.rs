@@ -19,6 +19,7 @@ mod defense;
 mod diff;
 mod hartley;
 mod login;
+mod mcp;
 mod measure;
 mod memory;
 mod models;
@@ -470,6 +471,16 @@ enum Verb {
         /// The request's id, or the start of it, as `requests` lists it.
         request: String,
     },
+    /// Serve your organization's shared memory to an agent, over MCP.
+    ///
+    /// An MCP client, such as Claude Code or Cursor, starts this command and
+    /// talks to it on stdin and stdout. It signs in as `cortex login` did,
+    /// and gives the agent four tools: recall facts, read why a fact is
+    /// held, ask to remember a note, and list the sources. A fact no person
+    /// has confirmed, or one in a contest, reaches the agent as an id and a
+    /// reason, without its text, and a note the agent writes waits for your
+    /// approval, then for a person to confirm its facts.
+    Mcp,
     /// Sign in to your organization's shared memory.
     ///
     /// Opens the platform's sign-in in your browser, which comes back to this
@@ -487,7 +498,7 @@ enum Verb {
         /// The memory service to sign in to, which receives your sign-in.
         ///
         /// Defaults to the one your config file names, then to Fusion's,
-        /// https://memory.fusion.dev.
+        /// <https://memory.fusion.dev>.
         #[arg(long, value_name = "URL")]
         service: Option<String>,
     },
@@ -800,10 +811,9 @@ fn person() -> String {
         .map_or_else(|_| "person".to_owned(), |name| format!("person:{name}"))
 }
 
-/// The settings `options` give, with the config file and the defaults
-/// filling the rest.
-fn settings(options: Options) -> Outcome<Settings> {
-    Settings::resolve(Given {
+/// What `options` name, before the config file fills the rest.
+fn given(options: Options) -> Given {
+    Given {
         base: options.base,
         config: options.config,
         embed_base: options.embed_base,
@@ -819,7 +829,7 @@ fn settings(options: Options) -> Outcome<Settings> {
         scope: options.scope,
         script: options.script,
         store: options.store,
-    })
+    }
 }
 
 /// Where the organization's shared memory is, from the config file.
@@ -1107,7 +1117,11 @@ async fn check_contests(ask: &contests::Ask, settings: &Settings, json: bool) ->
 async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
     let json = cli.options.json;
     let config = cli.options.config.clone();
-    let settings = settings(cli.options)?;
+    let given = given(cli.options);
+    if matches!(cli.verb, Verb::Mcp) {
+        return mcp::run(given).await;
+    }
+    let settings = Settings::resolve(given)?;
     let verb = match cli.verb {
         Verb::Context(ask) => return context::run(ask, &settings, json, paint).await,
         Verb::Recall(ask) => return recall::run(ask, &settings, json, paint).await,
