@@ -226,6 +226,29 @@ describe('markdown', () => {
     }
   })
 
+  /* WebKit's parser cuts a text this long in two. Cut by hand as well, since
+     nothing else here does. */
+  test('takes over a served text a browser split, and adds to its end', async () => {
+    const { markdownToHtml } = await import('../tree.js')
+    const long = 'x'.repeat(70_000)
+    for (const text of [`${long} *em* tail`, `\`\`\`\n${long}\n\`\`\``]) {
+      const host = document.createElement('div')
+      host.innerHTML = markdownToHtml(text)
+      const block = host.firstElementChild as Element
+      const first = block.firstChild as Text
+      if (first.length > 65_536) {
+        first.splitText(65_536)
+      }
+      const writer = new MarkdownWriter(host)
+      writer.write(text, true)
+      expect(host.firstElementChild === block).toBe(true)
+      const longer = text.endsWith('tail') ? `${text} end` : text.replace(/\n```$/, ' end\n```')
+      writer.write(longer, true)
+      expect(host.innerHTML === markdownToHtml(longer)).toBe(true)
+      expect(host.firstElementChild === block).toBe(true)
+    }
+  })
+
   test("keeps a task's box named by its words as they arrive", async () => {
     const element = await fresh()
     element.streaming = true
