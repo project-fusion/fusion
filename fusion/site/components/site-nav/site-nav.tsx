@@ -19,6 +19,11 @@ export const MASTHEAD_QUIET = 'masthead-quiet'
 
 /** A link in a menu. */
 interface MenuLink {
+  /**
+   * In the drawer alone, where the bar shows the same place as an icon: the
+   * icon goes at the width the drawer's button comes, so there is always one.
+   */
+  drawerOnly?: true
   href: string
   label: string
 }
@@ -43,7 +48,7 @@ const DEVELOPERS: LinkMenu = {
       items: [
         { href: '/design/sandbox', label: 'Sandbox' },
         { href: '/design/theme', label: 'Theme Builder' },
-        { href: 'https://github.com/project-fusion', label: 'GitHub' },
+        { drawerOnly: true, href: 'https://github.com/project-fusion', label: 'GitHub' },
       ],
       title: 'Tools',
     },
@@ -170,22 +175,24 @@ function LinkGroups({
               {group.title}
             </p>
             <ul aria-labelledby={label} className={`${styles.list} ${styles.links}`}>
-              {group.items.map((item) => (
-                <li key={item.href}>
-                  {item.href.startsWith('https:') ? (
-                    <a href={item.href} rel="noreferrer" target="_blank">
-                      {item.label}
-                    </a>
-                  ) : (
-                    <Link
-                      aria-current={pathname === item.href ? 'page' : undefined}
-                      href={item.href}
-                    >
-                      {item.label}
-                    </Link>
-                  )}
-                </li>
-              ))}
+              {group.items
+                .filter((item) => compact || !item.drawerOnly)
+                .map((item) => (
+                  <li key={item.href}>
+                    {item.href.startsWith('https:') ? (
+                      <a href={item.href} rel="noreferrer" target="_blank">
+                        {item.label}
+                      </a>
+                    ) : (
+                      <Link
+                        aria-current={pathname === item.href ? 'page' : undefined}
+                        href={item.href}
+                      >
+                        {item.label}
+                      </Link>
+                    )}
+                  </li>
+                ))}
             </ul>
           </div>
         )
