@@ -36,7 +36,7 @@ pub const ANSWERED: i32 = 3;
 pub const LISTED: i64 = 100;
 
 /// How long an item the worker stopped trying is held for: a hundred years.
-const STOPPED: Duration = Duration::from_secs(3_155_760_000);
+const STOPPED: Duration = Duration::from_hours(876_600);
 
 const TABLE: &str = "
     CREATE TABLE IF NOT EXISTS unread_items (
