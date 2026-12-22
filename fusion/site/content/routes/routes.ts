@@ -252,6 +252,14 @@ const PROSE: Route[] = [
     title: 'Cortex',
   },
   {
+    description: 'The hosted version of Cortex: shared memory for your team and its agents.',
+    kind: 'page',
+    path: '/cortex/teams',
+    priority: 0.8,
+    section: 'Cortex',
+    title: 'Cortex for Teams',
+  },
+  {
     description: 'Install Cortex, record notes, and trace each answer to where it came from.',
     kind: 'page',
     path: '/cortex/docs',

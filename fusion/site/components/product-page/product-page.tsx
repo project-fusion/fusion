@@ -8,6 +8,7 @@ import { Lede } from '@/components/lede/lede'
 import { ProductEyebrow } from '@/components/product-eyebrow/product-eyebrow'
 import type { MarkId } from '@/components/product-mark/product-mark'
 import { SectionTitle } from '@/components/section-title/section-title'
+import { Snippet } from '@/components/snippet/snippet'
 import { ThemeScope } from '@/components/theme-scope/theme-scope'
 import type { Proof, Shot } from '@/content/hartley/hartley'
 import type { ProductState } from '@/content/products/products'
@@ -42,6 +43,7 @@ export function ProductPage({
   proofsLede,
   proofsTitle,
   secondary,
+  setup,
   shot,
   stage,
 }: {
@@ -73,6 +75,8 @@ export function ProductPage({
   proofsTitle: string
   /** A quieter action beside the main one in the hero. */
   secondary?: Action | undefined
+  /** The commands that set it up, in a section of their own, where a terminal is how it starts. */
+  setup?: { code: string; label: string; lede: string; name: string; title: string } | undefined
   /**
    * The picture under the hero's words, where the product has one to show.
    * A page with none keeps its words and the row of claims.
@@ -216,6 +220,25 @@ export function ProductPage({
               </Band>
             )
           })}
+
+        {setup && (
+          <Band cardId={`${id}-setup-card`} id="setup">
+            <div className={`${band.bandSplit} ${styles.proofSplit}`}>
+              <helix-flex
+                class={`${band.bandSection} ${styles.proofWords}`}
+                direction="column"
+                gap="md"
+              >
+                <Eyebrow>{setup.name}</Eyebrow>
+                <SectionTitle>{setup.title}</SectionTitle>
+                <Lede>{setup.lede}</Lede>
+              </helix-flex>
+              <div className={band.bandSection}>
+                <Snippet code={setup.code} label={setup.label} language="sh" wrap />
+              </div>
+            </div>
+          </Band>
+        )}
 
         <section className={styles.closingCard} data-band data-closing id="start">
           <helix-flex align-items="center" data-shell direction="column" gap="lg">
