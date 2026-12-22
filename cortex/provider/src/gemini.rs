@@ -1036,7 +1036,7 @@ data: {"candidates":[{"content":{"parts":[{"functionCall":{"id":"8f2b","name":"w
             .complete(&Request::default())
             .await
             .unwrap_err();
-        assert!(matches!(error, Error::Provider(_)), "{error}");
+        assert!(error.is_interrupted(), "{error}");
     }
 
     #[tokio::test]

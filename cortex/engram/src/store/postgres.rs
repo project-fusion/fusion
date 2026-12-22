@@ -4141,6 +4141,41 @@ impl Postgres {
         Ok(true)
     }
 
+    /// Holds for `lease` from now those of `episodes` that `worker` still
+    /// has claimed, so a pass of many model calls keeps its claim. A claim
+    /// that lapsed stays lapsed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] where the store is not shared, or the write fails.
+    pub async fn renew(
+        &self,
+        worker: &str,
+        episodes: &[Id],
+        lease: std::time::Duration,
+    ) -> Result<()> {
+        if !self.shared {
+            return Err(Error::Storage(
+                "only a shared store leases episodes".to_owned(),
+            ));
+        }
+        let mut transaction = self.write().await?;
+        self.database
+            .query(
+                "UPDATE episodes
+                 SET claimed_until = clock_timestamp() + make_interval(secs => $3)
+                 WHERE id = ANY($1::uuid[]) AND claimed_by = $2
+                   AND claimed_until >= clock_timestamp()",
+            )
+            .bind(uuids(episodes))
+            .bind(worker)
+            .bind(lease.as_secs_f64())
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)
+    }
+
     /// Closes the open reservation `reservation`, held by `worker`, as
     /// `settling` (the ledger is about to charge it) or `canceled`, and
     /// takes it off its episodes. Returns whether this call closed it: only

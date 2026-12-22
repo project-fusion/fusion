@@ -3402,6 +3402,10 @@ async fn an_unread_item_shows_to_its_author_and_the_owners_who_can_try_it_again(
         assert_eq!(own["items"][0]["id"], asked[0]);
         assert_eq!(own["items"][0]["content"], "Alice's item.");
         assert_eq!(own["items"][0]["reason"], "unanswered");
+        let (_, terminal) = world
+            .call("cli-carol", Method::GET, "unread", json!({}))
+            .await;
+        assert_eq!(terminal["total"], 0, "an owner's terminal sees their own");
 
         let (status, refused) = world
             .call("cli-alice", Method::POST, "unread/retry", json!({}))

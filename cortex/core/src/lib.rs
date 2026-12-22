@@ -83,6 +83,11 @@ pub enum Error {
     #[error("transport: {0}")]
     Transport(String),
 
+    /// A model's answer began and was cut off before it finished, by the
+    /// error it holds.
+    #[error("the answer was cut off: {0}")]
+    Interrupted(Box<Error>),
+
     /// Output did not conform to the requested schema.
     #[error("invalid output: {0}")]
     InvalidOutput(String),
@@ -113,6 +118,7 @@ impl Error {
         match self {
             Self::Status { status, .. } => matches!(status, 408 | 409 | 429) || *status >= 500,
             Self::Transport(_) | Self::Busy(_) => true,
+            Self::Interrupted(error) => error.is_retryable(),
             Self::InvalidOutput(_)
             | Self::Exhausted(_)
             | Self::NotFound(_)
@@ -122,16 +128,28 @@ impl Error {
         }
     }
 
-    /// Whether a model call failed with no answer: the connection failed, the
-    /// provider refused the call, or no provider was asked. A provider bills
-    /// for no such call. A reply that arrived and could not be read is an
-    /// answer.
+    /// Whether a model call brought no whole answer: the connection failed,
+    /// the provider refused the call, no provider was asked, or the answer
+    /// was cut off. A host charges nothing for such a call. **An answer cut
+    /// off may still have cost the host**, whose provider can bill what it
+    /// wrote: that is the host's to bear, since the person got nothing. A
+    /// reply that arrived whole and could not be read is an answer.
+    ///
+    /// To limit how often a call is tried, ask
+    /// [`is_interrupted`](Self::is_interrupted) too.
     #[must_use]
     pub fn is_unanswered(&self) -> bool {
         matches!(
             self,
-            Self::Status { .. } | Self::Transport(_) | Self::Exhausted(_)
+            Self::Status { .. } | Self::Transport(_) | Self::Exhausted(_) | Self::Interrupted(_)
         )
+    }
+
+    /// Whether a model's answer began and was cut off, so the call may have
+    /// cost whoever pays the provider.
+    #[must_use]
+    pub fn is_interrupted(&self) -> bool {
+        matches!(self, Self::Interrupted(_))
     }
 }
 
@@ -173,6 +191,9 @@ mod tests {
             .is_unanswered());
         }
         assert!(Error::Transport("refused".into()).is_unanswered());
+        let cut = Error::Interrupted(Box::new(Error::Transport("reset".into())));
+        assert!(cut.is_unanswered() && cut.is_interrupted() && cut.is_retryable());
+        assert!(!Error::Transport("refused".into()).is_interrupted());
         assert!(!Error::Provider("not JSON".into()).is_unanswered());
         assert!(!Error::InvalidOutput("not a list".into()).is_unanswered());
     }

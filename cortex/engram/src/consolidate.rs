@@ -167,7 +167,11 @@ pub struct Consolidation {
     /// Every trace node it wrote, each after the nodes it derives from, for the
     /// caller to append. The nodes of a failed extraction are here too.
     pub nodes: Vec<Node>,
-    /// The claims it dropped because they named no episode of their batch.
+    /// The batch a model had answered when the store failed, whose reply is
+    /// lost. Empty where the pass ended.
+    pub reading: Vec<Id>,
+    /// The claims it dropped because they named no episode of their batch, or
+    /// said nothing, or hold a NUL character, which Postgres cannot keep.
     pub skipped: Vec<Claim>,
     /// Each source it added to a fact already held, as the fact and the
     /// episode.
@@ -270,10 +274,28 @@ pub async fn consolidate_with(
     store: &dyn Store,
     options: &Options,
 ) -> Result<Consolidation> {
+    let mut pass = Consolidation::default();
+    consolidate_into(provider, embedder, store, options, &mut pass).await?;
+    Ok(pass)
+}
+
+/// Distills as [`consolidate_with`] does, into `pass`, which holds what was
+/// done up to an error: the batches consolidated and failed before it, and in
+/// [`Consolidation::reading`] the one whose reply was lost.
+///
+/// # Errors
+///
+/// As [`consolidate_with`].
+pub async fn consolidate_into(
+    provider: &dyn Provider,
+    embedder: Option<&dyn Embedder>,
+    store: &dyn Store,
+    options: &Options,
+    pass: &mut Consolidation,
+) -> Result<()> {
     let schema =
         Schema::of::<Claims>("facts").map_err(|error| Error::InvalidOutput(error.to_string()))?;
     let prompt = prompt();
-    let mut pass = Consolidation::default();
     let mut groups: Vec<Group> = Vec::new();
     for episode in store.unconsolidated().await? {
         let author = if options.by_author {
@@ -322,11 +344,12 @@ pub async fn consolidate_with(
                 trust,
                 quoted,
             }
-            .run(provider, &prompt, &schema, &mut pass)
+            .run(provider, &prompt, &schema, pass)
             .await?;
+            pass.reading.clear();
         }
     }
-    Ok(pass)
+    Ok(())
 }
 
 /// The episodes one extraction reads, and what it matches them against.
@@ -399,22 +422,26 @@ impl Batch<'_> {
             })
             .collect();
         let ids: Vec<Id> = self.episodes.iter().map(|episode| episode.id).collect();
-        let extraction =
-            match extract::<Claims>(provider, prompt, schema, &self.input(), &shown).await {
-                Ok(extraction) => extraction,
-                Err(_) if self.forgotten(&ids).await? => {
-                    pass.nodes.truncate(before);
-                    return Ok(());
-                }
-                Err(error) => {
-                    pass.nodes.extend(error.nodes().iter().cloned());
-                    pass.failed.push(Failed {
-                        episodes: ids,
-                        error,
-                    });
-                    return Ok(());
-                }
-            };
+        let extracted = extract::<Claims>(provider, prompt, schema, &self.input(), &shown).await;
+        // From here a store that fails loses an answer.
+        if !matches!(&extracted, Err(error) if error.is_unanswered()) {
+            pass.reading.clone_from(&ids);
+        }
+        let extraction = match extracted {
+            Ok(extraction) => extraction,
+            Err(_) if self.forgotten(&ids).await? => {
+                pass.nodes.truncate(before);
+                return Ok(());
+            }
+            Err(error) => {
+                pass.nodes.extend(error.nodes().iter().cloned());
+                pass.failed.push(Failed {
+                    episodes: ids,
+                    error,
+                });
+                return Ok(());
+            }
+        };
         // An episode forgotten while the model read it takes the whole reply
         // with it: the prompt holds its text, so no node of this batch is kept.
         // The other episodes wait for the next pass.
@@ -535,7 +562,7 @@ impl Batch<'_> {
             }
         }
         let statement = claim.statement.trim();
-        if rests_on.is_empty() || statement.is_empty() {
+        if rests_on.is_empty() || statement.is_empty() || statement.contains('\0') {
             pass.skipped.push(claim);
             return Ok(Applied::Nothing);
         }

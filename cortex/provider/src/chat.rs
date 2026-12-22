@@ -858,7 +858,7 @@ data: [DONE]
             .unwrap_err();
 
         assert!(
-            matches!(&error, Error::Status { status: 502, message, .. } if message == "upstream failed"),
+            matches!(&error, Error::Interrupted(cause) if matches!(&**cause, Error::Status { status: 502, message, .. } if message == "upstream failed")),
             "{error}"
         );
         assert!(error.is_retryable());
