@@ -752,7 +752,10 @@ mod sqlite {
                 .filename(path)
                 .create_if_missing(true)
                 .foreign_keys(true)
-                .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal);
+                .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
+                // A forgotten episode's text is overwritten where it lay in
+                // the file, so forgetting it does not leave it readable there.
+                .pragma("secure_delete", "ON");
             let mut connection = sqlx::ConnectOptions::connect(&options).await?;
             migrate(&mut connection).await?;
             sqlx::Connection::close(connection).await?;
@@ -3708,6 +3711,34 @@ mod tests {
     }
 
     #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_forgotten_episode_is_not_left_in_the_file() {
+        let dir = std::env::temp_dir().join(format!("engram-forgotten-{}", uuid::Uuid::now_v7()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("memory.db");
+        let store = super::Sqlite::open(&path).await.unwrap();
+        let secret = "the launch codename is marmalade heron";
+        let episode = Episode::new(secret, Id::new());
+        store.record(&episode).await.unwrap();
+        for n in 0..50 {
+            store
+                .record(&Episode::new(format!("an ordinary note, {n}"), Id::new()))
+                .await
+                .unwrap();
+        }
+        store.forget_episode(episode.id).await.unwrap();
+        sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        let file = std::fs::read(&path).unwrap();
+        assert!(!file
+            .windows(secret.len())
+            .any(|bytes| bytes == secret.as_bytes()));
+        drop(store);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[tokio::test]
     async fn forgetting_a_source_prunes_its_rows() {
         use super::{Sqlite, Store};

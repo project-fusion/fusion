@@ -505,6 +505,9 @@ mod sqlite {
                 .create_if_missing(true)
                 .foreign_keys(true)
                 .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
+                // A forgotten node's text is overwritten where it lay in the
+                // file, so forgetting it does not leave it readable there.
+                .pragma("secure_delete", "ON")
                 // A store from before the search index builds it once, while
                 // it holds the write lock, and another store opening the file
                 // waits for it rather than failing. The build took 17 seconds

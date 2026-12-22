@@ -294,7 +294,7 @@ enum Verb {
         question: Vec<String>,
 
         /// The most facts to place.
-        #[arg(long, default_value_t = 8, value_name = "COUNT")]
+        #[arg(long, default_value_t = 8, value_name = "COUNT", value_parser = counted)]
         most: usize,
 
         /// The least score a fact needs to be placed, from 0 to 1.
@@ -303,7 +303,7 @@ enum Verb {
         /// placed. Defaults to 0.3 where the facts have vectors and 0.1 by
         /// words alone. Zero places the best facts up to `--most`, related to
         /// the question or not.
-        #[arg(long, value_name = "SCORE")]
+        #[arg(long, value_name = "SCORE", value_parser = score)]
         floor: Option<f32>,
 
         /// Place the organization's shared memory beside yours.
@@ -505,6 +505,22 @@ enum Verb {
     /// Forget the sign-in to your organization's shared memory, and end it
     /// at the platform.
     Logout,
+}
+
+/// A count of facts, at least one.
+fn counted(text: &str) -> Result<usize, String> {
+    match text.parse() {
+        Ok(count) if count > 0 => Ok(count),
+        _ => Err("give a whole number, 1 or more".to_owned()),
+    }
+}
+
+/// A score from 0 to 1.
+fn score(text: &str) -> Result<f32, String> {
+    match text.parse::<f32>() {
+        Ok(score) if (0.0..=1.0).contains(&score) => Ok(score),
+        _ => Err("give a number from 0 to 1".to_owned()),
+    }
 }
 
 /// What `cortex --version --json` prints: the version as one JSON object that
@@ -1341,5 +1357,18 @@ mod tests {
         assert_eq!(asked.lines().count(), 5, "a text adds no line: {asked}");
         assert!(asked.contains("trusted as untrusted") && asked.contains("evil.example"));
         assert!(asked.contains("It replaces this fact, trusted as person"));
+    }
+
+    #[test]
+    fn a_count_and_a_score_out_of_range_are_refused() {
+        assert_eq!(counted("8"), Ok(8));
+        assert!(counted("0").is_err() && counted("-1").is_err());
+        assert_eq!(
+            (score("0"), score("0.3"), score("1")),
+            (Ok(0.0), Ok(0.3), Ok(1.0))
+        );
+        assert!(["-0.1", "1.5", "NaN", "high"]
+            .iter()
+            .all(|text| score(text).is_err()));
     }
 }

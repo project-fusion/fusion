@@ -990,6 +990,29 @@ impl Memory {
             .await
             .map_err(|error| storage("cannot read memory", &error))?;
         let mut warnings = Vec::new();
+        if facts.is_empty() {
+            let waiting = self
+                .engram
+                .unconsolidated()
+                .await
+                .map_err(|error| storage("cannot read memory", &error))?
+                .len();
+            if waiting > 0 {
+                let episodes = if waiting == 1 {
+                    "1 episode waits"
+                } else {
+                    "episodes wait"
+                };
+                let counted = if waiting == 1 {
+                    String::new()
+                } else {
+                    format!("{waiting} ")
+                };
+                warnings.push(format!(
+                    "Your memory has no facts yet: {counted}{episodes} for `cortex consolidate`."
+                ));
+            }
+        }
         let read = asking.read;
         let vector = question_vector(&facts, read, question, embedder, &mut warnings).await;
         let weighted = vector.as_ref().map(|vector| {
