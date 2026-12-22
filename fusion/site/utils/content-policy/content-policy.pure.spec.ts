@@ -18,6 +18,7 @@ describe('CONTENT_POLICY', () => {
     expect(directives.get('connect-src')).toEqual([
       "'self'",
       'https://tiles.fusion.dev',
+      'https://tiles.openfreemap.org',
       'https://s3.amazonaws.com',
       'https://app.fusion.dev',
     ])
