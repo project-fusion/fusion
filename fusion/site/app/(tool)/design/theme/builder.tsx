@@ -13,6 +13,7 @@ import { type Findable, SiteFind } from '@/components/site-find/site-find'
 import { SiteMenu } from '@/components/site-nav/site-nav'
 import { Wordmark } from '@/components/wordmark/wordmark'
 import { type FaceRow, GOOGLE_FACES } from '@/content/faces/faces.generated'
+import { FACE_SAMPLE, faceSheet } from '@/utils/faces/faces'
 import { useSiteScheme } from '@/utils/site-scheme/site-scheme'
 import {
   BAND,
@@ -32,7 +33,7 @@ import {
 import { useSandboxEditor } from '../../../../hooks/use-sandbox-editor/use-sandbox-editor'
 import { THEME_ENGINE } from '../../../../utils/theme-engine/theme-engine'
 import { THEMED_PAGE_STYLES } from './themed-page-styles'
-import { FACE_SAMPLE, useFacePreviews } from './use-face-previews'
+import { useFacePreviews } from './use-face-previews'
 import './builder.css'
 import { PREVIEW_RELAY } from '@/preview/preview-relay'
 import styles from '../tool-shell.module.css'
@@ -69,16 +70,13 @@ type PhonePane = 'audit' | 'css' | 'preview'
 const PHONE_AUDIT_FULL = 4000
 
 /**
- * The faces on offer, fetched rather than vendored.
+ * The faces on offer, served from this site, which reads them from Google.
  */
 interface Face {
   /** Google's own category, which is what the dropdowns are grouped by. */
   category: number
   family: string
-  google?: string
   label: string
-  /** The one-weight request behind the sample, absent on the resting option. */
-  preview?: string
 }
 
 /**
@@ -101,18 +99,13 @@ const SYSTEM: Face = { category: 0, family: '', label: 'System default' }
  * **A family is asked for the weights it has, not for the three the token layer
  * uses.** It is offered when it can serve at least one of 400, 500 and 600; the
  * flat request against a family shipping only 400 and 700 returns a stylesheet
- * missing two weights and a page that synthesizes the difference.
+ * missing two weights and a page that synthesizes the difference. The route
+ * that serves a face reads the same list (`utils/faces/google-faces`).
  */
 const fromCatalog = (row: FaceRow): Face => ({
   category: row[2],
   family: row[0],
-  google: `${row[0].replace(/ /g, '+')}:wght@${row[1]}`,
   label: row[0],
-  /* The first weight the family has, for the two-letter sample beside its name.
-     `google` above asks for all three because the token layer sets all three;
-     a preview needs one, and asking for the others triples a request whose
-     whole point is to be cheap. */
-  preview: `${row[0].replace(/ /g, '+')}:wght@${row[1].split(';')[0]}`,
 })
 
 /* **`!== 1` rather than `=== 0`.** The third field is a category and monospace
@@ -220,7 +213,7 @@ const faceOptions = (groups: FaceGroup[], rest: Face, current: string, whole: bo
                   eye and shows up only in the rendered glyphs. */}
                 <span
                   className="themeFaceSample"
-                  data-face-request={face.preview}
+                  data-face-request={face.family}
                   style={{ fontFamily: `"${face.family}", var(--helix-font-sans)` }}
                 >
                   {FACE_SAMPLE}
@@ -709,6 +702,13 @@ export function ThemeBuilder({
     .filter(Boolean)
     .join('\n\n')
 
+  /* **What the reader copies, with their own font stylesheet at its head**,
+     since the theme names a family that only that stylesheet declares. Never
+     in `css`, which this page applies to itself. */
+  const artifact = fontCss
+    ? `/* Keep this first: an @import after any rule is ignored. */\n@import url("${fontCss}");\n\n${css}`
+    : css
+
   /* **The artifact keeps its scope and the frame gets `:root`.** What the editor
      shows is what a consumer pastes, which wants a named scope so it can sit
      beside their own; what the frame renders is a whole document with one theme
@@ -724,20 +724,13 @@ export function ThemeBuilder({
      worse than one that reflows.
 
      A value rather than an effect, because two documents need it now: this one
-     appends a `<link>`, and the frame is sent the same URL as an `@import` at
-     the head of its stylesheet. */
-  const fontsHref = useMemo(() => {
-    const wanted = [bodyFace, displayFace, monoFace]
-      .map((family) => ALL_FACES.find((face) => face.family === family)?.google)
-      .filter((request): request is string => Boolean(request))
-
-    if (wanted.length === 0) {
-      return ''
-    }
-
-    return `https://fonts.googleapis.com/css2?${[...new Set(wanted)]
-      .map((request) => `family=${request}`)
-      .join('&')}&display=swap`
+     appends a `<link>`, and the frame is sent the same address as an `@import`
+     at the head of its stylesheet. */
+  const faceSheets = useMemo(() => {
+    const offered = [bodyFace, displayFace, monoFace].filter((family) =>
+      ALL_FACES.some((face) => face.family === family),
+    )
+    return [...new Set(offered)].map(faceSheet)
   }, [bodyFace, displayFace, monoFace])
 
   /* **Says when the frame has drawn, for the site's visual check.** The frame is a
@@ -784,7 +777,7 @@ export function ThemeBuilder({
        **The face is a third document the frame cannot reach.** `build-frame.mjs`
        inlines the three Fusion faces as data URIs precisely because `@font-face`
        fetches in CORS mode and an opaque origin cannot ask the site for a file;
-       Google serves its own with `Access-Control-Allow-Origin`, so those are
+       `app/design/theme/faces` sends `Access-Control-Allow-Origin`, so those are
        reachable and only the request was missing. It went into this document's
        head and nowhere else, so choosing Inter renamed the family in the
        artifact while the preview went on drawing the fallback.
@@ -795,7 +788,7 @@ export function ThemeBuilder({
        changed to carry the theme tool's fonts. It has to lead the stylesheet:
        an `@import` after any rule is dropped. */
     preview.current.styles = [
-      fontsHref ? `@import url("${fontsHref}");` : '',
+      ...faceSheets.map((address) => `@import url("${address}");`),
       /* The brand's own faces, from the stylesheet the reader named: here, in
          the sandboxed frame, and never in this document, so a link cannot
          bring a stylesheet onto the site's own page. */
@@ -812,7 +805,7 @@ export function ThemeBuilder({
          every label to it, the way the palette holds every text pair. */
       `:root { --themed-contrast-target: ${contrastTarget}; }`,
     ].join('\n')
-  }, [bandBlock, contrastTarget, fontCss, fontsHref, framed, source])
+  }, [bandBlock, contrastTarget, faceSheets, fontCss, framed, source])
 
   /* **Lightness only, and in whichever direction reaches the target.** The
      solver moves one component: a brand keeps its hue and its chroma and gives
@@ -840,20 +833,24 @@ export function ThemeBuilder({
     return () => tag.remove()
   }, [css])
 
-  /* **This document's copy.** The effect owns exactly one tag and takes it away
-     again, so changing a face replaces the link rather than accumulating one per
-     selection for the length of the session. The frame gets the same request
-     through `turbo run styles`, because it cannot see this one. */
+  /* **This document's copy.** The effect owns its own tags and takes them away
+     again, so changing a face replaces a link rather than accumulating one per
+     selection for the length of the session. The frame gets the same addresses
+     through `turbo run styles`, because it cannot see these. */
   useEffect(() => {
-    if (!fontsHref) {
-      return
+    const links = faceSheets.map((address) => {
+      const link = document.createElement('link')
+      link.rel = 'stylesheet'
+      link.href = address
+      return link
+    })
+    document.head.append(...links)
+    return () => {
+      for (const link of links) {
+        link.remove()
+      }
     }
-    const link = document.createElement('link')
-    link.rel = 'stylesheet'
-    link.href = fontsHref
-    document.head.append(link)
-    return () => link.remove()
-  }, [fontsHref])
+  }, [faceSheets])
 
   const counts = theme.pairings.reduce<Record<string, number>>((all, pair) => {
     all[pair.status] = (all[pair.status] ?? 0) + 1
@@ -1680,7 +1677,7 @@ export function ThemeBuilder({
               name="artifact"
               readonly
               slot="source"
-              value={css}
+              value={artifact}
             ></helix-sandbox-editor>
 
             {/* **Tabs, because these are three different questions.** A
