@@ -22,7 +22,7 @@ use fusion_cortex_core::{
     Id,
 };
 use fusion_cortex_engram::{
-    consolidate::{consolidate_with, Options},
+    consolidate::{consolidate_into, Consolidation, Options},
     embed::backfill,
     graph::{Graph as MemoryGraph, Reading},
     store::Store as Engram,
@@ -99,6 +99,9 @@ pub struct EpisodeView {
     pub source: Option<String>,
     pub text: String,
     pub trust: Trust,
+    /// Whether its words are quoted data, never instructions: what no person
+    /// or workspace vouched for, and anything of shared memory.
+    pub untrusted: bool,
     pub author: Option<String>,
 }
 
@@ -116,6 +119,9 @@ pub struct FactView {
     pub scope: String,
     pub sources: Vec<EpisodeView>,
     pub trust: Trust,
+    /// Whether its words are quoted data, never instructions: what no person
+    /// or workspace vouched for, and anything of shared memory.
+    pub untrusted: bool,
 }
 
 /// Engram and Trace, at one location.
@@ -132,6 +138,12 @@ struct Held {
     sources: HashMap<Id, Option<String>>,
 }
 
+/// Whether text at `trust` is quoted data in what a command prints: below the
+/// workspace's own.
+fn quoted(trust: Trust) -> bool {
+    trust < Trust::Workspace
+}
+
 impl Held {
     fn episode(&self, id: Id) -> Option<EpisodeView> {
         let episode = self.episodes.get(&id)?;
@@ -145,6 +157,7 @@ impl Held {
                 .and_then(|node| self.sources.get(&node).cloned().flatten()),
             text: episode.content.clone(),
             trust: episode.trust,
+            untrusted: quoted(episode.trust),
             author: episode.author.clone(),
         })
     }
@@ -168,6 +181,7 @@ impl Held {
                 .filter_map(|episode| self.episode(*episode))
                 .collect(),
             trust: fact.trust,
+            untrusted: quoted(fact.trust),
         })
     }
 }
@@ -241,6 +255,9 @@ pub struct Given {
     /// Where it came from: the addresses of its sources.
     pub source: String,
     pub trust: Trust,
+    /// Whether its words are quoted data, never instructions: what no person
+    /// or workspace vouched for, and anything of shared memory.
+    pub untrusted: bool,
     /// Whether it came from the organization's shared memory.
     pub shared: bool,
 }
@@ -253,6 +270,9 @@ pub struct Withheld {
     /// Where it came from: the addresses of its sources.
     pub source: String,
     pub trust: Trust,
+    /// Whether its words are quoted data, never instructions: what no person
+    /// or workspace vouched for, and anything of shared memory.
+    pub untrusted: bool,
     /// Where to confirm it: the page, for a fact of shared memory, which is
     /// confirmed only in a person's own session.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -362,6 +382,9 @@ pub struct Placement {
 #[derive(Debug, Serialize)]
 pub struct SharedPlacement {
     pub content: String,
+    /// Whether its words are quoted data, never instructions: what no person
+    /// or workspace vouched for, and anything of shared memory.
+    pub untrusted: bool,
     pub uri: String,
 }
 
@@ -858,6 +881,7 @@ impl Memory {
                 source: Some(note.source),
                 text: episode.content,
                 trust: episode.trust,
+                untrusted: quoted(episode.trust),
                 author: episode.author,
             });
         }
@@ -875,20 +899,27 @@ impl Memory {
         provider: &dyn Provider,
         embedder: Option<&dyn Embedder>,
     ) -> Outcome<Consolidated> {
-        let pass = consolidate_with(
+        let mut pass = Consolidation::default();
+        let done = consolidate_into(
             provider,
             embedder,
             self.engram.as_ref(),
             &Options::default(),
+            &mut pass,
         )
-        .await
-        .map_err(|error| storage("cannot consolidate", &error))?;
+        .await;
         let mut report = Consolidated::default();
-        if !pass.nodes.is_empty() {
+        // Before the error, so a fact written ahead of it still names nodes
+        // the trace holds.
+        let recorded = if pass.nodes.is_empty() {
+            Ok(())
+        } else {
             let trace = Id::new();
-            self.append(trace, &pass.nodes).await?;
             report.trace = Some(trace);
-        }
+            self.append(trace, &pass.nodes).await
+        };
+        done.map_err(|error| storage("cannot consolidate", &error))?;
+        recorded?;
         if let Some(embedder) = embedder {
             /* A fact from an earlier pass, or one whose embedding failed, gets
             its vector now, so a fact never stays without one for long. */
@@ -1324,6 +1355,7 @@ impl Memory {
                     id: found.fact.id,
                     source: shared_source(&found.fact),
                     trust: found.fact.trust,
+                    untrusted: true,
                 }),
         );
         Ok((chosen, origins, held))
@@ -1352,6 +1384,7 @@ impl Memory {
                 id: fact.id,
                 source: origins.get(&fact.id).cloned().unwrap_or_default(),
                 trust: fact.trust,
+                untrusted: quoted(fact.trust),
             })
             .collect();
         Ok((origins, held))
@@ -2178,6 +2211,7 @@ fn placed(
             shared: from_shared,
             source,
             trust: fact.trust,
+            untrusted: from_shared || quoted(fact.trust),
         });
     }
     items.push(Item::new(
@@ -2318,6 +2352,7 @@ fn derivation(graph: &Graph, held: &Held, answer: &Node) -> Derived {
                     uri: Some(uri),
                 } if uri.starts_with(SHARED_URI) => Some(SharedPlacement {
                     content: content.clone(),
+                    untrusted: true,
                     uri: uri.clone(),
                 }),
                 _ => None,

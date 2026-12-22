@@ -151,6 +151,15 @@ macro_rules! fact_columns {
     };
 }
 
+/// The columns an episode is read from, named so that a process keeps reading
+/// while a newer one adds a column: Postgres refuses a prepared `SELECT *`
+/// whose columns changed ("cached plan must not change result type").
+macro_rules! episode_columns {
+    () => {
+        "seq, id, trace, content, occurred_at, scope, scope_name, node, trust, author"
+    };
+}
+
 /// The most dimensions an HNSW index holds for a `vector`. A model with more
 /// is scored by an exact scan of its rows.
 const INDEXED: usize = 2000;
@@ -831,7 +840,7 @@ impl Postgres {
             model = literal(&query.model)?,
             schema = schema,
         );
-        let mut transaction = self.database.begin().await?;
+        let mut transaction = self.database.snapshot().await?;
         if self.iterative {
             sqlx::raw_sql("SET LOCAL hnsw.iterative_scan = strict_order")
                 .execute(&mut *transaction)
@@ -1052,7 +1061,7 @@ impl Postgres {
         if query.is_empty() || most == 0 || scopes.is_empty() {
             return Ok(Vec::new());
         }
-        let mut transaction = self.database.begin().await?;
+        let mut transaction = self.database.snapshot().await?;
         let rows = self
             .database
             .query(concat!(
@@ -1966,16 +1975,25 @@ impl Postgres {
         self.log_episodes(connection, &ids).await
     }
 
-    /// Forgets `episodes`, every fact that rests on them alone, and their
-    /// edges, and returns the ids removed, episodes first.
-    async fn forget_all(&self, episodes: Vec<uuid::Uuid>) -> Result<Vec<Id>> {
+    /// [`Postgres::forget_in`] for the episodes `sql` selects with `id` bound,
+    /// read inside the write, so none recorded meanwhile stays behind.
+    async fn forget_where(&self, sql: &'static str, id: Id) -> Result<Vec<Id>> {
         let mut transaction = self.write().await?;
+        let episodes = self
+            .database
+            .scalar(sql)
+            .bind(id.0)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
         let gone = self.forget_in(&mut transaction, episodes).await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(gone)
     }
 
-    /// [`Postgres::forget_all`], in the write `connection` holds.
+    /// Forgets `episodes`, every fact that rests on them alone, and their
+    /// edges, in the write `connection` holds, and returns the ids removed,
+    /// episodes first.
     async fn forget_in(
         &self,
         connection: &mut PgConnection,
@@ -1991,7 +2009,7 @@ impl Postgres {
                AND id NOT IN (
                    SELECT sources.fact FROM sources
                    JOIN episodes ON episodes.id = sources.episode
-                   WHERE NOT (sources.episode = ANY($1::uuid[])) AND episodes.trust <> 'person'
+                   WHERE NOT (sources.episode = ANY($1::uuid[])) AND episodes.trust IS DISTINCT FROM 'person'
                )
              ORDER BY seq"
         } else {
@@ -2205,7 +2223,7 @@ impl Postgres {
 
     /// The facts `sql` selects, read in one transaction.
     async fn facts_where(&self, sql: &'static str) -> Result<Vec<Fact>> {
-        let mut transaction = self.database.begin().await?;
+        let mut transaction = self.database.snapshot().await?;
         let rows = self
             .database
             .query(sql)
@@ -2215,6 +2233,90 @@ impl Postgres {
         let facts = self.read(&mut transaction, rows).await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(facts)
+    }
+
+    /// Each of `facts` the store holds, in no order, read together.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the read fails.
+    pub async fn facts_in(&self, facts: &[Id]) -> Result<HashMap<Id, Fact>> {
+        if facts.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let mut transaction = self.database.snapshot().await?;
+        let rows = self
+            .database
+            .query(concat!(
+                "SELECT ",
+                fact_columns!(),
+                " FROM facts WHERE id = ANY($1::uuid[])"
+            ))
+            .bind(uuids(facts))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let found = self.read(&mut transaction, rows).await?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(found.into_iter().map(|fact| (fact.id, fact)).collect())
+    }
+
+    /// Each of `episodes` the store holds, in no order, read together.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the read fails.
+    pub async fn episodes_in(&self, episodes: &[Id]) -> Result<HashMap<Id, Episode>> {
+        if episodes.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let mut transaction = self.database.begin().await?;
+        let rows = self
+            .database
+            .query(concat!(
+                "SELECT ",
+                episode_columns!(),
+                " FROM episodes WHERE id = ANY($1::uuid[])"
+            ))
+            .bind(uuids(episodes))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        rows.iter()
+            .map(|row| episode(row).map(|read| (read.id, read)))
+            .collect()
+    }
+
+    /// The current facts of every scope one of `facts` is in, in the order
+    /// they were written and **without their vectors**: what a check for
+    /// contests compares them with, by their words alone.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the read fails.
+    pub async fn current_beside(&self, facts: &[Id]) -> Result<Vec<Fact>> {
+        let mut transaction = self.database.snapshot().await?;
+        let rows = self
+            .database
+            .query(
+                "SELECT seq, id, content, confidence, NULL::real[] AS embedding,
+                     NULL::text AS embedding_model, superseded_by, updated_at,
+                     scope, scope_name, node, trust, contests
+                 FROM facts
+                 WHERE superseded_by IS NULL
+                   AND EXISTS (SELECT 1 FROM facts one WHERE one.id = ANY($1::uuid[])
+                       AND one.scope = facts.scope
+                       AND one.scope_name IS NOT DISTINCT FROM facts.scope_name)
+                 ORDER BY seq",
+            )
+            .bind(uuids(facts))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let found = self.read(&mut transaction, rows).await?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(found)
     }
 
     /// The episodes `sql` selects, read in one transaction.
@@ -2228,20 +2330,6 @@ impl Postgres {
             .map_err(storage_error)?;
         transaction.commit().await.map_err(storage_error)?;
         rows.iter().map(episode).collect()
-    }
-
-    /// The ids of the episodes `sql` selects with `id` bound.
-    async fn ids_where(&self, sql: &'static str, id: Id) -> Result<Vec<uuid::Uuid>> {
-        let mut transaction = self.database.begin().await?;
-        let ids = self
-            .database
-            .scalar(sql)
-            .bind(id.0)
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        transaction.commit().await.map_err(storage_error)?;
-        Ok(ids)
     }
 }
 
@@ -2299,7 +2387,7 @@ impl Store for Postgres {
         if let Vectors::Pgvector(schema) = &self.vectors {
             return self.nearest_by_pgvector(schema, query, scopes, most).await;
         }
-        let mut transaction = self.database.begin().await?;
+        let mut transaction = self.database.snapshot().await?;
         let rows = self
             .database
             .query(concat!(
@@ -2372,7 +2460,7 @@ impl Store for Postgres {
     }
 
     async fn fact(&self, id: Id) -> Result<Option<Fact>> {
-        let mut transaction = self.database.begin().await?;
+        let mut transaction = self.database.snapshot().await?;
         let rows = self
             .database
             .query(concat!(
@@ -2480,16 +2568,54 @@ impl Store for Postgres {
         .await
     }
 
-    async fn episodes(&self) -> Result<Vec<Episode>> {
-        self.episodes_where("SELECT * FROM episodes ORDER BY seq")
+    async fn known(&self, scope: &Scope, trust: Trust, most: usize) -> Result<Vec<Fact>> {
+        let trusts: Vec<&str> = Trust::ALL
+            .into_iter()
+            .filter(|one| *one >= trust)
+            .map(Trust::as_str)
+            .collect();
+        let mut transaction = self.database.snapshot().await?;
+        let rows = self
+            .database
+            .query(concat!(
+                "SELECT ",
+                fact_columns!(),
+                " FROM facts WHERE superseded_by IS NULL AND scope = $1
+                     AND scope_name IS NOT DISTINCT FROM $2
+                     AND (trust = ANY($3::text[]) OR (trust IS NULL AND $4))
+                 ORDER BY confidence DESC, seq LIMIT $5"
+            ))
+            .bind(scope.kind())
+            .bind(scope.name())
+            .bind(&trusts)
+            .bind(Trust::default() >= trust)
+            .bind(i64::try_from(most).unwrap_or(i64::MAX))
+            .fetch_all(&mut *transaction)
             .await
+            .map_err(storage_error)?;
+        let facts = self.read(&mut transaction, rows).await?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(facts)
+    }
+
+    async fn episodes(&self) -> Result<Vec<Episode>> {
+        self.episodes_where(concat!(
+            "SELECT ",
+            episode_columns!(),
+            " FROM episodes ORDER BY seq"
+        ))
+        .await
     }
 
     async fn episode(&self, id: Id) -> Result<Option<Episode>> {
         let mut transaction = self.database.begin().await?;
         let row = self
             .database
-            .query("SELECT * FROM episodes WHERE id = $1")
+            .query(concat!(
+                "SELECT ",
+                episode_columns!(),
+                " FROM episodes WHERE id = $1"
+            ))
             .bind(id.0)
             .fetch_optional(&mut *transaction)
             .await
@@ -2511,8 +2637,10 @@ impl Store for Postgres {
             let mut transaction = self.database.begin().await?;
             let rows = self
                 .database
-                .query(
-                    "SELECT * FROM episodes
+                .query(concat!(
+                    "SELECT ",
+                    episode_columns!(),
+                    " FROM episodes
                      WHERE consolidated_at IS NULL AND claimed_by = $1
                        AND claimed_until >= clock_timestamp()
                        AND NOT EXISTS (SELECT 1 FROM sources WHERE sources.episode = episodes.id)
@@ -2520,8 +2648,8 @@ impl Store for Postgres {
                            SELECT 1 FROM reinforcements
                            WHERE reinforcements.episode = episodes.id
                        )
-                     ORDER BY seq",
-                )
+                     ORDER BY seq"
+                ))
                 .bind(worker)
                 .fetch_all(&mut *transaction)
                 .await
@@ -2529,15 +2657,17 @@ impl Store for Postgres {
             transaction.commit().await.map_err(storage_error)?;
             return rows.iter().map(episode).collect();
         }
-        self.episodes_where(
-            "SELECT * FROM episodes
+        self.episodes_where(concat!(
+            "SELECT ",
+            episode_columns!(),
+            " FROM episodes
              WHERE consolidated_at IS NULL
                AND NOT EXISTS (SELECT 1 FROM sources WHERE sources.episode = episodes.id)
                AND NOT EXISTS (
                    SELECT 1 FROM reinforcements WHERE reinforcements.episode = episodes.id
                )
-             ORDER BY seq",
-        )
+             ORDER BY seq"
+        ))
         .await
     }
 
@@ -2558,20 +2688,16 @@ impl Store for Postgres {
     }
 
     async fn forget(&self, trace: Id) -> Result<Vec<Id>> {
-        let episodes = self
-            .ids_where(
-                "SELECT id FROM episodes WHERE trace = $1 ORDER BY seq",
-                trace,
-            )
-            .await?;
-        self.forget_all(episodes).await
+        self.forget_where(
+            "SELECT id FROM episodes WHERE trace = $1 ORDER BY seq",
+            trace,
+        )
+        .await
     }
 
     async fn forget_episode(&self, episode: Id) -> Result<Vec<Id>> {
-        let episodes = self
-            .ids_where("SELECT id FROM episodes WHERE id = $1", episode)
-            .await?;
-        self.forget_all(episodes).await
+        self.forget_where("SELECT id FROM episodes WHERE id = $1", episode)
+            .await
     }
 
     async fn delete_fact(&self, fact: Id) -> Result<bool> {
@@ -2589,8 +2715,12 @@ impl Store for Postgres {
     }
 
     async fn unassessed(&self) -> Result<Vec<Episode>> {
-        self.episodes_where("SELECT * FROM episodes WHERE trust IS NULL ORDER BY seq")
-            .await
+        self.episodes_where(concat!(
+            "SELECT ",
+            episode_columns!(),
+            " FROM episodes WHERE trust IS NULL ORDER BY seq"
+        ))
+        .await
     }
 }
 
@@ -4052,7 +4182,9 @@ impl Postgres {
                  UPDATE episodes
                  SET claimed_by = $1, claimed_until = clock_timestamp() + make_interval(secs => $2)
                  FROM chosen WHERE episodes.id = chosen.id
-                 RETURNING episodes.*",
+                 RETURNING episodes.seq, episodes.id, episodes.trace, episodes.content,
+                     episodes.occurred_at, episodes.scope, episodes.scope_name, episodes.node,
+                     episodes.trust, episodes.author, episodes.reservation",
             )
             .bind(worker)
             .bind(lease.as_secs_f64())
@@ -4910,7 +5042,7 @@ impl Postgres {
         dimensions: Option<usize>,
         most: usize,
     ) -> Result<Vec<Fact>> {
-        let mut transaction = self.database.begin().await?;
+        let mut transaction = self.database.snapshot().await?;
         let rows = self
             .database
             .query(sqlx::AssertSqlSafe(concat!(

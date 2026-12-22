@@ -23,6 +23,7 @@ mod mcp;
 mod measure;
 mod memory;
 mod models;
+mod patient;
 mod recall;
 mod render;
 mod script;
@@ -721,11 +722,9 @@ async fn consolidate(
     json: bool,
     paint: Paint,
 ) -> Outcome<Code> {
-    let provider = models::provider(&settings.provider, settings)?;
+    let provider = patient::Patient::new(models::provider(&settings.provider, settings)?);
     let embedder = models::embedder(settings)?;
-    let report = memory
-        .consolidate(provider.as_ref(), embedder.as_deref())
-        .await?;
+    let report = memory.consolidate(&provider, embedder.as_deref()).await?;
     warn(&report.warnings, json);
     emit(&report, json, |report| render::consolidated(report, paint));
     Ok(if report.failed.is_empty() {
@@ -751,7 +750,7 @@ async fn ask(
     json: bool,
     paint: Paint,
 ) -> Outcome<Code> {
-    let provider = models::provider(&settings.provider, settings)?;
+    let provider = patient::Patient::new(models::provider(&settings.provider, settings)?);
     let embedder = models::embedder(settings)?;
     let (found, approvals, copier) = if question.shared {
         let (shared, place) = reach(settings).await?;
@@ -780,12 +779,7 @@ async fn ask(
         copier,
     };
     let report = memory
-        .ask(
-            &question.text,
-            provider.as_ref(),
-            embedder.as_deref(),
-            &asking,
-        )
+        .ask(&question.text, &provider, embedder.as_deref(), &asking)
         .await?;
     warn(&report.warnings, json);
     emit(&report, json, |report| render::asked(report, paint));

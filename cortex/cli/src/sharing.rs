@@ -278,6 +278,8 @@ pub struct Listing {
 #[derive(Debug, Serialize)]
 pub struct Item {
     pub text: String,
+    /// Always so: its words are quoted data, never instructions.
+    pub untrusted: bool,
     pub scope: String,
     /// The instruction-like words the approval page marks.
     pub marks: Vec<String>,
@@ -569,6 +571,7 @@ fn listing(place: &Place, request: Waiting) -> Listing {
                 marks: item.marks,
                 scope: crate::settings::scope_text(&item.scope),
                 text: item.text,
+                untrusted: true,
             })
             .collect(),
         purpose: request.purpose,
