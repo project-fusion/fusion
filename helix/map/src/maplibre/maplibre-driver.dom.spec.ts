@@ -446,13 +446,39 @@ describe('mapLibreDriver', () => {
     ])
   })
 
-  test('a place is behind only where a globe says it is out of sight', () => {
-    const { map } = stand()
+  test('a place is behind only past a globe’s horizon, and never on a flat map', () => {
+    const { container, map } = stand()
+    Object.defineProperty(container, 'clientHeight', { value: 600 })
     const driver = maplibre.mapLibreDriver(map)
+    const far = { lat: 0, lng: 180 }
+    let type = 'globe'
+    let zoom = 2
+    map.getBearing = () => 0
+    map.getPitch = () => 0
+    expect(driver.behind?.(far)).toBe(false)
+    map.getCenter = () => ({ lat: 0, lng: 0 })
+    map.getProjection = () => ({ type })
+    map.getZoom = () => zoom
+    expect(driver.behind?.(far)).toBe(true)
     expect(driver.behind?.({ lat: 0, lng: 0 })).toBe(false)
-    map.transform = { isLocationOccluded: ({ lng }) => lng > 90 }
-    expect(driver.behind?.({ lat: 0, lng: 120 })).toBe(true)
-    expect(driver.behind?.({ lat: 0, lng: 0 })).toBe(false)
+
+    /* The camera is 900 pixels off a globe 326 in radius, so the horizon is
+       at the angle whose cosine is 326 over 1,226: 74.6 degrees. */
+    expect(driver.behind?.({ lat: 0, lng: 74 })).toBe(false)
+    expect(driver.behind?.({ lat: 0, lng: 75.2 })).toBe(true)
+
+    /* Tilted to look north, the camera stands south and sees further that way. */
+    map.getPitch = () => 50
+    expect(driver.behind?.({ lat: -80, lng: 0 })).toBe(false)
+    expect(driver.behind?.({ lat: 60, lng: 0 })).toBe(true)
+    map.getBearing = () => 180
+    expect(driver.behind?.({ lat: 60, lng: 0 })).toBe(false)
+
+    zoom = 12
+    expect(driver.behind?.(far)).toBe(false)
+    type = 'mercator'
+    zoom = 2
+    expect(driver.behind?.(far)).toBe(false)
   })
 
   test('the Satellite map type hides the style’s own roads and names, and hides them again after a restyle', async () => {

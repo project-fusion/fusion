@@ -571,14 +571,10 @@ export interface MapLibreMap {
   getTerrain?(): { source: string } | null | undefined
   /** Raises the ground from an elevation source, or lays it flat with `null`. */
   setTerrain?(terrain: { exaggeration?: number; source: string } | null): unknown
-  /** The view's projection, which on a globe says whether a place is on its far side. */
-  transform?: { isLocationOccluded?(place: { lat: number; lng: number }): boolean }
-  /**
-   * MapLibre 6's camera, which holds the transform `transform` was in 5. Not
-   * public in 6, which removed `transform` and gave no other way to ask
-   * whether a place is behind the globe; read only for that.
-   */
-  _camera?: { transform?: { isLocationOccluded?(place: { lat: number; lng: number }): boolean } }
+  /** The style's projection: `behind` asks whether it draws a globe. */
+  getProjection?(): { type?: unknown } | undefined
+  /** How tall the view opens, in degrees, which sets how far off the camera stands. */
+  getVerticalFieldOfView?(): number
   /** Draws each image a style names as it is asked for. MapLibre 6. */
   setMissingStyleImageResolver?(resolver: ((id: string) => unknown) | null): unknown
   /** Sets one paint property of one layer, which is how a points layer takes a new color. */
@@ -742,6 +738,61 @@ const answerImages = (holder: ImageAsker): (() => void) => {
 /** The width and height of a map-type picture, in CSS pixels, drawn at twice that. */
 const PICTURE = { height: 90, width: 120 }
 
+/** The zoom from which MapLibre draws its `globe` projection flat. */
+const GLOBE_ENDS = 12
+
+/** MapLibre's own vertical field of view, for a map that does not say. */
+const FIELD_OF_VIEW = 36.87
+
+const RADIANS = Math.PI / 180
+
+/**
+ * Whether a place is past a globe's horizon, on the side turned away. Never on
+ * a flat map, which `globe` is from zoom 12.
+ *
+ * **Worked out from the view, because MapLibre has no public way to ask.** Its
+ * private one moved in 6.0 and went out of reach in 6.19, where the driver
+ * then called every place in sight. The center, zoom, pitch, and bearing are
+ * public in every version.
+ *
+ * With the globe's radius as 1, a point on it is in sight where its dot
+ * product with the camera's position is 1 or more: that plane cuts the globe
+ * at the horizon. Both are taken in the axes at the view's center, which are
+ * east, north, and up.
+ */
+const beyondHorizon = (map: MapLibreMap, place: { lat: number; lng: number }): boolean => {
+  const type = map.getProjection?.()?.type
+  const center = map.getCenter?.()
+  const zoom = map.getZoom?.()
+  if (!center || zoom === undefined) {
+    return false
+  }
+  if (type !== 'vertical-perspective' && !(type === 'globe' && zoom < GLOBE_ENDS)) {
+    return false
+  }
+  const middle = center.lat * RADIANS
+  const lat = place.lat * RADIANS
+  const across = (place.lng - center.lng) * RADIANS
+  const east = Math.cos(lat) * Math.sin(across)
+  const north =
+    Math.cos(middle) * Math.sin(lat) - Math.sin(middle) * Math.cos(lat) * Math.cos(across)
+  const up = Math.sin(middle) * Math.sin(lat) + Math.cos(middle) * Math.cos(lat) * Math.cos(across)
+
+  /* A world is 512 pixels wide at zoom 0, and the globe is drawn larger away
+     from the equator, to match the flat map's scale at the center. */
+  const radius = (512 * 2 ** zoom) / (2 * Math.PI) / Math.cos(middle)
+  const view = (map.getVerticalFieldOfView?.() ?? FIELD_OF_VIEW) * RADIANS
+  const distance = map.getContainer().clientHeight / 2 / Math.tan(view / 2) / radius
+  const pitch = map.getPitch() * RADIANS
+  const bearing = map.getBearing() * RADIANS
+  const back = distance * Math.sin(pitch)
+  return (
+    up * (1 + distance * Math.cos(pitch)) -
+      back * (east * Math.sin(bearing) + north * Math.cos(bearing)) <
+    1
+  )
+}
+
 /** Which gestures each map had before a frame first told it, by map. */
 const originalGestures = new WeakMap<MapLibreMap, Record<string, boolean>>()
 
@@ -757,10 +808,7 @@ const originalGestures = new WeakMap<MapLibreMap, Record<string, boolean>>()
  */
 export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
   bearing: () => map.getBearing(),
-  /* Out of sight on a globe's far side; never on a flat map, whose
-     projection says no to every place. */
-  behind: ({ lat, lng }) =>
-    (map.transform ?? map._camera?.transform)?.isLocationOccluded?.({ lat, lng }) === true,
+  behind: (place) => beyondHorizon(map, place),
   credits(changed) {
     const control = map.getContainer().querySelector<HTMLElement>(CONTROL)
     const display = control?.style.display ?? ''
