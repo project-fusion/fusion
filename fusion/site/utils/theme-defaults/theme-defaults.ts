@@ -83,6 +83,12 @@ export const INITIAL: Settings = {
  */
 export const SITE_BRAND = '#3b82f6'
 
+/**
+ * The same blue as `site.css` seeds the accent with, for Saturation to scale
+ * while no brand is picked. `site-theme.pure.spec.ts` holds the two together.
+ */
+export const SITE_ACCENT = { chroma: 0.19, hue: 258, lightness: 0.539 } as const
+
 /** The stack a face becomes, so a fetch that has not landed still reads. */
 const stack = (family: string, fallback: string): string =>
   family ? `"${family}", ${fallback}` : ''

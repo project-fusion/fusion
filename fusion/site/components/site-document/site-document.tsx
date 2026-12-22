@@ -3,12 +3,15 @@ import type { ReactNode } from 'react'
 import { API_TIER_KEY } from '@/utils/api-tier/api-tier'
 import { COLOR_MODE_KEY } from '@/utils/color-mode/color-mode'
 import { MOTION_KEY } from '@/utils/motion/motion'
-import {
-  BRAND_FLAG,
-  SITE_THEME_KEY,
-  THEME_STYLE_ID,
-  THEME_VERSION,
-} from '@/utils/site-theme/site-theme'
+import { SITE_THEME_KEY, THEME_STYLE_ID, THEME_VERSION } from '@/utils/site-theme/site-theme'
+import { INITIAL, SITE_BRAND } from '@/utils/theme-defaults/theme-defaults'
+
+/**
+ * Whether a kept theme is from before a control changed only what it names, and
+ * holds colors nobody picked: `upgraded` in `site-theme.ts`, in the document's
+ * script, so those colors do not show for a frame on the way out.
+ */
+const UNPICKED = `(t.version===3&&(!s.brand||(s.brand===${JSON.stringify(SITE_BRAND)}&&s.chromaScale===${INITIAL.chromaScale}&&s.radius!==${INITIAL.radius})))`
 
 /** The faces `fonts.css` declares, in the order the page asks for them. */
 const FACES = [
@@ -65,8 +68,9 @@ export function SiteDocument({ children }: { children: ReactNode }) {
         {/*
          * *What the reader chose, applied before the first pixel.**
          *
-         * Three things: the color mode, whether the light behind a page may
-         * move, and the palette they derived on the landing page. One script,
+         * Four things: the color mode, whether the light behind a page may
+         * move, the tier of the API the Helix documentation shows, and the
+         * theme they made in Preferences. One script,
          * because they are one concern (appearance restored from storage), and because the second of two
          * `beforeInteractive` scripts is not emitted, measured: only the first
          * reached the document, so the palette silently never restored.
@@ -82,7 +86,7 @@ export function SiteDocument({ children }: { children: ReactNode }) {
          * on the page changing one frame in.
          */}
         <Script id="site-appearance" strategy="beforeInteractive">
-          {`try{var d=document.documentElement;var m=localStorage.getItem(${JSON.stringify(COLOR_MODE_KEY)});if(m==='light'||m==='dark')d.dataset.colorMode=m;if(localStorage.getItem(${JSON.stringify(MOTION_KEY)})==='off')d.dataset.motion='off';var a=new URLSearchParams(location.search).get('tier');if(a!=='headless'&&a!=='styled')a=localStorage.getItem(${JSON.stringify(API_TIER_KEY)});if(a==='headless')d.dataset.apiTier='headless';var t=JSON.parse(localStorage.getItem(${JSON.stringify(SITE_THEME_KEY)})||'null');if(t&&t.version===${THEME_VERSION}&&typeof t.css==='string'){var e=document.createElement('style');e.id=${JSON.stringify(THEME_STYLE_ID)};e.textContent=t.css;document.head.appendChild(e);d.dataset.helixTheme='';if(t.settings&&t.settings.brand)d.dataset[${JSON.stringify(BRAND_FLAG)}]=''}}catch(e){}`}
+          {`try{var d=document.documentElement;var m=localStorage.getItem(${JSON.stringify(COLOR_MODE_KEY)});if(m==='light'||m==='dark')d.dataset.colorMode=m;if(localStorage.getItem(${JSON.stringify(MOTION_KEY)})==='off')d.dataset.motion='off';var a=new URLSearchParams(location.search).get('tier');if(a!=='headless'&&a!=='styled')a=localStorage.getItem(${JSON.stringify(API_TIER_KEY)});if(a==='headless')d.dataset.apiTier='headless';var t=JSON.parse(localStorage.getItem(${JSON.stringify(SITE_THEME_KEY)})||'null');var s=t&&t.settings;if(s&&typeof t.css==='string'&&(t.version===${THEME_VERSION}||t.version===3)){var e=document.createElement('style');e.id=${JSON.stringify(THEME_STYLE_ID)};e.textContent=${UNPICKED}?':root:root{--helix-seed-radii:'+Number(s.radius)/100+'rem}':t.css;document.head.appendChild(e);if(s.brand&&!${UNPICKED})d.dataset.helixTheme=''}}catch(e){}`}
         </Script>
       </head>
       <body>{children}</body>

@@ -2,6 +2,8 @@
  * The theme a reader derived for themselves, kept across pages and reloads.
  */
 
+import { INITIAL, SITE_ACCENT, SITE_BRAND } from '@/utils/theme-defaults/theme-defaults'
+
 /** Where the reader's derived theme is kept. */
 export const SITE_THEME_KEY = 'fusion-site-theme'
 
@@ -31,18 +33,10 @@ export const THEME_SELECTOR = ':root[data-helix-theme]'
 /** The flag that turns the token layer's own declarations back on. */
 export const THEME_FLAG = 'helixTheme'
 
-/**
- * The flag on the root while the theme has a brand color.
- *
- * **A stylesheet cannot tell a brand from ink by its tokens.** With no brand,
- * `--helix-color-primary` is the ink, the same color as the foreground, and a
- * style that wants a second tone has to know which of the two it has.
- */
-export const BRAND_FLAG = 'siteBrand'
-
 /** What a reader set, which is what the controls need back. */
 export interface ThemeSettings {
   accentHue: number
+  /** The brand a reader picked, as a color, and empty until they pick one. */
   brand: string
   chromaScale: number
   density: number
@@ -52,14 +46,15 @@ export interface ThemeSettings {
 /** What the engine made of it, which is what the page needs back. */
 export interface StoredTheme {
   /**
-   * The engine's block for both modes, under `THEME_SELECTOR`.
+   * What the page is painted with: the engine's block for both modes, under
+   * `THEME_SELECTOR`, where there is a brand, and `plainCss` where there is none.
    */
   css: string
   settings: ThemeSettings
   /**
    * What shape the record is in, and which engine wrote it.
    */
-  version: 3
+  version: 4
 }
 
 /**
@@ -75,8 +70,82 @@ export interface StoredTheme {
  * **3 since the theme holds both modes.** A theme saved as 2 holds one mode's
  * colors, which is the record that left the page in that mode whatever the site
  * was set to, so it is left unread the same way.
+ *
+ * **4 since a control changes only what it names.** The panel opened with the
+ * site's blue set as the brand, so a theme saved as 3 after moving Corner radius
+ * alone holds a whole blue palette nobody picked. `upgraded` takes those colors
+ * out. Every other 3 is kept as it is.
  */
-export const THEME_VERSION = 3
+export const THEME_VERSION = 4
+
+/** The site as it ships, which is what a reset goes back to. */
+export const SHIPPED: ThemeSettings = {
+  accentHue: INITIAL.accentHue,
+  brand: '',
+  chromaScale: INITIAL.chromaScale,
+  density: INITIAL.density,
+  radius: INITIAL.radius,
+}
+
+/** Whether these settings differ from the site as it ships. */
+export const isChanged = (settings: ThemeSettings): boolean =>
+  settings.brand !== SHIPPED.brand ||
+  settings.chromaScale !== SHIPPED.chromaScale ||
+  settings.radius !== SHIPPED.radius
+
+/**
+ * What the page is painted with while no brand is picked: the seeds the moved
+ * controls name, and nothing else.
+ *
+ * **Seeds, and no engine.** The stylesheet derives the radii from one seed and
+ * the chart colors from another, so a control that names one of them writes
+ * that one and every other token stays the page's own. Corner radius writes no
+ * color. Saturation writes the chart colors' strength and the accent, which is
+ * the only color the site has besides its status colors; actions and text are
+ * ink, and have none to lose.
+ *
+ * **Under `:root:root`**, which outweighs the site's own `:root` wherever this
+ * lands in the document, and leaves `data-helix-theme` off: that mark declares
+ * the shipped tokens again, under a brand's.
+ */
+export const plainCss = (settings: ThemeSettings): string => {
+  const scale = settings.chromaScale / 100
+  const { chroma, hue, lightness } = SITE_ACCENT
+  const seeds = [
+    ...(settings.radius === SHIPPED.radius
+      ? []
+      : [`--helix-seed-radii: ${settings.radius / 100}rem;`]),
+    ...(settings.chromaScale === SHIPPED.chromaScale
+      ? []
+      : [
+          `--helix-seed-accent: oklch(${lightness} ${Number((chroma * scale).toFixed(4))} ${hue});`,
+          `--helix-seed-chroma-scale: ${scale};`,
+        ]),
+  ]
+  return seeds.length > 0 ? `:root:root { ${seeds.join(' ')} }` : ''
+}
+
+/**
+ * A theme saved as 3, read as a 4.
+ *
+ * **The starting blue with a moved radius and full saturation is a radius and
+ * nothing else.** That is what the panel wrote when Corner radius was the only
+ * control moved. A reader who picked that same blue and moved the radius saved
+ * the same record, which nothing in it tells apart, and gets the radius alone.
+ */
+export const upgraded = ({ css, settings }: Pick<StoredTheme, 'css' | 'settings'>): StoredTheme => {
+  const unpicked =
+    settings.brand === SITE_BRAND &&
+    settings.chromaScale === SHIPPED.chromaScale &&
+    settings.radius !== SHIPPED.radius
+  /* An empty brand saved as 3 was the engine's ink, which is no longer how the
+     page is drawn without one. */
+  if (!unpicked && settings.brand) {
+    return { css, settings, version: THEME_VERSION }
+  }
+  const plain = { ...settings, brand: '' }
+  return { css: plainCss(plain), settings: plain, version: THEME_VERSION }
+}
 
 /**
  * Reads the stored theme, or nothing.
@@ -91,11 +160,14 @@ export const readSiteTheme = (): StoredTheme | null => {
     if (!raw) {
       return null
     }
-    const parsed = JSON.parse(raw) as StoredTheme
-    if (parsed?.version !== THEME_VERSION || typeof parsed.css !== 'string') {
+    const parsed = JSON.parse(raw) as Omit<StoredTheme, 'version'> & { version: number }
+    if (typeof parsed?.css !== 'string' || !parsed.settings) {
       return null
     }
-    return parsed
+    if (parsed.version === 3) {
+      return upgraded(parsed)
+    }
+    return parsed.version === THEME_VERSION ? (parsed as StoredTheme) : null
   } catch {
     return null
   }
@@ -140,8 +212,8 @@ const nudgeMode = (root: HTMLElement): void => {
 }
 
 /**
- * Writes the theme onto the page: the block into its `<style>`, and the marks
- * onto the root.
+ * Writes the theme onto the page: the block into its `<style>`, and the mark
+ * onto the root where there is a brand.
  *
  * **The root is the only element the palette is painted onto**, and the page's
  * scope inherits it, as do the aura and the wordmark, which sit outside any
@@ -158,11 +230,12 @@ export const paintSiteTheme = (css: string, brand: string): void => {
     document.head.append(sheet)
   }
   sheet.textContent = css
-  root.dataset[THEME_FLAG] = ''
+  /* Marked for a brand alone. Without one the shipped tokens stand, and the
+     mark would declare them again over the site's own. */
   if (brand) {
-    root.dataset[BRAND_FLAG] = ''
+    root.dataset[THEME_FLAG] = ''
   } else {
-    delete root.dataset[BRAND_FLAG]
+    delete root.dataset[THEME_FLAG]
   }
   nudgeMode(root)
 }
@@ -172,7 +245,6 @@ const clearSiteThemeFromRoot = (): void => {
   const root = document.documentElement
   document.getElementById(THEME_STYLE_ID)?.remove()
   delete root.dataset[THEME_FLAG]
-  delete root.dataset[BRAND_FLAG]
   nudgeMode(root)
 }
 
