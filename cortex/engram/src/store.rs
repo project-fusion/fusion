@@ -15,6 +15,18 @@ use crate::{
     Episode, Fact, Memory, Scope, Trust,
 };
 
+/// What became of a write a model's reply asked for.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Derived {
+    /// Written.
+    Written,
+    /// Not written: an episode the model read has been forgotten since.
+    Gone,
+    /// Not written: another fact has replaced the one it names, or the store
+    /// does not hold it.
+    Replaced,
+}
+
 /// Keeps episodes and the facts distilled from them.
 ///
 /// ```
@@ -56,27 +68,42 @@ pub trait Store: Send + Sync {
     /// [`Embedding::check`].
     async fn assert_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<()>;
 
-    /// Adds a fact read out of the episodes it is derived from, as
+    /// Adds a fact a model read out of the episodes `read`, as
     /// [`Store::assert_fact`] does, where the store still holds every one of
-    /// them, and returns whether it did.
+    /// them and every episode the fact is derived from.
     ///
-    /// **An episode forgotten while a model read it is not written back.** The
-    /// check and the write are one transaction, so a forget comes before both
-    /// or after both.
+    /// **An episode forgotten while a model read it is not written back**, in
+    /// a fact that rests on it or in one that names only another episode of
+    /// the same prompt. The check and the write are one transaction, so a
+    /// forget comes before both or after both.
     ///
     /// # Errors
     ///
     /// As [`Store::assert_fact`].
-    async fn derive_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<bool>;
+    async fn derive_fact(
+        &self,
+        fact: &Fact,
+        supersedes: Option<Id>,
+        read: &[Id],
+    ) -> Result<Derived>;
 
-    /// Adds `episode` to the sources of `fact`'s lineage, as
-    /// [`Store::add_source`] does, where the store still holds the episode,
-    /// and returns whether it did.
+    /// Adds `episode` to the sources of `fact`, which a model read out of the
+    /// episodes `read` as saying it again, where the store still holds them.
+    ///
+    /// Unlike [`Store::add_source`] it never follows the fact's lineage: the
+    /// episode said what the model was shown, which a fact that has replaced
+    /// it since may not say.
     ///
     /// # Errors
     ///
     /// As [`Store::add_source`].
-    async fn derive_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool>;
+    async fn derive_source(
+        &self,
+        fact: Id,
+        episode: Id,
+        node: Option<Id>,
+        read: &[Id],
+    ) -> Result<Derived>;
 
     /// Sets the embedding of the fact `fact`, replacing any it had, as
     /// [`Memory::set_embedding`] does, and returns whether the store held the
@@ -319,17 +346,22 @@ impl Store for InMemory {
         Ok(())
     }
 
-    async fn derive_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<bool> {
+    async fn derive_fact(
+        &self,
+        fact: &Fact,
+        supersedes: Option<Id>,
+        read: &[Id],
+    ) -> Result<Derived> {
         checked(fact)?;
         let mut memory = self.lock()?;
-        if !memory.holds_all(&fact.derived_from) {
-            return Ok(false);
+        if !memory.holds_all(read) || !memory.holds_all(&fact.derived_from) {
+            return Ok(Derived::Gone);
         }
         if memory.facts().iter().any(|held| held.id == fact.id) {
             return Err(Error::Storage(format!("fact {} is already held", fact.id)));
         }
         memory.assert_fact(fact.clone(), supersedes);
-        Ok(true)
+        Ok(Derived::Written)
     }
 
     async fn set_embedding(&self, fact: Id, embedding: &Embedding) -> Result<bool> {
@@ -401,9 +433,26 @@ impl Store for InMemory {
         Ok(self.lock()?.add_source(fact, episode, node))
     }
 
-    async fn derive_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
+    async fn derive_source(
+        &self,
+        fact: Id,
+        episode: Id,
+        node: Option<Id>,
+        read: &[Id],
+    ) -> Result<Derived> {
         let mut memory = self.lock()?;
-        Ok(memory.holds_all(&[episode]) && memory.add_source(fact, episode, node))
+        if !memory.holds_all(read) || !memory.holds_all(&[episode]) {
+            return Ok(Derived::Gone);
+        }
+        let current = memory
+            .facts()
+            .iter()
+            .any(|held| held.id == fact && held.superseded_by.is_none());
+        Ok(if current && memory.add_source(fact, episode, node) {
+            Derived::Written
+        } else {
+            Derived::Replaced
+        })
     }
 
     async fn mark_consolidated(&self, episodes: &[Id]) -> Result<()> {
@@ -535,7 +584,7 @@ mod sqlite {
         Row, SqlitePool,
     };
 
-    use super::Store;
+    use super::{Derived, Store};
     use crate::{
         graph::{Graph, Reading},
         Episode, Fact, Scope, Trust,
@@ -1259,16 +1308,19 @@ mod sqlite {
             &self,
             fact: &Fact,
             supersedes: Option<Id>,
-            derived: bool,
-        ) -> Result<bool> {
+            read: Option<&[Id]>,
+        ) -> Result<Derived> {
             super::checked(fact)?;
             let mut transaction = self
                 .pool
                 .begin_with("BEGIN IMMEDIATE")
                 .await
                 .map_err(storage)?;
-            if derived && !Self::holds_all(&mut *transaction, &fact.derived_from).await? {
-                return Ok(false);
+            if let Some(read) = read {
+                let read = [read, &fact.derived_from].concat();
+                if !Self::holds_all(&mut *transaction, &read).await? {
+                    return Ok(Derived::Gone);
+                }
             }
             let trust = Self::trust_of(&mut *transaction, &fact.derived_from)
                 .await?
@@ -1343,7 +1395,7 @@ mod sqlite {
                     .map_err(storage)?;
             }
             transaction.commit().await.map_err(storage)?;
-            Ok(true)
+            Ok(Derived::Written)
         }
 
         /// Adds `episode` to the sources of `fact`'s lineage, and where it is
@@ -1353,20 +1405,26 @@ mod sqlite {
             fact: Id,
             episode: Id,
             node: Option<Id>,
-            derived: bool,
-        ) -> Result<bool> {
+            read: Option<&[Id]>,
+        ) -> Result<Derived> {
             let mut transaction = self
                 .pool
                 .begin_with("BEGIN IMMEDIATE")
                 .await
                 .map_err(storage)?;
-            if derived && !Self::holds_all(&mut *transaction, &[episode]).await? {
-                return Ok(false);
+            if let Some(read) = read {
+                let read = [read, &[episode]].concat();
+                if !Self::holds_all(&mut *transaction, &read).await? {
+                    return Ok(Derived::Gone);
+                }
             }
             let links = Self::chain(&mut *transaction, fact).await?;
             let Some(head) = super::head(&links, fact) else {
-                return Ok(false);
+                return Ok(Derived::Replaced);
             };
+            if read.is_some() && head != fact {
+                return Ok(Derived::Replaced);
+            }
             let (head, episode) = (head.to_string(), episode.to_string());
             let sourced: i64 =
                 sqlx::query_scalar("SELECT COUNT(*) FROM sources WHERE fact = ? AND episode = ?")
@@ -1423,7 +1481,7 @@ mod sqlite {
             .await
             .map_err(storage)?;
             transaction.commit().await.map_err(storage)?;
-            Ok(true)
+            Ok(Derived::Written)
         }
     }
 
@@ -1456,11 +1514,16 @@ mod sqlite {
         }
 
         async fn assert_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<()> {
-            self.put_fact(fact, supersedes, false).await.map(drop)
+            self.put_fact(fact, supersedes, None).await.map(drop)
         }
 
-        async fn derive_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<bool> {
-            self.put_fact(fact, supersedes, true).await
+        async fn derive_fact(
+            &self,
+            fact: &Fact,
+            supersedes: Option<Id>,
+            read: &[Id],
+        ) -> Result<Derived> {
+            self.put_fact(fact, supersedes, Some(read)).await
         }
 
         async fn reinforce(&self, fact: Id, episode: Id) -> Result<bool> {
@@ -1697,11 +1760,19 @@ mod sqlite {
         }
 
         async fn add_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
-            self.put_source(fact, episode, node, false).await
+            self.put_source(fact, episode, node, None)
+                .await
+                .map(|written| written == Derived::Written)
         }
 
-        async fn derive_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
-            self.put_source(fact, episode, node, true).await
+        async fn derive_source(
+            &self,
+            fact: Id,
+            episode: Id,
+            node: Option<Id>,
+            read: &[Id],
+        ) -> Result<Derived> {
+            self.put_source(fact, episode, node, Some(read)).await
         }
 
         async fn mark_consolidated(&self, episodes: &[Id]) -> Result<()> {
@@ -1805,7 +1876,7 @@ pub(crate) mod conformance {
 
     use fusion_cortex_core::{embed::Embedding, Id};
 
-    use super::Store;
+    use super::{Derived, Store};
     use crate::{
         graph::{Edge, Graph, Kind, Node, Reading, Role},
         Episode, Fact, Scope, Trust,
@@ -2585,18 +2656,38 @@ pub(crate) mod conformance {
         let kept = record_trusted(store, "derived: kept", trace, Trust::Workspace).await;
         let gone = record_trusted(store, "derived: gone", trace, Trust::Workspace).await;
         let fact = Fact::new("derived: from the kept one", vec![kept.id], 0.5);
-        assert!(store.derive_fact(&fact, None).await.unwrap());
+        let written = store.derive_fact(&fact, None, &[kept.id, gone.id]).await;
+        assert_eq!(written.unwrap(), Derived::Written);
         store.forget_episode(gone.id).await.unwrap();
 
         for sources in [vec![gone.id], vec![kept.id, gone.id]] {
             let late = Fact::new("derived: too late", sources, 0.5);
-            assert!(!store.derive_fact(&late, Some(fact.id)).await.unwrap());
+            let written = store.derive_fact(&late, Some(fact.id), &[]).await;
+            assert_eq!(written.unwrap(), Derived::Gone);
             assert!(held(store, late.id).await.is_none());
         }
-        assert!(!store.derive_source(fact.id, gone.id, None).await.unwrap());
+        // It names only the episode still held, and was read beside the other.
+        let beside = Fact::new("derived: beside", vec![kept.id], 0.5);
+        let read = [kept.id, gone.id];
+        let written = store.derive_fact(&beside, None, &read).await;
+        assert_eq!(written.unwrap(), Derived::Gone);
+        let written = store.derive_source(fact.id, gone.id, None, &[]).await;
+        assert_eq!(written.unwrap(), Derived::Gone);
+        let written = store.derive_source(fact.id, kept.id, None, &read).await;
+        assert_eq!(written.unwrap(), Derived::Gone);
         let fact = held(store, fact.id).await.unwrap();
         assert_eq!(fact.derived_from, [kept.id]);
         assert_eq!(fact.superseded_by, None);
+        // A fact that replaced it since takes nothing from an episode that
+        // never said it.
+        let other = record_trusted(store, "derived: other", trace, Trust::Untrusted).await;
+        let next = Fact::new("derived: replaced it", vec![kept.id], 0.5);
+        store.assert_fact(&next, Some(fact.id)).await.unwrap();
+        let written = store
+            .derive_source(fact.id, other.id, None, &[other.id])
+            .await;
+        assert_eq!(written.unwrap(), Derived::Replaced);
+        assert_eq!(held(store, next.id).await.unwrap().derived_from, [kept.id]);
         store.forget_episode(kept.id).await.unwrap();
         assert!(held(store, fact.id).await.is_none());
     }
@@ -3342,7 +3433,7 @@ mod tests {
     use async_trait::async_trait;
     use fusion_cortex_core::{embed::Embedding, Id, Result};
 
-    use super::{conformance, InMemory, Store};
+    use super::{conformance, Derived, InMemory, Store};
     use crate::{Episode, Fact, Scope, Trust};
 
     /// An in-memory store that keeps the trait's default `fact` and
@@ -3388,12 +3479,23 @@ mod tests {
             self.0.add_source(fact, episode, node).await
         }
 
-        async fn derive_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<bool> {
-            self.0.derive_fact(fact, supersedes).await
+        async fn derive_fact(
+            &self,
+            fact: &Fact,
+            supersedes: Option<Id>,
+            read: &[Id],
+        ) -> Result<Derived> {
+            self.0.derive_fact(fact, supersedes, read).await
         }
 
-        async fn derive_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
-            self.0.derive_source(fact, episode, node).await
+        async fn derive_source(
+            &self,
+            fact: Id,
+            episode: Id,
+            node: Option<Id>,
+            read: &[Id],
+        ) -> Result<Derived> {
+            self.0.derive_source(fact, episode, node, read).await
         }
 
         async fn mark_consolidated(&self, episodes: &[Id]) -> Result<()> {

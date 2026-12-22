@@ -20,7 +20,7 @@ use chrono::{DateTime, Utc};
 use fusion_cortex_core::{embed::Embedding, postgres::Database, storage, Error, Id, Result};
 use sqlx::{postgres::PgRow, PgConnection, Row};
 
-use super::Store;
+use super::{Derived, Store};
 use crate::{
     graph::{Graph, Reading},
     Episode, Fact, Scope, Trust,
@@ -354,6 +354,17 @@ impl Together {
             }
         }
         Ok(gone)
+    }
+
+    /// Sets an episode's trust, as [`Store::set_trust`] does. Returns whether
+    /// the store holds the episode.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the database fails.
+    pub async fn set_trust(&mut self, episode: Id, trust: Trust) -> Result<bool> {
+        let store = self.store.clone();
+        store.set_trust_in(&mut *self, episode, trust).await
     }
 
     /// Makes every change here at once.
@@ -2245,11 +2256,16 @@ impl Store for Postgres {
     }
 
     async fn assert_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<()> {
-        self.put_fact(fact, supersedes, false).await.map(drop)
+        self.put_fact(fact, supersedes, None).await.map(drop)
     }
 
-    async fn derive_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<bool> {
-        self.put_fact(fact, supersedes, true).await
+    async fn derive_fact(
+        &self,
+        fact: &Fact,
+        supersedes: Option<Id>,
+        read: &[Id],
+    ) -> Result<Derived> {
+        self.put_fact(fact, supersedes, Some(read)).await
     }
 
     async fn set_embedding(&self, fact: Id, embedding: &Embedding) -> Result<bool> {
@@ -2431,11 +2447,19 @@ impl Store for Postgres {
     }
 
     async fn add_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
-        self.put_source(fact, episode, node, false).await
+        self.put_source(fact, episode, node, None)
+            .await
+            .map(|written| written == Derived::Written)
     }
 
-    async fn derive_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
-        self.put_source(fact, episode, node, true).await
+    async fn derive_source(
+        &self,
+        fact: Id,
+        episode: Id,
+        node: Option<Id>,
+        read: &[Id],
+    ) -> Result<Derived> {
+        self.put_source(fact, episode, node, Some(read)).await
     }
 
     async fn mark_consolidated(&self, episodes: &[Id]) -> Result<()> {
@@ -2559,46 +2583,9 @@ impl Store for Postgres {
 
     async fn set_trust(&self, episode: Id, trust: Trust) -> Result<bool> {
         let mut transaction = self.write().await?;
-        let Some(row) = self
-            .database
-            .query("SELECT trust FROM episodes WHERE id = $1 FOR UPDATE")
-            .bind(episode.0)
-            .fetch_optional(&mut *transaction)
-            .await
-            .map_err(storage_error)?
-        else {
-            return Ok(false);
-        };
-        let raised = trust > self::trust(&row)?.unwrap_or_default();
-        self.database
-            .query("UPDATE episodes SET trust = $1 WHERE id = $2")
-            .bind(trust.as_str())
-            .bind(episode.0)
-            .execute(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        let facts: Vec<uuid::Uuid> = self
-            .database
-            .scalar("SELECT DISTINCT fact FROM sources WHERE episode = $1")
-            .bind(episode.0)
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        self.retrust(&mut transaction, &facts).await?;
-        // Trust rising supersedes nothing and brings nothing back.
-        let (revived, contesting) = if raised {
-            (Vec::new(), Vec::new())
-        } else {
-            self.unsupersede(&mut transaction, &facts).await?
-        };
-        self.log_facts(&mut transaction, "fact.retrusted", &facts)
-            .await?;
-        self.log_side_effects(&mut transaction, &[], &revived, &[])
-            .await?;
-        self.log_contesting(&mut transaction, &contesting, &facts)
-            .await?;
+        let held = self.set_trust_in(&mut transaction, episode, trust).await?;
         transaction.commit().await.map_err(storage_error)?;
-        Ok(true)
+        Ok(held)
     }
 
     async fn unassessed(&self) -> Result<Vec<Episode>> {
@@ -3564,6 +3551,54 @@ impl Postgres {
         }
     }
 
+    /// As [`Store::set_trust`], in the write `connection` holds.
+    async fn set_trust_in(
+        &self,
+        connection: &mut PgConnection,
+        episode: Id,
+        trust: Trust,
+    ) -> Result<bool> {
+        let Some(row) = self
+            .database
+            .query("SELECT trust FROM episodes WHERE id = $1 FOR UPDATE")
+            .bind(episode.0)
+            .fetch_optional(&mut *connection)
+            .await
+            .map_err(storage_error)?
+        else {
+            return Ok(false);
+        };
+        let raised = trust > self::trust(&row)?.unwrap_or_default();
+        self.database
+            .query("UPDATE episodes SET trust = $1 WHERE id = $2")
+            .bind(trust.as_str())
+            .bind(episode.0)
+            .execute(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        let facts: Vec<uuid::Uuid> = self
+            .database
+            .scalar("SELECT DISTINCT fact FROM sources WHERE episode = $1")
+            .bind(episode.0)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        self.retrust(&mut *connection, &facts).await?;
+        // Trust rising supersedes nothing and brings nothing back.
+        let (revived, contesting) = if raised {
+            (Vec::new(), Vec::new())
+        } else {
+            self.unsupersede(&mut *connection, &facts).await?
+        };
+        self.log_facts(&mut *connection, "fact.retrusted", &facts)
+            .await?;
+        self.log_side_effects(&mut *connection, &[], &revived, &[])
+            .await?;
+        self.log_contesting(&mut *connection, &contesting, &facts)
+            .await?;
+        Ok(true)
+    }
+
     /// Whether the store holds every episode in `episodes`.
     async fn holds_all(&self, connection: &mut PgConnection, episodes: &[Id]) -> Result<bool> {
         let ids: Vec<uuid::Uuid> = episodes.iter().map(|id| id.0).collect();
@@ -3583,11 +3618,19 @@ impl Postgres {
     /// Adds `fact`, and where it is `derived`, only while every episode it is
     /// derived from is held.
     #[allow(clippy::too_many_lines, reason = "one write, in its order")]
-    async fn put_fact(&self, fact: &Fact, supersedes: Option<Id>, derived: bool) -> Result<bool> {
+    async fn put_fact(
+        &self,
+        fact: &Fact,
+        supersedes: Option<Id>,
+        read: Option<&[Id]>,
+    ) -> Result<Derived> {
         super::checked(fact)?;
         let mut transaction = self.write().await?;
-        if derived && !self.holds_all(&mut transaction, &fact.derived_from).await? {
-            return Ok(false);
+        if let Some(read) = read {
+            let read = [read, &fact.derived_from].concat();
+            if !self.holds_all(&mut transaction, &read).await? {
+                return Ok(Derived::Gone);
+            }
         }
         let owner = self.owner_to_keep(&mut transaction, fact).await?;
         let sourced = self.trust_of(&mut transaction, &fact.derived_from).await?;
@@ -3683,7 +3726,7 @@ impl Postgres {
         }
         transaction.commit().await.map_err(storage_error)?;
         self.made(index)?;
-        Ok(true)
+        Ok(Derived::Written)
     }
 
     /// Adds `episode` to the sources of `fact`'s lineage, and where it is
@@ -3694,11 +3737,14 @@ impl Postgres {
         fact: Id,
         episode: Id,
         node: Option<Id>,
-        derived: bool,
-    ) -> Result<bool> {
+        read: Option<&[Id]>,
+    ) -> Result<Derived> {
         let mut transaction = self.write().await?;
-        if derived && !self.holds_all(&mut transaction, &[episode]).await? {
-            return Ok(false);
+        if let Some(read) = read {
+            let read = [read, &[episode]].concat();
+            if !self.holds_all(&mut transaction, &read).await? {
+                return Ok(Derived::Gone);
+            }
         }
         if self.shared {
             self.all_held(&mut transaction, &[episode.0]).await?;
@@ -3706,8 +3752,11 @@ impl Postgres {
         }
         let links = self.chain(&mut transaction, fact).await?;
         let Some(head) = super::head(&links, fact) else {
-            return Ok(false);
+            return Ok(Derived::Replaced);
         };
+        if read.is_some() && head != fact {
+            return Ok(Derived::Replaced);
+        }
         let sourced: bool = self
             .database
             .scalar("SELECT EXISTS (SELECT 1 FROM sources WHERE fact = $1 AND episode = $2)")
@@ -3759,7 +3808,7 @@ impl Postgres {
         let owner: Option<String> = if self.shared {
             self.database
                 .scalar("SELECT owner FROM facts WHERE id = $1")
-                .bind(fact.0)
+                .bind(head.0)
                 .fetch_optional(&mut *transaction)
                 .await
                 .map_err(storage_error)?
@@ -3795,7 +3844,7 @@ impl Postgres {
         };
         self.log_facts(&mut transaction, kind, &[head.0]).await?;
         transaction.commit().await.map_err(storage_error)?;
-        Ok(true)
+        Ok(Derived::Written)
     }
 
     /// Fails unless the store holds every episode in `episodes`, so a fact
