@@ -14,7 +14,11 @@
 # cache is the repository's own and reaches it anyway.
 #
 # **Keyed on what the binary is compiled from, and nothing else.** The crate, the
-# two it depends on in this workspace, the lockfile and the toolchain. On a pull
+# five it depends on in this workspace, the plugin interfaces one of them reads as
+# it compiles (`fusion/plugins/wit`), the lockfile and the toolchain. An input
+# left out restores a binary built from other sources, and every check that runs
+# it passes on the old one: `helix/theme` keeps its Rust in `rust/`, and until
+# December 22, 2026 this hashed `src/`, which is its TypeScript. On a pull
 # request that touches none of them this is one restore of a 27 MB file and no
 # Rust at all; the first job to miss builds it and saves it for the rest, which
 # in `verify` is `warm`, the job everything else waits on.
@@ -49,7 +53,7 @@ runs:
         # `1.98` is the toolchain below, said again because a key cannot read a
         # step's input. A bump there without one here would restore a binary
         # the new toolchain did not build.
-        key: helix-${{ runner.os }}-${{ runner.arch }}-1.98-release-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'helix/cli/Cargo.toml', 'helix/cli/src/**', 'helix/theme/Cargo.toml', 'helix/theme/src/**', 'helix/visual/Cargo.toml', 'helix/visual/src/**', 'fusion/rules/Cargo.toml', 'fusion/rules/src/**') }}
+        key: helix-${{ runner.os }}-${{ runner.arch }}-1.98-release-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'helix/cli/Cargo.toml', 'helix/cli/src/**', 'helix/theme/Cargo.toml', 'helix/theme/rust/**', 'helix/visual/Cargo.toml', 'helix/visual/src/**', 'fusion/plugins/host/Cargo.toml', 'fusion/plugins/host/src/**', 'fusion/plugins/rules/Cargo.toml', 'fusion/plugins/rules/src/**', 'fusion/plugins/wit/**', 'fusion/rules/Cargo.toml', 'fusion/rules/src/**') }}
         path: target/ci/helix
 
     - name: Install Rust
