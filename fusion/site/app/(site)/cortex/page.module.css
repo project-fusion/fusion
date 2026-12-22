@@ -89,13 +89,13 @@
   color: var(--helix-color-accent-surface);
 }
 
-/* The second action, as words on the fill, centered on the first one's line. */
-.closingCard :global([data-button="ghost"][data-button]) {
+/* The second action, outlined on the fill. */
+.closingCard :global([data-button="outlined"][data-button]) {
   background: transparent;
   color: inherit;
 }
 
-.closingCard :global([data-button="ghost"][data-button]:hover) {
+.closingCard :global([data-button="outlined"][data-button]:hover) {
   background: color-mix(in oklab, currentColor 12%, transparent);
 }
 
