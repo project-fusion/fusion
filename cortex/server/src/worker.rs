@@ -315,7 +315,11 @@ impl Worker {
     /// [`Error::Storage`] where the organization's settings or store cannot
     /// be read, or the model fails in a way the pass cannot hand back.
     pub async fn pass(&self, organization: Uuid) -> Result<Pass> {
-        crate::logged::doing(organization, "a worker's pass", self.passing(organization)).await
+        // Laid out by itself, as a request's steps are, for the host's build.
+        let passing: std::pin::Pin<
+            Box<dyn std::future::Future<Output = Result<Pass>> + Send + '_>,
+        > = Box::pin(self.passing(organization));
+        crate::logged::doing(organization, "a worker's pass", passing).await
     }
 
     #[allow(clippy::too_many_lines, reason = "one pass, in its order")]
