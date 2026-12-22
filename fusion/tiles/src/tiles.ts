@@ -56,7 +56,7 @@ export interface TilesConfig {
   versions: readonly string[]
 }
 
-/** Reads a planet PMTiles from Supabase Storage's S3 endpoint, one signed range at a time. */
+/** Reads a planet PMTiles from an S3 store, one signed range at a time. */
 export class S3Source implements Source {
   constructor(
     private readonly client: AwsClient,
@@ -83,8 +83,8 @@ export class S3Source implements Source {
 }
 
 /**
- * The configuration from the environment. The S3 key pair is a Supabase
- * Storage S3 access key; the planet lives at `basemap/planet-<version>.pmtiles`.
+ * The configuration from the environment. The store is any that speaks S3 with
+ * the bucket in the path; the planet lives at `basemap/planet-<version>.pmtiles`.
  */
 export function configFromEnv(env: Record<string, string | undefined> = processEnv): TilesConfig {
   const need = (name: string): string => {
