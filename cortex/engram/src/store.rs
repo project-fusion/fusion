@@ -1098,6 +1098,13 @@ mod sqlite {
             lost.extend(moved);
             Self::unsupersede(&mut transaction, &lost).await?;
             transaction.commit().await.map_err(storage)?;
+            // The write-ahead log holds each page as it was written, a
+            // forgotten text's among them, until it is copied into the file
+            // and emptied. One another reader holds is emptied by a later
+            // write, so a failure here is no failure to forget.
+            let _ = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+                .execute(&self.pool)
+                .await;
             episodes
                 .iter()
                 .chain(doomed.iter())
@@ -3854,11 +3861,8 @@ mod tests {
                 .unwrap();
         }
         store.forget_episode(episode.id).await.unwrap();
-        sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
-            .execute(&store.pool)
-            .await
-            .unwrap();
-        let file = std::fs::read(&path).unwrap();
+        let mut file = std::fs::read(&path).unwrap();
+        file.extend(std::fs::read(dir.join("memory.db-wal")).unwrap());
         assert!(!file
             .windows(secret.len())
             .any(|bytes| bytes == secret.as_bytes()));

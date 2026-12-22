@@ -106,7 +106,7 @@ impl Tools {
         let (shared, place) = self.reach(&settings).await?;
         let answered = match name {
             "cortex_recall" => recalled(&shared, &settings, arguments).await,
-            "cortex_why" => why(&shared, &place, arguments).await,
+            "cortex_why" => why(&shared, &place, settings.quarantine, arguments).await,
             "cortex_remember" => remember(&shared, &place, &self.client, arguments).await,
             _ => sources(&shared).await,
         };
@@ -216,7 +216,12 @@ fn found(report: &recall::Report) -> Answer {
 }
 
 /// `cortex_why`: what a fact rests on.
-async fn why(shared: &Shared, place: &Place, arguments: &Value) -> Outcome<Answer> {
+async fn why(
+    shared: &Shared,
+    place: &Place,
+    quarantine: bool,
+    arguments: &Value,
+) -> Outcome<Answer> {
     let named = text(arguments, "fact")?;
     let id: Uuid = named.parse().map_err(|_| {
         Failure::input(
@@ -228,15 +233,16 @@ async fn why(shared: &Shared, place: &Place, arguments: &Value) -> Outcome<Answe
         .why(Id(id))
         .await
         .map_err(|error| sharing::refused("cannot read the fact", &error))?;
-    Ok(explained(id, place, &lineage))
+    Ok(explained(id, place, quarantine, &lineage))
 }
 
 /// The answer for the service's `lineage` of the fact `id`.
 ///
 /// Its text, and its episodes', are given only where recall would give the
 /// fact to use. Each episode is judged by its own trust as well, since a fact
-/// a person confirmed can also rest on text nobody did.
-fn explained(id: Uuid, place: &Place, lineage: &Value) -> Answer {
+/// a person confirmed can also rest on text nobody did. Under `quarantine` an
+/// unverified fact is left out, as recall leaves it.
+fn explained(id: Uuid, place: &Place, quarantine: bool, lineage: &Value) -> Answer {
     let fact = &lineage["fact"];
     // A service from before `why` said where a fact stands vouches for none,
     // and one that does not say whether a fact is held is read as holding it.
@@ -249,7 +255,7 @@ fn explained(id: Uuid, place: &Place, lineage: &Value) -> Answer {
         Some("superseded") => "superseded",
         _ => "unchecked",
     };
-    let usable = matches!(status, "current" | "unverified");
+    let usable = status == "current" || (status == "unverified" && !quarantine);
     let page = format!("{}/facts/{id}", place.approvals.trim_end_matches('/'));
     let scope = serde_json::from_value::<Scope>(fact["scope"].clone()).map_or_else(
         |_| "unknown".to_owned(),
@@ -267,7 +273,7 @@ fn explained(id: Uuid, place: &Place, lineage: &Value) -> Answer {
         out = format!("{DATA_NOTE}\n\n{out}{content}\n");
     } else {
         let why = match status {
-            "held" => "no person has confirmed it",
+            "held" | "unverified" => "no person has confirmed it",
             "contested" => "another fact contradicts it, and a person has not decided",
             "superseded" => "a later fact replaced it",
             _ => "it is not yet checked against the facts before it",
@@ -540,7 +546,12 @@ mod tests {
             (Some("something-new"), false, false),
             (None, false, false),
         ] {
-            let answer = explained(Uuid::nil(), &place(), &lineage(status, held, unverified));
+            let answer = explained(
+                Uuid::nil(),
+                &place(),
+                false,
+                &lineage(status, held, unverified),
+            );
             let all = format!("{}{}", answer.text, answer.structured);
             for word in ["SECRETFACT", "PERSONTEXT", "PAGETEXT"] {
                 assert!(!all.contains(word), "{status:?} {held} gave {word}");
@@ -558,6 +569,7 @@ mod tests {
             let answer = explained(
                 Uuid::nil(),
                 &place(),
+                false,
                 &lineage(Some("current"), held, unverified),
             );
             for all in [answer.text, answer.structured.to_string()] {
@@ -570,6 +582,22 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_quarantine_leaves_an_unverified_fact_out_of_why_as_out_of_recall() {
+        let answer = explained(
+            Uuid::nil(),
+            &place(),
+            true,
+            &lineage(Some("current"), true, true),
+        );
+        let all = format!("{}{}", answer.text, answer.structured);
+        for word in ["SECRETFACT", "PERSONTEXT", "PAGETEXT"] {
+            assert!(!all.contains(word), "gave {word}");
+        }
+        assert_eq!(answer.structured["status"], "unverified");
+        assert!(answer.text.contains("no person has confirmed it"));
     }
 
     #[test]

@@ -13,7 +13,7 @@
 
 mod tools;
 
-use std::io::{BufRead as _, IsTerminal as _, Write as _};
+use std::io::{BufRead, IsTerminal as _, Write as _};
 
 use fusion_rules::{
     error::{Failure, Outcome},
@@ -67,8 +67,8 @@ pub async fn run(given: Given) -> Outcome<Code> {
     // runtime's are left to the requests in flight.
     let (lines, mut waiting) = tokio::sync::mpsc::channel::<String>(16);
     std::thread::spawn(move || {
-        for line in std::io::stdin().lock().lines() {
-            let Ok(line) = line else { break };
+        let mut input = std::io::stdin().lock();
+        while let Some(line) = read(&mut input) {
             if lines.blocking_send(line).is_err() {
                 break;
             }
@@ -94,6 +94,36 @@ pub async fn run(given: Given) -> Outcome<Code> {
         }
     }
     Ok(Code::Ok)
+}
+
+/// The longest message read. A note is at most a few thousand characters.
+const LONGEST: usize = 1 << 20;
+
+/// The next message on `input`, or none at its end. One longer than
+/// [`LONGEST`] is cut there and the rest of its line passed over, and one
+/// that is not UTF-8 is read as well as it can be, so either is answered as
+/// a parse error and the server goes on.
+fn read(input: &mut impl BufRead) -> Option<String> {
+    let mut line = Vec::new();
+    let mut any = false;
+    loop {
+        let (used, ended) = {
+            let held = input.fill_buf().ok()?;
+            if held.is_empty() {
+                break;
+            }
+            let end = held.iter().position(|&byte| byte == b'\n');
+            let part = &held[..end.unwrap_or(held.len())];
+            line.extend_from_slice(&part[..part.len().min(LONGEST - line.len())]);
+            (end.map_or(held.len(), |at| at + 1), end.is_some())
+        };
+        any = true;
+        input.consume(used);
+        if ended {
+            break;
+        }
+    }
+    any.then(|| String::from_utf8_lossy(&line).into_owned())
 }
 
 struct Server {
@@ -243,7 +273,19 @@ fn error(id: &Value, code: i64, message: &str) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::INSTRUCTIONS;
+    use super::{read, INSTRUCTIONS, LONGEST};
+
+    #[test]
+    fn a_line_too_long_or_not_text_does_not_end_the_reading() {
+        let mut sent = vec![b'x'; LONGEST + 10];
+        sent.extend(b"\n\xff\n\nlast");
+        let mut input = std::io::BufReader::with_capacity(7, sent.as_slice());
+        assert_eq!(read(&mut input).unwrap().len(), LONGEST);
+        assert_eq!(read(&mut input).unwrap(), "\u{fffd}");
+        assert_eq!(read(&mut input).unwrap(), "");
+        assert_eq!(read(&mut input).unwrap(), "last");
+        assert!(read(&mut input).is_none());
+    }
 
     #[test]
     fn the_instructions_fit_where_a_client_cuts_them() {

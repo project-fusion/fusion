@@ -2448,6 +2448,10 @@ mod tests {
             self.store.assert_fact(fact, supersedes).await
         }
 
+        async fn derive_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<bool> {
+            self.store.derive_fact(fact, supersedes).await
+        }
+
         async fn set_embedding(&self, fact: Id, embedding: &Embedding) -> Result<bool> {
             self.store.set_embedding(fact, embedding).await
         }
@@ -2482,6 +2486,10 @@ mod tests {
 
         async fn add_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
             self.store.add_source(fact, episode, node).await
+        }
+
+        async fn derive_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
+            self.store.derive_source(fact, episode, node).await
         }
 
         async fn mark_consolidated(&self, episodes: &[Id]) -> Result<()> {

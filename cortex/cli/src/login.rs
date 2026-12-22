@@ -49,6 +49,11 @@ const WAIT: Duration = Duration::from_secs(300);
 /// Fusion's own.
 pub const SERVICE: &str = "https://memory.fusion.dev";
 
+/// The host Fusion's own sign-in is at. A sign-in made there opens Fusion's
+/// team memory whichever service it is handed to, so it goes to [`SERVICE`]
+/// alone.
+const SIGN_IN_HOST: &str = "qgpzruhhtbxkoowtonzd.supabase.co";
+
 /// How close to its end an access token is refreshed.
 const MARGIN: chrono::TimeDelta = chrono::TimeDelta::seconds(60);
 
@@ -96,6 +101,13 @@ impl Place {
                 ));
             }
         }
+        if host(&self.issuer).as_deref() == Some(SIGN_IN_HOST) && !is_fusion(&self.service) {
+            return Err(Failure::input(
+                format!("{} asks for a sign-in to Fusion", printable(&self.service)),
+                "a sign-in to Fusion goes to Fusion's own service alone, since it opens your team memory there",
+            )
+            .hint(format!("cortex login --service {SERVICE}")));
+        }
         if self.ports.is_empty() {
             return Err(Failure::input(
                 "no port to sign in on",
@@ -115,6 +127,37 @@ impl Place {
             && kept.organization == self.organization
             && kept.service == self.service
     }
+}
+
+/// The host `address` names, as a connection to it would.
+fn host(address: &str) -> Option<String> {
+    let url = reqwest::Url::parse(address).ok()?;
+    Some(url.host_str()?.trim_end_matches('.').to_owned())
+}
+
+/// Whether `service` is Fusion's own, [`SERVICE`].
+#[must_use]
+pub fn is_fusion(service: &str) -> bool {
+    host(service).is_some() && host(service) == host(SERVICE)
+}
+
+/// Whether `service` is on this computer, as one in development is.
+#[must_use]
+pub fn is_here(service: &str) -> bool {
+    matches!(
+        host(service).as_deref(),
+        Some("localhost" | "127.0.0.1" | "[::1]")
+    )
+}
+
+/// `address` as a URL is written, so what a service sent holds nothing that
+/// would drive a terminal. What does not parse is left for
+/// [`Place::checked`] to refuse.
+fn written(address: &str) -> String {
+    reqwest::Url::parse(address).map_or_else(
+        |_| printable(address),
+        |url| url.as_str().trim_end_matches('/').to_owned(),
+    )
 }
 
 /// The platform's tokens for one place, as the credentials file keeps them.
@@ -345,14 +388,14 @@ pub async fn set_up(
         Error::Transport(why) => Failure::input(format!("cannot reach {service}"), why),
         other => Failure::input(
             format!("{service} does not say how to sign in"),
-            other.to_string(),
+            printable(&other.to_string()),
         )
         .hint("name the service with --service, or write a shared object in the config file"),
     })?;
     let mut place = Place {
-        approvals: door.approvals,
+        approvals: written(&door.approvals),
         client: door.client,
-        issuer: door.issuer,
+        issuer: written(&door.issuer),
         organization: Uuid::nil(),
         ports: ports(),
         service: service.to_owned(),
@@ -752,7 +795,10 @@ fn refused_by_service(error: &Error) -> Failure {
         Error::Transport(why) => {
             Failure::input("cannot reach the shared memory service", why.clone())
         }
-        other => Failure::input("the shared memory service refused", other.to_string()),
+        other => Failure::input(
+            "the shared memory service refused",
+            printable(&other.to_string()),
+        ),
     }
 }
 
@@ -1303,6 +1349,31 @@ mod tests {
     fn a_place_in_the_clear_is_refused() {
         assert!(place("http://auth.example.com").checked().is_err());
         assert!(place("http://127.0.0.1:9999").checked().is_ok());
+        for issuer in [
+            format!("https://{SIGN_IN_HOST}/auth/v1"),
+            format!("https://{}:443/auth/v1", SIGN_IN_HOST.to_uppercase()),
+            format!("https://{SIGN_IN_HOST}./auth/v1"),
+        ] {
+            let mut fusion = place(&issuer);
+            assert!(
+                fusion.checked().is_err(),
+                "{issuer}: a sign-in to Fusion goes to no other service"
+            );
+            for near in [
+                "https://memory.fusion.dev.example.com",
+                "https://memory-fusion.dev",
+                "https://example.com/memory.fusion.dev",
+            ] {
+                near.clone_into(&mut fusion.service);
+                assert!(fusion.checked().is_err(), "{near}");
+            }
+            SERVICE.clone_into(&mut fusion.service);
+            assert!(fusion.checked().is_ok());
+        }
+        assert_eq!(
+            written("https://x.example/\u{1b}]52;c\u{7}/v1"),
+            "https://x.example/%1B]52;c%07/v1"
+        );
         let mut open = place("https://auth.example.com");
         open.service = "http://memory.example.com".to_owned();
         assert!(open.checked().is_err());
