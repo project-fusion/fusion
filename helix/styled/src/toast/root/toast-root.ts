@@ -17,6 +17,12 @@ import { styles } from './toast-root.css.js'
  * `filter`, `contain`, or `overflow: hidden` does not move or clip it, and a
  * message that arrives while a modal dialog is open shows above the dialog.
  *
+ * At most 3 messages show at once, the newest always among them, and
+ * `max-visible` sets another number. An older message with a `duration` leaves
+ * early to make room. An error, a message with no `duration`, and a message
+ * with an action wait behind with their time stopped, and come back. The stack
+ * says how many are waiting, such as "2 more".
+ *
  * @since 0.1.0
  * @status stable
  * @category overlays
@@ -28,6 +34,8 @@ import { styles } from './toast-root.css.js'
  * @anatomy item
  * @practice {undo} Do an action that can be undone, then call `undoable()`. - The message holds an Undo button and shows for 8 seconds, which replaces a confirmation dialog.
  * @practice Call `add()` to show a message from a page with no framework state. - It appends a message and removes it once it is dismissed, and the messages you render stay yours.
+ * @practice Say one message for one action, however many things it changed. - "12 pages published" is read at a glance, and twelve messages push each other out of a stack that shows 3.
+ * @practice Give `add()` an `id` for a message that a later one replaces. - "Uploading" becomes "Uploaded" in its place, with the later message's words, action, and time.
  * @practice Render a second region inside a modal dialog for a message with an action. - While a modal is open, a message outside it stays visible, and its actions cannot be pressed.
  * @documentation https://fusion.dev/design/components/toast
  *

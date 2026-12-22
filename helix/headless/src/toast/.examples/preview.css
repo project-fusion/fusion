@@ -61,6 +61,18 @@ helix-headless-toast::part(live) {
   white-space: nowrap;
 }
 
+/* How many messages wait behind, at the far end of the stack. */
+helix-headless-toast::part(more) {
+  background-color: var(--_gray-strong);
+  border-radius: var(--_radius-control);
+  color: var(--_gray-surface);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  margin-block-start: 0.5rem;
+  order: -1;
+  padding: 0.125rem 0.75rem;
+}
+
 helix-headless-toast-item {
   display: grid;
   inline-size: 22rem;

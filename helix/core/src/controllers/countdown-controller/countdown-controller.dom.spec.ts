@@ -93,6 +93,22 @@ describe('CountdownController', () => {
 
   /* An Announcement whose page refused `helix-dismiss` sent it again one
      duration after every hover: the spent clock still held its whole time. */
+  test('started while something holds it, waits for the last hold to go', () => {
+    const paused: boolean[] = []
+    const countdown = new CountdownController(host(), {
+      done: () => {},
+      paused: (now) => paused.push(now),
+    })
+    countdown.hold()
+    countdown.start(1000)
+    expect([countdown.running, countdown.left]).toEqual([false, 1000])
+    countdown.release()
+    expect(countdown.running).toBe(true)
+    expect(paused).toEqual([true, false])
+    countdown.cancel()
+    expect(countdown.left).toBeUndefined()
+  })
+
   test('once spent, a hold and a release run nothing again', async () => {
     let done = 0
     const countdown = new CountdownController(host(), { done: () => (done += 1) })

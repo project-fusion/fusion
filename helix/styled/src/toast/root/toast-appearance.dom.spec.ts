@@ -92,15 +92,36 @@ if (hasLayout()) {
         add(message: string): HTMLElement
         updateComplete: Promise<boolean>
       }
-      host.add('One')
+      const first = host.add('One') as Item
       host.add('Two')
-      const third = host.add('Three') as Item
+      host.add('Three')
       await host.updateComplete
-      await third.updateComplete
-      expect(third.hidden).toBe(true)
-      expect(getComputedStyle(third).display).toBe('none')
-      expect(third.getBoundingClientRect().height).toBe(0)
+      await first.updateComplete
+      expect(first.hidden).toBe(true)
+      expect(getComputedStyle(first).display).toBe('none')
+      expect(first.getBoundingClientRect().height).toBe(0)
     })
+
+    for (const placement of ['bottom-end', 'top-end']) {
+      test(`says how many wait, at the far end of a ${placement} stack`, async () => {
+        const host = (await mount(
+          `<helix-toast label="N" placement="${placement}">${'<helix-toast-item>m</helix-toast-item>'.repeat(5)}</helix-toast>`,
+        )) as HTMLElement & { updateComplete: Promise<boolean> }
+        await host.updateComplete
+        const showing = [...host.children].filter((one) => !(one as Item).hidden)
+        await Promise.all(showing.map(arrived))
+        const more = part(host, 'more') as HTMLElement
+        expect(more.textContent).toBe('2 more')
+        const box = more.getBoundingClientRect()
+        const tops = showing.map((one) => one.getBoundingClientRect())
+        expect(box.height).toBeGreaterThan(0)
+        if (placement === 'bottom-end') {
+          expect(box.bottom).toBeLessThanOrEqual(Math.min(...tops.map((one) => one.top)))
+        } else {
+          expect(box.top).toBeGreaterThanOrEqual(Math.max(...tops.map((one) => one.bottom)))
+        }
+      })
+    }
   })
 
   describe('toast item appearance', () => {
