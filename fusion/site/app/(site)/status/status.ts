@@ -80,6 +80,31 @@ export function lastThirtyDays(days: readonly Day[], now: number): (Day | { day:
 }
 
 /**
+ * The uptime figure with the window it covers, so two weeks of checks never
+ * read as a month: "100% uptime since December 9, 2026" while the checks are
+ * younger than the 30 days the bars draw, "99.98% uptime over 30 days" after.
+ * Each component answers for itself, since the console began checking them on
+ * different days.
+ *
+ * @param days - The component's days
+ * @param now - Milliseconds now
+ */
+export function uptime(days: readonly Day[], now: number): string {
+  const drawn = lastThirtyDays(days, now)
+  const checked = drawn.filter((day): day is Day => 'total' in day && day.total > 0)
+  const figure = share(checked)
+  const first = checked[0]
+  if (figure === null || first === undefined) {
+    return 'No checks yet'
+  }
+  /* A day before the window means the checks are older than it, even where the
+     window opens on a day without one. */
+  const opens = drawn[0]?.day ?? first.day
+  const older = days.some(({ day, total }) => total > 0 && day <= opens)
+  return `${figure} uptime ${older ? 'over 30 days' : `since ${longDay(first.day)}`}`
+}
+
+/**
  * How a day reads: every probe answered, some did not, or none came.
  *
  * @param day - One day
