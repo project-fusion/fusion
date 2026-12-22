@@ -1,7 +1,7 @@
 # Tiles
 
 The basemap tile server at `tiles.fusion.dev`. It serves OpenMapTiles-schema
-vector tiles read by range from a planet PMTiles in Supabase Storage, so the
+vector tiles read by range from a planet PMTiles in Tigris, an S3 store, so the
 Map's tiles come from Fusion's own domain.
 
 | Route | Answer |
@@ -24,20 +24,19 @@ file is never overwritten. Errors are never cached.
 
 ## How it reads the planet
 
-The planet is `basemap/planet-<version>.pmtiles` in the `tiles` bucket. The
-functions read it through Supabase Storage's S3 endpoint: the public and
-authenticated object URLs go through Supabase's CDN, which fetches a whole
-object on a miss, and a planet is about 88 GB. Each instance keeps the
-archive's header and directories in memory, so a tile the edge has not cached
-usually costs one range read.
+The planet is `basemap/planet-<version>.pmtiles` in a private bucket. The
+functions read it through the store's S3 endpoint with signed range requests,
+never whole: a planet is about 88 GB. Any S3 store works, with the bucket in
+the path. Each instance keeps the archive's header and directories in memory,
+so a tile the edge has not cached usually costs one range read.
 
 ## Environment
 
 | Variable | Value |
 | --- | --- |
-| `TILES_S3_ENDPOINT` | `https://<ref>.storage.supabase.co/storage/v1/s3` |
-| `TILES_S3_REGION` | The project's region, such as `us-west-2` |
-| `TILES_S3_ACCESS_KEY_ID`, `TILES_S3_SECRET_ACCESS_KEY` | A Supabase Storage S3 access key |
+| `TILES_S3_ENDPOINT` | `https://fly.storage.tigris.dev` |
+| `TILES_S3_REGION` | `auto` for Tigris; `us-west-2` when it is not set |
+| `TILES_S3_ACCESS_KEY_ID`, `TILES_S3_SECRET_ACCESS_KEY` | The bucket's access key |
 | `TILES_VERSIONS` | The versions served, comma-separated, such as `2026-11-22` |
 | `TILES_BUCKET` | Optional; `tiles` by default |
 | `TILES_BASE_URL` | The public origin, such as the `tiles.fusion.dev` address with its scheme |
@@ -46,6 +45,8 @@ usually costs one range read.
 
 1. On a cloud machine, run `scripts/copy-planet.mjs` with the OpenFreeMap run
    name (from `https://btrfs.openfreemap.com/files.txt`) and a new version.
+   It never overwrites, carries on where it stopped, and completes the file
+   only once its hash is the one OpenFreeMap publishes.
 2. Add the version to `TILES_VERSIONS` and redeploy.
 3. Point the Map at the new version's TileJSON.
 4. A month later, remove the version before it from `TILES_VERSIONS` and

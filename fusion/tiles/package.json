@@ -1,6 +1,6 @@
 {
   "name": "@fusion.dev/tiles",
-  "description": "The basemap tile server at tiles.fusion.dev: vector tiles read by range from a planet PMTiles in Supabase Storage.",
+  "description": "The basemap tile server at tiles.fusion.dev: vector tiles read by range from a planet PMTiles in an S3 store.",
   "version": "0.0.0-dev",
   "private": true,
   "license": "MIT",
