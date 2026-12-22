@@ -23,6 +23,12 @@ type EditingBase = HelixFormElement &
  */
 export declare class MixinPickerEditingInterface {
   /**
+   * What is being typed but not yet held, for a field in `multiple` only. A
+   * form reset empties it.
+   */
+  protected draft: string
+
+  /**
    * Whether the caret is in the field, which is when it holds the value.
    */
   protected editing: boolean
@@ -106,6 +112,23 @@ export const MixinPickerEditing = <T extends Constructor<EditingBase>>(Base: T) 
      */
     @state()
     protected editing = false
+
+    /**
+     * What is being typed but not yet held, for a field in `multiple` only.
+     *
+     * One answer and a range are typed into the value directly, because each is
+     * a whole answer the moment it is complete. A set is added to, so the field
+     * needs somewhere to hold an answer before it joins, and somewhere to leave
+     * a half-typed one.
+     */
+    @state()
+    protected draft = ''
+
+    /** Empties the text still being typed along with the value. */
+    override formResetCallback(): void {
+      super.formResetCallback()
+      this.draft = ''
+    }
 
     /**
      * Requests a new value. While `readOnly` is set, nothing changes and it

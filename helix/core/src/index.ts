@@ -533,6 +533,7 @@ export {
   readWrittenTime,
   segmentName,
 } from './utils/date-segments/date-segments.js'
+export { decimals } from './utils/decimals/decimals.js'
 export {
   type DrawDismissOptions,
   drawDismiss,
@@ -583,7 +584,6 @@ export {
   pressedOwnControl,
   refocusWithin,
 } from './utils/focusable-elements/focusable-elements.js'
-export { fragmentId } from './utils/fragment-id/fragment-id.js'
 export {
   afterLinkFollowed,
   followLink,
@@ -592,6 +592,7 @@ export {
 } from './utils/follow-link/follow-link.js'
 export { type FollowPointerOptions, followPointer } from './utils/follow-pointer/follow-pointer.js'
 export { formatNumbers } from './utils/format-numbers/format-numbers.js'
+export { fragmentId } from './utils/fragment-id/fragment-id.js'
 export { glyphPath } from './utils/glyph-path/glyph-path.js'
 export {
   type GridBounds,
@@ -647,6 +648,7 @@ export {
   formatNumber,
   formatNumberParts,
   formatPercent,
+  latinDigits,
   parseNumber,
   readingText,
 } from './utils/number-format/number-format.js'

@@ -3,6 +3,7 @@ import {
   valueAsDate as asDate,
   barredBy,
   calendarLocale,
+  composing,
   customElement,
   type DateCalendar,
   drawIcon,
@@ -743,18 +744,6 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
     return this.mode === 'range' ? written.join(' – ') : written.join(', ')
   }
 
-  /**
-   * What is being typed but not yet held, for `multiple` only.
-   *
-   * The other modes type into the value directly, because one date and a range
-   * are both a whole answer at the moment they are complete. A multiple is not:
-   * it is a set being added to, so the field needs somewhere to hold a date
-   * before it joins the set and somewhere to leave a half-typed one that is not
-   * a date yet.
-   */
-  @state()
-  private draft = ''
-
   /** Relayed under this element's name, so a consumer hears one control. */
   private readonly handleInput = (event: Event): void => {
     event.stopPropagation()
@@ -795,6 +784,12 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
    * would move the caret mid-year.
    */
   private readonly handleTextCommit = (event: Event): void => {
+    /* In `multiple` the text is a date being added, so leaving it adds it, and
+       the pick says `change` itself. */
+    if (this.mode === 'multiple' && this.takeDraft()) {
+      event.stopPropagation()
+      return
+    }
     if (this.mode !== 'multiple') {
       /* A range written with a dash keeps the commas inside each end, as in
          `Aug 4, 2026 – Aug 11, 2026`, and one date is the whole text, as in
@@ -813,19 +808,31 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
     this.handleCommit(event)
   }
 
+  /**
+   * Adds the date typed in `multiple` to the set, and returns whether the text
+   * was one. Text that is not stays as it was typed, and `validate` reports it.
+   */
+  private takeDraft(): boolean {
+    const draft = this.read(this.draft.trim())
+    if (draft === '') {
+      return false
+    }
+    const held = dates(this.value)
+    this.draft = ''
+    if (!held.includes(draft)) {
+      this.requestPicked([...held, draft].join(','))
+    }
+    return true
+  }
+
   /** Adds what was typed to the set, or takes the last one back out. */
   private readonly handleDraftKey = (event: KeyboardEvent): void => {
-    if (this.mode !== 'multiple') {
+    if (this.mode !== 'multiple' || composing(event)) {
       return
     }
     const held = dates(this.value)
-    const draft = this.read(this.draft.trim())
-    if (event.key === 'Enter' && draft !== '') {
+    if (event.key === 'Enter' && this.takeDraft()) {
       event.preventDefault()
-      if (!held.includes(draft)) {
-        this.requestPicked([...held, draft].join(','))
-      }
-      this.draft = ''
     } else if (event.key === 'Backspace' && this.draft === '' && held.length > 0) {
       /* The convention every tag field has: an empty field and a backspace takes
          the last one back, so a mistake costs one key rather than a hunt for a
@@ -906,7 +913,11 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
        a multiple is any number, so a string comparison against `min` would be
        comparing a bound to a list. */
     const held = dates(this.value)
-    if (held.length > 0 && !held.every(isDateValue)) {
+    const draft = this.mode === 'multiple' ? this.draft.trim() : ''
+    if (
+      (held.length > 0 && !held.every(isDateValue)) ||
+      (draft !== '' && this.read(draft) === '')
+    ) {
       return (
         this.badInputMessage ||
         formatWords(this, 'unreadableMessage', {
@@ -914,6 +925,11 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
           mode: this.mode ?? 'single',
         })
       )
+    }
+    /* Text the reader has not left yet satisfies the browser's own `required`,
+       and the form would be sent with no date in it. */
+    if (this.required && held.length === 0 && draft !== '') {
+      return ['valueMissing', this.valueMissingMessage || 'Please fill out this field.']
     }
     /* The bound as the field writes a date, the way Time Input writes its
        own: a reader who sees "4 Aug 2026" in the field is told about the same
@@ -1210,7 +1226,8 @@ export class HelixHeadlessDateInput extends MixinSegmentedField(
       aria-invalid=${this.invalidity ?? nothing}
       ?disabled=${this.isDisabled}
       ?readonly=${this.readOnly}
-      ?required=${this.required}
+      ?required=${this.required && !(this.mode === 'multiple' && this.value !== '')}
+      aria-required=${this.required && this.mode === 'multiple' ? 'true' : nothing}
       @blur=${this.handleBlur}
       @change=${this.handleTextCommit}
       @focus=${this.handleFocus}

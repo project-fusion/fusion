@@ -235,3 +235,21 @@ describe('a control that reports no verdict of its own, as Button does', () => {
     expect(host.isDisabled).toBe(true)
   })
 })
+
+/* A listener reads the form, and the control reports to it as it updates. */
+test('a value moved by the reader is reported before `input` and `change` are sent', async () => {
+  const host = (await mount('<probe-form-control></probe-form-control>')) as Probe & {
+    announceChange(): void
+    announceInput(): void
+    updated(): void
+  }
+  const order: string[] = []
+  host.updated = () => order.push('reported')
+  host.addEventListener('input', () => order.push('input'))
+  host.addEventListener('change', () => order.push('change'))
+  host.requestUpdate()
+  host.announceInput()
+  host.announceChange()
+  await host.updateComplete
+  expect(order).toEqual(['reported', 'input', 'change'])
+})

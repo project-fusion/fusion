@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { decimals, formatGrain, strideOf } from './grain.js'
+import { formatGrain, strideOf } from './grain.js'
 
 describe('the grain of a format', () => {
   test('is the smallest amount the format shows', () => {
@@ -20,13 +20,5 @@ describe('the stride without a step', () => {
     expect(strideOf({ style: 'percent' })).toBe(0.01)
     expect(strideOf({ currency: 'USD', style: 'currency' })).toBe(1)
     expect(strideOf(undefined)).toBe(1)
-  })
-})
-
-describe('the decimal places of a number', () => {
-  test('are read off how it is written', () => {
-    expect(decimals(0.25)).toBe(2)
-    expect(decimals(3)).toBe(0)
-    expect(decimals(1e-7)).toBe(7)
   })
 })

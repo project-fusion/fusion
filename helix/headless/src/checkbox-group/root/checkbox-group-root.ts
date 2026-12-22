@@ -398,6 +398,9 @@ export class HelixHeadlessCheckboxGroup extends MixinField(HelixFormElement) {
     this.addEventListener('input', this.handleMemberNative)
     this.observer = new MutationObserver(() => this.requestUpdate())
     this.observer.observe(this, { childList: true, subtree: true })
+    /* Leaving stopped listening to each box, and a group moved in the page
+       starts again at its next update. */
+    this.requestUpdate()
   }
 
   override disconnectedCallback(): void {
@@ -473,6 +476,19 @@ export class HelixHeadlessCheckboxGroup extends MixinField(HelixFormElement) {
     this.sync()
     this.validate()
     this.linkHost()
+  }
+
+  /**
+   * Announces the set once every box has taken it, since each box submits
+   * itself and a listener may read the form. Reading a box's `validity` runs
+   * the update it has pending.
+   */
+  protected override announceInput(): void {
+    this.runPendingUpdate()
+    for (const box of this.boxes) {
+      void box.validity
+    }
+    super.announceInput()
   }
 
   /**

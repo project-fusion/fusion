@@ -24,11 +24,11 @@ beforeAll(async () => {
   registerDom()
   /* After the DOM: Lit reads `HTMLElement` off the global when it loads. */
   const { html } = await import('lit')
-  const { HelixElement } = await import('../../helix-element/helix-element.js')
+  const { HelixFormElement } = await import('../../helix-form-element/helix-form-element.js')
   const { MixinControllerChecked } = await import('./mixin-controller-checked.js')
   customElements.define(
     tag,
-    class extends MixinControllerChecked(HelixElement) {
+    class extends MixinControllerChecked(HelixFormElement) {
       protected override render() {
         return html`<input part="control" type="checkbox" .checked=${this.checked} @click=${this.holdReadOnly} />`
       }

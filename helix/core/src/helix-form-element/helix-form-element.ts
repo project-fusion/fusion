@@ -127,8 +127,15 @@ export class HelixFormElement extends HelixFormElementBase {
    *
    * Composed, as the native one is: `input` crosses shadow boundaries by
    * specification, so a consumer listening above a composition hears it.
+   *
+   * **The pending update runs first, so the form already holds the value.** A
+   * control reports to its form as it updates, a microtask after the value
+   * moves, and a listener runs before that: `new FormData(form)` in an `input`
+   * handler read the value from before the change, and `form.requestSubmit()`
+   * sent it. A native control's form answers with the new one.
    */
   protected announceInput(): void {
+    this.runPendingUpdate()
     this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
   }
 
@@ -142,8 +149,11 @@ export class HelixFormElement extends HelixFormElementBase {
    * commits a value announces it through this, whether the commit came from an
    * inner control's own `change`, a step, a scrub or a completed code, so the
    * event is one shape in one place.
+   *
+   * The pending update runs first, as it does in `announceInput`.
    */
   protected announceChange(): void {
+    this.runPendingUpdate()
     this.dispatchEvent(new Event('change', { bubbles: true, composed: false }))
   }
 

@@ -3,6 +3,7 @@ import { property } from 'lit/decorators.js'
 import { PopoverController } from '../../controllers/popover-controller/popover-controller.js'
 import { internalsOf } from '../../helix-element/helix-element.js'
 import type { HelixFormElement } from '../../helix-form-element/helix-form-element.js'
+import { composing } from '../../utils/composing/composing.js'
 import { submitImplicitly } from '../../utils/implicit-submit/implicit-submit.js'
 import { reportValues } from '../../utils/report-values/report-values.js'
 import { tabStops } from '../../utils/tab-stops/tab-stops.js'
@@ -354,6 +355,10 @@ export const MixinPickerField = <T extends Constructor<PickerBase>>(Base: T) => 
      * so the panel is reached by its trigger, which moves focus into it.
      */
     protected readonly handleKeydown = (event: KeyboardEvent): void => {
+      /* An input method takes Escape and the arrows for its own candidates. */
+      if (composing(event)) {
+        return
+      }
       if (event.key === 'Escape' && this.open) {
         event.stopPropagation()
         this.dismiss()

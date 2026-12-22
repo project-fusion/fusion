@@ -129,6 +129,8 @@ const changeInner = (
 describe('a control that renders another control', () => {
   test.each(COMPOSED)('%s announces once, not once per element', async (tag, markup) => {
     const host = (await mount(markup)) as HTMLElement
+    /* A field draws a long picker once the reader points at it. */
+    host.dispatchEvent(new Event('pointerover', { bubbles: true, composed: true }))
     await settle(host)
     const inner = innerControl(host)
     expect(inner, `${tag} renders no inner value control`).toBeDefined()

@@ -16,11 +16,20 @@ beforeAll(async () => {
 
 type InputTime = HTMLElement & { open: boolean; updateComplete: Promise<unknown>; value: string }
 
+/** Points at a field, which draws its picker, and waits for the list in it. */
+const point = async (host: InputTime): Promise<void> => {
+  host.dispatchEvent(new Event('pointerover', { bubbles: true, composed: true }))
+  await host.updateComplete
+  const picker = part(host, 'picker') as (HTMLElement & { updateComplete: Promise<unknown> }) | null
+  await picker?.updateComplete
+}
+
 const field = async (attrs = ''): Promise<InputTime> => {
   const host = (await mount(
     `<helix-headless-time-input label="Starts" ${attrs}></helix-headless-time-input>`,
   )) as InputTime
   await host.updateComplete
+  await point(host)
   return host
 }
 
@@ -390,7 +399,7 @@ describe('the panel of a time input takes content of your own', () => {
     const host = (await mount(
       `<helix-headless-time-input label="Field"><h3 slot="panel-header">Saved</h3><button slot="panel-footer">Reset</button></helix-headless-time-input>`,
     )) as InputTime
-    await host.updateComplete
+    await point(host)
     const surface = part(host, 'surface') as HTMLElement
     const slots = [...surface.querySelectorAll<HTMLSlotElement>(':scope > slot')]
     expect(slots.map((one) => one.name)).toEqual(['panel-header', 'panel-footer'])
@@ -416,6 +425,7 @@ describe('a time input in a page written in another language', () => {
       'de-DE',
       '<helix-headless-time-input label="Beginn"></helix-headless-time-input>',
     )
+    await point(host as InputTime)
     expect(part(host, 'picker')?.getAttribute('locale')).toBe('de-DE')
   })
 })
@@ -462,12 +472,12 @@ describe('the list a time input opens', () => {
     const slotted = (await mount(
       '<helix-headless-time-input><span slot="label">Doors open</span></helix-headless-time-input>',
     )) as InputTime
-    await slotted.updateComplete
+    await point(slotted)
     expect(name(slotted)).toBe('Doors open')
     const aria = (await mount(
       '<helix-headless-time-input aria-label="Last entry"></helix-headless-time-input>',
     )) as InputTime
-    await aria.updateComplete
+    await point(aria)
     expect(name(aria)).toBe('Last entry')
   })
 })
@@ -632,5 +642,43 @@ describe('where Escape hands focus back', () => {
     await host.updateComplete
     expect(host.open).toBe(false)
     expect(host.shadowRoot?.activeElement).toBe(control(host))
+  })
+})
+
+/* 96 options and about 990 nodes at the default step, in every closed field. */
+describe('the picker of a closed time input', () => {
+  const closed = async (): Promise<InputTime> => {
+    const host = (await mount(
+      '<helix-headless-time-input label="Starts" value="10:00"></helix-headless-time-input>',
+    )) as InputTime
+    await host.updateComplete
+    expect(part(host, 'picker') === null).toBe(true)
+    return host
+  }
+
+  test.each(['pointerover', 'focusin'])('is drawn on `%s`, and kept', async (name) => {
+    const host = await closed()
+    host.dispatchEvent(new Event(name, { bubbles: true, composed: true }))
+    await host.updateComplete
+    expect(part(host, 'picker') === null).toBe(false)
+    host.open = true
+    await host.updateComplete
+    host.open = false
+    await host.updateComplete
+    expect(part(host, 'picker') === null).toBe(false)
+  })
+
+  test('is drawn as a script opens it, holding the value', async () => {
+    const host = await closed()
+    host.open = true
+    await host.updateComplete
+    expect((part(host, 'picker') as InputTime | null)?.value).toBe('10:00')
+  })
+
+  test('takes focus when the trigger is pressed before anything drew it', async () => {
+    const host = await closed()
+    ;(part(host, 'trigger') as HTMLButtonElement).click()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(host.shadowRoot?.activeElement === part(host, 'picker')).toBe(true)
   })
 })

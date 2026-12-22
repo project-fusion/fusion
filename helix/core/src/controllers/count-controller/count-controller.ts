@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import { decimals } from '../../utils/decimals/decimals.js'
 import { reducedMotion } from '../../utils/page-motion/page-motion.js'
 
 /** What a `CountController` reads of its host. */
@@ -19,13 +20,6 @@ const milliseconds = (value: string): number => {
     return 0
   }
   return value.trim().endsWith('ms') ? amount : amount * 1000
-}
-
-/** How many digits a number has after its point, as it is written. */
-const decimals = (value: number): number => {
-  const written = String(value)
-  const point = written.indexOf('.')
-  return point === -1 || written.includes('e') ? 0 : written.length - point - 1
 }
 
 /**

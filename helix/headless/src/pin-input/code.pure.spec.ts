@@ -96,3 +96,11 @@ describe('caretTo', () => {
     expect(caretTo('ArrowUp', 2, 5)).toBeUndefined()
   })
 })
+
+describe('digits of another script', () => {
+  test('are read as the ones a code is sent in', () => {
+    expect(cleanCode('\u0661\u0662\u0663', 'numeric')).toBe('123')
+    expect(cleanCode('\u06f4a\u06f5', 'alphanumeric')).toBe('4a5')
+    expect(cleanCode('\u0661', 'text')).toBe('\u0661')
+  })
+})

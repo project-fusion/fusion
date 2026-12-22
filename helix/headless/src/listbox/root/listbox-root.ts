@@ -4,6 +4,7 @@ import {
   centerInView,
   chosenValues,
   columnStep,
+  composing,
   countLabel,
   customElement,
   type DataOption,
@@ -1678,6 +1679,12 @@ export class HelixHeadlessListbox extends MixinVoice(
    * they meant as an undo.
    */
   private readonly handleFilterKeydown = (event: KeyboardEvent): void => {
+    /* A key that belongs to an input method goes no further: the Enter that
+       ends a composed word would otherwise bubble on and choose an option. */
+    if (composing(event)) {
+      event.stopPropagation()
+      return
+    }
     if (event.key === 'Enter' || FIELD_MOVES.has(event.key)) {
       this.flushFilter()
     }

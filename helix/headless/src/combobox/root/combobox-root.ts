@@ -4,6 +4,7 @@ import {
   auditChildren,
   auditEntry,
   chosenValues,
+  composing,
   countLabel,
   customElement,
   DelayController,
@@ -1097,6 +1098,11 @@ export class HelixHeadlessCombobox extends MixinControllerOpen(
     if (this.isDisabled) {
       return
     }
+    /* A key that belongs to an input method accepts or moves through its own
+       candidates, so the Enter that ends a Japanese word chooses no option. */
+    if (composing(event)) {
+      return
+    }
     /* A key that acts on the list acts on what was typed, so a narrowing still
        waiting out `filterDelay` happens first. */
     if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape', 'PageDown', 'PageUp'].includes(event.key)) {
@@ -1361,6 +1367,7 @@ export class HelixHeadlessCombobox extends MixinControllerOpen(
        control where it was, not clear the filter and shut the panel as though
        it had been taken. */
     if (!this.requestValue(value)) {
+      event.preventDefault()
       return
     }
     if (onApple()) {

@@ -2,6 +2,7 @@ import {
   AriaForwardController,
   valueAsTime as asTime,
   clockLocale,
+  composing,
   customElement,
   drawIcon,
   formatWords,
@@ -519,16 +520,6 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
     return this.mode === 'range' ? written.join(' – ') : written.join(', ')
   }
 
-  /**
-   * What is being typed but not yet held, for `multiple` only.
-   *
-   * The other modes type into the value directly, because one time and a range
-   * are both a whole answer the moment they are complete. A multiple is a set
-   * being added to, so the field needs somewhere to hold a time before it joins.
-   */
-  @state()
-  private draft = ''
-
   /** The times that get a tag, which is all of them until the cap says not. */
   private get shownTimes(): string[] {
     const held = this.held
@@ -558,6 +549,12 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
    * a time a moment before it is `2:30`.
    */
   private readonly handleTextCommit = (event: Event): void => {
+    /* In `multiple` the text is a time being added, so leaving it adds it, and
+       the pick says `change` itself. */
+    if (this.mode === 'multiple' && this.takeDraft()) {
+      event.stopPropagation()
+      return
+    }
     if (this.mode !== 'multiple') {
       const held = this.held
       const read = held.map((one) => this.read(one))
@@ -568,19 +565,31 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
     this.handleCommit(event)
   }
 
+  /**
+   * Adds the time typed in `multiple` to the set, and returns whether the text
+   * was one. Text that is not stays as it was typed, and `validate` reports it.
+   */
+  private takeDraft(): boolean {
+    const draft = this.read(this.draft.trim())
+    if (draft === '') {
+      return false
+    }
+    const held = this.held
+    this.draft = ''
+    if (!held.includes(draft)) {
+      this.requestPicked([...held, draft].sort().join(','))
+    }
+    return true
+  }
+
   /** Adds what was typed to the set, or takes the last one back out. */
   private readonly handleDraftKey = (event: KeyboardEvent): void => {
-    if (this.mode !== 'multiple') {
+    if (this.mode !== 'multiple' || composing(event)) {
       return
     }
     const held = this.held
-    const draft = this.read(this.draft.trim())
-    if (event.key === 'Enter' && draft !== '') {
+    if (event.key === 'Enter' && this.takeDraft()) {
       event.preventDefault()
-      if (!held.includes(draft)) {
-        this.requestPicked([...held, draft].sort().join(','))
-      }
-      this.draft = ''
     } else if (event.key === 'Backspace' && this.draft === '' && held.length > 0) {
       this.requestPicked(held.slice(0, -1).join(','))
     }
@@ -693,7 +702,11 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
        chosen from the picker reported "Enter a time as HH:mm" and the field went
        invalid on being used correctly. */
     const held = this.held
-    if (held.length > 0 && !held.every((one) => this.isTime(one))) {
+    const draft = this.mode === 'multiple' ? this.draft.trim() : ''
+    if (
+      (held.length > 0 && !held.every((one) => this.isTime(one))) ||
+      (draft !== '' && this.read(draft) === '')
+    ) {
       return (
         this.badInputMessage ||
         formatWords(this, 'unreadableMessage', {
@@ -702,6 +715,11 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
           shape: this.seconds ? 'HH:mm:ss' : 'HH:mm',
         })
       )
+    }
+    /* Text the reader has not left yet satisfies the browser's own `required`,
+       and the form would be sent with no time in it. */
+    if (this.required && held.length === 0 && draft !== '') {
+      return ['valueMissing', this.valueMissingMessage || 'Please fill out this field.']
     }
     /* Each fault across every time, in the order the messages take, so a
        range with one end early and the other late says it is early. */
@@ -758,6 +776,10 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
        early and is harmless, and this one is the call that works. */
     if (this.open) {
       this.partNamed<HTMLElement & { reveal?: () => void }>('picker')?.reveal?.()
+      /* Opened before it hydrated a closed field, which has no picker yet. */
+      if (!this.pickerDrawn) {
+        this.requestUpdate()
+      }
     }
   }
 
@@ -901,7 +923,8 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
       aria-invalid=${this.invalidity ?? nothing}
       ?disabled=${this.isDisabled}
       ?readonly=${this.readOnly}
-      ?required=${this.required}
+      ?required=${this.required && !(this.mode === 'multiple' && this.value !== '')}
+      aria-required=${this.required && this.mode === 'multiple' ? 'true' : nothing}
       @blur=${this.handleBlur}
       @change=${this.handleTextCommit}
       @focus=${this.handleFocus}
@@ -911,8 +934,46 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
     />`
   }
 
+  /**
+   * Whether the picker has been drawn, which it is from the first time the
+   * reader points at the field, focuses it, or opens it.
+   *
+   * **Not before, because a list of times is long.** At the default step it is
+   * 96 options and about 990 nodes: 50 closed fields took 466 ms to draw, where
+   * 50 Selects took 19 ms (December 22, 2026). Pointing and focusing come
+   * before a press or a key opens the panel, so the list is there as it opens.
+   */
+  @state()
+  private pickerDrawn = false
+
+  private readonly drawPicker = (): void => {
+    this.pickerDrawn = true
+    this.removeEventListener('focusin', this.drawPicker)
+    this.removeEventListener('pointerover', this.drawPicker)
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    if (!this.pickerDrawn) {
+      this.addEventListener('focusin', this.drawPicker)
+      this.addEventListener('pointerover', this.drawPicker)
+    }
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback()
+    this.removeEventListener('focusin', this.drawPicker)
+    this.removeEventListener('pointerover', this.drawPicker)
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed)
+    if (this.hydrating) {
+      /* What the server drew, whatever has happened to the field since. */
+      this.pickerDrawn = this.partNamed('picker') !== null
+    } else if (this.open) {
+      this.pickerDrawn = true
+    }
     this.toggleState('blank', this.value === '')
   }
 
@@ -978,7 +1039,7 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
         @keydown=${this.handleWheelEnter}
       >
         <slot name="panel-header"></slot>
-        ${this.renderPicker()}
+        ${this.pickerDrawn ? this.renderPicker() : nothing}
         <slot name="panel-footer"></slot>
       </div>
       ${this.renderHint()}${this.renderFeedback()}`

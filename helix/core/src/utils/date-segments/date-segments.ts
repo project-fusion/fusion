@@ -1,4 +1,5 @@
 import type { MonthSystem } from '../calendar/calendar.js'
+import { latinDigits } from '../number-format/number-format.js'
 import { valueAsDate as asDate, dateAsValue as fromDate } from '../value-as/value-as.js'
 
 /*
@@ -529,20 +530,6 @@ export const segmentName = (kind: SegmentKind, locale: string): string => {
     return kind
   }
 }
-
-/** The first code point of each run of ten decimal digits a locale may write: Arabic-Indic, Persian, Devanagari, Bengali, Thai, full-width, and others. */
-const ZEROS = [
-  0x660, 0x6f0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xe50, 0xed0, 0xf20,
-  0x1040, 0x17e0, 0x1810, 0xff10,
-]
-
-/** Text with every decimal digit a locale writes turned into `0` to `9`. */
-const latinDigits = (text: string): string =>
-  text.replace(/\p{Nd}/gu, (char) => {
-    const code = char.charCodeAt(0)
-    const zero = ZEROS.find((one) => code >= one && code < one + 10)
-    return zero === undefined ? char : String(code - zero)
-  })
 
 /** A two-digit year, read as the year within eighty years back and twenty forward. */
 const wholeYear = (year: number, digits: number, now: number): number => {

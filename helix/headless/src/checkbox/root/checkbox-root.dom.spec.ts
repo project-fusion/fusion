@@ -407,3 +407,19 @@ describe('a read-only checkbox', () => {
     expect(part(host, 'control')?.hasAttribute('aria-readonly')).toBe(false)
   })
 })
+
+/* The press had cleared the third state of the native input, so the box drew a
+   dash and was announced as not checked. */
+test('a refused press leaves the native input indeterminate', async () => {
+  const host = (await mount(
+    '<helix-headless-checkbox indeterminate>All</helix-headless-checkbox>',
+  )) as HTMLElement & { indeterminate: boolean; updateComplete: Promise<unknown> }
+  host.addEventListener('helix-before-check', (event) => event.preventDefault())
+  const control = part(host, 'control') as HTMLInputElement
+  control.indeterminate = false
+  control.checked = true
+  control.dispatchEvent(new Event('change', { bubbles: true }))
+  await host.updateComplete
+  expect(host.indeterminate).toBe(true)
+  expect([control.checked, control.indeterminate]).toEqual([false, true])
+})
