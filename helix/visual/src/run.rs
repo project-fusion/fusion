@@ -876,7 +876,8 @@ fn read_reports(runs: &[PathBuf]) -> Outcome<Read> {
             let file = |field: &str| {
                 shot[field]
                     .as_str()
-                    .and_then(|at| fs::read(folder.join(at)).ok())
+                    .and_then(|at| crate::accept::carried(folder, at))
+                    .and_then(|file| fs::read(file).ok())
             };
             if let (Some(kept), Some(taken)) = (file("baseline"), file("current")) {
                 pictures.insert(format!("{entry}, {name}"), (kept, taken));

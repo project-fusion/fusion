@@ -184,7 +184,8 @@ Name a release and never `@main`, which runs whatever was merged last. Use the
 tag of the `@fusion.dev/helix-cli` you installed: `helix-v` and its version.
 
 - **Run the check on `pull_request`, with `contents: read`.** It needs nothing
-  else, and a pull request from a fork gets a token that only reads.
+  else, and in a public repository a pull request from a fork gets a token that
+  only reads.
 - **`mode: retake`** takes the baselines again, and **`mode: accept`** makes the
   captures of a failed check the baselines. Both need a `token` with
   `contents: write` and `pull-requests: write`, so start them by hand, with

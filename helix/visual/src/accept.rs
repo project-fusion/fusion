@@ -108,8 +108,10 @@ pub(crate) fn writable(keep: &str) -> bool {
 
 /// The capture a record names, when it is inside the record's own folder.
 /// Resolved first, so a link that leads out of the folder is outside it.
-fn carried(folder: &Path, at: &str) -> Option<PathBuf> {
-    let folder = fs::canonicalize(folder).ok()?;
+pub(crate) fn carried(folder: &Path, at: &str) -> Option<PathBuf> {
+    /* The parent of a bare file name is empty, and an empty path resolves to
+    nothing. */
+    let folder = fs::canonicalize(Path::new(".").join(folder)).ok()?;
     let file = fs::canonicalize(folder.join(at)).ok()?;
     (file.starts_with(&folder) && file.is_file()).then_some(file)
 }

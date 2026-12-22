@@ -286,8 +286,11 @@ if (flag('write')) {
     for (const page of ACTION_DOCS) {
       const file = join(root, page)
       const source = readFileSync(file, 'utf8')
+      /* Said and passed over, since the number is spent by now. A page that
+         lost its tag fails `bump.spec.mjs` on the pull request that lost it. */
       if (!ACTION_TAG.test(source)) {
-        fail(`${page} names no \`helix-v…\` tag to stamp.`)
+        console.error(`${page} names no \`helix-v…\` tag to stamp.`)
+        continue
       }
       writeFileSync(file, source.replaceAll(new RegExp(ACTION_TAG, 'g'), `helix-v${version}`))
       written.push(page)

@@ -44,12 +44,18 @@
 # take, and the changes failing on branches that did not make them. It reads
 # them with the workflow's token, which needs `actions: read`.
 #
-# **Nothing here runs with write access on a fork's behalf.** A workflow on
-# `pull_request_target` or `workflow_run` holds the repository's own token and
-# secrets, and a fork can start it, so the first step refuses one that a fork
-# did. A plain `pull_request` from a fork holds a token that only reads. An
-# accept asks GitHub which commit and which repository its run belongs to,
-# since the run's own record is a file a fork's workflow wrote.
+# **It refuses to run where a fork could be behind a token that writes.** A
+# workflow on `pull_request_target` or `workflow_run` holds the repository's own
+# token and secrets, and a fork can start it. So can anyone with a comment on
+# `issue_comment`, whose event does not say what was checked out. A chain of
+# `workflow_run` names the base repository from its second step on, so only the
+# first is let through. A plain `pull_request` from a fork holds a token that
+# only reads. The steps a job runs before this Action are its own: a workflow
+# that checks out a fork and installs its packages has run them by now.
+#
+# **An accept asks GitHub which commit, repository and event its run belongs
+# to**, since the run's own record is a file the workflow wrote. It trusts the
+# workflows of the repository's own branches, which only a writer can change.
 #
 # **The commit message releases nothing by default.** `test(visual)` is a
 # conventional commit type that release tooling reads as no release.
@@ -117,9 +123,14 @@ runs:
         MODE: ${{ inputs.mode }}
         RUN: ${{ inputs.run }}
         TOKEN: ${{ inputs.token }}
+        VIA: ${{ github.event.workflow_run.event }}
       run: |
-        case "$GITHUB_EVENT_NAME" in
-          pull_request_target | workflow_run)
+        case "$GITHUB_EVENT_NAME:$VIA" in
+          issue_comment:* | workflow_run:workflow_run | workflow_run:issue_comment | workflow_run:pull_request_target)
+            echo "::error::\`$GITHUB_EVENT_NAME\` holds this repository's token and does not say whether a fork's code is checked out. Run the check on \`pull_request\`, and dispatch a retake or an accept as a workflow of its own."
+            exit 1
+            ;;
+          pull_request_target:* | workflow_run:*)
             if [ "$FROM" != "$GITHUB_REPOSITORY" ]; then
               echo "::error::\`$GITHUB_EVENT_NAME\` gives a fork's pull request this repository's token. Run the check on \`pull_request\`."
               exit 1
@@ -219,7 +230,13 @@ runs:
     # **GitHub is asked whose run it is**, because the record in the artifact
     # says what the workflow that wrote it chose to say. A run of a fork, of
     # another repository, or of a commit other than the one checked out is
-    # refused before anything is downloaded.
+    # refused before anything is downloaded. So is one started by an event that
+    # can carry a fork's files under this repository's name, as `workflow_run`
+    # does.
+    #
+    # **A run that passed when it was run again is refused too.** It still holds
+    # the report of the attempt that failed, whose captures are of a fault that
+    # did not come back.
     #
     # `GH_REPO`, so `gh` downloads from this repository whatever the checkout's
     # remotes say.
@@ -235,25 +252,35 @@ runs:
       run: |
         set -euo pipefail
         id=$RUN
-        case "$RUN" in
-          "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/"*)
-            id=${RUN#"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/"}
-            id=${id%%[!0-9]*}
-            ;;
-        esac
+        page="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/"
+        if [[ "${RUN,,}" == "${page,,}"* ]]; then
+          id=${RUN:${#page}}
+          id=${id%%[!0-9]*}
+        fi
         case "$id" in
           '' | *[!0-9]*)
             echo "::error::\`run\` is the ID or the address of a run of $GITHUB_REPOSITORY, and was \`$RUN\`."
             exit 1
             ;;
         esac
-        read -r from commit < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '"\(.head_repository.full_name) \(.head_sha)"')
+        read -r from commit event attempt conclusion < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '"\(.head_repository.full_name) \(.head_sha) \(.event) \(.run_attempt) \(.conclusion)"')
         if [ "$from" != "$GITHUB_REPOSITORY" ]; then
           echo "::error::Run $id pictured $from, and only a run of a branch of $GITHUB_REPOSITORY can be accepted."
           exit 1
         fi
         if [ "$commit" != "$(git rev-parse HEAD)" ]; then
           echo "::error::Run $id pictured commit $commit, and $(git rev-parse HEAD) is checked out, so its captures show other code."
+          exit 1
+        fi
+        case "$event" in
+          merge_group | pull_request | push | schedule | workflow_dispatch) ;;
+          *)
+            echo "::error::Run $id was started by \`$event\`, which can carry a fork's files. Accept a run of \`pull_request\`, \`push\`, or \`workflow_dispatch\`."
+            exit 1
+            ;;
+        esac
+        if [ "$attempt" -gt 1 ] && [ "$conclusion" = success ]; then
+          echo "::error::Run $id passed on attempt $attempt, so there is nothing to accept. What it kept is from an attempt that failed."
           exit 1
         fi
         $HELIX visual accept --run "$id"
@@ -380,7 +407,9 @@ runs:
     # checkout's own credential is the workflow's token, whose pushes start
     # none, so it is cleared for the push. **Never rebased**: the pictures show
     # the commit that was checked out, and a branch that moved since then is
-    # refused for a new run to answer.
+    # refused for a new run to answer. The lease is what refuses a branch moved
+    # back, which a plain push would bring forward again. It forces nothing: the
+    # commit is made on the one it asks for.
     #
     # **The pull request hears of it**, because no pull request description
     # carries the warning a retake's pull request does.
@@ -404,11 +433,13 @@ runs:
           echo "The $MODE wrote no picture that differs from the branch, so nothing was pushed." >> "$GITHUB_STEP_SUMMARY"
           exit 0
         fi
+        # What the branch has to be at still: the commit the pictures show.
+        pictured=$(git rev-parse HEAD)
         git add -- "${changed[@]}"
         git -c user.name='github-actions[bot]' -c user.email='41898283+github-actions[bot]@users.noreply.github.com' \
           commit --quiet --author="$ACTOR <$ACTOR_ID+$ACTOR@users.noreply.github.com>" -m "$MESSAGE"
         remote="https://x-access-token:$TOKEN@${GITHUB_SERVER_URL#https://}/$GITHUB_REPOSITORY.git"
-        if ! git -c "http.$GITHUB_SERVER_URL/.extraheader=" push --quiet "$remote" "HEAD:refs/heads/$GITHUB_REF_NAME"; then
+        if ! git -c "http.$GITHUB_SERVER_URL/.extraheader=" push --quiet --force-with-lease="refs/heads/$GITHUB_REF_NAME:$pictured" "$remote" "HEAD:refs/heads/$GITHUB_REF_NAME"; then
           echo "::error::The push onto \`$GITHUB_REF_NAME\` was refused. When the branch moved after the $MODE started, its pictures show an older commit: run the $MODE again on the branch as it is now."
           exit 1
         fi
