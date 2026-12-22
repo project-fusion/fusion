@@ -136,6 +136,14 @@
     position: absolute;
   }
 
+  /* **A tab holds a 32px control's height in the row**, by a margin, since it
+     is drawn 26 tall. Where the actions wrap to a second row the tabs stood
+     alone in the first, so their press began 1px into the bar, under the 4px
+     the divider reaches, and 41 of the 44 answered. */
+  .docsPreviewTab {
+    margin-block: calc((var(--helix-size-control) - 1lh - 2 * var(--helix-space-2xs)) / 2);
+  }
+
   /* The tabs are wider than 44 and sit side by side, so theirs grows on the
      block axis only. */
   .docsPreviewTab::after {
