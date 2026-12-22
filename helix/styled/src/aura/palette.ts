@@ -26,8 +26,8 @@ export const RESTING_PALETTE: AuraPalette = {
  * **The ink theme's sheen on a light page, a step deeper.** Its stops are the
  * palest steps of the ink, and the peak, a third of the ink in its wash,
  * measured #bababa on white, 1.94:1, where the same theme reached 19.77 in
- * dark, in round 19. The owner asked on December 9, 2026 for the no-brand
- * light field to be drawn deeper. A gray glow is what no brand draws, so its
+ * dark, in round 19. So the no-brand light field is drawn deeper, since
+ * December 9, 2026. A gray glow is what no brand draws, so its
  * stops take these levels, and still read as a sheen rather than an ink.
  */
 export const LIGHT_INK_SHEEN = { glow: 0.78, haze: 0.88, peak: 0.38 }

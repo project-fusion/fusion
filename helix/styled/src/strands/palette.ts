@@ -39,8 +39,8 @@ export const RESTING_PALETTE: StrandsPalette = {
  * the ink itself, near black, and a light page draws a strand by how much light
  * it carries, so the ribbon carried almost none: the darkest strand measured
  * #d1d1d1 on white, 1.53:1, where the same theme reached 8.33 in dark, in round
- * 19. The owner asked on December 9, 2026 for the no-brand light ribbon to be
- * drawn deeper. A gray glow is what no brand draws, so it carries this light,
+ * 19. So the no-brand light ribbon is drawn deeper, since December 9,
+ * 2026. A gray glow is what no brand draws, so it carries this light,
  * and its ink stays its own, near black.
  */
 export const LIGHT_INK_ENERGY = { glow: 0.6, tint: 0.4 }

@@ -915,8 +915,8 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
    * it, or a key was pressed in it. Focus goes back to the trigger with a ring
    * only then. **WebKit counts a focus a script moves as one the keyboard
    * made**, and Chromium can too after a menu's own focus moves, so a menu
-   * opened and chosen from by a pointer left a ring on its trigger: the
-   * owner's rail showed one after a click (December 14, 2026).
+   * opened and chosen from by a pointer left a ring on its trigger: a
+   * navigation rail showed one after a click (December 14, 2026).
    */
   private keyed = false
 
