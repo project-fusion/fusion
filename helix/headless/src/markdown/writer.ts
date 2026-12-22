@@ -199,9 +199,9 @@ export class MarkdownWriter {
    */
   private take(nodes: MarkdownElement[]): void {
     const children = [...this.host.childNodes]
-    const served = children
-      .map((child) => (child as Element).outerHTML ?? child.textContent)
-      .join('')
+    /* Text or a comment that holds the markup is not the markup, so it counts
+       as nothing and the document is drawn again. */
+    const served = children.map((child) => (child as Element).outerHTML ?? '').join('')
     if (children.length === nodes.length && served === nodes.map(nodeHtml).join('')) {
       /* WebKit's parser splits text at 65,536 characters. Joined first, so
          `adopt` only ever has to split. */
