@@ -1086,6 +1086,24 @@ describe('a reader in the middle of a fling', () => {
     controller.hostDisconnected()
   })
 
+  test('counts what a clamp has already moved, near the end of the set', () => {
+    /* Rows above the reader drawn shorter than their estimates shrink the
+       content, and near the end the box pulls its offset up by part of the
+       same difference. The item stays 10 above the top of the box. */
+    const { box, fire } = touchable(0, 100)
+    let rows: ReturnType<typeof drawn> = []
+    const controller = connected(box, () => rows)
+    box.scrollTop = 500
+    fire('scroll')
+    expect(controller.offsetOf(49) - box.scrollTop).toBe(-10)
+    rows = drawn([4, 4, 4, 4], 45)
+    box.scrollTop = 490
+    Object.assign(box, { scrollHeight: 590 })
+    controller.hostUpdated()
+    expect(controller.offsetOf(49) - box.scrollTop).toBe(-10)
+    controller.hostDisconnected()
+  })
+
   test('leaves the reader to a host whose anchor answers false', () => {
     const { box } = touchable(500, 100)
     let rows: ReturnType<typeof drawn> = []
@@ -1098,6 +1116,42 @@ describe('a reader in the middle of a fling', () => {
     controller.hostUpdated()
     expect(box.scrollTop).toBe(500)
     expect(controller.offsetOf(50)).toBe(520)
+    controller.hostDisconnected()
+  })
+
+  test('leaves it the scroll offset when the straight line is first read, too', () => {
+    /* A log kept at its newest line read this write as its reader leaving. */
+    const box = scroller(640, 100)
+    const controller = new VirtualizeController(host(), {
+      anchor: () => false,
+      container: () => box,
+      count: () => 1000,
+      estimate: () => 32,
+      measured: () => false,
+      overscan: 0,
+      rows: () => drawn([18, 18, 18, 18], 20),
+    })
+    controller.measure()
+    controller.hostUpdated()
+    expect(box.scrollTop).toBe(640)
+  })
+
+  test('asks for an update when its host comes back to the page, and not the first time', () => {
+    globalThis.ResizeObserver = class {
+      observe(): void {}
+      disconnect(): void {}
+    } as unknown as typeof ResizeObserver
+    const owner = host()
+    const controller = new VirtualizeController(owner, {
+      container: () => null,
+      count: () => 10,
+      estimate: () => 10,
+    })
+    controller.hostConnected()
+    expect(owner.updates).toBe(0)
+    controller.hostDisconnected()
+    controller.hostConnected()
+    expect(owner.updates).toBe(1)
     controller.hostDisconnected()
   })
 })

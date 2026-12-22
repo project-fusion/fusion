@@ -916,6 +916,11 @@ export class HelixHeadlessVirtualList extends HelixElement {
     this.addEventListener('click', this.handleClick)
     this.addEventListener('focusin', this.handleFocusIn)
     this.addEventListener('focusout', this.handleFocusOut)
+    /* Moved in the page: the rows already drawn are watched for size again,
+       which `watchSize` otherwise does as each is drawn. */
+    if (this.hasUpdated) {
+      this.watchSize([...this.querySelectorAll(`${ROWS}, :scope > [data-section] > [data-header]`)])
+    }
     if (typeof MutationObserver === 'undefined') {
       return
     }

@@ -478,3 +478,134 @@ describe('the name of each turn', () => {
     ])
   })
 })
+
+/* Real `scroll` events, for the reason `log-data.dom.spec.ts` gives: a page sent
+   back to its newest turn by the update between two of its listeners cannot be
+   reproduced with an event a script sends. */
+describe('scrolling away from the newest turn', () => {
+  const box = (element: Chat): HTMLElement => part(element, 'log') as HTMLElement
+  const fromEnd = (element: Chat): number =>
+    box(element).scrollHeight - box(element).clientHeight - box(element).scrollTop
+  const frames = async (count = 4): Promise<void> => {
+    for (let pass = 0; pass < count; pass += 1) {
+      await frame()
+    }
+  }
+  const text = (at: number): string => `${at} ${'words that wrap '.repeat(1 + ((at * 7) % 40))}`
+  const long = async (attributes = ''): Promise<Chat & { pinned: boolean; resume: () => void }> => {
+    const element = (await mount(
+      `<helix-headless-chat label="Support" ${attributes}></helix-headless-chat>
+      <style>helix-headless-chat::part(log) { block-size: 20rem; overflow: auto }</style>`,
+    )) as Chat & { pinned: boolean; resume: () => void }
+    await frames()
+    element.turns = Array.from({ length: 60 }, (_, at) => ({
+      author: at % 2 ? 'me' : 'them',
+      key: String(at),
+      text: text(at),
+    }))
+    await frames(8)
+    return element
+  }
+  const stream = (element: Chat): void => {
+    const last = element.turns.at(-1) as ChatTurn
+    element.turns = [
+      ...element.turns.slice(0, -1),
+      { ...last, text: `${last.text} ${'and more words '.repeat(12)}` },
+    ]
+  }
+
+  browser('moves by what the reader scrolled, and unpins', async () => {
+    const element = await long()
+    expect(fromEnd(element)).toBeLessThan(2)
+    box(element).scrollTop -= 120
+    await frames()
+    expect(element.pinned).toBe(false)
+    expect(Math.abs(fromEnd(element) - 120)).toBeLessThan(2)
+  })
+
+  browser('works in steps smaller than the threshold while a turn streams', async () => {
+    const element = await long()
+    for (let step = 0; step < 8; step += 1) {
+      box(element).scrollTop -= 8
+      await frames(2)
+      stream(element)
+      await frames(2)
+    }
+    expect(element.pinned).toBe(false)
+    expect(fromEnd(element)).toBeGreaterThan(64)
+  })
+
+  browser('follows a reader who comes back to it', async () => {
+    const element = await long()
+    box(element).scrollTop -= 300
+    await frames()
+    box(element).scrollTop = box(element).scrollHeight
+    await frames()
+    expect(element.pinned).toBe(true)
+    stream(element)
+    await frames()
+    expect(fromEnd(element)).toBeLessThan(2)
+  })
+
+  browser('is not what a box growing taller as a turn arrives does', async () => {
+    const element = await long()
+    box(element).style.blockSize = '26rem'
+    void box(element).scrollTop
+    stream(element)
+    await frames()
+    expect(element.pinned).toBe(true)
+    expect(fromEnd(element)).toBeLessThan(2)
+  })
+
+  browser('keeps the bottom where the page refuses to unpin', async () => {
+    const element = await long()
+    let asked = 0
+    element.addEventListener('helix-before-pin', (event) => {
+      asked += 1
+      event.preventDefault()
+    })
+    box(element).scrollTop -= 200
+    await frames()
+    expect(asked).toBe(1)
+    expect(element.pinned).toBe(true)
+    expect(fromEnd(element)).toBeLessThan(2)
+  })
+
+  browser('asks for history once the reader reaches the top, and not as it opens', async () => {
+    const element = await long('history="more"')
+    let asked = 0
+    element.addEventListener('helix-history', () => {
+      asked += 1
+    })
+    stream(element)
+    await frames()
+    expect(asked).toBe(0)
+    for (let step = 0; step < 60 && box(element).scrollTop > 0; step += 1) {
+      box(element).scrollTop -= 400
+      await frames(1)
+    }
+    await frames()
+    expect(asked).toBe(1)
+  })
+
+  browser('gives focus to the transcript when the way back hides', async () => {
+    const element = await long()
+    box(element).scrollTop -= 300
+    await frames()
+    const back = part(element, 'resume-button') as HTMLElement
+    back.focus()
+    back.click()
+    await frames()
+    expect(element.pinned).toBe(true)
+    expect(element.shadowRoot?.activeElement).toBe(box(element))
+  })
+
+  browser('is still at the newest turn after a move in the page', async () => {
+    const element = await long()
+    document.body.append(document.createElement('div'))
+    document.body.lastElementChild?.append(element)
+    await frames()
+    expect(element.pinned).toBe(true)
+    expect(fromEnd(element)).toBeLessThan(2)
+  })
+})

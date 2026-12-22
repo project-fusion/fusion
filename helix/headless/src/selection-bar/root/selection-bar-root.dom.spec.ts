@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { mount as mountMarkup, registerDom } from '@fusion.dev/helix-testing/dom'
+import { hasLayout, mount as mountMarkup, registerDom } from '@fusion.dev/helix-testing/dom'
 
 /* The bar takes the toolbar's place while rows are selected, says how many,
    and clears them. */
@@ -42,6 +42,32 @@ const slot = (element: Table, name: string): HTMLSlotElement =>
   element.shadowRoot?.querySelector(`slot[name="${name}"]`) as HTMLSlotElement
 
 describe('a selection bar', () => {
+  /* Browser only, since whether an element is drawn decides it. */
+  test.skipIf(!hasLayout())(
+    'gives focus to the table when clearing hides what held it',
+    async () => {
+      const element = await table()
+      const bar = element.querySelector('helix-headless-selection-bar') as HTMLElement
+      const held = [
+        bar.shadowRoot?.querySelector<HTMLElement>('[part="clear"]'),
+        bar.querySelector('button'),
+      ]
+      for (const [at, control] of held.entries()) {
+        element.selected = 'B'
+        await settle(element)
+        control?.focus()
+        if (at === 0) {
+          control?.click()
+        } else {
+          element.selected = ''
+        }
+        await settle(element)
+        expect(document.activeElement).toBe(element)
+        expect(element.shadowRoot?.activeElement?.getAttribute('tabindex')).toBe('0')
+      }
+    },
+  )
+
   test('waits hidden while nothing is selected, and the toolbar shows', async () => {
     const element = await table()
     expect(slot(element, 'selection').hidden).toBe(true)

@@ -213,6 +213,9 @@ export class VirtualizeController implements ReactiveController {
   private observer: ResizeObserver | undefined
   private watching = false
 
+  /** Whether the host has left the page since it was last in it. */
+  private left = false
+
   /** Consecutive measurements that moved the window with nothing outside asking. */
   private settling = 0
 
@@ -340,12 +343,20 @@ export class VirtualizeController implements ReactiveController {
     this.observer = new ResizeObserver(() => {
       this.measure()
     })
+    /* **Moved in the page, the box has nothing listening to it**, and comes
+       back scrolled to its start with the window it had. The update this asks
+       for attaches to it again. */
+    if (this.left) {
+      this.left = false
+      this.host.requestUpdate()
+    }
   }
 
   hostDisconnected(): void {
     this.observer?.disconnect()
     this.observer = undefined
     this.watching = false
+    this.left = true
     const box = this.options.container()
     box?.removeEventListener('scroll', this.handleScroll, { capture: true })
     box?.removeEventListener('touchstart', this.handleTouchStart)
@@ -807,7 +818,9 @@ export class VirtualizeController implements ReactiveController {
       const size = this.line()
       if (Math.abs(size - was) >= 0.5) {
         const box = this.options.container()
-        if (box && this.scrolled(box) > 0) {
+        /* Not where the host holds its own reader: a log kept at its end reads
+           a move it did not make as the reader leaving. */
+        if (box && this.scrolled(box) > 0 && (this.options.anchor?.() ?? true)) {
           this.scrollBox(box, (this.scrolled(box) / was) * size)
         }
         this.settling = 0
@@ -1051,6 +1064,8 @@ export class VirtualizeController implements ReactiveController {
     const total = Math.max(0, this.options.count())
     const box = this.options.container()
     const from = box ? this.noteClamp(box) : this.lastTop
+    /* How far a clamp to a shorter set has already moved the reader. */
+    const clamped = from - this.lastTop
     const top = box ? this.offset(box) : 0
     const anchor = this.target ?? this.indexAt(top, total)
     const was = this.startOf(anchor, total)
@@ -1069,10 +1084,9 @@ export class VirtualizeController implements ReactiveController {
     const moved = this.startOf(anchor, total) - was
     if (box && top > 0 && moved !== 0 && (this.options.anchor?.() ?? true)) {
       if (this.scrolling()) {
-        this.drift -= moved
+        this.drift -= moved + clamped
       } else {
-        /* From where the box was, which a clamp to a shorter set has already
-           moved by part of the same difference. */
+        /* From where the box was, before the clamp. */
         this.scrollBox(box, from + moved)
       }
     }

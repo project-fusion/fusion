@@ -395,6 +395,7 @@ export {
   type DrawAutofillOptions,
   drawAutofill,
 } from './utils/autofill-select/autofill-select.js'
+export { BackdropPress } from './utils/backdrop-press/backdrop-press.js'
 export {
   type BoxAxisText,
   type BoxLabel,
@@ -540,6 +541,7 @@ export {
   drawDismissGlyph,
 } from './utils/draw-dismiss/draw-dismiss.js'
 export { type DrawIconOptions, drawIcon } from './utils/draw-icon/draw-icon.js'
+export { drawNow } from './utils/draw-now/draw-now.js'
 export { CHART_PLOT, drawTooltip, type ReadingCursor } from './utils/draw-tooltip/draw-tooltip.js'
 export { spokenReading } from './utils/draw-tooltip/spoken-reading.js'
 export { drawValueAxis } from './utils/draw-value-axis/draw-value-axis.js'
@@ -584,6 +586,7 @@ export {
   pressedOwnControl,
   refocusWithin,
 } from './utils/focusable-elements/focusable-elements.js'
+export { FollowEnd, type FollowedBox } from './utils/follow-end/follow-end.js'
 export {
   afterLinkFollowed,
   followLink,

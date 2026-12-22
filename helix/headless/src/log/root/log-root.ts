@@ -1,7 +1,11 @@
 import {
   auditName,
   customElement,
+  deepActiveElement,
+  deepContains,
   drawIcon,
+  drawNow,
+  FollowEnd,
   formatWords,
   HelixBeforePinEvent,
   HelixBeforeSelectEvent,
@@ -14,6 +18,7 @@ import {
   MixinCollection,
   numberConverter,
   onUnlessFalse,
+  type Rendered,
   repeat,
   requestChange,
   SCROLLER_RULE,
@@ -280,7 +285,21 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
    * arrive; numbers, `line-href` and the selection count a folded line once.
    */
   @property({ type: Boolean })
-  collapse = false
+  get collapse(): boolean {
+    return this.buffer.collapse
+  }
+
+  /* Handed to the buffer at once, for `parse`'s reason. Lines already drawn
+     keep their numbers, and lines that are not are folded, since a framework
+     sets `lines` and `collapse` in either order. */
+  set collapse(next: boolean) {
+    const previous = this.buffer.collapse
+    this.buffer.collapse = next
+    if (next && !previous && (this.fresh || !this.hasUpdated)) {
+      this.buffer.fold()
+    }
+    this.requestUpdate('collapse', previous)
+  }
 
   /**
    * Whether the log opens following its newest line, when `pinned` is not set.
@@ -477,6 +496,9 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
   set pinned(next: boolean) {
     const previous = this.pinned
     this.pinnedState = next
+    if (next && !previous) {
+      this.end.release()
+    }
     this.requestUpdate('pinned', previous)
   }
 
@@ -587,6 +609,9 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
   /** Which read of a source is current, so an older one stops writing. */
   private readToken = 0
 
+  /** The source being read, or read to its end, which a move in the page does not read again. */
+  private readFrom: LogSource | null = null
+
   /** Stops the read in progress. */
   private stopReading: (() => void) | undefined = undefined
 
@@ -617,8 +642,8 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
   /** Watches the log's box for size, which scrolling does not report. */
   private grower: ResizeObserver | undefined = undefined
 
-  /** The scroll offset this element last set, which the reader has not moved from. */
-  private stuckAt = -1
+  /** Keeps the log at its newest line, and knows when the reader has scrolled up from it. */
+  private readonly end = new FollowEnd(() => this.log)
 
   /** Until the first frame, what is in the log is what it opened with. */
   private opening = true
@@ -627,7 +652,7 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
   private heard: Heard | undefined = undefined
 
   private readonly virtualize = new VirtualizeController(this, {
-    anchor: () => !this.pinned,
+    anchor: () => !this.following,
     container: () => (this.fed ? this.log : null),
     count: () => this.view.rows.length,
     estimate: () => HelixHeadlessLog.ESTIMATE,
@@ -742,7 +767,7 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
 
   /** Puts the log back at its newest line, and follows it again. */
   resume(): void {
-    this.stick()
+    this.end.stick()
     this.requestPinned(true)
   }
 
@@ -1061,13 +1086,21 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
     return log.scrollHeight - log.scrollTop - log.clientHeight <= Math.max(0, this.threshold)
   }
 
-  /** Scrolls to the newest line, and remembers where that was. */
-  private stick(): void {
-    const log = this.log
-    if (log) {
-      log.scrollTop = log.scrollHeight
-      this.stuckAt = log.scrollTop
+  /** Whether the log is kept at its newest line: pinned, and the reader has not scrolled up from it. */
+  private get following(): boolean {
+    return this.pinned && !this.end.left()
+  }
+
+  /** Follows the newest line while pinned, and answers whether it did, as `Chat` does. */
+  private follow(): boolean {
+    if (this.following) {
+      this.end.stick()
+      return true
     }
+    if (this.pinned && !this.atBottom && !this.requestPinned(false)) {
+      this.end.release()
+    }
+    return false
   }
 
   /** Asks to follow or let go of the newest line, and reports whether the request stood. */
@@ -1079,6 +1112,9 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
       apply: (value) => {
         const previous = this.pinned
         this.pinnedState = value
+        if (value) {
+          this.end.release()
+        }
         this.requestUpdate('pinned', previous)
         this.dispatchEvent(new HelixPinEvent({ value: String(value) }))
       },
@@ -1089,7 +1125,7 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
   }
 
   /** The rows drawn from data that are in the tree, each with its place in the whole set. */
-  private drawn(): { element: HTMLElement; index: number }[] {
+  private drawn(): Rendered[] {
     return [...(this.renderRoot?.querySelectorAll?.<HTMLElement>('[part="row"]') ?? [])].map(
       (element) => ({ element, index: Number(element.dataset.index) }),
     )
@@ -1250,12 +1286,20 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
     }
   }
 
-  /** Reads a source to its end, writing what it gives, and sets `done` when it ends. */
-  private async readSource(source: LogSource | null): Promise<void> {
+  /** Stops the read in progress, and lets its source be read again. */
+  private stopSource(): void {
     this.stopReading?.()
     this.stopReading = undefined
     this.readToken += 1
+    this.readFrom = null
+    this.reading = false
+  }
+
+  /** Reads a source to its end, writing what it gives, and sets `done` when it ends. */
+  private async readSource(source: LogSource | null): Promise<void> {
+    this.stopSource()
     const token = this.readToken
+    this.readFrom = source
     this.reading = source !== null
     if (!source) {
       return
@@ -1274,11 +1318,15 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
         this.stopReading = () => {
           reader.cancel().catch(() => undefined)
         }
-        for (;;) {
-          const { done, value } = await reader.read()
-          if (done || !take(value)) {
-            break
+        try {
+          for (;;) {
+            const { done, value } = await reader.read()
+            if (done || !take(value)) {
+              break
+            }
           }
+        } finally {
+          reader.releaseLock()
         }
       } else {
         for await (const chunk of source) {
@@ -1309,9 +1357,7 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
    */
   private readonly handleResize = (): void => {
     this.markScroller()
-    if (this.pinned) {
-      this.stick()
-    }
+    this.follow()
   }
 
   private readonly handleMutation = (): void => {
@@ -1337,8 +1383,13 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
       this.opening = false
     })
     this.readAddress()
-    if (this.sourceValue !== null && !this.reading) {
+    if (this.sourceValue !== null && this.readFrom !== this.sourceValue) {
       void this.readSource(this.sourceValue)
+    }
+    /* Moved in the page: the log is back at its start and nothing watches its
+       size until an update. */
+    if (this.hasUpdated) {
+      this.requestUpdate()
     }
   }
 
@@ -1351,10 +1402,16 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
     this.watcher = undefined
     this.grower?.disconnect()
     this.grower = undefined
-    this.stopReading?.()
-    this.stopReading = undefined
-    this.readToken += 1
-    this.reading = false
+    this.end.release()
+    /* **Once the page has settled, since a move is a removal and an arrival.**
+       A framework reordering a keyed list moves its elements this way. Stopped
+       at once, the stream was canceled and still locked when the log came
+       back, and an async iterable lost the text it was about to give. */
+    queueMicrotask(() => {
+      if (!this.isConnected) {
+        this.stopSource()
+      }
+    })
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -1366,8 +1423,12 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
     this.lastGroups = this.allGroups
     if (changed.has('limit')) {
       this.buffer.limit = Math.max(0, Math.floor(this.limit || 0))
-      this.buffer.collapse = this.collapse
       this.buffer.write('')
+    }
+    /* Asked before the render, which can move the box itself. */
+    this.end.left()
+    if (changed.has('pinned') && this.pinned) {
+      this.keepFocus()
     }
     if (!this.fed) {
       this.readChildren()
@@ -1377,7 +1438,7 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
       this.fresh = false
       this.virtualize.forget()
     } else if (dropped > 0) {
-      if (!this.pinned) {
+      if (!this.following) {
         this.owed += dropped * this.virtualize.sizeOf(0)
       }
       if (this.wrap) {
@@ -1404,15 +1465,40 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
     this.toggleState('empty', this.childrenKnown && !this.fed && !this.holdsChildren)
   }
 
+  /**
+   * Moves focus from the way back to the log, before the render that hides it
+   * and would drop focus to the page's body.
+   */
+  private keepFocus(): void {
+    const slot = this.renderRoot?.querySelector?.<HTMLSlotElement>('slot[name="resume"]')
+    const active = deepActiveElement()
+    if (
+      slot &&
+      active &&
+      [slot, ...slot.assignedElements()].some((one) => deepContains(one, active))
+    ) {
+      this.log?.focus({ preventScroll: true })
+    }
+  }
+
+  /**
+   * Draws each line with the render that placed it, before anything is measured.
+   * See `drawNow`.
+   */
+  protected override update(changed: PropertyValues): void {
+    super.update(changed)
+    for (const { element } of this.drawn()) {
+      drawNow(element.firstElementChild)
+    }
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed)
     if (!this.fed) {
       this.tellLines()
     }
     const log = this.log
-    if (this.pinned) {
-      this.stick()
-    } else if (this.owed > 0 && log) {
+    if (!this.follow() && this.owed > 0 && log) {
       log.scrollTop = Math.max(0, log.scrollTop - this.owed)
     }
     this.owed = 0
@@ -1435,15 +1521,19 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
    * `Chat` carries the measurement.
    */
   private readonly handleScroll = (): void => {
-    const log = this.log
-    if (this.pinned && log && log.scrollTop >= this.stuckAt - 1 && !this.atBottom) {
-      this.stick()
-      return
+    const nearer = this.end.scrolled()
+    if (this.pinned) {
+      if (!this.atBottom) {
+        this.follow()
+      }
+    } else if (nearer && this.atBottom) {
+      this.requestPinned(true)
     }
-    const wanted = this.atBottom
-    if (wanted !== this.pinned) {
-      this.requestPinned(wanted)
-    }
+  }
+
+  /** A key that scrolls the log up is the reader leaving its end, heard before the log moves. */
+  private readonly handleLogKey = (event: KeyboardEvent): void => {
+    this.end.pressed(event)
   }
 
   private readonly handleResume = (): void => {
@@ -1627,6 +1717,7 @@ export class HelixHeadlessLog extends MixinCollection(HelixElement) {
         aria-busy=${this.reading && !this.done ? 'true' : nothing}
         style=${this.digits === 0 ? nothing : `--log-digits: ${this.digits}`}
         ?data-windowed=${fed}
+        @keydown=${this.handleLogKey}
         @scroll=${this.handleScroll}
       >
         ${fed ? this.renderRows() : nothing}

@@ -152,6 +152,20 @@ describe('dialog', () => {
     expect(host.open).toBe(false)
   })
 
+  /* A reader selecting text presses in the panel and can let go outside it. The
+     browser sends that `click` to the dialog, at the point of the release. */
+  test('a press that began in the panel and ended on the backdrop leaves it open', async () => {
+    const host = await dialog()
+    host.show()
+    await host.updateComplete
+    const inside = part(host, 'surface')?.firstElementChild
+    inside?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+    await pressBackdrop(host)
+    expect(host.open).toBe(true)
+    await pressBackdrop(host)
+    expect(host.open).toBe(false)
+  })
+
   for (const closedBy of ['none', 'closerequest']) {
     test(`a press on the backdrop leaves it open under closedby="${closedBy}"`, async () => {
       const host = await dialog(`closedby="${closedBy}"`)
