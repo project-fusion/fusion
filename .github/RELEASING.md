@@ -104,7 +104,7 @@ cannot publish whatever it is labeled.
 
 `@fusion.dev/helix-cli` is a launcher, and the `helix` it runs is Rust, so it
 ships the way Biome and esbuild ship theirs. There's one package per platform,
-each declaring the `os` and `cpu` it runs on and carrying one file, and all of
+each declaring the `os` and `cpu` it runs on and carrying the binary, and all of
 them are optional dependencies of the command. npm installs the one that matches
 and skips the rest.
 
@@ -147,6 +147,18 @@ The proof moved with it. `binaries.yml` copies each binary next to a manifest at
 the version being published and asks it there, because the bare file reports only
 what it was compiled at; `publish.mjs` asks the real platform package, after the
 release has stamped it, which is the arrangement a consumer installs.
+
+**Each binary ships with the licenses of the crates in it.** Where it builds a
+binary, `binaries.yml` runs `fusion/scripts/crate-licenses.mjs`, which lists every
+crate linked for that target and writes the license text of each, with those of
+the Rust standard library, to `THIRD-PARTY-NOTICES.txt`. The file is cached and
+uploaded with the binary, and `place-binaries.sh` and `publish.mjs` refuse a
+platform package without it. `@fusion.dev/helix-theme` ships one for its
+WebAssembly, which `bun run gen:wasm` writes with the module.
+
+A crate that carries no license text fails the build, on the pull request that
+adds it. Copy the text from the crate's repository into `fusion/licenses`, and
+name the crate in `fusion/scripts/lib/crate-notices.mjs`.
 
 **A Linux binary is static**, linked against musl, so one file runs on a glibc
 distribution and on Alpine alike, and the packages declare no `libc`.
@@ -245,7 +257,7 @@ can be read, and so its reasoning sits with the code rather than above the step.
 | `stamp-manifests.sh` | Writes the published version back into the manifests |
 | `stamp-experimental.sh` | Stamps a preview version into every domain a branch touches |
 | `comment-install.sh` | Comments on the pull request with how to install it |
-| `place-binaries.sh` | Puts each built `helix` or `cortex` in its platform package, executable |
+| `place-binaries.sh` | Puts each built `helix` or `cortex` in its platform package, executable, with its licenses |
 | `touched.sh` | Whether a push can reach the browser, so `verify` can skip |
 
 ## Why the range runs from the tag

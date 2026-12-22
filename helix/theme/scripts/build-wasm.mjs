@@ -70,4 +70,18 @@ mkdirSync(OUT, { recursive: true })
    apart, and it is about a hundred bytes. */
 run('wasm-bindgen', ['--target', 'web', '--remove-name-section', '--out-dir', OUT, ARTIFACT])
 
+/* The licenses of the crates in the module, which ships in the package. */
+run('node', [
+  'fusion/scripts/crate-licenses.mjs',
+  '--package',
+  'fusion-helix-theme',
+  '--target',
+  'wasm32-unknown-unknown',
+  '--out',
+  'helix/theme/THIRD-PARTY-NOTICES.txt',
+  '--',
+  '--features',
+  'wasm',
+])
+
 console.log(`wasm: fusion-helix-theme built for the browser into ${OUT.replace(`${root}/`, '')}`)

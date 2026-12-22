@@ -41,7 +41,10 @@ on:
       - cortex/provider/**
       - cortex/recall/**
       - cortex/trace/**
+      - fusion/licenses/**
       - fusion/rules/**
+      - fusion/scripts/crate-licenses.mjs
+      - fusion/scripts/lib/crate-notices.mjs
       - helix/cli/**
       - helix/theme/**
       - helix/visual/**
@@ -94,6 +97,9 @@ jobs:
     timeout-minutes: 30
     env:
       BINARY: target/${{ matrix.target }}/release/${{ matrix.domain }}${{ startsWith(matrix.platform, 'win32') && '.exe' || '' }}
+      # The licenses of the crates in it. Beside the binary, so the artifact
+      # holds both at its top.
+      NOTICES: target/${{ matrix.target }}/release/THIRD-PARTY-NOTICES.txt
       # What the proof below holds the binary to. A pull request has no release
       # to be about, and the placeholder is deliberately not the `0.0.0-dev` the
       # crate compiles at: the check is that the binary read the manifest beside
@@ -134,11 +140,15 @@ jobs:
           key: >-
             ${{ matrix.domain }}-cli-${{ matrix.target }}-${{ matrix.domain == 'helix' && hashFiles(
             '.github/workflows/binaries.yml', 'Cargo.lock', 'Cargo.toml',
+            'fusion/licenses/**', 'fusion/scripts/crate-licenses.mjs',
+            'fusion/scripts/lib/crate-notices.mjs',
             'fusion/rules/Cargo.toml', 'fusion/rules/src/**',
             'helix/cli/Cargo.toml', 'helix/cli/src/**',
             'helix/theme/Cargo.toml', 'helix/theme/rust/**',
             'helix/visual/Cargo.toml', 'helix/visual/src/**') || hashFiles(
             '.github/workflows/binaries.yml', 'Cargo.lock', 'Cargo.toml',
+            'fusion/licenses/**', 'fusion/scripts/crate-licenses.mjs',
+            'fusion/scripts/lib/crate-notices.mjs',
             'fusion/rules/Cargo.toml', 'fusion/rules/src/**',
             'cortex/cli/Cargo.toml', 'cortex/cli/src/**',
             'cortex/core/Cargo.toml', 'cortex/core/src/**',
@@ -147,7 +157,9 @@ jobs:
             'cortex/provider/Cargo.toml', 'cortex/provider/src/**',
             'cortex/recall/Cargo.toml', 'cortex/recall/src/**',
             'cortex/trace/Cargo.toml', 'cortex/trace/src/**') }}
-          path: ${{ env.BINARY }}
+          path: |
+            ${{ env.BINARY }}
+            ${{ env.NOTICES }}
 
       # Statically linked, so one binary runs on a glibc distribution and on
       # Alpine alike, which is why the Linux packages declare no `libc`.
@@ -186,6 +198,28 @@ jobs:
       - name: Build
         if: steps.built.outputs.cache-hit != 'true'
         run: cargo build --release --locked --no-default-features -p fusion-${{ matrix.domain }}-cli --target ${{ matrix.target }}
+
+      # **The licenses of the crates the binary was just built from**, by the
+      # toolchain and the features that built it, and cached with it. It fails
+      # where a crate has no license text to give.
+      - name: Write the licenses of the crates in it
+        if: steps.built.outputs.cache-hit != 'true'
+        shell: bash
+        run: >-
+          node fusion/scripts/crate-licenses.mjs --package "fusion-$DOMAIN-cli"
+          --target "$TARGET" --out "$NOTICES" -- --no-default-features
+        env:
+          DOMAIN: ${{ matrix.domain }}
+          TARGET: ${{ matrix.target }}
+
+      # A restored list as well as a new one. `upload-artifact` fails only
+      # where it finds none of the paths it is given.
+      - name: Prove the licenses are beside it
+        shell: bash
+        run: grep -q "^Third-party notices for fusion-$DOMAIN-cli, built for $TARGET\$" "$NOTICES"
+        env:
+          DOMAIN: ${{ matrix.domain }}
+          TARGET: ${{ matrix.target }}
 
       # **The version a consumer would see, which is the binary with its package
       # beside it.** That manifest is what the binary reads, so the check has to
@@ -257,7 +291,9 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           key: ${{ steps.built.outputs.cache-primary-key }}
-          path: ${{ env.BINARY }}
+          path: |
+            ${{ env.BINARY }}
+            ${{ env.NOTICES }}
 
       - name: Upload
         if: inputs.version != ''
@@ -265,4 +301,6 @@ jobs:
         with:
           if-no-files-found: error
           name: ${{ matrix.domain }}-cli-${{ matrix.platform }}
-          path: ${{ env.BINARY }}
+          path: |
+            ${{ env.BINARY }}
+            ${{ env.NOTICES }}
