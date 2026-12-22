@@ -1661,6 +1661,86 @@ async fn a_busy_store_on_the_third_answered_try_does_not_stop_the_item() {
     .await;
 }
 
+/// A model whose answer comes once the worker's claim has lapsed.
+struct Late {
+    at: Mutex<Option<(Arc<Stores>, Uuid)>>,
+    then: Scripted,
+}
+
+#[async_trait]
+impl Provider for Late {
+    fn id(&self) -> &str {
+        self.then.id()
+    }
+
+    fn is_local(&self) -> bool {
+        true
+    }
+
+    async fn stream(
+        &self,
+        request: &fusion_cortex_core::provider::Request,
+    ) -> fusion_cortex_core::Result<fusion_cortex_core::provider::Events> {
+        let at = self.at.lock().unwrap().take();
+        if let Some((stores, organization)) = at {
+            let mut lapsing = stores.held(organization)?.begin().await?;
+            sqlx::raw_sql("UPDATE episodes SET claimed_until = now() - interval '1 second'")
+                .execute(&mut *lapsing)
+                .await
+                .unwrap();
+            lapsing.commit().await.unwrap();
+        }
+        self.then.stream(request).await
+    }
+}
+
+#[tokio::test]
+async fn a_claim_that_lapsed_on_the_third_answered_try_does_not_stop_the_item() {
+    let model = Arc::new(Late {
+        at: Mutex::new(None),
+        then: Scripted::new(MODEL, vec![Ok(reply(GO)), Ok(reply(GO))]),
+    });
+    let models = Arc::new(Scripts {
+        provider: Some(model.clone()),
+        embedder: Arc::clone(&scripts(&[]).embedder),
+    });
+    within(Arc::clone(&models), |world| async move {
+        world.share("bob", "The API is written in Go.").await;
+        sql(
+            &world,
+            "INSERT INTO unread_items (episode, tries, answered, reason, failed_at)
+                 SELECT id, 2, 2, 'unreadable', now() FROM episodes",
+        )
+        .await;
+        *model.at.lock().unwrap() = Some((Arc::clone(&world.stores), world.organization));
+        let ledger = Arc::new(Recording::default());
+        let worker = world.worker(models, ledger.clone());
+
+        assert_eq!(
+            worker.pass(world.organization).await.unwrap(),
+            Pass::Dropped
+        );
+        ledger.each_once();
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        let stopped: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM unread_items WHERE stopped_at IS NOT NULL")
+                .fetch_one(&mut *transaction)
+                .await
+                .unwrap();
+        transaction.commit().await.unwrap();
+        assert_eq!(stopped, 0, "a lapsed claim says nothing of the item");
+
+        sql(&world, "UPDATE episodes SET claimed_until = NULL").await;
+        let Pass::Consolidated { episodes, .. } = worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("the item is read by the next claim");
+        };
+        assert_eq!(episodes.len(), 1);
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn an_operator_sees_an_outage_and_puts_back_only_what_no_model_read() {
     use fusion_cortex_server::unread::{resume, standing, Standing, LASTING};
@@ -1717,6 +1797,8 @@ async fn an_operator_sees_an_outage_and_puts_back_only_what_no_model_read() {
 async fn a_pass_deletes_the_rows_nothing_reads_and_keeps_the_rest() {
     let (models, _) = answering(Vec::new());
     within(Arc::clone(&models), |world| async move {
+        // Opening the store makes its tables.
+        world.stores.store(world.organization).await.unwrap();
         sql(
             &world,
             "INSERT INTO reads (at, author, kind, route, facts) VALUES
