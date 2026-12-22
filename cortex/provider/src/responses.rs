@@ -511,6 +511,7 @@ impl Decoder {
                     .output_tokens_details
                     .and_then(|details| details.reasoning_tokens)
                     .unwrap_or(0),
+                inference_geo: None,
             }
         });
         Event::Stop {
@@ -723,6 +724,7 @@ data: {"type":"response.completed","sequence_number":16,"response":{"id":"resp_1
                 input: 1200,
                 output: 300,
                 reasoning: 250,
+                inference_geo: None,
             }
         );
     }
@@ -892,6 +894,7 @@ data: {"type":"response.completed","sequence_number":16,"response":{"id":"resp_1
                 input: 32,
                 output: 119,
                 reasoning: 110,
+                inference_geo: None,
             }
         );
     }

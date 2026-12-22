@@ -231,9 +231,26 @@ pub enum Stop {
 pub struct Usage {
     pub cache_read: u32,
     pub cache_write: u32,
+    /// Where the model ran, where the API says. Anthropic charges 1.1 times
+    /// for a call kept in the United States.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inference_geo: Option<InferenceGeo>,
     pub input: u32,
     pub output: u32,
     pub reasoning: u32,
+}
+
+/// Where a model ran, as Anthropic's `usage.inference_geo` names it.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InferenceGeo {
+    /// Anywhere the provider runs it.
+    Global,
+    /// In the United States alone.
+    Us,
+    /// A place this version does not know, or a model that says none.
+    #[serde(other)]
+    Other,
 }
 
 /// What a provider returned.

@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 
 use crate::http::{self, Decode, Post, Transport};
 use fusion_cortex_core::provider::{
-    Api, Block, Delta, Event, Events, Message, Provider, Request, Role, Stop, Usage,
+    Api, Block, Delta, Event, Events, InferenceGeo, Message, Provider, Request, Role, Stop, Usage,
 };
 use fusion_cortex_core::{Error, Result};
 
@@ -364,6 +364,8 @@ struct WireUsage {
     input: Option<u32>,
     #[serde(rename = "output_tokens")]
     output: Option<u32>,
+    #[serde(default)]
+    inference_geo: Option<InferenceGeo>,
 }
 
 #[derive(Default)]
@@ -386,6 +388,7 @@ impl Decoder {
             cache_write: usage.cache_write.or(self.usage.cache_write),
             input: usage.input.or(self.usage.input),
             output: usage.output.or(self.usage.output),
+            inference_geo: usage.inference_geo.or(self.usage.inference_geo),
         };
     }
 
@@ -405,6 +408,7 @@ impl Decoder {
                 .saturating_add(cache_write),
             output: self.usage.output.unwrap_or(0),
             reasoning: 0,
+            inference_geo: self.usage.inference_geo,
         }
     }
 }
@@ -542,7 +546,7 @@ mod tests {
     use fusion_cortex_core::provider::{collect, Effort, Format, Tool};
 
     const STREAM: &str = r#"event: message_start
-data: {"type":"message_start","message":{"id":"msg_01","type":"message","role":"assistant","model":"claude-opus-5-5","content":[],"stop_reason":null,"usage":{"input_tokens":12,"cache_creation_input_tokens":300,"cache_read_input_tokens":2000,"output_tokens":1}}}
+data: {"type":"message_start","message":{"id":"msg_01","type":"message","role":"assistant","model":"claude-opus-5-5","content":[],"stop_reason":null,"usage":{"input_tokens":12,"cache_creation_input_tokens":300,"cache_read_input_tokens":2000,"output_tokens":1,"inference_geo":"us"}}}
 
 event: content_block_start
 data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}
@@ -657,8 +661,35 @@ data: {"type":"message_stop"}
                 input: 2312,
                 output: 87,
                 reasoning: 0,
+                inference_geo: Some(InferenceGeo::Us),
             }
         );
+    }
+
+    #[test]
+    fn where_a_model_ran_is_kept_and_a_place_not_known_loses_no_count() {
+        let read = |geo: &str| {
+            let usage: WireUsage =
+                serde_json::from_str(&format!(r#"{{"output_tokens":3{geo}}}"#)).unwrap();
+            let mut decoder = Decoder::default();
+            decoder.total(usage);
+            decoder.usage()
+        };
+        for (geo, kept) in [
+            (r#","inference_geo":"us""#, Some(InferenceGeo::Us)),
+            (r#","inference_geo":"global""#, Some(InferenceGeo::Global)),
+            (r#","inference_geo":"mars""#, Some(InferenceGeo::Other)),
+            (r#","inference_geo":null"#, None),
+            ("", None),
+        ] {
+            assert_eq!((read(geo).inference_geo, read(geo).output), (kept, 3));
+        }
+        // A trace written before the field, and one without it, stay as they were.
+        let before = serde_json::json!({
+            "cache_read": 0, "cache_write": 0, "input": 0, "output": 3, "reasoning": 0
+        });
+        assert_eq!(serde_json::to_value(read("")).unwrap(), before);
+        assert_eq!(serde_json::from_value::<Usage>(before).unwrap(), read(""));
     }
 
     #[tokio::test]
