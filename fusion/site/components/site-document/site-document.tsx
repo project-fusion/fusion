@@ -1,5 +1,6 @@
 import Script from 'next/script'
 import type { ReactNode } from 'react'
+import { API_TIER_KEY } from '@/utils/api-tier/api-tier'
 import { COLOR_MODE_KEY } from '@/utils/color-mode/color-mode'
 import { MOTION_KEY } from '@/utils/motion/motion'
 import {
@@ -81,7 +82,7 @@ export function SiteDocument({ children }: { children: ReactNode }) {
          * on the page changing one frame in.
          */}
         <Script id="site-appearance" strategy="beforeInteractive">
-          {`try{var d=document.documentElement;var m=localStorage.getItem(${JSON.stringify(COLOR_MODE_KEY)});if(m==='light'||m==='dark')d.dataset.colorMode=m;if(localStorage.getItem(${JSON.stringify(MOTION_KEY)})==='off')d.dataset.motion='off';var t=JSON.parse(localStorage.getItem(${JSON.stringify(SITE_THEME_KEY)})||'null');if(t&&t.version===${THEME_VERSION}&&typeof t.css==='string'){var e=document.createElement('style');e.id=${JSON.stringify(THEME_STYLE_ID)};e.textContent=t.css;document.head.appendChild(e);d.dataset.helixTheme='';if(t.settings&&t.settings.brand)d.dataset[${JSON.stringify(BRAND_FLAG)}]=''}}catch(e){}`}
+          {`try{var d=document.documentElement;var m=localStorage.getItem(${JSON.stringify(COLOR_MODE_KEY)});if(m==='light'||m==='dark')d.dataset.colorMode=m;if(localStorage.getItem(${JSON.stringify(MOTION_KEY)})==='off')d.dataset.motion='off';var a=new URLSearchParams(location.search).get('tier');if(a!=='headless'&&a!=='styled')a=localStorage.getItem(${JSON.stringify(API_TIER_KEY)});if(a==='headless')d.dataset.apiTier='headless';var t=JSON.parse(localStorage.getItem(${JSON.stringify(SITE_THEME_KEY)})||'null');if(t&&t.version===${THEME_VERSION}&&typeof t.css==='string'){var e=document.createElement('style');e.id=${JSON.stringify(THEME_STYLE_ID)};e.textContent=t.css;document.head.appendChild(e);d.dataset.helixTheme='';if(t.settings&&t.settings.brand)d.dataset[${JSON.stringify(BRAND_FLAG)}]=''}}catch(e){}`}
         </Script>
       </head>
       <body>{children}</body>

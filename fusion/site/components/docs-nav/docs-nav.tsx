@@ -1,7 +1,14 @@
 'use client'
 
 import { usePathname, useRouter } from 'next/navigation'
-import { type MouseEvent as ReactMouseEvent, useCallback, useId, useRef, useState } from 'react'
+import {
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  useCallback,
+  useId,
+  useRef,
+  useState,
+} from 'react'
 import { docsShell } from '@/components/docs-shell/docs-shell'
 import type { NavEntry, NavSection } from '@/content/helix-nav/helix-nav'
 
@@ -63,11 +70,14 @@ const holds = (entry: NavEntry, path: string): boolean =>
 
 export function DocsNav({
   label = 'Helix documentation',
+  lead,
   path,
   sections,
 }: {
   /** What the rail and its folded menu are called: whose documentation it is. */
   label?: string | undefined
+  /** What stands over the tree, and folds away with it. */
+  lead?: ReactNode
   /**
    * The page the rail marks current, where it is not the address. Only the
    * reference page's loading stand-in passes one: it is drawn at
@@ -159,82 +169,77 @@ export function DocsNav({
         {/* Turned by Icon's own `rotate`, which a rule here would overrule. */}
         <helix-icon name="caret-down" rotate={shown ? 180 : undefined}></helix-icon>
       </button>
-      <helix-tree
-        active={pathname}
-        chevron-placement="end"
-        class={docsShell.docsNavTree}
-        data-shown={shown ? '' : undefined}
-        id={tree}
-        label={label}
-        nesting="heading"
-      >
-        {sections.map((section, index) => (
-          <helix-tree-item
-            key={section.title}
-            suppressHydrationWarning
-            value={`section-${section.title}`}
-            {...(index === opened ? { 'default-open': true } : {})}
-          >
-            {section.title}
-            {section.entries.map((entry) => {
-              const children = entry.children ?? []
-              /* **A row is a destination or a group, and never both.**
-               *
-               * One row carrying an `href` *and* a chevron is ambiguous, and
-               * `TreeItem` resolves it the only way it can: it toggles from
-               * anywhere in the row when there is no `href`, and where there is
-               * one the row navigates and only the chevron opens. Pressing
-               * "Installation" then goes to the page and leaves the branch shut,
-               * and a reader who wants its children has to find a fourteen-pixel
-               * target.
-               *
-               * The page is still a page. It moves down a level as the group's
-               * first child, so the group toggles from anywhere in its row and
-               * the destination has a row of its own. Nothing is unreachable
-               * that was reachable before, and one press does one thing.
-               *
-               * **"Overview" everywhere rather than a name per group.** "Any
-               * framework" reads better over the installation pages and then
-               * fails over the agent ones, and a reader learns one convention
-               * once where they have to notice three. */
-              const rows =
-                children.length > 0
-                  ? [{ href: entry.href, label: 'Overview' }, ...children]
-                  : children
-              return (
-                <helix-tree-item
-                  key={entry.href}
-                  slot="children"
-                  {...(children.length > 0
-                    ? /* **A group's value is not its page's path.**
-                       *
-                       * `Tree` marks active whatever `value` matches its
-                       * `active`, so a group carrying the href of the page it
-                       * holds as a child lights at the same moment that child
-                       * does: two rows for one destination, and the group is
-                       * not a destination at all. It takes the same shape a
-                       * section does. */
-                      { value: `group-${entry.href}` }
-                    : { href: entry.href, value: entry.href })}
-                  {...(rows.some((row) => row.href === pathname) ? { 'default-open': true } : {})}
-                >
-                  {entry.label}
-                  {rows.map((row) => (
-                    <helix-tree-item
-                      href={row.href}
-                      key={row.href}
-                      slot="children"
-                      value={row.href}
-                    >
-                      {row.label}
-                    </helix-tree-item>
-                  ))}
-                </helix-tree-item>
-              )
-            })}
-          </helix-tree-item>
-        ))}
-      </helix-tree>
+      <div className={docsShell.docsNavTree} data-shown={shown ? '' : undefined} id={tree}>
+        {lead}
+        <helix-tree active={pathname} chevron-placement="end" label={label} nesting="heading">
+          {sections.map((section, index) => (
+            <helix-tree-item
+              key={section.title}
+              suppressHydrationWarning
+              value={`section-${section.title}`}
+              {...(index === opened ? { 'default-open': true } : {})}
+            >
+              {section.title}
+              {section.entries.map((entry) => {
+                const children = entry.children ?? []
+                /* **A row is a destination or a group, and never both.**
+                 *
+                 * One row carrying an `href` *and* a chevron is ambiguous, and
+                 * `TreeItem` resolves it the only way it can: it toggles from
+                 * anywhere in the row when there is no `href`, and where there is
+                 * one the row navigates and only the chevron opens. Pressing
+                 * "Installation" then goes to the page and leaves the branch shut,
+                 * and a reader who wants its children has to find a fourteen-pixel
+                 * target.
+                 *
+                 * The page is still a page. It moves down a level as the group's
+                 * first child, so the group toggles from anywhere in its row and
+                 * the destination has a row of its own. Nothing is unreachable
+                 * that was reachable before, and one press does one thing.
+                 *
+                 * **"Overview" everywhere rather than a name per group.** "Any
+                 * framework" reads better over the installation pages and then
+                 * fails over the agent ones, and a reader learns one convention
+                 * once where they have to notice three. */
+                const rows =
+                  children.length > 0
+                    ? [{ href: entry.href, label: 'Overview' }, ...children]
+                    : children
+                return (
+                  <helix-tree-item
+                    key={entry.href}
+                    slot="children"
+                    {...(children.length > 0
+                      ? /* **A group's value is not its page's path.**
+                         *
+                         * `Tree` marks active whatever `value` matches its
+                         * `active`, so a group carrying the href of the page it
+                         * holds as a child lights at the same moment that child
+                         * does: two rows for one destination, and the group is
+                         * not a destination at all. It takes the same shape a
+                         * section does. */
+                        { value: `group-${entry.href}` }
+                      : { href: entry.href, value: entry.href })}
+                    {...(rows.some((row) => row.href === pathname) ? { 'default-open': true } : {})}
+                  >
+                    {entry.label}
+                    {rows.map((row) => (
+                      <helix-tree-item
+                        href={row.href}
+                        key={row.href}
+                        slot="children"
+                        value={row.href}
+                      >
+                        {row.label}
+                      </helix-tree-item>
+                    ))}
+                  </helix-tree-item>
+                )
+              })}
+            </helix-tree-item>
+          ))}
+        </helix-tree>
+      </div>
     </nav>
   )
 }

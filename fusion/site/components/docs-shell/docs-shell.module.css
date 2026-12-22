@@ -38,6 +38,12 @@
   }
 }
 
+/* What stands over the tree, and the space between them. */
+.docsNavTree {
+  display: grid;
+  gap: var(--helix-space-md);
+}
+
 /* **Below 64rem the tree folds under a button at the top of the column**, and
    the button opens it in place. Hidden outright, as it was, a docs page on a
    phone had no link to its siblings. The column's row gap comes down to
@@ -113,7 +119,7 @@
   }
 }
 
-/* One tier at a time, chosen in preferences and applied here. */
+/* One tier at a time, chosen at the top of the rail and applied here. */
 :root:not([data-api-tier="headless"]) .docsShell [data-tier="headless"] {
   display: none;
 }

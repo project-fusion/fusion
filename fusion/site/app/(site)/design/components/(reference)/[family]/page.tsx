@@ -617,29 +617,6 @@ function Picture({ slug }: { slug: string }) {
   )
 }
 
-/**
- * **The address may say which tier this page is about, and the page acts on it
- * before it paints.**
- *
- * The tier is a reader's own setting in `localStorage`, applied in an effect, so
- * a reader who prefers base gets a frame of styled before it switches. `?tier=`
- * is read by this script instead, which runs as the parser reaches it, before
- * the article under it is parsed, so the forced tier does not flash either.
- *
- * In the page and not on the server, so the page reads no request and is built
- * once: reading `searchParams` made all 145 reference pages render on every
- * request, 0.3 s warm and up to 3 s cold, measured December 8, 2026.
- *
- * It forces the page and never writes storage. Following somebody's link must
- * not re-set your own drawer, which is why `preferences.tsx` skips its stored
- * value when the address said something. Only the two literals reach the
- * attribute.
- */
-const TIER_FROM_ADDRESS =
-  "(function(){var t=new URLSearchParams(location.search).get('tier');" +
-  "if(t==='headless')document.documentElement.dataset.apiTier='headless';" +
-  "else if(t==='styled')delete document.documentElement.dataset.apiTier})()"
-
 export default async function FamilyDocs({ params }: { params: Promise<{ family: string }> }) {
   const family = findFamily((await params).family)
   if (!family) {
@@ -692,10 +669,6 @@ export default async function FamilyDocs({ params }: { params: Promise<{ family:
        between families and keeps the state a reader set on it. */
     <>
       <TierAddress />
-      <script
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: a constant this file wrote
-        dangerouslySetInnerHTML={{ __html: TIER_FROM_ADDRESS }}
-      />
       <article className={docsShell.docsMain}>
         {/* `3xl`, the top of the scale, because a section break should be the
             largest space on the page: at `2xl` Import sits as far from Preview as

@@ -4,6 +4,13 @@ import { useEffect } from 'react'
 
 /**
  * Keeps `?tier=` describing the tier the page is actually showing.
+ *
+ * **The layout's script reads it**, before the first paint, so a link that names
+ * a tier shows that tier at once. It forces the page and never writes storage:
+ * following somebody's link must not re-set a reader's own choice. The page
+ * reads no request, so it is built once: reading `searchParams` made all 145
+ * reference pages render on every request, 0.3 s warm and up to 3 s cold,
+ * measured December 8, 2026.
  */
 export function TierAddress(): null {
   useEffect(() => {

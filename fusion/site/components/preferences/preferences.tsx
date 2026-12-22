@@ -1,7 +1,6 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BrandPicker } from '@/components/brand-picker/brand-picker'
-import type { ApiTier } from '@/hooks/use-api-tier/use-api-tier'
 import { usePhone } from '@/hooks/use-phone/use-phone'
 import { useSiteTheme } from '@/hooks/use-site-theme/use-site-theme'
 import { type ColorMode, COLOR_MODE_KEY as STORAGE_KEY } from '@/utils/color-mode/color-mode'
@@ -10,8 +9,6 @@ import { MOTION_KEY, type Motion } from '@/utils/motion/motion'
 import { PREFERENCES_EVENT } from '@/utils/preferences-event/preferences-event'
 import { BOUNDS } from '@/utils/theme-defaults/theme-defaults'
 import styles from './preferences.module.css'
-
-const TIER_KEY = 'fusion-api-tier'
 
 /**
  * Applies a color mode to the document.
@@ -37,17 +34,6 @@ const applyMotion = (motion: Motion): void => {
     return
   }
   document.documentElement.dataset.motion = motion
-}
-
-/**
- * Puts the tier on the document, where CSS can act on it.
- */
-const applyTier = (tier: ApiTier): void => {
-  if (tier === 'styled') {
-    delete document.documentElement.dataset.apiTier
-    return
-  }
-  document.documentElement.dataset.apiTier = tier
 }
 
 /** What the engine found when it measured the reader's palette, as one line. */
@@ -76,7 +62,6 @@ interface Props {
  */
 export function PreferencesDrawer({ onOpenChange, open }: Props) {
   const [mode, setMode] = useState<ColorMode>('system')
-  const [tier, setTier] = useState<ApiTier>('styled')
   const [motion, setMotion] = useState<Motion>('on')
 
   // Read after mount. The server has no localStorage, so choosing a mode during
@@ -87,21 +72,8 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
       setMode(stored)
       apply(stored)
     }
-    /* Only when the address did not say, which is the same rule the sandbox
-       applies to its language. A link carrying `?tier=` is a statement about
-       what that page is; what this browser last chose is not, and a link must
-       never re-set somebody's own drawer. The page has already written the
-       attribute server-side, so this leaves it alone rather than racing it. */
     if (window.localStorage.getItem(MOTION_KEY) === 'off') {
       setMotion('off')
-    }
-    const storedTier = window.localStorage.getItem(TIER_KEY) as ApiTier | null
-    const asked = new URLSearchParams(window.location.search).get('tier')
-    if (storedTier) {
-      setTier(storedTier)
-      if (asked !== 'headless' && asked !== 'styled') {
-        applyTier(storedTier)
-      }
     }
   }, [])
 
@@ -144,12 +116,6 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
     setMotion(next)
     applyMotion(next)
     window.localStorage.setItem(MOTION_KEY, next)
-  }
-
-  const chooseTier = (next: ApiTier) => {
-    setTier(next)
-    applyTier(next)
-    window.localStorage.setItem(TIER_KEY, next)
   }
 
   return (
@@ -252,20 +218,6 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
         >
           <helix-toggle value="on">On</helix-toggle>
           <helix-toggle value="off">Off</helix-toggle>
-        </helix-toggle-group>
-
-        {/* Headless first, styled second, which is the order the tiers are in:
-            styled extends headless, so reading left to right is reading
-            outward. The default is still styled, that being the tier almost
-            everyone consumes; where a control sits in a row and which of its
-            values is the resting one are different questions. */}
-        <helix-toggle-group
-          label="API reference"
-          onChange={(event) => chooseTier(event.currentTarget.value as ApiTier)}
-          value={tier}
-        >
-          <helix-toggle value="headless">Headless</helix-toggle>
-          <helix-toggle value="styled">Styled</helix-toggle>
         </helix-toggle-group>
       </helix-flex>
     </helix-drawer>

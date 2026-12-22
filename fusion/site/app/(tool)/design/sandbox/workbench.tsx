@@ -413,17 +413,17 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
      the other tier from the data and never build the rows at all. Hiding is
      what put two rows called "Preview" in this rail: the stylesheet doing the
      work only reached the surface it was written for.
-     `base` is what the drawer calls it and `headless` is what the manifest
+     `base` is what the choice calls it and `headless` is what the manifest
      calls the tier those examples render, which is the same tier under the two
      names each surface already uses. */
-  /* **The address wins over the drawer, and never writes back to it.**
+  /* **The address wins over the reader's choice, and never writes back to it.**
      `useApiTier` reads the reader's own setting, which is theirs and applies to
      every page. A link that names a tier is saying what *this* sandbox is
      about, so it forces the answer here and leaves `localStorage` alone:
      following somebody's link must not re-set your own preference, which is the
      half of the color-mode argument in `url-state.ts` that still applies to a
      tier. Null until the URL is read, which is after mount, so the first paint
-     follows the drawer exactly as it did. */
+     follows the reader's choice exactly as it did. */
   /* Whether the address has been read yet.
      **State rather than a ref, and the difference is the whole fix.** A ref set
      inside the reading effect is true before the values it read have landed:

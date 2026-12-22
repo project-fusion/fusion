@@ -31,13 +31,13 @@
  * defaults are.
  *
  * **The API tier is here, and the same test decides it.** It is a preference in
- * `localStorage`, set from the drawer and read off `:root[data-api-tier]`, and a
+ * `localStorage`, set at the top of the docs' rail and read off `:root[data-api-tier]`, and a
  * preference is exactly what the color mode below is refused for. What makes it
  * different is that it is *also* a property of what is being shown: the
  * workbench loads `@fusion.dev/helix-headless` or `@fusion.dev/helix` from it, so two
  * sandboxes at the same address showing different packages is the link failing
  * to say what it is about. So it is carried, and it forces the tier for this
- * page only. Following somebody's link must never re-set your own drawer, which
+ * page only. Following somebody's link must never re-set your own choice, which
  * is the half of the color-mode argument that still applies.
  *
  * The site's own color mode is deliberately not here. It is a preference about
