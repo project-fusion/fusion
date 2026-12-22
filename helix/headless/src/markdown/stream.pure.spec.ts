@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { type MarkdownBlock, parseBlocks } from './blocks.js'
 import { MarkdownStream, visibleText } from './stream.js'
 
 describe('visibleText', () => {
@@ -72,6 +73,48 @@ describe('MarkdownStream', () => {
     const stream = new MarkdownStream()
     const first = stream.read('# a\n\nb', false).blocks[0]
     expect(stream.read('# a\n\nb c\n\nd', false).blocks[0]).toBe(first)
+  })
+
+  test('keeps the items and rows that have ended, at every depth, as the same objects', () => {
+    const items = (block: MarkdownBlock | undefined) => (block?.kind === 'list' ? block.items : [])
+    const list = new MarkdownStream()
+    const [first] = items(list.read('- a\n- b\n  - c\n  - d\n', false).blocks[0])
+    const inner = (text: string) =>
+      items(items(list.read(text, false).blocks[0])[1]?.children[1])[0]
+    const nested = inner('- a\n- b\n  - c\n  - d\n  - e')
+    expect(nested).toBeDefined()
+    expect(inner('- a\n- b\n  - c\n  - d\n  - e f\n- g')).toBe(nested)
+    expect(items(list.read('- a\n- b\n  - c\n  - d\n  - e f\n- g\n\nh', true).blocks[0])[0]).toBe(
+      first,
+    )
+
+    const table = new MarkdownStream()
+    const rows = (text: string) => {
+      const [block] = table.read(text, false).blocks
+      return block?.kind === 'table' ? block.rows : []
+    }
+    const [row] = rows('| a |\n| - |\n| 1 |\n| 2')
+    expect(row).toEqual(['1'])
+    expect(rows('| a |\n| - |\n| 1 |\n| 2 |\n| 3 |\n')[0]).toBe(row)
+  })
+
+  test('reads a carriage return and the line feed after it as one break, however they arrive', () => {
+    const text = 'a\r\n\r\n- b\r\n- c\rd'
+    const stream = new MarkdownStream()
+    for (let at = 1; at <= text.length; at += 1) {
+      const lines = text.slice(0, at).split(/\r\n?|\n/)
+      if (lines.at(-1) === '') {
+        lines.pop()
+      }
+      expect(stream.read(text.slice(0, at), true).blocks).toEqual(parseBlocks(lines))
+    }
+  })
+
+  test('reads a line that turned out to go on with the block above as the whole text does', () => {
+    const stream = new MarkdownStream()
+    stream.read('a\n***b', false)
+    const text = 'a\n***b - c\n\nd'
+    expect(stream.read(text, false).blocks).toEqual(parseBlocks(text.split('\n')))
   })
 
   test('starts over on a text that does not extend the last', () => {

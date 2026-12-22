@@ -27,6 +27,12 @@ export interface MarkdownOptions {
 /** The options with every default filled in. */
 export interface MarkdownFilled {
   headings: Record<MarkdownAlertKind, string>
+  /**
+   * What each block, item and row that has ended was drawn as. A stream hands
+   * back the same object for one, so a long list or table is drawn once, and
+   * finding the same node tells a writer there is nothing to compare.
+   */
+  nodes: WeakMap<object, MarkdownElement>
   tags: MarkdownTags
 }
 
@@ -196,6 +202,25 @@ const nameOf = (first: MarkdownBlock | undefined, lead: MarkdownNode[]): string 
   return `${space > 0 ? cut.slice(0, space) : cut.replace(/[\ud800-\udbff]$/, '')}…`
 }
 
+/** The node of a part of the document, kept once the part has ended. */
+const kept = (
+  part: object,
+  open: boolean,
+  { nodes }: MarkdownFilled,
+  draw: () => MarkdownElement,
+): MarkdownElement => {
+  if (open) {
+    return draw()
+  }
+  const before = nodes.get(part)
+  if (before) {
+    return before
+  }
+  const node = draw()
+  nodes.set(part, node)
+  return node
+}
+
 const itemNode = (item: MarkdownItem, open: boolean, options: MarkdownFilled): MarkdownElement => {
   const [first, ...rest] = item.children
   /* The item's first paragraph is its text, without a `p`, whether the list is
@@ -233,6 +258,12 @@ export const blockNode = (
   block: MarkdownBlock,
   open: boolean,
   options: MarkdownFilled,
+): MarkdownElement => kept(block, open, options, () => drawBlock(block, open, options))
+
+const drawBlock = (
+  block: MarkdownBlock,
+  open: boolean,
+  options: MarkdownFilled,
 ): MarkdownElement => {
   switch (block.kind) {
     case 'code': {
@@ -248,9 +279,10 @@ export const blockNode = (
     case 'list':
       return element(
         block.ordered ? 'ol' : 'ul',
-        block.items.map((item, index) =>
-          itemNode(item, open && index === block.items.length - 1, options),
-        ),
+        block.items.map((item, index) => {
+          const last = open && index === block.items.length - 1
+          return kept(item, last, options, () => itemNode(item, last, options))
+        }),
         block.ordered && block.start !== 1 ? { start: String(block.start) } : {},
       )
     case 'paragraph':
@@ -282,28 +314,33 @@ export const blockNode = (
             'colgroup',
             shares.map((share) => element('col', [], { width: `${share}%` })),
           ),
-          element('thead', [
-            element(
-              'tr',
-              block.head.map((cell, column) =>
-                element('th', inline(cell, false), aligned(block.align[column])),
-              ),
-            ),
-          ]),
-          element(
-            'tbody',
-            block.rows.map((row, at) =>
+          kept(block.head, false, options, () =>
+            element('thead', [
               element(
                 'tr',
-                row.map((cell, column) =>
-                  element(
-                    'td',
-                    inline(cell, open && at === block.rows.length - 1 && column === row.length - 1),
-                    aligned(block.align[column]),
-                  ),
+                block.head.map((cell, column) =>
+                  element('th', inline(cell, false), aligned(block.align[column])),
                 ),
               ),
-            ),
+            ]),
+          ),
+          element(
+            'tbody',
+            block.rows.map((row, at) => {
+              const last = open && at === block.rows.length - 1
+              return kept(row, last, options, () =>
+                element(
+                  'tr',
+                  row.map((cell, column) =>
+                    element(
+                      'td',
+                      inline(cell, last && column === row.length - 1),
+                      aligned(block.align[column]),
+                    ),
+                  ),
+                ),
+              )
+            }),
           ),
         ],
         { 'data-columns': String(block.head.length) },
@@ -316,6 +353,7 @@ export const blockNode = (
 /** The options with every default filled in. */
 export const withDefaults = (options: MarkdownOptions = {}): MarkdownFilled => ({
   headings: { ...HEADINGS, ...options.headings },
+  nodes: new WeakMap(),
   tags: {
     callout: 'helix-callout',
     checkbox: 'helix-checkbox',

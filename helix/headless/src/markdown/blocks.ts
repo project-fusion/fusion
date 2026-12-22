@@ -43,12 +43,6 @@ export type MarkdownBlock =
   | { kind: 'rule' }
   | { align: MarkdownAlign[]; head: string[]; kind: 'table'; rows: string[][] }
 
-/** The blocks of some lines, and the line each top-level block starts on. */
-export interface MarkdownBlocks {
-  blocks: MarkdownBlock[]
-  starts: number[]
-}
-
 const BLANK = /^[ \t]*$/
 const FENCE = /^( {0,3})(`{3,}|~{3,})(.*)$/
 const HEADING = /^ {0,3}(#{1,6})(?:[ \t](.*))?$/
@@ -295,23 +289,23 @@ type Open =
 interface Read {
   /** Whether it is one paragraph and that is only an alert's `[!NOTE]`, which draws no text. */
   alert: boolean
-  closed: Chain<{ block: MarkdownBlock; start: number }> | undefined
+  closed: Chain<MarkdownBlock> | undefined
   open: Open | undefined
   /** Whether the deepest last block is a paragraph, which a lazy line continues. */
   paragraph: boolean
-  /** The line the open block starts on. */
-  start: number
 }
 
-/** The lines of one level, read so far. */
-interface Reader {
+/**
+ * The lines of one level, read so far. Never changed: one more line makes
+ * another, so a line still arriving can be read and gone back on.
+ */
+export interface Reader {
   /** What the lines before the last one come to. */
   before: Read
   /** How many quotes and lists these lines are inside. */
   depth: number
   last: string | undefined
   now: Read
-  size: number
 }
 
 const NOTHING: Read = {
@@ -319,15 +313,14 @@ const NOTHING: Read = {
   closed: undefined,
   open: undefined,
   paragraph: false,
-  start: 0,
 }
 
-const readerAt = (depth: number): Reader => ({
+/** A reader of no lines yet, inside `depth` quotes and lists. */
+export const readerAt = (depth: number): Reader => ({
   before: NOTHING,
   depth,
   last: undefined,
   now: NOTHING,
-  size: 0,
 })
 
 /** A quote's block. One that starts with `[!NOTE]` is an alert, and the rest is its text. */
@@ -351,7 +344,7 @@ const quoteOf = (children: MarkdownBlock[]): MarkdownBlock => {
 }
 
 const itemOf = (list: OpenList): MarkdownItem => {
-  const item: MarkdownItem = { children: blocksOf(list.inner.now).blocks }
+  const item: MarkdownItem = { children: blocksOf(list.inner.now) }
   if (list.checked !== undefined) {
     item.checked = list.checked
   }
@@ -373,22 +366,23 @@ const blockOf = (open: Open): MarkdownBlock => {
     case 'paragraph':
       return { kind: 'paragraph', text: trimBlanks(listOf(open.lines).join('\n')) }
     case 'quote':
-      return quoteOf(blocksOf(open.inner.now).blocks)
+      return quoteOf(blocksOf(open.inner.now))
     case 'table':
       return { align: open.align ?? [], head: open.head, kind: 'table', rows: listOf(open.rows) }
   }
 }
 
-const blocksOf = (read: Read): MarkdownBlocks => {
-  const { closed } = read.open ? close(read, blockOf(read.open)) : read
-  const placed = listOf(closed)
-  return { blocks: placed.map(({ block }) => block), starts: placed.map(({ start }) => start) }
-}
+/**
+ * The blocks some lines come to. What has ended is the same object each time,
+ * at every depth: a block, a list's item and a table's row.
+ */
+export const blocksOf = (read: Read): MarkdownBlock[] =>
+  listOf((read.open ? close(read, blockOf(read.open)) : read).closed)
 
 /** The open block ended as `block`. */
 const close = (read: Read, block: MarkdownBlock): Read => ({
   ...read,
-  closed: { before: read.closed, value: { block, start: read.start } },
+  closed: { before: read.closed, value: block },
   open: undefined,
 })
 
@@ -445,8 +439,7 @@ const addToItem = (list: OpenList, line: string): OpenList => ({
 })
 
 /** Starts the block that `text` starts, everything before it closed. */
-const begin = (read: Read, text: string, at: number, depth: number, table: boolean): Read => {
-  const from: Read = { ...read, start: at }
+const begin = (from: Read, text: string, depth: number, table: boolean): Read => {
   const paragraph = (): Read =>
     withOpen(from, {
       kind: 'paragraph',
@@ -508,7 +501,7 @@ const begin = (read: Read, text: string, at: number, depth: number, table: boole
  * after `text` makes it a table's header: it is what `text` came to before that
  * was known, and still does where the block it is in takes it either way.
  */
-const advance = (read: Read, text: string, at: number, depth: number, untabled?: Read): Read => {
+const advance = (read: Read, text: string, depth: number, untabled?: Read): Read => {
   const { open } = read
   const table = untabled !== undefined
   switch (open?.kind) {
@@ -598,7 +591,7 @@ const advance = (read: Read, text: string, at: number, depth: number, untabled?:
       break
   }
   const closed = open ? close(read, blockOf(open)) : read
-  return blank(text) ? closed : begin(closed, text, at, depth, table)
+  return blank(text) ? closed : begin(closed, text, depth, table)
 }
 
 /**
@@ -606,16 +599,14 @@ const advance = (read: Read, text: string, at: number, depth: number, untabled?:
  * header, so the header is read again, from what came before it, once that
  * line is here.
  */
-const addLine = ({ before, depth, last, now, size }: Reader, text: string): Reader => {
+export const addLine = ({ before, depth, last, now }: Reader, text: string): Reader => {
   const from =
-    last !== undefined && startsTable(last, text)
-      ? advance(before, last, size - 1, depth, now)
-      : now
-  return { before: from, depth, last: text, now: advance(from, text, size, depth), size: size + 1 }
+    last !== undefined && startsTable(last, text) ? advance(before, last, depth, now) : now
+  return { before: from, depth, last: text, now: advance(from, text, depth) }
 }
 
-/** Every block of some lines, in order, and the line each starts on. */
-export const parseBlocks = (lines: string[]): MarkdownBlocks => {
+/** Every block of some lines, in order. */
+export const parseBlocks = (lines: string[]): MarkdownBlock[] => {
   let reader = readerAt(0)
   for (const line of lines) {
     reader = addLine(reader, line)

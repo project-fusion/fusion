@@ -115,16 +115,14 @@ const adopt = (dom: Node, node: MarkdownNode): Drawn => {
 /**
  * Draws a Markdown document into an element as its text grows.
  *
- * Each top-level block is its own subtree. A block that has closed is drawn
- * once and never touched again, and the open one is changed only where it
- * differs from what is drawn: a word arriving appends to the text node that
- * holds the line, a row arriving adds a row, and nothing above it is
- * rebuilt.
+ * Each top-level block is its own subtree. What has ended, a block, an item or
+ * a row, is drawn once, and the rest is changed only where it differs from what
+ * is drawn: a word arriving appends to the text node that holds the line, a row
+ * arriving adds a row, and nothing above it is rebuilt.
  */
 export class MarkdownWriter {
   private readonly stream = new MarkdownStream()
   private drawn: Drawn[] = []
-  private closed = 0
   private finished = false
   private text = ''
   private options: MarkdownFilled
@@ -139,8 +137,7 @@ export class MarkdownWriter {
   /** Changes how the document is drawn, and draws it again. */
   configure(options: MarkdownOptions): void {
     this.options = withDefaults(options)
-    this.closed = 0
-    this.write(this.text, true)
+    this.write(this.text, this.finished)
   }
 
   /**
@@ -148,11 +145,6 @@ export class MarkdownWriter {
    * every block is closed.
    */
   write(text: string, final: boolean): void {
-    /* The whole of a finished document is compared with what is drawn, as it
-       ends and where it changes after: see `MarkdownStream`. */
-    if (final || this.finished || !text.startsWith(this.text)) {
-      this.closed = 0
-    }
     this.finished = final
     this.text = text
     const read = this.stream.read(text, final)
@@ -163,10 +155,6 @@ export class MarkdownWriter {
     const next: Drawn[] = []
     for (const [index, block] of blocks.entries()) {
       const before = this.drawn[index]
-      if (before && index < this.closed) {
-        next.push(before)
-        continue
-      }
       const node = blockNode(block, !final && index === blocks.length - 1, this.options)
       if (before) {
         next.push(patch(this.host, before, node))
@@ -180,14 +168,12 @@ export class MarkdownWriter {
       extra.dom.parentNode?.removeChild(extra.dom)
     }
     this.drawn = next
-    this.closed = read.closed
   }
 
   /** Forgets the document, and empties the element. */
   clear(): void {
     this.stream.reset()
     this.drawn = []
-    this.closed = 0
     this.finished = false
     this.text = ''
     this.host.replaceChildren()
