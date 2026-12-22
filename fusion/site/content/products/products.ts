@@ -1,5 +1,3 @@
-import { APP } from '@/utils/site/site'
-
 /**
  * Where a product stands for a reader deciding whether to use it, said plainly
  * (the owner, December 13, 2026: "if we need to say 'coming soon' or 'alpha'
@@ -96,23 +94,11 @@ export interface Destination {
  */
 export interface Product {
   /**
-   * The side of the Products menu it sits on: `build`, what a team builds
-   * with in code (Helix, Cortex, Maps), or `use`, the products a reader uses
-   * as they are (Folio, Hartley). The owner's lead, December 13, 2026.
+   * The column of the Products menu it sits in: `use`, the products a reader
+   * uses as they are (Hartley, Folio), or `build`, the open source a team
+   * builds with in code (Helix, Cortex, Maps).
    */
   group: 'build' | 'use'
-  /**
-   * The two or three places a reader goes to by name, as quiet links under the
-   * product's line in the menu and the drawer. Everything else is on the
-   * product's page. Empty where the product's page is the only place yet.
-   */
-  places: { href: string; title: string }[]
-  /**
-   * A part of it with a state of its own, shown with its places under the
-   * product's line: Cortex's hosted team memory, a beta by invitation while
-   * Cortex itself is released.
-   */
-  part?: { href: string; state: ProductState; title: string }
   /**
    * The paragraph the landing page gives it.
    *
@@ -217,30 +203,11 @@ export interface Product {
  * go takes no `href`, and keeps its stage until it is finished.
  */
 export const PRODUCTS: Product[] = [
-  /* **Folio and Hartley lead**, because they are what a reader can use or join
-     without writing code: the order of the Products menu, the drawer and the
-     footer (launch plan D9, December 11, 2026). Folio is "Folio" (the owner,
-     December 13, 2026, in place of D12's interim name). Its actions go to
-     app.fusion.dev, the one app, which the site reaches and never markets
-     (D8). */
-  {
-    body: 'A smart, easy CMS. Edit your site in forms or by clicking the page itself, ask the assistant for a change and approve it, and every published change is a commit in your site’s own repository.',
-    destinations: [],
-    group: 'use',
-    href: '/folio',
-    mark: 'folio',
-    name: 'Folio',
-    places: [
-      { href: APP, title: 'Join the Waitlist' },
-      { href: '/folio#content', title: 'Content Forms' },
-    ],
-    role: 'The CMS',
-    /* Invitation-only from mid-January (launch plan D4); no later date is
-       promised here. */
-    state: 'Beta',
-    stateNote: 'Invitation-only from mid-January',
-    summary: 'A CMS for your website.',
-  },
+  /* **What a reader can use or join without writing code leads**: the order of
+     the Products menu, the drawer and the footer (the owner, December 22,
+     2026). Folio is "Folio" (the owner, December 13, 2026, in place of D12's
+     interim name). Its actions go to app.fusion.dev, the one app, which the
+     site reaches and never markets (D8). */
   {
     body: 'An agent that works with any model and records every step. Hartley answers, researches, and works in your files, by text or voice.',
     destinations: [],
@@ -248,15 +215,25 @@ export const PRODUCTS: Product[] = [
     href: '/hartley',
     mark: 'hartley',
     name: 'Hartley',
-    places: [
-      { href: '/hartley#models', title: 'Models' },
-      { href: '/hartley#control', title: 'Voice and Approvals' },
-    ],
     role: 'The agent',
     /* In alpha on macOS, with nothing to download until signed builds exist,
        so its page asks a reader to join the alpha. */
     state: 'Alpha',
     summary: 'An agent that records every step.',
+  },
+  {
+    body: 'A smart, easy CMS. Edit your site in forms or by clicking the page itself, ask the assistant for a change and approve it, and every published change is a commit in your site’s own repository.',
+    destinations: [],
+    group: 'use',
+    href: '/folio',
+    mark: 'folio',
+    name: 'Folio',
+    role: 'The CMS',
+    /* Invitation-only from mid-January (launch plan D4); no later date is
+       promised here. */
+    state: 'Beta',
+    stateNote: 'Invitation-only from mid-January',
+    summary: 'A CMS for your website.',
   },
   {
     body: 'A design system of web components. Helix computes a full color palette from your brand color, and every component uses the same tokens, so your interface stays consistent.',
@@ -353,11 +330,6 @@ export const PRODUCTS: Product[] = [
     license: 'MIT',
     mark: 'helix',
     name: 'Helix',
-    places: [
-      { href: '/design/components', title: 'Components' },
-      { href: '/design/docs', title: 'Docs' },
-      { href: '/design/sandbox', title: 'Sandbox' },
-    ],
     role: 'The DNA',
     state: 'Released',
     summary: 'Web components themed to your brand.',
@@ -402,12 +374,8 @@ export const PRODUCTS: Product[] = [
     mark: 'cortex',
     name: 'Cortex',
     /* Released: open source and published (the owner, December 13, 2026).
-       Its hosted team memory opened on December 13, 2026 as a beta, by
-       invitation, which its row on the pricing page says. */
-    part: { href: '/pricing#cortex', state: 'Beta', title: 'Team Memory' },
-    /* Docs, then the hosted team memory as its `part`: one row with the
-       tag. The example trace is on the Cortex page, a scroll from its top. */
-    places: [{ href: '/cortex/docs', title: 'Docs' }],
+       Its hosted version for teams is part of it, and has no row here (the
+       owner, December 22, 2026). */
     role: 'The mind',
     state: 'Released',
     summary: 'Memory and provenance for AI agents.',
@@ -424,22 +392,14 @@ export const PRODUCTS: Product[] = [
     href: '/maps',
     mark: 'maps',
     name: 'Maps',
-    places: [
-      { href: '/maps#get-started', title: 'Get Started' },
-      { href: '/design/theme?layout=map', title: 'Theme Builder' },
-    ],
     role: 'The map',
     state: 'Beta',
     summary: 'Maps in your brand’s colors.',
   },
 ]
 
-/**
- * The two sides of the Products menu, in the order they read: Developer Tools
- * and Apps, named by the owner on December 13, 2026 (they were Build With and
- * Use).
- */
+/** The two columns of the Products menu, in the order they read (the owner, December 22, 2026). */
 export const GROUPS = [
-  { id: 'build', title: 'Developer Tools' },
-  { id: 'use', title: 'Apps' },
+  { id: 'use', title: 'Products' },
+  { id: 'build', title: 'Open Source' },
 ] as const

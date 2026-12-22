@@ -139,16 +139,24 @@ export function ProductPage({
           </helix-flex>
 
           <div className={`${band.bandRow} ${styles.stagger}`}>
-            {proofs.map((proof) => (
-              <a
-                className={`${band.bandCell} ${styles.proofCell}`}
-                href={`#${proof.id}`}
-                key={proof.id}
-              >
-                <Eyebrow>{proof.name}</Eyebrow>
-                <Claim>{proof.claim}</Claim>
-              </a>
-            ))}
+            {/* A link where the claim has a section below to go to. */}
+            {proofs.map((proof) =>
+              proof.shots.length > 0 ? (
+                <a
+                  className={`${band.bandCell} ${styles.proofCell}`}
+                  href={`#${proof.id}`}
+                  key={proof.id}
+                >
+                  <Eyebrow>{proof.name}</Eyebrow>
+                  <Claim>{proof.claim}</Claim>
+                </a>
+              ) : (
+                <div className={`${band.bandCell} ${styles.proofCell}`} key={proof.id}>
+                  <Eyebrow>{proof.name}</Eyebrow>
+                  <Claim>{proof.claim}</Claim>
+                </div>
+              ),
+            )}
           </div>
         </Band>
 

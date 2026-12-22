@@ -46,9 +46,9 @@
    lead, H, December 13, 2026), not a band joined to the bar. Its corner, edge
    and lift are every overlay's, set once in `site.css` in the floating
    tokens; this says only what is the panel's alone. */
-/* Room for three columns. */
+/* Each panel is as wide as its own columns, up to the products' two. */
 .navPanel {
-  --megamenu-size: 64rem;
+  --megamenu-size: 42rem;
 }
 
 .navPanel::part(surface) {
@@ -103,14 +103,8 @@
   }
 }
 
-/* The two controls the bar drops on a narrow screen, as rows in the panel. */
-.navExtras {
-  border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
-  padding-block-start: var(--helix-space-md);
-}
-
-/* A row that matches the tree above it: same height, same inset, same quiet ink
-   until it is pointed at. */
+/* The control the bar drops on a narrow screen, as a row under the sections, in
+   quiet ink until it is pointed at. */
 .navExtra {
   all: unset;
   /* The rows' text on the drawer's edge, as the sections' is: the lit box
@@ -166,10 +160,8 @@
   padding: 0;
 }
 
-/* A product, and what sits under it, lit as one where the pointer is. */
+/* A product, lit where the pointer is. */
 .product {
-  --mark-size: 36px;
-
   border-radius: var(--helix-radii-md);
   margin-inline: calc(var(--helix-space-sm) * -1);
   padding: var(--helix-space-xs) var(--helix-space-sm);
@@ -206,7 +198,8 @@
   background-color: transparent;
 }
 
-.productLink > svg {
+.productLink > svg,
+.productLink > span:first-child {
   grid-row: span 2;
 }
 
@@ -221,7 +214,7 @@
   gap: var(--helix-space-sm);
 }
 
-.productLink > span {
+.productLink > span:last-child {
   color: var(--helix-color-foreground-muted);
   font-size: var(--helix-text-sm);
   line-height: 1.45;
@@ -229,54 +222,10 @@
   text-wrap: pretty;
 }
 
-/* The places, as quiet links under the line, starting where the line does.
-   In the page's own ink, so they read as links and the prose beside them
-   does not. */
-.places {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  font-size: var(--helix-text-sm);
-  gap: 0 var(--helix-space-md);
-  margin: var(--helix-space-xs) 0 0;
-  padding-inline-start: calc(var(--mark-size) + var(--helix-space-md));
-}
-
-/* **Quiet links**, one step below the line above (the owner, December 13,
-   2026): the line's muted ink taken a step toward the panel, at a regular
-   weight, so the name, its line and its places read in that order. The
-   page's ink with an underline where the pointer is. */
-.places a {
-  align-items: center;
-  block-size: auto;
-  color: color-mix(in oklab, var(--helix-color-foreground-muted) 85%, var(--helix-color-surface));
-  display: inline-flex;
-  gap: var(--helix-space-xs);
-  font-weight: var(--helix-weight-regular);
-  /* One line of text tall, where `helix-navigation a` gave each 32 pixels:
-     the places row was 32 tall for 13-pixel words, and every product 12
-     pixels taller than its contents. A coarse pointer gets its full target
-     back below. */
-  min-block-size: 0;
-  padding: 0;
-  text-decoration: none;
-  transition: color var(--helix-duration-fast) var(--helix-easing-standard);
-}
-
-.places a:hover,
-.places a[aria-current="page"] {
-  background-color: transparent;
-  color: var(--helix-color-foreground);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
-  text-underline-offset: 0.2em;
-}
-
 /* **The state tags, quiet** (queue row 788): a faint fill and the muted
    word, a step smaller than the name, so a tag says where a product stands
    without being read ahead of its name or taken for a link. */
-.productLink helix-tag,
-.places helix-tag {
+.productLink helix-tag {
   --helix-size-tag: 1.125rem;
   --helix-text-xs: 0.6875rem;
   --tag-background-color: color-mix(in oklab, var(--helix-color-foreground) 7%, transparent);
@@ -287,257 +236,162 @@
 /* **The focus ring outside the text.** The nav's rule draws it inward, which
    on these unpadded links cut the first and last letters. */
 .productLink:focus-visible,
-.places a:focus-visible,
-.featured:focus-visible,
+.links a:focus-visible,
 .sections a:focus-visible {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
   outline-offset: var(--helix-size-focus-offset);
 }
 
-/* **A finger's reach on a touch screen**: each place a full target tall,
-   with no gap between rows that it would only add to. */
-@media (pointer: coarse) {
-  .places {
-    row-gap: 0;
-  }
-
-  .places a {
-    align-items: center;
-    display: inline-flex;
-    min-block-size: var(--helix-size-target);
-  }
-}
-
-/* **Three columns, a column for each side** (the owner, December 13, 2026):
-   Developer Tools' three products stacked in the first, Apps' two in the
-   second, and the featured card in the third.
-
-   **Two rows the columns share**, the side's name and its list, so both
-   lists and the card start on one line whatever the names' heights. The card
-   sits in the list's row and starts level with Helix and Folio, which is what
-   the old three-column card missed by 16 pixels (round 1). */
-.products {
+/* **Two columns, side by side**, each its name over its list. */
+.columns {
   align-items: start;
   column-gap: var(--helix-space-xl);
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: auto auto;
-  inline-size: min(60rem, calc(100vw - 2 * var(--helix-space-2xl) - 2 * var(--helix-space-lg)));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.products > .group {
-  display: grid;
-  grid-row: 1 / span 2;
-  grid-template-rows: subgrid;
+.products {
+  inline-size: 38rem;
 }
 
-.products > .group:nth-child(2) {
-  grid-column: 2;
+.linkMenu {
+  inline-size: 21rem;
 }
 
-/* Four pixels between products, where the drawer's list has twelve: each
-   product's own padding already holds its hover wash apart from the next,
-   and twelve on top of it made a 123-pixel pitch (round 5). */
-.products .list {
+/* Four pixels between rows: each row's own padding already holds its hover
+   wash apart from the next. */
+.columns .list {
   gap: var(--helix-space-2xs);
 }
 
-/* **The featured card**, as tall as the first column, its picture taking
-   what the two lines under it leave: its top level with the marks beside it
-   and its bottom on Maps' row of places. A surface step and the ink of the
-   products, with the accent on the arrow alone. */
-.featured {
-  align-items: stretch;
-  align-self: stretch;
-  background-color: light-dark(
-    color-mix(in oklab, var(--helix-color-foreground) 3%, var(--helix-color-surface)),
-    color-mix(in oklab, var(--helix-color-foreground) 6%, var(--helix-color-surface))
-  );
+.columns .product {
+  padding: var(--helix-space-sm);
+}
+
+/* **A menu's plain links**, on the edge their column's name starts at. Undone
+   from `helix-navigation a` as the products' are. */
+.links li {
+  margin-inline: calc(var(--helix-space-sm) * -1);
+}
+
+.links a {
+  align-items: center;
   block-size: auto;
   border-radius: var(--helix-radii-md);
   color: var(--helix-color-foreground);
   display: flex;
-  flex-direction: column;
-  font-size: var(--helix-text-sm);
-  font-weight: var(--helix-weight-regular);
-  gap: var(--helix-space-2xs);
-  grid-column: 3;
-  grid-row: 2;
+  font-size: var(--helix-text-md);
+  font-weight: var(--helix-weight-medium);
   justify-content: start;
-  /* Inside each product's own padding, as the marks and places are. */
-  margin-block: var(--helix-space-xs);
-  overflow: hidden;
-  padding: 0 0 var(--helix-space-md);
-  text-align: start;
+  min-block-size: 2.25rem;
+  padding: 0 var(--helix-space-sm);
   text-decoration: none;
   transition: background-color var(--helix-duration-feedback) var(--helix-easing-feedback);
-  white-space: normal;
 }
 
-.featured:hover {
-  background-color: light-dark(
-    color-mix(in oklab, var(--helix-color-foreground) 6%, var(--helix-color-surface)),
-    color-mix(in oklab, var(--helix-color-foreground) 10%, var(--helix-color-surface))
+.links a:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--helix-color-foreground) light-dark(5%, 8%),
+    transparent
   );
 }
 
-/* **The picture: the session's two runs of steps at the size the app draws
-   them**, centered in the app's own ground and running to the card's edges.
-   Cropped to the steps alone, so nothing in it is cut off; one run left the
-   ground two-thirds empty. The
-   screenshot is 2,240 pixels of a 1,120-pixel window, so half its size is
-   the app's own, and the crop is in the screenshot's pixels. */
-.featuredShot {
-  align-items: center;
-  /* The screenshot's own ground in each mode. */
-  background: light-dark(#fff, #0a0a0a);
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: var(--helix-space-sm);
-  justify-content: center;
-  margin-block-end: var(--helix-space-sm);
-  min-block-size: calc(150px + var(--helix-space-sm) + 2 * var(--helix-space-md));
-}
-
-.featuredWindow {
-  block-size: calc(150px / 2);
-  display: block;
-  flex: none;
-  inline-size: calc(530px / 2);
-  overflow: hidden;
-  position: relative;
-}
-
-.featuredWindow img {
-  block-size: auto;
-  inline-size: calc(2240px / 2);
-  inset-block-start: calc(var(--shot-top) / -2);
-  inset-inline-start: calc(-600px / 2);
-  max-inline-size: none;
-  position: absolute;
-}
-
-.featured > strong,
-.featured > span:not(.featuredShot) {
-  padding-inline: var(--helix-space-md);
-}
-
-.featured > strong {
-  font-weight: var(--helix-weight-semibold);
-}
-
-.featured > span:not(.featuredShot) {
-  color: var(--helix-color-foreground-muted);
-  text-wrap: balance;
-}
-
-.featuredArrow {
+.links a[aria-current="page"],
+.productLink[aria-current="page"] > strong {
   color: var(--helix-color-accent);
-  display: inline-block;
-  transition: translate var(--helix-duration-fast) var(--helix-easing-standard);
 }
 
-.featured:hover .featuredArrow {
-  translate: 3px 0;
-}
-
-/* Light unless the site, or the system where the site was given no mode, is
-   dark: `AppShot`'s rules, for the card's picture. */
-.featuredShot .dark {
-  display: none;
-}
-
-[data-color-mode="dark"] .featuredShot .dark {
-  display: block;
-}
-
-[data-color-mode="dark"] .featuredShot .light {
-  display: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-color-mode]) .featuredShot .dark {
-    display: block;
-  }
-
-  :root:not([data-color-mode]) .featuredShot .light {
-    display: none;
+/* A finger's reach on a touch screen wide enough for the bar. */
+@media (pointer: coarse) {
+  .links a {
+    min-block-size: var(--helix-size-target);
   }
 }
 
-/* In the drawer: one column, the products as name and places, and the
-   sections after them as plain rows on the same edge. */
+/* In the drawer, a product is its mark and its name, centered on each other. */
 .navMenu .product {
   padding-block: var(--helix-space-2xs);
 }
 
-/* The drawer's rows have no line under the name, so the mark sits beside the
-   name alone, centered on it, and the places start right under the name. */
 .navMenu .productLink {
   align-items: center;
-  /* A finger's reach, as each place under it is. */
   min-block-size: var(--helix-size-target);
 }
 
-.navMenu .productLink > svg {
+.navMenu .productLink > svg,
+.navMenu .productLink > span:first-child {
   grid-row: auto;
-}
-
-.navMenu .places {
-  margin-block-start: 0;
-  row-gap: 0;
-}
-
-/* A finger's reach in the drawer, wherever it is: each place a full target
-   tall, **and a full target wide** (the owner, December 17, 2026). "Docs" is
-   30 pixels of text. The width is a press area past the word's end, so the
-   words keep their spacing: the area reaches 44 into the 16-pixel gap after
-   a short word, as a negative end margin would take back the space a wider
-   box added. */
-.navMenu .places a {
-  min-block-size: var(--helix-size-target);
-  position: relative;
-}
-
-.navMenu .places a::after {
-  content: "";
-  inset-block: 0;
-  inset-inline-start: 0;
-  min-inline-size: var(--helix-size-target);
-  inline-size: 100%;
-  position: absolute;
-}
-
-/* The places' targets reach up into the name's row, so the links sit under
-   the name as they do in the panel. */
-.navMenu .places {
-  margin-block-start: calc((var(--helix-size-target) - 1lh) / -2);
 }
 
 .navMenu .list {
   gap: 0;
 }
 
-.sections {
-  border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
-  gap: 0;
-  padding-block-start: var(--helix-space-sm);
+.navMenu .links a {
+  font-weight: var(--helix-weight-regular);
+  min-block-size: var(--helix-size-target);
 }
 
-.sections a {
+/* **The top level, a row each with a line between**, the three that open and
+   the two that go somewhere at one height and one size. */
+.sections {
+  gap: 0;
+}
+
+.sections > li {
+  border-block-end: var(--helix-border-thin) solid var(--helix-color-border);
+}
+
+.sections > li > a {
   align-items: center;
   border-radius: var(--helix-radii-sm);
   color: var(--helix-color-foreground);
   display: flex;
-  font-size: var(--helix-text-md);
-  font-weight: var(--helix-weight-regular);
-  min-block-size: var(--helix-size-target);
+  font-size: var(--helix-text-lg);
+  font-weight: var(--helix-weight-medium);
+  min-block-size: 3.25rem;
   text-decoration: none;
 }
 
-.sections a[aria-current="page"] {
+.sections > li > a[aria-current="page"] {
   color: var(--helix-color-accent);
+}
+
+.sections helix-accordion {
+  --accordion-item-font-size: var(--helix-text-lg);
+  --accordion-item-font-weight: var(--helix-weight-medium);
+  --accordion-item-padding: 0px;
+}
+
+.sections helix-accordion-item::part(trigger) {
+  align-items: center;
+  min-block-size: 3.25rem;
+}
+
+.sections helix-accordion-item::part(trigger):hover {
+  background: none;
+}
+
+.sections helix-accordion-item::part(chevron) {
+  align-self: center;
+  margin: 0;
+}
+
+.drawerProducts,
+.drawerLinks {
+  display: grid;
+  gap: var(--helix-space-md);
+  padding-block: var(--helix-space-2xs) var(--helix-space-md);
+}
+
+.drawerLinks {
+  column-gap: var(--helix-space-lg);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sections .groupName {
+  margin-block-end: var(--helix-space-2xs);
 }
 
 /* The drawer is the whole screen on a phone: a strip of the page beside it
