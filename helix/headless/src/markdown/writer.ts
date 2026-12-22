@@ -203,6 +203,9 @@ export class MarkdownWriter {
       .map((child) => (child as Element).outerHTML ?? child.textContent)
       .join('')
     if (children.length === nodes.length && served === nodes.map(nodeHtml).join('')) {
+      /* WebKit's parser splits text at 65,536 characters. Joined first, so
+         `adopt` only ever has to split. */
+      this.host.normalize()
       this.drawn = nodes.map((node, index) => adopt(children[index] as Node, node))
       return
     }
