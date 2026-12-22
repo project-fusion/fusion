@@ -82,6 +82,11 @@ const ROOM_WITHIN: Duration = Duration::from_secs(5);
 /// it a request is refused at once, as one that waited would hold a place.
 const EACH: usize = 64;
 
+/// The most of the [`WORKING`] places the sign-ins exchanged for a token hold
+/// together. Nobody is known yet, so they count against no organization, and
+/// a flood of them leaves the rest of the places to people signed in.
+const SIGNING_IN: usize = 64;
+
 /// How long [`serve`] waits after a connection could not be accepted, as
 /// when the process has no files left to open.
 const ACCEPT_AGAIN: Duration = Duration::from_millis(100);
@@ -109,6 +114,10 @@ pub struct Server {
     working: Arc<tokio::sync::Semaphore>,
     /// How many of those places each organization's requests hold.
     shares: Mutex<HashMap<Uuid, usize>>,
+    /// Room for the sign-ins exchanged for a token.
+    signing_in: tokio::sync::Semaphore,
+    /// What each account holds open and asks.
+    accounts: crate::accounts::Accounts,
     /// Where a client signs in and a person approves, where the host said
     /// so with [`Server::signing_in`].
     door: Option<Door>,
@@ -215,6 +224,8 @@ impl Server {
             me: std::sync::OnceLock::new(),
             working: Arc::new(tokio::sync::Semaphore::new(WORKING)),
             shares: Mutex::default(),
+            signing_in: tokio::sync::Semaphore::new(SIGNING_IN),
+            accounts: crate::accounts::Accounts::default(),
             door: None,
         }
     }
@@ -501,13 +512,27 @@ impl Server {
         ))
     }
 
-    /// [`Server::exchange`], laid out by itself, as [`Server::boxed`] is.
+    /// What each account holds open and asks.
+    pub(crate) fn each_account(&self) -> &crate::accounts::Accounts {
+        &self.accounts
+    }
+
+    /// [`Server::exchange`], laid out by itself, as [`Server::boxed`] is, in
+    /// one of the [`SIGNING_IN`] places: refused at once where none is free,
+    /// as one that waited would hold a place everyone shares.
     fn exchanged<'a>(
         &'a self,
         request: &'a Request<Bytes>,
         kind: Kind,
     ) -> Boxed<'a, Result<Response<Body>, Refusal>> {
-        Box::pin(self.exchange(request, kind))
+        Box::pin(async move {
+            let Ok(_place) = self.signing_in.try_acquire() else {
+                return Err(Refusal::unavailable(
+                    "Too many people are signing in at once. Try again in a moment.",
+                ));
+            };
+            self.exchange(request, kind).await
+        })
     }
 
     /// `POST /v1/token` and `POST /v1/view-token`: a platform sign-in, in

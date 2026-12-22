@@ -175,7 +175,13 @@ pub struct Worker {
     /// When each organization with nothing to consolidate was last asked
     /// for facts to re-embed, so an idle one is asked now and then.
     looked: Mutex<HashMap<Uuid, Instant>>,
+    /// When each organization's rows past their use were last deleted.
+    pruned: Mutex<HashMap<Uuid, Instant>>,
 }
+
+/// How often an organization's rows past their use are deleted
+/// ([`crate::reads::prune`]).
+const PRUNE_EVERY: Duration = Duration::from_secs(3_600);
 
 /// How long a batch the balance could not cover waits before a worker claims
 /// it again, and a fact the embedding model refused before it is tried again.
@@ -293,6 +299,7 @@ impl Worker {
             hourly: 2_000,
             refused: Mutex::new(HashMap::new()),
             looked: Mutex::new(HashMap::new()),
+            pruned: Mutex::new(HashMap::new()),
         }
     }
 
@@ -615,7 +622,7 @@ impl Worker {
         if claimed.is_empty() {
             return Ok(0);
         }
-        let groups = self.contest_groups(store, &held, &claimed).await?;
+        let groups = self.contest_groups(store, &claimed).await?;
         let options = contest::Options::default();
         if !groups
             .iter()
@@ -688,21 +695,15 @@ impl Worker {
 
     /// The facts `claimed` names, grouped for [`Worker::contests`]: each
     /// person's own facts with that person's current facts, and every claimed
-    /// fact with every current fact, each list in the order written.
+    /// fact with every current fact of its scope, each list in the order
+    /// written.
     async fn contest_groups(
         &self,
         store: &Postgres,
-        held: &fusion_cortex_core::postgres::Database,
         claimed: &[Uuid],
     ) -> Result<Vec<(Option<String>, Vec<Fact>, Vec<Fact>)>> {
-        let order = crate::contests::written(held)
-            .await
-            .map_err(|refusal| Error::Storage(refusal.message))?;
-        let position: std::collections::HashMap<Uuid, usize> =
-            order.iter().enumerate().map(|(at, id)| (*id, at)).collect();
-        let mut current = store.current_facts().await?;
-        current.retain(|fact| position.contains_key(&fact.id.0));
-        current.sort_by_key(|fact| position[&fact.id.0]);
+        let named: Vec<Id> = claimed.iter().copied().map(Id).collect();
+        let current = store.current_beside(&named).await?;
         let ids: Vec<Id> = current.iter().map(|fact| fact.id).collect();
         let owners = store.owners(&ids).await?;
         // A source's fact, or one whose owner is not known, is no person's.
@@ -873,6 +874,24 @@ impl Worker {
             .await
             .map_err(|refusal| Error::Storage(refusal.message))?;
         crate::trusted::rehold(&held, store, Some(self.authorizer.as_ref()), organization).await;
+        let due = {
+            let mut pruned = self
+                .pruned
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let due = pruned
+                .get(&organization)
+                .is_none_or(|last| last.elapsed() >= PRUNE_EVERY);
+            if due {
+                pruned.insert(organization, Instant::now());
+            }
+            due
+        };
+        if due {
+            if let Err(error) = crate::reads::prune(&held).await {
+                crate::logged::error(&error);
+            }
+        }
         // An old text whose new one was forgotten waits for nothing.
         for (source, key, episode, old) in crate::sources::stranded(&held).await.unwrap_or_default()
         {

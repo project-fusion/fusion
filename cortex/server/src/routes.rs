@@ -71,6 +71,14 @@ const FORGET_STEP: usize = sources::ITEMS;
 /// The most scopes one `GET graph` names.
 pub const GRAPH_SCOPES: usize = 200;
 
+/// The most reinforcements `why` lists of one fact, the newest: the answer
+/// says how many there are.
+pub const REINFORCEMENTS: usize = 100;
+
+/// The most questions one account asks `nearest` in a minute: each may pay
+/// for an embedding.
+pub const QUESTIONS: usize = 120;
+
 /// The most facts and episodes one `GET graph` sends, superseded facts
 /// included: past it the route refuses, for the caller to name fewer scopes.
 pub const GRAPH_MOST: usize = 50_000;
@@ -1234,18 +1242,20 @@ impl Server {
             .await
             .map_err(stored)?
             .ok_or_else(|| Refusal::not_found("No such fact."))?;
-        let mut sources = Vec::new();
-        for episode in &fact.derived_from {
-            if let Some(found) = on.store.episode(*episode).await.map_err(stored)? {
-                sources.push(episode_json(&found));
-            }
-        }
-        let mut reinforcements = Vec::new();
-        for episode in &fact.reinforced_by {
-            if let Some(found) = on.store.episode(*episode).await.map_err(stored)? {
-                reinforcements.push(episode_json(&found));
-            }
-        }
+        // The newest of a fact many people restated, and how many there are.
+        let skipped = fact.reinforced_by.len().saturating_sub(REINFORCEMENTS);
+        let shown = &fact.reinforced_by[skipped..];
+        let read = on
+            .store
+            .episodes_in(&[fact.derived_from.as_slice(), shown].concat())
+            .await
+            .map_err(stored)?;
+        let listed = |ids: &[Id]| -> Vec<Value> {
+            ids.iter()
+                .filter_map(|id| read.get(id).map(episode_json))
+                .collect()
+        };
+        let (sources, reinforcements) = (listed(&fact.derived_from), listed(shown));
         // A policy's trust names the policy, never a person's yes.
         let episodes: Vec<Id> = fact
             .derived_from
@@ -1286,6 +1296,7 @@ impl Server {
                 "fact": shown,
                 "sources": sources,
                 "reinforcements": reinforcements,
+                "reinforcements_total": fact.reinforced_by.len(),
                 "policy": policy,
             }),
         ))
@@ -1568,9 +1579,15 @@ impl Server {
             ));
         }
         let mut listed = Vec::new();
-        for one in trusted::recent(&on.held).await? {
+        let recent = trusted::recent(&on.held).await?;
+        let named: Vec<Id> = recent
+            .iter()
+            .flat_map(|one| one.facts.iter().copied().map(Id))
+            .collect();
+        let read = on.store.facts_in(&named).await.map_err(stored)?;
+        for one in recent {
             for fact in &one.facts {
-                let Some(found) = on.store.fact(Id(*fact)).await.map_err(stored)? else {
+                let Some(found) = read.get(&Id(*fact)) else {
                     continue;
                 };
                 if found.superseded_by.is_some() {
@@ -1615,30 +1632,26 @@ impl Server {
                 "No trust policy holds that fact trusted now.",
             ));
         };
-        for other in on
+        let resting = on
             .store
             .derived_from(&[Id(one.episode)])
             .await
+            .map_err(stored)?;
+        let behind: Vec<Id> = on
+            .store
+            .facts_in(&resting)
+            .await
             .map_err(stored)?
-        {
-            let Some(other) = on.store.fact(other).await.map_err(stored)? else {
-                continue;
-            };
-            for episode in other.derived_from.iter().chain(other.reinforced_by.iter()) {
-                let vouched = on
-                    .store
-                    .episode(*episode)
-                    .await
-                    .map_err(stored)?
-                    .is_some_and(|read| read.trust == Trust::Person);
-                if vouched {
-                    return Err(Refusal::new(
-                        409,
-                        "vouched",
-                        "Someone confirmed a fact drawn from the same item: forget it on its own page.",
-                    ));
-                }
-            }
+            .into_values()
+            .flat_map(|other| [other.derived_from, other.reinforced_by].concat())
+            .collect();
+        let read = on.store.episodes_in(&behind).await.map_err(stored)?;
+        if read.values().any(|read| read.trust == Trust::Person) {
+            return Err(Refusal::new(
+                409,
+                "vouched",
+                "Someone confirmed a fact drawn from the same item: forget it on its own page.",
+            ));
         }
         let gone = Self::forget_items(on, &[Id(one.episode)], true).await?;
         let stopped = trusted::forgotten(&on.held, one.episode, &one.source).await?;
@@ -1717,13 +1730,11 @@ impl Server {
         }
         let ids: Vec<Id> = ids.into_iter().map(Id).collect();
         let owners = on.store.owners(&ids).await.map_err(stored)?;
+        let mut read = on.store.facts_in(&ids).await.map_err(stored)?;
         let mut found = Vec::with_capacity(ids.len());
         for id in ids {
-            let fact = on
-                .store
-                .fact(id)
-                .await
-                .map_err(stored)?
+            let fact = read
+                .remove(&id)
                 .filter(|fact| fact.superseded_by.is_none())
                 .ok_or_else(|| {
                     Refusal::new(
@@ -1830,43 +1841,32 @@ impl Server {
                 "Someone vouched for one of the facts: only held facts are forgotten together.",
             ));
         }
-        let mut episodes: Vec<Uuid> = Vec::new();
-        for fact in &facts {
-            for &episode in &fact.derived_from {
-                if episodes.contains(&episode.0) {
-                    continue;
-                }
-                let quoted = on
-                    .store
-                    .episode(episode)
-                    .await
-                    .map_err(stored)?
-                    .and_then(|found| found.author)
-                    .is_some_and(|author| from_source(&author));
-                if quoted {
-                    episodes.push(episode.0);
-                }
-            }
-        }
+        let behind: Vec<Id> = facts
+            .iter()
+            .flat_map(|fact| fact.derived_from.iter().copied())
+            .collect();
+        let quoted: Vec<Id> = on
+            .store
+            .episodes_in(&behind)
+            .await
+            .map_err(stored)?
+            .into_values()
+            .filter(|found| found.author.as_deref().is_some_and(from_source))
+            .map(|found| found.id)
+            .collect();
         // An episode can support more facts than were chosen, such as one a
         // person confirmed: forgetting it would take those too, unseen.
         let chosen: Vec<Id> = facts.iter().map(|fact| fact.id).collect();
-        let quoted: Vec<Id> = episodes.iter().copied().map(Id).collect();
-        let resting = on.store.derived_from(&quoted).await.map_err(stored)?;
-        let mut shared = false;
-        for fact in resting.iter().filter(|fact| !chosen.contains(fact)) {
-            // A superseded fact is history, which forgetting an episode takes as one forget does.
-            if on
-                .store
-                .fact(*fact)
-                .await
-                .map_err(stored)?
-                .is_some_and(|other| other.superseded_by.is_none())
-            {
-                shared = true;
-                break;
-            }
-        }
+        let mut resting = on.store.derived_from(&quoted).await.map_err(stored)?;
+        resting.retain(|fact| !chosen.contains(fact));
+        // A superseded fact is history, which forgetting an episode takes as one forget does.
+        let shared = on
+            .store
+            .facts_in(&resting)
+            .await
+            .map_err(stored)?
+            .values()
+            .any(|other| other.superseded_by.is_none());
         if shared {
             return Err(Refusal::new(
                 409,
@@ -2071,9 +2071,13 @@ impl Server {
             None => numbered(&query(on.request), "after")?.unwrap_or(0),
         }
         .max(0);
+        let open = self
+            .each_account()
+            .opens(on.caller.organization, &on.caller.account)?;
         let channel = on.store.channel().await.map_err(stored)?;
         let wake = self.notifier().subscribe(&channel);
         Ok(crate::stream::follow(
+            open,
             on.store,
             self.authorizer_shared(),
             on.caller,
@@ -2541,6 +2545,13 @@ impl Server {
                 "Shared memory holds organization and project scopes only.",
             ));
         }
+        if scopes.len() > GRAPH_SCOPES {
+            return Err(bad(format!(
+                "Name at most {GRAPH_SCOPES} scopes at a time."
+            )));
+        }
+        self.each_account()
+            .asks(on.caller.organization, &on.caller.account)?;
         let most = asked.most.unwrap_or(10).clamp(1, 50);
         let settings = self
             .authorizer()

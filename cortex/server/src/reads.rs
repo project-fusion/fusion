@@ -26,6 +26,50 @@ fn failed<E: std::error::Error + 'static>(error: E) -> Refusal {
     crate::logged::failed(&error, "The read could not be logged.")
 }
 
+/// How long a read stays on the log: more than a year, so a year's reads can
+/// be looked back on whole.
+pub(crate) const READS_KEPT_DAYS: i32 = 400;
+
+/// How long a source's writes are counted: its longest limit is a day's, and
+/// each item keeps its own batch.
+pub(crate) const WRITES_KEPT_DAYS: i32 = 30;
+
+/// Deletes the rows nothing reads any more: reads and sources' writes past
+/// their time, and the contest checks of facts that are gone.
+///
+/// # Errors
+///
+/// [`fusion_cortex_core::Error::Storage`] where the tables cannot be written.
+pub(crate) async fn prune(held: &Database) -> fusion_cortex_core::Result<()> {
+    let mut tx = held.begin().await?;
+    for (sql, days) in [
+        (
+            "DELETE FROM reads WHERE at < now() - make_interval(days => $1)",
+            READS_KEPT_DAYS,
+        ),
+        (
+            "DELETE FROM source_writes WHERE written_at < now() - make_interval(days => $1)",
+            WRITES_KEPT_DAYS,
+        ),
+    ] {
+        sqlx::query(sql)
+            .bind(days)
+            .execute(&mut *tx)
+            .await
+            .map_err(fusion_cortex_core::postgres::storage_error)?;
+    }
+    sqlx::query(
+        "DELETE FROM contest_checks c
+             WHERE NOT EXISTS (SELECT 1 FROM facts f WHERE f.id = c.fact)",
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(fusion_cortex_core::postgres::storage_error)?;
+    tx.commit()
+        .await
+        .map_err(fusion_cortex_core::postgres::storage_error)
+}
+
 /// Records that `caller` read `facts` through `route`.
 ///
 /// # Errors

@@ -1660,3 +1660,79 @@ async fn a_busy_store_on_the_third_answered_try_does_not_stop_the_item() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn an_operator_sees_an_outage_and_puts_back_only_what_no_model_read() {
+    use fusion_cortex_server::unread::{resume, standing, Standing, LASTING};
+    let (models, _) = answering(Vec::new());
+    within(models, |world| async move {
+        for text in ["One.", "Two.", "Three.", "Four.", "Five."] {
+            world.share("bob", text).await;
+        }
+        let held = world.stores.held(world.organization).unwrap();
+        assert_eq!(standing(&held).await.unwrap(), Standing::default());
+
+        // One failing for hours, three stopped, and one failed once.
+        sql(
+            &world,
+            &format!(
+                "INSERT INTO unread_items (episode, tries, answered, reason, failed_at, stopped_at)
+                     SELECT id, CASE place WHEN 1 THEN {LASTING} WHEN 5 THEN 1 ELSE 8 END, 0,
+                         CASE place WHEN 3 THEN 'store' WHEN 4 THEN 'unreadable'
+                             ELSE 'unanswered' END,
+                         now(), CASE WHEN place BETWEEN 2 AND 4 THEN now() END
+                     FROM (SELECT id, row_number() OVER (ORDER BY seq) AS place FROM episodes) e"
+            ),
+        )
+        .await;
+        let stands = |unanswered, stopped| Standing {
+            unanswered,
+            stopped,
+        };
+        assert_eq!(standing(&held).await.unwrap(), stands(1, 2));
+
+        assert_eq!(resume(&held, 1).await.unwrap(), 1, "a step at a time");
+        assert_eq!(standing(&held).await.unwrap(), stands(1, 1));
+        assert_eq!(resume(&held, 10).await.unwrap(), 1);
+        assert_eq!(resume(&held, 10).await.unwrap(), 0);
+        let mut transaction = held.begin().await.unwrap();
+        let left: Vec<String> =
+            sqlx::query_scalar("SELECT reason FROM unread_items WHERE stopped_at IS NOT NULL")
+                .fetch_all(&mut *transaction)
+                .await
+                .unwrap();
+        assert_eq!(left, ["unreadable"], "a person decides on one paid for");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_pass_deletes_the_rows_nothing_reads_and_keeps_the_rest() {
+    let (models, _) = answering(Vec::new());
+    within(Arc::clone(&models), |world| async move {
+        sql(
+            &world,
+            "INSERT INTO reads (at, author, kind, route, facts) VALUES
+                 (now() - interval '401 days', 'bob', 'member', 'facts', '{}'),
+                 (now() - interval '399 days', 'bob', 'member', 'facts', '{}');
+             INSERT INTO source_writes (source, batch, items, written_at) VALUES
+                 ('github', gen_random_uuid(), 1, now() - interval '31 days'),
+                 ('github', gen_random_uuid(), 1, now() - interval '1 hour');
+             INSERT INTO contest_checks (fact, checked_at) VALUES (gen_random_uuid(), now())",
+        )
+        .await;
+        let worker = world.worker(models, Arc::new(Unmetered));
+        worker.pass(world.organization).await.unwrap();
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        let left: (i64, i64, i64) = sqlx::query_as(
+            "SELECT (SELECT COUNT(*) FROM reads), (SELECT COUNT(*) FROM source_writes),
+                 (SELECT COUNT(*) FROM contest_checks)",
+        )
+        .fetch_one(&mut *transaction)
+        .await
+        .unwrap();
+        assert_eq!(left, (1, 1, 0));
+    })
+    .await;
+}
