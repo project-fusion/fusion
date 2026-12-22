@@ -2,8 +2,8 @@ import {
   AriaForwardController,
   auditName,
   autofocusTarget,
+  BackdropPress,
   CommandController,
-  coversPress,
   customElement,
   drawDismiss,
   drawDismissGlyph,
@@ -534,32 +534,12 @@ export class HelixHeadlessDialog extends MixinControllerOpen(HelixElement) {
     }
   }
 
-  /**
-   * A press on the backdrop, which lands on the dialog element itself.
-   *
-   * **The target alone is not enough.** A modal `<dialog>` attributes backdrop
-   * clicks to itself, which is the usual trick, and this panel also carries
-   * `--dialog-padding` of padding: a press in that padding has the same target
-   * as a press on the backdrop, so the trick alone closes a dialog when a reader
-   * clicks just inside its own edge. So the point is compared against the
-   * panel's box. `Drawer` does the same.
-   */
+  /** Which presses are on the backdrop. `Drawer` asks the same. */
+  private readonly press = new BackdropPress(() => this.dialog)
+
+  /** A press on the backdrop, which lands on the dialog element itself. */
   private readonly handleBackdrop = (event: MouseEvent): void => {
-    const panel = this.dialog
-    if (!panel || event.target !== panel) {
-      return
-    }
-    /* A press on a toast kept above the backdrop is not one on the backdrop. */
-    if (coversPress(event)) {
-      return
-    }
-    const box = panel.getBoundingClientRect()
-    if (
-      event.clientX >= box.left &&
-      event.clientX <= box.right &&
-      event.clientY >= box.top &&
-      event.clientY <= box.bottom
-    ) {
+    if (!this.press.ended(event)) {
       return
     }
     if (this.persistent || this.closedBy === 'none' || this.closedBy === 'closerequest') {
@@ -656,6 +636,7 @@ export class HelixHeadlessDialog extends MixinControllerOpen(HelixElement) {
       @cancel=${this.handleCancel}
       @click=${this.handleBackdrop}
       @close=${this.handleClose}
+      @pointerdown=${this.press}
     >
       <slot name="icon"></slot>
       <slot name="header" part="header" @slotchange=${this.nameByHeader}></slot>

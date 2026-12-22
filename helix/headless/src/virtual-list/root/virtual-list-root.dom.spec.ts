@@ -376,6 +376,22 @@ describe('placing rows by what they came to', () => {
     second.style.blockSize = ''
   })
 
+  inBrowser('and still does after the list is moved in the page', async () => {
+    const host = await fed(named(200))
+    host.measured = true
+    await settle(host)
+    const before = drawn(host).length
+    document.body.append(document.createElement('div'))
+    document.body.lastElementChild?.append(host)
+    await settle(host)
+    const second = host.querySelector('[data-index="1"]') as HTMLElement
+    second.style.blockSize = '20rem'
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await settle(host)
+    expect(drawn(host).length).toBeLessThan(before)
+    second.style.blockSize = ''
+  })
+
   /* Measured rows shorter than their estimates shrink the content at the end
      of the set, and the box pulls its offset up to match. The list read that
      as the reader scrolling and moved its window up a second time, so End left

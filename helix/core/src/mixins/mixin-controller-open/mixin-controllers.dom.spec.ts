@@ -88,6 +88,7 @@ const KINDS: Kind[] = [
 beforeAll(async () => {
   registerDom()
   const { HelixElement } = await import('../../helix-element/helix-element.js')
+  const { HelixFormElement } = await import('../../helix-form-element/helix-form-element.js')
   const { MixinControllerOpen } = await import('./mixin-controller-open.js')
   const { MixinControllerChecked } = await import(
     '../mixin-controller-checked/mixin-controller-checked.js'
@@ -96,7 +97,7 @@ beforeAll(async () => {
     '../mixin-controller-active/mixin-controller-active.js'
   )
   customElements.define('probe-open', class extends MixinControllerOpen(HelixElement) {})
-  customElements.define('probe-checked', class extends MixinControllerChecked(HelixElement) {})
+  customElements.define('probe-checked', class extends MixinControllerChecked(HelixFormElement) {})
   customElements.define('probe-active', class extends MixinControllerActive(HelixElement) {})
 })
 

@@ -162,6 +162,18 @@ describe('a press on the drawer', () => {
     await drawer.updateComplete
     expect(drawer.open).toBe(false)
   })
+
+  test('that began in the panel, as a text selection does, and ended beside it leaves it open', async () => {
+    const drawer = (await mount(markup)) as Updatable
+    drawer.requestOpen(true)
+    await drawer.updateComplete
+    const panel = part(drawer, 'panel') as HTMLElement
+    const box = panel.getBoundingClientRect()
+    part(drawer, 'content')?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+    press(panel, box.left - 10, box.top)
+    await drawer.updateComplete
+    expect(drawer.open).toBe(true)
+  })
 })
 
 describe('a drawer that is not modal', () => {

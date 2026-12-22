@@ -352,6 +352,18 @@ describe('splitter crossings', () => {
     expect(corner(within)).toBeNull()
   })
 
+  test('a right press on the corner starts no drag', async () => {
+    const [host, within] = await nested()
+    corner(host)?.dispatchEvent(
+      new (globalThis as unknown as { PointerEvent: typeof MouseEvent }).PointerEvent(
+        'pointerdown',
+        { bubbles: true, button: 2, cancelable: true },
+      ),
+    )
+    await host.updateComplete
+    expect([hasState(host, 'dragging'), hasState(within, 'dragging')]).toEqual([false, false])
+  })
+
   test('the corner is named, and named for what it does rather than what it is', async () => {
     /* It moves both dividers at once, which no other control here does, and it
        is a bare box with a `role="separator"`: a reader arrowing onto it is

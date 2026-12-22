@@ -1415,6 +1415,10 @@ export class HelixHeadlessSplitter extends HelixElement {
   }
 
   private readonly handleCornerDown = (event: PointerEvent): void => {
+    /* The main button only, as on the divider. */
+    if (event.button !== 0) {
+      return
+    }
     const handle = event.currentTarget as HTMLElement
     const crossing = this.crossings[Number(handle.dataset.cross)]
     if (!crossing) {

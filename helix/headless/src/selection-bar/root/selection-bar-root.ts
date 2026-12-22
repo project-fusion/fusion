@@ -1,5 +1,13 @@
-import { customElement, formatWords, HelixElement, words } from '@fusion.dev/helix-core'
-import { html, type TemplateResult } from 'lit'
+import {
+  customElement,
+  deepActiveElement,
+  deepContains,
+  focusableElements,
+  formatWords,
+  HelixElement,
+  words,
+} from '@fusion.dev/helix-core'
+import { html, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
 import { TableBinding, type ToolTable } from '../../data-table/binding.js'
 
@@ -81,6 +89,35 @@ export class HelixHeadlessSelectionBar extends HelixElement {
   /** Unselects every row, as Clear does. Returns whether the selection changed. */
   clear(): boolean {
     return this.table?.selectRows([]) ?? false
+  }
+
+  /** What held focus in the bar as this update began. */
+  private held: Element | undefined
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed)
+    const active = this.hasUpdated ? deepActiveElement() : null
+    this.held = active && deepContains(this, active) ? active : undefined
+  }
+
+  /**
+   * Moves focus to the table where clearing the selection hid what held it.
+   *
+   * Clear hides itself, and in the table's `selection` slot the whole bar goes
+   * with it. Focus fell to the page's body, and the next Tab started from the
+   * top of the page.
+   */
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed)
+    const { held, table } = this
+    this.held = undefined
+    if (!held || !table || this.count > 0 || held.checkVisibility?.() !== false) {
+      return
+    }
+    const stop =
+      table.shadowRoot?.querySelector<HTMLElement>('[part~="table"] [tabindex="0"]') ??
+      focusableElements(table).find((one) => !deepContains(this, one))
+    stop?.focus({ preventScroll: true })
   }
 
   /* **Clear only while something is selected.** With nothing selected the bar

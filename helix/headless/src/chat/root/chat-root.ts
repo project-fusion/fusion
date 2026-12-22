@@ -5,7 +5,10 @@ import {
   ChildrenController,
   customElement,
   deepActiveElement,
+  deepContains,
   drawIcon,
+  drawNow,
+  FollowEnd,
   focusableElements,
   formatWords,
   HelixBeforePinEvent,
@@ -475,6 +478,9 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
   set pinned(next: boolean) {
     const previous = this.pinned
     this.pinnedState = next
+    if (next && !previous) {
+      this.end.release()
+    }
     this.requestUpdate('pinned', previous)
   }
 
@@ -580,8 +586,8 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
   /** The frame `watchSizes` will observe in, while one is booked. */
   private watchFrame = 0
 
-  /** The scroll offset this element last set, which the reader has not moved from. */
-  private stuckAt = -1
+  /** Keeps the log at its newest turn, and knows when the reader has scrolled up from it. */
+  private readonly end = new FollowEnd(() => this.log)
 
   /** The turn at the top of the reader's view, and how far below the top it sat. */
   private anchor: { at: number; id: unknown; offset: number } | undefined = undefined
@@ -604,8 +610,9 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
   private readonly virtualize = new VirtualizeController(this, {
     /* `restore` holds the turn being read while the log is still, and the
        controller holds it while the reader scrolls, when `restore` writes
-       nothing. Pinned, the bottom is followed and neither holds. */
-    anchor: () => !this.pinned && this.virtualize.scrolling(),
+       nothing. Pinned, the bottom is followed and neither holds, unless the
+       reader has just scrolled up from it. */
+    anchor: () => (!this.pinned || this.end.left()) && this.virtualize.scrolling(),
     container: () => (this.fed ? this.log : null),
     count: () => this.turns.length,
     estimate: () => HelixHeadlessChat.ESTIMATE,
@@ -750,28 +757,50 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
    * a reader asking to go to the bottom means.
    */
   resume(): void {
-    this.stick()
+    this.end.stick()
     this.requestPinned(true)
   }
 
   /**
-   * Scrolls to the bottom, and remembers where that was.
+   * Follows the newest turn while pinned, and answers whether it did.
    *
-   * **At once, whatever `scroll-behavior` the page gives the log.** Pinned,
-   * this runs on every update, every token of a streaming turn included, and a
+   * **Not once the reader has scrolled up**, however little: a turn that grows
+   * then takes them further from the bottom, and past `threshold` the
+   * transcript is unpinned. A consumer who refuses that keeps the bottom.
+   *
+   * At once, whatever `scroll-behavior` the page gives the log. Pinned, this
+   * runs on every update, every token of a streaming turn included, and a
    * smooth scroll sent again each time never arrives: in WebKit, a log that had
    * streamed for a second under `scroll-behavior: smooth` rested 6 pixels short
-   * of the bottom, and `stuckAt` held where each scroll began.
+   * of the bottom.
+   *
+   * `observed` is a call from a resize observer, which unpins in the next
+   * frame. The render that shows the way back resizes what is still being
+   * observed, and WebKit reported "ResizeObserver loop completed with
+   * undelivered notifications".
    */
-  private stick(): void {
-    const log = this.log
-    if (log) {
-      if (typeof log.scrollTo === 'function') {
-        log.scrollTo({ behavior: 'instant', top: log.scrollHeight })
+  private follow(observed = false): boolean {
+    if (!this.pinned) {
+      return false
+    }
+    if (!this.end.left()) {
+      this.end.stick()
+      return true
+    }
+    if (!this.atBottom) {
+      if (observed) {
+        requestAnimationFrame(() => this.follow())
       } else {
-        log.scrollTop = log.scrollHeight
+        this.letGo()
       }
-      this.stuckAt = log.scrollTop
+    }
+    return false
+  }
+
+  /** Asks to unpin for a reader who scrolled up, and keeps the bottom where that is refused. */
+  private letGo(): void {
+    if (!this.requestPinned(false)) {
+      this.end.release()
     }
   }
 
@@ -791,6 +820,9 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
       apply: (value) => {
         const previous = this.pinned
         this.pinnedState = value
+        if (value) {
+          this.end.release()
+        }
         this.requestUpdate('pinned', previous)
         this.dispatchEvent(new HelixPinEvent({ value: String(value) }))
       },
@@ -939,6 +971,14 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
   private reachHistory(): void {
     const log = this.log
     if (this.opening || this.history !== 'more' || !log) {
+      return
+    }
+    /* **Not between two renders of a window that is still settling, and not
+       while the chat is hidden.** Turns handed over after load are drawn over
+       two renders, and in the first the log holds nothing and stands at its
+       top. A hidden log reads its offset as zero. Each asked for history nobody
+       had scrolled to. */
+    if ((this.fed && this.isUpdatePending) || this.checkVisibility?.() === false) {
       return
     }
     if (log.scrollTop > Math.max(0, this.threshold)) {
@@ -1106,9 +1146,7 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
    */
   private readonly handleResize = (): void => {
     this.markScroller()
-    if (this.pinned) {
-      this.stick()
-    } else {
+    if (!this.follow(true)) {
       /* A fed turn that changed size is measured now, so a reader who is
          scrolling is held by the controller in this frame and not moved back
          a render later. */
@@ -1118,6 +1156,11 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
       this.restore()
     }
     this.remember()
+  }
+
+  /** A key that scrolls the log up is the reader leaving its end, heard before the log moves. */
+  private readonly handleLogKey = (event: KeyboardEvent): void => {
+    this.end.pressed(event)
   }
 
   /**
@@ -1144,6 +1187,11 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
     this.addEventListener('keydown', this.handleKeydown)
     this.addEventListener('focusin', this.handleFocusIn)
     this.addEventListener('focusout', this.handleFocusOut)
+    /* Moved in the page: the log is back at its start and nothing watches the
+       turns' sizes until an update. */
+    if (this.hasUpdated) {
+      this.requestUpdate()
+    }
     this.settling = new MutationObserver(this.handleSettle)
     this.settling.observe(this, { attributeFilter: ['state'], subtree: true })
     /* Children a parser is still adding when this upgrades are the transcript
@@ -1175,6 +1223,9 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
     this.settling = undefined
     this.grower?.disconnect()
     this.watched = []
+    /* A box taken out of the page comes back scrolled to its start, which is
+       not the reader scrolling up. */
+    this.end.release()
     if (this.watchFrame !== 0) {
       cancelAnimationFrame(this.watchFrame)
       this.watchFrame = 0
@@ -1198,8 +1249,13 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
         this.said += 1
       }
     }
+    /* Asked before the render, which can move the box itself. */
+    this.end.left()
+    if (changed.has('pinned') && this.pinned) {
+      this.keepFocus()
+    }
     if (changed.has('turns')) {
-      this.follow(changed.get('turns') as readonly ChatTurn[] | undefined)
+      this.track(changed.get('turns') as readonly ChatTurn[] | undefined)
     }
     this.warnMixed()
     this.toggleState('pinned', this.pinned)
@@ -1209,6 +1265,23 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
       'empty',
       this.childrenKnown && this.turns.length === 0 && this.messages.length === 0,
     )
+  }
+
+  /**
+   * Moves focus from the way back to the log, before the render that hides it.
+   * Hidden with focus in it, the way back dropped focus to the page's body, and
+   * the next Tab started from the top of the page.
+   */
+  private keepFocus(): void {
+    const slot = this.renderRoot?.querySelector?.<HTMLSlotElement>('slot[name="resume"]')
+    const active = deepActiveElement()
+    if (
+      slot &&
+      active &&
+      [slot, ...slot.assignedElements()].some((one) => deepContains(one, active))
+    ) {
+      this.log?.focus({ preventScroll: true })
+    }
   }
 
   /** Whether the chat has said it was given turns both ways. */
@@ -1235,7 +1308,7 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
    * means the set was trimmed or replaced, and a measurement that now names a
    * different turn is worse than the estimate.
    */
-  private follow(previous: readonly ChatTurn[] | undefined): void {
+  private track(previous: readonly ChatTurn[] | undefined): void {
     if (!previous?.length || this.turns.length === 0) {
       return
     }
@@ -1248,15 +1321,24 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
     }
   }
 
+  /**
+   * Draws each turn with the render that placed it, before anything is measured.
+   * See `drawNow`.
+   */
+  protected override update(changed: PropertyValues): void {
+    super.update(changed)
+    for (const { element } of this.drawn()) {
+      drawNow(element.firstElementChild)
+    }
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed)
     this.assign()
     this.tellTurns()
     /* After the render that added the turn, because the scroll height it is
        being sent to does not exist until then. */
-    if (this.pinned) {
-      this.stick()
-    } else {
+    if (!this.follow()) {
       this.restore()
     }
     if (this.fed) {
@@ -1579,6 +1661,7 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
    */
   private readonly handleScroll = (): void => {
     const log = this.log
+    const nearer = this.end.scrolled()
     /* The scroll that showed a turn a reader moved to is not the reader
        coming back: read as one within `threshold` of the bottom, it pinned,
        and the pin scrolled the turn they were on out of view. */
@@ -1589,13 +1672,12 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
       this.reachHistory()
       return
     }
-    if (this.pinned && log && log.scrollTop >= this.stuckAt - 1 && !this.atBottom) {
-      this.stick()
-    } else {
-      const wanted = this.atBottom
-      if (wanted !== this.pinned) {
-        this.requestPinned(wanted)
+    if (this.pinned) {
+      if (!this.atBottom) {
+        this.follow()
       }
+    } else if (nearer && this.atBottom) {
+      this.requestPinned(true)
     }
     this.remember()
     this.reachHistory()
@@ -1725,6 +1807,7 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
         aria-label=${this.label || this.fallbackLabel}
         aria-busy=${busy ? 'true' : nothing}
         ?data-windowed=${fed}
+        @keydown=${this.handleLogKey}
         @scroll=${this.handleScroll}
       >
         ${this.history === 'loading' ? html`<p part="history">${this.historyText}</p>` : nothing}

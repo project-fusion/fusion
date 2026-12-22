@@ -179,7 +179,8 @@ describe('the form holds the new value as `input` and `change` arrive', () => {
   test('a page size, chosen in the select inside', async () => {
     const seen = await heard(
       '<helix-headless-pagination-size name="n" sizes="10,25" default-value="10"></helix-headless-pagination-size>',
-      (host) => request('25')(host.renderRoot.querySelector('helix-headless-select') as Control),
+      (host) =>
+        request('25')(host.renderRoot.querySelector('helix-headless-select') as unknown as Control),
       held,
     )
     expect(seen.filter((one) => !one.startsWith('form'))).toEqual(['input 25', 'change 25'])

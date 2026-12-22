@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { hasState, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import { hasLayout, hasState, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 import type { LogGroup, LogLine, LogParser } from '../buffer.js'
 import type { LogSource } from './log-root.js'
 
@@ -193,6 +193,72 @@ describe('a source', () => {
     await settle(element)
     expect(element.lines.map((line) => line.text)).toEqual(['first', 'second'])
   })
+
+  /* A keyed list reordering its elements moves them by taking each out and
+     putting it back, in one task. */
+  test('is read on when the log is moved in the page, and not read twice', async () => {
+    const element = await opened()
+    let writer: ReadableStreamDefaultController<string> | undefined
+    let canceled = false
+    element.source = new ReadableStream<string>({
+      cancel() {
+        canceled = true
+      },
+      start(controller) {
+        writer = controller
+      },
+    })
+    const wait = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5))
+    const move = (): void => {
+      const box = document.createElement('div')
+      document.body.append(box)
+      box.append(element)
+    }
+    writer?.enqueue('one\n')
+    await wait()
+    move()
+    await wait()
+    expect(canceled).toBe(false)
+    writer?.enqueue('two\n')
+    writer?.close()
+    await wait()
+    expect(element.lines.map((line) => line.text)).toEqual(['one', 'two'])
+    expect(element.done).toBe(true)
+    move()
+    await wait()
+    expect(element.lines).toHaveLength(2)
+  })
+
+  test('from an async iterable loses no text when the log is moved', async () => {
+    const element = await opened()
+    const wait = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5))
+    element.source = (async function* () {
+      for (const text of ['one', 'two', 'three', 'four']) {
+        yield `${text}\n`
+        await wait()
+      }
+    })()
+    await wait()
+    document.body.append(document.createElement('div'))
+    document.body.lastElementChild?.append(element)
+    for (let tries = 0; tries < 40 && !element.done; tries += 1) {
+      await wait()
+    }
+    expect(element.lines.map((line) => line.text)).toEqual(['one', 'two', 'three', 'four'])
+  })
+
+  test('is canceled once the log has left the page', async () => {
+    const element = await opened()
+    let canceled = false
+    element.source = new ReadableStream<string>({
+      cancel() {
+        canceled = true
+      },
+    })
+    element.remove()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(canceled).toBe(true)
+  })
 })
 
 describe('groups', () => {
@@ -264,6 +330,23 @@ describe('a query', () => {
 })
 
 describe('a level and collapse', () => {
+  test('folds the lines written after `collapse` is set on a running log', async () => {
+    const element = await opened()
+    element.write('same\nsame\n')
+    await settle(element)
+    element.collapse = true
+    element.write('same\nsame\n')
+    expect(element.lines.map((line) => line.count ?? 1)).toEqual([1, 3])
+  })
+
+  test('folds lines set just before it, since a framework sets either first', async () => {
+    const element = await opened()
+    element.lines = [{ text: 'same' }, { text: 'same' }, { text: 'other' }]
+    element.collapse = true
+    await settle(element)
+    expect(element.lines.map((line) => line.count ?? 1)).toEqual([2, 1])
+  })
+
   test('folds repeats into one numbered line with its count, and shows only the lines loud enough', async () => {
     const element = await opened('collapse line-numbers')
     element.lines = [
@@ -297,5 +380,87 @@ describe('a level and collapse', () => {
     element.writeLine({ level: 'error', text: 'Boom' })
     await settle(element)
     expect(element.lines.map((line) => line.text)).toEqual(['idle', 'Boom'])
+  })
+})
+
+/* Every claim is about a box, so every one is the browser's. A real `scroll`
+   event is needed: the browser runs an update between two listeners of one, and
+   an event sent by a script does not. Setting `scrollTop` sends a real one. */
+const browser = hasLayout() ? test : (): void => {}
+
+describe('a log at its newest line', () => {
+  interface Followed extends Log {
+    pinned: boolean
+  }
+
+  const box = (element: Log): HTMLElement => part(element, 'log') as HTMLElement
+  const fromEnd = (element: Log): number =>
+    box(element).scrollHeight - box(element).clientHeight - box(element).scrollTop
+  const frames = async (count = 4): Promise<void> => {
+    for (let pass = 0; pass < count; pass += 1) {
+      await frame()
+    }
+  }
+  const long = async (): Promise<Followed> => {
+    const element = (await opened()) as Followed
+    box(element).style.overflow = 'auto'
+    element.lines = Array.from({ length: 300 }, (_, at) => ({ text: `Line ${at}` }))
+    await frames(8)
+    return element
+  }
+
+  browser('shows a line as soon as it is written', async () => {
+    const element = await long()
+    expect(fromEnd(element)).toBeLessThan(2)
+    element.write('one\ntwo\nthree\n')
+    await frames()
+    expect(fromEnd(element)).toBeLessThan(2)
+    expect(element.pinned).toBe(true)
+  })
+
+  browser('lets the reader scroll up, and moves by what they scrolled', async () => {
+    const element = await long()
+    box(element).scrollTop -= 120
+    await frames()
+    expect(element.pinned).toBe(false)
+    expect(Math.abs(fromEnd(element) - 120)).toBeLessThan(2)
+  })
+
+  browser('lets them go in small steps while lines arrive, and follows them back', async () => {
+    const element = await long()
+    for (let step = 0; step < 8; step += 1) {
+      box(element).scrollTop -= 8
+      await frames(2)
+      element.write('more\n')
+      await frames(2)
+    }
+    expect(element.pinned).toBe(false)
+    expect(fromEnd(element)).toBeGreaterThan(64)
+    box(element).scrollTop = box(element).scrollHeight
+    await frames()
+    element.write('last\n')
+    await frames()
+    expect(element.pinned).toBe(true)
+    expect(fromEnd(element)).toBeLessThan(2)
+  })
+
+  browser('still follows after it is moved in the page', async () => {
+    const element = await long()
+    document.body.append(document.createElement('div'))
+    document.body.lastElementChild?.append(element)
+    await frames()
+    expect(element.pinned).toBe(true)
+    expect(fromEnd(element)).toBeLessThan(2)
+  })
+
+  browser('gives focus to the lines when the way back hides', async () => {
+    const element = await long()
+    box(element).scrollTop -= 200
+    await frames()
+    const back = part(element, 'resume-button') as HTMLElement
+    back.focus()
+    back.click()
+    await frames()
+    expect(element.shadowRoot?.activeElement).toBe(box(element))
   })
 })

@@ -237,6 +237,15 @@ export class LogBuffer {
     this.trim()
   }
 
+  /** Folds the lines held now, for `collapse` set after the lines and before any was drawn. */
+  fold(): void {
+    const held = this.lines
+    this.lines = []
+    for (const line of held) {
+      this.add(line)
+    }
+  }
+
   /**
    * Adds one finished line as data, after the lines held, folding it where
    * `collapse` says, and lets the oldest go past `limit`.

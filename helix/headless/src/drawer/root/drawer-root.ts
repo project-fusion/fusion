@@ -2,8 +2,8 @@ import {
   AriaForwardController,
   auditName,
   autofocusTarget,
+  BackdropPress,
   CommandController,
-  coversPress,
   customElement,
   DRAGS_RULE,
   DragDismissController,
@@ -610,33 +610,17 @@ export class HelixHeadlessDrawer extends MixinControllerOpen(HelixElement) {
     this.relayNativeEvent(event)
   }
 
+  /** Which presses are on the backdrop. `Dialog` asks the same. */
+  private readonly press = new BackdropPress(() => this.panel)
+
   /**
    * A press on the backdrop, which lands on the dialog element itself.
    *
    * A native `<dialog>` does not close on that, and it is the gesture that most
    * obviously means close.
-   *
-   * **The target alone is not enough.** The panel is the `<dialog>`, and a
-   * press in its own padding has the dialog as its target too, the same as a
-   * press on the backdrop. So the point is compared against the panel's box,
-   * as `Dialog` does.
    */
   private readonly handleBackdrop = (event: MouseEvent): void => {
-    const panel = this.panel
-    if (!panel || event.target !== panel || !this.modal) {
-      return
-    }
-    /* A press on a toast kept above the backdrop is not one on the backdrop. */
-    if (coversPress(event)) {
-      return
-    }
-    const box = panel.getBoundingClientRect()
-    if (
-      event.clientX >= box.left &&
-      event.clientX <= box.right &&
-      event.clientY >= box.top &&
-      event.clientY <= box.bottom
-    ) {
+    if (!this.press.ended(event) || !this.modal) {
       return
     }
     if (this.refusesDismissal || this.closedBy === 'closerequest') {
@@ -897,6 +881,7 @@ export class HelixHeadlessDrawer extends MixinControllerOpen(HelixElement) {
       @click=${this.handleBackdrop}
       @close=${this.handleClose}
       @keydown=${this.handleKeydown}
+      @pointerdown=${this.press}
     >
       <div part="header"><slot name="header" @slotchange=${this.nameByHeader}></slot></div>
       <div part="content"><slot @slotchange=${this.handleBodyChange}></slot></div>

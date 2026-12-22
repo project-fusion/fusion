@@ -235,6 +235,19 @@ describe('Enter', () => {
     expect(heard).toBe(0)
   })
 
+  /* Safari ends the composition before the `keydown` of the Enter that accepts
+     the candidate, so the flag is false and only the key code tells. */
+  test('nor on the Enter Safari sends as the composition ends', async () => {
+    const element = await composer()
+    await type(element, 'にほん')
+    let heard = 0
+    element.addEventListener('helix-send', () => {
+      heard += 1
+    })
+    press(element, 'Enter', { isComposing: false, keyCode: 229 } as KeyboardEventInit)
+    expect(heard).toBe(0)
+  })
+
   test('`submit-on="button"` leaves Enter to the field', async () => {
     const element = await composer('submit-on="button"')
     await type(element, 'a long thing')
