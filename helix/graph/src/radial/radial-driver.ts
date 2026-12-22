@@ -413,6 +413,11 @@ export const radialDriver = (
      is a picture beside it. */
   svg.setAttribute('aria-hidden', 'true')
   svg.setAttribute('data-helix-radial', '')
+  /* **The words keep their own spacing.** A page's letter spacing is inherited
+     as a length in pixels, and a unit here is tens of them, so a hundredth of
+     an em set on the page drew these names on top of themselves or backwards. */
+  svg.setAttribute('letter-spacing', 'normal')
+  svg.setAttribute('word-spacing', 'normal')
   svg.style.cssText =
     'display:block;inline-size:100%;block-size:100%;overflow:hidden;user-select:none;-webkit-user-select:none'
   const layer = (name: string): SVGGElement => {

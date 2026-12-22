@@ -104,6 +104,12 @@ describe('radialDriver', () => {
     expect(svg.getAttribute('viewBox')?.split(' ')).toHaveLength(4)
   })
 
+  test('its words keep their own spacing, whatever the page sets', () => {
+    const { svg } = drawn()
+    expect(svg.getAttribute('letter-spacing')).toBe('normal')
+    expect(svg.getAttribute('word-spacing')).toBe('normal')
+  })
+
   test('draws a hub for each group with how many notes it holds, and the center group’s in the middle', () => {
     const { layer } = drawn()
     const hubs = [...layer('hubs').querySelectorAll('[data-hub]')]
