@@ -63,6 +63,11 @@ const start = async (
         : kind === 'knowledge'
           ? knowledge()
           : team()
+  /* **Whether a layout runs unseen**, as the frame decides it: hidden behind
+     "Placing the notes" until it ends, where motion is turned down. */
+  const unseen =
+    matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    document.documentElement.dataset.motion === 'off'
   frame.nodes = graph.nodes
   frame.links = graph.links
   const { pick, random } = seeded(kind.length)
@@ -107,6 +112,13 @@ const start = async (
     stops.push(() => sigma.kill())
     /* A call note every few seconds, twelve in all, linked to its subject. */
     const calls = (graph as ReturnType<typeof team>).calls(12)
+    /* **All of them at once where the layout runs unseen.** Each arrival runs
+       it again, so the drawing was hidden two seconds in every three. */
+    if (unseen) {
+      frame.nodes = [...frame.nodes, ...calls.map((call) => call.node)]
+      frame.links = [...frame.links, ...calls.map((call) => call.link)]
+      calls.length = 0
+    }
     let arrived = 0
     const arriving = setInterval(() => {
       const call = calls[arrived]
@@ -155,6 +167,11 @@ const start = async (
       device,
     )
     connection = connectGraph(frame, cosmosDriver(drawn, box))
+    /* **Settled sooner where nobody sees it settle**: at the driver's own pace
+       of 600 frames the notes stayed hidden for about ten seconds. */
+    if (unseen) {
+      drawn.setConfigPartial({ simulationDecay: 150 })
+    }
     stops.push(() => {
       drawn.destroy()
       void device.then((made) => made.destroy())

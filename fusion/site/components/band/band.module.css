@@ -127,9 +127,32 @@
   border-block-start: 0;
 }
 
+/* **A demo in a split, and its code**: the words, then the demo, then the code,
+   so on a phone the thing itself comes before what a page writes for it. Wide,
+   the code sits under the words and the demo beside both. */
+.bandShown,
+.bandCode {
+  padding-block-start: 0;
+}
+
 @media (min-width: 60rem) {
   .bandSplit {
     grid-template-columns: minmax(20rem, 30rem) minmax(0, 1fr);
+  }
+
+  .bandShown {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    padding-block-start: var(--helix-space-xl);
+  }
+
+  .bandCode {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .bandSplit:has(> .bandCode) {
+    grid-template-rows: auto 1fr;
   }
 }
 

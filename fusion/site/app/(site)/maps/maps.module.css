@@ -371,6 +371,26 @@ h1.mapsTitle {
   }
 }
 
+/* Six cells in two rows, where the card has the width for three across. */
+@media (min-width: 72rem) {
+  .mapsFeatures[data-thirds] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .mapsFeatures[data-thirds] > .mapsFeature {
+    border-block-start: 0;
+    border-inline-start: var(--helix-border-thin) solid var(--helix-material-border);
+  }
+
+  .mapsFeatures[data-thirds] > .mapsFeature:nth-child(3n + 1) {
+    border-inline-start: 0;
+  }
+
+  .mapsFeatures[data-thirds] > .mapsFeature:nth-child(n + 4) {
+    border-block-start: var(--helix-border-thin) solid var(--helix-material-border);
+  }
+}
+
 /* The element a page writes, set as code, since it is what a reader types. */
 .mapsElement {
   align-self: start;
@@ -399,6 +419,7 @@ h1.mapsTitle {
 
 @media (max-width: 40rem) {
   .mapsFeature {
+    padding-block: var(--helix-space-lg);
     padding-inline: 0;
   }
 }

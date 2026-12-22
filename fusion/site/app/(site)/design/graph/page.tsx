@@ -98,14 +98,16 @@ function Showcase({
           <Eyebrow>{copy?.kicker}</Eyebrow>
           <SectionTitle>{copy?.title}</SectionTitle>
           <Lede>{copy?.body?.[0]}</Lede>
-          <Snippet code={code} label="The code" language="js" wrap />
         </helix-flex>
         {/* The graph, and under it what to try, as each map on Maps has. */}
-        <div className={`${band.bandSection} ${styles.graphShowcase}`}>
+        <div className={`${band.bandSection} ${band.bandShown} ${styles.graphShowcase}`}>
           <GraphDemo className={styles.graphDemo} kind={kind} legend={legend} noPanel={noPanel} />
           <helix-text emphasis="muted" scale="caption">
             {copy?.body?.[1]}
           </helix-text>
+        </div>
+        <div className={`${band.bandSection} ${band.bandCode}`}>
+          <Snippet code={code} label="The code" language="js" wrap />
         </div>
       </div>
     </Band>
