@@ -6,12 +6,18 @@ import { EMAIL, MAILTO } from '@/utils/site/site'
  * renders, and the pictures beside them.
  *
  * **Every claim here is something Hartley does today**, checked against
- * `hartley/CONVENTIONS.md` and the desktop app: the model catalog and the
+ * `hartley/CONVENTIONS.md`, `hartley/THREATS.md`, and the desktop app: the model catalog and the
  * settings' own models, the subscription agents in the model picker, the
  * trace every step is written to, the search over it, `session_search` and
  * `session_read`, voice mode, the sandbox, Ask's hold on a call that cannot
  * be undone, the fetch tool (on by default, asking before each new host),
  * chats in a folder of their own, and plugins that run under their grant.
+ *
+ * **A subscription's agent is its maker's own, and the page says so.** Claude
+ * Code, Codex, and Gemini CLI run unmodified, as the person and outside the
+ * sandbox, and their sessions are recorded from what they send back
+ * (`THREATS.md`). Google AI Pro and Ultra work only through Antigravity, which
+ * is off by default for Google's terms, so the page names Gemini Code Assist.
  *
  * **An agent, never a coding agent.** It works in any folder, documents and
  * data as well as code, so one picture may show code work and the words do
@@ -61,7 +67,7 @@ export const CONVERSATION: Shot = {
 
 export const PROOFS: readonly Proof[] = [
   {
-    body: 'Use an API key, a model on your computer, or your Claude, ChatGPT, or Gemini subscription.',
+    body: 'Use an API key, a model on your computer, or your subscription to Claude, ChatGPT, or Gemini Code Assist.',
     claim: 'An API key, a local model, or your subscription.',
     id: 'models',
     name: 'Any model',
@@ -76,7 +82,7 @@ export const PROOFS: readonly Proof[] = [
     title: 'Any Model, Local or Hosted',
   },
   {
-    body: 'Cortex keeps each model call, tool call, and edit. Search opens the step that matched.',
+    body: 'Cortex keeps each model call, tool call, and edit Hartley makes. For an agent you connect with a subscription, it keeps your messages, the agent’s tool calls, and its answers. Search opens the step that matched.',
     claim: 'Every step kept in Cortex, and searchable.',
     id: 'record',
     name: 'Every step recorded',
@@ -91,7 +97,7 @@ export const PROOFS: readonly Proof[] = [
     title: 'Every Step, Recorded and Searchable',
   },
   {
-    body: 'Talk to Hartley and hear its replies. In Ask, a call that cannot be undone waits for you, and everything it runs is sandboxed.',
+    body: 'Talk to Hartley and hear its replies. In Ask, a call that cannot be undone waits for you. Commands Hartley runs in its shell are sandboxed. An agent you connect with a subscription runs outside the sandbox, with your own access to your files and accounts.',
     claim: 'Voice, approvals, and a sandbox.',
     id: 'control',
     name: 'Voice and approvals',
