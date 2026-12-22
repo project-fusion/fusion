@@ -1,0 +1,71 @@
+---
+description: Sign in, create a workspace, add Folio, and make your first page.
+kicker: Folio Help
+path: /folio/help/getting-started
+title: Getting Started
+---
+
+## Sign In
+
+1. Go to [app.fusion.dev](https://app.fusion.dev).
+2. Choose **Continue with Google**, or type your email and choose **Email Me
+   a Sign-In Link**. Open the link in the same browser.
+3. The first time, **Welcome to Fusion** asks for your name. Check the box that
+   says you are at least 18 and accept Fusion's terms, then choose **Create
+   Your Account**.
+
+If someone invited you, their workspace is waiting under **Join your team**.
+Choose the button with its name, such as **Join Camp Pine**, and you are in.
+You can skip the rest of this page.
+
+## Join the Waitlist
+
+New workspaces open by invitation during the beta. Where you would create a
+workspace, you see **Join the Waitlist**.
+
+1. Choose **Join the Waitlist**.
+2. The screen changes to **You Are on the Waitlist**. We email you when you
+   can create a workspace.
+
+A teammate can invite you to their workspace before then.
+
+## Create a Workspace
+
+A workspace holds your site and the people who work on it.
+
+1. On **Name Your Workspace**, type a **Workspace name**, such as your
+   company's or your camp's.
+2. Check its address under the name. Choose **Change the Address** to pick
+   another.
+3. Under **Who it is for**, choose **Just me** or **With my team**.
+4. Choose **Create the Workspace**. You become its owner.
+
+## Add Folio
+
+**What Do You Want to Do First?** comes next.
+
+1. Choose **Describe a site**, and write a sentence or two about it in
+   **Describe your site**.
+2. Choose **Build the First Draft**. Folio is added to your workspace, and the
+   AI Assistant drafts your first pages for you to review.
+
+To start from a ready site, choose **Start from a template**, then **Choose a
+Template**.
+
+To add Folio later:
+
+1. Open the account menu, and choose **Settings**.
+2. Under your workspace, open **Products**, then choose **Add Folio**.
+
+Once it is ready, Folio appears in the bar on the left.
+
+## Make Your First Page
+
+1. In Folio's sidebar, open **Pages**.
+2. Choose **New Page**.
+3. Give the page a title, then choose **Add a Block** to add a section, such
+   as a photo with a heading, or a row of short points.
+
+Folio keeps your edits in a draft as you type. Nobody sees them on your site
+until you publish. [Editing and Publishing](/folio/help/editing-and-publishing)
+says how.
