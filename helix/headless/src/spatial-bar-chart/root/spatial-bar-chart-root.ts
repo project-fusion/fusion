@@ -889,9 +889,11 @@ export class HelixHeadlessSpatialBarChart extends MixinChartStatus(MixinChartSou
     const font = Math.round(size * 10_000) / 10_000
     return html`<div aria-hidden="true" dir="ltr" ?hidden=${this.rendered} part="fallback">
       <svg
+        letter-spacing="normal"
         part="drawing"
         preserveAspectRatio="xMidYMid meet"
         viewBox="${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}"
+        word-spacing="normal"
         xmlns="http://www.w3.org/2000/svg"
         @click=${this.drag.click}
         @pointercancel=${this.onDrawingCancel}
