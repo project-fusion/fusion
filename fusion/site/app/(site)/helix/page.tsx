@@ -163,7 +163,7 @@ export default function Page() {
               <Link data-button="solid" data-button-tone="primary" href="/design/components">
                 Browse the Components
               </Link>
-              <Link data-button="ghost" href="/contact">
+              <Link data-button="outlined" href="/contact">
                 Start a Conversation
               </Link>
             </helix-flex>
