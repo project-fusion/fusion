@@ -101,6 +101,17 @@
   .apiTable helix-table-cell:not(:first-child) {
     --table-padding-block: var(--helix-space-2xs) var(--helix-space-xs);
   }
+
+  /* **The type says it is one**, in the voice of the Default line under it,
+     since its heading is out of sight here. Silent to a screen reader, which
+     still reads the heading. */
+  .apiTable .apiType::before {
+    color: var(--helix-color-foreground-muted);
+    content: "Type" / "";
+    font-family: var(--helix-font-sans);
+    font-size: var(--helix-text-xs);
+    margin-inline-end: var(--helix-space-xs);
+  }
 }
 
 /* A property's type, and its resting value under it. */
