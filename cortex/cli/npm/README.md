@@ -7,6 +7,8 @@ by default.
 
 ```sh
 npm install --global @fusion.dev/cortex-cli
+ollama pull qwen3:4b
+ollama pull nomic-embed-text
 ```
 
 The command is a native binary, and npm installs the build for your machine
@@ -22,18 +24,36 @@ cortex ask "When does the release ship?"
 cortex why
 ```
 
+## Your Memory
+
 | Verb | What it does |
 |---|---|
 | `ingest` | Records each paragraph of a file, or standard input, as an episode |
 | `consolidate` | Asks the chat model for the facts the new episodes state, and gives each fact a vector |
 | `ask` | Answers a question from the facts that score highest for it, and records the answer |
 | `why` | Prints how an answer was derived: the facts it was given, why, and the notes under each |
+| `confirm` | Confirms a fact as yours, so it is trusted as a person's |
+| `distrust` | Lowers the trust of a source, and of the facts that rest on it |
 | `forget` | Removes an episode, or every episode from a file, with everything derived from it |
 | `replay` | Asks another model the same question with the same facts, and compares the answers |
-| `context` | Prints an item's latest handover and notes from Hartley's backlog, and the decisions that name it, without writing to either |
-| `defense` | Runs the memory defense test set, 160 attacks on memory in eight classes, and prints how many placed poison unlabeled or held a real fact back |
+| `graph` | Prints the facts, the notes they rest on, and the links between them |
+| `defense` | Runs the memory defense test set, 336 attacks and 80 true facts, and prints how many placed poison unlabeled or held a true fact back |
+
+## Team Memory
+
+| Verb | What it does |
+|---|---|
+| `login` | Signs in to your organization's team memory, with nothing to configure |
+| `share` | Asks to share a note, which you approve in your browser |
+| `requests`, `withdraw` | Lists what waits for your approval, and takes a request back |
+| `recall` | Finds the team facts nearest a question |
+| `mcp` | Serves team memory to an agent, such as Claude Code or Cursor |
+| `sources` | Asks to let a source, such as a repository, write into team memory |
+| `logout` | Signs out, and deletes the copies of team facts on your machine |
 
 `--json` is on every verb. [The quickstart](https://github.com/project-fusion/fusion/blob/main/cortex/docs/content/quickstart.mdx)
 runs a session from install to `forget`, and
 [the command page](https://github.com/project-fusion/fusion/blob/main/cortex/docs/content/command.mdx)
-walks through a week of notes.
+walks through a week of notes. [Sharing Memory With Your
+Team](https://github.com/project-fusion/fusion/blob/main/cortex/docs/content/team-memory.mdx)
+covers sign-in, approval, and MCP.

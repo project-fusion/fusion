@@ -159,7 +159,9 @@ cortex recall why did builds cost so much in November
   wrote it, and each pull request or decision it rests on.
 - **Only facts to use are given.** A fact in an open contest, one not yet
   checked for a contest, or one a person has not confirmed, is listed apart
-  with why, and left out.
+  with why, and left out. The one exception is a project whose held facts an
+  owner or admin lets agents read: such a fact is given with the label
+  `unverified`, and `--quarantine` leaves it out.
 - **No model answers.** The service ranks by meaning where your organization
   pinned an embedding model, and by the words a fact shares with the question
   where it pinned none. Where no fact shares a word, recall says team memory
