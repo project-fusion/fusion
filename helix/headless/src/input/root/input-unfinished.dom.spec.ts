@@ -43,6 +43,11 @@ describe('a number that is not finished', () => {
       configurable: true,
       get: () => (bad ? { badInput: true, valid: false } : validity),
     })
+    /* A browser refuses a verdict that carries no words. */
+    Object.defineProperty(control, 'validationMessage', {
+      configurable: true,
+      get: () => (bad ? 'Enter a number.' : ''),
+    })
     return {
       host,
       type: async (value, badInput) => {

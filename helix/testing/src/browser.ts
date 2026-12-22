@@ -123,8 +123,44 @@ export const enterFile = (): void => {
   suite = []
 }
 
-/** Groups tests. Nests, and the names join for reporting. */
-export const describe = (name: string, body: () => void): void => {
+/** What `each` answers: a registration for every row, the row spread into the body. */
+type EachRow<T> = (
+  name: string,
+  body: (...row: T extends readonly unknown[] ? [...T] : [T]) => unknown,
+  options?: TestOptions,
+) => void
+
+/**
+ * Bun's `each`: one registration for a row, with the row's values as the
+ * body's arguments and as what `%s` and its like stand for in the name.
+ *
+ * A row that is not an array is one value. `%#` is the row's number and `%%`
+ * a percent sign.
+ */
+const eachRow =
+  (add: (name: string, body: () => unknown, options?: TestOptions) => void) =>
+  <T>(rows: readonly T[]): EachRow<T> =>
+  (name, body, options) => {
+    for (const [at, row] of rows.entries()) {
+      const values: unknown[] = Array.isArray(row) ? row : [row]
+      let next = 0
+      const named = name.replace(/%[sdifjop#%]/g, (mark) => {
+        if (mark === '%%') {
+          return '%'
+        }
+        if (mark === '%#') {
+          return String(at)
+        }
+        const value = values[next]
+        next += 1
+        return typeof value === 'string' ? value : show(value)
+      })
+      add(named, () => (body as (...row: unknown[]) => unknown)(...values), options)
+    }
+  }
+
+/** Groups tests under a name. */
+const group = (name: string, body: () => unknown): void => {
   suite = [...suite, name]
   lastBlock += 1
   blocks = [...blocks, lastBlock]
@@ -132,6 +168,16 @@ export const describe = (name: string, body: () => void): void => {
   suite = suite.slice(0, -1)
   blocks = blocks.slice(0, -1)
 }
+
+/** What a spec file gets when it imports `describe` from `bun:test`. */
+interface DescribeApi {
+  (name: string, body: () => unknown): void
+  /** Groups the same tests once for each row, named as `eachRow` says. */
+  each<T>(rows: readonly T[]): EachRow<T>
+}
+
+/** Groups tests. Nests, and the names join for reporting. */
+export const describe: DescribeApi = Object.assign(group, { each: eachRow(group) })
 
 /**
  * Registers a test, with its own limit where it names one.
@@ -173,6 +219,8 @@ const register = (name: string, body: () => unknown, options?: TestOptions): voi
  */
 interface TestApi {
   (name: string, body: () => unknown, options?: TestOptions): void
+  /** Registers one test for each row, named as `eachRow` says. */
+  each<T>(rows: readonly T[]): EachRow<T>
   /** Registers nothing. */
   skip(name: string, body: () => unknown, options?: TestOptions): void
   /** Registers nothing when the condition holds, and normally when it does not. */
@@ -181,6 +229,7 @@ interface TestApi {
 
 /** Registers one test. */
 export const test: TestApi = Object.assign(register, {
+  each: eachRow(register),
   skip: (): void => {},
   skipIf:
     (condition: boolean) =>
@@ -242,7 +291,7 @@ const show = (value: unknown): string => {
   if (typeof value === 'string') {
     return JSON.stringify(value)
   }
-  if (value instanceof Element) {
+  if (typeof Element !== 'undefined' && value instanceof Element) {
     return `<${value.tagName.toLowerCase()}>`
   }
   /* A thunk, which is the only thing `toThrow` is ever handed. Printed through

@@ -1729,12 +1729,19 @@ export class HelixHeadlessChat extends MixinCollection(HelixElement) {
   /** The turns fed as data, a window of them, between the room the rest would take. */
   private renderTurns(): TemplateResult {
     const { after, before, first, last } = this.virtualize.window
+    /* **Whole pixels while the log is held at its end.** The room is an
+       estimate, and a fraction in it moved the last turn by half a pixel
+       depending on when the turns were handed over: December 22, 2026,
+       Chromium, 2,000 turns set before and after the chat was in the page.
+       A reader who has scrolled up keeps the exact room, which their place is
+       measured from. */
+    const room = this.pinned ? Math.round(before) : before
     const message = this.tag('chat-message')
     const arriving = this.arrivingFrom()
     /* `flex: none` inline, because the room is only room if it keeps its size:
        an empty flex item in a log that is a flex column shrinks to nothing, and
        with the spacers gone the window grew until it had drawn every turn. */
-    return html`<div part="before" role="presentation" style="block-size: ${before}px; flex: none"></div>
+    return html`<div part="before" role="presentation" style="block-size: ${room}px; flex: none"></div>
       ${repeat(
         this.turns.slice(first, last),
         (turn, offset) => turn.key ?? first + offset,
