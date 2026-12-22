@@ -106,6 +106,7 @@ impl Stores {
             .await?;
         crate::trusted::prepare(&held).await?;
         crate::sources::prepare(&held).await?;
+        crate::unread::prepare(&held).await?;
         if let Err(refusal) = crate::sources::mend(&held).await {
             // Tried again when the store is next opened.
             crate::logged::line(&refusal.message);
@@ -340,8 +341,9 @@ impl Stores {
     /// Drops what `organization` holds in the database, while its cell is
     /// held.
     async fn dropped(&self, organization: Uuid) -> Result<()> {
-        // A build still running holds the change log; ended here, its
-        // connection closes and Postgres stops the build.
+        // A build still running holds the change log. Ending its task closes
+        // its connection, and Postgres runs the build on all the same, until
+        // the drop below ends it.
         let build = self
             .indexing
             .lock()

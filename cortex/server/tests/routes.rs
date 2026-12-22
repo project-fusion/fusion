@@ -3370,6 +3370,81 @@ async fn a_map_reads_the_newest_facts_compactly_and_a_member_reads_every_contest
 }
 
 #[tokio::test]
+async fn an_unread_item_shows_to_its_author_and_the_owners_who_can_try_it_again() {
+    within(|world| async move {
+        let mut asked = Vec::new();
+        for (who, text) in [("alice", "Alice's item."), ("bob", "Bob's item.")] {
+            let request = world.ask_for(&format!("cli-{who}"), "share", text).await;
+            let (_, approved) = world.approve(&format!("page-{who}"), request).await;
+            asked.push(approved["episodes"][0].clone());
+        }
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        sqlx::raw_sql(
+            "UPDATE episodes SET claimed_until = now() + interval '100 years';
+             INSERT INTO unread_items (episode, tries, answered, reason, failed_at, stopped_at)
+                 SELECT id, 8, 0, 'unanswered', now(), now() FROM episodes",
+        )
+        .execute(&mut *transaction)
+        .await
+        .unwrap();
+        transaction.commit().await.unwrap();
+
+        let (status, all) = world
+            .call("page-carol", Method::GET, "unread", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{all}");
+        assert_eq!((length(&all, "items"), all["total"].clone()), (2, json!(2)));
+        let (_, own) = world
+            .call("cli-alice", Method::GET, "unread", json!({}))
+            .await;
+        assert_eq!(length(&own, "items"), 1, "a member sees their own: {own}");
+        assert_eq!(own["items"][0]["id"], asked[0]);
+        assert_eq!(own["items"][0]["content"], "Alice's item.");
+        assert_eq!(own["items"][0]["reason"], "unanswered");
+
+        let (status, refused) = world
+            .call("cli-alice", Method::POST, "unread/retry", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(
+            refused["error"]["code"], "wrong_kind",
+            "not from a terminal"
+        );
+        let (_, none) = world
+            .call(
+                "page-alice",
+                Method::POST,
+                "unread/retry",
+                json!({ "items": [asked[1]] }),
+            )
+            .await;
+        assert_eq!(none["retried"], 0, "a member does not retry another's");
+        let (_, one) = world
+            .call(
+                "page-carol",
+                Method::POST,
+                "unread/retry",
+                json!({ "items": [asked[1]] }),
+            )
+            .await;
+        assert_eq!(one["retried"], 1);
+        let (_, left) = world
+            .call("page-carol", Method::GET, "unread", json!({}))
+            .await;
+        assert_eq!(left["total"], 1);
+        let store = world.stores.store(world.organization).await.unwrap();
+        let claim = store
+            .claim("w", 10, std::time::Duration::from_secs(60))
+            .await
+            .unwrap();
+        assert_eq!(claim.episodes.len(), 1, "a worker reads the one put back");
+        assert_eq!(json!(claim.episodes[0].id.0), asked[1]);
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn an_owner_puts_parked_contest_checks_back_and_the_service_logs_it() {
     within(|world| async move {
         // From a session, with nothing parked: nothing put back, nothing logged.

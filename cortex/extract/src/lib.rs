@@ -245,6 +245,13 @@ impl Error {
             Self::Provider { nodes, .. } | Self::Invalid { nodes, .. } => nodes,
         }
     }
+
+    /// Whether the extraction failed because a call was not answered
+    /// ([`fusion_cortex_core::Error::is_unanswered`]).
+    #[must_use]
+    pub fn is_unanswered(&self) -> bool {
+        matches!(self, Self::Provider { error, .. } if error.is_unanswered())
+    }
 }
 
 fn listed(violations: &[Violation]) -> String {

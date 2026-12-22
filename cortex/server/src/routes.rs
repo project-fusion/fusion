@@ -36,6 +36,13 @@ pub const KNOWN: usize = 500;
 /// The most facts one `POST facts/confirm` or `POST facts/forget` answers.
 pub const MANY: usize = 100;
 
+/// What `POST unread/retry` names: some items, or none for every one.
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Retrying {
+    items: Option<Vec<Uuid>>,
+}
+
 /// What `POST contests/recheck` asks: which checks to put back, at most how
 /// many, or only how many it would.
 #[derive(Default, Deserialize)]
@@ -102,6 +109,10 @@ pub(crate) enum Route {
     PolicyTrusted,
     /// `POST policy-trusted/{fact}/forget`: forgets one, with the item it rests on.
     ForgetPolicyTrusted(Uuid),
+    /// `GET unread`: the items the worker stopped trying to read.
+    Unread,
+    /// `POST unread/retry`: puts them back for the worker.
+    RetryUnread,
     /// `GET settings`: the organization's choices about its team memory.
     Settings,
     /// `PUT settings`: an owner or admin changes them.
@@ -185,6 +196,8 @@ impl Route {
             (&Method::POST, ["policy-trusted", fact, "forget"]) => {
                 Self::ForgetPolicyTrusted(id(fact)?)
             }
+            (&Method::GET, ["unread"]) => Self::Unread,
+            (&Method::POST, ["unread", "retry"]) => Self::RetryUnread,
             (&Method::GET, ["settings"]) => Self::Settings,
             (&Method::PUT, ["settings"]) => Self::ChangeSettings,
             (&Method::POST, ["facts", "confirm"]) => Self::ConfirmMany,
@@ -222,6 +235,7 @@ impl Route {
             | Self::ForgetMany
             | Self::TrustSource(_)
             | Self::ForgetPolicyTrusted(_)
+            | Self::RetryUnread
             | Self::Resolve(_)
             | Self::ForgetAuthor(_)
             | Self::ApproveSource(_)
@@ -245,6 +259,7 @@ impl Route {
             | Self::HeldCount
             | Self::RecheckParked
             | Self::PolicyTrusted
+            | Self::Unread
             | Self::Settings
             | Self::Why(_)
             | Self::Graph
@@ -751,6 +766,7 @@ impl Server {
     /// refresh of an answer last asked for at `refreshed` otherwise: a
     /// refresh never makes an answer recent, so one nobody asks for is let
     /// go after [`crate::kept::RECENT`].
+    #[allow(clippy::too_many_lines, reason = "one arm for each route")]
     async fn route_as(
         &self,
         route: Route,
@@ -814,6 +830,8 @@ impl Server {
             Route::TrustSource(name) => Self::trust_source(&on, &name).await,
             Route::PolicyTrusted => Self::policy_trusted(&on).await,
             Route::ForgetPolicyTrusted(fact) => Self::forget_policy_trusted(&on, fact).await,
+            Route::Unread => Self::unread(&on).await,
+            Route::RetryUnread => Self::retry_unread(&on).await,
             Route::Settings => Ok(answer(
                 StatusCode::OK,
                 json!(settings::read(&on.held).await?),
@@ -1632,6 +1650,48 @@ impl Server {
             StatusCode::OK,
             json!({ "forgotten": gone, "policy_stopped": stopped }),
         ))
+    }
+
+    /// `GET unread`: the items the worker tried and stopped trying to read,
+    /// the latest first, each with its words, who wrote it, why the last try
+    /// failed, and how many there are in all. An owner or admin sees every
+    /// one, and anyone else their own.
+    async fn unread(on: &On<'_>) -> Answered {
+        let author = Self::whose_unread(on);
+        let (items, total) = crate::unread::listed(&on.held, author.as_deref()).await?;
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "items": items, "total": total }),
+        ))
+    }
+
+    /// `POST unread/retry` with `{"items": [id, …]}`, or `{}` for every one
+    /// the caller sees: puts them back for the worker, which tries them as
+    /// new. Each try a model answers is paid for, so it takes a person's own
+    /// session.
+    async fn retry_unread(on: &On<'_>) -> Answered {
+        let body = on.request.body();
+        let Retrying { items } = if body.is_empty() {
+            Retrying::default()
+        } else {
+            serde_json::from_slice(body)
+                .map_err(|_| bad("Name the items as {\"items\": [id, …]}, or send {} for all."))?
+        };
+        if items
+            .as_ref()
+            .is_some_and(|items| items.is_empty() || items.len() > MANY)
+        {
+            return Err(bad(format!("Name between 1 and {MANY} items.")));
+        }
+        let author = Self::whose_unread(on);
+        let retried = crate::unread::retry(&on.held, items.as_deref(), author.as_deref()).await?;
+        Ok(answer(StatusCode::OK, json!({ "retried": retried })))
+    }
+
+    /// Whose unread items the caller sees: every author's for an owner or
+    /// admin, and their own for anyone else.
+    fn whose_unread(on: &On<'_>) -> Option<String> {
+        (!on.caller.role.decides()).then(|| on.caller.author())
     }
 
     /// The facts `POST facts/confirm` or `POST facts/forget` names: 1 to

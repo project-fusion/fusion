@@ -121,6 +121,18 @@ impl Error {
             | Self::Conflict(_) => false,
         }
     }
+
+    /// Whether a model call failed with no answer: the connection failed, the
+    /// provider refused the call, or no provider was asked. A provider bills
+    /// for no such call. A reply that arrived and could not be read is an
+    /// answer.
+    #[must_use]
+    pub fn is_unanswered(&self) -> bool {
+        matches!(
+            self,
+            Self::Status { .. } | Self::Transport(_) | Self::Exhausted(_)
+        )
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -148,6 +160,21 @@ mod tests {
         assert!(Error::Transport("reset".into()).is_retryable());
         assert!(!status(400).is_retryable());
         assert!(!status(401).is_retryable());
+    }
+
+    #[test]
+    fn a_refused_call_is_unanswered_and_a_reply_no_one_can_read_is_not() {
+        for status in [401, 429, 500] {
+            assert!(Error::Status {
+                message: String::new(),
+                retry_after: None,
+                status,
+            }
+            .is_unanswered());
+        }
+        assert!(Error::Transport("refused".into()).is_unanswered());
+        assert!(!Error::Provider("not JSON".into()).is_unanswered());
+        assert!(!Error::InvalidOutput("not a list".into()).is_unanswered());
     }
 
     #[test]

@@ -1,0 +1,313 @@
+//! The items consolidation could not read: how often each was tried, when it
+//! is tried again, and those the worker stopped trying, which a person puts
+//! back.
+//!
+//! **Each try waits longer than the last**, from [`FIRST_WAIT`] and twice as
+//! long each time. The worker stops after [`TRIES`], about 21 hours from the
+//! first, or sooner, after [`ANSWERED`] tries a model answered: those are
+//! paid for, and a call no model answered is not.
+//!
+//! **An item the worker stopped trying is held by its claim**, which runs out
+//! in a hundred years, so no release of the service reads it or pays for it
+//! again until someone asks. Only its id and a reason are kept here, never
+//! its words.
+
+use std::{collections::BTreeMap, time::Duration};
+
+use chrono::{DateTime, Utc};
+use fusion_cortex_core::{postgres::Database, Error, Id};
+use serde::Serialize;
+use uuid::Uuid;
+
+use crate::Refusal;
+
+/// How long an item waits after its first failed try. Each later wait is
+/// twice the one before.
+pub const FIRST_WAIT: Duration = Duration::from_secs(600);
+
+/// How many failed tries stop the worker, answered or not.
+pub const TRIES: i32 = 8;
+
+/// How many failed tries that a model answered stop the worker: each is
+/// paid for.
+pub const ANSWERED: i32 = 3;
+
+/// The most items one read lists.
+pub const LISTED: i64 = 100;
+
+/// How long an item the worker stopped trying is held for: a hundred years.
+const STOPPED: Duration = Duration::from_secs(3_155_760_000);
+
+const TABLE: &str = "
+    CREATE TABLE IF NOT EXISTS unread_items (
+        episode UUID PRIMARY KEY,
+        tries INTEGER NOT NULL,
+        answered INTEGER NOT NULL,
+        reason TEXT NOT NULL,
+        failed_at TIMESTAMPTZ NOT NULL,
+        stopped_at TIMESTAMPTZ
+    );
+";
+
+/// Why a try failed, as an answer names it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Reason {
+    /// No model answered: it could not be reached, or it refused the call.
+    Unanswered,
+    /// A model answered with nothing that could be read as facts.
+    Unreadable,
+    /// The store failed while the item was read.
+    Store,
+}
+
+impl Reason {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Unanswered => "unanswered",
+            Self::Unreadable => "unreadable",
+            Self::Store => "store",
+        }
+    }
+}
+
+/// An item the worker stopped trying to read.
+#[derive(Clone, Debug, Serialize)]
+pub struct Unread {
+    pub id: Uuid,
+    pub content: String,
+    pub author: Option<String>,
+    pub reason: String,
+    pub tries: i32,
+    pub stopped_at: DateTime<Utc>,
+}
+
+/// An [`Unread`] as the read gives it, its fields in their order.
+type Row = (Uuid, String, Option<String>, String, i32, DateTime<Utc>);
+
+#[allow(clippy::needless_pass_by_value, reason = "it is passed to map_err")]
+fn failed<E: std::error::Error + 'static>(error: E) -> Refusal {
+    crate::logged::failed(
+        &error,
+        "The items that could not be read could not be listed.",
+    )
+}
+
+#[allow(clippy::needless_pass_by_value, reason = "it is passed to map_err")]
+fn storage(error: sqlx::Error) -> Error {
+    Error::Storage(error.to_string())
+}
+
+/// Makes the table where a store has none, each time one is opened. It is no
+/// step of the schema's version, as [`crate::trusted::prepare`] says, so a
+/// release from before it opens the store too.
+///
+/// # Errors
+///
+/// [`Error::Storage`] where the table cannot be made.
+pub(crate) async fn prepare(held: &Database) -> fusion_cortex_core::Result<()> {
+    let mut tx = held.begin().await?;
+    let made: bool = sqlx::query_scalar("SELECT to_regclass('unread_items') IS NOT NULL")
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(storage)?;
+    if !made {
+        // Two services that open the store at once make it in turn.
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtext('unread_items:' || current_schema()))")
+            .execute(&mut *tx)
+            .await
+            .map_err(storage)?;
+        sqlx::raw_sql(TABLE)
+            .execute(&mut *tx)
+            .await
+            .map_err(storage)?;
+    }
+    tx.commit().await.map_err(storage)
+}
+
+/// How long an item waits after its `tries`th failed try.
+fn wait_after(tries: i32) -> Duration {
+    let doubled = u32::try_from(tries.clamp(1, TRIES) - 1).unwrap_or_default();
+    FIRST_WAIT * 2_u32.pow(doubled)
+}
+
+/// Records one more failed try of each of `episodes`, and returns them by how
+/// long each waits before a worker claims it again. A model answered the try
+/// where `answered`.
+///
+/// # Errors
+///
+/// [`Error::Storage`] where the table cannot be written.
+pub(crate) async fn record(
+    held: &Database,
+    episodes: &[Id],
+    answered: bool,
+    reason: Reason,
+) -> fusion_cortex_core::Result<BTreeMap<Duration, Vec<Id>>> {
+    let ids: Vec<Uuid> = episodes.iter().map(|id| id.0).collect();
+    let mut tx = held.begin().await?;
+    let rows: Vec<(Uuid, i32, bool)> = sqlx::query_as(
+        "INSERT INTO unread_items AS u (episode, tries, answered, reason, failed_at)
+             SELECT id, 1, $2, $3, now() FROM unnest($1::uuid[]) AS id
+         ON CONFLICT (episode) DO UPDATE SET
+             tries = u.tries + 1, answered = u.answered + EXCLUDED.answered,
+             reason = EXCLUDED.reason, failed_at = now(),
+             stopped_at = CASE
+                 WHEN u.tries + 1 >= $4 OR u.answered + EXCLUDED.answered >= $5 THEN now()
+             END
+         RETURNING episode, tries, stopped_at IS NOT NULL",
+    )
+    .bind(&ids)
+    .bind(i32::from(answered))
+    .bind(reason.name())
+    .bind(TRIES)
+    .bind(ANSWERED)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(storage)?;
+    tx.commit().await.map_err(storage)?;
+    let mut waits: BTreeMap<Duration, Vec<Id>> = BTreeMap::new();
+    for (episode, tries, stopped) in rows {
+        let wait = if stopped { STOPPED } else { wait_after(tries) };
+        waits.entry(wait).or_default().push(Id(episode));
+    }
+    Ok(waits)
+}
+
+/// Whether any of `episodes` has one answered try left. Such a batch is read
+/// an item at a time, so one item no model can read does not stop the rest.
+///
+/// # Errors
+///
+/// [`Error::Storage`] where the table cannot be read.
+pub(crate) async fn last_chance(
+    held: &Database,
+    episodes: &[Id],
+) -> fusion_cortex_core::Result<bool> {
+    let ids: Vec<Uuid> = episodes.iter().map(|id| id.0).collect();
+    let mut tx = held.begin().await?;
+    let last = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM unread_items
+             WHERE episode = ANY($1::uuid[]) AND answered >= $2)",
+    )
+    .bind(&ids)
+    .bind(ANSWERED - 1)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(storage)?;
+    tx.commit().await.map_err(storage)?;
+    Ok(last)
+}
+
+/// Lets go of the tries of `episodes`, now read.
+///
+/// # Errors
+///
+/// [`Error::Storage`] where the table cannot be written.
+pub(crate) async fn read(held: &Database, episodes: &[Id]) -> fusion_cortex_core::Result<()> {
+    let ids: Vec<Uuid> = episodes.iter().map(|id| id.0).collect();
+    let mut tx = held.begin().await?;
+    sqlx::query("DELETE FROM unread_items WHERE episode = ANY($1::uuid[])")
+        .bind(&ids)
+        .execute(&mut *tx)
+        .await
+        .map_err(storage)?;
+    tx.commit().await.map_err(storage)
+}
+
+/// The items the worker stopped trying to read, the latest first and at most
+/// [`LISTED`], and how many there are: `author`'s alone where one is named.
+///
+/// # Errors
+///
+/// A refusal where the tables cannot be read.
+pub(crate) async fn listed(
+    held: &Database,
+    author: Option<&str>,
+) -> Result<(Vec<Unread>, i64), Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT e.id, e.content, e.author, u.reason, u.tries, u.stopped_at
+             FROM unread_items u JOIN episodes e ON e.id = u.episode
+             WHERE u.stopped_at IS NOT NULL AND e.consolidated_at IS NULL
+               AND ($1::text IS NULL OR e.author = $1)
+             ORDER BY u.stopped_at DESC, e.seq LIMIT $2",
+    )
+    .bind(author)
+    .bind(LISTED)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(failed)?;
+    let total = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM unread_items u JOIN episodes e ON e.id = u.episode
+             WHERE u.stopped_at IS NOT NULL AND e.consolidated_at IS NULL
+               AND ($1::text IS NULL OR e.author = $1)",
+    )
+    .bind(author)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    let items = rows
+        .into_iter()
+        .map(|(id, content, author, reason, tries, stopped_at)| Unread {
+            id,
+            content,
+            author,
+            reason,
+            tries,
+            stopped_at,
+        })
+        .collect();
+    Ok((items, total))
+}
+
+/// Puts back for the worker the items it stopped trying to read, each with
+/// its tries counted from none: `only` those named, where any are, and only
+/// `author`'s where one is named. Returns how many.
+///
+/// # Errors
+///
+/// A refusal where the tables cannot be written.
+pub(crate) async fn retry(
+    held: &Database,
+    only: Option<&[Uuid]>,
+    author: Option<&str>,
+) -> Result<usize, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let ids: Vec<Uuid> = sqlx::query_scalar(
+        "DELETE FROM unread_items u USING episodes e
+             WHERE e.id = u.episode AND u.stopped_at IS NOT NULL
+               AND e.consolidated_at IS NULL
+               AND ($1::uuid[] IS NULL OR e.id = ANY($1))
+               AND ($2::text IS NULL OR e.author = $2)
+             RETURNING e.id",
+    )
+    .bind(only)
+    .bind(author)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(failed)?;
+    sqlx::query(
+        "UPDATE episodes SET claimed_until = NULL
+             WHERE id = ANY($1::uuid[]) AND claimed_by IS NULL",
+    )
+    .bind(&ids)
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(ids.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_wait_is_twice_the_last_and_all_of_them_come_to_most_of_a_day() {
+        assert_eq!(wait_after(1), FIRST_WAIT);
+        assert_eq!(wait_after(2), FIRST_WAIT * 2);
+        let whole: Duration = (1..TRIES).map(wait_after).sum();
+        assert_eq!(whole.as_secs() / 3_600, 21);
+    }
+}
