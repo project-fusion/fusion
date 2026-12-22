@@ -384,15 +384,13 @@ impl Worker {
             any: AtomicBool::new(false),
         };
         let done = consolidate_with(&asked, embedder.as_deref(), &fenced, &options).await;
-        // A model may have been called under the reservation whatever the
-        // outcome, so it is charged, once, by whoever closes it.
-        // Whether the pass read any episode, so a model may have been called.
-        let mut read = true;
+        // A model that was called under the reservation is paid for whatever
+        // the outcome, once, by whoever closes it. One that was not, as when
+        // the store failed first, is not.
+        let called = asked.any.load(Ordering::Relaxed);
         let mut dropped = false;
         let outcome = match done {
             Ok(done) => {
-                let called = asked.any.load(Ordering::Relaxed);
-                read = called || !(done.consolidated.is_empty() && done.failed.is_empty());
                 let failed: Vec<Id> = done
                     .failed
                     .iter()
@@ -439,9 +437,9 @@ impl Worker {
                 Err(error)
             }
         };
-        if !read && opened {
-            // Nothing was read, so no model was called: the reservation goes
-            // back, if this worker still holds it.
+        if !called && opened {
+            // No model was called: the reservation goes back, if this worker
+            // still holds it.
             if store.close(&self.id, &reservation, false).await? {
                 let _ = self.ledger.cancel(organization, &reservation).await;
             }
@@ -454,8 +452,11 @@ impl Worker {
         let consolidated = matches!(outcome, Ok(Pass::Consolidated { .. }));
         self.reembed_after(&store, embedder.as_deref(), consolidated)
             .await;
-        self.settle(&store, organization, &reservation, episodes.len())
-            .await?;
+        let settled = self
+            .settle(&store, organization, &reservation, episodes.len())
+            .await;
+        // What the pass drew is checked and raised however the charge went,
+        // which a later pass adopts.
         self.after(
             &store,
             organization,
@@ -464,6 +465,7 @@ impl Worker {
             &options.apart,
         )
         .await;
+        settled?;
         outcome
     }
 
@@ -593,16 +595,7 @@ impl Worker {
         if calls == 0 {
             let _ = self.ledger.cancel(organization, &reservation).await;
         } else {
-            for _ in 0..SETTLE_TRIES {
-                if self
-                    .ledger
-                    .settle(organization, &reservation, calls)
-                    .await
-                    .is_ok()
-                {
-                    break;
-                }
-            }
+            self.pay(&held, organization, &reservation, calls).await;
         }
         finished.map_err(storage)?;
         applied?;
@@ -791,6 +784,13 @@ impl Worker {
             .await
             .map_err(|refusal| Error::Storage(refusal.message))?;
         crate::trusted::rehold(&held, store, Some(self.authorizer.as_ref()), organization).await;
+        // An old text whose new one was forgotten waits for nothing.
+        for (source, key, episode, old) in crate::sources::stranded(&held).await.unwrap_or_default()
+        {
+            if let Err(error) = Self::settle_item(store, &source, &key, episode, old).await {
+                crate::logged::error(&error);
+            }
+        }
         Ok(())
     }
 
@@ -890,22 +890,56 @@ impl Worker {
         };
         let (called, facts) = self.reembed(store, embedder, REEMBED_IDLE).await;
         if called {
-            for _ in 0..SETTLE_TRIES {
-                if self
-                    .ledger
-                    .settle(organization, &reservation, 0)
-                    .await
-                    .is_ok()
-                {
-                    break;
-                }
-            }
-            // One the ledger never took is left to expire there, at what it
-            // held.
+            let held = self.stores.held(organization)?;
+            self.pay(&held, organization, &reservation, 0).await;
         } else {
             let _ = self.ledger.cancel(organization, &reservation).await;
         }
         Ok(Pass::Embedded { facts })
+    }
+
+    /// Settles a reservation the store does not keep, for `calls`. One the
+    /// ledger does not take in [`SETTLE_TRIES`] is kept as owed, which a
+    /// later pass adopts and charges, as it does an episode's.
+    async fn pay(
+        &self,
+        held: &fusion_cortex_core::postgres::Database,
+        organization: Uuid,
+        reservation: &str,
+        calls: usize,
+    ) {
+        for _ in 0..SETTLE_TRIES {
+            let settled = self.ledger.settle(organization, reservation, calls);
+            if settled.await.is_ok() {
+                return;
+            }
+        }
+        if let Err(error) = self.owe(held, reservation, calls).await {
+            crate::logged::error(&error);
+        }
+    }
+
+    /// Keeps `reservation` as closed and not yet charged, where
+    /// [`Postgres::adopt`] finds it after a minute.
+    async fn owe(
+        &self,
+        held: &fusion_cortex_core::postgres::Database,
+        reservation: &str,
+        calls: usize,
+    ) -> Result<()> {
+        let storage = |error: sqlx::Error| Error::Storage(error.to_string());
+        let mut tx = held.begin().await?;
+        sqlx::query(
+            "INSERT INTO reservations (id, worker, state, episodes, decided_at)
+             VALUES ($1, $2, 'settling', $3, now()) ON CONFLICT (id) DO NOTHING",
+        )
+        .bind(reservation)
+        .bind(&self.id)
+        .bind(i32::try_from(calls).unwrap_or(i32::MAX))
+        .execute(&mut *tx)
+        .await
+        .map_err(storage)?;
+        tx.commit().await.map_err(storage)
     }
 
     /// The facts waiting for `embedder`, at most `most`, leaving out those

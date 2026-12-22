@@ -406,6 +406,18 @@ impl World {
         transaction.commit().await.unwrap();
     }
 
+    /// The one number `query` reads in the organization's schema.
+    async fn number(&self, query: &str) -> i64 {
+        let held = self.stores.held(self.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        let found = sqlx::query_scalar(sqlx::AssertSqlSafe(query.to_owned()))
+            .fetch_one(&mut *transaction)
+            .await
+            .unwrap();
+        transaction.commit().await.unwrap();
+        found
+    }
+
     /// Makes every `change` (`INSERT`, `UPDATE` or `DELETE`) of `table` fail,
     /// as a database that stops part way through a call does.
     async fn failing(&self, change: &str, table: &str) {
@@ -4851,7 +4863,7 @@ async fn a_policy_raises_only_a_checked_fact_and_a_later_contest_lowers_it() {
 
         let said = Episode::new("No: the map ships on Monday.", Id::new())
             .within(scope.clone())
-            .trusted(Trust::Person)
+            .trusted(Trust::Workspace)
             .by("account:alice");
         store.record(&said).await.unwrap();
         let monday = Fact::new("The map ships on Monday.", vec![said.id], 0.9).within(scope);
@@ -4912,12 +4924,411 @@ async fn a_text_with_an_unseen_character_and_a_broken_cursor_are_bad_requests() 
                 .await;
             assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
         }
-        for path in ["facts?after=soon", "facts?most=-1", "graph?after=soon", "graph?most=x"] {
+        for path in ["facts?after=soon", "facts?most=-1", "changes?after=soon", "graph?most=x"] {
             let (status, answer) = world
                 .call("page-bob", Method::GET, path, json!({}))
                 .await;
             assert_eq!(status, StatusCode::BAD_REQUEST, "{path}: {answer}");
         }
+    })
+    .await;
+}
+
+/// An answer under a policy turned on, and the one fact drawn from it: the
+/// episode and the fact, neither raised yet.
+async fn an_answer(world: &World) -> (Id, Fact) {
+    let store = world.stores.store(world.organization).await.unwrap();
+    let workflow = "project-fusion/console/.github/workflows/answers.yml";
+    let approval = json!({ "scopes": ["helix"], "kinds": ["answer"], "writer": "github", "repository": "123", "workflow": workflow, "environment": "memory-feed" });
+    let (status, answer) = world
+        .call("page-carol", Method::PUT, "sources/answers", approval)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let run = format!("gh|123|{workflow}@refs/heads/main|schedule|memory-feed");
+    let token = world.run_token(&run, "answers").await.unwrap();
+    let items = json!({ "items": [item("answer:1", "answer", "helix", "Ship the map on Friday.", "person:owner")] });
+    let (status, answer) = world
+        .call_with(&token, Method::POST, "sources/answers/episodes", items)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let (status, answer) = world
+        .call(
+            "page-carol",
+            Method::PUT,
+            "sources/answers/trusted",
+            json!({ "kinds": ["answer"] }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let episode = store.authored("source:answers").await.unwrap()[0];
+    let ships = Fact::new("The map ships on Friday.", vec![episode], 0.5)
+        .within(Scope::Project("helix".to_owned()));
+    store.assert_fact(&ships, None).await.unwrap();
+    (episode, ships)
+}
+
+/// How long a raise is given to read everything it reads before its write,
+/// which another write holds up.
+const READ: std::time::Duration = std::time::Duration::from_secs(1);
+
+#[tokio::test]
+async fn a_contest_recorded_as_an_item_is_raised_keeps_it_held() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let (episode, ships) = an_answer(&world).await;
+        let scope = Scope::Project("helix".to_owned());
+        let said = Episode::new("No: the map ships on Monday.", Id::new())
+            .within(scope.clone())
+            .trusted(Trust::Workspace)
+            .by("account:alice");
+        store.record(&said).await.unwrap();
+        let monday = Fact::new("The map ships on Monday.", vec![said.id], 0.9).within(scope);
+        store.assert_fact(&monday, None).await.unwrap();
+
+        // One worker finds the item clean and comes to raise it. Before it
+        // can, another records the contest and lowers what is raised so far.
+        let mut write = store.together().await.unwrap();
+        let other = async {
+            tokio::time::sleep(READ).await;
+            sqlx::query("UPDATE facts SET contests = $2 WHERE id = $1")
+                .bind(ships.id.0)
+                .bind(monday.id.0)
+                .execute(&mut *write)
+                .await
+                .unwrap();
+            sqlx::query("UPDATE policy_trusted SET reheld_at = now(), reheld_why = 'contested'")
+                .execute(&mut *write)
+                .await
+                .unwrap();
+            write.finish().await.unwrap();
+        };
+        let pass = [episode];
+        let (raised, ()) =
+            tokio::join!(raise_after_a_pass(&world, Role::Admin, &pass, &pass), other);
+        assert!(raised.is_empty(), "the contest was there before the raise");
+        let held = world.stores.held(world.organization).unwrap();
+        trusted::rehold(&held, &store, None, world.organization).await;
+        assert_eq!(
+            store.fact(ships.id).await.unwrap().unwrap().trust,
+            Trust::Untrusted
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_policy_turned_off_as_an_item_is_raised_keeps_it_held() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let (episode, ships) = an_answer(&world).await;
+        let mut write = store.together().await.unwrap();
+        let other = async {
+            tokio::time::sleep(READ).await;
+            sqlx::query(
+                "UPDATE source_grants SET trusted_kinds = '{}', trusted_by = NULL,
+                     trusted_at = NULL WHERE name = 'answers'",
+            )
+            .execute(&mut *write)
+            .await
+            .unwrap();
+            sqlx::query("UPDATE policy_trusted SET reheld_at = now(), reheld_why = 'off'")
+                .execute(&mut *write)
+                .await
+                .unwrap();
+            write.finish().await.unwrap();
+        };
+        let pass = [episode];
+        let (raised, ()) =
+            tokio::join!(raise_after_a_pass(&world, Role::Admin, &pass, &pass), other);
+        assert!(raised.is_empty(), "the policy was off before the raise");
+        assert_eq!(
+            store.fact(ships.id).await.unwrap().unwrap().trust,
+            Trust::Untrusted
+        );
+        assert_eq!(
+            world.number("SELECT COUNT(*) FROM policy_trusted").await,
+            0,
+            "nothing says it was raised"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn an_item_recorded_as_held_and_raised_all_the_same_is_lowered() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let (episode, ships) = an_answer(&world).await;
+        let pass = [episode];
+        assert_eq!(
+            raise_after_a_pass(&world, Role::Admin, &pass, &pass).await,
+            pass
+        );
+        let trust = || async { store.fact(ships.id).await.unwrap().unwrap().trust };
+        assert_eq!(trust().await, Trust::Tool);
+        // The state an earlier release left where a lowering came between its
+        // record and its raise, or the raise's own answer was lost.
+        world
+            .run(
+                "UPDATE policy_trusted SET reheld_at = now(), reheld_why = 'it could not be raised'"
+                    .to_owned(),
+            )
+            .await;
+        let held = world.stores.held(world.organization).unwrap();
+        let again = || trusted::rehold(&held, &store, None, world.organization);
+        let healed = again().await;
+        assert_eq!((healed.lowered, healed.left), (1, Some(0)));
+        assert_eq!(trust().await, Trust::Untrusted);
+        assert_eq!(again().await.lowered, 0, "once");
+        assert!(
+            raise_after_a_pass(&world, Role::Admin, &pass, &pass)
+                .await
+                .is_empty(),
+            "an item once lowered is not raised again"
+        );
+    })
+    .await;
+}
+
+/// A platform that answers nothing about who is a member.
+struct Away(Uuid);
+
+#[async_trait]
+impl Authorizer for Away {
+    async fn member(&self, _: &str, _: Uuid) -> Result<Member, Refusal> {
+        Err(Refusal::unavailable("The platform is away."))
+    }
+
+    async fn viewer(&self, _: &str, _: Uuid) -> Result<Member, Refusal> {
+        Err(Refusal::unavailable("The platform is away."))
+    }
+
+    async fn still(&self, _: &str, _: Uuid) -> Result<Role, Refusal> {
+        Err(Refusal::unavailable("The platform is away."))
+    }
+
+    async fn organization(&self, _: Uuid) -> Result<Organization, Refusal> {
+        Ok(Organization {
+            id: self.0,
+            embedding_model: None,
+            facts: 10_000,
+        })
+    }
+}
+
+#[tokio::test]
+async fn an_item_an_outage_left_undecided_is_asked_about_again() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let held = world.stores.held(world.organization).unwrap();
+        let (episode, _) = an_answer(&world).await;
+        check_every_fact(&world).await;
+        let read = trusted::apart(&held, &[episode]).await;
+        let away = Away(world.organization);
+        let raised =
+            trusted::raise(&held, &store, &away, world.organization, &[episode], &read).await;
+        assert!(raised.is_empty(), "nobody said who turned it on");
+        assert_eq!(
+            raise_after_a_pass(&world, Role::Admin, &[], &[]).await,
+            [episode],
+            "a later pass that consolidated nothing asks again"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_store_this_release_opens_is_one_the_release_before_opens() {
+    within(|world| async move {
+        let version =
+            "SELECT version::BIGINT FROM cortex_migrations WHERE component = 'cortex-server'";
+        let made = "SELECT COUNT(*) FROM pg_class WHERE oid = to_regclass('policy_waiting')";
+        world.stores.store(world.organization).await.unwrap();
+        assert_eq!(world.number(version).await, 13, "a rollback opens it");
+        assert_eq!(world.number(made).await, 1);
+        // As a store the release before made, which has no such table.
+        world.run("DROP TABLE policy_waiting".to_owned()).await;
+        world.stores.forget(world.organization).await;
+        world.stores.store(world.organization).await.unwrap();
+        assert_eq!(world.number(made).await, 1, "made as it is opened");
+        assert_eq!(world.number(version).await, 13);
+    })
+    .await;
+}
+
+/// The pull request `pr:1` as `feed` sends it, saying `text`, with `note`
+/// beside it.
+fn noted(text: &str, note: &str) -> Value {
+    let mut one = item("pr:1", "pr", "helix", text, "github:alice");
+    one["details"] = json!({ "note": note });
+    json!([one])
+}
+
+const DETAILS: &str = "SELECT COUNT(*) FROM source_items WHERE details IS NOT NULL";
+const REPLACING: &str = "SELECT COUNT(*) FROM source_items WHERE replaces IS NOT NULL";
+
+#[tokio::test]
+async fn forgetting_an_edited_item_takes_the_text_it_replaced_and_its_details() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let token = world.feed(100).await;
+        for text in ["The first text.", "The second text."] {
+            let (status, answer) = world.sends(&token, noted(text, "a note")).await;
+            assert_eq!(status, StatusCode::OK, "{answer}");
+        }
+        let written = store.authored("source:feed").await.unwrap();
+        assert_eq!(written.len(), 2, "the old text waits for the new to settle");
+        assert_eq!(world.number(REPLACING).await, 1);
+        let mut second = None;
+        for id in &written {
+            let read = store.episode(*id).await.unwrap().unwrap();
+            if read.content.contains("second") {
+                second = Some(id.0);
+            }
+        }
+        let path = format!("episodes/{}", second.unwrap());
+
+        world.failing("UPDATE", "source_items").await;
+        let (status, answer) = world
+            .call("page-carol", Method::DELETE, &path, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
+        assert_eq!(store.authored("source:feed").await.unwrap().len(), 2);
+        world.mended("source_items").await;
+
+        let (status, answer) = world
+            .call("page-carol", Method::DELETE, &path, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "asked again, it finishes: {answer}");
+        assert!(store.authored("source:feed").await.unwrap().is_empty());
+        assert_eq!(world.number(DETAILS).await, 0);
+        assert_eq!(world.number(REPLACING).await, 0);
+
+        // The source sends the same text again, with another note.
+        let again = noted("The second text.", "another note");
+        let (status, answer) = world.sends(&token, again).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(answer["skipped"], json!(1), "{answer}");
+        assert_eq!(
+            world.number(DETAILS).await,
+            0,
+            "a forgotten item keeps none"
+        );
+        let (_, answer) = world.sends(&token, noted("A third text.", "a note")).await;
+        assert_eq!(
+            answer["written"],
+            json!(1),
+            "a new text is written: {answer}"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn what_an_earlier_release_left_of_a_forgotten_item_goes() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let token = world.feed(100).await;
+        for text in ["The first text.", "The second text."] {
+            let (status, answer) = world.sends(&token, noted(text, "a note")).await;
+            assert_eq!(status, StatusCode::OK, "{answer}");
+        }
+        // The new text forgotten alone, as that release forgot it.
+        for id in store.authored("source:feed").await.unwrap() {
+            let read = store.episode(id).await.unwrap().unwrap();
+            if read.content.contains("second") {
+                store.forget_episode(id).await.unwrap();
+            }
+        }
+        assert_eq!(world.number(DETAILS).await, 1);
+        sweep(&world).await;
+        assert!(
+            store.authored("source:feed").await.unwrap().is_empty(),
+            "the old text waits for nothing"
+        );
+        world.stores.forget(world.organization).await;
+        world.stores.store(world.organization).await.unwrap();
+        assert_eq!(world.number(DETAILS).await, 0, "cleared as it is opened");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn forgetting_an_episode_takes_its_request_text_in_the_same_write() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let request = world.ask("cli-alice", "Deploys are on Fridays.").await;
+        let (_, approved) = world.approve("page-alice", request).await;
+        let episode = approved["episodes"][0].as_str().unwrap().to_owned();
+        let path = format!("episodes/{episode}");
+        // A request that still holds what it wrote, as an approval an
+        // earlier release left half written does.
+        let kept = format!(
+            "UPDATE requests SET items = jsonb_build_array(jsonb_build_object(
+                 'episode', '{episode}', 'text', 'Deploys are on Fridays.'))"
+        );
+        let holding = "SELECT COUNT(*) FROM requests WHERE items <> '[]'::jsonb";
+        world.run(kept.clone()).await;
+        world.failing("UPDATE", "requests").await;
+        let (status, answer) = world
+            .call("cli-alice", Method::DELETE, &path, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
+        assert_eq!(store.episodes().await.unwrap().len(), 1, "nothing went");
+        world.mended("requests").await;
+        let (status, answer) = world
+            .call("cli-alice", Method::DELETE, &path, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert!(store.episodes().await.unwrap().is_empty());
+        assert_eq!(world.number(holding).await, 0);
+
+        // The text a release that forgot in two writes left behind.
+        world.run(kept).await;
+        let (status, _) = world
+            .call("cli-bob", Method::DELETE, &path, json!({}))
+            .await;
+        assert_eq!(
+            status,
+            StatusCode::NOT_FOUND,
+            "another person's is not said"
+        );
+        assert_eq!(world.number(holding).await, 1);
+        let (status, answer) = world
+            .call("cli-alice", Method::DELETE, &path, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(world.number(holding).await, 0);
+        let (status, _) = world
+            .call("cli-alice", Method::DELETE, &path, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "nothing is left of it");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn forgetting_a_source_that_fails_part_way_is_finished_when_asked_again() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let token = world.feed(100).await;
+        world.sends(&token, two_changes()).await;
+        world.failing("DELETE", "source_items").await;
+        let (status, answer) = world
+            .call("page-carol", Method::DELETE, "sources/feed", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
+        assert_eq!(store.authored("source:feed").await.unwrap().len(), 2);
+        let (status, _) = world.sends(&token, two_changes()).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "its writer is stopped first");
+        world.mended("source_items").await;
+        let (status, answer) = world
+            .call("page-carol", Method::DELETE, "sources/feed", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert!(store.authored("source:feed").await.unwrap().is_empty());
+        let rows = "SELECT COUNT(*) FROM source_items";
+        assert_eq!(world.number(rows).await, 0);
     })
     .await;
 }

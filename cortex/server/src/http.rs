@@ -62,6 +62,12 @@ pub const BODY_WITHIN: Duration = Duration::from_secs(30);
 /// that opens many never takes every file the process may open.
 pub const CONNECTIONS: usize = 1_000;
 
+/// The most requests that may write a service works on at once. Each goes on
+/// when its client hangs up, so its connection's place cannot count it, and
+/// a client that sends and hangs up again and again starts no more than
+/// these: past it, a request waits for one to end.
+const WORKING: usize = 256;
+
 /// How long [`serve`] waits after a connection could not be accepted, as
 /// when the process has no files left to open.
 const ACCEPT_AGAIN: Duration = Duration::from_millis(100);
@@ -85,6 +91,8 @@ pub struct Server {
     /// The service itself, for the tasks that refresh kept answers, where
     /// the host asked for it with [`Server::refreshes`].
     me: std::sync::OnceLock<std::sync::Weak<Server>>,
+    /// Room for the requests that run in tasks of their own.
+    working: Arc<tokio::sync::Semaphore>,
     /// Where a client signs in and a person approves, where the host said
     /// so with [`Server::signing_in`].
     door: Option<Door>,
@@ -171,6 +179,7 @@ impl Server {
             models: None,
             kept: None,
             me: std::sync::OnceLock::new(),
+            working: Arc::new(tokio::sync::Semaphore::new(WORKING)),
             door: None,
         }
     }
@@ -290,7 +299,13 @@ impl Server {
         if request.method() == Method::GET {
             return self.boxed(request).await;
         }
-        match tokio::spawn(async move { me.boxed(request).await }).await {
+        // A client that hangs up here, waiting for room, has begun nothing.
+        let place = Arc::clone(&self.working).acquire_owned().await;
+        let working = async move {
+            let _place = place;
+            me.boxed(request).await
+        };
+        match tokio::spawn(working).await {
             Ok(response) => response,
             Err(stopped) => {
                 // A panic's message is on the log already, from the panic.
@@ -1273,6 +1288,31 @@ mod tests {
             host.finished.load(std::sync::atomic::Ordering::SeqCst),
             "the work went on"
         );
+    }
+
+    #[tokio::test]
+    async fn requests_that_outlive_their_client_have_a_most() {
+        let (_, server) = staged();
+        let most = u32::try_from(WORKING).unwrap();
+        let busy = Arc::clone(&server.working)
+            .acquire_many_owned(most)
+            .await
+            .unwrap();
+        let soon = std::time::Duration::from_millis(50);
+        assert!(
+            tokio::time::timeout(soon, server.respond(exchange("waits")))
+                .await
+                .is_err(),
+            "past the most, one waits"
+        );
+        let healthy = server
+            .respond(Request::get("/health").body(Bytes::new()).unwrap())
+            .await;
+        assert_eq!(healthy.status(), StatusCode::OK, "a read does not");
+        drop(busy);
+        let answered = server.respond(exchange("goes on")).await;
+        assert_eq!(answered.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(server.working.available_permits(), WORKING);
     }
 
     #[tokio::test]

@@ -58,14 +58,14 @@ use std::{
 };
 
 use chrono::{DateTime, Duration, Utc};
-use fusion_cortex_core::{postgres::Database, Id};
+use fusion_cortex_core::{postgres::Database, Error, Id};
 use fusion_cortex_engram::{
     store::{Postgres, Store},
     Scope, Trust,
 };
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
+use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
 use crate::{sources, Authorizer, Refusal};
@@ -116,15 +116,50 @@ pub const FIRST_SENT_STEP: &str = "
 ";
 
 /// The items a standing policy may yet raise: read apart, with a fact whose
-/// contest check had not finished. `trusted_at` is the policy they were read
-/// under, so one turned off and on again raises nothing from before.
-pub(crate) const WAITING_STEP: &str = "
+/// contest check had not finished, or whose policy could not be asked.
+/// `trusted_at` is the policy they were read under, so one turned off and on
+/// again raises nothing from before.
+const WAITING: &str = "
     CREATE TABLE IF NOT EXISTS policy_waiting (
         episode UUID PRIMARY KEY,
         trusted_at TIMESTAMPTZ NOT NULL,
         since TIMESTAMPTZ NOT NULL
     );
 ";
+
+/// Makes the table of waiting items where a store has none, each time one is
+/// opened.
+///
+/// **It is no step of the schema's version.** A release from before it
+/// refuses a store at a version past its own, and would run correctly beside
+/// this table: it never reads it, so an item that waits stays held. A store
+/// this release opened can so be opened by that one, as a rollback needs.
+///
+/// # Errors
+///
+/// [`Error::Storage`] where the table cannot be made.
+pub(crate) async fn prepare(held: &Database) -> fusion_cortex_core::Result<()> {
+    let storage = |error: sqlx::Error| Error::Storage(error.to_string());
+    let mut tx = held.begin().await?;
+    let made: bool = sqlx::query_scalar("SELECT to_regclass('policy_waiting') IS NOT NULL")
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(storage)?;
+    if !made {
+        // Two services that open the store at once make it in turn.
+        sqlx::query(
+            "SELECT pg_advisory_xact_lock(hashtext('policy_waiting:' || current_schema()))",
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(storage)?;
+        sqlx::raw_sql(WAITING)
+            .execute(&mut *tx)
+            .await
+            .map_err(storage)?;
+    }
+    tx.commit().await.map_err(storage)
+}
 
 /// How long an item waits for its facts' contest checks before it is left
 /// held for a person: a check that keeps failing is parked, and never
@@ -412,10 +447,20 @@ async fn drawn(
 /// whichever side began it, with a current fact trusted more than
 /// [`Trust::Tool`] and more than itself: what a policy may not hold raised.
 async fn outranked(held: &Database, episodes: &[Uuid]) -> Result<HashSet<Uuid>, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let found = outranked_in(&mut tx, episodes).await?;
+    tx.commit().await.map_err(failed)?;
+    Ok(found)
+}
+
+/// As [`outranked`], in the write `connection` holds.
+async fn outranked_in(
+    connection: &mut PgConnection,
+    episodes: &[Uuid],
+) -> Result<HashSet<Uuid>, Refusal> {
     if episodes.is_empty() {
         return Ok(HashSet::new());
     }
-    let mut tx = held.begin().await.map_err(failed)?;
     let found: Vec<Uuid> = sqlx::query_scalar(
         "WITH levels (trust, level) AS (
              VALUES ('untrusted', 0), ('tool', 1), ('workspace', 2), ('person', 3)
@@ -436,24 +481,27 @@ async fn outranked(held: &Database, episodes: &[Uuid]) -> Result<HashSet<Uuid>, 
          WHERE s.episode = ANY($1::uuid[]) AND theirs.level > GREATEST(own.level, 1)",
     )
     .bind(episodes)
-    .fetch_all(&mut *tx)
+    .fetch_all(&mut *connection)
     .await
     .map_err(failed)?;
-    tx.commit().await.map_err(failed)?;
     Ok(found.into_iter().collect())
 }
 
-/// The items waiting for a contest check, each with the time of the policy
-/// it waits under.
+/// The items that wait, each with the time of the policy it waits under,
+/// once those that waited longer than [`WAITS`] are taken out.
 async fn waiting(held: &Database) -> Result<HashMap<Id, DateTime<Utc>>, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
-    let rows: Vec<(Uuid, DateTime<Utc>)> = sqlx::query_as(
-        "SELECT episode, trusted_at FROM policy_waiting WHERE since > $1 ORDER BY since, episode",
-    )
-    .bind(Utc::now() - WAITS)
-    .fetch_all(&mut *tx)
-    .await
-    .map_err(failed)?;
+    let past = Utc::now() - WAITS;
+    sqlx::query("DELETE FROM policy_waiting WHERE since <= $1")
+        .bind(past)
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    let rows: Vec<(Uuid, DateTime<Utc>)> =
+        sqlx::query_as("SELECT episode, trusted_at FROM policy_waiting ORDER BY since, episode")
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(failed)?;
     tx.commit().await.map_err(failed)?;
     Ok(rows.into_iter().map(|(one, at)| (Id(one), at)).collect())
 }
@@ -474,13 +522,11 @@ async fn wait(held: &Database, episode: Id, trusted_at: DateTime<Utc>) -> Result
     tx.commit().await.map_err(failed)
 }
 
-/// Ends the wait of each of `episodes`, and of every item that waited
-/// longer than [`WAITS`].
+/// Ends the wait of each of `episodes`.
 async fn waited(held: &Database, episodes: &[Uuid]) -> Result<(), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
-    sqlx::query("DELETE FROM policy_waiting WHERE episode = ANY($1::uuid[]) OR since <= $2")
+    sqlx::query("DELETE FROM policy_waiting WHERE episode = ANY($1::uuid[])")
         .bind(episodes)
-        .bind(Utc::now() - WAITS)
         .execute(&mut *tx)
         .await
         .map_err(failed)?;
@@ -494,8 +540,9 @@ enum Asked {
     Waits(DateTime<Utc>),
     /// It stays held, whatever a later pass finds.
     Held,
-    /// It could not be decided now.
-    Undecided,
+    /// It could not be decided now, under the policy turned on then where
+    /// that much was read.
+    Undecided(Option<DateTime<Utc>>),
 }
 
 /// Raises each of `consolidated` that a standing policy trusts, read apart
@@ -543,18 +590,20 @@ pub async fn raise(
         .await;
         match done {
             Asked::Raised => raised.push(episode),
-            Asked::Waits(at) if under.is_none() => {
+            // A platform or a store that did not answer decides nothing: the
+            // item is asked about again, as one that waits for a check is.
+            Asked::Waits(at) | Asked::Undecided(Some(at)) if under.is_none() => {
                 // Not written, it is held until a person reviews it.
                 let _ = wait(held, episode, at).await;
             }
-            Asked::Waits(_) | Asked::Undecided => continue,
+            Asked::Waits(_) | Asked::Undecided(_) => continue,
             Asked::Held => {}
         }
         if under.is_some() {
             over.push(episode.0);
         }
     }
-    if !waiting.is_empty() {
+    if !over.is_empty() {
         let _ = waited(held, &over).await;
     }
     raised
@@ -575,7 +624,7 @@ async fn raise_one(
     let item = match item_of(held, episode).await {
         Ok(Some(item)) => item,
         Ok(None) => return Asked::Held,
-        Err(_) => return Asked::Undecided,
+        Err(_) => return Asked::Undecided(None),
     };
     // An answer is trusted once, as first sent, and only one a person
     // is named as writing: an edited or resent one, or an agent's, waits.
@@ -589,7 +638,7 @@ async fn raise_one(
     let grant = match sources::grant(held, &name).await {
         Ok(Some(grant)) => grant,
         Ok(None) => return Asked::Held,
-        Err(_) => return Asked::Undecided,
+        Err(_) => return Asked::Undecided(None),
     };
     if !stands(&grant, &kind) {
         return Asked::Held;
@@ -603,71 +652,137 @@ async fn raise_one(
     match decides(authorizer, organization, &by, roles).await {
         Some(true) => {}
         Some(false) => return Asked::Held,
-        None => return Asked::Undecided,
+        None => return Asked::Undecided(Some(at)),
     }
     let facts = match drawn(held, store, &grant, episode, apart).await {
         Drawn::Clean(facts) => facts,
         Drawn::Unchecked => return Asked::Waits(at),
         Drawn::Refused => return Asked::Held,
-        Drawn::Unread => return Asked::Undecided,
+        Drawn::Unread => return Asked::Undecided(Some(at)),
     };
     let facts: Vec<Uuid> = facts.iter().map(|fact| fact.0).collect();
-    // The record first, then the raise: trust with no record is trust
-    // nobody can see or undo, where a record with no raise lowers nothing.
     let policy = Standing {
         episode: episode.0,
-        source: name.clone(),
-        kind: kind.clone(),
+        source: name,
+        kind,
         enabled_by: by,
         enabled_at: at,
     };
-    match record(held, &policy, &item.key, &facts).await {
-        Ok(true) => {}
-        Ok(false) => return Asked::Held,
-        Err(_) => return Asked::Undecided,
+    match lift(store, &policy, &item.key, &facts).await {
+        Ok(true) => Asked::Raised,
+        Ok(false) => Asked::Held,
+        // Written whole or not at all, whichever it was: asked again, an
+        // item it did raise is raised once.
+        Err(_) => Asked::Undecided(Some(at)),
     }
-    if !matches!(store.set_trust(episode, Trust::Tool).await, Ok(true)) {
-        // Recorded and not raised: the record says so, and counts no more.
-        let _ = reheld(held, episode.0, "it could not be raised").await;
-        return Asked::Held;
-    }
-    // Turned off or changed while this was raised: the turn-off's own
-    // rehold ran before this row existed, so this one lowers it now.
-    let still = sources::grant(held, &name)
-        .await
-        .ok()
-        .flatten()
-        .is_some_and(|grant| stands(&grant, &kind) && grant.trusted_at == Some(at));
-    if !still {
-        if store.set_trust(episode, Trust::Untrusted).await.is_ok() {
-            let _ = reheld(held, episode.0, "the policy changed as it raised this").await;
-        }
-        return Asked::Held;
-    }
-    Asked::Raised
 }
 
-/// Records that `policy` raises its episode, sent as `key`, and the `facts`
-/// drawn from it, unless that would take the day past [`DAILY`]. The day's
-/// count and the record are one transaction under the organization's lock,
-/// so two workers at once keep to the cap.
-async fn record(
-    held: &Database,
+/// Raises the episode of `policy`, sent as `key`, and records it with the
+/// `facts` drawn from it, in one write. Returns whether it did.
+///
+/// **What was read before is read again inside the write**, which every
+/// contest and every change of trust waits for: the item was not lowered or
+/// forgotten since, the policy still stands as it did, and no fact of the
+/// item contests another or is contested by one trusted more. The approval
+/// is locked until the write ends, so turning the policy off waits, and what
+/// lowers the policy's items after it finds this one. So nothing is raised
+/// that a lowering has already passed over, and an answer that is lost
+/// leaves the trust and its record saying the same.
+///
+/// It raises nothing that would take the day past [`DAILY`].
+async fn lift(
+    store: &Postgres,
     policy: &Standing,
     key: &str,
     facts: &[Uuid],
 ) -> Result<bool, Refusal> {
-    let mut tx = held.begin().await.map_err(failed)?;
+    let mut write = store.together().await.map_err(failed)?;
+    let ended: Option<bool> = sqlx::query_scalar(
+        "SELECT reheld_at IS NOT NULL OR forgotten_at IS NOT NULL FROM policy_trusted
+         WHERE episode = $1 FOR UPDATE",
+    )
+    .bind(policy.episode)
+    .fetch_optional(&mut *write)
+    .await
+    .map_err(failed)?;
+    if ended == Some(true) {
+        return Ok(false);
+    }
+    sqlx::query("SELECT name FROM source_grants WHERE name = $1 FOR SHARE")
+        .bind(&policy.source)
+        .execute(&mut *write)
+        .await
+        .map_err(failed)?;
+    let grant = sources::grant_in(&mut write, &policy.source).await?;
+    if !grant.is_some_and(|grant| policy.under(&grant)) {
+        return Ok(false);
+    }
+    let contests: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM sources s JOIN facts f ON f.id = s.fact
+                        WHERE s.episode = $1 AND f.contests IS NOT NULL)",
+    )
+    .bind(policy.episode)
+    .fetch_one(&mut *write)
+    .await
+    .map_err(failed)?;
+    if contests
+        || !outranked_in(&mut write, &[policy.episode])
+            .await?
+            .is_empty()
+    {
+        return Ok(false);
+    }
+    if !record(&mut write, policy, key, facts).await? {
+        return Ok(false);
+    }
+    if !write
+        .set_trust(Id(policy.episode), Trust::Tool)
+        .await
+        .map_err(failed)?
+    {
+        return Ok(false);
+    }
+    write.finish().await.map_err(failed)?;
+    Ok(true)
+}
+
+/// Lowers `episode` and records why, in one write. Returns whether it did:
+/// not where the episode is gone.
+async fn lower(store: &Postgres, episode: Uuid, why: &str) -> Result<bool, Refusal> {
+    let mut write = store.together().await.map_err(failed)?;
+    if !write
+        .set_trust(Id(episode), Trust::Untrusted)
+        .await
+        .map_err(failed)?
+    {
+        return Ok(false);
+    }
+    reheld(&mut write, episode, why).await?;
+    write.finish().await.map_err(failed)?;
+    Ok(true)
+}
+
+/// Records that `policy` raises its episode, sent as `key`, and the `facts`
+/// drawn from it, in the write `connection` holds, unless that would take
+/// the day past [`DAILY`]. The day's count and the record are one write
+/// under the organization's lock, so two workers at once keep to the cap.
+async fn record(
+    connection: &mut PgConnection,
+    policy: &Standing,
+    key: &str,
+    facts: &[Uuid],
+) -> Result<bool, Refusal> {
     sqlx::query("SELECT pg_advisory_xact_lock(hashtext('policy_trusted:' || current_schema()))")
-        .execute(&mut *tx)
+        .execute(&mut *connection)
         .await
         .map_err(failed)?;
     let today: i64 = sqlx::query_scalar(
         "SELECT COALESCE(SUM(cardinality(facts)), 0)::BIGINT FROM policy_trusted
-         WHERE raised_at > $1",
+         WHERE raised_at > $1 AND episode <> $2",
     )
     .bind(Utc::now() - Duration::days(1))
-    .fetch_one(&mut *tx)
+    .bind(policy.episode)
+    .fetch_one(&mut *connection)
     .await
     .map_err(failed)?;
     if usize::try_from(today)
@@ -675,15 +790,13 @@ async fn record(
         .saturating_add(facts.len())
         > DAILY
     {
-        tx.commit().await.map_err(failed)?;
         return Ok(false);
     }
     sqlx::query(
         "INSERT INTO policy_trusted (episode, source, kind, enabled_by, enabled_at, raised_at, facts, key)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (episode) DO UPDATE SET source = $2, kind = $3, enabled_by = $4,
-             enabled_at = $5, raised_at = $6, facts = $7, key = $8,
-             reheld_at = NULL, reheld_why = NULL, forgotten_at = NULL",
+             enabled_at = $5, raised_at = $6, facts = $7, key = $8",
     )
     .bind(policy.episode)
     .bind(&policy.source)
@@ -693,10 +806,9 @@ async fn record(
     .bind(Utc::now())
     .bind(facts)
     .bind(key)
-    .execute(&mut *tx)
+    .execute(&mut *connection)
     .await
     .map_err(failed)?;
-    tx.commit().await.map_err(failed)?;
     Ok(true)
 }
 
@@ -735,6 +847,25 @@ struct Standing {
     enabled_at: DateTime<Utc>,
 }
 
+impl Standing {
+    /// Whether `grant` is still the policy this was raised under.
+    fn under(&self, grant: &sources::Grant) -> bool {
+        stands(grant, &self.kind)
+            && grant.trusted_at == Some(self.enabled_at)
+            && grant.trusted_by.as_deref() == Some(self.enabled_by.as_str())
+    }
+}
+
+/// One episode [`rehold`] asks about.
+struct Raised {
+    policy: Standing,
+    /// Whether the store still holds it.
+    present: bool,
+    /// Whether it was recorded as held again and is raised all the same, as
+    /// a release that raised and recorded in two writes could leave it.
+    marked: bool,
+}
+
 /// What [`rehold`] did.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Reheld {
@@ -748,7 +879,8 @@ pub struct Reheld {
 /// Lowers every episode a policy raised that it may no longer hold raised,
 /// so its facts are held again, unless a person confirmed them: its policy
 /// no longer stands, or a fact of it is in an open contest with one the
-/// organization trusts more. With no `authorizer`, only the policy itself is
+/// organization trusts more. One recorded as held again that is still raised
+/// is lowered whatever its policy says. With no `authorizer`, only the policy itself is
 /// asked, not the person's role. One that cannot be lowered now is tried
 /// again on the next pass.
 pub async fn rehold(
@@ -760,7 +892,7 @@ pub async fn rehold(
     let Ok(standing) = standing(held).await else {
         return Reheld::default();
     };
-    let episodes: Vec<Uuid> = standing.iter().map(|one| one.episode).collect();
+    let episodes: Vec<Uuid> = standing.iter().map(|one| one.policy.episode).collect();
     // Where the contests cannot be read, the policies are asked all the
     // same, and what they raised counts as left.
     let outranked = outranked(held, &episodes).await.ok();
@@ -768,7 +900,21 @@ pub async fn rehold(
     let mut grants: HashMap<String, Option<sources::Grant>> = HashMap::new();
     let mut roles: HashMap<String, Option<bool>> = HashMap::new();
     let mut lowered = 0;
-    for one in standing {
+    for Raised {
+        policy: one,
+        present,
+        marked,
+    } in standing
+    {
+        if marked {
+            let why = "it was raised after it was held again";
+            if matches!(lower(store, one.episode, why).await, Ok(true)) {
+                lowered += 1;
+            } else {
+                left += 1;
+            }
+            continue;
+        }
         if !grants.contains_key(&one.source) {
             // An approval that could not be read is not one that is gone.
             let Ok(grant) = sources::grant(held, &one.source).await else {
@@ -778,11 +924,7 @@ pub async fn rehold(
             grants.insert(one.source.clone(), grant);
         }
         let grant = grants.get(&one.source).and_then(Option::as_ref);
-        let mut still = grant.is_some_and(|grant| {
-            stands(grant, &one.kind)
-                && grant.trusted_at == Some(one.enabled_at)
-                && grant.trusted_by.as_deref() == Some(one.enabled_by.as_str())
-        });
+        let mut still = grant.is_some_and(|grant| one.under(grant));
         if still {
             if let Some(authorizer) = authorizer {
                 let role = decides(authorizer, organization, &one.enabled_by, &mut roles).await;
@@ -794,16 +936,6 @@ pub async fn rehold(
                 still = answer;
             }
         }
-        // An item forgotten or removed by any path is no longer raised.
-        let present = match store.episode(Id(one.episode)).await {
-            Ok(found) => found.is_some(),
-            // The store did not answer: asked again next pass.
-            Err(error) => {
-                crate::logged::error(&error);
-                left += 1;
-                continue;
-            }
-        };
         // Gone by any path, a person's forget of the episode, its batch, its
         // principal or its source included: a forget all the same, which
         // counts toward turning the policy off, as Forget on the list does.
@@ -824,11 +956,6 @@ pub async fn rehold(
         if still && !contested {
             continue;
         }
-        if let Err(error) = store.set_trust(Id(one.episode), Trust::Untrusted).await {
-            crate::logged::error(&error);
-            left += 1;
-            continue;
-        }
         let why = if grant.is_none() {
             "the source was forgotten"
         } else if still {
@@ -836,7 +963,8 @@ pub async fn rehold(
         } else {
             "the policy no longer stands"
         };
-        if reheld(held, one.episode, why).await.is_ok() {
+        // One forgotten just now is found gone by the next pass.
+        if matches!(lower(store, one.episode, why).await, Ok(true)) {
             lowered += 1;
         } else {
             left += 1;
@@ -848,39 +976,48 @@ pub async fn rehold(
     }
 }
 
-async fn standing(held: &Database) -> Result<Vec<Standing>, Refusal> {
+/// Every episode a policy raised and holds raised, and every one recorded as
+/// held again whose episode is raised all the same: a source's item is
+/// written held, and only a policy raises it.
+async fn standing(held: &Database) -> Result<Vec<Raised>, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
     let rows = sqlx::query(
-        "SELECT episode, source, kind, enabled_by, enabled_at FROM policy_trusted
-         WHERE reheld_at IS NULL AND forgotten_at IS NULL",
+        "SELECT p.episode, p.source, p.kind, p.enabled_by, p.enabled_at,
+                e.id IS NOT NULL AS present, p.reheld_at IS NOT NULL AS marked
+         FROM policy_trusted p LEFT JOIN episodes e ON e.id = p.episode
+         WHERE p.forgotten_at IS NULL AND (p.reheld_at IS NULL OR e.trust = $1)",
     )
+    .bind(Trust::Tool.as_str())
     .fetch_all(&mut *tx)
     .await
     .map_err(failed)?;
     tx.commit().await.map_err(failed)?;
     rows.iter()
         .map(|row| {
-            Ok(Standing {
-                episode: row.try_get("episode").map_err(failed)?,
-                source: row.try_get("source").map_err(failed)?,
-                kind: row.try_get("kind").map_err(failed)?,
-                enabled_by: row.try_get("enabled_by").map_err(failed)?,
-                enabled_at: row.try_get("enabled_at").map_err(failed)?,
+            Ok(Raised {
+                policy: Standing {
+                    episode: row.try_get("episode").map_err(failed)?,
+                    source: row.try_get("source").map_err(failed)?,
+                    kind: row.try_get("kind").map_err(failed)?,
+                    enabled_by: row.try_get("enabled_by").map_err(failed)?,
+                    enabled_at: row.try_get("enabled_at").map_err(failed)?,
+                },
+                present: row.try_get("present").map_err(failed)?,
+                marked: row.try_get("marked").map_err(failed)?,
             })
         })
         .collect()
 }
 
-async fn reheld(held: &Database, episode: Uuid, why: &str) -> Result<(), Refusal> {
-    let mut tx = held.begin().await.map_err(failed)?;
+async fn reheld(connection: &mut PgConnection, episode: Uuid, why: &str) -> Result<(), Refusal> {
     sqlx::query("UPDATE policy_trusted SET reheld_at = $2, reheld_why = $3 WHERE episode = $1")
         .bind(episode)
         .bind(Utc::now())
         .bind(why)
-        .execute(&mut *tx)
+        .execute(&mut *connection)
         .await
         .map_err(failed)?;
-    tx.commit().await.map_err(failed)
+    Ok(())
 }
 
 /// One item a policy trusted, with the facts drawn from it, as `GET

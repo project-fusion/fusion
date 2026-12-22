@@ -1622,7 +1622,7 @@ impl Server {
                 }
             }
         }
-        let gone = Self::forget_items(on, vec![one.episode]).await?;
+        let gone = Self::forget_items(on, &[Id(one.episode)], true).await?;
         let stopped = trusted::forgotten(&on.held, one.episode, &one.source).await?;
         if stopped {
             trusted::rehold(&on.held, &on.store, None, on.caller.organization).await;
@@ -1812,7 +1812,7 @@ impl Server {
                 "A source item behind one of the facts also supports a fact you did not choose: forget it on its own page.",
             ));
         }
-        let gone = Self::forget_items(on, episodes).await?;
+        let gone = Self::forget_items(on, &quoted, true).await?;
         let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
         Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))
     }
@@ -1848,22 +1848,33 @@ impl Server {
     /// `DELETE episodes/{id}`: its author, an owner or an admin forgets an
     /// episode, and every fact resting on it alone.
     async fn forget_episode(on: &On<'_>, id: Uuid) -> Answered {
-        let episode = on
-            .store
-            .episode(Id(id))
-            .await
-            .map_err(stored)?
-            .ok_or_else(|| Refusal::not_found("No such episode."))?;
+        let Some(episode) = on.store.episode(Id(id)).await.map_err(stored)? else {
+            return Self::forget_leftover(on, Id(id)).await;
+        };
         let own = episode.author.as_deref() == Some(on.caller.author().as_str());
         if !own && !on.caller.decides_from_a_session() {
             return Err(Refusal::forbidden(
                 "Only its author, or an owner or admin in their own session, forgets an episode.",
             ));
         }
-        let gone = on.store.forget_episode(Id(id)).await.map_err(stored)?;
-        requests::forget_text(&on.held, id).await?;
+        let gone = Self::forget_items(on, &[Id(id)], false).await?;
         let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
         Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))
+    }
+
+    /// Takes the text of `episode`, which is gone, out of a request that
+    /// still holds it: a release that forgot an episode in two writes could
+    /// stop between them. The caller's own request, or anyone's for an owner
+    /// or admin in their own session.
+    async fn forget_leftover(on: &On<'_>, episode: Id) -> Answered {
+        let author = on.caller.author();
+        let whose = (!on.caller.decides_from_a_session()).then_some(author.as_str());
+        let mut write = on.store.together().await.map_err(stored)?;
+        if requests::forget_text(&mut write, &[episode], whose).await? == 0 {
+            return Err(Refusal::not_found("No such episode."));
+        }
+        write.finish().await.map_err(stored)?;
+        Ok(answer(StatusCode::OK, json!({ "forgotten": [] })))
     }
 
     /// `DELETE authors/{account}`: an owner or admin forgets everything one
@@ -2123,14 +2134,24 @@ impl Server {
             .left
     }
 
-    /// Forgets `episodes`, which a source wrote, and every fact a source
-    /// wrote that no source's text supports after: a confirmation vouched for
-    /// the text, and with the text gone it vouches for nothing. All of it
-    /// happens in one write, or none of it does.
-    async fn forget_items(on: &On<'_>, episodes: Vec<Uuid>) -> Result<Vec<Id>, Refusal> {
-        let episodes: Vec<Id> = episodes.into_iter().map(Id).collect();
+    /// Forgets `episodes` and every fact resting on them alone, with all
+    /// that is kept beside them: the text a source's item replaced and its
+    /// details ([`sources::forgetting`]), and the request that wrote one.
+    /// With `quoted`, every fact a source wrote that no source's text
+    /// supports after goes too: a confirmation vouched for the text, and with
+    /// the text gone it vouches for nothing. All of it happens in one write,
+    /// or none of it does.
+    async fn forget_items(on: &On<'_>, episodes: &[Id], quoted: bool) -> Result<Vec<Id>, Refusal> {
         let mut write = on.store.together().await.map_err(stored)?;
-        let gone = write.forget_quoted(&episodes).await.map_err(stored)?;
+        let mut all = episodes.to_vec();
+        all.extend(sources::forgetting(&mut write, episodes).await?);
+        requests::forget_text(&mut write, &all, None).await?;
+        let gone = if quoted {
+            write.forget_quoted(&all).await
+        } else {
+            write.forget(&all).await
+        }
+        .map_err(stored)?;
         write.finish().await.map_err(stored)?;
         Ok(gone)
     }
@@ -2211,23 +2232,33 @@ impl Server {
         {
             return Err(Refusal::not_found("No such source."));
         }
-        let lock = sources::lock(&on.held, name).await?;
-        // The approval first, so its writer writes nothing more.
-        sources::drop_grant(&on.held, name).await?;
-        sources::unkeep_all(&on.held, name).await?;
-        let written = on.store.authored(&author).await.map_err(stored)?;
-        let facts = on.store.derived_from(&written).await.map_err(stored)?;
+        // The approval first, so its writer writes nothing more: a call that
+        // is writing now holds the source's lock, and refuses this.
+        let mut write = on.store.together().await.map_err(stored)?;
+        sources::take(&mut write, name).await?;
+        sources::drop_grant(&mut write, name).await?;
+        sources::unkeep_episodes(&mut write, name, &[]).await?;
+        write.finish().await.map_err(stored)?;
+        // Then its episodes with their rows, a step a write. Nothing is held
+        // between the steps, so this never waits for a connection with
+        // another in hand.
         let mut gone = Vec::new();
-        for episode in written {
-            gone.extend(on.store.forget_episode(episode).await.map_err(stored)?);
+        loop {
+            let mut write = on.store.together().await.map_err(stored)?;
+            sources::take(&mut write, name).await?;
+            let episodes = sources::authored(&mut write, name, FORGET_STEP).await?;
+            if episodes.is_empty() {
+                break;
+            }
+            gone.extend(write.forget_quoted(&episodes).await.map_err(stored)?);
+            sources::unkeep_episodes(&mut write, name, &episodes).await?;
+            write.finish().await.map_err(stored)?;
         }
         for fact in on.store.owned(&author).await.map_err(stored)? {
             if on.store.delete_fact(fact).await.map_err(stored)? {
                 gone.push(fact);
             }
         }
-        gone.extend(on.store.drop_quoted(&facts).await.map_err(stored)?);
-        lock.release().await?;
         let gone: Vec<Uuid> = gone.iter().map(|id| id.0).collect();
         Ok(answer(StatusCode::OK, json!({ "forgotten": gone })))
     }

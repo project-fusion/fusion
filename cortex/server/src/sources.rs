@@ -671,6 +671,7 @@ fn unseen(item: &Item) -> Option<char> {
     });
     hidden(&item.text.replace("\r\n", "\n"))
         .or_else(|| hidden(&item.title))
+        .or_else(|| hidden(&item.key))
         .or_else(|| item.url.as_deref().and_then(hidden))
         .or_else(|| details.map(String::as_str).find_map(hidden))
 }
@@ -871,7 +872,8 @@ pub(crate) async fn keep_details(
     sqlx::query(
         "UPDATE source_items SET details = sent.details, batch = $4, written_at = $5
          FROM unnest($2::text[], $3::jsonb[]) AS sent (key, details)
-         WHERE source_items.source = $1 AND source_items.key = sent.key",
+         WHERE source_items.source = $1 AND source_items.key = sent.key
+           AND EXISTS (SELECT 1 FROM episodes WHERE episodes.id = source_items.episode)",
     )
     .bind(source)
     .bind(&keys)
@@ -939,6 +941,9 @@ pub(crate) struct Held {
     pub replaces: Option<Uuid>,
     pub kind: Option<String>,
     pub details: Option<serde_json::Value>,
+    /// Whether its text was forgotten, by its episode: nothing is kept for
+    /// it until the source sends another text.
+    pub gone: bool,
 }
 
 /// What the source already holds for each of `keys` it holds.
@@ -952,8 +957,10 @@ pub(crate) async fn held_items(
     keys: &[&str],
 ) -> Result<HashMap<String, Held>, Refusal> {
     let rows = sqlx::query(
-        "SELECT key, hash, episode, replaces, kind, details FROM source_items
-         WHERE source = $1 AND key = ANY($2::text[])",
+        "SELECT si.key, si.hash, si.episode, si.replaces, si.kind, si.details,
+                e.id IS NULL AS gone
+         FROM source_items si LEFT JOIN episodes e ON e.id = si.episode
+         WHERE si.source = $1 AND si.key = ANY($2::text[])",
     )
     .bind(source)
     .bind(keys)
@@ -970,47 +977,22 @@ pub(crate) async fn held_items(
                     replaces: row.try_get("replaces").map_err(failed)?,
                     kind: row.try_get("kind").map_err(failed)?,
                     details: row.try_get("details").map_err(failed)?,
+                    gone: row.try_get("gone").map_err(failed)?,
                 },
             ))
         })
         .collect()
 }
 
-/// A lock on one source's items, held until it is dropped: one call at a
-/// time writes, removes or settles a source's items, so two cannot both pass
-/// its limits, nor leave an episode without its row.
-pub struct Lock(sqlx::Transaction<'static, sqlx::Postgres>);
-
-impl Lock {
-    /// Releases the lock.
-    ///
-    /// # Errors
-    ///
-    /// A refusal where the transaction cannot end.
-    pub async fn release(self) -> Result<(), Refusal> {
-        self.0.commit().await.map_err(failed)
-    }
-}
-
-/// Takes the lock on `source`'s items in this organization, or refuses at
-/// once where another call holds it: nothing waits holding a connection the
-/// holder may need.
+/// Takes the lock on `source`'s items in this organization until the write
+/// `connection` holds ends, or refuses at once where another call holds it:
+/// one call at a time writes, removes or settles a source's items, so two
+/// cannot both pass its limits, nor leave an episode without its row.
 ///
 /// # Errors
 ///
 /// A 409 refusal where the source is busy, or a refusal where the lock cannot
 /// be asked for.
-pub async fn lock(held: &Database, source: &str) -> Result<Lock, Refusal> {
-    let mut tx = held.begin().await.map_err(failed)?;
-    take(&mut tx, source).await?;
-    Ok(Lock(tx))
-}
-
-/// As [`lock`], in the transaction `connection` holds, until that ends.
-///
-/// # Errors
-///
-/// As [`lock`].
 pub(crate) async fn take(connection: &mut PgConnection, source: &str) -> Result<(), Refusal> {
     let taken: bool = sqlx::query_scalar(
         "SELECT pg_try_advisory_xact_lock(hashtextextended(current_schema() || ':' || $1, 0))",
@@ -1117,7 +1099,7 @@ pub(crate) fn sort<'a>(
             if before.kind.is_none() {
                 call.unnamed.push(item);
             }
-            if details_differ(item, before) {
+            if !before.gone && details_differ(item, before) {
                 call.changed.push(item);
             }
             continue;
@@ -1368,34 +1350,121 @@ pub(crate) async fn unkeep(
     Ok(())
 }
 
-/// Removes every row `source` holds. Forgetting a source whole finds its
-/// episodes by their author, so it needs no row to finish one that failed
-/// part way.
+/// What forgetting `episodes` takes with them, in the write `connection`
+/// holds: the texts they replaced, which would wait for them to be
+/// consolidated for good, and are returned to be forgotten in the same
+/// write; and the details beside their rows. The rows stay, without a word
+/// of the source's, so the same text sent again is not written again.
 ///
 /// # Errors
 ///
 /// A refusal where the table cannot be written.
-pub(crate) async fn unkeep_all(held: &Database, source: &str) -> Result<(), Refusal> {
+pub(crate) async fn forgetting(
+    connection: &mut PgConnection,
+    episodes: &[Id],
+) -> Result<Vec<Id>, Refusal> {
+    let ids: Vec<Uuid> = episodes.iter().map(|id| id.0).collect();
+    let replaced: Vec<Option<Uuid>> = sqlx::query_scalar(
+        "SELECT replaces FROM source_items WHERE episode = ANY($1::uuid[])
+         ORDER BY source, key FOR UPDATE",
+    )
+    .bind(&ids)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(failed)?;
+    sqlx::query(
+        "UPDATE source_items SET details = NULL, replaces = NULL
+         WHERE episode = ANY($1::uuid[])",
+    )
+    .bind(&ids)
+    .execute(&mut *connection)
+    .await
+    .map_err(failed)?;
+    Ok(replaced
+        .into_iter()
+        .flatten()
+        .map(Id)
+        .filter(|id| !episodes.contains(id))
+        .collect())
+}
+
+/// Clears the details of every item whose text was forgotten: a release
+/// that forgot an episode alone left them beside its row.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+pub(crate) async fn mend(held: &Database) -> Result<(), Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
-    sqlx::query("DELETE FROM source_items WHERE source = $1")
-        .bind(source)
-        .execute(&mut *tx)
-        .await
-        .map_err(failed)?;
+    sqlx::query(
+        "UPDATE source_items SET details = NULL
+         WHERE details IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM episodes WHERE episodes.id = source_items.episode)",
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(failed)?;
     tx.commit().await.map_err(failed)
 }
 
-/// Forgets the source `name`'s approval. Its write log stays, so forgetting
-/// and approving again does not reset its limits.
+/// At most `most` of the episodes `source` wrote, in the order they were
+/// recorded, as the write `connection` holds reads them.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be read.
+pub(crate) async fn authored(
+    connection: &mut PgConnection,
+    source: &str,
+    most: usize,
+) -> Result<Vec<Id>, Refusal> {
+    let ids: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM episodes WHERE author = $1 ORDER BY seq LIMIT $2")
+            .bind(author(source))
+            .bind(i64::try_from(most).unwrap_or(i64::MAX))
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(failed)?;
+    Ok(ids.into_iter().map(Id).collect())
+}
+
+/// Removes the rows of `source` that name one of `episodes`, which the same
+/// write forgot, or an episode forgotten before.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+pub(crate) async fn unkeep_episodes(
+    connection: &mut PgConnection,
+    source: &str,
+    episodes: &[Id],
+) -> Result<(), Refusal> {
+    let ids: Vec<Uuid> = episodes.iter().map(|id| id.0).collect();
+    sqlx::query(
+        "DELETE FROM source_items
+         WHERE source = $1
+           AND (episode = ANY($2::uuid[])
+                OR NOT EXISTS (SELECT 1 FROM episodes WHERE episodes.id = source_items.episode))",
+    )
+    .bind(source)
+    .bind(&ids)
+    .execute(&mut *connection)
+    .await
+    .map_err(failed)?;
+    Ok(())
+}
+
+/// Forgets the source `name`'s approval, in the write `connection` holds.
+/// Its write log stays, so forgetting and approving again does not reset its
+/// limits.
 ///
 /// # Errors
 ///
 /// A refusal where the tables cannot be written.
-pub async fn drop_grant(held: &Database, name: &str) -> Result<(), Refusal> {
-    let mut tx = held.begin().await.map_err(failed)?;
+pub(crate) async fn drop_grant(connection: &mut PgConnection, name: &str) -> Result<(), Refusal> {
     sqlx::query("DELETE FROM source_grants WHERE name = $1")
         .bind(name)
-        .execute(&mut *tx)
+        .execute(&mut *connection)
         .await
         .map_err(failed)?;
     // A request to replace the writer it had has nothing left to replace.
@@ -1404,10 +1473,9 @@ pub async fn drop_grant(held: &Database, name: &str) -> Result<(), Refusal> {
              WHERE name = $1 AND state = 'open' AND replaces_writer IS NOT NULL",
     )
     .bind(name)
-    .execute(&mut *tx)
+    .execute(&mut *connection)
     .await
     .map_err(failed)?;
-    tx.commit().await.map_err(failed)?;
     Ok(())
 }
 
@@ -1545,6 +1613,29 @@ pub async fn settling(held: &Database) -> Result<Vec<(String, String, Uuid, Uuid
         .collect()
 }
 
+/// The replaced episodes whose new text was forgotten before it was
+/// consolidated, as [`settling`] gives those whose was: a release that
+/// forgot the new text alone left the old one waiting for it.
+///
+/// # Errors
+///
+/// A refusal where the tables cannot be read.
+pub(crate) async fn stranded(
+    held: &Database,
+) -> Result<Vec<(String, String, Uuid, Uuid)>, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let rows = sqlx::query_as(
+        "SELECT source, key, episode, replaces FROM source_items
+         WHERE replaces IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM episodes WHERE episodes.id = source_items.episode)",
+    )
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(rows)
+}
+
 /// Marks `key`'s replaced episode as settled.
 ///
 /// # Errors
@@ -1659,6 +1750,10 @@ mod tests {
                 assert_eq!((refusal.status, refusal.code), (400, "bad_item"));
                 assert!(refusal.message.contains(named), "{}", refusal.message);
             }
+            let mut keyed = sent("A title", "A text.");
+            keyed.key = format!("pr:{found}1");
+            let refusal = admitted(&grant, &[keyed]).unwrap_err();
+            assert_eq!((refusal.status, refusal.code), (400, "bad_item"), "{named}");
             let refusal = admitted(&grant, &[detailed]).unwrap_err();
             assert_eq!((refusal.status, refusal.code), (400, "bad_item"), "{named}");
         }
