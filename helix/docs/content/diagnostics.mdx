@@ -203,7 +203,7 @@ run `helix scan --out` after it to add your code's run.
 | `false-boolean` | error | both | A boolean attribute is written `="false"`, which turns it on, as `disabled="false"` does. An attribute that `"false"` turns off, such as Drawer's `modal`, is not one |
 | `invalid-value` | error | both | An attribute with a closed set of values carries one outside it, so the element falls back to its default |
 | `manifest-skew` | error | page | The lint data is from another version than the page runs, so no other finding is reported |
-| `native-element` | warn | scan | A native element is written where an installed Helix family stands in for it, such as `<button>` for `helix-button` |
+| `native-element` | warn | scan | A native element is written where an installed Helix family stands in for it, such as `<button>` for `helix-button`. One with a [recipe](./recipes) attribute, such as `data-button`, is not reported |
 | `nested-interactive` | error | both | An interactive element is inside a button or a link, which HTML forbids, such as `helix-icon-button` inside `helix-button` or `helix-button` inside an `<a>` |
 | `primitive-token` | error | scan | A rule reads a `--_helix-` primitive, which is internal to `@fusion.dev/helix-styles` |
 | `unforwarded-part` | warn | both | The headless tag publishes a part the styled tag does not forward, which is a gap in Helix |

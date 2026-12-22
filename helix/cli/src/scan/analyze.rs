@@ -33,6 +33,11 @@ use super::markup::{Element, Value};
 /// allows.
 const HOOK_DISTANCE: usize = 2;
 
+/// The recipe attributes that style an element you write yourself where Helix
+/// has a family for it. The rest of the recipes sit on elements no family
+/// stands in for, such as `data-link` on an `a`.
+const RECIPES: [&str; 2] = ["data-button", "data-navigation-item"];
+
 /// Attributes every element takes, whatever its lint data says: the global
 /// ones HTML defines, as the page lists them.
 const GLOBAL: [&str; 32] = [
@@ -944,8 +949,10 @@ impl<'a> Analyzer<'a> {
     /// alone: `main`, `section`, `form`, `div`, `span`, `a` and the rest. So is
     /// anything inside `data-prose`, which is markup a CMS wrote and Helix's
     /// prose recipe styles, anything inside an `svg` or `math`, whose
-    /// elements share names with HTML's and are not HTML, and an element a
-    /// Helix element reads through `for`, such as a chart's data table.
+    /// elements share names with HTML's and are not HTML, an element a Helix
+    /// element reads through `for`, such as a chart's data table, and one that
+    /// takes a recipe, `<button data-button>`, which is Helix's own look for a
+    /// button you write yourself.
     fn native(
         &self,
         path: &str,
@@ -956,6 +963,13 @@ impl<'a> Analyzer<'a> {
         let (installed, _) = self.installed?;
         let tag = element.tag.as_str();
         if tag.contains('-') || tag.contains(':') {
+            return None;
+        }
+        if element
+            .attributes
+            .iter()
+            .any(|one| RECIPES.contains(&one.name.as_str()))
+        {
             return None;
         }
         let written = element
@@ -1846,6 +1860,18 @@ mod tests {
                 ("native-element", "<p>".to_owned()),
             ]
         );
+
+        /* On a page of their own, since findings on one tag are counted
+        together. */
+        let recipes = markup::read(
+            "<button data-button=\"solid\">Save</button><button data-navigation-item>Menu</button>",
+            1,
+        );
+        let mut analyzer = Analyzer::new(&index, &listing, &used).with(&installed, &imports);
+        analyzer.markup([("b.html", recipes.elements.as_slice())]);
+        assert!(kinds(&analyzer)
+            .iter()
+            .all(|(kind, _)| *kind != "native-element"));
     }
 
     #[test]
