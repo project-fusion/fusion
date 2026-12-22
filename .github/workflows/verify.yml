@@ -1588,6 +1588,11 @@ jobs:
       - name: Turn on every map layer under the content policy
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}  # dialect:quoted, GitHub's function
         run: bun run --cwd fusion/site map-layers
+      # Beside it, whether it passed or not: a control in Preferences changes only
+      # the tokens it names.
+      - name: Move the site's preferences
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}  # dialect:quoted, GitHub's function
+        run: bun run --cwd fusion/site preferences
       # Pictured whether the hydration check passed or not, so a run reports both.
       - name: Picture the site
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}  # dialect:quoted, GitHub's function
