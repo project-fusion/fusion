@@ -447,8 +447,8 @@ describe('mapLibreDriver', () => {
   })
 
   test('a place is behind only past a globe’s horizon, and never on a flat map', () => {
-    const { container, map } = stand()
-    Object.defineProperty(container, 'clientHeight', { value: 600 })
+    const { map } = stand()
+    Object.defineProperty(map.getContainer(), 'clientHeight', { value: 600 })
     const driver = maplibre.mapLibreDriver(map)
     const far = { lat: 0, lng: 180 }
     let type = 'globe'
