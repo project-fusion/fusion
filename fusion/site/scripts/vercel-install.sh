@@ -67,14 +67,15 @@ ln -s "$PWD/$stash/metrics" .local/metrics
 
 # **The key is every input of the binary, as git sees it.** The workspace
 # manifest and lockfile, each crate's directory whole, every file a crate
-# includes from outside itself (`helix-theme` reads two from `helix/styles`),
+# includes from outside itself (`helix-theme` reads two from `helix/styles`), the
+# plugin interfaces `bindgen!` reads as it compiles (`fusion/plugins/wit`),
 # this script, which holds the command line, and the toolchain. A whole
 # directory is more than cargo reads, which only costs a compile. Anything git
 # cannot answer compiles.
 rust_inputs() {
   local manifests includes manifest hit file path
   echo "toolchain $toolchain"
-  git rev-parse HEAD:Cargo.toml HEAD:Cargo.lock HEAD:fusion/site/scripts/vercel-install.sh || return 1
+  git rev-parse HEAD:Cargo.toml HEAD:Cargo.lock HEAD:fusion/site/scripts/vercel-install.sh HEAD:fusion/plugins/wit || return 1
   # `*` crosses directories in a pathspec, so this is every crate but the root.
   manifests=$(git ls-files -- '*/Cargo.toml') || return 1
   while IFS= read -r manifest; do
