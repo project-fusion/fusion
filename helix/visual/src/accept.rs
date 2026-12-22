@@ -13,10 +13,19 @@
 //!
 //! **Only into baselines.** Each record names the files it would write, and a
 //! record can come from an artifact that any branch can upload. A path is
-//! written only when it stays inside the repository and names a picture or an
-//! accessibility snapshot. A capture is read only from the record's own folder:
+//! written only when it stays inside the repository, is in no `.git` or
+//! `.github` folder, and names a picture or an accessibility snapshot, and what
+//! is written has to be one: a workflow named `x.aria.yml` would otherwise run
+//! with the repository's secrets. **Not held to the paths the config makes**,
+//! because a new entry has no baseline yet, and finding a server's or a
+//! Storybook's entries needs it running, which an accept does without. A capture is read only from the record's own folder:
 //! a record naming `/proc/self/environ` as its picture would otherwise commit
 //! the job's token as a baseline.
+//!
+//! **Only what still stands.** A run keeps the artifacts of every attempt, so a
+//! shard that failed and then passed still has the captures it failed with.
+//! They are left once a later attempt has run that shard, and kept while it
+//! has not.
 //!
 //! **The environment fingerprint is left alone.** A run whose environment
 //! differs from the fingerprint compares nothing and leaves no capture, so
@@ -37,9 +46,16 @@ use crate::out::say;
 /// The report directory read when none is named: the config's default.
 const REPORT: &str = ".helix/visual";
 
-/// The artifacts `--run` downloads: the reports and run records the GitHub
-/// Action uploads, and any other artifact named the same way.
-const ARTIFACTS: &str = "visual-*";
+/// What the name of an artifact `--run` downloads starts with: the reports and
+/// run records the GitHub Action uploads, and any other named the same way.
+const ARTIFACTS: &str = "visual-";
+
+/// What a run record's name starts with, before its shard.
+const RECORD: &str = "visual-run-";
+
+/// What a report's name starts with, before its shard: the Action's, and the
+/// one Fusion's own checks write.
+const REPORTS: [&str; 2] = ["visual-report-", "visual-diffs-"];
 
 /// What `helix visual accept` was asked.
 pub struct Options<'a> {
@@ -92,7 +108,10 @@ fn checked_out(root: &Path) -> String {
 }
 
 /// Whether a record's `keep` may be written: a relative path that stays
-/// inside the repository and names a picture or an accessibility snapshot.
+/// inside the repository, out of the folders git and GitHub read, and names a
+/// picture or an accessibility snapshot. Case is ignored for those folders, as
+/// macOS and Windows ignore it, and so are the dots and spaces Windows drops
+/// from the end of a name.
 /// The record writes `/` on every platform, so the path is read as written:
 /// `Path` would drop a `.` it holds.
 #[allow(clippy::case_sensitive_file_extension_comparisons)] // The Action commits `*.png`, which git matches by case.
@@ -101,9 +120,51 @@ pub(crate) fn writable(keep: &str) -> bool {
         && !keep.contains(':')
         && keep
             .split('/')
-            .all(|part| !part.is_empty() && part != "." && part != "..")
+            .all(|part| !part.is_empty() && part != "." && part != ".." && !reserved(part))
         && (keep.ends_with(".png") || keep.ends_with(".aria.yml"))
         && !keep.ends_with(".diff.png")
+}
+
+/// Whether a folder's name is one git or GitHub reads its own files from.
+fn reserved(part: &str) -> bool {
+    let name = part.trim_end_matches(['.', ' ']);
+    name.eq_ignore_ascii_case(".git") || name.eq_ignore_ascii_case(".github")
+}
+
+/// Whether `bytes` are what `keep` names: a PNG that decodes, or a list of
+/// elements as Playwright writes a snapshot. A list is never a workflow or
+/// another tool's settings, which are a mapping at the top.
+#[allow(clippy::case_sensitive_file_extension_comparisons)] // `writable` has held it to the case.
+fn fits(keep: &str, bytes: &[u8]) -> bool {
+    if keep.ends_with(".png") {
+        return crate::image::decode(bytes).is_ok();
+    }
+    std::str::from_utf8(bytes).is_ok_and(|text| {
+        let mut lines = text.lines().filter(|line| !line.trim().is_empty());
+        lines.next().is_none_or(|first| first.starts_with("- "))
+            && lines.all(|line| line.starts_with("- ") || line.starts_with(' '))
+    })
+}
+
+/// Where a record's `keep` is written, when that is inside the repository. Read
+/// from the disk, since a folder on the way can be a link that leads out of the
+/// repository or into `.github`. A link in the file's own place is refused too:
+/// a write goes through it to the file it names.
+fn landing(root: &Path, keep: &str) -> Option<PathBuf> {
+    let path = root.join(keep);
+    if fs::symlink_metadata(&path).is_ok_and(|found| !found.is_file()) {
+        return None;
+    }
+    let nearest = path
+        .ancestors()
+        .skip(1)
+        .find(|folder| fs::symlink_metadata(folder).is_ok())?;
+    let inside = fs::canonicalize(nearest).ok()?;
+    let inside = inside.strip_prefix(fs::canonicalize(root).ok()?).ok()?;
+    inside
+        .iter()
+        .all(|part| !reserved(&part.to_string_lossy()))
+        .then_some(path)
 }
 
 /// The capture a record names, when it is inside the record's own folder.
@@ -134,7 +195,130 @@ pub(crate) fn run_of(given: &str) -> Option<(String, Option<String>)> {
     (!id.is_empty() && parts == 3).then(|| (id, Some(repository.to_string())))
 }
 
-/// Downloads the run's report artifacts into `into` with `gh`.
+/// What `gh` answers, or why it did not.
+fn gh(args: &[&str], refused: &str) -> Outcome<String> {
+    let output = Command::new("gh").args(args).output().map_err(|error| {
+        Failure::input("cannot run gh", error.to_string().to_lowercase()).hint(
+            "install the GitHub CLI, or download the run's report artifacts and name their folders",
+        )
+    })?;
+    if !output.status.success() {
+        return Err(Failure::input(
+            refused,
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+/// An artifact of a run, as its name tells it.
+struct Artifact<'a> {
+    /// The attempt in the name, where it ends in `-attempt-2`.
+    attempt: Option<u32>,
+    made: &'a str,
+    name: &'a str,
+    /// Whether it is a run record, which holds no captures.
+    record: bool,
+    /// The job or the shard it came from, when the name is one the GitHub
+    /// Action writes.
+    shard: Option<&'a str>,
+}
+
+impl<'a> Artifact<'a> {
+    fn read(made: &'a str, name: &'a str) -> Self {
+        let (rest, attempt) = match name.rsplit_once("-attempt-") {
+            Some((rest, number)) if number.parse::<u32>().is_ok() => (rest, number.parse().ok()),
+            _ => (name, None),
+        };
+        let record = rest.strip_prefix(RECORD);
+        Self {
+            attempt,
+            made,
+            name,
+            record: record.is_some(),
+            shard: record.or_else(|| REPORTS.iter().find_map(|kind| rest.strip_prefix(kind))),
+        }
+    }
+
+    /// Whether this was uploaded by a later attempt than `other` was. Without
+    /// both attempts it is told by the time: a job uploads its record before
+    /// its report, so a record made after a report is a later attempt's.
+    fn follows(&self, other: &Self) -> bool {
+        match (self.attempt, other.attempt) {
+            (Some(mine), Some(theirs)) => mine > theirs,
+            _ => self.made > other.made,
+        }
+    }
+}
+
+/// Whether `time` is one GitHub writes, in UTC to the second. They sort as
+/// text, and anything else, such as nothing or `null`, would sort as text too.
+fn is_time(time: &str) -> bool {
+    time.len() == 20
+        && time.bytes().enumerate().all(|(at, byte)| match at {
+            4 | 7 => byte == b'-',
+            10 => byte == b'T',
+            13 | 16 => byte == b':',
+            19 => byte == b'Z',
+            _ => byte.is_ascii_digit(),
+        })
+}
+
+/// The artifacts of a run to download, and those a later attempt replaced.
+/// `listing` is a line for each, its creation time, a tab, and its name.
+///
+/// **By shard, because an attempt runs only some jobs again.** A job that was
+/// not run again keeps its result, and its captures are still what the check
+/// failed on. Every check leaves a record, passing or not, so a shard's report
+/// stands until a later record of that shard. One with no record to tell by
+/// has to be of the latest attempt, which began at `started`.
+fn standing<'a>(started: &str, listing: &'a str) -> Result<(Vec<&'a str>, Vec<&'a str>), String> {
+    if !is_time(started) {
+        return Err(format!("GitHub gave `{started}` as when it started"));
+    }
+    let mut all = Vec::new();
+    for (made, name) in listing.lines().filter_map(|line| line.split_once('\t')) {
+        if !name.starts_with(ARTIFACTS) {
+            continue;
+        }
+        if !is_time(made) {
+            return Err(format!("GitHub gave `{made}` as when `{name}` was made"));
+        }
+        all.push(Artifact::read(made, name));
+    }
+    let (mut kept, mut replaced) = (Vec::new(), Vec::new());
+    for one in &all {
+        let mut records = all
+            .iter()
+            .filter(|other| other.record && one.shard.is_some() && other.shard == one.shard)
+            .peekable();
+        let stands = if records.peek().is_some() {
+            !records.any(|record| record.follows(one))
+        } else {
+            one.made >= started
+        };
+        if stands {
+            kept.push(one);
+        } else {
+            replaced.push(one);
+        }
+    }
+    /* `gh` downloads by name. A record of either attempt has nothing to
+    accept, so only a report has to be told apart. */
+    if let Some(both) = kept
+        .iter()
+        .find(|one| !one.record && replaced.iter().any(|other| other.name == one.name))
+    {
+        return Err(format!(
+            "two attempts each left a `{}`, and `gh` cannot be told which to download",
+            both.name
+        ));
+    }
+    let names = |all: Vec<&Artifact<'a>>| all.iter().map(|one| one.name).collect();
+    Ok((names(kept), names(replaced)))
+}
+
+/// Downloads the report artifacts of the run that still stand into `into`.
 fn download(given: &str, into: &Path) -> Outcome<()> {
     let (id, repository) = run_of(given).ok_or_else(|| {
         Failure::new(
@@ -143,24 +327,57 @@ fn download(given: &str, into: &Path) -> Outcome<()> {
             "a run is its ID or the address of its page, such as https://github.com/owner/repo/actions/runs/123",
         )
     })?;
-    let mut command = Command::new("gh");
-    command.args(["run", "download", &id, "--pattern", ARTIFACTS, "--dir"]);
-    command.arg(into);
-    if let Some(repository) = &repository {
-        command.args(["--repo", repository]);
-    }
-    say!("helix: downloading the reports of run {id}.");
-    let output = command.output().map_err(|error| {
-        Failure::input("cannot run gh", error.to_string().to_lowercase()).hint(
-            "install the GitHub CLI, or download the run's report artifacts and name their folders",
+    /* `gh` fills the braces from `GH_REPO`, or from the checkout's remote. */
+    let (host, place) = match repository.as_deref().and_then(|page| page.split_once('/')) {
+        Some((host, place)) => (Some(host), place),
+        None => (None, "{owner}/{repo}"),
+    };
+    let refused = format!("cannot read run {id}");
+    let api = |address: &str, query: &str| {
+        let mut args = vec!["api", "--paginate", address, "--jq", query];
+        if let Some(host) = host {
+            args.extend(["--hostname", host]);
+        }
+        gh(&args, &refused)
+    };
+    let run = format!("repos/{place}/actions/runs/{id}");
+    let started = api(&run, ".run_started_at")?;
+    let listing = api(
+        &format!("{run}/artifacts?per_page=100"),
+        ".artifacts[] | select(.expired | not) | \"\\(.created_at)\\t\\(.name)\"",
+    )?;
+    let (kept, replaced) = standing(&started, &listing).map_err(|why| {
+        Failure::input(format!("cannot tell the attempts of run {id} apart"), why).hint(
+            "end the artifact's name in `-attempt-${{ github.run_attempt }}`, and run the check again",
         )
     })?;
-    if !output.status.success() {
-        return Err(Failure::input(
-            format!("cannot download the reports of run {id}"),
-            String::from_utf8_lossy(&output.stderr).trim().to_string(),
-        ));
+    if !replaced.is_empty() {
+        say!(
+            "helix: left out {} of run {id} that a later attempt replaced.",
+            if replaced.len() == 1 {
+                "1 artifact".to_string()
+            } else {
+                format!("{} artifacts", replaced.len())
+            }
+        );
     }
+    if kept.is_empty() {
+        return Err(Failure::input(
+            format!("no report in run {id}"),
+            "it kept none, or a later attempt replaced each",
+        )
+        .hint("accept a run whose check failed"));
+    }
+    say!("helix: downloading the reports of run {id}.");
+    let into = into.display().to_string();
+    let mut args = vec!["run", "download", id.as_str(), "--dir", into.as_str()];
+    for name in &kept {
+        args.extend(["--name", name]);
+    }
+    if let Some(repository) = &repository {
+        args.extend(["--repo", repository]);
+    }
+    gh(&args, &format!("cannot download the reports of run {id}"))?;
     Ok(())
 }
 
@@ -340,7 +557,7 @@ fn write(root: &Path, records: &[Record], any_commit: bool, read: usize) -> Outc
                 left.push(shot);
                 continue;
             };
-            if !writable(keep) {
+            if !writable(keep) || landing(root, keep).is_none() {
                 return Err(Failure::input(
                     format!("{}", record.path.display()),
                     format!("it names `{keep}`, which is not a baseline inside the repository"),
@@ -352,6 +569,14 @@ fn write(root: &Path, records: &[Record], any_commit: bool, read: usize) -> Outc
                     error.to_string().to_lowercase(),
                 )
             })?;
+            if !fits(keep, &bytes) {
+                return Err(Failure::input(
+                    format!("{}", record.path.display()),
+                    format!(
+                        "what it carries for `{keep}` is not a PNG or an accessibility snapshot"
+                    ),
+                ));
+            }
             if let Some((earlier, _)) = chosen.get(keep.as_str()) {
                 if *earlier != bytes {
                     return Err(Failure::input(
@@ -455,6 +680,129 @@ mod tests {
         assert!(!writable("helix/badge/preview.diff.png"));
         assert!(!writable("C:/badge.png"));
         assert!(!writable(""));
+    }
+
+    #[test]
+    fn nothing_is_written_where_git_or_github_reads_it() {
+        for keep in [
+            ".github/workflows/x.aria.yml",
+            "site/.GitHub/workflows/x.aria.yml",
+            ".github./workflows/x.aria.yml",
+            ".git/x.png",
+            "vendor/.GIT/x.png",
+        ] {
+            assert!(!writable(keep), "{keep}");
+        }
+        assert!(writable("site/.github-page/home.png"));
+    }
+
+    #[test]
+    fn a_baseline_is_a_png_or_a_snapshot() {
+        let picture = crate::image::encode(&crate::image::Image {
+            rgba: vec![0; 4],
+            height: 1,
+            width: 1,
+        })
+        .expect("the picture is encoded");
+        assert!(fits("a.png", &picture));
+        assert!(!fits("a.png", b"#!/bin/sh"));
+        assert!(fits(
+            "a.aria.yml",
+            b"- main:\n  - link \"Home\":\n    - /url: /\n- text: x\n"
+        ));
+        assert!(fits("a.aria.yml", b"\n"));
+        assert!(!fits("a.aria.yml", b"on: push\njobs:\n  a:\n"));
+        assert!(!fits("a.aria.yml", b"- main\non: push\n"));
+        assert!(!fits("a.aria.yml", b"  on: push\n"));
+        assert!(!fits("a.aria.yml", &picture));
+    }
+
+    const STARTED: &str = "2026-12-22T21:00:00Z";
+
+    #[test]
+    fn a_shard_keeps_its_report_until_a_later_attempt_runs_it() {
+        /* The first attempt fails `a` and `b`, and only `a` is run again. */
+        let first = "2026-12-22T20:50:00Z\tvisual-run-a-0-attempt-1\n2026-12-22T20:50:01Z\tvisual-report-a-0-attempt-1\n2026-12-22T20:50:00Z\tvisual-run-b-0-attempt-1\n2026-12-22T20:50:01Z\tvisual-report-b-0-attempt-1\n";
+        let passed = format!("{first}2026-12-22T21:05:00Z\tvisual-run-a-0-attempt-2\n");
+        let (kept, replaced) = standing(STARTED, &passed).expect("told apart");
+        assert_eq!(
+            kept,
+            [
+                "visual-run-b-0-attempt-1",
+                "visual-report-b-0-attempt-1",
+                "visual-run-a-0-attempt-2"
+            ]
+        );
+        assert_eq!(
+            replaced,
+            ["visual-run-a-0-attempt-1", "visual-report-a-0-attempt-1"]
+        );
+        let failed = format!("{passed}2026-12-22T21:05:01Z\tvisual-report-a-0-attempt-2\n");
+        let (kept, _) = standing(STARTED, &failed).expect("told apart");
+        assert!(kept.contains(&"visual-report-a-0-attempt-2"));
+        assert!(!kept.contains(&"visual-report-a-0-attempt-1"));
+    }
+
+    #[test]
+    fn attempts_with_no_number_in_the_name_are_told_by_the_time() {
+        let kept = "2026-12-22T20:50:00Z\tvisual-run-a-0\n2026-12-22T20:50:01Z\tvisual-diffs-a-0\n";
+        assert_eq!(standing(STARTED, kept).expect("told apart").1.len(), 0);
+        let passed = format!("{kept}2026-12-22T21:05:00Z\tvisual-run-a-0\n");
+        assert_eq!(
+            standing(STARTED, &passed).expect("told apart"),
+            (
+                vec!["visual-run-a-0"],
+                vec!["visual-run-a-0", "visual-diffs-a-0"]
+            )
+        );
+        let failed = format!("{passed}2026-12-22T21:05:01Z\tvisual-diffs-a-0\n");
+        assert!(standing(STARTED, &failed).is_err());
+    }
+
+    #[test]
+    fn a_report_with_no_record_is_of_the_latest_attempt_or_left() {
+        let listing = "2026-12-22T20:50:00Z\tvisual-mine\n2026-12-22T21:05:00Z\tvisual-other\n2026-12-22T21:05:00Z\tdiagnostics-a\n";
+        assert_eq!(
+            standing(STARTED, listing).expect("told apart"),
+            (vec!["visual-other"], vec!["visual-mine"])
+        );
+    }
+
+    #[test]
+    fn a_time_github_did_not_give_is_refused() {
+        let listing = "2026-12-22T20:50:00Z\tvisual-mine\n";
+        for started in ["", "null", "2026-12-22"] {
+            assert!(standing(started, listing).is_err(), "{started}");
+        }
+        assert!(standing(STARTED, "null\tvisual-mine\n").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_is_never_written_through() {
+        use std::os::unix::fs::symlink;
+        let top = std::env::temp_dir().join(format!("helix-visual-landing-{}", std::process::id()));
+        let root = top.join("repository");
+        fs::create_dir_all(root.join(".github/workflows")).expect("the folders are made");
+        fs::create_dir_all(root.join("site")).expect("the folder is made");
+        fs::write(root.join("site/a.png"), "a").expect("the picture is written");
+        symlink(&top, root.join("out")).expect("linked");
+        symlink(root.join(".github/workflows"), root.join("shots")).expect("linked");
+        symlink(root.join("site/a.png"), root.join("site/link.png")).expect("linked");
+        symlink(top.join("nowhere"), root.join("gone")).expect("linked");
+        assert!(landing(&root, "site/a.png").is_some());
+        assert!(landing(&root, "site/new/deep/b.png").is_some());
+        for keep in [
+            "out/a.png",
+            "out/new/a.png",
+            "shots/x.aria.yml",
+            "site/link.png",
+            "gone/a.png",
+            "site",
+        ] {
+            assert!(landing(&root, keep).is_none(), "{keep}");
+        }
+        let _ = fs::remove_dir_all(&top);
     }
 
     #[test]

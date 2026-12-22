@@ -1323,7 +1323,7 @@ jobs:
         with:
           if-no-files-found: ignore
           include-hidden-files: true
-          name: visual-run-${{ matrix.id }}
+          name: visual-run-${{ matrix.id }}-attempt-${{ github.run_attempt }}
           path: .helix/visual/run.json
           retention-days: 30
 
@@ -1343,7 +1343,9 @@ jobs:
         with:
           if-no-files-found: ignore
           include-hidden-files: true
-          name: visual-diffs-${{ matrix.id }}
+          # The attempt, so an accept can tell this one's captures from those of
+          # an attempt before it.
+          name: visual-diffs-${{ matrix.id }}-attempt-${{ github.run_attempt }}
           path: |
             helix/headless/src/*/.examples/preview*.diff.png
             helix/styled/src/*/.examples/preview*.diff.png
@@ -1395,7 +1397,11 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: reports
-          pattern: visual-diffs-visual-*
+          pattern: visual-*-visual-*
+
+      # A shard that was not run again keeps its report from the attempt before.
+      - name: Leave the reports a later attempt replaced
+        run: .github/scripts/visual-standing.sh reports
 
       - name: Fetch the records of earlier runs
         env:
@@ -1407,7 +1413,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           shopt -s nullglob
-          reports=(reports/*/.helix/visual)
+          reports=(reports/visual-diffs-*/.helix/visual)
           if [ "${#reports[@]}" -eq 0 ]; then
             echo "No visual shard left a report, so there is nothing to merge." >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -1487,18 +1493,10 @@ jobs:
         if: env.FAILED == 'true'
         uses: ./.github/actions/setup
 
-      - name: Fetch the reports of the visual checks
-        if: env.FAILED == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          path: ${{ runner.temp }}/reports
-          pattern: visual-*
-
       - name: Push the pictures to look at
         if: env.FAILED == 'true'
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          REPORTS: ${{ runner.temp }}/reports
           RUN: ${{ github.run_id }}
         run: .github/scripts/visual-preview.sh publish
 

@@ -16,8 +16,9 @@
 # had none. So when the search finds nothing, the last hundred runs of `verify`
 # are read as they stand, and the newest finished one of the head is taken.
 #
-# **Only from someone who can push**, the repository's owner, members and
-# collaborators, and only for a branch of this repository: a fork's branch is
+# **Only from someone who can push**, which GitHub is asked: the comment calls
+# its author a member or a collaborator, and either can hold read access alone.
+# And only for a branch of this repository: a fork's branch is
 # one this token cannot write to. The comment is read from the event's
 # environment and never pasted into a command, and an entry is kept only when
 # it reads as one.
@@ -44,11 +45,17 @@ jobs:
         # out.
         env:
           BODY: ${{ github.event.comment.body }}
+          COMMENTER: ${{ github.event.comment.user.login }}
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.issue.number }}
         run: |
           set -euo pipefail
+          may=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$COMMENTER/permission" --jq .permission)
+          if [ "$may" != admin ] && [ "$may" != write ]; then
+            echo "$COMMENTER has \`$may\` access, and a retake or an accept needs \`write\`."
+            exit 0
+          fi
           pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER")
           head=$(jq -r '.head.ref' <<<"$pr")
           from=$(jq -r '.head.repo.full_name' <<<"$pr")
@@ -58,10 +65,13 @@ jobs:
           fi
           if [ "$(head -n 1 <<<"$BODY" | awk '{ print $1 }')" = /accept ]; then
             sha=$(jq -r '.head.sha' <<<"$pr")
-            run=$(gh run list --workflow verify.yml --commit "$sha" --status completed --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            # Only this repository's runs: a fork can hold the same commit, and an
+            # accept refuses its run.
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/verify.yml/runs?head_sha=$sha&status=completed" \
+              --jq '[.workflow_runs[] | select(.head_repository.full_name == env.GITHUB_REPOSITORY)][0].id // empty')
             if [ -z "$run" ]; then
               run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/verify.yml/runs?per_page=100" \
-                --jq "[.workflow_runs[] | select(.head_sha == \"$sha\" and .status == \"completed\")][0].id // empty")
+                --jq "[.workflow_runs[] | select(.head_sha == \"$sha\" and .status == \"completed\" and .head_repository.full_name == env.GITHUB_REPOSITORY)][0].id // empty")
             fi
             if [ -z "$run" ]; then
               gh pr comment "$NUMBER" --body "No \`verify\` run of \`${sha:0:7}\` has finished, so there are no captures to accept yet. Comment \`/accept\` again when it has."

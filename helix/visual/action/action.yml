@@ -38,19 +38,21 @@
 #       group: ${{ github.workflow }}-${{ github.ref }}
 #
 # **Every check keeps its run record**, the report's `run.json`, as an
-# artifact named `visual-run-<job>-<index>` for `keep` days. With `history`
+# artifact named `visual-run-<job>-<index>-attempt-<n>` for `keep` days. With `history`
 # above 0, a check reads the records of that many recent runs of its workflow
 # and adds what they say to the summary: the shots that keep needing a second
 # take, and the changes failing on branches that did not make them. It reads
 # them with the workflow's token, which needs `actions: read`.
 #
-# **It refuses to run where a fork could be behind a token that writes.** A
-# workflow on `pull_request_target` or `workflow_run` holds the repository's own
-# token and secrets, and a fork can start it. So can anyone with a comment on
-# `issue_comment`, whose event does not say what was checked out. A chain of
-# `workflow_run` names the base repository from its second step on, so only the
-# first is let through. A plain `pull_request` from a fork holds a token that
-# only reads. The steps a job runs before this Action are its own: a workflow
+# **It runs on the events it names, and on no other.** A plain `pull_request`
+# from a fork holds a token that only reads, and only someone who can write to
+# the repository starts a `push`, a `workflow_dispatch`, a `merge_group` or a
+# `schedule`. `pull_request_target` and `workflow_run` hold the repository's
+# own token and a fork can start them, so they run only where the event says the
+# work is the repository's. A chain of `workflow_run` names the base repository
+# from its second step on, so only the first is let through. Any other event,
+# such as `issue_comment` or `repository_dispatch`, does not say whose code was
+# checked out. The steps a job runs before this Action are its own: a workflow
 # that checks out a fork and installs its packages has run them by now.
 #
 # **An accept asks GitHub which commit, repository and event its run belongs
@@ -126,15 +128,16 @@ runs:
         VIA: ${{ github.event.workflow_run.event }}
       run: |
         case "$GITHUB_EVENT_NAME:$VIA" in
-          issue_comment:* | workflow_run:workflow_run | workflow_run:issue_comment | workflow_run:pull_request_target)
-            echo "::error::\`$GITHUB_EVENT_NAME\` holds this repository's token and does not say whether a fork's code is checked out. Run the check on \`pull_request\`, and dispatch a retake or an accept as a workflow of its own."
-            exit 1
-            ;;
-          pull_request_target:* | workflow_run:*)
+          merge_group:* | pull_request:* | push:* | schedule:* | workflow_dispatch:*) ;;
+          pull_request_target:* | workflow_run:merge_group | workflow_run:pull_request | workflow_run:push | workflow_run:schedule | workflow_run:workflow_dispatch)
             if [ "$FROM" != "$GITHUB_REPOSITORY" ]; then
               echo "::error::\`$GITHUB_EVENT_NAME\` gives a fork's pull request this repository's token. Run the check on \`pull_request\`."
               exit 1
             fi
+            ;;
+          *)
+            echo "::error::\`$GITHUB_EVENT_NAME\` does not say whether a fork's code is checked out beside this repository's token. Run the check on \`pull_request\`, and dispatch a retake or an accept as a workflow of its own."
+            exit 1
             ;;
         esac
         case "$MODE" in
@@ -234,9 +237,9 @@ runs:
     # can carry a fork's files under this repository's name, as `workflow_run`
     # does.
     #
-    # **A run that passed when it was run again is refused too.** It still holds
-    # the report of the attempt that failed, whose captures are of a fault that
-    # did not come back.
+    # **`helix visual accept` leaves a report that a later attempt replaced.** A
+    # run keeps what every attempt uploaded, and a job that failed and then
+    # passed still has the captures it failed with.
     #
     # `GH_REPO`, so `gh` downloads from this repository whatever the checkout's
     # remotes say.
@@ -263,7 +266,7 @@ runs:
             exit 1
             ;;
         esac
-        read -r from commit event attempt conclusion < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '"\(.head_repository.full_name) \(.head_sha) \(.event) \(.run_attempt) \(.conclusion)"')
+        read -r from commit event attempt status < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '"\(.head_repository.full_name) \(.head_sha) \(.event) \(.run_attempt) \(.status)"')
         if [ "$from" != "$GITHUB_REPOSITORY" ]; then
           echo "::error::Run $id pictured $from, and only a run of a branch of $GITHUB_REPOSITORY can be accepted."
           exit 1
@@ -279,8 +282,9 @@ runs:
             exit 1
             ;;
         esac
-        if [ "$attempt" -gt 1 ] && [ "$conclusion" = success ]; then
-          echo "::error::Run $id passed on attempt $attempt, so there is nothing to accept. What it kept is from an attempt that failed."
+        # A shard that is running again has not left its new record yet.
+        if [ "$attempt" -gt 1 ] && [ "$status" != completed ]; then
+          echo "::error::Run $id is being run again. Accept it when it has finished."
           exit 1
         fi
         $HELIX visual accept --run "$id"
@@ -311,7 +315,7 @@ runs:
       with:
         if-no-files-found: ignore
         include-hidden-files: true
-        name: visual-run-${{ github.job }}-${{ strategy.job-index }}
+        name: visual-run-${{ github.job }}-${{ strategy.job-index }}-attempt-${{ github.run_attempt }}
         path: ${{ inputs.working-directory }}/${{ inputs.report }}/run.json
         retention-days: ${{ inputs.keep }}
 
@@ -355,7 +359,7 @@ runs:
       with:
         if-no-files-found: ignore
         include-hidden-files: true
-        name: visual-report-${{ github.job }}-${{ strategy.job-index }}
+        name: visual-report-${{ github.job }}-${{ strategy.job-index }}-attempt-${{ github.run_attempt }}
         path: |
           ${{ inputs.working-directory }}/${{ inputs.report }}
           ${{ inputs.working-directory }}/**/*.diff.png
@@ -412,7 +416,8 @@ runs:
     # commit is made on the one it asks for.
     #
     # **The pull request hears of it**, because no pull request description
-    # carries the warning a retake's pull request does.
+    # carries the warning a retake's pull request does. A fork can open one from
+    # a branch of the same name, which is another branch and hears nothing.
     - name: Push onto the branch
       if: (inputs.mode == 'retake' || inputs.mode == 'accept') && steps.deliver.outputs.push == 'true'
       shell: bash
@@ -428,14 +433,15 @@ runs:
       run: |
         set -euo pipefail
         mapfile -t specs < <(grep -v '^[[:space:]]*$' <<<"$PATHS")
-        mapfile -t changed < <(git ls-files --modified --others --exclude-standard -- "${specs[@]}")
+        # `-z`, or git writes a name such as `café.png` in quotes and escapes.
+        mapfile -d '' -t changed < <(git ls-files -z --modified --others --exclude-standard -- "${specs[@]}")
         if [ "${#changed[@]}" -eq 0 ]; then
           echo "The $MODE wrote no picture that differs from the branch, so nothing was pushed." >> "$GITHUB_STEP_SUMMARY"
           exit 0
         fi
         # What the branch has to be at still: the commit the pictures show.
         pictured=$(git rev-parse HEAD)
-        git add -- "${changed[@]}"
+        git --literal-pathspecs add -- "${changed[@]}"
         git -c user.name='github-actions[bot]' -c user.email='41898283+github-actions[bot]@users.noreply.github.com' \
           commit --quiet --author="$ACTOR <$ACTOR_ID+$ACTOR@users.noreply.github.com>" -m "$MESSAGE"
         remote="https://x-access-token:$TOKEN@${GITHUB_SERVER_URL#https://}/$GITHUB_REPOSITORY.git"
@@ -452,7 +458,7 @@ runs:
           echo '**Look at each changed picture before you merge.** A baseline is what every later run is compared to, so merging a regression here makes it the expected result.'
         } > "$RUNNER_TEMP/helix-visual-pushed.md"
         cat "$RUNNER_TEMP/helix-visual-pushed.md" >> "$GITHUB_STEP_SUMMARY"
-        number=$(gh pr list --head "$GITHUB_REF_NAME" --state open --json number --jq '.[0].number // empty' || true)
+        number=$(gh pr list --head "$GITHUB_REF_NAME" --state open --json isCrossRepository,number --jq '[.[] | select(.isCrossRepository | not)][0].number // empty' || true)
         if [ -n "$number" ]; then
           gh pr comment "$number" --body-file "$RUNNER_TEMP/helix-visual-pushed.md" || true
         fi
