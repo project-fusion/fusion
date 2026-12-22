@@ -15,7 +15,7 @@ import { FACE_SAMPLE, faceSlug } from './faces'
 const SHEETS = 'https://fonts.googleapis.com/css2'
 const FILES = 'https://fonts.gstatic.com'
 
-/** How long Google may take to answer, in milliseconds. */
+/** How long Google may take for one visitor's request, every fetch it needs included, in milliseconds. */
 const PATIENCE = 5000
 
 /** The most a stylesheet may hold, in bytes. Noto Serif TC's, the longest measured, is 376 kB. */
@@ -38,12 +38,17 @@ const BROWSER =
 const ROWS = new Map(GOOGLE_FACES.map((row) => [faceSlug(row[0]), row] as const))
 
 /** The body, or nothing where Google refused, took too long, sent us elsewhere, or sent too much. */
-async function read(address: string, limit: number, keep: boolean): Promise<Buffer | undefined> {
+async function read(
+  address: string,
+  limit: number,
+  signal: AbortSignal,
+  keep: boolean,
+): Promise<Buffer | undefined> {
   try {
     const response = await fetch(address, {
       headers: { 'user-agent': BROWSER },
       redirect: 'error',
-      signal: AbortSignal.timeout(PATIENCE),
+      signal,
       ...(keep ? { next: { revalidate: DAY } } : { cache: 'no-store' }),
     })
     if (!response.ok || !response.body) {
@@ -69,7 +74,11 @@ async function read(address: string, limit: number, keep: boolean): Promise<Buff
 const ADDRESS = /url\(\s*["']?([^"')]+)["']?\s*\)/g
 
 /** Google's stylesheet for a family, or nothing where it names any host but Google's own for files. */
-async function sheet(slug: string, sample: boolean): Promise<string | undefined> {
+async function sheet(
+  slug: string,
+  signal: AbortSignal,
+  sample: boolean,
+): Promise<string | undefined> {
   const row = ROWS.get(slug)
   if (!row) {
     return undefined
@@ -80,7 +89,7 @@ async function sheet(slug: string, sample: boolean): Promise<string | undefined>
     family: `${family}:wght@${sample ? weights.split(';')[0] : weights}`,
     ...(sample ? { text: FACE_SAMPLE } : {}),
   })
-  const css = (await read(`${SHEETS}?${asked}`, SHEET_LIMIT, true))?.toString('utf8')
+  const css = (await read(`${SHEETS}?${asked}`, SHEET_LIMIT, signal, true))?.toString('utf8')
   if (!css?.includes('@font-face')) {
     return undefined
   }
@@ -88,6 +97,16 @@ async function sheet(slug: string, sample: boolean): Promise<string | undefined>
     ([, address = '']) => URL.canParse(address) && new URL(address).origin === FILES,
   )
   return google ? css : undefined
+}
+
+/** A font file, or nothing where what came back does not start as WOFF2 does. */
+async function woff2(
+  address: string,
+  signal: AbortSignal,
+  keep: boolean,
+): Promise<Buffer | undefined> {
+  const font = await read(address, FILE_LIMIT, signal, keep)
+  return font?.subarray(0, 4).toString('latin1') === 'wOF2' ? font : undefined
 }
 
 /** A font file's name here, from its address at Google, which changes with each version. */
@@ -99,7 +118,7 @@ export const isFace = (slug: string): boolean => ROWS.has(slug)
 
 /** The stylesheet for a whole family, each file named on this site. */
 export async function faceStyles(slug: string): Promise<string | undefined> {
-  const css = await sheet(slug, false)
+  const css = await sheet(slug, AbortSignal.timeout(PATIENCE), false)
   return css?.replace(ADDRESS, (_, address: string) => `url(${nameOf(address)}.woff2)`)
 }
 
@@ -108,16 +127,18 @@ export async function faceStyles(slug: string): Promise<string | undefined> {
  * two letters, and one request where two were needed.
  */
 export async function sampleStyles(slug: string): Promise<string | undefined> {
-  const css = await sheet(slug, true)
+  const signal = AbortSignal.timeout(PATIENCE)
+  const css = await sheet(slug, signal, true)
   const address = css && [...css.matchAll(ADDRESS)][0]?.[1]
-  const font = address ? await read(address, FILE_LIMIT, true) : undefined
+  const font = address ? await woff2(address, signal, true) : undefined
   return font && css?.replace(ADDRESS, `url(data:font/woff2;base64,${font.toString('base64')})`)
 }
 
 /** The font file a family's stylesheet gives this name to. */
 export async function faceFile(slug: string, name: string): Promise<Buffer | undefined> {
-  const css = await sheet(slug, false)
+  const signal = AbortSignal.timeout(PATIENCE)
+  const css = await sheet(slug, signal, false)
   const address =
     css && [...css.matchAll(ADDRESS)].find(([, one = '']) => nameOf(one) === name)?.[1]
-  return address ? read(address, FILE_LIMIT, false) : undefined
+  return address ? woff2(address, signal, false) : undefined
 }

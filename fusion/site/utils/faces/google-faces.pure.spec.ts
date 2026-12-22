@@ -14,6 +14,8 @@ mock.module('@/content/faces/faces.generated', () => ({
 const { GET } = await import('../../app/design/theme/faces/[face]/[file]/route')
 
 const FILE = 'https://fonts.gstatic.com/s/oldface/v3/abc.woff2'
+/** What a WOFF2 file starts with, and then anything. */
+const FONT = 'wOF2font'
 const sheetOf = (address: string) =>
   `@font-face { font-family: 'Old Face'; src: url(${address}) format('woff2'); }`
 
@@ -27,7 +29,7 @@ const answer = (respond: (address: string) => Response) => {
   }) as typeof fetch
 }
 const google = (address: string) =>
-  new Response(address.startsWith('https://fonts.googleapis.com/') ? sheetOf(FILE) : 'font')
+  new Response(address.startsWith('https://fonts.googleapis.com/') ? sheetOf(FILE) : FONT)
 
 const get = (face: string, file: string) =>
   GET(new Request('https://fusion.dev/'), { params: Promise.resolve({ face, file }) })
@@ -66,7 +68,7 @@ describe('the theme builder’s typefaces', () => {
       /[0-9a-f]{20}\.woff2/,
     )?.[0]
     const file = await get('old-face', name ?? '')
-    expect(await file.text()).toBe('font')
+    expect(await file.text()).toBe(FONT)
     expect(file.headers.get('content-type')).toBe('font/woff2')
     expect(file.headers.get('cache-control')).toContain('immutable')
     expect(asked.at(-1)?.address).toBe(FILE)
@@ -85,7 +87,19 @@ describe('the theme builder’s typefaces', () => {
     const url = new URL(asked[0]?.address ?? '')
     expect(url.searchParams.get('family')).toBe('Old Face:wght@400')
     expect(url.searchParams.get('text')).toBe('Ag')
-    expect(css).toContain(`url(data:font/woff2;base64,${btoa('font')})`)
+    expect(css).toContain(`url(data:font/woff2;base64,${btoa(FONT)})`)
+  })
+
+  test('a file that is not a font is refused, and one limit covers every fetch', async () => {
+    answer(google)
+    const name = (await (await get('old-face', 'face.css')).text()).match(
+      /[0-9a-f]{20}\.woff2/,
+    )?.[0]
+    answer((address) => (address === FILE ? new Response('<html>') : google(address)))
+    expect((await get('old-face', name ?? '')).status).toBe(404)
+    expect(asked).toHaveLength(2)
+    expect(asked[1]?.init?.signal).toBe(asked[0]?.init?.signal)
+    expect((await get('old-face', 'sample.css')).status).toBe(502)
   })
 
   test('a stylesheet that names another host is refused', async () => {
