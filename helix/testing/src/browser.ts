@@ -645,19 +645,61 @@ export const claim = (): (() => Promise<SpecResult[]>) => {
 /** Why a hook failed, from whatever it threw. */
 const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-/**
- * Waits for a hook or a test, and rejects once it has taken longer than
- * `limit`. The message names a hook and leaves a test unnamed, since the
- * report already names the test.
- */
-const within = (work: unknown, limit: number, hook?: string): Promise<unknown> =>
+/** Waits for a hook, and rejects once it has taken longer than `limit`, by the hook's name. */
+const within = (work: unknown, limit: number, hook: string): Promise<unknown> =>
   Promise.race([
     work,
     new Promise((_, reject) => {
-      const message = `timed out after ${limit}ms`
-      setTimeout(() => reject(new Error(hook ? `${hook} ${message}` : message)), limit)
+      setTimeout(() => reject(new Error(`${hook} timed out after ${limit}ms`)), limit)
     }),
   ])
+
+/**
+ * Waits for a test, and where it runs out of time says what the page was doing,
+ * then waits as long again for the test to stop.
+ *
+ * **A test that is out of time is still running.** It resumed inside the next
+ * one, on the next one's markup, and failed it too: a Combobox spec on December 9,
+ * 2026 read a choice the spec before it had made. So the next starts once this
+ * one has ended, or has shown it is not going to.
+ *
+ * **Three readings, since two seconds has three explanations.** A late timer is
+ * a page whose script was blocked. A late frame is a browser that had stopped
+ * drawing, which every wait for a frame waits out. Neither is a test waiting
+ * for something that did not happen. They are taken only here, so a test that
+ * passes runs as it would without them.
+ */
+const timed = async (body: () => unknown, limit: number): Promise<void> => {
+  const started = performance.now()
+  const work = Promise.resolve(body())
+  const ended = work.then(
+    () => performance.now(),
+    () => performance.now(),
+  )
+  const late = new Promise<boolean>((done) => {
+    setTimeout(() => done(true), limit)
+  })
+  if (!(await Promise.race([work.then(() => false), late]))) {
+    return
+  }
+  const out = performance.now()
+  const since = (at: number | undefined): string =>
+    at === undefined ? `not within ${limit}ms` : `${Math.round(at - out)}ms later`
+  const giveUp = new Promise<undefined>((done) => {
+    setTimeout(() => done(undefined), limit)
+  })
+  const frame = new Promise<number>((done) => {
+    requestAnimationFrame(() => done(performance.now()))
+  })
+  const [drew, stopped] = await Promise.all([
+    Promise.race([frame, giveUp]),
+    Promise.race([ended, giveUp]),
+  ])
+  throw new Error(
+    `timed out after ${limit}ms. The timer ran ${Math.round(out - started - limit)}ms late, ` +
+      `the next frame came ${since(drew)}, and the test ended ${since(stopped)}`,
+  )
+}
 
 /**
  * Runs one bundle's hooks and tests, in order.
@@ -696,7 +738,7 @@ const runThese = async (own: Hooks, ownCases: Case[]): Promise<SpecResult[]> => 
       for (const setup of own.setups.filter((one) => holds(one, entry))) {
         await setup.body()
       }
-      await within(entry.body(), limit)
+      await timed(entry.body, limit)
     } catch (error) {
       failure = reason(error)
     }
