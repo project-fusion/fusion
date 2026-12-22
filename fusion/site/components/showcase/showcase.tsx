@@ -70,42 +70,6 @@ const SIGNUPS = [
   values: QUARTERS.map((quarter, index) => ({ quarter, value: one.values[index] })),
 }))
 
-/**
- * **Three groups of customers, placed by a formula.** A sine hash stands in
- * for randomness, so the server and the browser draw the same cloud.
- */
-const SEGMENTS = [
-  { age: 21, name: 'Students', spend: 420, visits: 8 },
-  { age: 36, name: 'Families', spend: 1350, visits: 4 },
-  { age: 58, name: 'Retirees', spend: 820, visits: 12 },
-] as const
-
-const CUSTOMERS = SEGMENTS.flatMap((segment, group) =>
-  Array.from({ length: 12 }, (_, index) => {
-    const jitter = (salt: number) =>
-      (Math.abs(Math.sin((group * 12 + index) * 12.9898 + salt) * 43758.5453) % 1) - 0.5
-    return {
-      age: Math.round(segment.age + jitter(1) * 14),
-      name: `${segment.name} ${index + 1}`,
-      segment: segment.name,
-      spend: Math.round(segment.spend + jitter(2) * 600),
-      visits: Math.max(1, Math.round(segment.visits + jitter(3) * 8)),
-    }
-  }),
-)
-
-/** Requests and response time by service, the treemap's own example. */
-const SERVICES = [
-  { name: 'Gateway', p95: 85, requests: 4200, team: 'Platform' },
-  { name: 'Auth', p95: 40, requests: 2600, team: 'Platform' },
-  { name: 'Search', p95: 210, requests: 3100, team: 'Product' },
-  { name: 'Catalog', p95: 120, requests: 2200, team: 'Product' },
-  { name: 'Checkout', p95: 260, requests: 1400, team: 'Product' },
-  { name: 'Billing', p95: 180, requests: 900, team: 'Finance' },
-  { name: 'Ledger', p95: 95, requests: 700, team: 'Finance' },
-  { name: 'Reports', p95: 300, requests: 500, team: 'Finance' },
-] as const
-
 /** How long a view holds before the next one, when nobody is looking at it. */
 const DWELL = 7000
 
@@ -177,7 +141,7 @@ export function Showcase(): React.ReactElement {
        panel moves only while the panel's foot is below the window, before and
        after the turn, and otherwise the view waits for the next tick. The
        wider layouts keep every view in one cell as tall as the tallest, since
-       there the views are within 184px of each other. */
+       there the views are within 70px of each other. */
     const narrow = window.matchMedia('(width < 56rem)')
     const unseen = (from: View, to: View): boolean => {
       const node = cell.current
@@ -562,16 +526,15 @@ export function Showcase(): React.ReactElement {
               sparkline would appear together. */}
         </div>
 
-        {/* **Four charts with depth, drawn in SVG, in the Data view's grid.**
-            No three.js and no WebGL: the SVG drawing renders on the server,
-            turns on a drag, and picks up the theme the way every other view
-            does, so changing the brand color recolors these too. Four cards,
-            because the drawings scale with a card's width rather than its
-            height, and two rows of them come to the height of the other views.
-            One note above the grid says what is true of all four: they are
-            experimental, and a drag turns them. Above, because the stage fades
-            out its last sixth and the note under the grid faded with it. A pointer inside the stage
-            holds the panel on this view while a reader turns one. */}
+        {/* **Two charts with depth, drawn in SVG, in one row.** No three.js and
+            no WebGL: the SVG drawing renders on the server, turns on a drag,
+            and picks up the theme the way every other view does. Two, because
+            four took two rows and came 140px taller than any other view, and
+            every view stands in a cell as tall as the tallest, so the rest had
+            that much empty ground under them. The note above the grid says what
+            is true of both. Above, because the stage fades out its last sixth.
+            A pointer inside the stage holds the panel on this view while a
+            reader turns one. */}
         <div className={styles.showcaseView} data-view="depth" hidden={view !== 'depth'}>
           <helix-flex
             align-items="center"
@@ -653,75 +616,6 @@ export function Showcase(): React.ReactElement {
                 for="showcase-signups"
                 label="Signups by region and quarter"
               ></helix-spatial-bar-chart>
-            </helix-flex>
-          </helix-card>
-
-          <helix-card class="showcaseCard" data-card-edge separation="outlined">
-            <helix-flex direction="column" gap="sm">
-              <helix-text scale="body-strong">Customers by age and spend</helix-text>
-              <table data-hidden-visually id="showcase-customers">
-                <caption>Customers</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Customer</th>
-                    <th scope="col">Segment</th>
-                    <th scope="col">Age</th>
-                    <th scope="col">Yearly spend</th>
-                    <th scope="col">Visits a month</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {CUSTOMERS.map((one) => (
-                    <tr key={one.name}>
-                      <th scope="row">{one.name}</th>
-                      <td>{one.segment}</td>
-                      <td>{one.age}</td>
-                      <td>{one.spend}</td>
-                      <td>{one.visits}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <helix-spatial-scatter-chart
-                class={styles.showcaseSpatial}
-                drop-lines
-                for="showcase-customers"
-                group-by="Segment"
-                label="Customers by age, yearly spend, and visits a month"
-              ></helix-spatial-scatter-chart>
-            </helix-flex>
-          </helix-card>
-
-          <helix-card class="showcaseCard" data-card-edge separation="outlined">
-            <helix-flex direction="column" gap="sm">
-              <helix-text scale="body-strong">Requests by service</helix-text>
-              <table data-hidden-visually id="showcase-services">
-                <caption>Requests and response time by service</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Service</th>
-                    <th scope="col">Team</th>
-                    <th scope="col">Requests a minute</th>
-                    <th scope="col">p95 response (ms)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {SERVICES.map((one) => (
-                    <tr key={one.name}>
-                      <th scope="row">{one.name}</th>
-                      <td>{one.team}</td>
-                      <td>{one.requests}</td>
-                      <td>{one.p95}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <helix-spatial-treemap
-                class={styles.showcaseSpatial}
-                for="showcase-services"
-                group-by="Team"
-                label="Requests and response time by service"
-              ></helix-spatial-treemap>
             </helix-flex>
           </helix-card>
         </div>

@@ -186,25 +186,23 @@
   --card-media-block-size: 2.75rem;
 }
 
-/* The ring at the size of the cell it is in, not the size a page would give
-   it. */
 /**
- * **One plot height for all four charts with depth.** The drawings scale with
- * the card's width, so a taller plot only adds empty ground round them:
- * measured at 22rem, the surface drew at the same size with 100px of nothing
- * round it. Below this the height binds instead and the drawings shrink: at
- * 10rem the axis names were too small to read. At 12rem the view is 574 at
- * 1440, against 460 to 526 for the other views, and 637 at 1024, where the
- * controls view is 669, so the panel moves little when the cycle reaches it.
+ * **One plot height for both charts with depth**, which brings the view to the
+ * height of the others.
+ *
+ * **No letter spacing.** The page's is a length once it is inherited, and the
+ * drawing's own units are about forty times a pixel, so an axis name came out
+ * with its letters on top of each other or in reverse.
  */
 .showcaseSpatial {
+  letter-spacing: 0;
   --spatial-bar-chart-block-size: var(--_showcase-spatial);
-  --spatial-scatter-chart-block-size: var(--_showcase-spatial);
   --spatial-surface-chart-block-size: var(--_showcase-spatial);
-  --spatial-treemap-block-size: var(--_showcase-spatial);
-  --_showcase-spatial: 12rem;
+  --_showcase-spatial: 18rem;
 }
 
+/* The ring at the size of the cell it is in, not the size a page would give
+   it. */
 .showcaseRing {
   --donut-chart-size: 8rem;
 }
