@@ -39,6 +39,7 @@
   - paragraph: Theming
   - heading "Every Pair Helix Solves, Checked for Contrast" [level=2]
   - paragraph: You enter one brand color, and Helix computes every token from it.
+  - button "Make It Yours"
   - figure:
     - img "How a palette is derived from one color A brand color, a saturation, a density and a radius feed a derivation engine, which emits 47 color tokens in both schemes with 145 foreground and ground pairs measured.": What you choose brand saturation density radius AA Aa 4.9:1 measured contrast What comes out 47 color tokens both schemes 145 pairs measured
   - paragraph: Components
@@ -369,16 +370,6 @@
   - paragraph: Tell us what you need built. If we are not the right team for it, we will tell you.
   - link "Start a Conversation":
     - /url: /contact
-  - button "Make it yours"
-  - 'button "Brand color, currently #3b82f6"'
-  - text: Saturation
-  - slider "Saturation": "100"
-  - text: Corner radius
-  - slider "Corner radius": "50"
-  - button "Switch to dark"
-  - button "Reset to the shipped palette" [disabled]
-  - text: Every pair passes contrast
-  - button "Close the theme controls"
 - contentinfo:
   - img "Fusion"
   - text: Fusion Development Group Interface and AI software.
