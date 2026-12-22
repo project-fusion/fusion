@@ -436,6 +436,12 @@ export const radialDriver = (
   probe.setAttribute('visibility', 'hidden')
   probe.setAttribute('font-weight', '600')
   probe.setAttribute('aria-hidden', 'true')
+  /* **No transition, whatever the page says.** A page's reduced motion reset
+     that gives every element `transition-duration: 0.01ms` leaves the property
+     at `all`, so a size set here had not arrived when it was measured: each
+     name read as at 16 pixels, and hub pills drew 1,283 to 3,483 pixels wide
+     (memory map, December 22, 2026). */
+  probe.style.setProperty('transition', 'none', 'important')
   /* In the drawing itself, under its view, so it measures in the names' own units. */
   svg.append(probe)
   /** Each name's width by its face, size and text, kept until the drawing's scale changes how it rounds. */
