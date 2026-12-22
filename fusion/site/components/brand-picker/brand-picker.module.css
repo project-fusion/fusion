@@ -26,3 +26,11 @@
   outline: 2px solid var(--helix-color-focus-ring);
   outline-offset: 2px;
 }
+
+/* The picker in the flow, as wide as the panel that holds it, with a square
+   short enough that the hue and the presets show under it in half a phone. */
+.inline {
+  --color-picker-grid-ratio: 5 / 2;
+
+  inline-size: 100%;
+}
