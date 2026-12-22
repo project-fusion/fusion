@@ -729,7 +729,11 @@ const unpackedFrom = (directory) => {
     )
   }
   const tarballs = packages.map(([name, { manifest }]) => {
-    const tarball = resolve(directory, name.replace('@', '').replace('/', '-'), basename(listed[name]))
+    const tarball = resolve(
+      directory,
+      name.replace('@', '').replace('/', '-'),
+      basename(listed[name]),
+    )
     const packed = manifestIn(tarball)
     if (packed.name !== name || packed.version !== pinned) {
       fail(`${tarball} holds ${packed.name}@${packed.version}, not ${name}@${pinned}.`)
