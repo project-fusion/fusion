@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BrandPicker } from '@/components/brand-picker/brand-picker'
 import type { ApiTier } from '@/hooks/use-api-tier/use-api-tier'
+import { usePhone } from '@/hooks/use-phone/use-phone'
 import { useSiteTheme } from '@/hooks/use-site-theme/use-site-theme'
 import { type ColorMode, COLOR_MODE_KEY as STORAGE_KEY } from '@/utils/color-mode/color-mode'
 
@@ -126,6 +127,7 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
     window.localStorage.setItem(STORAGE_KEY, next)
   }
 
+  const phone = usePhone()
   const theme = useSiteTheme(open)
   const { change, derived } = theme
   const swatch = useRef<HTMLButtonElement | null>(null)
@@ -163,7 +165,7 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
       onhelix-before-close={() => onOpenChange(false)}
       onhelix-before-open={() => onOpenChange(true)}
       open={open}
-      placement="end"
+      placement={phone ? 'bottom' : 'end'}
     >
       {/* The title in the header beside the close control, as the Menu drawer
           has it. */}
@@ -191,6 +193,8 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
           <helix-text scale="label">Brand color</helix-text>
           <BrandPicker
             brand={theme.settings.brand}
+            inline={phone}
+            key={phone ? 'inline' : 'popover'}
             onBrand={setBrand}
             primary={derived?.primary ?? ''}
             ref={swatch}

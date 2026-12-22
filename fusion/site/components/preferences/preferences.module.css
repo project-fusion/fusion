@@ -4,3 +4,13 @@
 .drawer {
   --drawer-scrim: transparent;
 }
+
+/* **From the bottom on a phone, at half the height**, scrolling inside, so the
+   half of the page above it shows the change. A panel from the side left 70px
+   of a 390px page. The width is `usePhone`'s, which sets the placement. */
+@media (width < 48rem) {
+  .drawer {
+    --drawer-padding-block-start: calc(var(--helix-space-control) * 1.5);
+    --drawer-size: 50svh;
+  }
+}

@@ -26,12 +26,19 @@ const isGray = (hex: string): boolean => /^#([\da-f]{2})\1\1$/i.test(hex)
  */
 export function BrandPicker({
   brand,
+  inline,
   onBrand,
   primary,
   ref,
   touched,
 }: {
   brand: string
+  /**
+   * Opens the picker under the swatch, in the panel, where a popover would cover
+   * the page. Give the picker a `key` that follows it, since each form mounts a
+   * color picker of its own.
+   */
+  inline: boolean
   onBrand: (brand: string) => void
   /** The page's primary, which is its ink where there is no brand. */
   primary: string
@@ -41,7 +48,15 @@ export function BrandPicker({
   touched: boolean
 }) {
   const picker = useRef<HelixColorPicker | null>(null)
+  const panel = useRef<HTMLDivElement | null>(null)
   const [open, setOpen] = useState(false)
+
+  /* The picker opens below what the sheet shows, so the sheet scrolls to it. */
+  useEffect(() => {
+    if (inline && open) {
+      panel.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [inline, open])
 
   /* **With no brand set, the picker opens on the page's ink, on the hue of
      Fusion's blue.** The chip shows the color the page is in, and the square
@@ -82,6 +97,40 @@ export function BrandPicker({
     el.value = shown
   }, [brand, shown, touched])
 
+  const swatch = (
+    <button
+      aria-expanded={open}
+      aria-haspopup={inline ? undefined : 'dialog'}
+      aria-label={`Brand color, currently ${brand || 'ink'}`}
+      className={styles.brandSwatch}
+      onClick={inline ? () => setOpen(!open) : undefined}
+      ref={ref}
+      slot={inline ? undefined : 'trigger'}
+      style={{ '--swatch': brand || 'var(--helix-color-foreground)' } as React.CSSProperties}
+      type="button"
+    />
+  )
+  const colorPicker = (
+    <helix-color-picker
+      no-eyedropper
+      no-format
+      no-value
+      ref={picker}
+      swatches="#3b82f6, #0b6e4f, #c2410c, #7c3aed, #be123c, #0f766e"
+    ></helix-color-picker>
+  )
+
+  if (inline) {
+    return (
+      <>
+        {swatch}
+        <div className={styles.inline} hidden={!open} ref={panel}>
+          {colorPicker}
+        </div>
+      </>
+    )
+  }
+
   return (
     /* The swatch says whether the picker is open, which the popover cannot say
        for a plain button: it reads it off the popover when `toggle` says it moved. */
@@ -90,23 +139,8 @@ export function BrandPicker({
       ontoggle={(event) => setOpen((event.currentTarget as HelixPopover).open)}
       placement="bottom-start"
     >
-      <button
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        aria-label={`Brand color, currently ${brand || 'ink'}`}
-        className={styles.brandSwatch}
-        ref={ref}
-        slot="trigger"
-        style={{ '--swatch': brand || 'var(--helix-color-foreground)' } as React.CSSProperties}
-        type="button"
-      />
-      <helix-color-picker
-        no-eyedropper
-        no-format
-        no-value
-        ref={picker}
-        swatches="#3b82f6, #0b6e4f, #c2410c, #7c3aed, #be123c, #0f766e"
-      ></helix-color-picker>
+      {swatch}
+      {colorPicker}
     </helix-popover>
   )
 }
