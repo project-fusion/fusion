@@ -1,4 +1,5 @@
 import {
+  composing,
   customElement,
   DelayController,
   deepActiveElement,
@@ -1004,7 +1005,7 @@ export class HelixHeadlessChatComposer extends MixinVoice(HelixFormElement) {
     if (event.key !== 'Enter' || this.submitOn !== 'enter') {
       return
     }
-    if (event.shiftKey || event.isComposing) {
+    if (event.shiftKey || composing(event)) {
       return
     }
     event.preventDefault()

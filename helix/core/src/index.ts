@@ -481,6 +481,7 @@ export {
 } from './utils/color-mode/color-mode.js'
 export { type ColorWords, colorName, hueName } from './utils/color-name/color-name.js'
 export { columnStep } from './utils/column-step/column-step.js'
+export { type ComposingPress, composing } from './utils/composing/composing.js'
 export {
   contextBudget,
   type Holder,

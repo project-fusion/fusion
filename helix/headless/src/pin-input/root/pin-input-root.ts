@@ -1,5 +1,6 @@
 import {
   AriaForwardController,
+  composing,
   customElement,
   formatWords,
   HelixCompleteEvent,
@@ -440,7 +441,7 @@ export class HelixHeadlessPinInput extends MixinControllerValue(MixinField(Helix
    * its last character, which is where the caret goes in a single text field.
    */
   private readonly handleKeydown = (event: KeyboardEvent): void => {
-    if (event.isComposing || this.isDisabled) {
+    if (composing(event) || this.isDisabled) {
       return
     }
     if (this.readOnly) {

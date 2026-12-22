@@ -1,6 +1,7 @@
 import {
   auditEntry,
   auditName,
+  composing,
   customElement,
   formatWords,
   HelixElement,
@@ -1667,7 +1668,7 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
    * passes through an empty one to whatever the page does with it.
    */
   private readonly handleSearchKeydown = (event: KeyboardEvent): void => {
-    if (event.isComposing) {
+    if (composing(event)) {
       return
     }
     if (this.fieldKeys && this.walk(event)) {

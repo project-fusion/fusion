@@ -1,6 +1,7 @@
 import {
   ariaChord,
   chordParts,
+  composing,
   controlName,
   customElement,
   elementById,
@@ -285,7 +286,7 @@ export class HelixHeadlessKbd extends HelixElement {
     /* Mid-composition is not a chord. An IME sends keystrokes that belong to
        the text being composed, and taking one is how a shortcut eats a
        character the reader was trying to type. */
-    if (press.isComposing) {
+    if (composing(press)) {
       return
     }
     /* Neither is a bare character typed into a field, which is the same fault

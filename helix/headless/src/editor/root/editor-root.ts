@@ -1,5 +1,6 @@
 import {
   auditName,
+  composing,
   customElement,
   drawIcon,
   formatWords,
@@ -967,7 +968,7 @@ export class HelixHeadlessEditor extends HelixElement {
 
   /** Enter applies the address and Escape closes the bar, outside a composition. */
   private readonly handleLinkKeys = (event: KeyboardEvent): void => {
-    if (event.isComposing) {
+    if (composing(event)) {
       return
     }
     if (event.key === 'Enter') {
@@ -993,7 +994,7 @@ export class HelixHeadlessEditor extends HelixElement {
 
   /** Escape in the toolbar returns to the document, unless a menu in it took the key. */
   private readonly handleToolbarKeys = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) {
+    if (event.key === 'Escape' && !event.defaultPrevented && !composing(event)) {
       event.preventDefault()
       this.returnFocus()
     }
@@ -1054,7 +1055,7 @@ export class HelixHeadlessEditor extends HelixElement {
    * composition belongs to the input method, so none of these takes it.
    */
   private readonly handleKeys = (event: KeyboardEvent): void => {
-    if (event.isComposing || !this.fromDocument(event)) {
+    if (composing(event) || !this.fromDocument(event)) {
       return
     }
     if (event.key === 'Tab' && this.escaped && !event.ctrlKey && !event.metaKey && !event.altKey) {
