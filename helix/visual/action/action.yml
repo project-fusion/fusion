@@ -44,6 +44,13 @@
 # take, and the changes failing on branches that did not make them. It reads
 # them with the workflow's token, which needs `actions: read`.
 #
+# **Nothing here runs with write access on a fork's behalf.** A workflow on
+# `pull_request_target` or `workflow_run` holds the repository's own token and
+# secrets, and a fork can start it, so the first step refuses one that a fork
+# did. A plain `pull_request` from a fork holds a token that only reads. An
+# accept asks GitHub which commit and which repository its run belongs to,
+# since the run's own record is a file a fork's workflow wrote.
+#
 # **The commit message releases nothing by default.** `test(visual)` is a
 # conventional commit type that release tooling reads as no release.
 name: Helix visual tests
@@ -102,13 +109,23 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Refuse an unknown mode
+    - name: Refuse an unknown mode, or a fork's work beside a token that writes
       shell: bash
       env:
+        # Empty where the fork is gone, which is refused too.
+        FROM: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name || github.event.pull_request.head.repo.full_name }}
         MODE: ${{ inputs.mode }}
         RUN: ${{ inputs.run }}
         TOKEN: ${{ inputs.token }}
       run: |
+        case "$GITHUB_EVENT_NAME" in
+          pull_request_target | workflow_run)
+            if [ "$FROM" != "$GITHUB_REPOSITORY" ]; then
+              echo "::error::\`$GITHUB_EVENT_NAME\` gives a fork's pull request this repository's token. Run the check on \`pull_request\`."
+              exit 1
+            fi
+            ;;
+        esac
         case "$MODE" in
           check) ;;
           retake | accept)
@@ -199,6 +216,11 @@ runs:
         HELIX: ${{ inputs.helix }}
       run: $HELIX visual update $ARGS
 
+    # **GitHub is asked whose run it is**, because the record in the artifact
+    # says what the workflow that wrote it chose to say. A run of a fork, of
+    # another repository, or of a commit other than the one checked out is
+    # refused before anything is downloaded.
+    #
     # `GH_REPO`, so `gh` downloads from this repository whatever the checkout's
     # remotes say.
     - name: Accept the captures of the check run
@@ -210,7 +232,31 @@ runs:
         GH_TOKEN: ${{ github.token }}
         HELIX: ${{ inputs.helix }}
         RUN: ${{ inputs.run }}
-      run: $HELIX visual accept --run "$RUN"
+      run: |
+        set -euo pipefail
+        id=$RUN
+        case "$RUN" in
+          "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/"*)
+            id=${RUN#"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/"}
+            id=${id%%[!0-9]*}
+            ;;
+        esac
+        case "$id" in
+          '' | *[!0-9]*)
+            echo "::error::\`run\` is the ID or the address of a run of $GITHUB_REPOSITORY, and was \`$RUN\`."
+            exit 1
+            ;;
+        esac
+        read -r from commit < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '"\(.head_repository.full_name) \(.head_sha)"')
+        if [ "$from" != "$GITHUB_REPOSITORY" ]; then
+          echo "::error::Run $id pictured $from, and only a run of a branch of $GITHUB_REPOSITORY can be accepted."
+          exit 1
+        fi
+        if [ "$commit" != "$(git rev-parse HEAD)" ]; then
+          echo "::error::Run $id pictured commit $commit, and $(git rev-parse HEAD) is checked out, so its captures show other code."
+          exit 1
+        fi
+        $HELIX visual accept --run "$id"
 
     # The config is read again for where its report is, so this names it the
     # way the run did. A run that wrote no report has nothing to summarize.

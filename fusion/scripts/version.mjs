@@ -78,6 +78,10 @@ import { dirname, join } from 'node:path'
 import { argument, flag } from '@fusion.dev/scripts/argv'
 import { DOMAINS, domainOf, manifests, root } from '@fusion.dev/scripts/workspace'
 
+/** The pages that show Helix's GitHub Action, each at a release's tag. */
+const ACTION_DOCS = ['helix/cli/npm/visual/README.md', 'helix/docs/content/visual-testing.mdx']
+const ACTION_TAG = /helix-v\d+\.\d+\.\d+/
+
 const LEVELS = ['major', 'minor', 'patch']
 
 const fail = (message) => {
@@ -272,6 +276,22 @@ if (flag('write')) {
     }
     writeFileSync(plugin, stamped)
     written.push(`${DOMAINS[domain]}/plugin/${manifest}`)
+  }
+
+  /* **The tag the docs tell a reader to run Helix's Action at.** `@main` would
+     hand their workflow whatever merged last. A release's own tag exists once it
+     has promoted, before the stamp reaches `main`. A prerelease is never tagged,
+     and neither is the resting `0.0.0-dev`, so both leave the last one. */
+  if (domain === 'helix' && !version.includes('-')) {
+    for (const page of ACTION_DOCS) {
+      const file = join(root, page)
+      const source = readFileSync(file, 'utf8')
+      if (!ACTION_TAG.test(source)) {
+        fail(`${page} names no \`helix-v…\` tag to stamp.`)
+      }
+      writeFileSync(file, source.replaceAll(new RegExp(ACTION_TAG, 'g'), `helix-v${version}`))
+      written.push(page)
+    }
   }
 
   console.error(`${domain} ${version}: stamped ${written.length} manifests (${written.join(', ')})`)

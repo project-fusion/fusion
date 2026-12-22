@@ -440,10 +440,49 @@ is what `helix visual accept` reads, in this checkout or in another one.
 The Action lives in the Fusion repository, in `helix/visual/action`.
 
 ```yaml
-- uses: project-fusion/fusion/helix/visual/action@main
-  with:
-    mode: check
+name: Visual tests
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: project-fusion/fusion/helix/visual/action@helix-v0.313.2
+        with:
+          mode: check
 ```
+
+**Name a release and never `@main`**, which runs whatever was merged last. Each
+Helix release has a tag, `helix-v` and its version, so use the one of the
+`@fusion.dev/helix-cli` you installed. A tag can be moved. To hold the Action to
+exact code, name the commit the tag points at, which this prints:
+
+```sh
+git ls-remote https://github.com/project-fusion/fusion refs/tags/helix-v0.313.2
+```
+
+It runs on GitHub's Linux runners. The runner image is part of what a baseline
+is compared in, so name one, such as `ubuntu-26.04`, and not `ubuntu-latest`.
+
+Give each job the least it needs:
+
+| Mode | The job's `permissions` | `token` |
+|---|---|---|
+| `check` | `contents: read` | None |
+| `check` with `history` | `contents: read`, `actions: read` | None |
+| `retake` | `contents: read` | `contents: write`, `pull-requests: write` |
+| `accept` | `contents: read`, `actions: read` | `contents: write`, `pull-requests: write` |
+
+**Run the check on `pull_request`.** GitHub then gives a pull request from a fork
+a token that only reads, and no secrets. `pull_request_target` and
+`workflow_run` give a fork's pull request your repository's own token, so the
+Action refuses to run there for a fork.
 
 - **`mode: check`** installs Chromium and its system packages from the cache,
   runs `helix visual test`, writes the summary to the job's summary page, and
@@ -456,7 +495,8 @@ The Action lives in the Fusion repository, in `helix/visual/action`.
 - **`mode: accept`** runs `helix visual accept --run` on the check run named by
   `run`, and delivers what it wrote the way a retake does. It installs no
   browser. The job needs `permissions: actions: read` to download the run's
-  artifacts.
+  artifacts. A run of a fork, or of a commit other than the one checked out, is
+  refused.
 - **`push: true`** commits a retake or an accept onto the branch the workflow
   ran on, with `token`, and comments on the branch's open pull request with the
   files it changed. Your pull request then shows each changed picture, and its
@@ -481,8 +521,9 @@ The Action lives in the Fusion repository, in `helix/visual/action`.
 
 A workflow can let a reviewer accept or retake baselines with a comment, using
 only the baselines workflow you already run. This one takes `/accept` and
-`/retake styled/badge site/home` from anyone who can push, on a branch of the
-repository. `/accept` finds the last finished check run of the pull request's
+`/retake styled/badge site/home` from the repository's owner, members, and
+collaborators, on a branch of the repository. A pull request from a fork is
+passed over. `/accept` finds the last finished check run of the pull request's
 head commit and accepts its captures. `/retake` takes the entries named again.
 
 ```yaml
@@ -506,6 +547,7 @@ jobs:
           NUMBER: ${{ github.event.issue.number }}
         run: |
           pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER")
+          [ "$(jq -r .head.repo.full_name <<<"$pr")" = "$GITHUB_REPOSITORY" ] || exit 0
           head=$(jq -r .head.ref <<<"$pr")
           if [ "$(head -n 1 <<<"$BODY" | awk '{ print $1 }')" = /accept ]; then
             run=$(gh run list --workflow visual.yml --commit "$(jq -r .head.sha <<<"$pr")" --status completed --limit 1 --json databaseId --jq '.[0].databaseId // empty')

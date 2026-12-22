@@ -14,7 +14,9 @@
 //! **Only into baselines.** Each record names the files it would write, and a
 //! record can come from an artifact that any branch can upload. A path is
 //! written only when it stays inside the repository and names a picture or an
-//! accessibility snapshot.
+//! accessibility snapshot. A capture is read only from the record's own folder:
+//! a record naming `/proc/self/environ` as its picture would otherwise commit
+//! the job's token as a baseline.
 //!
 //! **The environment fingerprint is left alone.** A run whose environment
 //! differs from the fingerprint compares nothing and leaves no capture, so
@@ -102,6 +104,14 @@ pub(crate) fn writable(keep: &str) -> bool {
             .all(|part| !part.is_empty() && part != "." && part != "..")
         && (keep.ends_with(".png") || keep.ends_with(".aria.yml"))
         && !keep.ends_with(".diff.png")
+}
+
+/// The capture a record names, when it is inside the record's own folder.
+/// Resolved first, so a link that leads out of the folder is outside it.
+fn carried(folder: &Path, at: &str) -> Option<PathBuf> {
+    let folder = fs::canonicalize(folder).ok()?;
+    let file = fs::canonicalize(folder.join(at)).ok()?;
+    (file.starts_with(&folder) && file.is_file()).then_some(file)
 }
 
 /// A GitHub Actions run, given by its ID or its page: the ID, and the
@@ -193,7 +203,7 @@ fn read(path: &Path) -> Outcome<Option<Record>> {
     }
     let folder = path.parent().unwrap_or(Path::new("."));
     let mut named = 0;
-    let mut carried = 0;
+    let mut present = 0;
     let mut shots = Vec::new();
     for shot in value["shots"].as_array().into_iter().flatten() {
         let text = |field: &str| shot[field].as_str().unwrap_or_default().to_string();
@@ -205,11 +215,10 @@ fn read(path: &Path) -> Outcome<Option<Record>> {
         }
         let file = ["current", "snapshot"]
             .iter()
-            .find_map(|field| shot[*field].as_str())
-            .map(|at| folder.join(at));
+            .find_map(|field| shot[*field].as_str());
         named += usize::from(file.is_some());
-        let file = file.filter(|file| file.is_file());
-        carried += usize::from(file.is_some());
+        let file = file.and_then(|at| carried(folder, at));
+        present += usize::from(file.is_some());
         shots.push(Shot {
             detail: text("detail"),
             entry: text("entry"),
@@ -218,7 +227,7 @@ fn read(path: &Path) -> Outcome<Option<Record>> {
             name: text("shot"),
         });
     }
-    if named > 0 && carried == 0 {
+    if named > 0 && present == 0 {
         return Ok(None);
     }
     let run = &value["run"];
@@ -444,6 +453,27 @@ mod tests {
         assert!(!writable("helix/badge/preview.diff.png"));
         assert!(!writable("C:/badge.png"));
         assert!(!writable(""));
+    }
+
+    #[test]
+    fn a_capture_is_read_only_from_the_folder_of_its_record() {
+        let top = std::env::temp_dir().join(format!("helix-visual-carried-{}", std::process::id()));
+        let folder = top.join("report");
+        fs::create_dir_all(folder.join("shots")).expect("the folder is made");
+        fs::write(folder.join("shots/a.png"), "a").expect("the capture is written");
+        fs::write(top.join("token"), "secret").expect("the file outside is written");
+        let outside = top.join("token");
+        assert!(carried(&folder, "shots/a.png").is_some());
+        assert!(carried(&folder, "shots").is_none());
+        assert!(carried(&folder, "shots/none.png").is_none());
+        assert!(carried(&folder, "../token").is_none());
+        assert!(carried(&folder, &outside.display().to_string()).is_none());
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&outside, folder.join("shots/link.png")).expect("linked");
+            assert!(carried(&folder, "shots/link.png").is_none());
+        }
+        let _ = fs::remove_dir_all(&top);
     }
 
     #[test]
