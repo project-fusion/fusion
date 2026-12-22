@@ -866,30 +866,18 @@ describe('a table that loads more', () => {
     box.scrollTop = box.scrollHeight
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(asked).toBe(1)
-    /* A load that failed is asked for again once its error is taken down and
-       the reader comes back to the end, and not before. */
+    /* A load that failed is the page's to try again. Clearing its error asks
+       for nothing: a list that asked again by itself asked without end where
+       the server kept failing. */
     host.errorText = 'Could not load more'
     await settle(host)
-    expect(asked).toBe(1)
     host.errorText = ''
     await settle(host)
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(asked).toBe(1)
     box.scrollTop = 0
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await new Promise((resolve) => setTimeout(resolve, 50))
     box.scrollTop = box.scrollHeight
     await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(asked).toBe(2)
-    /* A page that clears the error as it fetches has asked already, so a
-       second failure is not asked about again. */
-    host.errorText = ''
-    host.loading = true
-    await settle(host)
-    host.loading = false
-    host.errorText = 'Could not load more'
-    await settle(host)
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(asked).toBe(2)
+    expect(asked).toBe(1)
   })
 })
 

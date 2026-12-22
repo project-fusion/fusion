@@ -179,7 +179,7 @@ type Entry = HelixHeadlessOption | (DataOption & { href?: undefined })
  * @event {HelixBeforeReorderEvent} helix-before-reorder - Fired when an option is dropped at a new place, in a `reorderable` list with `@fusion.dev/helix/listbox/reorder` imported, with every value in the new order. Cancelable: cancel it to keep the option where it is.
  * @event {HelixFilterEvent} helix-filter - Fired after the list is filtered, with the text it is filtered by, which `filter` also holds.
  * @event {HelixListenEvent} helix-listen - Dictation settled on a phrase and put it in the search field, after the field's own `input`.
- * @event {HelixLoadMoreEvent} helix-load-more - Fired once the list is scrolled within a screen of its end, once for each number of options, and not while `loading` is set. Add the next page of options and set `loading` while you fetch it. After a load that failed, clear `error-text` to have it fired again when a reader comes back to the end, and fetch the options yourself to try again at once.
+ * @event {HelixLoadMoreEvent} helix-load-more - Fired once the list is scrolled within a screen of its end, once for each number of options, and not while `loading` is set. Add the next page of options and set `loading` while you fetch it. After a load that failed, fetch the options again yourself, from a button in the `error` slot say.
  * @event {HelixReorderEvent} helix-reorder - Fired after `helix-before-reorder` when nobody canceled it. Move your options, or your `items`, to the order in `keys`.
  * @event {Event} input - Fired after the value changes.
  *
@@ -1579,13 +1579,6 @@ export class HelixHeadlessListbox extends MixinVoice(
       this.elements.filter((option) => !option.hidden),
       this.filter.trim(),
     )
-    /* **An error taken down never asks by itself.** The page that took it down
-       is often fetching already, and asking then sent a second request, or one
-       after another without end where the server kept failing. */
-    if (changed.get('errorText') && !this.errorText) {
-      this.retries = true
-      this.askNearEnd()
-    }
   }
 
   /**
@@ -1628,28 +1621,24 @@ export class HelixHeadlessListbox extends MixinVoice(
   /** The number of options the list last asked for more at. */
   private askedAt = -1
 
-  /** Whether the same number of options asks again once the reader has left the end. */
-  private retries = false
-
   /**
    * Asks for more once the reader is within a screen of the end, React Aria's
    * `onLoadMore`, by core's `endInSight`, the rule Virtual List asks too: once
    * for each number of options, so a scroll that goes on asks again only after
    * the next page arrived, and never while loading.
    */
-  private readonly askNearEnd = (): void => {
-    const items = this.partNamed('items')
+  private readonly handleScroll = (event: Event): void => {
+    const items = event.currentTarget as HTMLElement
     const count = this.entries.length
-    if (!items || this.loading) {
-      return
-    }
-    const remaining = items.scrollHeight - items.scrollTop - items.clientHeight
-    const screen = items.clientHeight
-    if (this.retries && !this.errorText && screen > 0 && remaining > screen) {
-      this.askedAt = -1
-      this.retries = false
-    }
-    if (!endInSight({ askedAt: this.askedAt, count, remaining, screen })) {
+    if (
+      this.loading ||
+      !endInSight({
+        askedAt: this.askedAt,
+        count,
+        remaining: items.scrollHeight - items.scrollTop - items.clientHeight,
+        screen: items.clientHeight,
+      })
+    ) {
       return
     }
     this.askedAt = count
@@ -1899,7 +1888,7 @@ export class HelixHeadlessListbox extends MixinVoice(
         aria-required=${this.required ? 'true' : nothing}
         tabindex=${this.filterable ? nothing : this.isDisabled ? -1 : 0}
         @focus=${this.handleItemsFocus}
-        @scroll=${this.askNearEnd}
+        @scroll=${this.handleScroll}
       >
         ${
           /* A list of `items` draws a window of them, and otherwise the
