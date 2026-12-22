@@ -235,6 +235,13 @@ impl Server {
     /// and `/oauth/token` under it, and `approvals` the page an
     /// organization's requests are decided on, before the organization's id.
     /// With this, `cortex login` needs no config file.
+    ///
+    /// **Register three return addresses for the client at the platform, and
+    /// no others**: `http://127.0.0.1:47310/callback/` and the service's host,
+    /// such as `/callback/memory.example.com`, and the same on ports 47311 and
+    /// 47312. A port of the service's own follows a `~`, and a path follows
+    /// the host. A wildcard, or another service's path, would let that service
+    /// be given sign-ins to this one.
     #[must_use]
     pub fn signing_in(mut self, issuer: impl Into<String>, approvals: impl Into<String>) -> Self {
         self.door = Some(Door {
