@@ -167,21 +167,8 @@ export const paintSiteTheme = (css: string, brand: string): void => {
   nudgeMode(root)
 }
 
-/**
- * Takes the theme off the page.
- *
- * Deleting it on teardown throws that away, and it showed as a hard flash of
- * light-mode blue on every reload. The mechanism is worth keeping written down,
- * because it is not obvious: the caller registers this as an effect cleanup,
- * and React runs effects mount, cleanup, mount under StrictMode, which
- * `next.config.ts` turns on. So on load the attribute was set by the script,
- * stripped here, and set again. In the frame between, `light-dark()` fell
- * back to `prefers-color-scheme`, `--helix-color-background` resolved light,
- * and the aura read that value once to decide which half of its palette to
- * draw: a full-viewport field at light-mode brightness under chrome that is
- * already dark.
- */
-export const clearSiteThemeFromRoot = (): void => {
+/** Takes the theme off the page. */
+const clearSiteThemeFromRoot = (): void => {
   const root = document.documentElement
   document.getElementById(THEME_STYLE_ID)?.remove()
   delete root.dataset[THEME_FLAG]
@@ -189,16 +176,7 @@ export const clearSiteThemeFromRoot = (): void => {
   nudgeMode(root)
 }
 
-/**
- * Announced, because the page that made the theme may still be open.
- *
- * An event rather than shared state: the drawer is in the site chrome and the
- * scope is inside a page, neither contains the other, and a context spanning
- * both would exist only for this.
- */
-export const THEME_RESET_EVENT = 'fusion-theme-reset'
-
-/** Forgets it entirely: off the page, out of storage, and said out loud. */
+/** Forgets it entirely: off the page, and out of storage. */
 export const forgetSiteTheme = (): void => {
   clearSiteThemeFromRoot()
   try {
@@ -206,5 +184,4 @@ export const forgetSiteTheme = (): void => {
   } catch {
     // Nothing was stored if storage is unavailable.
   }
-  window.dispatchEvent(new Event(THEME_RESET_EVENT))
 }

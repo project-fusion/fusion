@@ -9,11 +9,11 @@ import { Hero } from '@/components/hero/hero'
 import { Lede } from '@/components/lede/lede'
 import { PageStrands } from '@/components/page-strands/page-strands'
 import { PlatformDiagrams } from '@/components/platform-diagram/platform-diagram'
+import { PreferencesButton } from '@/components/preferences-button/preferences-button'
 import { ProofBands } from '@/components/proof-bands/proof-bands'
 import { SectionTitle } from '@/components/section-title/section-title'
 import { Showcase } from '@/components/showcase/showcase'
-import { ThemeScope } from '@/components/theme-context/theme-context'
-import { ThemeFab } from '@/components/theme-fab/theme-fab'
+import { ThemeScope } from '@/components/theme-scope/theme-scope'
 import { XRay } from '@/components/x-ray/x-ray'
 import {
   FOLIO_BAND,
@@ -77,7 +77,7 @@ export default async function Home() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION).replace(/</g, '\\u003c') }}
         type="application/ld+json"
       />
-      <div className={`${styles.reel} ${styles.fabClearance} ${styles.noRules}`}>
+      <div className={`${styles.reel} ${styles.noRules}`}>
         {/* **One strand down the whole page, behind everything.** It comes
             in at the top right corner and crosses in one diagonal to the first
             card's top left corner, dimmed to a faint glow behind the hero's
@@ -118,6 +118,9 @@ export default async function Home() {
             <Eyebrow>Theming</Eyebrow>
             <SectionTitle>Every Pair Helix Solves, Checked for Contrast</SectionTitle>
             <Lede>You enter one brand color, and Helix computes every token from it.</Lede>
+            <helix-flex align-items="start" direction="column">
+              <PreferencesButton>Make It Yours</PreferencesButton>
+            </helix-flex>
           </helix-flex>
           <DerivationDiagrams className={band.bandSection} engine={await serverTheme()} />
         </Band>
@@ -382,8 +385,6 @@ export default async function Home() {
             </a>
           </helix-flex>
         </section>
-
-        <ThemeFab />
       </div>
     </ThemeScope>
   )

@@ -1,0 +1,6 @@
+/* **The page behind stays undimmed**, so a reader sees its colors change as
+   they drag. The drawer is modal still: its focus stays inside, and Escape or
+   a press on the page closes it. */
+.drawer {
+  --drawer-scrim: transparent;
+}

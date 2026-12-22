@@ -320,14 +320,6 @@
 
 /* ── Glass, thinner ────────────────────────────────────────────────── */
 
-/*
- * *`.fab` had a second fill here and this is where it went.** The pill is
- *    declared once, far above, and was declared again in this section with a
- *    different base token and a different mix; same specificity, later in the file,
- *    so this one won and the one anybody reads first did nothing. Nothing said so,
- *    and the two disagreed for as long as they both existed.
- */
-
 /* The shared components carry opaque fills rather than mixes, so they need the
  * same treatment where a draft uses them.
  *
@@ -458,19 +450,6 @@
    made it the landing page's rather than the site's; what stays scoped is which
    elements are made of glass, because that is a page saying what its panels are.
    See `[data-substrate]` there. */
-
-/**
- * Room at the foot of the page for the pill to float over nothing.
- */
-.fabClearance {
-  padding-block-end: calc(
-    var(--helix-space-lg) *
-    2 +
-    var(--helix-size-control-md) +
-    var(--helix-space-2xs) +
-    env(safe-area-inset-bottom, 0px)
-  );
-}
 
 /* ── The terms under the services ──────────────────────────────────── */
 
