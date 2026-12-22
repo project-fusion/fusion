@@ -2176,18 +2176,21 @@ impl Server {
                 sources::take(&mut write, source).await?;
             }
             let items = sources::written(&mut write, which, FORGET_STEP).await?;
-            if items.is_empty() {
+            // An earlier text of theirs that a later one is replacing.
+            let replaced = sources::replaced(&mut write, which, FORGET_STEP).await?;
+            if items.is_empty() && replaced.is_empty() {
                 return Ok((forgotten, gone));
             }
-            let episodes: Vec<Id> = items
+            let mut episodes: Vec<Id> = items
                 .iter()
                 .flat_map(|item| item.episodes.iter().copied())
                 .collect();
+            episodes.extend(&replaced);
             gone.extend(write.forget_quoted(&episodes).await.map_err(stored)?);
             sources::unkeep(&mut write, &items).await?;
             write.finish().await.map_err(stored)?;
             forgotten += items.len();
-            if items.len() < FORGET_STEP {
+            if items.len() < FORGET_STEP && replaced.len() < FORGET_STEP {
                 return Ok((forgotten, gone));
             }
         }

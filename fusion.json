@@ -153,7 +153,13 @@
   "site": {
     "address": "fusion/site/utils/site/site.ts",
     "app": "fusion/site/app",
-    "hosts": ["tiles.fusion.dev", "console.fusion.dev", "app.fusion.dev", "folio.fusion.dev"],
+    "hosts": [
+      "tiles.fusion.dev",
+      "console.fusion.dev",
+      "app.fusion.dev",
+      "memory.fusion.dev",
+      "folio.fusion.dev"
+    ],
     "routes": "fusion/site/public"
   },
   "spec": {

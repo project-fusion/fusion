@@ -1198,7 +1198,11 @@ pub(crate) async fn keep(
              hash = EXCLUDED.hash, episode = EXCLUDED.episode, replaces = EXCLUDED.replaces,
              principal = EXCLUDED.principal, batch = EXCLUDED.batch,
              written_at = EXCLUDED.written_at, kind = EXCLUDED.kind,
-             details = EXCLUDED.details",
+             details = EXCLUDED.details,
+             replaced_principal = CASE WHEN source_items.replaces IS NULL
+                 THEN source_items.principal ELSE source_items.replaced_principal END,
+             replaced_batch = CASE WHEN source_items.replaces IS NULL
+                 THEN source_items.batch ELSE source_items.replaced_batch END",
     )
     .bind(source)
     .bind(batch)
@@ -1326,6 +1330,46 @@ pub(crate) async fn written(
         .collect()
 }
 
+/// At most `most` of the texts `which` wrote that a later text of the same
+/// item, from someone else or another call, is replacing. Their rows are the
+/// later text's, and stay: this marks each old text settled, in the write
+/// `connection` holds, which then forgets it.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+pub(crate) async fn replaced(
+    connection: &mut PgConnection,
+    which: Which<'_>,
+    most: usize,
+) -> Result<Vec<Id>, Refusal> {
+    let (source, batch, principal) = match which {
+        // Its rows are the item's own, whose old text goes with them.
+        Which::Keys(..) => return Ok(Vec::new()),
+        Which::Batch(source, batch) => (Some(source), Some(batch), None),
+        Which::Principal(principal) => (None, None, Some(principal)),
+    };
+    let texts: Vec<Uuid> = sqlx::query_scalar(
+        "WITH old AS (
+             SELECT source, key, replaces FROM source_items
+             WHERE replaces IS NOT NULL
+               AND ((source = $1 AND replaced_batch = $2) OR replaced_principal = $3)
+             ORDER BY source, key LIMIT $4 FOR UPDATE
+         )
+         UPDATE source_items SET replaces = NULL FROM old
+         WHERE source_items.source = old.source AND source_items.key = old.key
+         RETURNING old.replaces",
+    )
+    .bind(source)
+    .bind(batch)
+    .bind(principal)
+    .bind(i64::try_from(most).unwrap_or(i64::MAX))
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(failed)?;
+    Ok(texts.into_iter().map(Id).collect())
+}
+
 /// Removes the rows of `items`, whose episodes the same write forgot.
 ///
 /// # Errors
@@ -1386,6 +1430,47 @@ pub(crate) async fn forgetting(
         .map(Id)
         .filter(|id| !episodes.contains(id))
         .collect())
+}
+
+/// Whose text an item is about to replace, and the call that wrote it, kept
+/// until the new text is consolidated: the row's own `principal` and `batch`
+/// are the new text's by then, and forgetting either takes the old.
+const REPLACED: &str = "
+    ALTER TABLE source_items
+        ADD COLUMN IF NOT EXISTS replaced_principal TEXT,
+        ADD COLUMN IF NOT EXISTS replaced_batch UUID;
+";
+
+/// Adds [`REPLACED`]'s columns where a store has none, each time one is
+/// opened. As with [`crate::trusted::prepare`] it is no step of the schema's
+/// version, so an earlier release still opens the store, and never reads
+/// them.
+///
+/// # Errors
+///
+/// [`Error::Storage`] where the columns cannot be added.
+///
+/// [`Error::Storage`]: fusion_cortex_core::Error::Storage
+pub(crate) async fn prepare(held: &Database) -> fusion_cortex_core::Result<()> {
+    let storage = |error: sqlx::Error| fusion_cortex_core::Error::Storage(error.to_string());
+    let mut tx = held.begin().await?;
+    // Asked first: adding a column that is there still waits for every
+    // reader of the table.
+    let made: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM pg_attribute
+                        WHERE attrelid = to_regclass('source_items')
+                          AND attname = 'replaced_batch' AND NOT attisdropped)",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(storage)?;
+    if !made {
+        sqlx::raw_sql(REPLACED)
+            .execute(&mut *tx)
+            .await
+            .map_err(storage)?;
+    }
+    tx.commit().await.map_err(storage)
 }
 
 /// Clears the details of every item whose text was forgotten: a release
