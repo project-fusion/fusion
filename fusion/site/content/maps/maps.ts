@@ -114,17 +114,17 @@ export interface MapFeature {
 /** What a map holds, each an element a page writes inside the frame. */
 export const MAP_FEATURES: readonly MapFeature[] = [
   {
-    body: 'Named places on the map. A marker can hold a letter or an icon, take a shape such as a ring or a pin, and be marked as passed once someone has visited it.',
+    body: 'Named places on the map. Each can hold a letter or an icon, and take a shape such as a ring or a pin.',
     elements: ['<helix-map-marker>'],
     title: 'Markers',
   },
   {
-    body: 'Markers that would overlap combine into one count, which splits apart as you zoom in. Places at the same address spread out when you press their count.',
+    body: 'Markers that would overlap combine into one count, which splits apart as you zoom in.',
     elements: ['<helix-map cluster>'],
     title: 'Clusters',
   },
   {
-    body: 'Lines and shapes drawn under the map’s place names. A route can show how much of it has been traveled, and dotted sections for the walk to a place off the road.',
+    body: 'Lines and shapes drawn under the map’s place names. A route can show how much of it has been traveled.',
     elements: ['<helix-map-route>', '<helix-map-area>'],
     title: 'Routes and Areas',
   },
@@ -138,24 +138,9 @@ export const MAP_FEATURES: readonly MapFeature[] = [
 /** What a map can show under your places, each an element a page writes inside the frame. */
 export const MAP_LAYERS: readonly MapFeature[] = [
   {
-    body: 'Buildings raised to their real heights, from the map’s own tiles. Press the 3D button to tilt the map and see them, and press it again to lay them flat.',
+    body: 'Buildings raised to their real heights, from the map’s own tiles. Press the 3D button to tilt the map and see them.',
     elements: ['<helix-map-buildings>'],
     title: '3D Buildings',
-  },
-  {
-    body: 'Hills and valleys shaded by their slopes. Add the raised attribute and the ground rises to its real height when you tilt the map.',
-    elements: ['<helix-map-terrain>'],
-    title: 'Terrain',
-  },
-  {
-    body: 'Lines of equal height, closer together as you zoom in. Every fifth line is heavier and labeled with its height, in meters or feet.',
-    elements: ['<helix-map-contours>'],
-    title: 'Contour Lines',
-  },
-  {
-    body: 'The ground colored by what covers it, such as forest, farmland, sand, and ice. Each color is mixed into your theme’s land color.',
-    elements: ['<helix-map-landcover>'],
-    title: 'Land Cover',
   },
   {
     body: 'Aerial photographs of the ground. The layers menu shows Standard, Hybrid, and Satellite as cards, each with a picture of the map.',
@@ -163,9 +148,9 @@ export const MAP_LAYERS: readonly MapFeature[] = [
     title: 'Satellite Imagery',
   },
   {
-    body: 'Tiles laid over the map, such as weather radar, under your routes and place names. Give the layer several frames, such as the last hour of radar, and it plays them in order.',
-    elements: ['<helix-map-raster frames>'],
-    title: 'Weather Radar',
+    body: 'One button opens a menu with a tile for each layer you add. Press a tile to turn its layer on or off.',
+    elements: ['controls="layers"'],
+    title: 'A Layers Menu',
   },
 ]
 
@@ -182,7 +167,7 @@ export const MAP_BASICS: readonly MapFeature[] = [
     title: 'Highway Signs',
   },
   {
-    body: 'Place names, road names, and sign numbers in the typeface your theme uses. MapLibre draws the letters from the font your page has already loaded.',
+    body: 'Place names, road names, and sign numbers in the typeface your theme uses.',
     elements: ['mapLibreStyle(colors, { font })'],
     title: 'Your Typeface',
   },
@@ -190,16 +175,6 @@ export const MAP_BASICS: readonly MapFeature[] = [
     body: 'Zoom out and the world is drawn as a globe. It turns into the flat map as you zoom in. Pass globe: false for a flat map at every zoom.',
     elements: ['mapLibreStyle(colors)'],
     title: 'A Globe',
-  },
-  {
-    body: 'The compass needle points north as the map turns, and pressing it turns the map back to north. The 3D button tilts the map and raises its buildings and terrain.',
-    elements: ['controls="compass tilt"'],
-    title: 'A Compass and a 3D Button',
-  },
-  {
-    body: 'One button opens a menu with a tile for each layer you add. Press a tile to turn its layer on or off. A route and its dotted legs share one tile.',
-    elements: ['controls="layers"'],
-    title: 'A Layers Menu',
   },
 ]
 
@@ -271,7 +246,7 @@ export const MAPS: PageCopy = {
     },
     {
       body: [
-        'Terrain, buildings, imagery, and weather are each an HTML element you place inside the map.',
+        'Buildings, imagery, terrain, and weather are each an HTML element you place inside the map.',
       ],
       items: MAP_LAYERS.map((feature) => ({ body: feature.body, name: feature.title })),
       kicker: 'Layers',
