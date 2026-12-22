@@ -2,12 +2,14 @@ import { sitePageSources } from '@fusion.dev/insights'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { Byline } from '@/components/byline/byline'
 import { DocumentPage } from '@/components/document-page/document-page'
+import { PublishedOn } from '@/components/published-on/published-on'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { findInsight, formatDate, INSIGHTS } from '../../../../content/insights'
 import { renderDocument } from '../../../../utils/mdx/mdx'
 import styles from './page.module.css'
-import { PublishedOn, ReadingProgress } from './reading'
+import { ReadingProgress } from './reading'
 
 export function generateStaticParams(): { slug: string }[] {
   return INSIGHTS.map((insight) => ({ slug: insight.slug }))
@@ -74,10 +76,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
            *               component's default is already for, and restating that default here
            *               would be a number to keep in step with the scale for no gain.
            */}
-          <helix-flex align-items="center" gap="sm">
-            <helix-avatar name={insight.author}></helix-avatar>
-            <helix-text scale="caption">{insight.author}</helix-text>
-          </helix-flex>
+          <Byline author={insight.author} />
 
           <helix-divider></helix-divider>
           <helix-flex align-items="center" gap="md" justify-content="between" wrap>

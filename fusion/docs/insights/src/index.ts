@@ -66,6 +66,10 @@ export interface SitePage {
    * second copy.
    */
   appends?: 'services'
+  /** Who wrote it, for a page that carries a byline, such as an announcement. */
+  author?: string
+  /** When it was published, as `YYYY-MM-DD`, for a page that says so. */
+  date?: string
   /** One-line summary, for the route registry and the document's frontmatter. */
   description: string
   /** The small line above the title, where the page has one. */

@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import styles from './reading.module.css'
 
-/* How far through the argument a reader is, and how long ago it was written.
+/* How far through the argument a reader is.
 
-   Two client components on an otherwise server-rendered page, for the same
-   reason the showcase is one: what needs state is a scroll position and a
-   clock, and neither of those exists at build time. Everything else about a
-   post stays server rendered. */
+   A client component on an otherwise server-rendered page, for the same
+   reason the showcase is one: what needs state is a scroll position, which
+   does not exist at build time. Everything else about a post stays server
+   rendered. */
 
 /**
  * A line under the masthead that fills as the article is read.
@@ -65,31 +65,5 @@ export function ReadingProgress() {
        itself on every scroll frame is the noisiest possible way to say
        something a reader was told once and quietly. */
     <div aria-hidden="true" className={styles.readingProgress} style={{ scale: `${progress} 1` }} />
-  )
-}
-
-/**
- * The publication date, with how long ago that was on hover.
- */
-export function PublishedOn({ children, date }: { children: string; date: string }) {
-  const [ago, setAgo] = useState<string>()
-
-  useEffect(() => {
-    const then = new Date(`${date}T00:00:00Z`).getTime()
-    const days = Math.round((then - Date.now()) / 86_400_000)
-    const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
-    const [amount, unit]: [number, Intl.RelativeTimeFormatUnit] =
-      Math.abs(days) < 31
-        ? [days, 'day']
-        : Math.abs(days) < 365
-          ? [Math.round(days / 30), 'month']
-          : [Math.round(days / 365), 'year']
-    setAgo(format.format(amount, unit))
-  }, [date])
-
-  return (
-    <time dateTime={date} title={ago}>
-      {children}
-    </time>
   )
 }
