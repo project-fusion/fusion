@@ -34,7 +34,9 @@ tag="$DOMAIN-v$VERSION"
 # race: `git` writes the list in 4,096-byte buffers, and the day the Helix tags
 # passed that (286 tags, 4,098 bytes, at `helix-v0.183.0` on October 8, 2026)
 # every release stopped in its first step. `sed` reads it all.
-prev=$(git tag --list "$DOMAIN-v*" --sort=-v:refname | sed -n 1p)
+# Without this release's own tag, which is there when a run that recorded it
+# and then stopped is run again.
+prev=$(git tag --list "$DOMAIN-v*" --sort=-v:refname | grep -vxF "$tag" | sed -n 1p || true)
 
 notes() {
   git log --first-parent --format='%H' "$@" | while read -r commit; do
@@ -75,6 +77,15 @@ if [ -n "$prev" ]; then
     "$prev" "$SERVER_URL/$REPOSITORY" "$prev" "$tag" >> notes.md
 fi
 
-git tag "$tag" "$SHA"
-git push origin "$tag"
-gh release create "$tag" --title "$tag" --notes-file notes.md
+if at=$(git rev-parse -q --verify "refs/tags/$tag^{commit}"); then
+  if [ "$at" != "$SHA" ]; then
+    echo "::error::$tag already names $at, and this release is $SHA."
+    exit 1
+  fi
+else
+  git tag "$tag" "$SHA"
+  git push origin "$tag"
+fi
+if ! gh release view "$tag" >/dev/null 2>&1; then
+  gh release create "$tag" --title "$tag" --notes-file notes.md
+fi

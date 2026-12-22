@@ -52,8 +52,12 @@ jobs:
       - name: Fetch the tags, which carry the version
         run: git fetch --tags --force
 
-      - name: Set up bun and the dependencies
+      # The runtime alone, so no dependency has a say in the versions `publish`
+      # holds the tarballs to. The scripts import only what Node ships.
+      - name: Set up bun
         uses: ./.github/actions/setup
+        with:
+          dependencies: false
 
       # A domain under `held` in `fusion.json` is left out, so it gets no
       # binaries and no preview: [RELEASING.md](../RELEASING.md#a-held-domain).
@@ -90,7 +94,7 @@ jobs:
   # was skipped and a binaries job is whenever nothing touches its domain.
   pack:
     needs: [plan, cortex-binaries, helix-binaries]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.plan.outputs.helix == '' || needs.helix-binaries.result == 'success') && (needs.plan.outputs.cortex == '' || needs.cortex-binaries.result == 'success') }}  # dialect:quoted, GitHub's function
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.plan.outputs.helix != '' || needs.plan.outputs.cortex != '') && (needs.plan.outputs.helix == '' || needs.helix-binaries.result == 'success') && (needs.plan.outputs.cortex == '' || needs.cortex-binaries.result == 'success') }}  # dialect:quoted, GitHub's function
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -172,12 +176,9 @@ jobs:
       - name: Install a template out of the pack
         run: bun run smoke:template
 
-      # `released` goes with them: the versions stamped here, one domain a line.
       - name: Pack every package
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/packed"
-          cp /tmp/released "$RUNNER_TEMP/packed/released"
           while read -r domain _; do
             bun fusion/scripts/publish.mjs --domain "$domain" --pack "$RUNNER_TEMP/packed/$domain"
           done < /tmp/released
@@ -195,8 +196,8 @@ jobs:
   # runs beside the publish identity is this branch's own scripts, which the
   # owner's approval covers.
   publish:
-    needs: pack
-    if: ${{ !cancelled() && needs.pack.result == 'success' }}  # dialect:quoted, GitHub's function
+    needs: [plan, pack]
+    if: ${{ !cancelled() && needs.pack.result == 'success' && (needs.plan.outputs.helix != '' || needs.plan.outputs.cortex != '') }}  # dialect:quoted, GitHub's function
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     environment: experimental
@@ -248,10 +249,17 @@ jobs:
           name: packed
           path: ${{ runner.temp }}/packed
 
+      # The versions are `plan`'s. `pack` ran the dependencies, so what it says
+      # its tarballs hold is what `--version` checks.
       - name: Publish under the pull request's own tag
+        env:
+          CORTEX: ${{ needs.plan.outputs.cortex }}
+          HELIX: ${{ needs.plan.outputs.helix }}
         run: |
           set -euo pipefail
-          cp "$RUNNER_TEMP/packed/released" /tmp/released
+          : > /tmp/released
+          [ -z "$HELIX" ] || echo "helix $HELIX" >> /tmp/released
+          [ -z "$CORTEX" ] || echo "cortex $CORTEX" >> /tmp/released
           while read -r domain version; do
             bun fusion/scripts/publish.mjs --domain "$domain" --tag "exp-$NUMBER" \
               --from "$RUNNER_TEMP/packed/$domain" --version "$version"

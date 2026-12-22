@@ -29,6 +29,7 @@
     "./models": "./lib/models.mjs",
     "./paint": "./lib/paint.mjs",
     "./pool": "./lib/pool.mjs",
+    "./read-tarball": "./lib/read-tarball.mjs",
     "./scope": "./lib/scope.mjs",
     "./settle": "./lib/settle.mjs",
     "./shard": "./lib/shard.mjs",
