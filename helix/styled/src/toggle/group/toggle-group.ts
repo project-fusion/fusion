@@ -69,7 +69,7 @@ export class HelixToggleGroup extends HelixHeadlessToggleGroup {
    * and an ink underline along the chosen one's foot; `segmented`, a groove with a
    * raised thumb that slides to it.
    *
-   * **Joined is the resting form** (the owner, December 14, 2026): it tells
+   * **Joined is the resting form**: it tells
    * the choice by a fill, an underline and the label's strength, never by hue,
    * and its hairline frame matches a field's. `segmented` is the groove this
    * group drew until then, the same word and the same groove as `Tabs`'

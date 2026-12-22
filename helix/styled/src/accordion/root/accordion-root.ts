@@ -44,7 +44,7 @@ export class HelixAccordion extends HelixHeadlessAccordion {
    * The words line up with a field, a heading or a list beside the accordion,
    * and the fill is drawn `--accordion-bleed` wider on each side, by a negative
    * margin and the same padding, so nothing moves. With no bleed and no inset,
-   * a fill ended exactly at the words (the owner, December 17, 2026).
+   * a fill ended exactly at the words.
    *
    * **Asked for rather than the default**, as List's is: an accordion set flush
    * in a pane that clips has its fill and focus ring cut at the pane's edge, so

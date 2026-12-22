@@ -328,7 +328,6 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
    * drawn only where `thresholds` and `tones` are both set, since a cell's own
    * `data-tone` has no scale to show, and is hidden from assistive technology,
    * which hears the busiest reading and the total from the strip's overview.
-   * Drawn by default since December 9, 2026, by the owner's decision.
    */
   @property({ attribute: 'no-legend', reflect: true, type: Boolean })
   noLegend = false
