@@ -61,12 +61,34 @@ const element = (
 ): MarkdownElement => ({ attributes, children, tag })
 
 /**
+ * The address without what a browser ignores in one: a tab or a line break
+ * anywhere, and a control character or a space at either end. Browsers read
+ * `java<tab>script:` as `javascript:`, so the scheme is tested, and the
+ * address written, as they read it.
+ */
+const cleanUrl = (url: string): string => {
+  const joined = url.replace(/[\t\n\r]/g, '')
+  const ignored = (at: number): boolean =>
+    (joined.charCodeAt(at) || 0) <= 0x20 || /\s/.test(joined[at] ?? '')
+  let from = 0
+  let to = joined.length
+  while (from < to && ignored(from)) {
+    from += 1
+  }
+  while (to > from && ignored(to - 1)) {
+    to -= 1
+  }
+  return joined.slice(from, to)
+}
+
+/**
  * The address, where it is one a link may follow: a relative address, or one
  * on `http`, `https`, `mailto` or `tel`. Anything else, `javascript:` and
- * `data:` among them, is dropped, and the link is drawn as its text.
+ * `data:` among them, is dropped, and the link is drawn as its text. The
+ * characters a browser ignores in an address are taken out of it.
  */
 export const safeUrl = (url: string): string | undefined => {
-  const trimmed = url.trim()
+  const trimmed = cleanUrl(url)
   const scheme = /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(trimmed)?.[1]?.toLowerCase()
   return scheme === undefined || ['http', 'https', 'mailto', 'tel'].includes(scheme)
     ? trimmed
@@ -144,6 +166,14 @@ export const columnShares = (head: string[]): number[] => {
   return weights.map((weight) => Math.round((weight / total) * 10000) / 100)
 }
 
+/** The words some nodes draw, as one line. */
+const wordsOf = (nodes: MarkdownNode[]): string =>
+  nodes
+    .map((node) =>
+      typeof node === 'string' ? node : node.tag === 'br' ? ' ' : wordsOf(node.children),
+    )
+    .join('')
+
 const itemNode = (item: MarkdownItem, open: boolean, options: MarkdownFilled): MarkdownElement => {
   const [first, ...rest] = item.children
   /* The item's first paragraph is its text, without a `p`, whether the list is
@@ -164,12 +194,16 @@ const itemNode = (item: MarkdownItem, open: boolean, options: MarkdownFilled): M
   /* The library's `Checkbox`, read-only: a task's box says whether it is done
      and takes no press, which is what read-only means, where a disabled
      native box drew the browser's own grayed square, unlike every other box
-     on the page. */
-  const box = element(
-    options.tags.checkbox,
-    [],
-    item.checked ? { checked: '', readonly: '' } : { readonly: '' },
-  )
+     on the page. Named by the item's own words, since the text beside it is
+     not its label. */
+  const name = wordsOf(lead).replace(/\s+/g, ' ').trim()
+  const box = element(options.tags.checkbox, [], {
+    ...(item.checked ? { checked: '' } : {}),
+    readonly: '',
+    /* Last, since it arrives last in a stream, and a server's markup is matched
+       to what the element drew attribute by attribute. */
+    ...(name === '' ? {} : { 'aria-label': name }),
+  })
   return element('li', [box, ' ', ...lead, ...tail], { 'data-task': '' })
 }
 

@@ -66,10 +66,21 @@ const ENTITY = /^&(?:#[xX]([0-9a-fA-F]{1,6})|#([0-9]{1,7})|([A-Za-z][A-Za-z0-9]{
 const PENDING_ENTITY = /^&#?[A-Za-z0-9]{0,31}$/
 const PENDING_AUTOLINK = /^<[A-Za-z][A-Za-z0-9+.-]{0,31}(?::[^\s<>]*)?$/
 
+/**
+ * How many marks nest. Past it a mark is drawn as the characters it is, so a
+ * text of a thousand unclosed `*` cannot run whatever draws it out of stack.
+ */
+const DEEPEST = 100
+
+/** How many parentheses nest in an address, the limit CommonMark's own reader sets. */
+const DEEPEST_ADDRESS = 32
+
 /** A node of the working list, and the delimiter run or bracket it may be. */
 interface Token {
   bracket?: { active: boolean; image: boolean }
   delimiter?: Delimiter
+  /** How many marks are nested in the node. Absent where none are. */
+  depth?: number
   node: MarkdownInline
 }
 
@@ -81,10 +92,27 @@ interface Delimiter {
   original: number
 }
 
-/** The characters a destination or title ends at, read from `at`; `undefined` where none closes it. */
+const deepest = (tokens: Token[]): number =>
+  tokens.reduce((most, token) => Math.max(most, token.depth ?? 0), 0)
+
+/* A loop, where `/ +$/` tries again from every space of a long gap. */
+const trimSpaces = (text: string): string => {
+  let end = text.length
+  while (end > 0 && text[end - 1] === ' ') {
+    end -= 1
+  }
+  return text.slice(0, end)
+}
+
+/**
+ * The address and title of a link, read from `at`; `undefined` where nothing
+ * closes them. `unclosed` holds the title quotes already known to close nowhere
+ * in the rest of the text, so each is searched for to the end only once.
+ */
 const readDestination = (
   text: string,
   at: number,
+  unclosed: Set<string>,
 ): { end: number; href: string; title?: string } | undefined => {
   let index = at
   const skip = (): void => {
@@ -115,6 +143,9 @@ const readDestination = (
       }
       if (character === '(') {
         depth += 1
+        if (depth > DEEPEST_ADDRESS) {
+          return undefined
+        }
       } else if (character === ')') {
         if (depth === 0) {
           break
@@ -130,11 +161,15 @@ const readDestination = (
   const quote = text[index]
   if (quote === '"' || quote === "'" || quote === '(') {
     const closer = quote === '(' ? ')' : quote
+    if (unclosed.has(closer)) {
+      return undefined
+    }
     let end = index + 1
     while (end < text.length && text[end] !== closer) {
       end += text[end] === '\\' ? 2 : 1
     }
     if (end >= text.length) {
+      unclosed.add(closer)
       return undefined
     }
     title = text.slice(index + 1, end).replace(/\\([!-/:-@[-`{-~])/g, '$1')
@@ -161,61 +196,78 @@ const merge = (nodes: MarkdownInline[]): MarkdownInline[] => {
   return merged
 }
 
-/** Matches openers to closers in `tokens[from..]`, CommonMark's "process emphasis". */
+/**
+ * Matches openers to closers in `tokens[from..]`, CommonMark's "process
+ * emphasis". The tokens are moved onto a stack one at a time, so a match takes
+ * what it wraps off the end and moves nothing after it.
+ */
 const processEmphasis = (tokens: Token[], from: number): void => {
-  let closerAt = from
-  while (closerAt < tokens.length) {
-    const closer = tokens[closerAt]?.delimiter
-    if (!closer?.canClose || closer.count === 0) {
-      closerAt += 1
-      continue
-    }
-    let openerAt = closerAt - 1
-    let found = false
-    while (openerAt >= from) {
-      const opener = tokens[openerAt]?.delimiter
-      if (
-        opener?.canOpen &&
-        opener.count > 0 &&
-        opener.character === closer.character &&
-        (closer.character === '~'
-          ? opener.count === closer.count
-          : !(
-              (opener.canClose || closer.canOpen) &&
-              (opener.original + closer.original) % 3 === 0 &&
-              !(opener.original % 3 === 0 && closer.original % 3 === 0)
-            ))
-      ) {
-        found = true
+  const stack: Token[] = []
+  /* Where the search for an opener stops, for each kind of closer: nothing
+     below it can open one, as an earlier search found. */
+  const floors = new Map<string, number>()
+  for (const token of tokens.splice(from)) {
+    const closer = token.delimiter
+    while (closer?.canClose && closer.count > 0) {
+      const kind =
+        closer.character === '~'
+          ? `~${closer.count}`
+          : `${closer.character}${closer.canOpen}${closer.original % 3}`
+      const floor = floors.get(kind) ?? 0
+      let openerAt = stack.length - 1
+      while (openerAt >= floor) {
+        const opener = stack[openerAt]?.delimiter
+        if (
+          opener?.canOpen &&
+          opener.count > 0 &&
+          opener.character === closer.character &&
+          (closer.character === '~'
+            ? opener.count === closer.count
+            : !(
+                (opener.canClose || closer.canOpen) &&
+                (opener.original + closer.original) % 3 === 0 &&
+                !(opener.original % 3 === 0 && closer.original % 3 === 0)
+              ))
+        ) {
+          break
+        }
+        openerAt -= 1
+      }
+      const depth = openerAt < floor ? 0 : deepest(stack.slice(openerAt + 1)) + 1
+      if (openerAt < floor || depth > DEEPEST) {
+        floors.set(kind, stack.length)
         break
       }
-      openerAt -= 1
+      const openerToken = stack[openerAt] as Token
+      const opener = openerToken.delimiter as Delimiter
+      const used =
+        closer.character === '~' ? closer.count : opener.count >= 2 && closer.count >= 2 ? 2 : 1
+      const inside = stack.splice(openerAt + 1).map((one) => one.node)
+      stack.push({
+        depth,
+        node: {
+          children: merge(inside),
+          kind: closer.character === '~' ? 'del' : used === 2 ? 'strong' : 'em',
+        },
+      })
+      for (const [name, at] of floors) {
+        floors.set(name, Math.min(at, stack.length))
+      }
+      opener.count -= used
+      closer.count -= used
+      openerToken.node = { kind: 'text', text: opener.character.repeat(opener.count) }
+      token.node = { kind: 'text', text: closer.character.repeat(closer.count) }
+      if (opener.count === 0) {
+        delete openerToken.delimiter
+      }
+      if (closer.count === 0) {
+        delete token.delimiter
+      }
     }
-    if (!found) {
-      closerAt += 1
-      continue
-    }
-    const opener = tokens[openerAt]?.delimiter as Delimiter
-    const used =
-      closer.character === '~' ? closer.count : opener.count >= 2 && closer.count >= 2 ? 2 : 1
-    const inside = tokens.splice(openerAt + 1, closerAt - openerAt - 1)
-    const kind = closer.character === '~' ? 'del' : used === 2 ? 'strong' : 'em'
-    const wrapped: Token = { node: { children: merge(inside.map((token) => token.node)), kind } }
-    tokens.splice(openerAt + 1, 0, wrapped)
-    closerAt = openerAt + 2
-    opener.count -= used
-    closer.count -= used
-    const openerToken = tokens[openerAt] as Token
-    openerToken.node = { kind: 'text', text: opener.character.repeat(opener.count) }
-    const closerToken = tokens[closerAt] as Token
-    closerToken.node = { kind: 'text', text: closer.character.repeat(closer.count) }
-    if (opener.count === 0) {
-      delete openerToken.delimiter
-    }
-    if (closer.count === 0) {
-      delete closerToken.delimiter
-      closerAt += 1
-    }
+    stack.push(token)
+  }
+  for (const token of stack) {
+    tokens.push(token)
   }
 }
 
@@ -247,13 +299,10 @@ const trimUrl = (url: string): string => {
     end -= 1
   }
   let trimmed = url.slice(0, end)
-  while (trimmed.endsWith(')')) {
-    const opens = trimmed.split('(').length - 1
-    const closes = trimmed.split(')').length - 1
-    if (closes <= opens) {
-      break
-    }
+  let extra = trimmed.split(')').length - trimmed.split('(').length
+  while (extra > 0 && trimmed.endsWith(')')) {
     trimmed = trimmed.slice(0, -1)
+    extra -= 1
   }
   return trimmed
 }
@@ -304,6 +353,9 @@ const bareLinks = (nodes: MarkdownInline[]): MarkdownInline[] =>
 export const parseInline = (text: string, options: InlineOptions = {}): MarkdownInline[] => {
   const open = options.open === true
   const tokens: Token[] = []
+  /* Where the brackets still open are in `tokens`, the last one at the end. */
+  const brackets: number[] = []
+  const unclosed = new Set<string>()
   let plain = ''
   const flush = (): void => {
     if (plain !== '') {
@@ -343,7 +395,7 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
       if (match) {
         flush()
         let code = text.slice(at + run.length, match.index).replace(/\n/g, ' ')
-        if (/^ .*[^ ].* $/.test(code) || /^ [^ ]+ $/.test(code)) {
+        if (code.startsWith(' ') && code.endsWith(' ') && /[^ ]/.test(code)) {
           code = code.slice(1, -1)
         }
         tokens.push({ node: { kind: 'code', text: code } })
@@ -373,7 +425,9 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
         const decoded =
           point !== undefined
             ? String.fromCodePoint(point > 0x10ffff || point === 0 ? 0xfffd : point)
-            : ENTITIES[name ?? '']
+            : Object.hasOwn(ENTITIES, name ?? '')
+              ? ENTITIES[name ?? '']
+              : undefined
         if (decoded !== undefined) {
           plain += decoded
           at += whole.length
@@ -426,6 +480,7 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
     }
     if (character === '!' && text[at + 1] === '[') {
       flush()
+      brackets.push(tokens.length)
       tokens.push({ bracket: { active: true, image: true }, node: { kind: 'text', text: '![' } })
       at += 2
       continue
@@ -435,16 +490,14 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
     }
     if (character === '[') {
       flush()
+      brackets.push(tokens.length)
       tokens.push({ bracket: { active: true, image: false }, node: { kind: 'text', text: '[' } })
       at += 1
       continue
     }
     if (character === ']') {
       flush()
-      let openerAt = tokens.length - 1
-      while (openerAt >= 0 && !tokens[openerAt]?.bracket) {
-        openerAt -= 1
-      }
+      const openerAt = brackets.pop() ?? -1
       const opener = tokens[openerAt]
       if (!opener?.bracket) {
         plain += ']'
@@ -457,7 +510,7 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
         at += 1
         continue
       }
-      const destination = text[at + 1] === '(' ? readDestination(text, at + 2) : undefined
+      const destination = text[at + 1] === '(' ? readDestination(text, at + 2, unclosed) : undefined
       /* The rest of a link that has not arrived: the `]` at the end, or a `(`
          whose `)` has not come yet. */
       const pending =
@@ -469,7 +522,9 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
         continue
       }
       processEmphasis(tokens, openerAt + 1)
-      const inside = tokens.splice(openerAt + 1).map((token) => token.node)
+      const wrapped = tokens.splice(openerAt + 1)
+      const depth = deepest(wrapped)
+      const inside = wrapped.map((token) => token.node)
       tokens.pop()
       if (opener.bracket.image) {
         const alt = textOf(inside)
@@ -485,6 +540,7 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
         })
       } else {
         tokens.push({
+          depth,
           node: {
             children: merge(inside),
             kind: 'link',
@@ -492,10 +548,15 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
             ...(destination?.title === undefined ? {} : { title: destination.title }),
           },
         })
-        /* A link holds no link, so the brackets before it can no longer open one. */
-        for (const token of tokens) {
-          if (token.bracket && !token.bracket.image) {
-            token.bracket.active = false
+        /* A link holds no link, so the brackets before it can no longer open
+           one. Below one already turned off, all of them are. */
+        for (let index = brackets.length - 1; index >= 0; index -= 1) {
+          const bracket = tokens[brackets[index] ?? 0]?.bracket
+          if (bracket && !bracket.image) {
+            if (!bracket.active) {
+              break
+            }
+            bracket.active = false
           }
         }
       }
@@ -508,8 +569,8 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
     }
     if (character === '\n') {
       /* Two spaces or more before a line break make it a hard one. */
-      const hard = / {2,}$/.test(plain)
-      plain = plain.replace(/ +$/, '')
+      const hard = plain.endsWith('  ')
+      plain = trimSpaces(plain)
       flush()
       tokens.push({ node: hard ? { kind: 'break' } : { kind: 'text', text: '\n' } })
       at += 1
@@ -535,8 +596,10 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
  * that never closed loses its bracket.
  */
 const closeOpen = (tokens: Token[]): void => {
+  let depth = 0
   for (let at = tokens.length - 1; at >= 0; at -= 1) {
     const token = tokens[at] as Token
+    depth = Math.max(depth, token.depth ?? 0)
     if (token.bracket) {
       token.node = { kind: 'text', text: '' }
       delete token.bracket
@@ -546,6 +609,10 @@ const closeOpen = (tokens: Token[]): void => {
     if (!delimiter?.canOpen || delimiter.count === 0 || at === tokens.length - 1) {
       continue
     }
+    if (depth >= DEEPEST) {
+      continue
+    }
+    depth += delimiter.count >= 3 ? 2 : 1
     const inside = merge(tokens.splice(at + 1).map((one) => one.node))
     let node: MarkdownInline
     if (delimiter.character === '~') {

@@ -188,6 +188,26 @@ describe('markdown', () => {
     expect(stale.innerHTML).toBe('<h1>New</h1>')
   })
 
+  test("keeps a task's box named by its words as they arrive", async () => {
+    const element = await fresh()
+    element.streaming = true
+    element.text = '- [ ] Write'
+    await element.updateComplete
+    const box = element.querySelector('helix-headless-checkbox')
+    expect(box?.getAttribute('aria-label')).toBe('Write')
+    element.text = '- [ ] Write the *plan*'
+    await element.updateComplete
+    expect(element.querySelector('helix-headless-checkbox')).toBe(box)
+    expect(box?.getAttribute('aria-label')).toBe('Write the plan')
+  })
+
+  test('draws a line of thousands of quote marks', async () => {
+    const element = await fresh()
+    element.text = `${'>'.repeat(5000)} deep`
+    await element.updateComplete
+    expect(element.textContent).toContain('deep')
+  })
+
   test('is busy while streaming, and says so through a state', async () => {
     const element = await fresh()
     element.streaming = true

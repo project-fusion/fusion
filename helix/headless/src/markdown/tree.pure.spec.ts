@@ -26,7 +26,18 @@ describe('markdownToHtml', () => {
     expect(markdownToHtml('- a\n- b')).toBe('<ul><li>a</li><li>b</li></ul>')
     expect(markdownToHtml('- a\n\n- b')).toBe('<ul><li>a</li><li>b</li></ul>')
     expect(markdownToHtml('- [x] done')).toBe(
-      '<ul><li data-task=""><helix-checkbox checked="" readonly=""></helix-checkbox> done</li></ul>',
+      '<ul><li data-task=""><helix-checkbox checked="" readonly="" aria-label="done"></helix-checkbox> done</li></ul>',
+    )
+  })
+
+  test("names a task's box by the words of the task, and not by what is nested under it", () => {
+    expect(
+      markdownToHtml('- [ ] Ship **the** `fix`  \n  for [Q1](/q "T") "now"\n  - [ ] nested'),
+    ).toContain(
+      '<li data-task=""><helix-checkbox readonly="" aria-label="Ship the fix for Q1 &quot;now&quot;">',
+    )
+    expect(markdownToHtml('- [ ]')).toBe(
+      '<ul><li data-task=""><helix-checkbox readonly=""></helix-checkbox> </li></ul>',
     )
   })
 
@@ -50,6 +61,43 @@ describe('markdownToHtml', () => {
     )
     expect(markdownToHtml('[go](javascript:alert(1))')).toBe('<p>go</p>')
   })
+
+  test('draws no address a browser would read as a script, however it is written', () => {
+    const addresses = [
+      'java\tscript:alert(1)',
+      '\tjavascript:alert(1)',
+      '\x01javascript:alert(1)',
+      '\x01 \u00a0\x1fjava\tscript\t:alert(1)',
+      'java\rscript:alert(1)',
+      'vb\tscript:x',
+      'da\tta:text/html,x',
+      'JAVASCRIPT:alert(1)',
+      'blob:https://x.dev/a',
+      'file:///etc',
+    ]
+    for (const address of addresses) {
+      for (const text of [`[go](<${address}>)`, `![go](<${address}>)`]) {
+        expect(markdownToHtml(text)).not.toContain('href')
+      }
+    }
+    expect(markdownToHtml('[go](\x01javascript:alert)')).toBe('<p>go</p>')
+    expect(markdownToHtml('![go](\x01javascript:alert)')).toBe('<p>go</p>')
+    expect(markdownToHtml('<javascript:alert(1)>')).toBe('<p>javascript:alert(1)</p>')
+    expect(markdownToHtml('<data:text/html,x>')).toBe('<p>data:text/html,x</p>')
+  })
+
+  test('leaves an encoded scheme encoded, which a browser reads as a relative address', () => {
+    expect(markdownToHtml('[go](javascript&#58;alert)')).toBe(
+      '<p><a href="javascript&amp;#58;alert">go</a></p>',
+    )
+    expect(markdownToHtml('[go](javascript%3Aalert)')).toBe(
+      '<p><a href="javascript%3Aalert">go</a></p>',
+    )
+  })
+
+  test('reads no reference definition, so none can give a link its address', () => {
+    expect(markdownToHtml('[go][a]\n\n[a]: javascript:alert')).not.toContain('href')
+  })
 })
 
 describe('safeUrl', () => {
@@ -60,6 +108,30 @@ describe('safeUrl', () => {
     expect(safeUrl(' HTTPS://x.dev ')).toBe('HTTPS://x.dev')
     expect(safeUrl('data:text/html,x')).toBeUndefined()
     expect(safeUrl('JavaScript:x')).toBeUndefined()
+  })
+})
+
+describe('safeUrl, as a browser reads an address', () => {
+  test('returns the address without the characters a browser ignores', () => {
+    expect(safeUrl('\x01 ht\ttps://x.dev/a b\n\x1f')).toBe('https://x.dev/a b')
+    expect(safeUrl('/a\nb')).toBe('/ab')
+  })
+
+  test('agrees with the URL standard for every character placed in or before a scheme', () => {
+    for (let code = 0; code <= 0xffff; code += 1) {
+      const character = String.fromCharCode(code)
+      for (const address of [
+        `${character}javascript:x`,
+        `java${character}script:x`,
+        `javascript${character}:x`,
+        `\x01${character}\x01javascript:x`,
+      ]) {
+        const safe = safeUrl(address)
+        if (safe !== undefined && new URL(safe, 'https://x.dev').protocol === 'javascript:') {
+          throw new Error(`U+${code.toString(16)} lets a script through`)
+        }
+      }
+    }
   })
 })
 

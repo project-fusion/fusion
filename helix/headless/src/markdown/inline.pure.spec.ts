@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { parseInline } from './inline.js'
+import { type MarkdownInline, parseInline, textOf } from './inline.js'
 
 const text = (value: string) => ({ kind: 'text' as const, text: value })
 
@@ -57,6 +57,41 @@ describe('parseInline, strictly', () => {
       { kind: 'break' },
       text('c\nd'),
     ])
+  })
+})
+
+describe('parseInline, over text written to be slow or deep', () => {
+  const nesting = (nodes: MarkdownInline[]): number =>
+    nodes.reduce(
+      (most, node) => Math.max(most, 'children' in node ? 1 + nesting(node.children) : 0),
+      0,
+    )
+
+  test('reads a long run of marks that close nothing at once', () => {
+    const start = performance.now()
+    for (const part of ['*a_ ', 'a** b* c_ ', '[a](b (c ', '[a](b', 'a]']) {
+      expect(textOf(parseInline(part.repeat(20_000))).length).toBeGreaterThan(0)
+    }
+    expect(performance.now() - start).toBeLessThan(2000)
+  })
+
+  test('draws marks nested past the deepest level as characters', () => {
+    const closed = parseInline(`${'*a **b '.repeat(5000)}${'c** d*'.repeat(5000)}`)
+    expect(nesting(closed)).toBe(100)
+    expect(nesting(parseInline('*a '.repeat(5000), { open: true }))).toBe(100)
+  })
+
+  test('still finds an opener after a closer that had none', () => {
+    expect(parseInline('a_ _b_ *c_ d*')).toEqual([
+      text('a_ '),
+      { children: [text('b')], kind: 'em' },
+      text(' '),
+      { children: [text('c_ d')], kind: 'em' },
+    ])
+  })
+
+  test('reads a name that is no entity as text', () => {
+    expect(parseInline('&constructor; &toString;')).toEqual([text('&constructor; &toString;')])
   })
 })
 
