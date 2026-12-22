@@ -72,7 +72,39 @@ describe('parseInline, over text written to be slow or deep', () => {
     for (const part of ['*a_ ', 'a** b* c_ ', '[a](b (c ', '[a](b', 'a]']) {
       expect(textOf(parseInline(part.repeat(20_000))).length).toBeGreaterThan(0)
     }
+    for (const whole of [
+      `${'[a](b (c '.repeat(20_000)})`,
+      '\\``a'.repeat(20_000),
+      `${'!['.repeat(60_000)}${'[a](b)'.repeat(20_000)}`,
+    ]) {
+      expect(textOf(parseInline(whole)).length).toBeGreaterThan(0)
+    }
     expect(performance.now() - start).toBeLessThan(2000)
+  })
+
+  test('reads no title in parentheses that holds another', () => {
+    expect(parseInline('[a](b (c))')).toEqual([
+      { children: [text('a')], href: 'b', kind: 'link', title: 'c' },
+    ])
+    expect(parseInline('[a](b (c (d)))')).toEqual([text('[a](b (c (d)))')])
+    expect(parseInline('[a](b (c \\( d))')).toEqual([
+      { children: [text('a')], href: 'b', kind: 'link', title: 'c ( d' },
+    ])
+  })
+
+  test('opens no link around a link, and still one after it', () => {
+    const link = { children: [text('a')], href: 'b', kind: 'link' as const }
+    expect(parseInline('[x [a](b) y](c) [a](b)')).toEqual([
+      text('[x '),
+      link,
+      text(' y](c) '),
+      link,
+    ])
+    expect(parseInline('![x [a](b) y](c) [a](b)')).toEqual([
+      { alt: 'x a y', kind: 'image', src: 'c' },
+      text(' '),
+      link,
+    ])
   })
 
   test('draws marks nested past the deepest level as characters', () => {

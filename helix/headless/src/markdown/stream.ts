@@ -8,10 +8,13 @@ import { type MarkdownBlock, parseBlocks } from './blocks.js'
  *
  * - a last line that is only a marker so far (`#`, `-`, `1.`, three backticks,
  *   `>` or `> [!NO`), until it is clear what block it starts. A fence's opening line
- *   is held whole, since its language arrives with it;
+ *   is held whole, since its language arrives with it, and a rule until its line
+ *   ends, since `--- and more` is text that goes on with the paragraph above;
  * - a line starting with a pipe after a line that did not, with whatever has
  *   arrived of the next line, until that next line shows whether the first was
- *   a table's header.
+ *   a table's header;
+ * - a line of only dashes, colons and pipes after a line with a pipe in it,
+ *   which may be the row under a table's header.
  *
  * Holding costs a few characters of latency and nothing else, so it is safe
  * anywhere, a code block included: what is held is drawn, unchanged, a moment
@@ -26,6 +29,7 @@ export const visibleText = (text: string): string => {
   if (
     /^(?:#{1,6}|[-*_+](?:[ \t]*[-*_])*|\d{1,9}[.)]?|`+|~+)$/.test(bare) ||
     /^(?:`{3,}|~{3,})/.test(bare) ||
+    /^(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/.test(bare) ||
     (/^[ \t]*>/.test(partial) && /^(?:\[(?:!(?:[A-Za-z]{0,9}\]?)?)?)?$/.test(bare))
   ) {
     return breakAt < 0 ? '' : `${complete}\n`
@@ -40,6 +44,10 @@ export const visibleText = (text: string): string => {
   /* That line complete, and the next arriving as what may be a delimiter row. */
   if (piped(last) && !piped(lines.at(-2)) && /^[ \t>]*[|:\- \t]*$/.test(partial)) {
     return lines.length > 1 ? `${lines.slice(0, -1).join('\n')}\n` : ''
+  }
+  /* The same under a header with no outer pipes, which is drawn as text until then. */
+  if (last?.includes('|') && /^[:-][|:\- \t]*$/.test(bare)) {
+    return `${complete}\n`
   }
   return text
 }

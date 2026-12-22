@@ -56,14 +56,25 @@ const RULE = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/
 const QUOTE = /^ {0,3}> ?/
 const MARKER = /^( {0,3})([-+*]|(\d{1,9})([.)]))(?=[ \t]|$)([ \t]*)(.*)$/
 const DELIMITER = /^:?-+:?$/
+/** What a delimiter row is made of. Most lines fail at their first character. */
+const DELIMITER_ROW = /^[\s|:-]+$/
 const ALERT = /^\[!(caution|important|note|tip|warning)\][ \t]*$/i
 const TASK = /^\[([ xX])\](?:[ \t]+|$)/
 
 /**
  * How many quotes and lists nest. Past it a marker is text, so a line of a
- * thousand `>` cannot run the reader, or whatever draws the result, out of stack.
+ * thousand `>` cannot run the reader, or whatever draws the result, out of
+ * stack, and a line under many of them is not read a thousand times.
  */
-const DEEPEST = 100
+const DEEPEST = 30
+
+/**
+ * How many empty cells a table's short rows are filled out with, for the table
+ * and for each cell that was written. Past it a short row stays short, so a wide
+ * header over many one-cell rows cannot turn 12 KB of text into 4 million cells.
+ */
+const EMPTY_CELLS = 1000
+const EMPTY_CELLS_EACH = 10
 
 const blank = (line: string): boolean => BLANK.test(line)
 
@@ -181,9 +192,12 @@ export const cellsOf = (line: string): string[] => {
   return cells
 }
 
+const mayDelimit = (line: string | undefined): line is string =>
+  line !== undefined && DELIMITER_ROW.test(line) && line.includes('-') && indentOf(line) < 4
+
 /** The alignments a delimiter row gives, or nothing where the line is not one for `count` columns. */
 const delimiterOf = (line: string | undefined, count: number): MarkdownAlign[] | undefined => {
-  if (line === undefined || !line.includes('-') || indentOf(line) > 3) {
+  if (!mayDelimit(line)) {
     return undefined
   }
   const cells = cellsOf(line)
@@ -197,9 +211,16 @@ const delimiterOf = (line: string | undefined, count: number): MarkdownAlign[] |
   })
 }
 
-/** Whether a line and the one after it start a table. */
+/**
+ * Whether a line and the one after it start a table. The line after is looked at
+ * first, since it rules out every row of a table but its header without
+ * splitting any into cells.
+ */
 const startsTable = (line: string, next: string | undefined): boolean =>
-  line.includes('|') && indentOf(line) < 4 && delimiterOf(next, cellsOf(line).length) !== undefined
+  mayDelimit(next) &&
+  line.includes('|') &&
+  indentOf(line) < 4 &&
+  delimiterOf(next, cellsOf(line).length) !== undefined
 
 /**
  * Whether a line starts a block, and so ends a paragraph above it. A list
@@ -240,10 +261,11 @@ interface OpenList {
   items: Chain<MarkdownItem> | undefined
   kind: 'list'
   /**
-   * Whether a task is still in the paragraph its `[ ]` starts, which a lazy
-   * line continues whatever the text after the box would be on its own.
+   * The last line of the paragraph a task's `[ ]` starts, box included, while
+   * the task is still in it. A lazy line continues that paragraph whatever the
+   * text after the box would be on its own.
    */
-  lead: boolean
+  lead: string | undefined
   marker: Marker
   start: number | undefined
 }
@@ -262,6 +284,8 @@ type Open =
   | { inner: Reader; kind: 'quote' }
   | {
       align: MarkdownAlign[] | undefined
+      /** How many more empty cells short rows may be filled out with. */
+      empty: number
       head: string[]
       kind: 'table'
       rows: Chain<string[]> | undefined
@@ -403,7 +427,7 @@ const startItem = (
     inner: addLine(readerAt(depth + 1), task ? marker.rest.slice(task[0].length) : marker.rest),
     items: list?.items,
     kind: 'list',
-    lead: task !== null,
+    lead: task ? marker.rest : undefined,
     marker,
     start: list ? list.start : marker.number,
   }
@@ -414,7 +438,10 @@ const addToItem = (list: OpenList, line: string): OpenList => ({
   ...list,
   blanks: 0,
   inner: addLine(list.inner, line),
-  lead: list.lead && !blank(line) && !interrupts(line) && !startsTable(list.inner.last ?? '', line),
+  lead:
+    list.lead === undefined || blank(line) || interrupts(line) || startsTable(list.lead, line)
+      ? undefined
+      : line,
 })
 
 /** Starts the block that `text` starts, everything before it closed. */
@@ -464,9 +491,11 @@ const begin = (read: Read, text: string, at: number, depth: number, table: boole
     }
   }
   if (table) {
+    const head = cellsOf(text)
     return withOpen(from, {
       align: undefined,
-      head: cellsOf(text),
+      empty: EMPTY_CELLS + EMPTY_CELLS_EACH * head.length,
+      head,
       kind: 'table',
       rows: undefined,
     })
@@ -522,7 +551,7 @@ const advance = (read: Read, text: string, at: number, depth: number, untabled?:
         !marker &&
         !table &&
         open.blanks === 0 &&
-        (open.lead || endsInText(open.inner)) &&
+        (open.lead !== undefined || endsInText(open.inner)) &&
         !interrupts(text)
       ) {
         return withOpen(read, addToItem(open, text))
@@ -553,9 +582,14 @@ const advance = (read: Read, text: string, at: number, depth: number, untabled?:
         return withOpen(read, { ...open, align: delimiterOf(text, open.head.length) ?? [] })
       }
       if (!blank(text) && !interrupts(text)) {
-        const cells = cellsOf(text)
-        const value = open.head.map((_, column) => cells[column] ?? '')
-        return withOpen(read, { ...open, rows: { before: open.rows, value } })
+        const value = cellsOf(text).slice(0, open.head.length)
+        let empty = open.empty + EMPTY_CELLS_EACH * value.length
+        const missing = open.head.length - value.length
+        if (missing <= empty) {
+          empty -= missing
+          value.push(...Array<string>(missing).fill(''))
+        }
+        return withOpen(read, { ...open, empty, rows: { before: open.rows, value } })
       }
       break
   }

@@ -166,13 +166,35 @@ export const columnShares = (head: string[]): number[] => {
   return weights.map((weight) => Math.round((weight / total) * 10000) / 100)
 }
 
-/** The words some nodes draw, as one line. */
+/** How long a task's name may be. A longer one is cut at a word. */
+const LONGEST_NAME = 200
+
+/** The words some nodes draw. */
 const wordsOf = (nodes: MarkdownNode[]): string =>
   nodes
     .map((node) =>
       typeof node === 'string' ? node : node.tag === 'br' ? ' ' : wordsOf(node.children),
     )
     .join('')
+
+/**
+ * What a task's box is called: the words of the paragraph or heading the task
+ * starts with. A task that starts with a list, a quote or a fence has no words
+ * of its own.
+ */
+const nameOf = (first: MarkdownBlock | undefined, lead: MarkdownNode[]): string => {
+  if (first?.kind !== 'paragraph' && first?.kind !== 'heading') {
+    return ''
+  }
+  const words = wordsOf(lead).replace(/\s+/g, ' ').trim()
+  if (words.length <= LONGEST_NAME) {
+    return words
+  }
+  const cut = words.slice(0, LONGEST_NAME)
+  const space = cut.lastIndexOf(' ')
+  /* One long word is cut between characters, never inside a surrogate pair. */
+  return `${space > 0 ? cut.slice(0, space) : cut.replace(/[\ud800-\udbff]$/, '')}…`
+}
 
 const itemNode = (item: MarkdownItem, open: boolean, options: MarkdownFilled): MarkdownElement => {
   const [first, ...rest] = item.children
@@ -194,9 +216,8 @@ const itemNode = (item: MarkdownItem, open: boolean, options: MarkdownFilled): M
   /* The library's `Checkbox`, read-only: a task's box says whether it is done
      and takes no press, which is what read-only means, where a disabled
      native box drew the browser's own grayed square, unlike every other box
-     on the page. Named by the item's own words, since the text beside it is
-     not its label. */
-  const name = wordsOf(lead).replace(/\s+/g, ' ').trim()
+     on the page. The text beside it is not its label, so it is named too. */
+  const name = nameOf(first, lead)
   const box = element(options.tags.checkbox, [], {
     ...(item.checked ? { checked: '' } : {}),
     readonly: '',
