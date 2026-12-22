@@ -173,6 +173,22 @@ export default function Page() {
           </helix-flex>
         </Band>
 
+        {/* The hosted version, on its own page under this one. */}
+        <Band>
+          <helix-flex align-items="start" class={band.bandSection} direction="column" gap="md">
+            <Eyebrow>For Teams</Eyebrow>
+            <SectionTitle>Share Memory With Your Team</SectionTitle>
+            <Lede>
+              Cortex for Teams is the hosted version: your organization’s facts in one place, for
+              people and their agents. It is in beta, by invitation.
+            </Lede>
+            <Link className={styles.onward} data-link="quiet" href="/cortex/teams">
+              Read About Cortex for Teams
+              <helix-icon name="arrow-right"></helix-icon>
+            </Link>
+          </helix-flex>
+        </Band>
+
         {/* The close, in the brand's own fill: the one solid object on the
             page, and the one place it asks for something. */}
         <section className={styles.closingCard} data-band data-closing id="close">

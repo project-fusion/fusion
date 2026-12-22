@@ -18,6 +18,11 @@ const DESTINATIONS: Findable[] = [
       { description: 'The design system', href: '/helix', label: 'Helix' },
       { description: 'Every family Helix ships', href: '/design/components', label: 'Components' },
       { description: 'Memory and provenance', href: '/cortex', label: 'Cortex' },
+      {
+        description: 'Shared memory for your team',
+        href: '/cortex/teams',
+        label: 'Cortex for Teams',
+      },
       /* The workbench, not the component. `Sandbox` is a family like any other
          and the catalog already offers its reference page; this is the tool
          that page describes, which nothing else in the palette could reach. */
