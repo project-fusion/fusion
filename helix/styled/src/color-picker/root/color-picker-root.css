@@ -635,7 +635,7 @@
 }
 
 [part="hint"] {
-  color: var(--helix-color-foreground-muted);
+  color: var(--_field-hint-color, var(--helix-color-foreground-muted));
   font-family: var(--helix-font-sans);
   font-size: var(--helix-text-xs);
   line-height: var(--helix-leading-normal);
@@ -672,6 +672,7 @@
  * `<fieldset disabled>` reaches it too. Listbox carries the longer note. */
 :host(:disabled) {
   --_field-disabled-opacity: 1;
+  --_field-hint-color: var(--helix-color-foreground);
   cursor: not-allowed;
   opacity: var(--helix-opacity-disabled);
 }

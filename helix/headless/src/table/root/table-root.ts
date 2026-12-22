@@ -1646,6 +1646,40 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
    */
   private watcher: MutationObserver | undefined = undefined
 
+  /** Watches the table's size, for `markScroller`. */
+  private sizes: ResizeObserver | undefined
+
+  /**
+   * Makes a table that scrolls a tab stop, and takes the stop away from one
+   * that fits.
+   *
+   * **A reader on a keyboard scrolls the columns from the table itself.**
+   * Chromium and Firefox make a box that scrolls focusable on their own, and
+   * Safari does not, so there the arrow keys could not reach the columns past
+   * the edge. The stop is on the element with the `table` role, which has the
+   * name, and the arrows scroll the host around it. A `grid` table has a stop
+   * of its own.
+   */
+  private readonly markScroller = (): void => {
+    const table = this.partNamed('table')
+    if (!table) {
+      return
+    }
+    const scrolls = (value: string): boolean => value === 'auto' || value === 'scroll'
+    const overflows = [this, table].some((box) => {
+      const style = getComputedStyle(box)
+      return (
+        (scrolls(style.overflowX) && box.scrollWidth > box.clientWidth + 1) ||
+        (scrolls(style.overflowY) && box.scrollHeight > box.clientHeight + 1)
+      )
+    })
+    if (overflows && !this.grid) {
+      table.tabIndex = 0
+    } else {
+      table.removeAttribute('tabindex')
+    }
+  }
+
   override connectedCallback(): void {
     super.connectedCallback()
     this.watcher = new MutationObserver(() => this.requestUpdate())
@@ -1661,6 +1695,8 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.sizes?.disconnect()
+    this.sizes = undefined
     this.endWatcher?.disconnect()
     this.endWatcher = undefined
     this.watchedEnd = undefined
@@ -1838,6 +1874,14 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
       this.virtualize.settle()
     }
     this.watchEnd()
+    /* Observed afresh, which asks for one reading after this layout: wider
+       columns can overflow a table whose own box stays the same size. */
+    const table = this.partNamed('table')
+    if (table && typeof ResizeObserver !== 'undefined') {
+      this.sizes ??= new ResizeObserver(this.markScroller)
+      this.sizes.unobserve(table)
+      this.sizes.observe(table)
+    }
   }
 
   /** Watches the end of a `load-more` table coming near the box that scrolls it. */

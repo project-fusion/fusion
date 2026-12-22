@@ -1,5 +1,5 @@
 import {
-  auditName,
+  AriaForwardController,
   customElement,
   HelixElement,
   HostClickController,
@@ -64,6 +64,17 @@ export class HelixHeadlessToggle extends MixinSelectableItem(HelixElement) {
     'press',
     () => internalsOf(this)?.ariaKeyShortcuts,
   )
+
+  /**
+   * Carries a host `aria-label` to the button inside, which is what a reader
+   * lands on. An icon-only toggle named that way read as "radio button" and
+   * nothing else, with its name on a generic around it.
+   */
+  protected readonly aria = new AriaForwardController(this, {
+    label: true,
+    target: () => this.partNamed('item'),
+    unnamed: 'toggle',
+  })
 
   /** A click on the element itself, `click()` included, chooses it, as on `Radio`. */
   protected readonly clicks = new HostClickController(this, () => this.partNamed('item'))
@@ -170,9 +181,6 @@ export class HelixHeadlessToggle extends MixinSelectableItem(HelixElement) {
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed)
     this.finishHydration()
-    /* A toggle that shows only an icon is announced as "toggle button,
-       pressed" and nothing else. Development builds only. */
-    auditName(this, () => this.partNamed('item'), 'toggle')
     /* Once on the root, which every slot's `slotchange` bubbles to, rather
        than a binding on each slot, which would change the markup a server
        ships. */

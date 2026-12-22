@@ -925,3 +925,42 @@ describe('a row is named by its header cell', () => {
     }
   })
 })
+
+/* Chromium and Firefox focus a box that scrolls on their own, and Safari does
+   not, so the table takes the stop itself. */
+describe('a table wider than its box', () => {
+  const stopOf = (host: HTMLElement): string | null =>
+    (part(host, 'table') as HTMLElement).getAttribute('tabindex')
+  const frames = async (): Promise<void> => {
+    for (let at = 0; at < 3; at++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+  }
+  const wide = async (attributes = ''): Promise<Updating> => {
+    const host = (await mount(
+      markup.replace('label="Deployments"', `label="Deployments" ${attributes}`),
+    )) as Updating
+    host.style.cssText = 'display: block; inline-size: 200px; overflow-x: auto'
+    ;(part(host, 'table') as HTMLElement).style.inlineSize = '600px'
+    await settle(host)
+    await frames()
+    return host
+  }
+
+  browser('is a tab stop, on the element with the name', async () => {
+    const host = await wide()
+    expect(stopOf(host)).toBe('0')
+    expect(host.hasAttribute('tabindex')).toBe(false)
+  })
+
+  browser('is none once it fits', async () => {
+    const host = await wide()
+    ;(part(host, 'table') as HTMLElement).style.inlineSize = '100px'
+    await frames()
+    expect(stopOf(host)).toBe(null)
+  })
+
+  browser('is none in a grid, whose cells take focus', async () => {
+    expect(stopOf(await wide('grid'))).toBe(null)
+  })
+})
