@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { cellsOf, type MarkdownBlock, parseBlocks } from './blocks.js'
 
-const blocks = (text: string) => parseBlocks(text.split('\n')).blocks
+const blocks = (text: string) => parseBlocks(text.split('\n'))
 
 describe('parseBlocks', () => {
   test('reads headings, paragraphs and rules', () => {
@@ -198,10 +198,6 @@ describe('parseBlocks', () => {
     expect(cellsIn(table(10, 3000, 'a'))).toBe(30_000)
     expect(cellsIn(table(30, 30, 'a'))).toBe(900)
     expect(cellsIn(table(150_000, 1, 'a'))).toBeGreaterThan(0)
-  })
-
-  test('says where each top-level block starts', () => {
-    expect(parseBlocks(['# a', '', 'b', 'c', '- d']).starts).toEqual([0, 2, 4])
   })
 })
 

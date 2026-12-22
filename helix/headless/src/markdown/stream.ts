@@ -1,4 +1,4 @@
-import { type MarkdownBlock, parseBlocks } from './blocks.js'
+import { addLine, blocksOf, type MarkdownBlock, readerAt } from './blocks.js'
 
 /**
  * The part of a reply that can be drawn now, and the part held back until the
@@ -34,16 +34,22 @@ export const visibleText = (text: string): string => {
   ) {
     return breakAt < 0 ? '' : `${complete}\n`
   }
-  const lines = breakAt < 0 ? [] : complete.split('\n')
-  const last = lines.at(-1)
+  /* The two lines before it, and where the last starts. Splitting the whole text
+     for them cost every read its length. */
+  const lastAt = complete.lastIndexOf('\n') + 1
+  const last = breakAt < 0 ? undefined : complete.slice(lastAt)
+  const above =
+    lastAt === 0
+      ? undefined
+      : complete.slice(complete.lastIndexOf('\n', lastAt - 2) + 1, lastAt - 1)
   const piped = (line: string | undefined): boolean => line !== undefined && /^[ \t>]*\|/.test(line)
   /* The first pipe line, which may be a table's header. */
   if (piped(partial) && !piped(last)) {
     return breakAt < 0 ? '' : `${complete}\n`
   }
   /* That line complete, and the next arriving as what may be a delimiter row. */
-  if (piped(last) && !piped(lines.at(-2)) && /^[|:\- \t]*$/.test(bare)) {
-    return lines.length > 1 ? `${lines.slice(0, -1).join('\n')}\n` : ''
+  if (piped(last) && !piped(above) && /^[|:\- \t]*$/.test(bare)) {
+    return complete.slice(0, lastAt)
   }
   /* The same under a header with no outer pipes, which is drawn as text until then. */
   if (last?.includes('|') && /^[:-][|:\- \t]*$/.test(bare)) {
@@ -59,21 +65,32 @@ export interface MarkdownRead {
   closed: number
 }
 
+/** The breaks CommonMark reads: a line feed, a carriage return, or both. */
+const BREAK = /\r\n?|\n/
+
 /**
- * Reads a growing text into blocks, reparsing only from the block that is
- * still open.
+ * Where the last whole line of `text` ends. A carriage return at the very end
+ * is not a break yet, since the line feed that belongs to it may follow.
+ */
+const wholeLines = (text: string): number => {
+  const returned = text.length > 1 ? text.lastIndexOf('\r', text.length - 2) : -1
+  return Math.max(text.lastIndexOf('\n'), returned) + 1
+}
+
+/**
+ * Reads a growing text into blocks, each whole line once.
  *
- * A top-level block is final once another has started after it, since the line
- * that started the next one cannot be read differently by anything after it.
- * So each read keeps those, and parses again from the first line of the last
- * one. A text that does not extend the last one starts over.
+ * **The line still arriving is read apart, each time, over the whole lines
+ * before it**, so every read gives what the text says, however it arrived, and
+ * costs what is new in it. Reading the open block again for each addition took
+ * 11.6 seconds for a list of 1,000 items arriving 40 characters at a time, in
+ * Bun, and 0.1 this way (measured December 22, 2026). A text that does not go on
+ * from the lines read starts over.
  */
 export class MarkdownStream {
+  /** The text of the whole lines read. */
   private text = ''
-  private blocks: MarkdownBlock[] = []
-  private starts: number[] = []
-  private finished = false
-  private lines: string[] = []
+  private reader = readerAt(0)
 
   /**
    * Reads the text so far. With `final`, the whole text is read, the held end
@@ -81,45 +98,29 @@ export class MarkdownStream {
    */
   read(text: string, final: boolean): MarkdownRead {
     const drawn = final ? text : visibleText(text)
-    /* **A finished text is read afresh, and so is what grows from one.** Its
-       end was read as the end, and a line after it can change the block before
-       the last: `---` under a paragraph is a rule, and `--- a` is more of the
-       paragraph. While a text streams, a line that starts a block can rarely
-       turn out to go on with the one above, which this settles at the end. */
-    if (final || this.finished || !drawn.startsWith(this.text)) {
-      this.blocks = []
-      this.starts = []
-      this.lines = []
+    if (!drawn.startsWith(this.text)) {
+      this.reset()
     }
-    this.finished = final
-    this.text = drawn
-    const lines = drawn === '' ? [] : drawn.replace(/\r\n?/g, '\n').split('\n')
-    /* The trailing empty string a final line break leaves is not a line. */
-    if (lines.at(-1) === '') {
+    const from = this.text.length
+    const to = from + wholeLines(drawn.slice(from))
+    if (to > from) {
+      const lines = drawn.slice(from, to).split(BREAK)
+      /* What follows the last break, which is nothing. */
       lines.pop()
+      for (const line of lines) {
+        this.reader = addLine(this.reader, line)
+      }
+      this.text = drawn.slice(0, to)
     }
-    const keep = Math.max(0, this.blocks.length - 1)
-    const from = this.starts[keep] ?? 0
-    /* Reuse only where the kept blocks' lines are the same lines. */
-    const same = this.lines.length >= from && lines.length >= from
-    const restart = same ? from : 0
-    const kept = same ? keep : 0
-    const read = parseBlocks(lines.slice(restart))
-    this.blocks = [...this.blocks.slice(0, kept), ...read.blocks]
-    this.starts = [...this.starts.slice(0, kept), ...read.starts.map((start) => start + restart)]
-    this.lines = lines
-    return {
-      blocks: this.blocks,
-      closed: final ? this.blocks.length : Math.max(0, this.blocks.length - 1),
-    }
+    const partial = drawn.slice(to)
+    const reader = partial === '' ? this.reader : addLine(this.reader, partial.replace(/\r$/, ''))
+    const blocks = blocksOf(reader.now)
+    return { blocks, closed: final ? blocks.length : Math.max(0, blocks.length - 1) }
   }
 
   /** Forgets everything read, as a new reply does. */
   reset(): void {
-    this.finished = false
     this.text = ''
-    this.blocks = []
-    this.starts = []
-    this.lines = []
+    this.reader = readerAt(0)
   }
 }

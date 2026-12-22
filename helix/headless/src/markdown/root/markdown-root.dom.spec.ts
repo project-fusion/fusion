@@ -332,6 +332,45 @@ describe('markdown streamed one character at a time', () => {
     'That is all ~~for now~~.',
   ].join('\n')
 
+  /* A page translated while a reply streams. The end was drawn as finished, so
+     bold text went back to its asterisks until the next word. */
+  test('keeps reading its end as still arriving when its words change', async () => {
+    const element = await fresh()
+    element.streaming = true
+    element.text = 'Some **bold'
+    await element.updateComplete
+    element.noteHeading = 'Hinweis'
+    await element.updateComplete
+    expect(element.innerHTML).toBe('<p>Some <strong>bold</strong></p>')
+  })
+
+  test('changes nothing in the items and rows above the one arriving', async () => {
+    for (const [head, piece] of [
+      ['', '- an **item**\n'],
+      ['| a |\n| - |\n', '| a **cell** |\n'],
+    ]) {
+      const element = await fresh()
+      element.streaming = true
+      element.text = head + (piece ?? '').repeat(20)
+      await element.updateComplete
+      const seen: MutationRecord[] = []
+      const observer = new MutationObserver((records) => seen.push(...records))
+      observer.observe(element, {
+        attributes: true,
+        characterData: true,
+        childList: true,
+        subtree: true,
+      })
+      element.text += (piece ?? '').slice(0, 5)
+      await element.updateComplete
+      seen.push(...observer.takeRecords())
+      observer.disconnect()
+      expect(seen.map(({ addedNodes, type }) => [type, addedNodes.length])).toEqual([
+        ['childList', 1],
+      ])
+    }
+  })
+
   test('replaces no top-level block, and ends as the finished document draws', async () => {
     const element = await fresh()
     element.streaming = true
