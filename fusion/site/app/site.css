@@ -832,15 +832,50 @@ helix-app-header {
   }
 }
 
-/* The swatch in a documentation token table, written by `build-docs.mjs`. */
+/* The swatch in a documentation token table, written by `build-docs.mjs`. Wide,
+   since two grounds a step apart look the same in a small square. */
 [data-token-swatch] {
   background-clip: padding-box;
-  block-size: var(--helix-size-icon);
+  block-size: var(--helix-size-icon-lg);
   border: var(--helix-border-thin) solid var(--helix-color-border);
   border-radius: var(--helix-radii-sm);
   display: inline-block;
-  inline-size: var(--helix-size-icon-lg);
+  inline-size: 4rem;
   vertical-align: middle;
+}
+
+/* The twenty-four series colors in their order, on the Color page. */
+[data-token-series] {
+  background-image: linear-gradient(
+    to right,
+    var(--helix-color-series-1) 0 calc(100% * 1 / 24),
+    var(--helix-color-series-2) 0 calc(100% * 2 / 24),
+    var(--helix-color-series-3) 0 calc(100% * 3 / 24),
+    var(--helix-color-series-4) 0 calc(100% * 4 / 24),
+    var(--helix-color-series-5) 0 calc(100% * 5 / 24),
+    var(--helix-color-series-6) 0 calc(100% * 6 / 24),
+    var(--helix-color-series-7) 0 calc(100% * 7 / 24),
+    var(--helix-color-series-8) 0 calc(100% * 8 / 24),
+    var(--helix-color-series-9) 0 calc(100% * 9 / 24),
+    var(--helix-color-series-10) 0 calc(100% * 10 / 24),
+    var(--helix-color-series-11) 0 calc(100% * 11 / 24),
+    var(--helix-color-series-12) 0 calc(100% * 12 / 24),
+    var(--helix-color-series-13) 0 calc(100% * 13 / 24),
+    var(--helix-color-series-14) 0 calc(100% * 14 / 24),
+    var(--helix-color-series-15) 0 calc(100% * 15 / 24),
+    var(--helix-color-series-16) 0 calc(100% * 16 / 24),
+    var(--helix-color-series-17) 0 calc(100% * 17 / 24),
+    var(--helix-color-series-18) 0 calc(100% * 18 / 24),
+    var(--helix-color-series-19) 0 calc(100% * 19 / 24),
+    var(--helix-color-series-20) 0 calc(100% * 20 / 24),
+    var(--helix-color-series-21) 0 calc(100% * 21 / 24),
+    var(--helix-color-series-22) 0 calc(100% * 22 / 24),
+    var(--helix-color-series-23) 0 calc(100% * 23 / 24),
+    var(--helix-color-series-24) 0 calc(100% * 24 / 24)
+  );
+  block-size: var(--helix-size-control);
+  border-radius: var(--helix-radii-sm);
+  display: block;
 }
 
 /* ==========================================================================
