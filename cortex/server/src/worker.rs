@@ -32,7 +32,7 @@ use fusion_cortex_core::{
     Error, Id, Result,
 };
 use fusion_cortex_engram::{
-    consolidate::{consolidate_with, Options},
+    consolidate::{consolidate_into, Consolidation, Options},
     contest,
     store::{Postgres, Store},
     Fact,
@@ -181,7 +181,8 @@ pub struct Worker {
 /// it again, and a fact the embedding model refused before it is tried again.
 const FAILED_WAIT: Duration = Duration::from_secs(600);
 
-/// How long a batch the store was too busy for waits.
+/// How long items wait that a pass handed back untried, as when the store was
+/// too busy or failed on another item.
 const BUSY_WAIT: Duration = Duration::from_secs(5);
 
 /// The most facts one pass re-embeds, after a change of model or for facts
@@ -206,10 +207,31 @@ const LOOK_EVERY: Duration = Duration::from_secs(300);
 const SETTLE_TRIES: usize = 3;
 
 /// A pass's model, which remembers whether it was asked anything: a pass that
-/// asked settles its reservation, and the host says what its calls cost.
+/// asked settles its reservation, and the host says what its calls cost. It
+/// renews the claim before each call, since a pass that reads each item alone
+/// makes more calls than one lease has time for.
 struct Asked<'a> {
     provider: &'a dyn Provider,
     any: AtomicBool,
+    store: &'a Postgres,
+    worker: &'a str,
+    episodes: &'a [Id],
+    lease: Duration,
+}
+
+impl Asked<'_> {
+    async fn asking(&self) {
+        // A claim that could not be renewed may still last: each write
+        // checks it.
+        if let Err(error) = self
+            .store
+            .renew(self.worker, self.episodes, self.lease)
+            .await
+        {
+            crate::logged::error(&error);
+        }
+        self.any.store(true, Ordering::Relaxed);
+    }
 }
 
 #[async_trait]
@@ -223,12 +245,12 @@ impl Provider for Asked<'_> {
     }
 
     async fn stream(&self, request: &Request) -> Result<Events> {
-        self.any.store(true, Ordering::Relaxed);
+        self.asking().await;
         self.provider.stream(request).await
     }
 
     async fn complete(&self, request: &Request) -> Result<Response> {
-        self.any.store(true, Ordering::Relaxed);
+        self.asking().await;
         self.provider.complete(request).await
     }
 }
@@ -386,48 +408,35 @@ impl Worker {
         let asked = Asked {
             provider: provider.as_ref(),
             any: AtomicBool::new(false),
+            store: &store,
+            worker: &self.id,
+            episodes: &episodes,
+            lease: self.lease,
         };
-        let done = consolidate_with(&asked, embedder.as_deref(), &fenced, &options).await;
+        let mut done = Consolidation::default();
+        let ended =
+            consolidate_into(&asked, embedder.as_deref(), &fenced, &options, &mut done).await;
         // A reservation a model was called under is settled whatever the
         // outcome, once, by whoever closes it. One it was not, as when the
         // store failed first, goes back.
         let called = asked.any.load(Ordering::Relaxed);
-        let mut dropped = false;
-        let outcome = match done {
-            Ok(done) => {
-                let mut failed: Vec<Id> = Vec::new();
-                for batch in &done.failed {
-                    let unanswered = batch.error.is_unanswered();
-                    let reason = if unanswered {
-                        Reason::Unanswered
-                    } else {
-                        Reason::Unreadable
-                    };
-                    self.not_read(&store, organization, &batch.episodes, !unanswered, reason)
-                        .await?;
-                    failed.extend(batch.episodes.iter().copied());
-                }
-                if !done.consolidated.is_empty() {
-                    // A row left behind names an item already read, which
-                    // no list shows.
-                    let held = self.stores.held(organization)?;
-                    if let Err(error) = crate::unread::read(&held, &done.consolidated).await {
-                        crate::logged::error(&error);
-                    }
-                }
+        // Only the items a call was made for count a try, however the pass
+        // ended. The rest go back as they were.
+        let tried = self.tried(&store, organization, &done).await?;
+        let left: Vec<Id> = episodes
+            .iter()
+            .filter(|one| !done.consolidated.contains(one) && !tried.contains(one))
+            .copied()
+            .collect();
+        let outcome = match ended {
+            Ok(()) => {
                 // An episode forgotten while the model read its batch leaves
                 // the rest of the batch unread: they go back for the next
                 // pass, and the call is charged.
-                let left: Vec<Id> = episodes
-                    .iter()
-                    .filter(|one| !done.consolidated.contains(one) && !failed.contains(one))
-                    .copied()
-                    .collect();
+                let mut dropped = false;
                 if called && !left.is_empty() {
                     store.release(&self.id, &left, BUSY_WAIT).await?;
-                    if done.consolidated.is_empty() && failed.is_empty() {
-                        dropped = true;
-                    }
+                    dropped = done.consolidated.is_empty() && tried.is_empty();
                 }
                 Ok(if dropped {
                     Pass::Dropped
@@ -439,18 +448,24 @@ impl Worker {
                 })
             }
             Err(Error::Busy(_)) => {
-                store.release(&self.id, &episodes, BUSY_WAIT).await?;
+                store.release(&self.id, &left, BUSY_WAIT).await?;
                 Ok(Pass::Waiting("a busy store"))
             }
             Err(Error::Conflict(_)) => {
                 // The lease lapsed, or an episode went: hand back whatever is
                 // still this worker's.
-                store.release(&self.id, &episodes, BUSY_WAIT).await?;
+                store.release(&self.id, &left, BUSY_WAIT).await?;
                 Ok(Pass::Dropped)
             }
             Err(error) => {
-                self.not_read(&store, organization, &episodes, called, Reason::Store)
-                    .await?;
+                // Where the store failed on one batch's reply, the others are
+                // worth reading at once.
+                let wait = if done.reading.is_empty() {
+                    FAILED_WAIT
+                } else {
+                    BUSY_WAIT
+                };
+                store.release(&self.id, &left, wait).await?;
                 Err(error)
             }
         };
@@ -484,6 +499,43 @@ impl Worker {
         .await;
         settled?;
         outcome
+    }
+
+    /// Counts a try for each item of `done` a model was asked about and did
+    /// not read, hands those back and returns them, and lets go of the tries
+    /// of the items it read.
+    async fn tried(
+        &self,
+        store: &Postgres,
+        organization: Uuid,
+        done: &Consolidation,
+    ) -> Result<Vec<Id>> {
+        let mut tried: Vec<Id> = Vec::new();
+        for batch in &done.failed {
+            let unanswered = batch.error.is_unanswered();
+            let reason = if unanswered {
+                Reason::Unanswered
+            } else {
+                Reason::Unreadable
+            };
+            self.not_read(store, organization, &batch.episodes, !unanswered, reason)
+                .await?;
+            tried.extend(batch.episodes.iter().copied());
+        }
+        if !done.reading.is_empty() {
+            self.not_read(store, organization, &done.reading, true, Reason::Store)
+                .await?;
+            tried.extend(done.reading.iter().copied());
+        }
+        if !done.consolidated.is_empty() {
+            // A row left behind names an item already read, which no list
+            // shows.
+            let held = self.stores.held(organization)?;
+            if let Err(error) = crate::unread::read(&held, &done.consolidated).await {
+                crate::logged::error(&error);
+            }
+        }
+        Ok(tried)
     }
 
     /// Hands back `episodes`, which a try did not read, each to wait longer

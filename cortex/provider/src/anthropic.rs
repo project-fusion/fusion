@@ -935,7 +935,7 @@ data: {"type":"message_stop"}
             .await
             .unwrap_err();
 
-        assert!(matches!(error, Error::Provider(_)), "{error}");
+        assert!(error.is_interrupted(), "{error}");
     }
 
     #[tokio::test]

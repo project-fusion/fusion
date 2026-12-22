@@ -1473,3 +1473,95 @@ async fn an_item_a_model_cannot_read_stops_after_three_tries_and_the_others_are_
     })
     .await;
 }
+
+#[tokio::test]
+async fn an_item_the_store_refuses_stops_alone_and_the_one_after_it_is_read() {
+    let refused = r#"{"facts": [{"statement": "Refused.", "confidence": 0.9, "episodes": [1]}]}"#;
+    let mut script: Vec<_> = (0..3).map(|_| Ok(reply(refused))).collect();
+    script.push(Ok(reply(GO)));
+    let (models, model) = answering(script);
+    within(Arc::clone(&models), |world| async move {
+        world.share("bob", "Something the store refuses.").await;
+        world.share("bob", "The API is written in Go.").await;
+        sql(
+            &world,
+            "ALTER TABLE facts ADD CONSTRAINT refuses CHECK (content <> 'Refused.')",
+        )
+        .await;
+        let ledger = Arc::new(Recording::default());
+        let worker = world.worker(models, ledger.clone());
+        for _ in 0..3 {
+            worker.pass(world.organization).await.unwrap_err();
+            sql(
+                &world,
+                "UPDATE episodes SET claimed_until = NULL
+                     WHERE id NOT IN (SELECT episode FROM unread_items WHERE stopped_at IS NOT NULL)",
+            )
+            .await;
+        }
+        assert_eq!(model.requests().len(), 3, "the last try asked about one");
+
+        let Pass::Consolidated { episodes, .. } = worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("the item after it is read");
+        };
+        assert_eq!(episodes.len(), 1);
+        assert_eq!(model.requests().len(), 4);
+        assert!(waits(&world).await > 1e9, "the refused one stopped");
+        ledger.each_once();
+    })
+    .await;
+}
+
+/// A model that takes a while over each answer.
+struct Slow(Scripted);
+
+#[async_trait]
+impl Provider for Slow {
+    fn id(&self) -> &str {
+        self.0.id()
+    }
+
+    fn is_local(&self) -> bool {
+        true
+    }
+
+    async fn stream(
+        &self,
+        request: &fusion_cortex_core::provider::Request,
+    ) -> fusion_cortex_core::Result<fusion_cortex_core::provider::Events> {
+        tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+        self.0.stream(request).await
+    }
+}
+
+#[tokio::test]
+async fn a_pass_that_reads_each_item_alone_keeps_its_claim_past_one_lease() {
+    let none = r#"{"facts": []}"#;
+    let models = Arc::new(Scripts {
+        provider: Some(Arc::new(Slow(Scripted::new(
+            MODEL,
+            (0..4).map(|_| Ok(reply(none))).collect(),
+        )))),
+        embedder: Arc::clone(&scripts(&[]).embedder),
+    });
+    within(Arc::clone(&models), |world| async move {
+        for item in ["One.", "Two.", "Three.", "Four."] {
+            world.share("bob", item).await;
+        }
+        sql(
+            &world,
+            "INSERT INTO unread_items (episode, tries, answered, reason, failed_at)
+                 SELECT id, 2, 2, 'unreadable', now() FROM episodes",
+        )
+        .await;
+        let mut worker = world.worker(models, Arc::new(Unmetered));
+        worker.lease = std::time::Duration::from_secs(2);
+        let Pass::Consolidated { episodes, .. } = worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("the pass reads them all");
+        };
+        assert_eq!(episodes.len(), 4);
+    })
+    .await;
+}

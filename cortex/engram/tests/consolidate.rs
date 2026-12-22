@@ -814,3 +814,23 @@ async fn a_sources_contradiction_contests_even_at_equal_trust() {
         assert_eq!(contesting.contests, Some(old.id), "{name}");
     }
 }
+
+#[tokio::test]
+async fn a_claim_with_a_nul_character_is_dropped_and_the_others_are_kept() {
+    for (name, store) in stores().await {
+        store
+            .record(&Episode::new("Bun runs the tests.", Id::new()))
+            .await
+            .unwrap();
+        let provider = scripted(&[
+            r#"{"facts": [{"statement": "Bun\u0000 runs.", "confidence": 0.9, "episodes": [1]}, {"statement": "Bun runs the tests.", "confidence": 0.9, "episodes": [1]}]}"#,
+        ]);
+        let pass = consolidate(&provider, &*store, &Options::default())
+            .await
+            .unwrap();
+        assert_eq!(pass.skipped.len(), 1, "{name}");
+        assert_eq!(pass.asserted.len(), 1, "{name}");
+        assert_eq!(pass.consolidated.len(), 1, "{name}");
+        assert!(pass.reading.is_empty(), "{name}: the pass ended");
+    }
+}

@@ -348,8 +348,10 @@ pub type Events = Pin<Box<dyn Stream<Item = Result<Event>> + Send>>;
 ///
 /// # Errors
 ///
-/// The stream's own error, [`Error::Provider`] if it ends before it stops or
-/// sends a delta for a block it never opened, and [`Error::InvalidOutput`] if a
+/// The stream's own error, in [`Error::Interrupted`] where the connection
+/// fails or the provider reports an error after a block opened;
+/// [`Error::Interrupted`] too if it ends before it stops; [`Error::Provider`]
+/// if it sends a delta for a block it never opened; and [`Error::InvalidOutput`] if a
 /// tool call's input is not JSON.
 pub async fn collect(mut events: Events) -> Result<Response> {
     // The text of each tool call's input as it arrives. A call that arrived
@@ -357,7 +359,8 @@ pub async fn collect(mut events: Events) -> Result<Response> {
     let mut blocks: BTreeMap<usize, (Block, Option<String>)> = BTreeMap::new();
 
     while let Some(event) = events.next().await {
-        match event? {
+        let event = event.map_err(|error| cut_off(error, !blocks.is_empty()))?;
+        match event {
             Event::Start { block, index } => {
                 blocks.insert(index, (block, None));
             }
@@ -390,9 +393,21 @@ pub async fn collect(mut events: Events) -> Result<Response> {
         }
     }
 
-    Err(Error::Provider(
+    Err(Error::Interrupted(Box::new(Error::Provider(
         "the stream ended before the response finished".into(),
-    ))
+    ))))
+}
+
+/// `error`, which ended a stream, as what became of the answer. A connection
+/// that fails here failed after the provider took the request. An error the
+/// provider reports before any block `opened`, as when it is overloaded, is a
+/// refusal: it wrote nothing.
+fn cut_off(error: Error, opened: bool) -> Error {
+    match error {
+        Error::Transport(_) => Error::Interrupted(Box::new(error)),
+        Error::Status { .. } if opened => Error::Interrupted(Box::new(error)),
+        error => error,
+    }
 }
 
 fn apply(block: &mut Block, input: &mut Option<String>, delta: Delta, index: usize) -> Result<()> {
@@ -774,7 +789,34 @@ mod tests {
 
         let error = collect(events).await.unwrap_err();
 
-        assert!(matches!(error, Error::Provider(_)));
+        assert!(error.is_interrupted(), "{error}");
+    }
+
+    #[tokio::test]
+    async fn an_error_after_a_block_opened_cuts_the_answer_off_and_one_before_it_is_a_refusal() {
+        let overloaded = || {
+            Err(Error::Status {
+                message: "Overloaded".into(),
+                retry_after: None,
+                status: 529,
+            })
+        };
+        let opened = || {
+            Ok(Event::Start {
+                block: Block::text("Par"),
+                index: 0,
+            })
+        };
+        let refused = collect(streamed(vec![overloaded()])).await.unwrap_err();
+        assert!(matches!(refused, Error::Status { status: 529, .. }));
+        let cut = collect(streamed(vec![opened(), overloaded()]))
+            .await
+            .unwrap_err();
+        assert!(cut.is_interrupted() && cut.is_retryable(), "{cut}");
+        let reset = collect(streamed(vec![Err(Error::Transport("reset".into()))]))
+            .await
+            .unwrap_err();
+        assert!(reset.is_interrupted(), "the provider took the request");
     }
 
     #[tokio::test]

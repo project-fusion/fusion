@@ -246,11 +246,19 @@ impl Error {
         }
     }
 
-    /// Whether the extraction failed because a call was not answered
-    /// ([`fusion_cortex_core::Error::is_unanswered`]).
+    /// Whether no model answered at all: the first call failed before an
+    /// answer began. An extraction whose first reply had to be repaired, or
+    /// whose answer was cut off, may have been paid for, so a caller that
+    /// limits what it spends counts it as answered.
     #[must_use]
     pub fn is_unanswered(&self) -> bool {
-        matches!(self, Self::Provider { error, .. } if error.is_unanswered())
+        let Self::Provider { error, nodes } = self else {
+            return false;
+        };
+        let answered = nodes
+            .iter()
+            .any(|node| matches!(node.detail, Detail::Output { .. }));
+        error.is_unanswered() && !error.is_interrupted() && !answered
     }
 }
 
@@ -814,5 +822,35 @@ mod tests {
             Schema::new("facts", serde_json::json!({ "type": "nothing" })),
             Err(SchemaError::Invalid { .. })
         ));
+    }
+
+    #[tokio::test]
+    async fn a_repair_refused_after_a_first_reply_is_not_unanswered() {
+        let refused = || {
+            Err(fusion_cortex_core::Error::Status {
+                message: "slow down".into(),
+                retry_after: None,
+                status: 429,
+            })
+        };
+        let cut = fusion_cortex_core::Error::Interrupted(Box::new(
+            fusion_cortex_core::Error::Transport("reset".into()),
+        ));
+        for (script, unanswered) in [
+            (vec![refused()], true),
+            (vec![Ok(reply("not json")), refused()], false),
+            (vec![Err(cut)], false),
+        ] {
+            let provider = Scripted::new("scripted/1", script);
+            let prompt = Prompt {
+                text: "List each fact.".into(),
+                version: "facts/v1".into(),
+            };
+            let schema = Schema::of::<Facts>("facts").unwrap();
+            let error = extract::<Facts>(&provider, &prompt, &schema, NOTE, &[])
+                .await
+                .unwrap_err();
+            assert_eq!(error.is_unanswered(), unanswered, "{error}");
+        }
     }
 }

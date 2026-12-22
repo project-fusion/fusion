@@ -1655,7 +1655,7 @@ impl Server {
     /// `GET unread`: the items the worker tried and stopped trying to read,
     /// the latest first, each with its words, who wrote it, why the last try
     /// failed, and how many there are in all. An owner or admin sees every
-    /// one, and anyone else their own.
+    /// one from their own session, and anyone else their own.
     async fn unread(on: &On<'_>) -> Answered {
         let author = Self::whose_unread(on);
         let (items, total) = crate::unread::listed(&on.held, author.as_deref()).await?;
@@ -1689,9 +1689,11 @@ impl Server {
     }
 
     /// Whose unread items the caller sees: every author's for an owner or
-    /// admin, and their own for anyone else.
+    /// admin in their own session, as `GET requests` asks, and their own for
+    /// anyone else and from a terminal.
     fn whose_unread(on: &On<'_>) -> Option<String> {
-        (!on.caller.role.decides()).then(|| on.caller.author())
+        let everyone = on.caller.role.decides() && on.caller.kind == Kind::View;
+        (!everyone).then(|| on.caller.author())
     }
 
     /// The facts `POST facts/confirm` or `POST facts/forget` names: 1 to
