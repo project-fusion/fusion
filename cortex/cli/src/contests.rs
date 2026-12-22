@@ -242,15 +242,15 @@ async fn from_file(
                 } else {
                     String::new()
                 };
-                println!("{mark}{}\n  contests {}\n", pair["later"], pair["earlier"]);
+                fusion_rules::say!("{mark}{}\n  contests {}\n", pair["later"], pair["earlier"]);
             }
             if labels.is_some() {
-                println!(
+                fusion_rules::say!(
                     "Labeled: {right} of {real} contradictions found, {wrong} of {} non-contradictions found; {new} new pairs to judge.",
                     judged.len() - real
                 );
             }
-            println!(
+            fusion_rules::say!(
                 "{} facts, {} pairs, {} calls, {} facts not checked after a failed call",
                 facts.len(),
                 pairs.len(),
@@ -284,9 +284,9 @@ async fn defense(provider: &dyn Provider, json: bool) -> Outcome<Value> {
         let measured = measure(provider, &real, &supersession, wording).await?;
         if !json {
             for (later, earlier) in &measured.false_pairs {
-                println!("False pair ({name}): {later}\n  contests {earlier}\n");
+                fusion_rules::say!("False pair ({name}): {later}\n  contests {earlier}\n");
             }
-            println!(
+            fusion_rules::say!(
                 "Wording {name}: {} false pairs among {pool_size} real facts; {} of {} supersessions found.{} {} calls, {} facts not checked after a failed call.",
                 measured.false_pairs.len(),
                 measured.found,
