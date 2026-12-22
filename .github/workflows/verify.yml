@@ -1585,6 +1585,11 @@ jobs:
         uses: ./.github/actions/browser
       - name: Press the site's controls after hydration
         run: bun run --cwd fusion/site hydration
+      # Every layer of every map on /maps under the enforced content policy, which
+      # blocked the Satellite photographs from December 17 to 22, 2026.
+      - name: Turn on every map layer under the content policy
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}  # dialect:quoted, GitHub's function
+        run: bun run --cwd fusion/site map-layers
       # Pictured whether the hydration check passed or not, so a run reports both.
       - name: Picture the site
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}  # dialect:quoted, GitHub's function

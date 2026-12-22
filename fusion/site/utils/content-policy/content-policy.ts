@@ -31,8 +31,11 @@ export function contentPolicy(development = process.env.NODE_ENV === 'developmen
     /* app.fusion.dev for the account's name in the menu, from `/auth/presence`
        (`components/site-account`), and nothing else of the app's.
        tiles.openfreemap.org is where Helix reads the map from when
-       tiles.fusion.dev fails (`OPENFREEMAP_TILES`). */
-    "connect-src 'self' https://tiles.fusion.dev https://tiles.openfreemap.org https://s3.amazonaws.com https://app.fusion.dev",
+       tiles.fusion.dev fails (`OPENFREEMAP_TILES`). basemap.nationalmap.gov
+       has the photographs Satellite and Hybrid draw (`IMAGERY`), which
+       MapLibre fetches, so `img-src` does not name it. `bun run map-layers`
+       turns on every layer and fails when one is blocked. */
+    "connect-src 'self' https://tiles.fusion.dev https://tiles.openfreemap.org https://s3.amazonaws.com https://basemap.nationalmap.gov https://app.fusion.dev",
     "worker-src 'self' blob:",
     "frame-src 'self'",
     "frame-ancestors 'self'",

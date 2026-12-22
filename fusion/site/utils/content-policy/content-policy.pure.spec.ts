@@ -20,6 +20,7 @@ describe('CONTENT_POLICY', () => {
       'https://tiles.fusion.dev',
       'https://tiles.openfreemap.org',
       'https://s3.amazonaws.com',
+      'https://basemap.nationalmap.gov',
       'https://app.fusion.dev',
     ])
     expect(directives.get('default-src')).toEqual(["'self'"])
