@@ -78,15 +78,68 @@ export interface ScatterPoint {
   y: number
 }
 
+/**
+ * One series' readings, a point at each place across all three lists.
+ *
+ * **Lists of numbers and never an object a point.** Three series of 100,000
+ * rows are 300,000 points, which took 25 megabytes as objects and a pointer's
+ * walk over them 7 milliseconds a move (December 22, 2026).
+ */
+export interface ScatterSeries {
+  /** The measure across, at each point. */
+  across: Float64Array
+  /** The row each point is drawn from, lowest first. */
+  rows: Uint32Array
+  /** The measure up, at each point. */
+  up: Float64Array
+}
+
 /** The table as the chart reads it: points, both ranges and what each axis is called. */
 export interface ScatterField {
-  points: ScatterPoint[]
-  /** Each series' readings as pairs, for the summary. */
-  pairs: Array<Array<[number, number]>>
+  /** How many points are drawn, over the series shown. */
+  count: number
+  /** Each series' points, those of a series a legend hid included. */
+  series: ScatterSeries[]
+  /** Whether each series is shown. */
+  shown: boolean[]
+  /** How large each row's point is under `size-by`, or `undefined` without it. */
+  weights: readonly (number | undefined)[] | undefined
   x: [number, number]
   xName: string
   y: [number, number]
   yNames: string[]
+}
+
+/** The point a series holds at a place, where the field's scales draw it. */
+const pointOf = (field: ScatterField, depth: number, place: number): ScatterPoint => {
+  const series = field.series[depth] as ScatterSeries
+  const row = series.rows[place] as number
+  return {
+    depth,
+    row,
+    weight: field.weights?.[row],
+    x: linear(field.x, [0, PLOT_WIDTH])(series.across[place] as number),
+    y: linear(field.y, [PLOT_HEIGHT, 0])(series.up[place] as number),
+  }
+}
+
+/** Where a row stands in a series' rows, which are in order, or -1. */
+const placeOf = (rows: Uint32Array, row: number): number => {
+  let low = 0
+  let high = rows.length - 1
+  while (low <= high) {
+    const middle = (low + high) >> 1
+    const found = rows[middle] as number
+    if (found === row) {
+      return middle
+    }
+    if (found < row) {
+      low = middle + 1
+    } else {
+      high = middle - 1
+    }
+  }
+  return -1
 }
 
 /**
@@ -332,7 +385,7 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
   trend = false
 
   /** The points as last drawn, which the pointer searches. */
-  private drawn: ScatterPoint[] = []
+  private drawn: ScatterField | undefined
 
   /** The point a pointer is resting nearest, which the tooltip sits on. */
   private nearest: ScatterPoint | undefined = undefined
@@ -343,9 +396,6 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
   /** The rows in the order the keys walk them, held against the rows they were read from. */
   private ordered: { across: number | undefined; order: number[]; rows: Row[] } | undefined
 
-  /** Each row's points, held by the points they were found in. */
-  private rowed: { points: ScatterPoint[]; rows: Map<number, ScatterPoint[]> } | undefined
-
   /**
    * The points as drawn, held against the field and the sizes they were drawn
    * at, so a render the pointer asks for draws none of them again.
@@ -354,7 +404,7 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
 
   /** Each series' correlation and line of best fit, held by its pairs. */
   private fits = new WeakMap<
-    Array<[number, number]>,
+    ScatterSeries,
     { correlation: number | undefined; fit: Fit | undefined }
   >()
 
@@ -537,52 +587,61 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
     if (this.fielded?.rows === rows && this.fielded.key === key) {
       return this.fielded.field
     }
-    /* One walk over the rows, which keeps each series' pairs and the rows
-       they came from, and the extent of the series shown. */
-    const pairs: Array<Array<[number, number]>> = ups.map(() => [])
-    const from: number[][] = ups.map(() => [])
+    /* One walk over the rows for each series, which keeps its points and the
+       rows they came from, and the extent of the series shown. */
     let [left, right, low, high] = [Infinity, -Infinity, Infinity, -Infinity]
     const acrossValues = across === undefined ? [] : rowValues(rows, across)
-    const upValues = ups.map((column) => rowValues(rows, column))
-    acrossValues.forEach((acrossValue, index) => {
-      if (acrossValue === undefined) {
-        return
+    let count = 0
+    const series = ups.map((column, depth): ScatterSeries => {
+      const values = rowValues(rows, column)
+      const found = {
+        across: new Float64Array(acrossValues.length),
+        rows: new Uint32Array(acrossValues.length),
+        up: new Float64Array(acrossValues.length),
       }
-      upValues.forEach((values, depth) => {
-        const upValue = values[index]
-        if (upValue === undefined) {
-          return
+      let place = 0
+      for (let row = 0; row < acrossValues.length; row += 1) {
+        const acrossValue = acrossValues[row]
+        const upValue = values[row]
+        if (acrossValue === undefined || upValue === undefined) {
+          continue
         }
-        pairs[depth]?.push([acrossValue, upValue])
-        from[depth]?.push(index)
+        found.across[place] = acrossValue
+        found.rows[place] = row
+        found.up[place] = upValue
+        place += 1
         if (shown[depth]) {
           left = Math.min(left, acrossValue)
           right = Math.max(right, acrossValue)
           low = Math.min(low, upValue)
           high = Math.max(high, upValue)
         }
-      })
+      }
+      count += shown[depth] ? place : 0
+      return place === found.rows.length
+        ? found
+        : {
+            across: found.across.slice(0, place),
+            rows: found.rows.slice(0, place),
+            up: found.up.slice(0, place),
+          }
     })
     const any = left <= right
     const x = nice(any ? [left, right] : [0, 0])
     const y = nice(any ? [low, high] : [0, 0])
-    const along = linear(x, [0, PLOT_WIDTH])
-    const up = linear(y, [PLOT_HEIGHT, 0])
     /* By area, so a point twice the measure is twice the ink, to the nearest
        of `WEIGHTS` steps. */
-    const weights = bubbleWeights(
-      size === undefined ? new Array(rows.length).fill(undefined) : rowValues(rows, size),
-    ).map((one) => (one === undefined ? undefined : Math.round(one * WEIGHTS) / WEIGHTS))
+    const weights =
+      size === undefined
+        ? undefined
+        : bubbleWeights(rowValues(rows, size)).map((one) =>
+            one === undefined ? undefined : Math.round(one * WEIGHTS) / WEIGHTS,
+          )
     const field = {
-      pairs,
-      points: pairs.flatMap((series, depth) =>
-        shown[depth]
-          ? series.map(([one, two], place) => {
-              const row = from[depth]?.[place] as number
-              return { depth, row, weight: weights[row], x: along(one), y: up(two) }
-            })
-          : [],
-      ),
+      count,
+      series,
+      shown,
+      weights,
       x,
       xName: name(across),
       y,
@@ -615,25 +674,19 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
 
   /** The points drawn in the row at `at`, in the order of their series. */
   private pointsIn(at: number): ScatterPoint[] {
-    if (this.rowed?.points !== this.drawn) {
-      const rows = new Map<number, ScatterPoint[]>()
-      for (const point of this.drawn) {
-        const held = rows.get(point.row)
-        if (held) {
-          held.push(point)
-        } else {
-          rows.set(point.row, [point])
-        }
-      }
-      this.rowed = { points: this.drawn, rows }
-    }
-    return this.rowed.rows.get(at) ?? []
+    const field = this.drawn
+    return field
+      ? field.series.flatMap((series, depth) => {
+          const place = field.shown[depth] ? placeOf(series.rows, at) : -1
+          return place < 0 ? [] : [pointOf(field, depth, place)]
+        })
+      : []
   }
 
   protected override render(): TemplateResult {
     const field = this.field
-    this.drawn = field.points
-    if (field.points.length === 0) {
+    this.drawn = field
+    if (field.count === 0) {
       return html`<div dir="ltr" part="plane">
         ${this.renderEmpty()}
       </div>`
@@ -736,7 +789,7 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
   }
 
   /** Each series' points as they were last drawn while it was shown, by its depth. */
-  private readonly shownPoints = new Map<number, ScatterPoint[]>()
+  private readonly shownPoints = new Map<number, ScatterField>()
 
   /**
    * Every shown series' points, as `points` groups of `point-ring` and
@@ -767,38 +820,35 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
     /* A ring not measured yet is as wide as the widest that is. */
     const widest = Math.max(0, ...this.rings.values())
     const measured = plot !== undefined && widest > 0
-    const ringOf = (point: ScatterPoint): number =>
-      this.rings.get(point.weight === undefined ? '' : String(point.weight)) ?? widest
-    const series = new Map<number, ScatterPoint[]>()
-    for (const point of field.points) {
-      const held = series.get(point.depth)
-      if (held) {
-        held.push(point)
-      } else {
-        series.set(point.depth, [point])
-      }
-    }
+    const ringOf = (weight: number | undefined): number =>
+      this.rings.get(weight === undefined ? '' : String(weight)) ?? widest
     /* A series a legend hid keeps the points it was last drawn with, hidden,
        so a stylesheet can fade them out where they stood. Each series keeps
        its place among the groups, so no series' points travel to another's. */
-    for (const [depth, points] of series) {
-      this.shownPoints.set(depth, points)
-    }
-    const all = field.yNames
-      .map((_, depth) => depth)
-      .flatMap((depth): Array<[number, ScatterPoint[], boolean]> => {
-        const shown = series.get(depth)
-        if (shown) {
-          return [[depth, shown, false]]
-        }
-        const held = this.shownPoints.get(depth)
-        return held ? [[depth, held, true]] : []
-      })
-    const groups = all.flatMap(([depth, points, hidden]) => {
-      const placed = points.map((point) => ({
-        width: measured ? ringOf(point) : 0,
-        x: (point.x / PLOT_WIDTH) * width,
-        y: (point.y / PLOT_HEIGHT) * height,
+    field.series.forEach((series, depth) => {
+      if (field.shown[depth] && series.rows.length > 0) {
+        this.shownPoints.set(depth, field)
+      }
+    })
+    const all = field.series.flatMap((series, depth): Array<[number, ScatterField, boolean]> => {
+      if (field.shown[depth] && series.rows.length > 0) {
+        return [[depth, field, false]]
+      }
+      const held = this.shownPoints.get(depth)
+      return held ? [[depth, held, true]] : []
+    })
+    /* The groups take no pointer events, since the plot under them hears every
+       move and press. The browser asked each dot otherwise, for 5 milliseconds
+       of a move over 300,000. An attribute, so a stylesheet can turn it on. */
+    const groups = all.flatMap(([depth, from, hidden]) => {
+      const { across, rows, up } = from.series[depth] as ScatterSeries
+      const along = linear(from.x, [0, PLOT_WIDTH])
+      const down = linear(from.y, [PLOT_HEIGHT, 0])
+      const weightAt = (at: number): number | undefined => from.weights?.[rows[at] as number]
+      const placed = Array.from(across, (one, at) => ({
+        width: measured ? ringOf(weightAt(at)) : 0,
+        x: (along(one) / PLOT_WIDTH) * width,
+        y: (down(up[at] as number) / PLOT_HEIGHT) * height,
       }))
       const index = seriesIndex(depth)
       return layersOf(placed, measured ? LAYERS : 1, ratio).map((layer, deep) => {
@@ -806,13 +856,13 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
            size otherwise. */
         const sized = new Map<number | undefined, string[]>()
         for (const at of layer) {
-          const point = points[at] as ScatterPoint
-          const held = sized.get(point.weight)
-          const dot = `M${round(point.x)},${round(point.y)}h0`
+          const weight = weightAt(at)
+          const held = sized.get(weight)
+          const dot = `M${round(along(across[at] as number))},${round(down(up[at] as number))}h0`
           if (held) {
             held.push(dot)
           } else {
-            sized.set(point.weight, [dot])
+            sized.set(weight, [dot])
           }
         }
         const paths = [...sized].map(([weight, dots]) => ({
@@ -824,6 +874,7 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
           key: `${depth} ${deep}`,
           mark: svg`<g
             data-series=${index}
+            pointer-events="none"
             part="points${hidden ? ' points-hidden' : ''}"
             style="--chart-series: var(--chart-series-${index})"
           >${paths.map(
@@ -859,7 +910,9 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
     }
     const [start, end] = field.x
     return field.yNames.flatMap((name, depth) => {
-      const fit = this.showsSeries(name) ? this.fitOf(field.pairs[depth] ?? []).fit : undefined
+      const fit = this.showsSeries(name)
+        ? this.fitOf(field.series[depth] as ScatterSeries).fit
+        : undefined
       if (fit === undefined) {
         return []
       }
@@ -879,14 +932,17 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
   }
 
   /** A series' correlation and line of best fit, worked out once for its pairs. */
-  private fitOf(pairs: Array<[number, number]>): {
+  private fitOf(series: ScatterSeries): {
     correlation: number | undefined
     fit: Fit | undefined
   } {
-    let held = this.fits.get(pairs)
+    let held = this.fits.get(series)
     if (held === undefined) {
-      held = { correlation: correlation(pairs), fit: leastSquares(pairs) }
-      this.fits.set(pairs, held)
+      held = {
+        correlation: correlation(series.across, series.up),
+        fit: leastSquares(series.across, series.up),
+      }
+      this.fits.set(series, held)
     }
     return held
   }
@@ -901,13 +957,14 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
   protected renderSummary(field: ScatterField): TemplateResult {
     const coefficient = coefficientIn(wordsLocale(this))
     const clauses = field.yNames.map((name, depth) => {
-      const pairs = field.pairs[depth] ?? []
-      const r = this.fitOf(pairs).correlation
+      const series = field.series[depth] as ScatterSeries
+      const r = this.fitOf(series).correlation
+      const count = series.rows.length
       return formatWords(this, 'seriesLabel', {
         correlation: r === undefined ? 'none' : coefficient.format(r),
         correlationLabel: this.correlationLabel,
-        count: pairs.length,
-        pointsLabel: formatWords(this, 'pointsLabel', { count: pairs.length }),
+        count,
+        pointsLabel: formatWords(this, 'pointsLabel', { count }),
         x: field.xName,
         y: name,
       })
@@ -927,10 +984,9 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
     const column = this.pointer.column
     const depth = column === undefined ? -1 : this.plottedColumns.indexOf(column) - 1
     const row = at < 0 ? [] : this.pointsIn(at)
-    const point =
-      this.nearest?.row === at && !this.pointer.keyed
-        ? this.nearest
-        : (row.find((one) => one.depth === depth) ?? row[0])
+    /* The series the pointer is nearest, or the one the keys rest on. */
+    const series = this.nearest?.row === at && !this.pointer.keyed ? this.nearest.depth : depth
+    const point = row.find((one) => one.depth === series) ?? row[0]
     if (at < 0 || !point) {
       return drawTooltip(
         this.sourceRows,
@@ -975,7 +1031,7 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
     if (found === null) {
       return
     }
-    if (found !== this.nearest) {
+    if (found?.row !== this.nearest?.row || found?.depth !== this.nearest?.depth) {
       this.nearest = found
       this.pointer.set(found?.row ?? -1)
       this.requestUpdate()
@@ -1002,30 +1058,42 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
    * The drawn point nearest a pointer, within `reach` pixels, `undefined` for
    * none in reach, and `null` with no plot to measure.
    *
-   * **A walk over every point drawn, which a move can afford**: measured in
-   * Chromium on October 10, 2026, it takes 0.13 milliseconds for 100,000
-   * points. A move took 52 milliseconds for 10,000 points while it drew every
-   * point again, and it draws none now.
+   * **A walk over every point drawn, which a move can afford**: 0.9
+   * milliseconds for 300,000 points, measured in Chromium on December 22, 2026.
    */
   private pointNear(event: PointerEvent, reach: number): ScatterPoint | undefined | null {
     const box = this.partNamed('plot')?.getBoundingClientRect()
     if (!box || box.width === 0 || box.height === 0) {
       return null
     }
-    const across = event.clientX - box.left
-    const up = event.clientY - box.top
-    let found: ScatterPoint | undefined
+    const field = this.drawn
+    if (!field) {
+      return undefined
+    }
+    /* In pixels, the scales are a start and a step, worked out once. */
+    const [left, right] = field.x
+    const [low, high] = field.y
+    const stepX = box.width / (right - left)
+    const stepY = box.height / (high - low)
+    const across = left + (event.clientX - box.left) / stepX
+    const up = high - (event.clientY - box.top) / stepY
+    let found: { depth: number; place: number } | undefined
     let best = reach ** 2
-    for (const point of this.drawn) {
-      const distance =
-        ((point.x / PLOT_WIDTH) * box.width - across) ** 2 +
-        ((point.y / PLOT_HEIGHT) * box.height - up) ** 2
-      if (distance <= best) {
-        best = distance
-        found = point
+    for (const [depth, series] of field.series.entries()) {
+      if (!field.shown[depth]) {
+        continue
+      }
+      for (let place = 0; place < series.rows.length; place += 1) {
+        const overX = ((series.across[place] as number) - across) * stepX
+        const overY = ((series.up[place] as number) - up) * stepY
+        const distance = overX * overX + overY * overY
+        if (distance <= best) {
+          best = distance
+          found = { depth, place }
+        }
       }
     }
-    return found
+    return found && pointOf(field, found.depth, found.place)
   }
 
   private readonly handleLeave = (): void => {

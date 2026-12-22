@@ -101,6 +101,15 @@ export interface ChartPointerHost extends ReactiveControllerHost, HTMLElement {
   columnName?(cell: number): string
 }
 
+/** The readings the keys walk, in order. */
+interface Shown {
+  readonly count: number
+  /** The reading at a place in the walk, or `undefined` outside it. */
+  at(place: number): number | undefined
+  /** Where a reading stands in the walk, or -1. */
+  placeOf(at: number): number
+}
+
 /** What `onReading` is told: the reading moved, or it was pressed. */
 export type ReadingHeard = 'change' | 'press'
 
@@ -317,7 +326,7 @@ export class ChartPointerController implements ReactiveController {
   get position(): string {
     const words = this.host.positionLabel ?? ''
     const shown = this.shown()
-    const place = shown.indexOf(this.at)
+    const place = shown.placeOf(this.at)
     if (words === '' || place < 0) {
       return ''
     }
@@ -325,7 +334,7 @@ export class ChartPointerController implements ReactiveController {
        word speaks the page's language, and the numbers go in as numbers, so a
        plural form can be picked and the digits are the locale's. */
     return formatWords(this.host as ChartPointerHost & ReactiveElement, 'positionLabel', {
-      count: shown.length,
+      count: shown.count,
       position: place + 1,
     })
   }
@@ -347,13 +356,31 @@ export class ChartPointerController implements ReactiveController {
    * The keys step through this list, so a hidden
    * slice is passed over as if it were not in the table, which is how the
    * ring draws it.
+   *
+   * **A chart that shows every reading in the table's order gets no list**,
+   * since a reading's place is the reading. Listing 100,000 of them took half
+   * of each arrow key.
    */
-  private shown(): number[] {
+  private shown(): Shown {
     const host = this.host
-    const all = host.readingOrder?.() ?? Array.from({ length: host.readings }, (_, at) => at)
-    return host.showsReading === undefined
-      ? all
-      : all.filter((at) => host.showsReading?.(at) !== false)
+    const order = host.readingOrder?.()
+    if (order === undefined && host.showsReading === undefined) {
+      const count = host.readings
+      const within = (one: number): boolean => one >= 0 && one < count
+      return {
+        at: (place) => (within(place) ? place : undefined),
+        count,
+        placeOf: (at) => (within(at) ? at : -1),
+      }
+    }
+    const all = order ?? Array.from({ length: host.readings }, (_, at) => at)
+    const list =
+      host.showsReading === undefined ? all : all.filter((at) => host.showsReading?.(at) !== false)
+    return {
+      at: (place) => list[place],
+      count: list.length,
+      placeOf: (at) => list.indexOf(at),
+    }
   }
 
   /**
@@ -660,7 +687,7 @@ export class ChartPointerController implements ReactiveController {
       return
     }
     const shown = this.shown()
-    const count = shown.length
+    const { count } = shown
     if (count === 0) {
       return
     }
@@ -687,7 +714,7 @@ export class ChartPointerController implements ReactiveController {
       (event.key === 'PageDown' || event.key === 'PageUp') && this.at >= 0
         ? this.host.pageFrom?.(this.at, event.key === 'PageDown')
         : undefined
-    if (paged !== undefined && shown.includes(paged)) {
+    if (paged !== undefined && shown.placeOf(paged) >= 0) {
       event.preventDefault()
       if (paged !== this.at) {
         this.at = paged
@@ -702,7 +729,7 @@ export class ChartPointerController implements ReactiveController {
        landed on, and turned back into the reading's own place after. */
     const next = stepReading(
       event.key,
-      { at: shown.indexOf(this.at), series: this.series },
+      { at: shown.placeOf(this.at), series: this.series },
       {
         axis: this.axis,
         count,
@@ -715,7 +742,7 @@ export class ChartPointerController implements ReactiveController {
     if (next === undefined) {
       return
     }
-    const at = shown[next.at] ?? -1
+    const at = shown.at(next.at) ?? -1
     const { series } = next
     event.preventDefault()
     if (at === this.at && series === this.series && this.keyed) {
@@ -763,7 +790,7 @@ export class ChartPointerController implements ReactiveController {
       /* A selector the engine does not know: take it as the keyboard, which
          is the reader this is for. */
     }
-    const first = this.shown()[0]
+    const first = this.shown().at(0)
     if (!visible || first === undefined) {
       return
     }

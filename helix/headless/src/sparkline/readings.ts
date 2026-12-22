@@ -5,10 +5,11 @@
  * Pure and beside the family's `index.ts`, because where the readings stand
  * and how they are put into words are facts about a list of numbers, and a
  * spec can hold them without a page. Which reading is the highest is core's
- * `extremesOf`, which Heatmap asks too.
+ * `extremesOf`, and where an overview's readings stand is its `overviewOf`,
+ * which the larger charts ask too.
  */
 
-import { extremesOf, type Point } from '@fusion.dev/helix-core'
+import type { OverviewPlaces, Point } from '@fusion.dev/helix-core'
 
 /**
  * A reading in words, for the readout: the row's name where a table gave one,
@@ -75,24 +76,18 @@ export interface Overview {
 /**
  * What the readings come to, as `say` puts it: the first and the last
  * reading, and the highest and the lowest, each written by `write`. Empty
- * where there are fewer than two readings, which make no trend.
+ * where there is no overview, which fewer than two readings do not make.
  */
 export const overviewWords = (
   say: (overview: Overview) => string,
-  slots: readonly (number | undefined)[],
+  places: OverviewPlaces | undefined,
   write: (at: number) => string,
-): string => {
-  const placed = slots.flatMap((value, at) => (value === undefined ? [] : [at]))
-  const first = placed[0]
-  const last = placed.at(-1)
-  const { high, low } = extremesOf(slots)
-  if (placed.length < 2 || first === undefined || last === undefined) {
-    return ''
-  }
-  return say({
-    first: write(first),
-    high: write(high as number),
-    last: write(last),
-    low: write(low as number),
-  })
-}
+): string =>
+  places
+    ? say({
+        first: write(places.first),
+        high: write(places.high),
+        last: write(places.last),
+        low: write(places.low),
+      })
+    : ''

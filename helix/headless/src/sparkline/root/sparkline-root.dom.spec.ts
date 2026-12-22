@@ -446,3 +446,66 @@ describe('a lone reading', () => {
     expect(host.shadowRoot?.querySelectorAll('[part="lone"]').length).toBe(2)
   })
 })
+
+describe('a pointer moving over a sparkline', () => {
+  const COUNT = 50
+
+  test('redraws the reading and leaves the drawing as it was measured', async () => {
+    const values = Array.from({ length: COUNT }, (_, at) => at % 7)
+    const host = (await mount(
+      '<helix-headless-sparkline label="Load"></helix-headless-sparkline>',
+    )) as HTMLElement & {
+      pointer: { set: (at: number) => void }
+      requestUpdate: () => void
+      updateComplete: Promise<unknown>
+      values: readonly number[]
+    }
+    let reads = 0
+    host.values = new Proxy(values, {
+      get: (target, key, receiver) => {
+        reads += 1
+        return Reflect.get(target, key, receiver)
+      },
+    })
+    await host.updateComplete
+    const line = host.shadowRoot?.querySelector('[part="line"]')?.getAttribute('d')
+    reads = 0
+    host.pointer.set(3)
+    await host.updateComplete
+    expect(host.shadowRoot?.querySelector('[part="readout"]')?.textContent?.trim()).toBe('3')
+    expect(host.shadowRoot?.querySelector('[part="line"]')?.getAttribute('d')).toBe(line as string)
+    expect(reads).toBe(0)
+  })
+
+  test('an array changed in place and an update asked for draws the new readings', async () => {
+    const values = [1, 2, 3]
+    const host = (await mount(
+      '<helix-headless-sparkline label="Load"></helix-headless-sparkline>',
+    )) as HTMLElement & {
+      readings: number
+      requestUpdate: () => void
+      updateComplete: Promise<unknown>
+      values: readonly number[]
+    }
+    host.values = values
+    await host.updateComplete
+    values.push(9)
+    host.requestUpdate()
+    await host.updateComplete
+    expect(host.readings).toBe(4)
+  })
+
+  test('more readings than the screen has pixels draw only the points those pixels show', async () => {
+    const width = globalThis.screen.width * (globalThis.devicePixelRatio || 1)
+    const count = Math.ceil(width * 5)
+    const host = (await mount(
+      '<helix-headless-sparkline curve="linear"></helix-headless-sparkline>',
+    )) as HTMLElement & { updateComplete: Promise<unknown>; values: readonly number[] }
+    host.values = Array.from({ length: count }, (_, at) => (at * 7919) % 101)
+    await host.updateComplete
+    const drawn = host.shadowRoot?.querySelector('[part="line"]')?.getAttribute('d') ?? ''
+    expect(drawn.split('L').length).toBeLessThanOrEqual(width * 4 + 4)
+    expect(drawn).toContain(',0')
+    expect(drawn).toContain(',32')
+  })
+})
