@@ -2601,6 +2601,12 @@ const SHARED: &str = "
 /// schema, so two instances opening the store never build it at once.
 const INDEX_LOCK: i64 = 0x6368_6174;
 
+/// How many builds [`Postgres::end_index_build`] ends before it gives up.
+const INDEX_ENDS: usize = 3;
+
+/// How many milliseconds one has to end.
+const INDEX_ENDS_WITHIN: i64 = 5_000;
+
 /// The change log's index by time, which `GET activity` reads a span by.
 const CHANGES_BY_AT: &str = "changes_by_at";
 
@@ -2907,6 +2913,57 @@ impl Postgres {
         // the schema, and the session lock goes with it.
         let _ = connection.close().await;
         built
+    }
+
+    /// Ends any build of the change log's index in `schema`, and lets none
+    /// start until the transaction `connection` holds ends, for a caller that
+    /// drops the schema in it. It must run before the transaction switches
+    /// role, since only the login that builds may end its own connections.
+    ///
+    /// **Postgres goes on building once its client is gone**, and a drop beside
+    /// a build fails: "deadlock detected", each waiting for the other, or
+    /// "tuple concurrently updated", both changing the index's own row. So the
+    /// build's connection is ended by whoever holds the build's lock, which
+    /// may be another instance's, and waited for.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the database fails, or a build does not end.
+    pub async fn end_index_build(connection: &mut PgConnection, schema: &str) -> Result<()> {
+        // A second build may start between one ending and the lock.
+        for _ in 0..INDEX_ENDS {
+            let locked: Option<bool> = sqlx::query_scalar(
+                "SELECT pg_try_advisory_xact_lock(($1::bigint << 32) | oid::bigint)
+                   FROM pg_namespace WHERE nspname = $2",
+            )
+            .bind(INDEX_LOCK)
+            .bind(schema)
+            .fetch_optional(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+            // No schema is one no build runs in.
+            if locked.unwrap_or(true) {
+                return Ok(());
+            }
+            sqlx::query(
+                "SELECT pg_terminate_backend(held.pid, $3)
+                   FROM pg_locks held
+                   JOIN pg_database here ON here.oid = held.database
+                   JOIN pg_namespace space ON space.oid = held.objid
+                  WHERE held.locktype = 'advisory' AND held.granted
+                    AND held.classid = $1::bigint::oid AND held.objsubid = 1
+                    AND here.datname = current_database() AND space.nspname = $2",
+            )
+            .bind(INDEX_LOCK)
+            .bind(schema)
+            .bind(INDEX_ENDS_WITHIN)
+            .execute(&mut *connection)
+            .await
+            .map_err(storage_error)?;
+        }
+        Err(Error::Storage(
+            "a build of the change log's index did not end".to_owned(),
+        ))
     }
 
     async fn build_by_time(&self, connection: &mut PgConnection) -> Result<Indexed> {

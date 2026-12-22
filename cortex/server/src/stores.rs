@@ -295,6 +295,9 @@ impl Stores {
         // The role is taken for this transaction only, so a pooled connection
         // never goes back to the pool as an organization's role.
         let mut transaction = self.database.pool().begin().await.map_err(failed)?;
+        // Aborting the task above ends only this service's side of a build:
+        // Postgres goes on with it, and with another instance's, until here.
+        Postgres::end_index_build(&mut transaction, &schema).await?;
         sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
             "SET LOCAL ROLE {role};
              SELECT pg_notify('cortex_changes_' || oid::text, '{DROPPED}')
