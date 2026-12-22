@@ -31,21 +31,32 @@ pub fn confirm(question: &str) -> Option<bool> {
     ))
 }
 
-/// Asks which of `options` the person at the terminal picks, by its number,
-/// or `None` where there is no terminal to ask on. `Some(None)` is a person
-/// who picked none.
+/// What a person answered to [`choose`].
+pub enum Choice {
+    /// The option at this place in the list.
+    Picked(usize),
+    /// None of them.
+    Declined,
+    /// There is no terminal to ask on.
+    NoTerminal,
+}
+
+/// Asks which of `options` the person at the terminal picks, by its number.
 #[must_use]
-pub fn choose(question: &str, options: &[String]) -> Option<Option<usize>> {
+pub fn choose(question: &str, options: &[String]) -> Choice {
     if std::env::var_os(NO_TERMINAL).is_some() {
-        return None;
+        return Choice::NoTerminal;
     }
-    let (input, output) = open()?;
-    Some(pick(
+    let Some((input, output)) = open() else {
+        return Choice::NoTerminal;
+    };
+    pick(
         question,
         options,
         &mut std::io::BufReader::new(input),
         &mut std::io::BufWriter::new(output),
-    ))
+    )
+    .map_or(Choice::Declined, Choice::Picked)
 }
 
 /// Writes `options` numbered from one to `output`, and reads a number from

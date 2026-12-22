@@ -945,7 +945,7 @@ impl Memory {
                     fusion_cortex_extract::Error::Provider { error, .. } => {
                         stopped(provider.id(), error)
                     }
-                    other => other.to_string(),
+                    other @ fusion_cortex_extract::Error::Invalid { .. } => other.to_string(),
                 },
             })
             .collect();
@@ -977,6 +977,10 @@ impl Memory {
     /// # Errors
     ///
     /// [`Failure`] if a store or the provider fails.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one ask, followed from its context to why"
+    )]
     pub async fn ask(
         &self,
         question: &str,

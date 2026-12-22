@@ -1318,7 +1318,7 @@ mod sqlite {
                 .map_err(storage)?;
             if let Some(read) = read {
                 let read = [read, &fact.derived_from].concat();
-                if !Self::holds_all(&mut *transaction, &read).await? {
+                if !Self::holds_all(&mut transaction, &read).await? {
                     return Ok(Derived::Gone);
                 }
             }
@@ -1414,7 +1414,7 @@ mod sqlite {
                 .map_err(storage)?;
             if let Some(read) = read {
                 let read = [read, &[episode]].concat();
-                if !Self::holds_all(&mut *transaction, &read).await? {
+                if !Self::holds_all(&mut transaction, &read).await? {
                     return Ok(Derived::Gone);
                 }
             }
