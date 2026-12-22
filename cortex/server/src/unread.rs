@@ -340,6 +340,83 @@ pub(crate) async fn retry(
     Ok(ids.len())
 }
 
+/// How many tries in a row no model answered make an outage worth telling an
+/// operator of: past an hour of them, and most of a day before they stop an
+/// item.
+pub const LASTING: i32 = 4;
+
+/// How an organization's unread items stand, for the operator of the service.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Standing {
+    /// Items no model has answered for in [`LASTING`] tries or more, still
+    /// being tried.
+    pub unanswered: i64,
+    /// Items stopped because no model answered or the store failed, which
+    /// [`resume`] puts back.
+    pub stopped: i64,
+}
+
+/// How `held`'s unread items stand.
+///
+/// # Errors
+///
+/// [`Error::Storage`] where the tables cannot be read.
+pub async fn standing(held: &Database) -> fusion_cortex_core::Result<Standing> {
+    let mut tx = held.begin().await?;
+    let (unanswered, stopped) = sqlx::query_as(
+        "SELECT COUNT(*) FILTER (WHERE u.stopped_at IS NULL AND u.reason = 'unanswered'
+                    AND u.tries >= $1),
+                COUNT(*) FILTER (WHERE u.stopped_at IS NOT NULL
+                    AND u.reason IN ('unanswered', 'store'))
+             FROM unread_items u JOIN episodes e ON e.id = u.episode
+             WHERE e.consolidated_at IS NULL",
+    )
+    .bind(LASTING)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(storage)?;
+    tx.commit().await.map_err(storage)?;
+    Ok(Standing {
+        unanswered,
+        stopped,
+    })
+}
+
+/// Puts back for the worker at most `most` of `held`'s items stopped because
+/// no model answered or the store failed, the earliest written first, each
+/// with its tries counted from none, and returns how many. **Never one a
+/// model answered and could not read**: it was paid for three times, and
+/// would be again, so a person decides that.
+///
+/// # Errors
+///
+/// [`Error::Storage`] where the tables cannot be written.
+pub async fn resume(held: &Database, most: i64) -> fusion_cortex_core::Result<usize> {
+    let mut tx = held.begin().await?;
+    let ids: Vec<Uuid> = sqlx::query_scalar(
+        "DELETE FROM unread_items WHERE episode IN (
+             SELECT u.episode FROM unread_items u JOIN episodes e ON e.id = u.episode
+                 WHERE u.stopped_at IS NOT NULL AND e.consolidated_at IS NULL
+                   AND u.reason IN ('unanswered', 'store')
+                 ORDER BY e.seq LIMIT $1)
+             RETURNING episode",
+    )
+    .bind(most)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(storage)?;
+    sqlx::query(
+        "UPDATE episodes SET claimed_until = NULL
+             WHERE id = ANY($1::uuid[]) AND claimed_by IS NULL",
+    )
+    .bind(&ids)
+    .execute(&mut *tx)
+    .await
+    .map_err(storage)?;
+    tx.commit().await.map_err(storage)?;
+    Ok(ids.len())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

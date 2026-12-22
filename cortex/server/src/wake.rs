@@ -120,6 +120,21 @@ impl Wakes {
     }
 }
 
+/// How often a channel that could not be listened on is tried again.
+const AGAIN: Duration = Duration::from_secs(30);
+
+/// Listens on `organization`'s episodes channel, and returns its name.
+async fn listened(
+    stores: &Stores,
+    listener: &mut sqlx::postgres::PgListener,
+    organization: Uuid,
+) -> Option<String> {
+    let store = stores.store(organization).await.ok()?;
+    let channel = store.episodes_channel().await.ok()?;
+    listener.listen(&channel).await.ok()?;
+    Some(channel)
+}
+
 /// Listens on each organization's episodes channel as it is watched, and
 /// sends the organization on each notification, until `Wakes` is dropped.
 async fn listening(
@@ -140,6 +155,11 @@ async fn listening(
     };
     let mut watched: HashSet<Uuid> = HashSet::new();
     let mut channels: HashMap<String, Uuid> = HashMap::new();
+    // Organizations whose channel could not be listened on, left to the timer
+    // until it can be.
+    let mut failed: Vec<Uuid> = Vec::new();
+    let mut again = tokio::time::interval(AGAIN);
+    again.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tokio::select! {
             organization = asked.recv() => {
@@ -147,11 +167,23 @@ async fn listening(
                 if !watched.insert(organization) {
                     continue;
                 }
-                // An organization whose channel cannot be read is left to the timer.
-                let Ok(store) = stores.store(organization).await else { continue };
-                let Ok(channel) = store.episodes_channel().await else { continue };
-                if listener.listen(&channel).await.is_ok() {
-                    channels.insert(channel, organization);
+                match listened(&stores, &mut listener, organization).await {
+                    Some(channel) => { channels.insert(channel, organization); }
+                    None => failed.push(organization),
+                }
+            }
+            _ = again.tick(), if !failed.is_empty() => {
+                for organization in std::mem::take(&mut failed) {
+                    match listened(&stores, &mut listener, organization).await {
+                        Some(channel) => {
+                            channels.insert(channel, organization);
+                            // One recorded meanwhile was not heard.
+                            if heard.send(organization).is_err() {
+                                return;
+                            }
+                        }
+                        None => failed.push(organization),
+                    }
                 }
             }
             note = listener.recv() => match note {

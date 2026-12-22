@@ -17,7 +17,9 @@
 //! and relabeling a deleted account notify the channel too.
 //!
 //! **What is kept is bounded:** at most [`MOST`] answers and [`BYTES`]
-//! together, the oldest going first, and no answer over [`LARGEST`].
+//! together, the oldest going first, and no answer over [`LARGEST`]. One
+//! organization keeps at most [`EACH`] of them, so a member paging through
+//! many facts ends that organization's answers and no other's.
 //!
 //! **An organization's change channel is kept [`CHANNEL_FRESH`]**, since
 //! reading it costs a transaction. Its name holds the schema's oid, which
@@ -59,7 +61,10 @@ use uuid::Uuid;
 pub const FRESH: Duration = Duration::from_secs(15);
 
 /// The most answers kept at once; the oldest go first.
-pub const MOST: usize = 64;
+pub const MOST: usize = 256;
+
+/// The most of those one organization keeps.
+pub const EACH: usize = 16;
 
 /// The most bytes all kept answers hold together; the oldest go first.
 pub const BYTES: usize = 32 * 1024 * 1024;
@@ -203,6 +208,22 @@ impl Answers {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let wanted = (organization, key.to_owned());
         answers.remove(&wanted);
+        while answers
+            .keys()
+            .filter(|(kept, _)| *kept == organization)
+            .count()
+            >= EACH
+        {
+            let oldest = answers
+                .iter()
+                .filter(|((kept, _), _)| *kept == organization)
+                .min_by_key(|(_, answer)| answer.at)
+                .map(|(key, _)| key.clone());
+            match oldest {
+                Some(oldest) => answers.remove(&oldest),
+                None => break,
+            };
+        }
         let mut held: usize = answers.values().map(|kept| kept.body.len()).sum();
         while !answers.is_empty() && (answers.len() >= MOST || held + answer.body.len() > BYTES) {
             let Some(oldest) = answers
@@ -265,6 +286,21 @@ impl Answers {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         recipes.insert((organization, key.to_owned()), recipe);
+        if recipes
+            .keys()
+            .filter(|(kept, _)| *kept == organization)
+            .count()
+            > EACH
+        {
+            let oldest = recipes
+                .iter()
+                .filter(|((kept, _), _)| *kept == organization)
+                .min_by_key(|(_, recipe)| recipe.asked_at)
+                .map(|(key, _)| key.clone());
+            if let Some(oldest) = oldest {
+                recipes.remove(&oldest);
+            }
+        }
         while recipes.len() > MOST {
             let Some(oldest) = recipes
                 .iter()
@@ -596,5 +632,37 @@ mod tests {
             kept_with(&answers, Uuid::now_v7(), &wake);
         }
         assert_eq!(answers.held.lock().unwrap().len(), MOST);
+    }
+
+    #[test]
+    fn one_organization_pages_out_its_own_answers_and_no_other_s() {
+        let answers = Answers::default();
+        let (wake, _) = watch::channel(0_u64);
+        let (quiet, paging) = (Uuid::now_v7(), Uuid::now_v7());
+        let keep = |organization, key: &str| {
+            answers.keep(
+                organization,
+                key,
+                Under {
+                    wake: wake.subscribe(),
+                    seen: 0,
+                    generation: 0,
+                    unsure: 0,
+                    listening: true,
+                },
+                Kept {
+                    status: StatusCode::OK,
+                    headers: HeaderMap::new(),
+                    body: Bytes::from_static(b"{}"),
+                },
+                0,
+            );
+        };
+        keep(quiet, "graph");
+        for page in 0..MOST {
+            keep(paging, &format!("facts?after={page}"));
+        }
+        assert_eq!(answers.count(paging), EACH);
+        assert!(answers.get(quiet, "graph", true).is_some());
     }
 }

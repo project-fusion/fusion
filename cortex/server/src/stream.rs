@@ -236,12 +236,26 @@ async fn listening(
     else {
         return;
     };
+    // The server's end of the listening connection, as last seen: another one
+    // means the listener reconnected without saying so.
+    let mut end = None;
+    // Channels that could not be listened on, tried again on each beat.
+    let mut failed: Vec<String> = Vec::new();
     let mut ticks = tokio::time::interval(BEAT);
     ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tokio::select! {
             _ = ticks.tick() => {
                 let Some(alive) = notifier.upgrade() else { return };
+                for channel in std::mem::take(&mut failed) {
+                    if listener.listen(&channel).await.is_ok() {
+                        // What was said there before this was not heard.
+                        alive.wake(&channel);
+                        alive.listened(channel);
+                    } else {
+                        failed.push(channel);
+                    }
+                }
                 let tick = alive.beats().tick(Instant::now());
                 match tick {
                     Tick::Send => {
@@ -289,12 +303,24 @@ async fn listening(
                 }
                 let Some(notifier) = notifier.upgrade() else { return };
                 // Listening may reconnect without saying so, losing what was
-                // notified meanwhile: every kept answer ends. A channel that
-                // cannot be listened on is read every KEEPALIVE, and never
+                // notified meanwhile: then every kept answer ends, and
+                // otherwise this channel's alone. A channel that cannot be
+                // listened on is read every KEEPALIVE until it is, and not
                 // confirmed, so nothing is kept under it.
-                notifier.wake_all();
+                let now = sqlx::query_scalar::<_, i32>("SELECT pg_backend_pid()")
+                    .fetch_one(&mut listener)
+                    .await
+                    .ok();
+                if heard.is_err() || now.is_none() || now != end {
+                    end = now;
+                    notifier.wake_all();
+                } else {
+                    notifier.wake(&channel);
+                }
                 if heard.is_ok() {
                     notifier.listened(channel);
+                } else {
+                    failed.push(channel);
                 }
             }
             note = listener.try_recv() => {
@@ -417,6 +443,8 @@ fn closing(why: &str) -> Bytes {
 
 /// What a stream holds between the events it sends.
 struct Following {
+    /// Its account's place, given back as the stream ends.
+    _open: crate::accounts::Open,
     store: Postgres,
     authorizer: Arc<dyn Authorizer>,
     account: String,
@@ -499,6 +527,7 @@ impl Following {
 /// The stream of `store`'s changes after `after`, for `caller`, woken by
 /// `wake`, asking `authorizer` again every `recheck`.
 pub(crate) fn follow(
+    open: crate::accounts::Open,
     store: Postgres,
     authorizer: Arc<dyn Authorizer>,
     caller: &Caller,
@@ -507,6 +536,7 @@ pub(crate) fn follow(
     recheck: Duration,
 ) -> Response<Body> {
     let following = Following {
+        _open: open,
         store,
         authorizer,
         account: caller.account.clone(),

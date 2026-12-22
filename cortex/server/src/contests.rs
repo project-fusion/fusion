@@ -320,19 +320,3 @@ pub async fn checked(
     tx.commit().await.map_err(failed)?;
     Ok(ids.into_iter().collect())
 }
-
-/// Every current fact's id, in the order they were written.
-///
-/// # Errors
-///
-/// A refusal where the facts cannot be read.
-pub async fn written(held: &Database) -> Result<Vec<Uuid>, Refusal> {
-    let mut tx = held.begin().await.map_err(failed)?;
-    let ids: Vec<Uuid> =
-        sqlx::query_scalar("SELECT id FROM facts WHERE superseded_by IS NULL ORDER BY seq")
-            .fetch_all(&mut *tx)
-            .await
-            .map_err(failed)?;
-    tx.commit().await.map_err(failed)?;
-    Ok(ids)
-}
