@@ -179,7 +179,7 @@ type Entry = HelixHeadlessOption | (DataOption & { href?: undefined })
  * @event {HelixBeforeReorderEvent} helix-before-reorder - Fired when an option is dropped at a new place, in a `reorderable` list with `@fusion.dev/helix/listbox/reorder` imported, with every value in the new order. Cancelable: cancel it to keep the option where it is.
  * @event {HelixFilterEvent} helix-filter - Fired after the list is filtered, with the text it is filtered by, which `filter` also holds.
  * @event {HelixListenEvent} helix-listen - Dictation settled on a phrase and put it in the search field, after the field's own `input`.
- * @event {HelixLoadMoreEvent} helix-load-more - Fired once the list is scrolled within a screen of its end, once for each number of options, and not while `loading` is set. Add the next page of options and set `loading` while you fetch it.
+ * @event {HelixLoadMoreEvent} helix-load-more - Fired once the list is scrolled within a screen of its end, once for each number of options, and not while `loading` is set. Add the next page of options and set `loading` while you fetch it. After a load that failed, clear `error-text` to have it fired again.
  * @event {HelixReorderEvent} helix-reorder - Fired after `helix-before-reorder` when nobody canceled it. Move your options, or your `items`, to the order in `keys`.
  * @event {Event} input - Fired after the value changes.
  *
@@ -1579,6 +1579,12 @@ export class HelixHeadlessListbox extends MixinVoice(
       this.elements.filter((option) => !option.hidden),
       this.filter.trim(),
     )
+    /* An error taken down is a page trying again, so the same number of options
+       can ask again, and a reader still at the end need not scroll for it. */
+    if (changed.get('errorText') && !this.errorText) {
+      this.askedAt = -1
+      this.askNearEnd()
+    }
   }
 
   /**
@@ -1627,10 +1633,11 @@ export class HelixHeadlessListbox extends MixinVoice(
    * for each number of options, so a scroll that goes on asks again only after
    * the next page arrived, and never while loading.
    */
-  private readonly handleScroll = (event: Event): void => {
-    const items = event.currentTarget as HTMLElement
+  private readonly askNearEnd = (): void => {
+    const items = this.partNamed('items')
     const count = this.entries.length
     if (
+      !items ||
       this.loading ||
       !endInSight({
         askedAt: this.askedAt,
@@ -1888,7 +1895,7 @@ export class HelixHeadlessListbox extends MixinVoice(
         aria-required=${this.required ? 'true' : nothing}
         tabindex=${this.filterable ? nothing : this.isDisabled ? -1 : 0}
         @focus=${this.handleItemsFocus}
-        @scroll=${this.handleScroll}
+        @scroll=${this.askNearEnd}
       >
         ${
           /* A list of `items` draws a window of them, and otherwise the

@@ -845,7 +845,10 @@ describe('a table that loads more', () => {
         ${rows(0, 40)}
       </helix-headless-table>
     </div>`
-    const host = document.querySelector('helix-headless-table') as Updating & { loading: boolean }
+    const host = document.querySelector('helix-headless-table') as Updating & {
+      errorText: string
+      loading: boolean
+    }
     let asked = 0
     host.addEventListener('helix-load-more', () => {
       asked += 1
@@ -862,6 +865,14 @@ describe('a table that loads more', () => {
     box.scrollTop = box.scrollHeight
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(asked).toBe(1)
+    /* A load that failed is tried again once its error is taken down. */
+    host.errorText = 'Could not load more'
+    await settle(host)
+    expect(asked).toBe(1)
+    host.errorText = ''
+    await settle(host)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(asked).toBe(2)
   })
 })
 

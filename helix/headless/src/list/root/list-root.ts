@@ -295,6 +295,9 @@ export class HelixHeadlessList extends HelixElement {
   /**
    * Sends `helix-load-more` once the end of the list comes within a screen of
    * view, so you can add the next rows as a reader nears them.
+   *
+   * It is sent once for each number of rows. After a load that failed, clear
+   * `error-text` to have it sent again.
    */
   @property({ attribute: 'load-more', type: Boolean })
   loadMore = false
@@ -900,6 +903,11 @@ export class HelixHeadlessList extends HelixElement {
       this.toggleState('empty', this.rows.length === 0)
     }
     this.toggleState('loading', this.loading)
+    /* An error taken down is a page trying again, so the same number of rows
+       can ask again. */
+    if (changed.get('errorText') && !this.errorText) {
+      this.askedAt = undefined
+    }
     this.watchEnd()
     /* Rows that arrived without moving the end out of reach, or a fetch that
        finished, change nothing the observer sees, so the list asks again here. */

@@ -982,6 +982,14 @@ export class VirtualizeController implements ReactiveController {
   }
 
   /**
+   * Lets `endInSight` answer true again for the length it last answered for,
+   * for a host whose request failed and is being tried again.
+   */
+  askAgain(): void {
+    this.askedAt = -1
+  }
+
+  /**
    * The two spacers' heights for the window, with item `kept` drawn too.
    *
    * For a host that keeps an item outside the window drawn, the row holding

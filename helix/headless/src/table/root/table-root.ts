@@ -494,6 +494,9 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
   /**
    * Sends `helix-load-more` once the end of the table comes within a screen
    * of view, so you can add the next rows as a reader nears them.
+   *
+   * It is sent once for each number of rows. After a load that failed, clear
+   * `error-text` to have it sent again.
    */
   @property({ attribute: 'load-more', type: Boolean })
   loadMore = false
@@ -1872,6 +1875,12 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
     if (this.windowed) {
       this.virtualize.measure()
       this.virtualize.settle()
+    }
+    /* An error taken down is a page trying again, so the same number of rows
+       can ask again. */
+    if (changed.get('errorText') && !this.errorText) {
+      this.askedAt = undefined
+      this.virtualize.askAgain()
     }
     this.watchEnd()
     /* Observed afresh, which asks for one reading after this layout: wider

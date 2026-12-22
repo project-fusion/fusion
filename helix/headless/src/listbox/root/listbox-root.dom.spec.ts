@@ -994,6 +994,24 @@ describe('a list that asks for more', () => {
     scrolled(host, 300)
     expect(asked).toBe(2)
   })
+
+  test('asks again for the same number of options once an error is taken down', async () => {
+    const host = (await list()) as Updatable & { errorText: string }
+    let asked = 0
+    host.addEventListener('helix-load-more', () => {
+      asked += 1
+    })
+    scrolled(host, 300)
+    host.errorText = 'Could Not Load More'
+    await settle(host)
+    scrolled(host, 300)
+    expect(asked).toBe(1)
+    host.errorText = ''
+    await settle(host)
+    expect(asked).toBe(2)
+    scrolled(host, 300)
+    expect(asked).toBe(2)
+  })
 })
 
 /**

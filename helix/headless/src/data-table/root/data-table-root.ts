@@ -3617,6 +3617,11 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     }
     this.markEmpty()
     this.toggleState('error', this.errorText !== '')
+    /* An error taken down is a page trying again, so the same number of rows
+       can ask again. */
+    if (changed.get('errorText') && !this.errorText) {
+      this.virtualize.askAgain()
+    }
     this.toggleState('empty', !this.loading && !this.hasRows)
     this.toggleState('loading', this.loading)
     this.toggleState('grouped', this.grouped)
