@@ -193,6 +193,24 @@ pub trait Store: Send + Sync {
     /// [`Error::Storage`] if the backend fails.
     async fn current_facts(&self) -> Result<Vec<Fact>>;
 
+    /// The current facts in `scope` trusted at least as much as `trust`, at
+    /// most `most`, in the order [`Store::current_facts`] gives them: what a
+    /// pass shows the model of what is known. A store that can answers it
+    /// without reading the rest.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Storage`] if the backend fails.
+    async fn known(&self, scope: &Scope, trust: Trust, most: usize) -> Result<Vec<Fact>> {
+        Ok(self
+            .current_facts()
+            .await?
+            .into_iter()
+            .filter(|fact| fact.scope == *scope && fact.trust >= trust)
+            .take(most)
+            .collect())
+    }
+
     /// Every episode, in the order it was recorded.
     ///
     /// # Errors
@@ -1899,6 +1917,7 @@ pub(crate) mod conformance {
         a_long_lineage_keeps_one_head_and_forgetting_its_middle_repoints_past_it(store).await;
         reinforcing_adds_a_source_to_the_lineage_head(store).await;
         current_facts_are_most_confident_first(store).await;
+        known_facts_are_one_scope_s_at_a_trust_and_no_more(store).await;
         forgetting_a_trace_removes_its_episodes_and_the_facts_they_taught(store).await;
         a_fact_round_trips_with_its_embedding(store).await;
         a_fact_is_asserted_once(store).await;
@@ -3334,6 +3353,34 @@ pub(crate) mod conformance {
         assert_eq!(head.derived_from, [first.id]);
         assert_eq!(head.reinforced_by, [again.id]);
         assert!(head.updated_at >= new.updated_at);
+        store.forget(trace).await.unwrap();
+    }
+
+    async fn known_facts_are_one_scope_s_at_a_trust_and_no_more(store: &dyn Store) {
+        let trace = Id::new();
+        let project = Scope::Project("known".to_owned());
+        let source = Episode::new("known", trace).within(project.clone());
+        store.record(&source).await.unwrap();
+        for (content, confidence) in [("Low.", 0.2), ("High.", 0.9), ("Middle.", 0.5)] {
+            let fact = Fact::new(content, vec![source.id], confidence).within(project.clone());
+            store.assert_fact(&fact, None).await.unwrap();
+        }
+        let every = store.current_facts().await.unwrap();
+        for trust in Trust::ALL {
+            for most in [0, 2, 9] {
+                let expected: Vec<Id> = every
+                    .iter()
+                    .filter(|fact| fact.scope == project && fact.trust >= trust)
+                    .take(most)
+                    .map(|fact| fact.id)
+                    .collect();
+                let known = store.known(&project, trust, most).await.unwrap();
+                let known: Vec<Id> = known.iter().map(|fact| fact.id).collect();
+                assert_eq!(known, expected, "{trust:?}, {most}");
+            }
+        }
+        let shown = store.known(&project, Trust::Untrusted, 1).await.unwrap();
+        assert_eq!(shown[0].content, "High.");
         store.forget(trace).await.unwrap();
     }
 

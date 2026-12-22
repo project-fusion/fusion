@@ -136,6 +136,81 @@ impl Postgres {
         database.migrate(COMPONENT, STEPS).await?;
         Ok(Self { database })
     }
+
+    /// Deletes the nodes `ids` names, and every node of `trace` where one is
+    /// named, with every node derived from them in any trace, in one
+    /// transaction. A trace is read under the lock its appends take, so none
+    /// lands between the read and the delete.
+    async fn remove(&self, ids: &[uuid::Uuid], trace: Option<Id>) -> Result<Vec<Id>> {
+        let database = &self.database;
+        let mut transaction = database.begin().await?;
+        if let Some(trace) = trace {
+            hold(database, &mut transaction, trace).await?;
+        }
+        // A node's entries go with it by their foreign key.
+        let rows = database
+            .query(
+                "WITH RECURSIVE doomed (id) AS (
+                     SELECT id FROM nodes WHERE id = ANY($1::uuid[]) OR trace = $2::uuid
+                     UNION
+                     SELECT edges.child FROM edges JOIN doomed ON edges.parent = doomed.id
+                 )
+                 DELETE FROM nodes USING doomed WHERE nodes.id = doomed.id
+                 RETURNING nodes.id, nodes.trace",
+            )
+            .bind(ids)
+            .bind(trace.map(|trace| trace.0))
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let mut removed = Vec::with_capacity(rows.len());
+        let mut traces = Vec::new();
+        for row in &rows {
+            removed.push(Id(row.try_get("id").map_err(storage_error)?));
+            traces.push(
+                row.try_get::<uuid::Uuid, _>("trace")
+                    .map_err(storage_error)?,
+            );
+        }
+        // Edges from survivors to what was removed go too, as they do in
+        // `Graph::delete_cascade`, and a trace's title goes with its last
+        // node.
+        let gone: Vec<uuid::Uuid> = removed.iter().map(|id| id.0).collect();
+        database
+            .query("DELETE FROM edges WHERE parent = ANY($1::uuid[])")
+            .bind(&gone)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        database
+            .query(
+                "DELETE FROM search_entries AS entry
+                 WHERE entry.kind = 'title' AND entry.trace = ANY($1::uuid[])
+                     AND NOT EXISTS (SELECT 1 FROM nodes WHERE nodes.trace = entry.trace)",
+            )
+            .bind(&traces)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(removed)
+    }
+}
+
+/// Takes the lock an append to `trace` takes, until `transaction` ends.
+async fn hold(database: &Database, transaction: &mut sqlx::PgConnection, trace: Id) -> Result<()> {
+    database
+        .query(
+            "SELECT pg_advisory_xact_lock($1 # COALESCE(
+                 (SELECT oid::bigint << 32 FROM pg_namespace WHERE nspname = current_schema()),
+                 0
+             ))",
+        )
+        .bind(lock(trace))
+        .execute(&mut *transaction)
+        .await
+        .map_err(storage_error)?;
+    Ok(())
 }
 
 #[async_trait]
@@ -144,17 +219,7 @@ impl Store for Postgres {
         let detail = serde_json::to_string(&node.detail).map_err(storage_error)?;
         let database = &self.database;
         let mut transaction = database.begin().await?;
-        database
-            .query(
-                "SELECT pg_advisory_xact_lock($1 # COALESCE(
-                     (SELECT oid::bigint << 32 FROM pg_namespace WHERE nspname = current_schema()),
-                     0
-                 ))",
-            )
-            .bind(lock(trace))
-            .execute(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
+        hold(database, &mut transaction, trace).await?;
         database
             .query(
                 "INSERT INTO nodes (id, trace, kind, created_at, detail)
@@ -368,53 +433,10 @@ impl Store for Postgres {
     }
 
     async fn delete_cascade(&self, id: Id) -> Result<Vec<Id>> {
-        let database = &self.database;
-        let mut transaction = database.begin().await?;
-        // A node's entries go with it by their foreign key.
-        let rows = database
-            .query(
-                "WITH RECURSIVE doomed (id) AS (
-                     SELECT $1::uuid
-                     UNION
-                     SELECT edges.child FROM edges JOIN doomed ON edges.parent = doomed.id
-                 )
-                 DELETE FROM nodes USING doomed WHERE nodes.id = doomed.id
-                 RETURNING nodes.id, nodes.trace",
-            )
-            .bind(id.0)
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        let mut removed = Vec::with_capacity(rows.len());
-        let mut traces = Vec::new();
-        for row in &rows {
-            removed.push(Id(row.try_get("id").map_err(storage_error)?));
-            traces.push(
-                row.try_get::<uuid::Uuid, _>("trace")
-                    .map_err(storage_error)?,
-            );
-        }
-        // Edges from survivors to what was removed go too, as they do in
-        // `Graph::delete_cascade`, and a trace's title goes with its last
-        // node.
-        let gone: Vec<uuid::Uuid> = removed.iter().map(|id| id.0).collect();
-        database
-            .query("DELETE FROM edges WHERE parent = ANY($1::uuid[])")
-            .bind(&gone)
-            .execute(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        database
-            .query(
-                "DELETE FROM search_entries AS entry
-                 WHERE entry.kind = 'title' AND entry.trace = ANY($1::uuid[])
-                     AND NOT EXISTS (SELECT 1 FROM nodes WHERE nodes.trace = entry.trace)",
-            )
-            .bind(&traces)
-            .execute(&mut *transaction)
-            .await
-            .map_err(storage_error)?;
-        transaction.commit().await.map_err(storage_error)?;
-        Ok(removed)
+        self.remove(&[id.0], None).await
+    }
+
+    async fn forget(&self, trace: Id) -> Result<Vec<Id>> {
+        self.remove(&[], Some(trace)).await
     }
 }

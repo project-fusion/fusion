@@ -328,13 +328,7 @@ pub async fn consolidate_into(
             trust
         };
         for batch in episodes.chunks(options.batch.max(1)) {
-            let known: Vec<Fact> = store
-                .current_facts()
-                .await?
-                .into_iter()
-                .filter(|fact| fact.scope == scope && fact.trust >= shown)
-                .take(options.known)
-                .collect();
+            let known = store.known(&scope, shown, options.known).await?;
             Batch {
                 embedder,
                 episodes: batch,

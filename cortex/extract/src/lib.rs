@@ -483,6 +483,11 @@ fn judge<T: DeserializeOwned>(
             return Err(errors);
         }
     };
+    // A list cut short can still be whole JSON, and a refusal can hold some:
+    // neither is all the model was asked for.
+    if !errors.is_empty() {
+        return Err(errors);
+    }
     let broken = schema.check(&json);
     if !broken.is_empty() {
         return Err(broken);
@@ -615,6 +620,19 @@ mod tests {
             let facts = run(&provider, &[]).await.unwrap();
 
             assert_eq!(facts.attempts, 1, "{wrapped}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_reply_cut_short_is_asked_for_again_though_what_came_matches() {
+        for stop in [Stop::MaxTokens, Stop::Refusal] {
+            let mut cut = reply(VALID);
+            cut.stop = stop;
+            let provider = Scripted::new("scripted/1", vec![Ok(cut), Ok(reply(VALID))]);
+
+            let facts = run(&provider, &[]).await.unwrap();
+
+            assert_eq!(facts.attempts, 2);
         }
     }
 
