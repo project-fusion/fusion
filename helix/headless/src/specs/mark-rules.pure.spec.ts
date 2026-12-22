@@ -39,7 +39,8 @@ const RULES: ReadonlyArray<readonly [string, RegExp]> = [
   ['MIRROR_RULE', /data-mirror/],
   ['SHUT_RULE', /data-shut/],
   ['TOUCHES_RULE', /data-touches/],
-  ['DRAGS_RULE', /new DragDismissController\b/],
+  ['DRAGS_RULE', /data-drags|new DragDismissController\b/],
+  ['PRESSES_RULE', /data-presses/],
 ]
 
 /** The rules a module's code calls for, in declaration order. */
@@ -102,6 +103,7 @@ describe('the rules for the marks an element writes', () => {
     expect(writers('SHUT_RULE')).toContain('object-inspector/root/object-inspector-root.ts')
     expect(writers('DRAGS_RULE')).toEqual([
       'drawer/root/drawer-root.ts',
+      'slider/root/slider-root.ts',
       'toast/item/toast-item.ts',
     ])
   })

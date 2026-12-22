@@ -459,6 +459,22 @@ describe('a press on a range track', () => {
     expect(host.shadowRoot?.activeElement?.getAttribute('data-thumb')).toBe('end')
   })
 
+  test('and goes back to the value before a press the browser cancels, with no `change`', async () => {
+    const host = await slider('range default-value="20,60"')
+    const heard: string[] = []
+    for (const type of ['input', 'change']) {
+      host.addEventListener(type, () => heard.push(`${type} ${host.value}`))
+    }
+    await laidOut(host, async () => {
+      press(host, 'pointerdown', 188)
+      press(host, 'pointercancel', 188)
+    })
+    expect(host.value).toBe('20,60')
+    expect(thumbs(host).map((one) => one.value)).toEqual(['20', '60'])
+    expect(heard).toEqual(['input 20,90', 'input 20,60'])
+    expect(hasState(host, 'dragging')).toBe(false)
+  })
+
   test('the lower thumb for a press below it, kept short of the other', async () => {
     const host = await slider('range default-value="20,60" min-steps-between-thumbs="5"')
     await laidOut(host, async () => {
@@ -468,12 +484,87 @@ describe('a press on a range track', () => {
     expect(host.value).toBe('5,60')
   })
 
-  test('and nothing on a single thumb, whose input takes the press itself', async () => {
+  /* On a touch screen the input takes no presses, so the field gets them. */
+  test('a single thumb too, where the press reaches the field', async () => {
     const host = await slider('default-value="40"')
+    const heard: string[] = []
+    host.addEventListener('change', () => heard.push(host.value))
     await laidOut(host, async () => {
       press(host, 'pointerdown', 188)
+      await host.updateComplete
+      expect(thumbs(host)[0]?.hasAttribute('data-held')).toBe(true)
+      press(host, 'pointermove', 158)
+      press(host, 'pointerup', 158)
+    })
+    expect(host.value).toBe('75')
+    expect(heard).toEqual(['75'])
+    expect(thumbs(host)[0]?.hasAttribute('data-held')).toBe(false)
+  })
+
+  test('and nothing on a single thumb beside its input, where the readout is', async () => {
+    const host = await slider('default-value="40" show-value')
+    await laidOut(host, async () => {
+      press(host, 'pointerdown', 240)
     })
     expect(host.value).toBe('40')
+  })
+})
+
+describe('a touch on a single thumb', () => {
+  /* What a native range sends for a finger: the press, its own `input` as the
+     thumb jumps to it, and `change` at the end, which Chromium sends after a
+     cancel too. */
+  const touch = async (host: Slider, to: string[], last: string): Promise<string[]> => {
+    const control = thumbs(host)[0] as HTMLInputElement
+    const heard: string[] = []
+    for (const type of ['input', 'change']) {
+      host.addEventListener(type, () => heard.push(`${type} ${host.value}`))
+    }
+    const send = (type: string): boolean =>
+      control.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, button: 0, composed: true, pointerId: 7 }),
+      )
+    send('pointerdown')
+    for (const value of to) {
+      control.value = value
+      control.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+    }
+    send(last)
+    control.dispatchEvent(new Event('change', { bubbles: true }))
+    await host.updateComplete
+    return heard
+  }
+
+  test('that the browser turns into a scroll puts the value back, and sends no `change`', async () => {
+    const host = await slider('default-value="50"')
+    expect(await touch(host, ['82'], 'pointercancel')).toEqual(['input 82', 'input 50'])
+    expect(host.value).toBe('50')
+    expect(thumbs(host)[0]?.value).toBe('50')
+  })
+
+  test('that drags along the track keeps each value, and the last with `change`', async () => {
+    const host = await slider('default-value="50"')
+    expect(await touch(host, ['82', '70'], 'pointerup')).toEqual([
+      'input 82',
+      'input 70',
+      'change 70',
+    ])
+  })
+
+  test('says `change` again for the edit after a scroll', async () => {
+    const host = await slider('default-value="50"')
+    await touch(host, ['82'], 'pointercancel')
+    expect(await touch(host, ['60'], 'pointerup')).toEqual(['input 60', 'change 60'])
+  })
+
+  test('leaves the page the pan across the track, while it can be dragged', async () => {
+    const axis = async (attrs: string): Promise<string | null | undefined> =>
+      part(await slider(attrs), 'field')?.getAttribute('data-drags')
+    expect(await axis('')).toBe('x')
+    expect(await axis('range')).toBe('x')
+    expect(await axis('orientation="vertical"')).toBe('y')
+    expect(await axis('disabled')).toBe(null)
+    expect(await axis('readonly')).toBe(null)
   })
 })
 
