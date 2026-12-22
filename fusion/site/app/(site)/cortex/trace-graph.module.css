@@ -7,17 +7,6 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* **On a tablet, the rows beside the reading.** The trace runs down in rows
-   below 64rem, about 22rem wide, so from 48rem it stands at the start and the
-   answers, the derivation and the deletion stack beside it, where the drawing
-   alone left the width empty. */
-@media (48rem <= width < 64rem) {
-  .trace {
-    align-items: start;
-    grid-template-columns: 22rem minmax(0, 1fr);
-  }
-}
-
 /* The three parts of the reading under the drawing: side by side from the
    band's own split width up, with a rule between, and stacked below it. */
 .traceRow {
@@ -35,6 +24,19 @@
   .traceRow > * + * {
     border-inline-start: var(--helix-border-thin) solid var(--helix-material-border);
     padding-inline-start: var(--helix-space-xl);
+  }
+}
+
+/* On a tablet the answers stand beside what the chosen one came from, and the
+   deletion under them. */
+@media (48rem <= width < 64rem) {
+  .traceRow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+
+  .derivation {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 }
 
@@ -118,34 +120,6 @@
   }
 }
 
-/* **Tall on a phone**, where the trace runs down the screen one note to a
-   line: tall enough for a line each at a size a name reads at. 62rem held 46
-   lines; the example takes 35 since the groups' names moved to the legend and
-   took the open lines at each group's middle with them, and four more under
-   the last note for the legend (`LEGEND_LINES`). At 48rem those 41 lines came
-   to 18.5px each, under a 14px name, and adjacent names read as one block;
-   at 56rem each line measured 19.5px and two lit names on adjacent lines
-   still touched, halo to halo. 64rem gives each line about 22px, which
-   leaves a gap between them.
-
-   **The legend wraps here.** The frame keeps a narrow legend to one row that
-   scrolls, so a short drawing is not covered by rows of buttons; at 390 that
-   row showed two and a half of its six groups and cut "Memories" off at the
-   edge. This drawing is tall and the box leaves room under the last note, so
-   the six groups take two rows across the full width, clear of the controls,
-   which sit at the top. */
-@media (width < 64rem) {
-  .traceFrame {
-    --graph-block-size: 64rem;
-  }
-
-  .traceFrame::part(legend) {
-    flex-wrap: wrap;
-    max-inline-size: calc(100% - var(--helix-space-sm) * 2);
-    overflow-x: visible;
-  }
-}
-
 .traceCaption {
   max-inline-size: 72ch;
 }
@@ -156,33 +130,18 @@
   inline-size: 100%;
 }
 
-/* The trace drawn on the server, over the box until Sigma has drawn: the
-   columns beside the text, and the rows on a phone. */
-.columns,
-.rows {
+/* The trace drawn on the server, over the box until Sigma has drawn. */
+.columns {
   inset: 0;
   position: absolute;
 }
 
-.rows {
-  display: none;
-}
-
+/* **Below the band's split width the trace is read as words.** Six columns
+   need about 900px for their names, and turned into rows they squeezed into
+   one diagonal, 120px wide at 390 and 100 at 768, its edges in one stroke and
+   its legend over its buttons. The answers and the ladder of what each one
+   came from carry the same walk. */
 @media (width < 64rem) {
-  .columns {
-    display: none;
-  }
-
-  .rows {
-    display: block;
-  }
-}
-
-/* **On a phone the trace is read as words.** Six columns turned into rows
-   squeezed into one diagonal about 120px wide and 900px tall at 390, edges
-   bunched into one stroke and names on top of each other. The answers and the
-   ladder of what each one came from, under the drawing, carry the same walk. */
-@media (width < 40rem) {
   .traceDrawing {
     display: none;
   }
