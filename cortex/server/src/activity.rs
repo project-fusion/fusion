@@ -174,11 +174,10 @@ pub fn row(change: &Change, origin: Option<&Origin>) -> Value {
     })
 }
 
-fn failed(error: impl std::fmt::Display) -> Refusal {
-    let _ = error;
-    Refusal::new(
-        500,
-        "storage",
+#[allow(clippy::needless_pass_by_value, reason = "it is passed to map_err")]
+fn failed<E: std::error::Error + 'static>(error: E) -> Refusal {
+    crate::logged::failed(
+        &error,
         "What changed in the organization's sources and settings could not be read.",
     )
 }

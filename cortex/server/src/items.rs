@@ -33,9 +33,9 @@ pub const PAGE: usize = 100;
 /// The most facts listed for one item.
 pub const FACTS: i64 = 20;
 
-fn failed(error: impl std::fmt::Display) -> Refusal {
-    let _ = error;
-    Refusal::new(500, "storage", "The sources' items could not be read.")
+#[allow(clippy::needless_pass_by_value, reason = "it is passed to map_err")]
+fn failed<E: std::error::Error + 'static>(error: E) -> Refusal {
+    crate::logged::failed(&error, "The sources' items could not be read.")
 }
 
 /// What a read asks for: the kind, how many, and the page.

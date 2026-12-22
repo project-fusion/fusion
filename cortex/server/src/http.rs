@@ -5,10 +5,10 @@ use std::{convert::Infallible, sync::Arc, time::Duration};
 use http_body_util::{combinators::UnsyncBoxBody, BodyExt, Full, Limited};
 use hyper::{
     body::{Bytes, Incoming},
-    header::{HeaderValue, AUTHORIZATION, CONTENT_TYPE},
+    header::{HeaderValue, AUTHORIZATION, CACHE_CONTROL, CONTENT_TYPE},
     Method, Request, Response, StatusCode,
 };
-use hyper_util::rt::TokioIo;
+use hyper_util::rt::{TokioIo, TokioTimer};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 
@@ -31,9 +31,37 @@ pub const RECHECK: Duration = Duration::from_secs(60);
 /// Every answer's body: a whole JSON document, or the change stream.
 pub type Body = UnsyncBoxBody<Bytes, Infallible>;
 
-/// The largest request body the service reads: an episode is short, and a
+/// The largest request body most routes read: an episode is short, and a
 /// pending request holds at most a few of them.
 const LARGEST_BODY: usize = 256 * 1024;
+
+/// The largest body a request for `path` by `method` may carry, for whoever
+/// reads it before [`Server::respond`]: a source's call of items may hold
+/// [`crate::sources::BODY`], and everything else 256 KB.
+#[must_use]
+pub fn largest_body(method: &Method, path: &str) -> usize {
+    let parts: Vec<&str> = path.trim_matches('/').split('/').collect();
+    match (method, parts.as_slice()) {
+        (&Method::POST, ["v1", _, "sources", _, "episodes"]) => crate::sources::BODY,
+        _ => LARGEST_BODY,
+    }
+}
+
+/// How long a connection may take to send a request's headers, which is
+/// also how long one is kept open with no request on it.
+pub const HEADERS_WITHIN: Duration = Duration::from_secs(60);
+
+/// How long a request may take to send its body.
+pub const BODY_WITHIN: Duration = Duration::from_secs(30);
+
+/// The most connections [`serve`] holds open at once, each an open change
+/// stream or a request: past it, a new one waits to be accepted, so a client
+/// that opens many never takes every file the process may open.
+pub const CONNECTIONS: usize = 1_000;
+
+/// How long [`serve`] waits after a connection could not be accepted, as
+/// when the process has no files left to open.
+const ACCEPT_AGAIN: Duration = Duration::from_millis(100);
 
 /// The service: an authorizer the host supplies, the organizations' stores,
 /// the keys of its own tokens, and the platform client id Cortex signs in as.
@@ -246,7 +274,38 @@ impl Server {
     }
 
     /// The answer to `request`, whose body has been read whole.
+    ///
+    /// **A write is finished once it has begun.** Where the service was
+    /// given itself ([`Server::refreshes`], which [`serve`] calls), a
+    /// request that may write runs in a task of its own, so a client that
+    /// hangs up, or a host that stops waiting for this, stops the answer and
+    /// never the work half way.
     pub async fn respond(&self, request: Request<Bytes>) -> Response<Body> {
+        let Some(me) = self.me().and_then(|me| me.upgrade()) else {
+            return self.answered(request).await;
+        };
+        if request.method() == Method::GET {
+            return self.answered(request).await;
+        }
+        match tokio::spawn(async move { me.answered(request).await }).await {
+            Ok(response) => response,
+            Err(stopped) => {
+                // A panic's message is on the log already, from the panic.
+                crate::logged::line(if stopped.is_panic() {
+                    "a request's task panicked"
+                } else {
+                    "a request's task was stopped"
+                });
+                refused(&Refusal::new(
+                    500,
+                    "internal",
+                    "The request could not be answered.",
+                ))
+            }
+        }
+    }
+
+    async fn answered(&self, request: Request<Bytes>) -> Response<Body> {
         let started = std::time::Instant::now();
         let mut checked = None;
         let path: Vec<&str> = request.uri().path().trim_matches('/').split('/').collect();
@@ -460,27 +519,20 @@ impl Server {
         };
         // One answer for every way it fails, so a run cannot probe sources.
         let refused = || Refusal::forbidden("No source here is approved for this run.");
-        let held = self
-            .stores
-            .held(wanted.organization)
-            .map_err(|_| refused())?;
-        self.stores
-            .store(wanted.organization)
+        let (held, grant) = self
+            .approved(wanted.organization, name)
             .await
-            .map_err(|_| refused())?;
-        let grant = crate::sources::grant(&held, name)
-            .await
-            .map_err(|_| refused())?
-            .ok_or_else(refused)?;
+            .map_err(|refusal| unless_unavailable(refusal, refused))?;
         if grant.paused || !crate::sources::pinned(&grant, &run) {
             return Err(refused());
         }
         let hash = wanted.workflow_hash.as_deref().filter(|hash| {
             (7..=64).contains(&hash.len()) && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
         });
-        crate::sources::saw_run(&held, &grant.name, &run.commit, hash)
+        let saw = crate::sources::saw_run(&held, &grant.name, &run.commit, hash);
+        crate::logged::doing(wanted.organization, "SourceToken", saw)
             .await
-            .map_err(|_| refused())?;
+            .map_err(|refusal| unless_unavailable(refusal, refused))?;
         let now = Utc::now();
         let claims = Claims {
             kind: Kind::Source,
@@ -524,18 +576,10 @@ impl Server {
         };
         // One answer for every way it fails, so a function cannot probe sources.
         let refused = || Refusal::forbidden("No source here is approved for this function.");
-        let held = self
-            .stores
-            .held(wanted.organization)
-            .map_err(|_| refused())?;
-        self.stores
-            .store(wanted.organization)
+        let (_, grant) = self
+            .approved(wanted.organization, name)
             .await
-            .map_err(|_| refused())?;
-        let grant = crate::sources::grant(&held, name)
-            .await
-            .map_err(|_| refused())?
-            .ok_or_else(refused)?;
+            .map_err(|refusal| unless_unavailable(refusal, refused))?;
         if grant.paused || !crate::sources::pinned_vercel(&grant, &run) {
             return Err(refused());
         }
@@ -676,16 +720,9 @@ impl Server {
             }
         };
         sources::checked(&approval)?;
-        let missing = || Refusal::not_found("No hosted memory takes source requests here.");
-        let asked = async {
-            let held = self
-                .stores
-                .held(asked.organization)
-                .map_err(|_| missing())?;
-            self.stores
-                .store(asked.organization)
-                .await
-                .map_err(|_| missing())?;
+        let organization = asked.organization;
+        let asking = async {
+            let held = self.held_open(organization).await?;
             source_requests::ask(
                 &held,
                 &asked.source,
@@ -694,8 +731,16 @@ impl Server {
                 asked_from.as_deref(),
             )
             .await
-        }
-        .await;
+        };
+        // An organization with no hosted memory is not found. Memory that
+        // cannot answer now is said to be, so whoever asks asks again.
+        let asked = crate::logged::doing(organization, "AskSource", asking)
+            .await
+            .map_err(|refusal| match refusal.status {
+                404 => Refusal::not_found("No hosted memory takes source requests here."),
+                500.. => unavailable(),
+                _ => refusal,
+            });
         // A run is answered the same whatever became of its request, so a
         // run anywhere learns nothing of an organization: whether it exists,
         // which sources it approved, or what waits. The person who asks with
@@ -758,6 +803,70 @@ impl Server {
         Ok(format!("account:{}", member.account))
     }
 
+    /// `organization`'s store, opened, and a handle on the server's own
+    /// tables there.
+    ///
+    /// # Errors
+    ///
+    /// `404 not_found` for an organization never provisioned, or `503
+    /// unavailable` where its store cannot be opened now, once the log says
+    /// why.
+    async fn held_open(
+        &self,
+        organization: Uuid,
+    ) -> Result<fusion_cortex_core::postgres::Database, Refusal> {
+        let failed = |error: fusion_cortex_core::Error| {
+            let refusal =
+                crate::logged::failed(&error, "The organization's memory could not be read.");
+            if refusal.status == 404 {
+                refusal
+            } else {
+                unavailable()
+            }
+        };
+        if let Err(error) = self.stores.store(organization).await {
+            // Opened afresh next time.
+            self.stores.forget(organization).await;
+            return Err(failed(error));
+        }
+        self.stores.held(organization).map_err(failed)
+    }
+
+    /// The approval of `organization`'s source `name`, with a handle on the
+    /// tables that hold it.
+    ///
+    /// # Errors
+    ///
+    /// `404 not_found` where the organization has no hosted memory or no
+    /// such source, or `503 unavailable` where neither can be read now.
+    async fn approved(
+        &self,
+        organization: Uuid,
+        name: &str,
+    ) -> Result<
+        (
+            fusion_cortex_core::postgres::Database,
+            crate::sources::Grant,
+        ),
+        Refusal,
+    > {
+        let reading = async {
+            let held = self.held_open(organization).await?;
+            let grant = crate::sources::grant(&held, name)
+                .await
+                .map_err(|refusal| {
+                    if refusal.status >= 500 {
+                        unavailable()
+                    } else {
+                        refusal
+                    }
+                })?
+                .ok_or_else(|| Refusal::not_found("No such source."))?;
+            Ok((held, grant))
+        };
+        crate::logged::doing(organization, "SourceToken", reading).await
+    }
+
     /// The source `member` may have a writer's token for: one an owner or
     /// admin approved for an owner's sign-in, not paused, and `member` an
     /// owner or admin now.
@@ -778,15 +887,7 @@ impl Server {
                 "Only an owner or admin signs in as a source's writer.",
             ));
         }
-        let held = self.stores.held(member.organization).map_err(|_| {
-            Refusal::not_found("Hosted memory is not set up for this organization.")
-        })?;
-        self.stores.store(member.organization).await.map_err(|_| {
-            Refusal::not_found("Hosted memory is not set up for this organization.")
-        })?;
-        let grant = crate::sources::grant(&held, name)
-            .await?
-            .ok_or_else(|| Refusal::not_found("No such source."))?;
+        let (_, grant) = self.approved(member.organization, name).await?;
         if grant.writer != crate::sources::Writer::Owner {
             return Err(Refusal::forbidden(
                 "This source's writer signs in another way, not with a person's sign-in.",
@@ -845,7 +946,25 @@ impl Server {
     }
 }
 
-/// `body` as a JSON answer with `status`, carrying the schema version.
+/// The answer where a database could not be read: worth asking again, and
+/// never one about whether what was asked for is there.
+fn unavailable() -> Refusal {
+    Refusal::unavailable("Team memory cannot answer now: try again in a moment.")
+}
+
+/// `refusal` where it says the service could not answer now, else the one
+/// answer `otherwise` gives for everything else.
+fn unless_unavailable(refusal: Refusal, otherwise: impl FnOnce() -> Refusal) -> Refusal {
+    if refusal.status >= 500 {
+        unavailable()
+    } else {
+        otherwise()
+    }
+}
+
+/// `body` as a JSON answer with `status`, carrying the schema version. An
+/// answer is one caller's, a token's among them, so nothing between the
+/// service and them stores it.
 pub(crate) fn answer(status: StatusCode, mut body: Value) -> Response<Body> {
     if let Value::Object(fields) = &mut body {
         fields.insert("schema".to_owned(), json!(SCHEMA));
@@ -854,6 +973,7 @@ pub(crate) fn answer(status: StatusCode, mut body: Value) -> Response<Body> {
     *response.status_mut() = status;
     let headers = response.headers_mut();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
     headers.insert("cortex-schema", HeaderValue::from(SCHEMA));
     response
 }
@@ -867,42 +987,83 @@ pub(crate) fn refused(refusal: &Refusal) -> Response<Body> {
 }
 
 /// Serves `server` on `listener` until the process ends, one task for each
-/// connection.
+/// connection, at most [`CONNECTIONS`] at once.
+///
+/// A connection that cannot be accepted is logged and the next is waited
+/// for: a client that hung up early, or a process with no files left to
+/// open, never ends the service.
 ///
 /// # Errors
 ///
-/// The listener's own error, where accepting a connection fails.
+/// None today: it returns only if the runtime stops it.
 pub async fn serve(listener: TcpListener, server: Arc<Server>) -> std::io::Result<()> {
+    serve_at_most(listener, server, CONNECTIONS, HEADERS_WITHIN, BODY_WITHIN).await
+}
+
+async fn serve_at_most(
+    listener: TcpListener,
+    server: Arc<Server>,
+    connections: usize,
+    headers_within: Duration,
+    body_within: Duration,
+) -> std::io::Result<()> {
     server.refreshes();
+    let room = Arc::new(tokio::sync::Semaphore::new(connections));
     loop {
-        let (stream, _) = listener.accept().await?;
+        let Ok(place) = Arc::clone(&room).acquire_owned().await else {
+            return Ok(());
+        };
+        let stream = match listener.accept().await {
+            Ok((stream, _)) => stream,
+            Err(error) => {
+                crate::logged::error(&error);
+                tokio::time::sleep(ACCEPT_AGAIN).await;
+                continue;
+            }
+        };
         let server = Arc::clone(&server);
         tokio::spawn(async move {
             let service = hyper::service::service_fn(move |request: Request<Incoming>| {
                 let server = Arc::clone(&server);
-                async move { Ok::<_, Infallible>(read_then_respond(&server, request).await) }
+                async move {
+                    Ok::<_, Infallible>(read_then_respond(&server, request, body_within).await)
+                }
             });
             // A connection that fails is the client's to retry.
             let _ = hyper::server::conn::http1::Builder::new()
+                .timer(TokioTimer::new())
+                .header_read_timeout(headers_within)
                 .serve_connection(TokioIo::new(stream), service)
                 .await;
+            drop(place);
         });
     }
 }
 
-/// Reads `request`'s body, at most [`LARGEST_BODY`], then answers it.
-async fn read_then_respond(server: &Server, request: Request<Incoming>) -> Response<Body> {
+/// Reads `request`'s body, at most [`largest_body`] and within `within`,
+/// then answers it.
+async fn read_then_respond(
+    server: &Server,
+    request: Request<Incoming>,
+    within: Duration,
+) -> Response<Body> {
     let (parts, body) = request.into_parts();
-    match Limited::new(body, LARGEST_BODY).collect().await {
-        Ok(read) => {
+    let largest = largest_body(&parts.method, parts.uri.path());
+    match tokio::time::timeout(within, Limited::new(body, largest).collect()).await {
+        Ok(Ok(read)) => {
             server
                 .respond(Request::from_parts(parts, read.to_bytes()))
                 .await
         }
-        Err(_) => refused(&Refusal::new(
+        Ok(Err(_)) => refused(&Refusal::new(
             413,
             "too_large",
-            format!("A request body holds at most {LARGEST_BODY} bytes."),
+            format!("A request body holds at most {largest} bytes here."),
+        )),
+        Err(_) => refused(&Refusal::new(
+            408,
+            "too_slow",
+            "The request's body took too long to arrive: send it again.",
         )),
     }
 }

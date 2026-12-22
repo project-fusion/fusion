@@ -863,12 +863,20 @@ async fn a_member_forgets_their_own_and_an_admin_anyones_from_a_session() {
             StatusCode::CONFLICT,
             "forgetting a person withdraws what they had waiting"
         );
+        for name in ["al%2Fice", "al%ZZice", "al%20ice"] {
+            let path = format!("authors/{name}");
+            let (status, _) = world
+                .call("page-carol", Method::DELETE, &path, json!({}))
+                .await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "no account is named {name}");
+        }
+        let (status, answer) = world
+            .call("page-carol", Method::DELETE, "authors/al%40ice", json!({}))
+            .await;
         assert_eq!(
-            world
-                .call("page-carol", Method::DELETE, "authors/al%40ice", json!({}))
-                .await
-                .0,
-            StatusCode::NOT_FOUND
+            status,
+            StatusCode::OK,
+            "an encoded name is decoded: {answer}"
         );
 
         let (status, usage) = world
@@ -1503,7 +1511,7 @@ async fn an_approval_resumed_after_a_leave_out_writes_only_what_was_kept() {
             .await;
         let request: Uuid = asked["request"]["id"].as_str().unwrap().parse().unwrap();
         // The service stopped after the leave-out began the approval, as
-        // shift_leaving leaves the row: approving, with the kept item alone.
+        // an earlier release left the row: approving, with the kept item alone.
         world
             .sql(
                 "UPDATE requests SET state = 'approving', decided_at = now(),
@@ -3554,14 +3562,36 @@ async fn a_recheck_waits_after_one_that_changed_something_and_a_dry_run_says_unt
     .await;
 }
 
-/// What a pass that consolidated `consolidated` raises, with `carol` in
-/// that role, as the worker does after it.
+/// Writes that the contest check of every fact in the store has finished, as
+/// the worker does before a policy may raise one.
+async fn check_every_fact(world: &World) {
+    let held = world.stores.held(world.organization).unwrap();
+    let mut transaction = held.begin().await.unwrap();
+    sqlx::query(
+        "INSERT INTO contest_checks (fact, checked_at) SELECT id, now() FROM facts
+         ON CONFLICT (fact) DO UPDATE SET checked_at = now()",
+    )
+    .execute(&mut *transaction)
+    .await
+    .unwrap();
+    transaction.commit().await.unwrap();
+}
+
+/// What a pass that consolidated `consolidated` raises once its facts are
+/// checked for contests, with `carol` in that role, as the worker does after
+/// it.
 async fn raise_after_a_pass(
     world: &World,
     carol: Role,
     consolidated: &[Id],
     apart: &[Id],
 ) -> Vec<Id> {
+    check_every_fact(world).await;
+    raise_unchecked(world, carol, consolidated, apart).await
+}
+
+/// As [`raise_after_a_pass`], with only the checks already written.
+async fn raise_unchecked(world: &World, carol: Role, consolidated: &[Id], apart: &[Id]) -> Vec<Id> {
     let platform = Platform {
         organization: world.organization,
         roles: HashMap::from([("carol".to_owned(), carol)]),

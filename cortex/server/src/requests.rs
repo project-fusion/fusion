@@ -14,10 +14,13 @@
 //! more than [`DECIDED_KEPT`] ago.
 
 use chrono::{DateTime, Duration, Utc};
-use fusion_cortex_core::postgres::Database;
+use fusion_cortex_core::{
+    hidden::{hidden, named},
+    postgres::Database,
+};
 use fusion_cortex_engram::{Scope, Trust};
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
+use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
 use crate::Refusal;
@@ -56,6 +59,7 @@ pub(crate) const STEPS: &[&str] = &[
     crate::sources::DETAILS_STEP,
     crate::sources::KIND_STEP,
     crate::trusted::FIRST_SENT_STEP,
+    crate::trusted::WAITING_STEP,
 ];
 
 /// The most characters one item's text holds: a fact, not a document.
@@ -157,26 +161,8 @@ pub fn marks(text: &str) -> Vec<&'static str> {
 }
 
 #[allow(clippy::needless_pass_by_value, reason = "it is passed to map_err")]
-fn failed(error: impl std::fmt::Display) -> Refusal {
-    // The detail stays out of the answer: it names tables and columns.
-    let _ = error;
-    Refusal::new(
-        500,
-        "storage",
-        "The organization's requests could not be read.",
-    )
-}
-
-/// Whether `text` holds a control or formatting character other than a line
-/// break or a tab: zero-width and direction marks make what a person reads
-/// differ from what a model reads, and hide words from [`marks`].
-fn hidden_characters(text: &str) -> bool {
-    text.chars().any(|character| {
-        (character.is_control() && !matches!(character, '\n' | '\t'))
-            || matches!(character,
-                '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2064}'
-                | '\u{2066}'..='\u{2069}' | '\u{FEFF}' | '\u{00AD}' | '\u{180E}')
-    })
+fn failed<E: std::error::Error + 'static>(error: E) -> Refusal {
+    crate::logged::failed(&error, "The organization's requests could not be read.")
 }
 
 /// Whether `name` may name a project: 1 to 100 letters, digits, hyphens,
@@ -261,10 +247,11 @@ pub(crate) async fn make(
         .chain(asked.via.as_deref())
         .chain(asked.model.as_deref());
     for text in texts {
-        if hidden_characters(text) {
-            return Err(bad(
-                "Text may not hold control or invisible formatting characters.".to_owned(),
-            ));
+        if let Some(found) = hidden(text) {
+            return Err(bad(format!(
+                "Text may not hold control or invisible formatting characters: it holds {}.",
+                named(found)
+            )));
         }
     }
     let now = Utc::now();
@@ -418,20 +405,6 @@ pub(crate) async fn forget_text(database: &Database, episode: Uuid) -> Result<()
     transaction.commit().await.map_err(failed)
 }
 
-/// Whether the request `id` is still in `state`.
-pub(crate) async fn still(database: &Database, id: Uuid, state: &str) -> Result<bool, Refusal> {
-    let mut transaction = database.begin().await.map_err(failed)?;
-    let held: bool =
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM requests WHERE id = $1 AND state = $2)")
-            .bind(id)
-            .bind(state)
-            .fetch_one(&mut *transaction)
-            .await
-            .map_err(failed)?;
-    transaction.commit().await.map_err(failed)?;
-    Ok(held)
-}
-
 /// The request `id`.
 pub(crate) async fn one(database: &Database, id: Uuid) -> Result<Option<Pending>, Refusal> {
     let mut transaction = database.begin().await.map_err(failed)?;
@@ -444,54 +417,52 @@ pub(crate) async fn one(database: &Database, id: Uuid) -> Result<Option<Pending>
     row.as_ref().map(pending).transpose()
 }
 
-/// Moves the request `id` from `from` to `to`, returning whether it was in
-/// `from`. Taking a request to `approving` also counts its person's
-/// approvals of the day, and refuses past [`APPROVALS`]. Taking it to
-/// `approved` or `withdrawn` takes its text, `via` and `model` out.
-pub(crate) async fn shift(
-    database: &Database,
+/// Takes the request `id` of `author` for its approval, in the write
+/// `connection` holds: read as it stands now and locked until the write
+/// ends, so of two approvals at once the second finds the first's outcome,
+/// and a withdrawal waits for it. None for one that no longer waits. One
+/// that still waited counts against its person's approvals of the day; one
+/// left half approved by an older release counted then.
+///
+/// # Errors
+///
+/// `429 too_many` past [`APPROVALS`], or a refusal where the table cannot be
+/// read.
+pub(crate) async fn approving(
+    connection: &mut PgConnection,
     id: Uuid,
-    from: &str,
-    to: &str,
-) -> Result<bool, Refusal> {
-    shift_leaving(database, id, from, to, &[]).await
-}
-
-/// As [`shift`], taking the items whose episodes `leave_out` names out of
-/// the request in the same statement: what its person chose not to share,
-/// so an approval resumed after a stop writes only the rest, and the words
-/// left out are gone at once.
-pub(crate) async fn shift_leaving(
-    database: &Database,
-    id: Uuid,
-    from: &str,
-    to: &str,
-    leave_out: &[Uuid],
-) -> Result<bool, Refusal> {
-    let mut transaction = database.begin().await.map_err(failed)?;
-    if to == "approving" {
-        let author: Option<String> =
-            sqlx::query_scalar("SELECT author FROM requests WHERE id = $1")
-                .bind(id)
-                .fetch_optional(&mut *transaction)
-                .await
-                .map_err(failed)?;
-        let Some(author) = author else {
-            return Ok(false);
-        };
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1 || current_schema(), 0))")
-            .bind(format!("cortex-requests:{author}"))
-            .execute(&mut *transaction)
-            .await
-            .map_err(failed)?;
+    author: &str,
+) -> Result<Option<Pending>, Refusal> {
+    // One person's approvals are counted one at a time.
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1 || current_schema(), 0))")
+        .bind(format!("cortex-requests:{author}"))
+        .execute(&mut *connection)
+        .await
+        .map_err(failed)?;
+    let row = sqlx::query(
+        "SELECT * FROM requests
+         WHERE id = $1 AND author = $2
+           AND ((state = 'pending' AND expires_at > $3) OR state = 'approving')
+         FOR UPDATE",
+    )
+    .bind(id)
+    .bind(author)
+    .bind(Utc::now())
+    .fetch_optional(&mut *connection)
+    .await
+    .map_err(failed)?;
+    let Some(found) = row.as_ref().map(pending).transpose()? else {
+        return Ok(None);
+    };
+    if found.state == "pending" {
         let today: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM requests
              WHERE author = $1 AND state IN ('approving', 'approved')
                AND decided_at > $2",
         )
-        .bind(&author)
+        .bind(author)
         .bind(Utc::now() - Duration::days(1))
-        .fetch_one(&mut *transaction)
+        .fetch_one(&mut *connection)
         .await
         .map_err(failed)?;
         if today >= APPROVALS {
@@ -504,30 +475,42 @@ pub(crate) async fn shift_leaving(
             ));
         }
     }
-    // A request decided keeps none of the words it carried: approved, they
-    // are the episodes now; withdrawn, they were never shared.
-    let left: Vec<String> = leave_out.iter().map(Uuid::to_string).collect();
-    let moved = sqlx::query(
-        "UPDATE requests SET state = $3, decided_at = $4,
-             items = CASE WHEN $3 IN ('approved', 'withdrawn') THEN '[]'::jsonb
-                          ELSE (SELECT COALESCE(jsonb_agg(item ORDER BY at), '[]'::jsonb)
-                                FROM jsonb_array_elements(items) WITH ORDINALITY AS kept (item, at)
-                                WHERE NOT (item->>'episode' = ANY($5::text[]))) END,
-             via = CASE WHEN $3 IN ('approved', 'withdrawn') THEN NULL ELSE via END,
-             model = CASE WHEN $3 IN ('approved', 'withdrawn') THEN NULL ELSE model END
-         WHERE id = $1 AND state = $2
-           AND ($2 <> 'pending' OR $3 = 'withdrawn' OR expires_at > $4)",
+    Ok(Some(found))
+}
+
+/// Marks the request `id`, which [`approving`] took, approved, in the same
+/// write. Its text, `via` and `model` go: the words approved are the
+/// episodes now, and those left out were never shared.
+pub(crate) async fn approved(connection: &mut PgConnection, id: Uuid) -> Result<(), Refusal> {
+    sqlx::query(
+        "UPDATE requests SET state = 'approved', decided_at = $2,
+             items = '[]'::jsonb, via = NULL, model = NULL
+         WHERE id = $1",
     )
     .bind(id)
-    .bind(from)
-    .bind(to)
     .bind(Utc::now())
-    .bind(&left)
+    .execute(&mut *connection)
+    .await
+    .map_err(failed)?;
+    Ok(())
+}
+
+/// Withdraws the request `id` where it still waits, taking its text, `via`
+/// and `model` out: they were never shared. Returns whether it waited.
+pub(crate) async fn withdraw(database: &Database, id: Uuid) -> Result<bool, Refusal> {
+    let mut transaction = database.begin().await.map_err(failed)?;
+    let withdrawn = sqlx::query(
+        "UPDATE requests SET state = 'withdrawn', decided_at = $2,
+             items = '[]'::jsonb, via = NULL, model = NULL
+         WHERE id = $1 AND state = 'pending'",
+    )
+    .bind(id)
+    .bind(Utc::now())
     .execute(&mut *transaction)
     .await
     .map_err(failed)?;
     transaction.commit().await.map_err(failed)?;
-    Ok(moved.rows_affected() == 1)
+    Ok(withdrawn.rows_affected() == 1)
 }
 
 /// How long an approved request's empty row is kept: as long as it counts

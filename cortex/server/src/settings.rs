@@ -53,12 +53,52 @@ pub struct Changing {
     pub unverified_in_projects: Option<bool>,
 }
 
-fn failed(error: impl std::fmt::Display) -> Refusal {
-    let _ = error;
+#[allow(clippy::needless_pass_by_value, reason = "it is passed to map_err")]
+fn failed<E: std::error::Error + 'static>(error: E) -> Refusal {
+    crate::logged::failed(&error, "The organization's settings could not be read.")
+}
+
+/// How many current facts the organization keeps.
+///
+/// # Errors
+///
+/// A refusal where they cannot be counted.
+pub(crate) async fn facts(held: &Database) -> Result<usize, Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    let kept = count(&mut tx).await?;
+    tx.commit().await.map_err(failed)?;
+    Ok(kept)
+}
+
+async fn count(connection: &mut sqlx::PgConnection) -> Result<usize, Refusal> {
+    let kept: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM facts WHERE superseded_by IS NULL")
+        .fetch_one(connection)
+        .await
+        .map_err(failed)?;
+    Ok(usize::try_from(kept).unwrap_or(0))
+}
+
+/// Refuses a write that brings new text where the organization keeps `cap`
+/// facts already, read in the write `connection` holds.
+///
+/// # Errors
+///
+/// `409 full` at the cap, or a refusal where the facts cannot be counted.
+pub(crate) async fn room(connection: &mut sqlx::PgConnection, cap: usize) -> Result<(), Refusal> {
+    if count(connection).await? >= cap {
+        return Err(full(cap));
+    }
+    Ok(())
+}
+
+/// The answer to new text once the organization keeps `cap` facts.
+pub(crate) fn full(cap: usize) -> Refusal {
     Refusal::new(
-        500,
-        "storage",
-        "The organization's settings could not be read.",
+        409,
+        "full",
+        format!(
+            "This organization keeps {cap} facts, the most its plan allows: forget some, or change the plan."
+        ),
     )
 }
 

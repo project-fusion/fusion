@@ -20,14 +20,13 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Duration, Utc};
-use fusion_cortex_core::Id;
-use fusion_cortex_engram::{Scope, Trust};
+use fusion_cortex_core::{hidden::hidden, postgres::Database, Error, Id};
+use fusion_cortex_engram::{Episode, Scope, Trust};
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
+use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
 use crate::Refusal;
-use fusion_cortex_core::postgres::Database;
 
 /// The server's tables for sources, a step after the requests' own.
 pub(crate) const STEP: &str = "
@@ -282,14 +281,9 @@ pub struct Items {
     pub items: Vec<Item>,
 }
 
-fn failed(error: impl std::fmt::Display) -> Refusal {
-    // The detail stays out of the answer: it names tables and columns.
-    let _ = error;
-    Refusal::new(
-        500,
-        "storage",
-        "The organization's sources could not be read.",
-    )
+#[allow(clippy::needless_pass_by_value, reason = "it is passed to map_err")]
+fn failed<E: std::error::Error + 'static>(error: E) -> Refusal {
+    crate::logged::failed(&error, "The organization's sources could not be read.")
 }
 
 /// Whether `name` can name a source: lowercase letters, digits and dashes.
@@ -508,7 +502,8 @@ pub(crate) fn grant_of(row: &sqlx::postgres::PgRow) -> Result<Grant, Refusal> {
         name: row.try_get("name").map_err(failed)?,
         scopes: row.try_get("scopes").map_err(failed)?,
         kinds: row.try_get("kinds").map_err(failed)?,
-        writer: Writer::parse(&writer).ok_or_else(|| failed("an unknown writer"))?,
+        writer: Writer::parse(&writer)
+            .ok_or_else(|| failed(Error::Storage("an unknown writer".to_owned())))?,
         repository: row.try_get("repository").map_err(failed)?,
         workflow: row.try_get("workflow").map_err(failed)?,
         environment: row.try_get("environment").map_err(failed)?,
@@ -533,12 +528,25 @@ pub(crate) fn grant_of(row: &sqlx::postgres::PgRow) -> Result<Grant, Refusal> {
 /// A refusal where the table cannot be read.
 pub async fn grant(held: &Database, name: &str) -> Result<Option<Grant>, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
+    let found = grant_in(&mut tx, name).await?;
+    tx.commit().await.map_err(failed)?;
+    Ok(found)
+}
+
+/// As [`grant`], in the transaction `connection` holds.
+///
+/// # Errors
+///
+/// As [`grant`].
+pub(crate) async fn grant_in(
+    connection: &mut PgConnection,
+    name: &str,
+) -> Result<Option<Grant>, Refusal> {
     let row = sqlx::query("SELECT * FROM source_grants WHERE name = $1")
         .bind(name)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut *connection)
         .await
         .map_err(failed)?;
-    tx.commit().await.map_err(failed)?;
     row.as_ref().map(grant_of).transpose()
 }
 
@@ -649,6 +657,24 @@ pub fn pinned_vercel(grant: &Grant, run: &crate::VercelRun) -> bool {
         && grant.environment.as_deref() == Some(VERCEL_ENVIRONMENT)
 }
 
+/// How far ahead of now an item's time may be: a clock's error and a time
+/// zone's, so a wrong date never keeps an item first in a list for years.
+pub const AHEAD: Duration = Duration::days(1);
+
+/// The first character in `item`'s title, text, link or details that a
+/// person reviewing it cannot see. A line that ends in a carriage return and
+/// a line feed, as GitHub's text does, reads as it is written.
+fn unseen(item: &Item) -> Option<char> {
+    let details = item.details.values().flat_map(|detail| match detail {
+        Detail::Text(text) => std::slice::from_ref(text).iter(),
+        Detail::List(list) => list.iter(),
+    });
+    hidden(&item.text.replace("\r\n", "\n"))
+        .or_else(|| hidden(&item.title))
+        .or_else(|| item.url.as_deref().and_then(hidden))
+        .or_else(|| details.map(String::as_str).find_map(hidden))
+}
+
 /// Checks a call's items against `grant`, answering why it is refused. A
 /// call is all or nothing: one bad item refuses every item in it.
 ///
@@ -706,6 +732,15 @@ pub fn admitted(grant: &Grant, items: &[Item]) -> Result<(), Refusal> {
         }
         if let Some(why) = details_refused(&item.details) {
             return bad(why);
+        }
+        if let Some(found) = unseen(item) {
+            return bad(&format!(
+                "it holds a control or invisible formatting character ({}): take it out and send the call again.",
+                fusion_cortex_core::hidden::named(found)
+            ));
+        }
+        if item.at > Utc::now() + AHEAD {
+            return bad("its time is more than a day ahead.");
         }
         if [&item.title, &item.text]
             .iter()
@@ -775,64 +810,78 @@ pub(crate) const KIND_STEP: &str = "
     CREATE INDEX IF NOT EXISTS source_items_by_kind ON source_items (kind);
 ";
 
-/// Gives `key`'s row the kind `kind` where it has none: a row kept before
-/// items had a kind, which `GET items` and trust policies read by.
+/// Gives each of `items`' rows its kind where it has none: a row kept
+/// before items had a kind, which `GET items` and trust policies read by.
 ///
 /// # Errors
 ///
 /// A refusal where the table cannot be written.
-pub async fn keep_kind(
-    held: &Database,
+pub(crate) async fn keep_kinds(
+    connection: &mut PgConnection,
     source: &str,
-    key: &str,
-    kind: &str,
+    items: &[&Item],
 ) -> Result<(), Refusal> {
-    let mut tx = held.begin().await.map_err(failed)?;
+    if items.is_empty() {
+        return Ok(());
+    }
+    let keys: Vec<&str> = items.iter().map(|item| item.key.as_str()).collect();
+    let kinds: Vec<&str> = items.iter().map(|item| item.kind.as_str()).collect();
     sqlx::query(
-        "UPDATE source_items SET kind = $3 WHERE source = $1 AND key = $2 AND kind IS NULL",
+        "UPDATE source_items SET kind = sent.kind
+         FROM unnest($2::text[], $3::text[]) AS sent (key, kind)
+         WHERE source_items.source = $1 AND source_items.key = sent.key
+           AND source_items.kind IS NULL",
     )
     .bind(source)
-    .bind(key)
-    .bind(kind)
-    .execute(&mut *tx)
+    .bind(&keys)
+    .bind(&kinds)
+    .execute(&mut *connection)
     .await
     .map_err(failed)?;
-    tx.commit().await.map_err(failed)
+    Ok(())
 }
 
 /// Whether `item` carries details other than the ones `before` kept.
 #[must_use]
-pub fn details_differ(item: &Item, before: &Held) -> bool {
+pub(crate) fn details_differ(item: &Item, before: &Held) -> bool {
     before.details != details_json(&item.details)
 }
 
-/// Keeps `item`'s details on its row, whose text is unchanged, without
-/// writing the item again, stamped with the call's `batch` and the time,
-/// as a written item is: forgetting the batch forgets it too.
+/// Keeps each of `items`' details on its row, whose text is unchanged,
+/// without writing the item again, stamped with the call's `batch` and the
+/// time, as a written item is: forgetting the batch forgets it too.
 ///
 /// # Errors
 ///
 /// A refusal where the table cannot be written.
-pub async fn keep_details(
-    held: &Database,
+pub(crate) async fn keep_details(
+    connection: &mut PgConnection,
     source: &str,
-    item: &Item,
+    items: &[&Item],
     batch: Uuid,
 ) -> Result<(), Refusal> {
-    let mut tx = held.begin().await.map_err(failed)?;
+    if items.is_empty() {
+        return Ok(());
+    }
+    let keys: Vec<&str> = items.iter().map(|item| item.key.as_str()).collect();
+    let details: Vec<Option<serde_json::Value>> = items
+        .iter()
+        .map(|item| details_json(&item.details))
+        .collect();
     sqlx::query(
-        "UPDATE source_items SET details = $3, batch = $4, written_at = $5
-          WHERE source = $1 AND key = $2",
+        "UPDATE source_items SET details = sent.details, batch = $4, written_at = $5
+         FROM unnest($2::text[], $3::jsonb[]) AS sent (key, details)
+         WHERE source_items.source = $1 AND source_items.key = sent.key",
     )
     .bind(source)
-    .bind(&item.key)
-    .bind(details_json(&item.details))
+    .bind(&keys)
+    .bind(&details)
     .bind(batch)
     .bind(Utc::now())
-    .execute(&mut *tx)
+    .execute(&mut *connection)
     .await
     .map_err(failed)?;
-    tx.commit().await.map_err(failed)
+    Ok(())
 }
 
 /// The scope an item is written within.
@@ -844,38 +893,35 @@ pub fn scope(item: &Item) -> Scope {
 /// The trust every source item is written at.
 pub const TRUST: Trust = Trust::Untrusted;
 
-/// How many items `source` wrote since `since`.
-///
-/// # Errors
-///
-/// A refusal where the table cannot be read.
-pub async fn written_since(
-    held: &Database,
-    source: &str,
-    since: DateTime<Utc>,
-) -> Result<i64, Refusal> {
-    let mut tx = held.begin().await.map_err(failed)?;
-    let written: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(items), 0)::BIGINT FROM source_writes WHERE source = $1 AND written_at > $2")
-        .bind(source)
-        .bind(since)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(failed)?;
-    tx.commit().await.map_err(failed)?;
-    Ok(written)
-}
-
-/// Refuses a call that would take `source` over its hourly or daily limit.
+/// Refuses a call that would take `source` over its hourly or daily limit,
+/// in the write `connection` holds: the source's calls write one at a time,
+/// so what this counts cannot change before the call is recorded
+/// ([`wrote`]).
 ///
 /// # Errors
 ///
 /// A 429 refusal, or a refusal where the table cannot be read.
-pub async fn within_limits(held: &Database, grant: &Grant, adding: usize) -> Result<(), Refusal> {
+pub(crate) async fn within_limits(
+    connection: &mut PgConnection,
+    grant: &Grant,
+    adding: usize,
+) -> Result<(), Refusal> {
     let now = Utc::now();
     let adding = i64::try_from(adding).unwrap_or(i64::MAX);
-    let hour = written_since(held, &grant.name, now - Duration::hours(1)).await?;
-    let day = written_since(held, &grant.name, now - Duration::days(1)).await?;
-    if hour + adding > i64::from(grant.hourly) || day + adding > i64::from(grant.daily) {
+    let (hour, day): (i64, i64) = sqlx::query_as(
+        "SELECT COALESCE(SUM(items) FILTER (WHERE written_at > $2), 0)::BIGINT,
+                COALESCE(SUM(items), 0)::BIGINT
+         FROM source_writes WHERE source = $1 AND written_at > $3",
+    )
+    .bind(&grant.name)
+    .bind(now - Duration::hours(1))
+    .bind(now - Duration::days(1))
+    .fetch_one(&mut *connection)
+    .await
+    .map_err(failed)?;
+    if hour.saturating_add(adding) > i64::from(grant.hourly)
+        || day.saturating_add(adding) > i64::from(grant.daily)
+    {
         return Err(Refusal::new(
             429,
             "rate_limited",
@@ -887,93 +933,47 @@ pub async fn within_limits(held: &Database, grant: &Grant, adding: usize) -> Res
 
 /// One key's row, as the source holds it.
 #[derive(Clone, Debug)]
-pub struct Held {
+pub(crate) struct Held {
     pub hash: String,
     pub episode: Uuid,
     pub replaces: Option<Uuid>,
-    pub principal: String,
-    pub batch: Uuid,
-    pub written_at: DateTime<Utc>,
-    /// The item's kind, which `restore` puts back with the rest, since
-    /// whether its facts can be trusted follows it.
     pub kind: Option<String>,
-    /// Its details as kept, which `restore` puts back too.
     pub details: Option<serde_json::Value>,
 }
 
-/// What the source already holds for `key`.
+/// What the source already holds for each of `keys` it holds.
 ///
 /// # Errors
 ///
 /// A refusal where the table cannot be read.
-pub async fn held_item(held: &Database, source: &str, key: &str) -> Result<Option<Held>, Refusal> {
-    let mut tx = held.begin().await.map_err(failed)?;
-    let row = sqlx::query("SELECT * FROM source_items WHERE source = $1 AND key = $2")
-        .bind(source)
-        .bind(key)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(failed)?;
-    tx.commit().await.map_err(failed)?;
-    row.map(|row| {
-        Ok(Held {
-            hash: row.try_get("hash").map_err(failed)?,
-            episode: row.try_get("episode").map_err(failed)?,
-            replaces: row.try_get("replaces").map_err(failed)?,
-            principal: row.try_get("principal").map_err(failed)?,
-            batch: row.try_get("batch").map_err(failed)?,
-            written_at: row.try_get("written_at").map_err(failed)?,
-            kind: row.try_get("kind").map_err(failed)?,
-            details: row.try_get("details").map_err(failed)?,
-        })
-    })
-    .transpose()
-}
-
-/// Puts `key`'s row back as `before` held it, or removes it where it held
-/// none: how a call that failed part way undoes what it wrote.
-///
-/// # Errors
-///
-/// A refusal where the table cannot be written.
-pub async fn restore(
-    held: &Database,
+pub(crate) async fn held_items(
+    connection: &mut PgConnection,
     source: &str,
-    key: &str,
-    before: Option<&Held>,
-) -> Result<(), Refusal> {
-    let mut tx = held.begin().await.map_err(failed)?;
-    match before {
-        None => {
-            sqlx::query("DELETE FROM source_items WHERE source = $1 AND key = $2")
-                .bind(source)
-                .bind(key)
-                .execute(&mut *tx)
-                .await
-        }
-        Some(row) => {
-            sqlx::query(
-                "UPDATE source_items SET hash = $3, episode = $4, replaces = $5, principal = $6,
-                     batch = $7, written_at = $8, kind = $9, details = $10
-                 WHERE source = $1 AND key = $2",
-            )
-            .bind(source)
-            .bind(key)
-            .bind(&row.hash)
-            .bind(row.episode)
-            .bind(row.replaces)
-            .bind(&row.principal)
-            .bind(row.batch)
-            .bind(row.written_at)
-            .bind(&row.kind)
-            .bind(&row.details)
-            .execute(&mut *tx)
-            .await
-        }
-    }
+    keys: &[&str],
+) -> Result<HashMap<String, Held>, Refusal> {
+    let rows = sqlx::query(
+        "SELECT key, hash, episode, replaces, kind, details FROM source_items
+         WHERE source = $1 AND key = ANY($2::text[])",
+    )
+    .bind(source)
+    .bind(keys)
+    .fetch_all(&mut *connection)
+    .await
     .map_err(failed)?;
-    tx.commit().await.map_err(failed)?;
-    Ok(())
+    rows.iter()
+        .map(|row| {
+            Ok((
+                row.try_get("key").map_err(failed)?,
+                Held {
+                    hash: row.try_get("hash").map_err(failed)?,
+                    episode: row.try_get("episode").map_err(failed)?,
+                    replaces: row.try_get("replaces").map_err(failed)?,
+                    kind: row.try_get("kind").map_err(failed)?,
+                    details: row.try_get("details").map_err(failed)?,
+                },
+            ))
+        })
+        .collect()
 }
 
 /// A lock on one source's items, held until it is dropped: one call at a
@@ -1002,22 +1002,32 @@ impl Lock {
 /// be asked for.
 pub async fn lock(held: &Database, source: &str) -> Result<Lock, Refusal> {
     let mut tx = held.begin().await.map_err(failed)?;
+    take(&mut tx, source).await?;
+    Ok(Lock(tx))
+}
+
+/// As [`lock`], in the transaction `connection` holds, until that ends.
+///
+/// # Errors
+///
+/// As [`lock`].
+pub(crate) async fn take(connection: &mut PgConnection, source: &str) -> Result<(), Refusal> {
     let taken: bool = sqlx::query_scalar(
         "SELECT pg_try_advisory_xact_lock(hashtextextended(current_schema() || ':' || $1, 0))",
     )
     .bind(format!("cortex-source:{source}"))
-    .fetch_one(&mut *tx)
+    .fetch_one(&mut *connection)
     .await
     .map_err(failed)?;
-    if !taken {
-        let _ = tx.rollback().await;
-        return Err(Refusal::new(
+    if taken {
+        Ok(())
+    } else {
+        Err(Refusal::new(
             409,
             "busy",
             "Another call is writing this source: try again in a moment.",
-        ));
+        ))
     }
-    Ok(Lock(tx))
 }
 
 /// Records what a GitHub run's sign-in said of its workflow: the commit it
@@ -1055,90 +1065,190 @@ pub async fn saw_run(
     Ok(())
 }
 
-/// Keeps `key` as written to `episode`, replacing an earlier episode if it
-/// held one, which the worker forgets once `episode` is consolidated.
-///
-/// # Errors
-///
-/// A refusal where the table cannot be written.
-#[allow(clippy::too_many_arguments, reason = "one row's columns")]
-pub async fn keep(
-    held: &Database,
-    source: &str,
-    item: &Item,
-    hash: &str,
-    episode: Id,
-    replaces: Option<Uuid>,
+/// One item written by a call: what its row keeps.
+pub(crate) struct Kept<'a> {
+    pub item: &'a Item,
+    pub hash: String,
+    pub episode: Id,
+    /// The earlier episode the worker forgets once `episode` is
+    /// consolidated, where the key held one.
+    pub replaces: Option<Uuid>,
+}
+
+/// What a call's items come to, against what the source holds.
+pub(crate) struct Call<'a> {
+    /// The items whose text is new, with the episode each is written to.
+    pub fresh: Vec<Kept<'a>>,
+    /// Their episodes, in the order the call sent them.
+    pub episodes: Vec<Episode>,
+    /// Texts written again before the text they replaced was settled: never
+    /// the one people saw last, so they go as the call writes.
+    pub middle: Vec<Id>,
+    /// The items whose text is held already and whose details changed: they
+    /// are kept without writing the item again.
+    pub changed: Vec<&'a Item>,
+    /// The items held from before items had a kind, which take the one the
+    /// source sends now. Nothing is written, so nothing counts against a
+    /// limit.
+    pub unnamed: Vec<&'a Item>,
+}
+
+/// Sorts `items`, which `batch` sends to the source `name`, by what
+/// `held` says it holds under their keys. An item in neither `fresh` nor
+/// `changed` is held as it is.
+pub(crate) fn sort<'a>(
+    name: &str,
+    items: &'a [Item],
+    held: &HashMap<String, Held>,
     batch: Uuid,
-) -> Result<(), Refusal> {
-    let mut tx = held.begin().await.map_err(failed)?;
-    // A key written before its first text was recorded: the text it holds
-    // now is recorded as its first, before this one replaces it, so a resend
-    // is never taken for the first sent.
-    if crate::trusted::TRUSTABLE.contains(&item.kind.as_str()) {
-        sqlx::query(
-            "INSERT INTO trust_keys (source, key, episode)
-             SELECT source, key, episode FROM source_items WHERE source = $1 AND key = $2
-             ON CONFLICT (source, key) DO NOTHING",
-        )
-        .bind(source)
-        .bind(&item.key)
-        .execute(&mut *tx)
-        .await
-        .map_err(failed)?;
+) -> Call<'a> {
+    let author = author(name);
+    let mut call = Call {
+        fresh: Vec::new(),
+        episodes: Vec::new(),
+        middle: Vec::new(),
+        changed: Vec::new(),
+        unnamed: Vec::new(),
+    };
+    for item in items {
+        let hash = hash(item);
+        let before = held.get(&item.key);
+        if let Some(before) = before.filter(|before| before.hash == hash) {
+            if before.kind.is_none() {
+                call.unnamed.push(item);
+            }
+            if details_differ(item, before) {
+                call.changed.push(item);
+            }
+            continue;
+        }
+        let episode = Episode {
+            occurred_at: item.at,
+            ..Episode::new(content(item), Id(batch))
+        }
+        .within(scope(item))
+        .trusted(TRUST)
+        .by(author.clone());
+        // The old text stays until the new is consolidated.
+        let replaces = before.map(|before| before.replaces.unwrap_or(before.episode));
+        if let Some(before) = before.filter(|before| before.replaces.is_some()) {
+            call.middle.push(Id(before.episode));
+        }
+        call.fresh.push(Kept {
+            item,
+            hash,
+            episode: episode.id,
+            replaces,
+        });
+        call.episodes.push(episode);
     }
+    call
+}
+
+/// Records the text each of `keys` holds now as the first sent under it,
+/// where nothing is recorded yet: a policy trusts an answer once, as first
+/// sent (`crate::trusted`), and a record is never cleared, so an edit, or a
+/// removal and resend, is not it.
+async fn first_sent(
+    connection: &mut PgConnection,
+    source: &str,
+    keys: &[&str],
+) -> Result<(), Refusal> {
     sqlx::query(
-        "INSERT INTO source_items (source, key, hash, episode, replaces, principal, batch, written_at, kind, details)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         ON CONFLICT (source, key) DO UPDATE SET
-             hash = $3, episode = $4,
-             replaces = $5,
-             principal = $6, batch = $7, written_at = $8, kind = $9, details = $10",
+        "INSERT INTO trust_keys (source, key, episode)
+         SELECT source, key, episode FROM source_items
+         WHERE source = $1 AND key = ANY($2::text[])
+         ON CONFLICT (source, key) DO NOTHING",
     )
     .bind(source)
-    .bind(&item.key)
-    .bind(hash)
-    .bind(episode.0)
-    .bind(replaces)
-    .bind(&item.author)
-    .bind(batch)
-    .bind(Utc::now())
-    .bind(&item.kind)
-    .bind(details_json(&item.details))
-    .execute(&mut *tx)
+    .bind(keys)
+    .execute(&mut *connection)
     .await
     .map_err(failed)?;
-    // The first text ever written under a key a trust policy can raise,
-    // never cleared: an edit, or a removal and resend, is not it, so a
-    // policy trusts an answer once, as first sent (`crate::trusted`).
-    if crate::trusted::TRUSTABLE.contains(&item.kind.as_str()) {
-        sqlx::query(
-            "INSERT INTO trust_keys (source, key, episode) VALUES ($1, $2, $3)
-             ON CONFLICT (source, key) DO NOTHING",
-        )
-        .bind(source)
-        .bind(&item.key)
-        .bind(episode.0)
-        .execute(&mut *tx)
-        .await
-        .map_err(failed)?;
-    }
-    tx.commit().await.map_err(failed)?;
     Ok(())
 }
 
-/// Records that `batch` wrote `items` items for `source`.
+/// Keeps each of `written`'s keys as written to its episode by `batch`, in
+/// the write that records the episodes.
+///
+/// # Errors
+///
+/// A refusal where the tables cannot be written.
+pub(crate) async fn keep(
+    connection: &mut PgConnection,
+    source: &str,
+    written: &[Kept<'_>],
+    batch: Uuid,
+) -> Result<(), Refusal> {
+    if written.is_empty() {
+        return Ok(());
+    }
+    let trustable: Vec<&str> = written
+        .iter()
+        .filter(|one| crate::trusted::TRUSTABLE.contains(&one.item.kind.as_str()))
+        .map(|one| one.item.key.as_str())
+        .collect();
+    // A key written before its first text was recorded: the text it holds
+    // now is recorded as its first, before this one replaces it, so a resend
+    // is never taken for the first sent.
+    if !trustable.is_empty() {
+        first_sent(connection, source, &trustable).await?;
+    }
+    let keys: Vec<&str> = written.iter().map(|one| one.item.key.as_str()).collect();
+    let hashes: Vec<&str> = written.iter().map(|one| one.hash.as_str()).collect();
+    let episodes: Vec<Uuid> = written.iter().map(|one| one.episode.0).collect();
+    let replaces: Vec<Option<Uuid>> = written.iter().map(|one| one.replaces).collect();
+    let principals: Vec<&str> = written.iter().map(|one| one.item.author.as_str()).collect();
+    let kinds: Vec<&str> = written.iter().map(|one| one.item.kind.as_str()).collect();
+    let details: Vec<Option<serde_json::Value>> = written
+        .iter()
+        .map(|one| details_json(&one.item.details))
+        .collect();
+    sqlx::query(
+        "INSERT INTO source_items
+             (source, key, hash, episode, replaces, principal, batch, written_at, kind, details)
+         SELECT $1, sent.key, sent.hash, sent.episode, sent.replaces, sent.principal, $2, $3,
+                sent.kind, sent.details
+         FROM unnest($4::text[], $5::text[], $6::uuid[], $7::uuid[], $8::text[], $9::text[],
+                     $10::jsonb[])
+             AS sent (key, hash, episode, replaces, principal, kind, details)
+         ON CONFLICT (source, key) DO UPDATE SET
+             hash = EXCLUDED.hash, episode = EXCLUDED.episode, replaces = EXCLUDED.replaces,
+             principal = EXCLUDED.principal, batch = EXCLUDED.batch,
+             written_at = EXCLUDED.written_at, kind = EXCLUDED.kind,
+             details = EXCLUDED.details",
+    )
+    .bind(source)
+    .bind(batch)
+    .bind(Utc::now())
+    .bind(&keys)
+    .bind(&hashes)
+    .bind(&episodes)
+    .bind(&replaces)
+    .bind(&principals)
+    .bind(&kinds)
+    .bind(&details)
+    .execute(&mut *connection)
+    .await
+    .map_err(failed)?;
+    if !trustable.is_empty() {
+        first_sent(connection, source, &trustable).await?;
+    }
+    Ok(())
+}
+
+/// Records that `batch` writes `items` items for `source`, which count
+/// against its limits.
 ///
 /// # Errors
 ///
 /// A refusal where the table cannot be written.
-pub async fn wrote(
-    held: &Database,
+pub(crate) async fn wrote(
+    connection: &mut PgConnection,
     source: &str,
     batch: Uuid,
     items: usize,
 ) -> Result<(), Refusal> {
-    let mut tx = held.begin().await.map_err(failed)?;
     sqlx::query(
         "INSERT INTO source_writes (source, batch, items, written_at) VALUES ($1, $2, $3, $4)",
     )
@@ -1146,73 +1256,133 @@ pub async fn wrote(
     .bind(batch)
     .bind(i32::try_from(items).unwrap_or(i32::MAX))
     .bind(Utc::now())
-    .execute(&mut *tx)
+    .execute(&mut *connection)
     .await
     .map_err(failed)?;
-    tx.commit().await.map_err(failed)?;
     Ok(())
 }
 
-/// The episodes of `source` that `rows` select, removing them from the
-/// table: every one for the source, one key's, or one batch's.
+/// Which of a source's items [`written`] reads.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Which<'a> {
+    /// The items one source holds under these keys.
+    Keys(&'a str, &'a [String]),
+    /// The items one call wrote for one source.
+    Batch(&'a str, Uuid),
+    /// Every source's items from one principal, such as `github:<login>`.
+    Principal(&'a str),
+}
+
+/// One item to forget: its key, and the episodes that hold its text.
+pub(crate) struct Written {
+    source: String,
+    key: String,
+    pub episodes: Vec<Id>,
+}
+
+/// At most `most` of the items `which` names, locked until the write
+/// `connection` holds ends. Their rows stay: [`unkeep`] removes them, once
+/// their episodes are forgotten, in the same write.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be read.
+pub(crate) async fn written(
+    connection: &mut PgConnection,
+    which: Which<'_>,
+    most: usize,
+) -> Result<Vec<Written>, Refusal> {
+    let most = i64::try_from(most).unwrap_or(i64::MAX);
+    let rows = match which {
+        Which::Keys(source, keys) => {
+            sqlx::query(
+                "SELECT source, key, episode, replaces FROM source_items
+                 WHERE source = $1 AND key = ANY($2::text[])
+                 ORDER BY source, key LIMIT $3 FOR UPDATE",
+            )
+            .bind(source)
+            .bind(keys)
+            .bind(most)
+            .fetch_all(&mut *connection)
+            .await
+        }
+        Which::Batch(source, batch) => {
+            sqlx::query(
+                "SELECT source, key, episode, replaces FROM source_items
+                 WHERE source = $1 AND batch = $2
+                 ORDER BY source, key LIMIT $3 FOR UPDATE",
+            )
+            .bind(source)
+            .bind(batch)
+            .bind(most)
+            .fetch_all(&mut *connection)
+            .await
+        }
+        Which::Principal(principal) => {
+            sqlx::query(
+                "SELECT source, key, episode, replaces FROM source_items
+                 WHERE principal = $1
+                 ORDER BY source, key LIMIT $2 FOR UPDATE",
+            )
+            .bind(principal)
+            .bind(most)
+            .fetch_all(&mut *connection)
+            .await
+        }
+    }
+    .map_err(failed)?;
+    rows.iter()
+        .map(|row| {
+            let episode: Uuid = row.try_get("episode").map_err(failed)?;
+            let replaces: Option<Uuid> = row.try_get("replaces").map_err(failed)?;
+            Ok(Written {
+                source: row.try_get("source").map_err(failed)?,
+                key: row.try_get("key").map_err(failed)?,
+                episodes: std::iter::once(episode).chain(replaces).map(Id).collect(),
+            })
+        })
+        .collect()
+}
+
+/// Removes the rows of `items`, whose episodes the same write forgot.
 ///
 /// # Errors
 ///
 /// A refusal where the table cannot be written.
-pub async fn release(
-    held: &Database,
-    source: &str,
-    which: Which<'_>,
-) -> Result<Vec<Uuid>, Refusal> {
-    let mut tx = held.begin().await.map_err(failed)?;
-    let rows = match which {
-        Which::All => {
-            sqlx::query("DELETE FROM source_items WHERE source = $1 RETURNING episode, replaces")
-                .bind(source)
-                .fetch_all(&mut *tx)
-                .await
-        }
-        Which::Key(key) => sqlx::query(
-            "DELETE FROM source_items WHERE source = $1 AND key = $2 RETURNING episode, replaces",
-        )
-        .bind(source)
-        .bind(key)
-        .fetch_all(&mut *tx)
-        .await,
-        Which::Batch(batch) => sqlx::query(
-            "DELETE FROM source_items WHERE source = $1 AND batch = $2 RETURNING episode, replaces",
-        )
-        .bind(source)
-        .bind(batch)
-        .fetch_all(&mut *tx)
-        .await,
-        Which::Principal(principal) => {
-            sqlx::query("DELETE FROM source_items WHERE principal = $1 RETURNING episode, replaces")
-                .bind(principal)
-                .fetch_all(&mut *tx)
-                .await
-        }
-    }
+pub(crate) async fn unkeep(
+    connection: &mut PgConnection,
+    items: &[Written],
+) -> Result<(), Refusal> {
+    let sources: Vec<&str> = items.iter().map(|item| item.source.as_str()).collect();
+    let keys: Vec<&str> = items.iter().map(|item| item.key.as_str()).collect();
+    sqlx::query(
+        "DELETE FROM source_items
+         USING unnest($1::text[], $2::text[]) AS gone (source, key)
+         WHERE source_items.source = gone.source AND source_items.key = gone.key",
+    )
+    .bind(&sources)
+    .bind(&keys)
+    .execute(&mut *connection)
+    .await
     .map_err(failed)?;
-    tx.commit().await.map_err(failed)?;
-    let mut episodes = Vec::new();
-    for row in &rows {
-        episodes.push(row.try_get::<Uuid, _>("episode").map_err(failed)?);
-        if let Some(old) = row.try_get::<Option<Uuid>, _>("replaces").map_err(failed)? {
-            episodes.push(old);
-        }
-    }
-    Ok(episodes)
+    Ok(())
 }
 
-/// Which of a source's items [`release`] takes.
-#[derive(Clone, Copy, Debug)]
-pub enum Which<'a> {
-    All,
-    Key(&'a str),
-    Batch(Uuid),
-    /// Every source's items from one principal, such as `github:<login>`.
-    Principal(&'a str),
+/// Removes every row `source` holds. Forgetting a source whole finds its
+/// episodes by their author, so it needs no row to finish one that failed
+/// part way.
+///
+/// # Errors
+///
+/// A refusal where the table cannot be written.
+pub(crate) async fn unkeep_all(held: &Database, source: &str) -> Result<(), Refusal> {
+    let mut tx = held.begin().await.map_err(failed)?;
+    sqlx::query("DELETE FROM source_items WHERE source = $1")
+        .bind(source)
+        .execute(&mut *tx)
+        .await
+        .map_err(failed)?;
+    tx.commit().await.map_err(failed)
 }
 
 /// Forgets the source `name`'s approval. Its write log stays, so forgetting
@@ -1380,23 +1550,21 @@ pub async fn settling(held: &Database) -> Result<Vec<(String, String, Uuid, Uuid
 /// # Errors
 ///
 /// A refusal where the table cannot be written.
-pub async fn settled(
-    held: &Database,
+pub(crate) async fn settled(
+    connection: &mut PgConnection,
     source: &str,
     key: &str,
     episode: Uuid,
 ) -> Result<(), Refusal> {
-    let mut tx = held.begin().await.map_err(failed)?;
     sqlx::query(
         "UPDATE source_items SET replaces = NULL WHERE source = $1 AND key = $2 AND episode = $3",
     )
     .bind(source)
     .bind(key)
     .bind(episode)
-    .execute(&mut *tx)
+    .execute(&mut *connection)
     .await
     .map_err(failed)?;
-    tx.commit().await.map_err(failed)?;
     Ok(())
 }
 

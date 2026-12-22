@@ -29,7 +29,7 @@
 //! writer's own owner or team takes no caps.
 
 use chrono::{DateTime, Duration, Utc};
-use fusion_cortex_core::postgres::Database;
+use fusion_cortex_core::{postgres::Database, Error};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use uuid::Uuid;
@@ -201,12 +201,10 @@ impl SourceRequest {
     }
 }
 
-fn failed(error: impl std::fmt::Display) -> Refusal {
-    // The detail stays out of the answer: it names tables and columns.
-    let _ = error;
-    Refusal::new(
-        500,
-        "storage",
+#[allow(clippy::needless_pass_by_value, reason = "it is passed to map_err")]
+fn failed<E: std::error::Error + 'static>(error: E) -> Refusal {
+    crate::logged::failed(
+        &error,
         "The organization's source requests could not be read.",
     )
 }
@@ -218,7 +216,8 @@ fn request_of(row: &sqlx::postgres::PgRow) -> Result<SourceRequest, Refusal> {
         name: row.try_get("name").map_err(failed)?,
         scopes: row.try_get("scopes").map_err(failed)?,
         kinds: row.try_get("kinds").map_err(failed)?,
-        writer: Writer::parse(&writer).ok_or_else(|| failed("an unknown writer"))?,
+        writer: Writer::parse(&writer)
+            .ok_or_else(|| failed(Error::Storage("an unknown writer".to_owned())))?,
         repository: row.try_get("repository").map_err(failed)?,
         workflow: row.try_get("workflow").map_err(failed)?,
         environment: row.try_get("environment").map_err(failed)?,
@@ -243,7 +242,8 @@ fn replaced_of(row: &sqlx::postgres::PgRow) -> Result<Option<Replaced>, Refusal>
         return Ok(None);
     };
     Ok(Some(Replaced {
-        writer: Writer::parse(&writer).ok_or_else(|| failed("an unknown writer"))?,
+        writer: Writer::parse(&writer)
+            .ok_or_else(|| failed(Error::Storage("an unknown writer".to_owned())))?,
         repository: row.try_get("replaces_repository").map_err(failed)?,
         workflow: row.try_get("replaces_workflow").map_err(failed)?,
         environment: row.try_get("replaces_environment").map_err(failed)?,

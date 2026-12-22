@@ -446,14 +446,20 @@ impl Following {
             }
             if self.checked.elapsed() >= self.recheck {
                 self.checked = tokio::time::Instant::now();
-                if self
+                if let Err(refusal) = self
                     .authorizer
                     .still(&self.account, self.organization)
                     .await
-                    .is_err()
                 {
+                    // Only an answer about the person removes them. A
+                    // platform that did not answer closes the stream all the
+                    // same, for the client to connect again and be asked.
                     self.ended = true;
-                    return Some(closing("removed"));
+                    return Some(closing(if matches!(refusal.status, 401 | 403 | 404) {
+                        "removed"
+                    } else {
+                        "unavailable"
+                    }));
                 }
             }
             match self.store.changes(self.after, BATCH).await {
@@ -465,7 +471,12 @@ impl Following {
                     continue;
                 }
                 Ok(_) => {}
-                Err(_) => {
+                Err(error) => {
+                    let store = &error;
+                    crate::logged::doing(self.organization, "Changes", async {
+                        crate::logged::error(store);
+                    })
+                    .await;
                     self.ended = true;
                     return Some(closing("unavailable"));
                 }

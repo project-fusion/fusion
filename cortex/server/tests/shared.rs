@@ -220,7 +220,12 @@ async fn a_member_shares_reads_and_forgets_through_the_client() {
                 "no word in common, nothing recalled"
             );
             assert!(
-                alice.nearest("when?", &[], 5).await.unwrap().is_empty(),
+                alice
+                    .recall("when?", &[], 5)
+                    .await
+                    .unwrap()
+                    .facts
+                    .is_empty(),
                 "no word recall counts"
             );
             let rival = Fact::new("Deploys are on Mondays.", vec![episode], 0.8);
