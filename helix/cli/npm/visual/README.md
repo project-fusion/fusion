@@ -480,9 +480,11 @@ Give each job the least it needs:
 | `accept` | `contents: read`, `actions: read` | `contents: write`, `pull-requests: write` |
 
 **Run the check on `pull_request`.** GitHub then gives a pull request from a fork
-a token that only reads, and no secrets. `pull_request_target` and
-`workflow_run` give a fork's pull request your repository's own token, so the
-Action refuses to run there for a fork.
+a token that only reads, and no secrets, unless a private repository's settings
+send them. `pull_request_target`, `workflow_run`, and `issue_comment` hold your
+repository's own token, and a fork's pull request can be behind each, so the
+Action refuses to run where one could be. It cannot undo a step before it: do
+not check out a fork's code in such a workflow, or install its packages.
 
 - **`mode: check`** installs Chromium and its system packages from the cache,
   runs `helix visual test`, writes the summary to the job's summary page, and
@@ -495,8 +497,8 @@ Action refuses to run there for a fork.
 - **`mode: accept`** runs `helix visual accept --run` on the check run named by
   `run`, and delivers what it wrote the way a retake does. It installs no
   browser. The job needs `permissions: actions: read` to download the run's
-  artifacts. A run of a fork, or of a commit other than the one checked out, is
-  refused.
+  artifacts. It refuses a run of a fork, a run of a commit other than the one
+  checked out, and a run that passed when it was run again.
 - **`push: true`** commits a retake or an accept onto the branch the workflow
   ran on, with `token`, and comments on the branch's open pull request with the
   files it changed. Your pull request then shows each changed picture, and its

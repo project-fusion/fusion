@@ -100,6 +100,21 @@ describe("the release's own commit", () => {
   })
 })
 
+describe("the Action's docs", () => {
+  test('name a release for the stamp to keep current, and never `main`', () => {
+    const script = readFileSync(join(ROOT, '.github/scripts/stamp-manifests.sh'), 'utf8')
+    for (const page of [
+      'helix/cli/npm/visual/README.md',
+      'helix/docs/content/visual-testing.mdx',
+    ]) {
+      const source = readFileSync(join(ROOT, page), 'utf8')
+      expect(source).toMatch(/visual\/action@helix-v\d+\.\d+\.\d+$/m)
+      expect(source).not.toContain('action@main')
+      expect(script).toContain(page)
+    }
+  })
+})
+
 describe('a domain in its 0 phase', () => {
   const breaking = 'feat(helix/button)!: a width floor is a hook, not an axis'
 
