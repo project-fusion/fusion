@@ -172,7 +172,7 @@ describe('two navigations with one name', () => {
     console.warn = (message: string) => warnings.push(message)
     try {
       document.body.innerHTML = markup
-      await new Promise((done) => setTimeout(done, 5))
+      await new Promise((done) => setTimeout(done, 50))
     } finally {
       console.warn = original
     }

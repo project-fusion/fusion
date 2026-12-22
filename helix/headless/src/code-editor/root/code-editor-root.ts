@@ -539,6 +539,12 @@ export class HelixHeadlessCodeEditor extends MixinControllerValue(MixinField(Hel
   /** Whether the engine took an edit since focus last left it, which `change` reports. */
   private engineEdited = false
 
+  /** Whether the engine is taking an edit now, when it can take no other. */
+  private engineEditing = false
+
+  /** Whether an update the engine should have had came while it was taking an edit. */
+  private engineOwed = false
+
   /** The textarea, which the form's validity is read from either way. */
   private get control(): HTMLTextAreaElement | null {
     return this.partNamed<HTMLTextAreaElement>('control')
@@ -640,9 +646,18 @@ export class HelixHeadlessCodeEditor extends MixinControllerValue(MixinField(Hel
     const drawn = ENGINE_KEYS.filter((key) => changed.has(key))
     if (
       this.view &&
-      drawn.length > 0 &&
-      !(drawn.length === 1 && drawn[0] === 'value' && this.value === this.engineValue)
+      (this.engineOwed ||
+        (drawn.length > 0 &&
+          !(drawn.length === 1 && drawn[0] === 'value' && this.value === this.engineValue)))
     ) {
+      /* A listener changed the editor while the engine was taking an edit, so
+         the engine hears of it in an update of its own. */
+      if (this.engineEditing) {
+        this.engineOwed = true
+        void Promise.resolve().then(() => this.requestUpdate())
+        return
+      }
+      this.engineOwed = false
       this.engineValue = this.value
       this.view.update(this.engineState)
     }
@@ -650,12 +665,20 @@ export class HelixHeadlessCodeEditor extends MixinControllerValue(MixinField(Hel
 
   /** An edit in the engine: through `requestValue`, and announced where it stands. */
   private engineChanged(next: string): boolean {
-    if (!this.requestValue(next)) {
-      return false
-    }
+    const held = this.engineValue
+    /* Before the request, which draws this editor before it announces `input`:
+       the engine is still taking the edit, and refuses another inside it. */
     this.engineValue = next
+    this.engineEditing = true
+    try {
+      if (!this.requestValue(next)) {
+        this.engineValue = held
+        return false
+      }
+    } finally {
+      this.engineEditing = false
+    }
     this.engineEdited = true
-    this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
     return true
   }
 

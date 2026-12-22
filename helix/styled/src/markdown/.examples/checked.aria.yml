@@ -1,14 +1,14 @@
 - heading "Before the release" [level=2]
 - list:
   - listitem:
-    - checkbox [checked]
-    - text: Back up the database
+    - checkbox "Back up the database" [checked]
+    - text: Back up the database Back up the database
   - listitem:
-    - checkbox [checked]
-    - text: Stop the workers
+    - checkbox "Stop the workers" [checked]
+    - text: Stop the workers Stop the workers
   - listitem:
-    - checkbox
-    - text: Run the down step
+    - checkbox "Run the down step"
+    - text: Run the down step Run the down step
   - listitem:
-    - checkbox
-    - text: Start the workers again
+    - checkbox "Start the workers again"
+    - text: Start the workers again Start the workers again

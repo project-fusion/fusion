@@ -163,3 +163,31 @@ describe('browser harness hooks', () => {
     expect(log).toEqual(['first file hook', 'first', 'second'])
   })
 })
+
+test('`each` registers one test for a row, with its values in the name and the call', async () => {
+  const seen: unknown[][] = []
+  harness.describe.each([['Enter', { code: 13 }]] as const)('a key, %s', (_name, init) => {
+    harness.test.each(['', 'multiple'])('in a field %s', (attributes) => {
+      seen.push([init.code, attributes])
+    })
+  })
+  harness.test.each([
+    [1, 2],
+    [3, 4],
+  ])('%#: %d and %d is 100%%', (left, right) => {
+    seen.push([left, right])
+  })
+  const results = await run()
+  expect(results.map(({ name }) => name)).toEqual([
+    'in a field ',
+    'in a field multiple',
+    '0: 1 and 2 is 100%',
+    '1: 3 and 4 is 100%',
+  ])
+  expect(seen).toEqual([
+    [13, ''],
+    [13, 'multiple'],
+    [1, 2],
+    [3, 4],
+  ])
+})

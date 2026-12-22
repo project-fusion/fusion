@@ -167,6 +167,28 @@ describe('an editor with an engine', () => {
     expect(told.updates.at(-1)).toMatchObject({ language: 'json', value: 'ab' })
   })
 
+  /* The engine is inside the edit it reports, and refuses another there. */
+  test('announces an edit once, and tells the engine of a listener’s change after it', async () => {
+    const element = await editor('value="a"')
+    const { engine, told } = fakeEngine()
+    element.engine = engine
+    await element.updateComplete
+    const during: number[] = []
+    element.addEventListener('input', () => {
+      element.value = element.value.toUpperCase()
+      during.push(told.updates.length)
+    })
+    element.addEventListener('helix-before-change', () => {
+      element.language = 'json'
+    })
+    told.listeners?.change('ab')
+    during.push(told.updates.length)
+    await new Promise((done) => setTimeout(done))
+    await element.updateComplete
+    expect(during).toEqual([0, 0])
+    expect(told.updates.at(-1)).toMatchObject({ language: 'json', value: 'AB' })
+  })
+
   test('tells the engine whether changed lines light up', async () => {
     const element = await editor('flash-changes')
     const { engine, told } = fakeEngine()
