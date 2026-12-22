@@ -38,6 +38,7 @@ const stand = (): {
       point?: { x: number; y: number }
       sourceDataType?: string
       sourceId?: string
+      tile?: unknown
     },
   ): void
   map: MapLibreMap
@@ -182,6 +183,7 @@ const stand = (): {
       point?: { x: number; y: number }
       sourceDataType?: string
       sourceId?: string
+      tile?: unknown
     },
   ): void => {
     for (const listener of listeners.get(type) ?? []) {
@@ -362,6 +364,51 @@ describe('mapLibreDriver, ready on a map that answers for each source', () => {
     expect(heard).toBe(1)
   })
 
+  /* MapLibre says a source that failed is loaded, which took the frame's
+     notice down as soon as it was up. */
+  test('never for a source that failed before a tile arrived, until one does', () => {
+    const map = sourced({ streets: 'vector' })
+    map.style()
+    const driver = maplibre.mapLibreDriver(map.map)
+    let unreached = 0
+    let heard = 0
+    driver.failed?.(() => {
+      unreached += 1
+    })
+    driver.ready?.(() => {
+      heard += 1
+    })
+    map.fire('error', { error: { status: 0 }, sourceId: 'streets' })
+    map.load('streets')
+    map.fire('render')
+    map.fire('idle')
+    expect(unreached).toBe(1)
+    expect(heard).toBe(0)
+    /* The source's own metadata is not a tile of it. */
+    map.fire('sourcedata', { sourceDataType: 'metadata', sourceId: 'streets' })
+    map.fire('render')
+    expect(heard).toBe(0)
+    map.fire('sourcedata', { sourceId: 'streets', tile: {} })
+    map.fire('render')
+    expect(heard).toBe(1)
+  })
+
+  test('for a source that lost one tile of several', () => {
+    const map = sourced({ streets: 'vector' })
+    map.style()
+    const driver = maplibre.mapLibreDriver(map.map)
+    driver.failed?.(() => {})
+    let heard = 0
+    driver.ready?.(() => {
+      heard += 1
+    })
+    map.fire('sourcedata', { sourceId: 'streets', tile: {} })
+    map.fire('error', { error: { status: 0 }, sourceId: 'streets' })
+    map.load('streets')
+    map.fire('render')
+    expect(heard).toBe(1)
+  })
+
   test('at once where it is whole already, and nothing after it is stopped', () => {
     const whole = sourced({ streets: 'vector' })
     whole.style()
@@ -498,12 +545,15 @@ describe('mapLibreDriver', () => {
     const onDefault = (
       fallbacks: Record<string, string> | null = { openmaptiles: OPENFREEMAP },
     ): {
-      fire(event: { error?: { status?: number }; sourceId?: string }): void
+      fire(
+        event: { error?: { status?: number }; sourceId?: string; tile?: unknown },
+        type?: 'error' | 'sourcedata',
+      ): void
       map: MapLibreMap
       moved: string[]
     } => {
       const moved: string[] = []
-      const heard = new Set<(event?: unknown) => void>()
+      const heard = new Map<string, Set<(event?: unknown) => void>>()
       let style: {
         layers: { id: string; type: string }[]
         metadata: Record<string, unknown>
@@ -518,8 +568,10 @@ describe('mapLibreDriver', () => {
       }
       const map = {
         getStyle: () => structuredClone(style),
-        off: (_type: string, listener: (event?: unknown) => void) => heard.delete(listener),
-        on: (_type: string, listener: (event?: unknown) => void) => heard.add(listener),
+        off: (type: string, listener: (event?: unknown) => void) =>
+          heard.get(type)?.delete(listener),
+        on: (type: string, listener: (event?: unknown) => void) =>
+          heard.set(type, (heard.get(type) ?? new Set()).add(listener)),
         setStyle: (next: typeof style, options?: { diff?: boolean }) => {
           expect(options).toEqual({ diff: true })
           style = next
@@ -527,8 +579,8 @@ describe('mapLibreDriver', () => {
         },
       } as unknown as MapLibreMap
       return {
-        fire: (event) => {
-          for (const listener of heard) {
+        fire: (event, type = 'error') => {
+          for (const listener of heard.get(type) ?? []) {
             listener(event)
           }
         },
@@ -545,9 +597,28 @@ describe('mapLibreDriver', () => {
           unreached += 1
         })
         fire({ error: { status }, sourceId: 'openmaptiles' })
-        fire({ error: { status: 503 }, sourceId: 'openmaptiles' })
         expect(moved).toEqual([OPENFREEMAP])
         expect(unreached).toBe(0)
+      }
+    })
+
+    test('are unreached when OpenFreeMap turns the map away with nothing drawn, and not for one tile of a drawn map', () => {
+      for (const [drawn, said] of [
+        [false, 1],
+        [true, 0],
+      ] as const) {
+        const { fire, map, moved } = onDefault()
+        let unreached = 0
+        maplibre.mapLibreDriver(map).failed?.(() => {
+          unreached += 1
+        })
+        fire({ error: { status: 503 }, sourceId: 'openmaptiles' })
+        if (drawn) {
+          fire({ sourceId: 'openmaptiles', tile: {} }, 'sourcedata')
+        }
+        fire({ error: { status: 503 }, sourceId: 'openmaptiles' })
+        expect(moved).toEqual([OPENFREEMAP])
+        expect(unreached).toBe(said)
       }
     })
 

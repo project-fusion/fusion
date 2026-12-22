@@ -860,6 +860,25 @@ describe('connectMap with a snapshot drawn on the server', () => {
     expect(stopped).toBe(true)
   })
 
+  /* A picture does not move with the map, so it is not left behind the
+     markers of a map that will draw nothing. */
+  test('the snapshot is hidden when the map cannot reach its tiles', async () => {
+    const host = await frame('<div data-helix-map-snapshot></div><div id="canvas"></div>')
+    let unreached = (): void => undefined
+    const connection = connectMap(host, {
+      ...projecting().driver,
+      failed: (reach) => {
+        unreached = reach
+        return () => undefined
+      },
+    })
+    const snapshot = host.querySelector('[data-helix-map-snapshot]') as HTMLElement
+    expect(snapshot.hidden).toBe(false)
+    unreached()
+    expect(snapshot.hidden).toBe(true)
+    connection.disconnect()
+  })
+
   /* The snapshot credits the map from the first paint, and the renderer's
      credit takes over, or the page's own wins, with one credit in the strip. */
   test('the snapshot’s credit stands until the renderer’s is written, and never beside the page’s own', async () => {
