@@ -1,6 +1,7 @@
 'use client'
+import type { HelixColorInput } from '@fusion.dev/helix'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BrandPicker } from '@/components/brand-picker/brand-picker'
+import { BrandField } from '@/components/brand-field/brand-field'
 import { usePhone } from '@/hooks/use-phone/use-phone'
 import { useSiteTheme } from '@/hooks/use-site-theme/use-site-theme'
 import { type ColorMode, COLOR_MODE_KEY as STORAGE_KEY } from '@/utils/color-mode/color-mode'
@@ -102,7 +103,10 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
   const phone = usePhone()
   const theme = useSiteTheme(open)
   const { change, report } = theme
-  const swatch = useRef<HTMLButtonElement | null>(null)
+  const brandField = useRef<HelixColorInput | null>(null)
+  /* What the field holds may be no brand, as a gray or half a hex is, and Reset
+     clears that too. */
+  const [entered, setEntered] = useState(false)
   const setBrand = useCallback((brand: string) => change({ brand }), [change])
 
   /* A page opens it too, as the home page's Make It Yours does. */
@@ -155,18 +159,14 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
           <helix-toggle value="dark">Dark</helix-toggle>
         </helix-toggle-group>
 
-        <helix-flex align-items="start" direction="column" gap="xs">
-          <helix-text scale="label">Brand color</helix-text>
-          <BrandPicker
-            brand={theme.settings.brand}
-            inline={phone}
-            key={phone ? 'inline' : 'popover'}
-            onBrand={setBrand}
-            primary={theme.settings.brand}
-            ref={swatch}
-            touched={theme.touched}
-          />
-        </helix-flex>
+        <BrandField
+          brand={theme.settings.brand}
+          field={brandField}
+          inline={phone}
+          key={phone ? 'inline' : 'popover'}
+          onBrand={setBrand}
+          onEntered={setEntered}
+        />
 
         <helix-slider
           {...BOUNDS.chromaScale}
@@ -188,19 +188,24 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
         ></helix-slider>
 
         {/* **What the engine reports is its failures**, so that is what this
-            says, and never a count of the pairs that pass. Reset stays in place
+            says, and never a count of the pairs that pass. It speaks for a
+            brand's palette, so with no brand it says nothing. Reset stays in place
             and goes inactive, so nothing under it moves as a reader drags, and
-            the press that makes it inactive hands its focus to the swatch. */}
+            the press that makes it inactive hands its focus to the field. */}
         <helix-flex align-items="center" gap="sm" justify-content="between">
           <helix-text emphasis="muted" role="status">
             {report ? contrastResult(report) : ''}
           </helix-text>
           <helix-button
-            disabled={!theme.touched || undefined}
+            disabled={(!theme.touched && !entered) || undefined}
             emphasis="subtle"
             onClick={() => {
               theme.reset()
-              swatch.current?.focus()
+              if (brandField.current) {
+                brandField.current.value = ''
+              }
+              setEntered(false)
+              brandField.current?.focus()
             }}
           >
             Reset
