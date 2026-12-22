@@ -295,8 +295,13 @@ export class LayoutMotionController implements ReactiveController {
    * **The offset an item shows is its own move and every move around it**,
    * because an item inside another, as a tree's branch holds its rows, is
    * drawn wherever its parent's translation puts it.
+   *
+   * **The boxes come with it**, so a move reads nothing once it has started an
+   * animation. Asked for between two animations, each item's boxes made the
+   * browser work out the page's styles again.
    */
   private measure(): {
+    boxes: Map<HTMLElement, readonly HTMLElement[]>
     now: Map<HTMLElement, Place>
     showing: Map<HTMLElement, Place>
     sizes: Map<HTMLElement, Size>
@@ -326,6 +331,7 @@ export class LayoutMotionController implements ReactiveController {
       showing.set(item, total)
       return total
     }
+    const boxes = new Map<HTMLElement, readonly HTMLElement[]>()
     const now = new Map<HTMLElement, Place>()
     const sizes = new Map<HTMLElement, Size>()
     const frame = this.host.getBoundingClientRect()
@@ -333,10 +339,12 @@ export class LayoutMotionController implements ReactiveController {
     const scroller = this.options.scroller?.()
     const scrolled = { x: scroller?.scrollLeft ?? 0, y: scroller?.scrollTop ?? 0 }
     for (const item of items) {
-      const first = this.boxes(item)[0]
+      const drawn = this.boxes(item)
+      const first = drawn[0]
       if (!first || first.getClientRects().length === 0) {
         continue
       }
+      boxes.set(item, drawn)
       const box = first.getBoundingClientRect()
       const offset = shown(item)
       now.set(item, {
@@ -345,7 +353,7 @@ export class LayoutMotionController implements ReactiveController {
       })
       sizes.set(item, { height: box.height / scale.y, width: box.width / scale.x })
     }
-    return { now, showing, sizes, within }
+    return { boxes, now, showing, sizes, within }
   }
 
   /**
@@ -380,7 +388,7 @@ export class LayoutMotionController implements ReactiveController {
     const before = this.places
     const sized = this.sizes
     const recorded = this.recorded
-    const { now, showing, sizes, within } = this.measure()
+    const { boxes, now, showing, sizes, within } = this.measure()
     this.places = now
     this.sizes = sizes
     this.order = this.options.items()
@@ -414,7 +422,7 @@ export class LayoutMotionController implements ReactiveController {
       if (!journey) {
         const carried = outer !== undefined && now.has(outer) && !before.has(outer)
         if (!replaced && !carried) {
-          this.arrive(item, duration, easing)
+          this.arrive(item, boxes.get(item) ?? [], duration, easing)
         }
         continue
       }
@@ -424,7 +432,7 @@ export class LayoutMotionController implements ReactiveController {
       if (Math.abs(from.x) < 0.5 && Math.abs(from.y) < 0.5) {
         continue
       }
-      const animations = this.boxes(item).map((box) =>
+      const animations = (boxes.get(item) ?? []).map((box) =>
         box.animate(
           [{ transform: `translate(${from.x}px, ${from.y}px)` }, { transform: 'translate(0, 0)' }],
           { composite: 'add', duration, easing },
@@ -442,9 +450,14 @@ export class LayoutMotionController implements ReactiveController {
    * settle adds to its transform: added, an opacity from 0 would start from
    * the item's own and never fade.
    */
-  private arrive(item: HTMLElement, duration: number, easing: string): void {
+  private arrive(
+    item: HTMLElement,
+    boxes: readonly HTMLElement[],
+    duration: number,
+    easing: string,
+  ): void {
     this.land(item)
-    for (const box of this.boxes(item)) {
+    for (const box of boxes) {
       box.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing })
       box.animate(
         [{ transform: `translate(0, ${-ARRIVAL}px)` }, { transform: 'translate(0, 0)' }],
