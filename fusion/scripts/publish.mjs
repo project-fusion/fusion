@@ -64,6 +64,7 @@ import {
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { argument, flag } from '@fusion.dev/scripts/argv'
+import { NOTICES } from '@fusion.dev/scripts/crate-notices'
 import { minifyJson } from '@fusion.dev/scripts/minify-json'
 import { changedFields, readTarball } from '@fusion.dev/scripts/read-tarball'
 import { stripMapComment } from '@fusion.dev/scripts/strip-map-comment'
@@ -604,6 +605,9 @@ const squeeze = (directory, manifest) => {
  * about to be packed from, which is exactly the arrangement a consumer
  * installs. A binary compiled before that change, or one built from another
  * tree, answers with something else and is refused here.
+ *
+ * **And its licenses are beside it**, in the file `crate-licenses.mjs` wrote
+ * where the binary was built.
  */
 const incomplete = (directory, manifest) => {
   const problems = []
@@ -615,7 +619,13 @@ const incomplete = (directory, manifest) => {
   if (manifest.os === undefined || problems.length > 0) {
     return problems
   }
+  if (!manifest.files?.includes(NOTICES)) {
+    problems.push(`\`files\` leaves out \`${NOTICES}\`, the licenses of the crates in the binary`)
+  }
   for (const entry of manifest.files ?? []) {
+    if (entry === NOTICES) {
+      continue
+    }
     const binary = join(root, directory, entry)
     if (!manifest.os.includes('win32') && (statSync(binary).mode & 0o111) === 0) {
       problems.push(`\`${entry}\` is not executable`)

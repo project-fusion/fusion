@@ -22,6 +22,7 @@
   },
   "files": [
     "dist",
+    "THIRD-PARTY-NOTICES.txt",
     "wasm"
   ],
   "sideEffects": false,

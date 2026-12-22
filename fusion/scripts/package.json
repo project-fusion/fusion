@@ -14,6 +14,7 @@
     "./argv": "./lib/argv.mjs",
     "./checks": "./lib/checks.mjs",
     "./cost": "./lib/cost.mjs",
+    "./crate-notices": "./lib/crate-notices.mjs",
     "./dsd-fixtures": "./lib/dsd-fixtures.mjs",
     "./emit": "./lib/emit.mjs",
     "./format-open-tags": "./lib/format-open-tags.mjs",

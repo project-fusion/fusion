@@ -10,7 +10,8 @@
     "url": "git+https://github.com/project-fusion/fusion.git"
   },
   "files": [
-    "cortex"
+    "cortex",
+    "THIRD-PARTY-NOTICES.txt"
   ],
   "bugs": "https://github.com/project-fusion/fusion/issues",
   "cpu": [

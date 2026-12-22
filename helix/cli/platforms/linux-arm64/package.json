@@ -10,7 +10,8 @@
     "url": "git+https://github.com/project-fusion/fusion.git"
   },
   "files": [
-    "helix"
+    "helix",
+    "THIRD-PARTY-NOTICES.txt"
   ],
   "bugs": "https://github.com/project-fusion/fusion/issues",
   "cpu": [
