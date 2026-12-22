@@ -1,7 +1,9 @@
 import { findSitePage, sitePageSources } from '@fusion.dev/insights'
 import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
+import { Byline } from '@/components/byline/byline'
 import { DocumentPage } from '@/components/document-page/document-page'
+import { PublishedOn } from '@/components/published-on/published-on'
 import { formatDate } from '@/content/insights'
 import { renderDocument } from '@/utils/mdx/mdx'
 import { pageMetadata } from '@/utils/metadata/metadata'
@@ -40,12 +42,17 @@ export async function MdxPage({ path, shape }: { path: string; shape: PageShape 
     <DocumentPage
       body={source ? await renderDocument(source) : null}
       centered={shape.centered}
+      footer={page.author ? <Byline author={page.author} /> : undefined}
       hero={shape.hero}
       kicker={shape.centered ? undefined : page.kicker}
       lede={page.lede}
       meta={
         shape.meta ??
-        (page.updated ? (
+        (page.date ? (
+          <helix-text emphasis="muted" scale="caption">
+            <PublishedOn date={page.date}>{formatDate(page.date)}</PublishedOn>
+          </helix-text>
+        ) : page.updated ? (
           <helix-text emphasis="muted" scale="caption">
             Last updated {formatDate(page.updated)}
           </helix-text>
@@ -65,5 +72,7 @@ export function mdxPageMetadata(path: string) {
     description: page?.description ?? '',
     path,
     title: page?.title ?? '',
+    /* A page with a date and an author is a piece of writing, as an insight is. */
+    type: page?.date && page.author ? 'article' : 'website',
   })
 }

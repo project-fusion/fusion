@@ -104,7 +104,18 @@ const literal = (entry, keys) =>
     '  },',
   ].join('\n')
 
-const PAGE_KEYS = ['appends', 'description', 'kicker', 'lede', 'path', 'slug', 'title', 'updated']
+const PAGE_KEYS = [
+  'appends',
+  'author',
+  'date',
+  'description',
+  'kicker',
+  'lede',
+  'path',
+  'slug',
+  'title',
+  'updated',
+]
 const ESSAY_KEYS = [
   'author',
   'date',
