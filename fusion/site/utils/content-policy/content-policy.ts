@@ -29,8 +29,10 @@ export function contentPolicy(development = process.env.NODE_ENV === 'developmen
     "img-src 'self' data: blob: https://tiles.fusion.dev https://s3.amazonaws.com",
     "font-src 'self' data:",
     /* app.fusion.dev for the account's name in the menu, from `/auth/presence`
-       (`components/site-account`), and nothing else of the app's. */
-    "connect-src 'self' https://tiles.fusion.dev https://s3.amazonaws.com https://app.fusion.dev",
+       (`components/site-account`), and nothing else of the app's.
+       tiles.openfreemap.org is where Helix reads the map from when
+       tiles.fusion.dev fails (`OPENFREEMAP_TILES`). */
+    "connect-src 'self' https://tiles.fusion.dev https://tiles.openfreemap.org https://s3.amazonaws.com https://app.fusion.dev",
     "worker-src 'self' blob:",
     "frame-src 'self'",
     "frame-ancestors 'self'",
