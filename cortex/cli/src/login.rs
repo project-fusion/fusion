@@ -24,7 +24,8 @@ use aws_lc_rs::{
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use chrono::{DateTime, Utc};
 use fusion_cortex_core::Error;
-use fusion_cortex_engram::shared::{client, private, Shared};
+use fusion_cortex_engram::shared::{client, private, Membership, Shared};
+use fusion_cortex_recall::label::printable;
 use fusion_rules::error::{Failure, Outcome};
 
 use crate::memory::Copier;
@@ -44,12 +45,16 @@ pub const PORTS: [u16; 3] = [47_310, 47_311, 47_312];
 /// How long `login` waits for the browser.
 const WAIT: Duration = Duration::from_secs(300);
 
+/// The service `cortex login` signs in to where the config file names none:
+/// Fusion's own.
+pub const SERVICE: &str = "https://memory.fusion.dev";
+
 /// How close to its end an access token is refreshed.
 const MARGIN: chrono::TimeDelta = chrono::TimeDelta::seconds(60);
 
 /// Where an organization's shared memory is, from the config file's `shared`
 /// object.
-#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Place {
     /// The page a person decides requests on, in their own session.
@@ -145,7 +150,14 @@ impl fmt::Debug for Credentials {
 #[derive(Debug, Serialize)]
 pub struct Signed {
     pub organization: Uuid,
+    /// The organization's name, where the service listed it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub service: String,
+    /// The config file the organization was written to, where this sign-in
+    /// chose it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub config: Option<PathBuf>,
 }
 
 /// What `logout` reports.
@@ -288,6 +300,154 @@ fn credentials_path(data: &Path) -> PathBuf {
 /// [`Failure`] where every port is taken, the sign-in is refused or not made
 /// in time, or the service refuses the tokens.
 pub async fn login(place: &Place, data: &Path, show: impl FnOnce(&str)) -> Outcome<Signed> {
+    let tokens = browse(place, show).await?;
+    keep(place, tokens, data).await?;
+    Ok(Signed {
+        organization: place.organization,
+        name: None,
+        service: place.service.clone(),
+        config: None,
+    })
+}
+
+/// Signs in to the service at `service` with nothing configured: asks the
+/// service how, signs in, and takes the organization `wanted` names by its id
+/// or its name, the only one there is, or the one `choose` picks. Returns the
+/// place to keep in the config file.
+///
+/// **The service named is the one that gets the sign-in.** It says which
+/// platform to sign in at, so the caller names it to the person first.
+///
+/// # Errors
+///
+/// [`Failure`] as [`login`], and where the service does not say how to sign
+/// in, or no organization is chosen. A sign-in that ends without one is ended
+/// at the platform too.
+pub async fn set_up(
+    service: &str,
+    wanted: Option<&str>,
+    data: &Path,
+    show: impl FnOnce(&str),
+    choose: impl FnOnce(&[Membership]) -> Outcome<usize>,
+) -> Outcome<(Place, Signed)> {
+    let service = service.trim().trim_end_matches('/');
+    if !private(service) {
+        return Err(Failure::input(
+            format!("the service {service} is not https"),
+            "a token is never sent in the clear",
+        ));
+    }
+    let door = Shared::door(service).await.map_err(|error| match error {
+        Error::Transport(why) => Failure::input(format!("cannot reach {service}"), why),
+        other => Failure::input(
+            format!("{service} does not say how to sign in"),
+            other.to_string(),
+        )
+        .hint("name the service with --service, or write a shared object in the config file"),
+    })?;
+    let mut place = Place {
+        approvals: door.approvals,
+        client: door.client,
+        issuer: door.issuer,
+        organization: Uuid::nil(),
+        ports: ports(),
+        service: service.to_owned(),
+    };
+    let tokens = browse(&place, show).await?;
+    let chosen = match Shared::memberships(service, &tokens.access).await {
+        Ok(listed) => pick(&listed, wanted, choose).map(|at| listed[at].clone()),
+        Err(error) => Err(refused_by_service(&error)),
+    };
+    let chosen = match chosen {
+        Ok(chosen) => chosen,
+        Err(failure) => {
+            end(credentials(&place, tokens)).await;
+            return Err(failure);
+        }
+    };
+    place.organization = chosen.id;
+    place.approvals = format!("{}/{}", place.approvals.trim_end_matches('/'), chosen.id);
+    keep(&place, tokens, data).await?;
+    let signed = Signed {
+        organization: chosen.id,
+        name: Some(printable(&chosen.name)),
+        service: place.service.clone(),
+        config: None,
+    };
+    Ok((place, signed))
+}
+
+/// Which of `listed` to sign in to: the one `wanted` names, the only one, or
+/// the one `choose` picks.
+fn pick(
+    listed: &[Membership],
+    wanted: Option<&str>,
+    choose: impl FnOnce(&[Membership]) -> Outcome<usize>,
+) -> Outcome<usize> {
+    if listed.is_empty() {
+        return Err(Failure::input(
+            "no team memory to sign in to",
+            "your account belongs to no organization with team memory",
+        )
+        .hint("ask an owner to add you, or add team memory in the organization's settings"));
+    }
+    let Some(wanted) = wanted.map(str::trim) else {
+        return if listed.len() == 1 {
+            Ok(0)
+        } else {
+            choose(listed)
+        };
+    };
+    // An id names one organization. A name is its owner's to choose, so two
+    // can share one, and then only the id tells them apart.
+    if let Some(at) = listed
+        .iter()
+        .position(|one| one.id.to_string().eq_ignore_ascii_case(wanted))
+    {
+        return Ok(at);
+    }
+    let named: Vec<usize> = (0..listed.len())
+        .filter(|&at| listed[at].name.trim().to_lowercase() == wanted.to_lowercase())
+        .collect();
+    match named.as_slice() {
+        [at] => Ok(*at),
+        [] => Err(Failure::input(
+            format!("no organization of yours is named {}", printable(wanted)),
+            "it has no team memory, or you are not a member of it",
+        )
+        .choices(listed.iter().map(described).collect())),
+        _ => Err(Failure::input(
+            format!(
+                "{} of your organizations are named {}",
+                named.len(),
+                printable(wanted)
+            ),
+            "name one by its id",
+        )
+        .choices(named.iter().map(|&at| described(&listed[at])).collect())),
+    }
+}
+
+/// An organization as a person chooses it: its name, then its id, which no
+/// name can imitate.
+#[must_use]
+pub fn described(one: &Membership) -> String {
+    let name: String = printable(&one.name)
+        .chars()
+        .map(|character| {
+            if character.is_whitespace() {
+                ' '
+            } else {
+                character
+            }
+        })
+        .take(80)
+        .collect();
+    format!("{name} ({})", one.id)
+}
+
+/// The platform's tokens for `place`, from a sign-in in the browser.
+async fn browse(place: &Place, show: impl FnOnce(&str)) -> Outcome<Tokens> {
     place.checked()?;
     let (listener, port) = listen(&place.ports).await?;
     let redirect = format!("http://127.0.0.1:{port}/callback");
@@ -309,7 +469,7 @@ pub async fn login(place: &Place, data: &Path, show: impl FnOnce(&str)) -> Outco
             .hint("cortex login")
         })??;
     drop(listener);
-    let tokens = grant(
+    grant(
         &place.issuer,
         &[
             ("grant_type", "authorization_code"),
@@ -319,8 +479,12 @@ pub async fn login(place: &Place, data: &Path, show: impl FnOnce(&str)) -> Outco
             ("code_verifier", &verifier),
         ],
     )
-    .await?;
-    let mut kept = Credentials {
+    .await
+}
+
+/// `tokens` as the sign-in for `place`, a new one.
+fn credentials(place: &Place, tokens: Tokens) -> Credentials {
+    Credentials {
         access: tokens.access,
         client: place.client,
         expires_at: tokens.expires_at,
@@ -329,10 +493,18 @@ pub async fn login(place: &Place, data: &Path, show: impl FnOnce(&str)) -> Outco
         refresh: tokens.refresh,
         service: place.service.clone(),
         sign_in: Uuid::new_v4(),
-    };
-    Shared::exchange(&place.service, &kept.access, place.organization)
-        .await
-        .map_err(|error| refused_by_service(&error))?;
+    }
+}
+
+/// Keeps `tokens` as the sign-in for `place` in `data`, once its service
+/// accepts them, and ends the sign-in they replace. Tokens the service
+/// refuses are ended at the platform, since nothing here keeps them.
+async fn keep(place: &Place, tokens: Tokens, data: &Path) -> Outcome<()> {
+    let mut kept = credentials(place, tokens);
+    if let Err(error) = Shared::exchange(&place.service, &kept.access, place.organization).await {
+        end(kept).await;
+        return Err(refused_by_service(&error));
+    }
     let lock = lock(data).await?;
     let old = read_loose(data);
     // Signing in again to the same organization is the same sign-in to the
@@ -355,10 +527,7 @@ pub async fn login(place: &Place, data: &Path, show: impl FnOnce(&str)) -> Outco
     if let Some(old) = old.filter(|old| old.refresh != kept.refresh) {
         end(old).await;
     }
-    Ok(Signed {
-        organization: place.organization,
-        service: place.service.clone(),
-    })
+    Ok(())
 }
 
 /// The organization's memory at `place`, with a fresh service token from the
@@ -566,7 +735,10 @@ fn refused_by_service(error: &Error) -> Failure {
             "it is not a member's, or it has ended",
         )
         .hint("cortex login"),
-        other => Failure::input("cannot reach the shared memory service", other.to_string()),
+        Error::Transport(why) => {
+            Failure::input("cannot reach the shared memory service", why.clone())
+        }
+        other => Failure::input("the shared memory service refused", other.to_string()),
     }
 }
 

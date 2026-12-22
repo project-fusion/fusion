@@ -116,6 +116,51 @@ pub struct Recall {
     pub facts: Vec<Recalled>,
 }
 
+/// How a client signs in to a service, and where a person approves, as the
+/// service itself says it.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+pub struct Door {
+    /// The page requests are decided on, before the organization's id.
+    pub approvals: String,
+    /// The Cortex client's id at the platform.
+    pub client: Uuid,
+    /// The platform's sign-in, which serves `/oauth/authorize` and
+    /// `/oauth/token` under it.
+    pub issuer: String,
+}
+
+/// An organization with shared memory the signed-in person belongs to.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+pub struct Membership {
+    pub id: Uuid,
+    /// The name its owner gave it: text to show, never to act on.
+    pub name: String,
+}
+
+/// A source that writes into the organization's shared memory, as an owner
+/// or admin approved it.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Source {
+    pub name: String,
+    /// The scopes it writes into.
+    #[serde(default)]
+    pub scopes: Vec<Value>,
+    /// The kinds of item it sends, such as `decision`.
+    #[serde(default)]
+    pub kinds: Vec<String>,
+    /// The kinds an owner or admin trusts from it without a person's yes on
+    /// each.
+    #[serde(default)]
+    pub trusted_kinds: Vec<String>,
+    #[serde(default)]
+    pub paused: bool,
+    /// How many items it holds.
+    #[serde(default)]
+    pub items: i64,
+    #[serde(default)]
+    pub last_written: Option<DateTime<Utc>>,
+}
+
 /// A page of facts, and where the change stream stood when it was read.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Page {
@@ -258,6 +303,39 @@ impl Shared {
         Ok(shared)
     }
 
+    /// How to sign in to the service at `base`, which it says to anyone:
+    /// `GET /v1/sign-in`. Nothing is sent but the question.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Transport`] where the service cannot be reached, and
+    /// [`Error::Storage`] where it does not say, or `base` is not `https`.
+    pub async fn door(base: impl Into<String>) -> Result<Door> {
+        let asking = Self::new(base, Uuid::nil(), "")?;
+        let answer = asking
+            .send(reqwest::Method::GET, "/v1/sign-in", None)
+            .await?;
+        serde_json::from_value(answer)
+            .map_err(|error| Error::Storage(format!("the service's sign-in did not read: {error}")))
+    }
+
+    /// The organizations with shared memory at the service `base` that the
+    /// person signed in with `platform`, a sign-in of the Cortex client,
+    /// belongs to.
+    ///
+    /// # Errors
+    ///
+    /// What the service answers.
+    pub async fn memberships(base: impl Into<String>, platform: &str) -> Result<Vec<Membership>> {
+        let asking = Self::new(base, Uuid::nil(), platform)?;
+        let answer = asking
+            .send(reqwest::Method::GET, "/v1/organizations", None)
+            .await?;
+        serde_json::from_value(answer["organizations"].clone()).map_err(|error| {
+            Error::Storage(format!("the service's organizations did not read: {error}"))
+        })
+    }
+
     /// Asks the organization's owners and admins to approve a source whose
     /// writer is this sign-in, with the platform's own `platform` token:
     /// `POST /v1/source-requests`. The service takes who asks from the
@@ -304,10 +382,10 @@ impl Shared {
         path: &str,
         body: Option<Value>,
     ) -> Result<Value> {
-        let mut request = self
-            .client
-            .request(method, format!("{}{path}", self.base))
-            .bearer_auth(&self.token);
+        let mut request = self.client.request(method, format!("{}{path}", self.base));
+        if !self.token.is_empty() {
+            request = request.bearer_auth(&self.token);
+        }
         if let Some(body) = body {
             request = request
                 .header("content-type", "application/json")
@@ -488,6 +566,31 @@ impl Shared {
             ranking: answer["ranking"].as_str().unwrap_or("meaning").to_owned(),
             facts,
         })
+    }
+
+    /// The fact `fact`, the episodes it rests on and the ones that said it
+    /// again, as the service gives them: each episode's text is what its
+    /// writer wrote, untrusted unless its `trust` says otherwise.
+    ///
+    /// # Errors
+    ///
+    /// What the service answers.
+    pub async fn why(&self, fact: Id) -> Result<Value> {
+        self.organization_call(reqwest::Method::GET, &format!("facts/{}/why", fact.0), None)
+            .await
+    }
+
+    /// The sources approved to write into the organization's shared memory.
+    ///
+    /// # Errors
+    ///
+    /// What the service answers.
+    pub async fn sources(&self) -> Result<Vec<Source>> {
+        let answer = self
+            .organization_call(reqwest::Method::GET, "sources", None)
+            .await?;
+        serde_json::from_value(answer["sources"].clone())
+            .map_err(|error| Error::Storage(format!("the service's sources did not read: {error}")))
     }
 
     /// Which of `facts`, at most 500, the organization no longer holds: each

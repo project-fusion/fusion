@@ -37,7 +37,8 @@ mod wake;
 mod worker;
 
 pub use authorize::{
-    Authorizer, Member, Organization, Refusal, Role, VercelRun, Workflow, CONFIRM_WITHIN,
+    Authorizer, Member, Membership, Memberships, Organization, Refusal, Role, VercelRun, Workflow,
+    CONFIRM_WITHIN,
 };
 pub use http::{serve, Body, Server, RECHECK};
 pub use requests::{marks, Purpose, APPROVALS, DECIDED_KEPT, EXPIRY, ITEMS, OPEN, TEXT};

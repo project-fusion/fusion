@@ -59,6 +59,25 @@ pub struct Organization {
     pub facts: usize,
 }
 
+/// An organization with hosted memory a person belongs to, as a sign-in
+/// that has not chosen one yet is told of it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Membership {
+    pub id: Uuid,
+    /// The organization's name, which its owner wrote.
+    pub name: String,
+    pub role: Role,
+}
+
+/// Every organization a platform sign-in may choose, and the client the
+/// sign-in was issued to, which the service itself checks as it checks
+/// [`Member::client`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Memberships {
+    pub client: Option<String>,
+    pub organizations: Vec<Membership>,
+}
+
 /// Why a request is refused, as an HTTP status, a stable code a client may
 /// match, and a sentence a person may read.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -167,6 +186,21 @@ pub trait Authorizer: Send + Sync {
     /// A [`Refusal`]: `signed_out` for a token that does not hold or that was
     /// issued to a client, `forbidden` for one who is not a member.
     async fn viewer(&self, token: &str, organization: Uuid) -> Result<Member, Refusal>;
+
+    /// The organizations with hosted memory the person a platform sign-in
+    /// token proves is a member of now, and no other: what `cortex login`
+    /// offers to choose from. A host that cannot list them refuses, and a
+    /// person then names their organization themselves.
+    ///
+    /// # Errors
+    ///
+    /// A [`Refusal`]: `signed_out` for a token that does not hold.
+    async fn memberships(&self, token: &str) -> Result<Memberships, Refusal> {
+        let _ = token;
+        Err(Refusal::not_found(
+            "This service does not list your organizations.",
+        ))
+    }
 
     /// Whether `account` is still a member of `organization`, and in which
     /// role: asked again on every request the service's own token carries.

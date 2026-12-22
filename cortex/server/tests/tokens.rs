@@ -11,7 +11,8 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use chrono::{DateTime, Duration, Utc};
 use fusion_cortex_core::postgres::Database;
 use fusion_cortex_server::{
-    Authorizer, Claims, Keys, Kind, Member, Organization, Refusal, Role, Server, Stores, LIFETIME,
+    Authorizer, Claims, Keys, Kind, Member, Membership, Memberships, Organization, Refusal, Role,
+    Server, Stores, LIFETIME,
 };
 use http_body_util::BodyExt;
 use hyper::{body::Bytes, Request, StatusCode};
@@ -90,6 +91,29 @@ impl Authorizer for Platform {
 
     async fn still(&self, account: &str, organization: Uuid) -> Result<Role, Refusal> {
         self.still_of(account, organization)
+    }
+
+    async fn memberships(&self, token: &str) -> Result<Memberships, Refusal> {
+        let sign_in = self
+            .sign_ins
+            .get(token)
+            .ok_or_else(|| Refusal::signed_out("No such sign-in."))?;
+        let organizations = self
+            .members
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|((account, _), _)| *account == sign_in.account)
+            .map(|((_, id), role)| Membership {
+                id: *id,
+                name: "Acme".to_owned(),
+                role: *role,
+            })
+            .collect();
+        Ok(Memberships {
+            client: sign_in.client.clone(),
+            organizations,
+        })
     }
 
     async fn organization(&self, organization: Uuid) -> Result<Organization, Refusal> {
@@ -537,4 +561,68 @@ async fn a_rotated_key_checks_its_tokens_until_it_is_dropped() {
         let status = me(&service.server, named, &issued).await.0;
         assert_eq!(status == StatusCode::OK, holds, "{status}");
     }
+}
+
+async fn get(server: &Server, path: &str, bearer: Option<&str>) -> (StatusCode, Value) {
+    let mut request = Request::get(path);
+    if let Some(bearer) = bearer {
+        request = request.header("authorization", format!("Bearer {bearer}"));
+    }
+    call(server, request.body(Bytes::new()).unwrap()).await
+}
+
+#[tokio::test]
+async fn a_service_says_how_to_sign_in_only_where_its_host_told_it() {
+    let world = world(keys("k1"));
+    let (status, _) = get(&world.server, "/v1/sign-in", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let server = world.server.signing_in(
+        "https://auth.example.com/auth/v1",
+        "https://app.example.com/memory",
+    );
+    let (status, door) = get(&server, "/v1/sign-in", None).await;
+    assert_eq!(status, StatusCode::OK, "{door}");
+    assert_eq!(door["client"], CORTEX);
+    assert_eq!(door["issuer"], "https://auth.example.com/auth/v1");
+    assert_eq!(door["approvals"], "https://app.example.com/memory");
+}
+
+#[tokio::test]
+async fn only_the_cortex_client_lists_the_organizations_a_person_belongs_to() {
+    let world = world(keys("k1"));
+    let elsewhere = Uuid::now_v7();
+    world
+        .platform
+        .members
+        .lock()
+        .unwrap()
+        .insert(("bob".to_owned(), elsewhere), Role::Owner);
+    let (status, listed) = get(&world.server, "/v1/organizations", Some("cli-alice")).await;
+    assert_eq!(status, StatusCode::OK, "{listed}");
+    let mut ids: Vec<&str> = listed["organizations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["id"].as_str().unwrap())
+        .collect();
+    ids.sort_unstable();
+    let mut mine = [world.acme.to_string(), world.globex.to_string()];
+    mine.sort_unstable();
+    assert_eq!(ids, mine, "her own, and not the one bob is in");
+    assert_eq!(listed["organizations"][0]["role"], "member");
+
+    for bearer in [
+        None,
+        Some("folio-alice"),
+        Some("page-alice"),
+        Some("nobody"),
+    ] {
+        let (status, refused) = get(&world.server, "/v1/organizations", bearer).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{bearer:?} {refused}");
+    }
+    // The service's own token is not a platform sign-in.
+    let (_, answer) = exchange(&world.server, "/v1/token", Some("cli-alice"), world.acme).await;
+    let (status, _) = get(&world.server, "/v1/organizations", Some(&token(&answer))).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
 }

@@ -206,15 +206,75 @@ pub fn scope_text(scope: &Scope) -> String {
     }
 }
 
+/// The config file `path` names, or `config.json` in your config directory
+/// where it names none.
+fn config_path(path: Option<&Path>) -> Option<PathBuf> {
+    path.map(Path::to_path_buf)
+        .or_else(|| Some(config_dir()?.join("cortex").join("config.json")))
+}
+
+/// Writes `place` as the `shared` object of the config file `path` names, or
+/// of the one in your config directory, made where there is none. Every other
+/// field stays as it is. Returns the file.
+///
+/// # Errors
+///
+/// [`Failure`] where the file does not parse or cannot be written.
+pub fn keep_shared(path: Option<&Path>, place: &crate::login::Place) -> Outcome<PathBuf> {
+    let path = config_path(path).ok_or_else(|| {
+        Failure::input("no place for a config file", "there is no home directory")
+            .hint("cortex login --config <file>")
+    })?;
+    let cannot = |error: &std::io::Error| {
+        Failure::input(
+            format!("cannot write {}", path.display()),
+            error.to_string().to_lowercase(),
+        )
+    };
+    let mut fields = match std::fs::read_to_string(&path) {
+        Ok(text) => serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&text)
+            .map_err(|error| {
+                Failure::input(
+                    format!("{} is not a Cortex config", path.display()),
+                    error.to_string(),
+                )
+            })?,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => serde_json::Map::new(),
+        Err(error) => return Err(cannot(&error)),
+    };
+    let shared = serde_json::to_value(place)
+        .map_err(|error| Failure::input("cannot write the config file", error.to_string()))?;
+    fields.insert("shared".to_owned(), shared);
+    let mut text = serde_json::to_string_pretty(&fields)
+        .map_err(|error| Failure::input("cannot write the config file", error.to_string()))?;
+    text.push('\n');
+    if let Some(dir) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir).map_err(|error| cannot(&error))?;
+    }
+    // Written whole beside the file, then moved over it, so a write that
+    // stops midway leaves the settings as they were. A link, as dotfiles
+    // keep one, is followed, so the file it names changes and it stays.
+    let target = path.canonicalize().unwrap_or_else(|_| path.clone());
+    let temporary = target.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+    let written = std::fs::write(&temporary, text)
+        .and_then(|()| match std::fs::metadata(&target) {
+            Ok(held) => std::fs::set_permissions(&temporary, held.permissions()),
+            Err(_) => Ok(()),
+        })
+        .and_then(|()| std::fs::rename(&temporary, &target));
+    if let Err(error) = written {
+        let _ = std::fs::remove_file(&temporary);
+        return Err(cannot(&error));
+    }
+    Ok(path)
+}
+
 /// The config file `path` names, or the one in your config directory, or
 /// none.
 fn read_config(path: Option<&Path>) -> Outcome<File> {
-    let (path, named) = match path {
-        Some(path) => (path.to_path_buf(), true),
-        None => match config_dir() {
-            Some(dir) => (dir.join("cortex").join("config.json"), false),
-            None => return Ok(File::default()),
-        },
+    let named = path.is_some();
+    let Some(path) = config_path(path) else {
+        return Ok(File::default());
     };
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
@@ -323,5 +383,43 @@ mod tests {
         );
         assert_eq!(settings.provider.name, "ollama");
         assert_eq!(settings.embedder.unwrap().name, "ollama");
+    }
+
+    #[test]
+    fn keeping_an_organization_changes_nothing_else_in_the_config() {
+        let dir = std::env::temp_dir().join(format!("cortex-config-{}", uuid::Uuid::new_v4()));
+        let path = dir.join("cortex").join("config.json");
+        let place = crate::login::Place {
+            approvals: "https://app.example.com/memory/7".to_owned(),
+            client: uuid::Uuid::from_u128(1),
+            issuer: "https://auth.example.com/auth/v1".to_owned(),
+            organization: uuid::Uuid::from_u128(7),
+            ports: crate::login::PORTS.to_vec(),
+            service: "https://memory.example.com".to_owned(),
+        };
+        // No file and no folder yet.
+        keep_shared(Some(&path), &place).unwrap();
+        assert_eq!(
+            read_config(Some(&path)).unwrap().shared,
+            Some(place.clone())
+        );
+
+        std::fs::write(&path, r#"{ "scope": "project:checkout", "model": "m" }"#).unwrap();
+        keep_shared(Some(&path), &place).unwrap();
+        let file = read_config(Some(&path)).unwrap();
+        assert_eq!(file.scope.as_deref(), Some("project:checkout"));
+        assert_eq!(file.model.as_deref(), Some("m"));
+        assert_eq!(file.shared, Some(place.clone()));
+
+        // A file that does not parse is left as it is.
+        std::fs::write(&path, "{ not json").unwrap();
+        assert!(keep_shared(Some(&path), &place).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not json");
+        assert_eq!(
+            std::fs::read_dir(path.parent().unwrap()).unwrap().count(),
+            1,
+            "no half write is left"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
