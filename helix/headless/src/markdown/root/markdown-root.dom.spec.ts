@@ -226,6 +226,19 @@ describe('markdown', () => {
     }
   })
 
+  test('draws again where the markup was served as text or in a comment', () => {
+    for (const served of [
+      document.createTextNode('<p>a</p>'),
+      document.createComment('<p>a</p>'),
+    ]) {
+      const host = document.createElement('div')
+      host.append(served)
+      new MarkdownWriter(host).write('a', true)
+      expect(host.innerHTML).toBe('<p>a</p>')
+      expect(host.children.length).toBe(1)
+    }
+  })
+
   /* WebKit's parser cuts a text this long in two. Cut by hand as well, since
      nothing else here does. */
   test('takes over a served text a browser split, and adds to its end', async () => {
