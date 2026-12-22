@@ -109,6 +109,12 @@ describe('the frame', () => {
     expect(part(element, 'summary')?.textContent).toContain('5 bars')
   })
 
+  test('its words keep their own spacing, whatever the page sets', async () => {
+    const drawing = part(await plot(), 'drawing')
+    expect(drawing?.getAttribute('letter-spacing')).toBe('normal')
+    expect(drawing?.getAttribute('word-spacing')).toBe('normal')
+  })
+
   test('says what it shows in a sentence', async () => {
     const element = await plot()
     expect(part(element, 'summary')?.textContent).toBe(

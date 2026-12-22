@@ -331,7 +331,15 @@ export const turned = (camera: Camera, across: number, up: number): Camera => ({
   turn: camera.turn + across * VIEW_STEP,
 })
 
-/** The box's grid, its numbers, and its measures' names, drawn first so every reading stands in front of them. */
+/**
+ * The box's grid, its numbers, and its measures' names, drawn first so every
+ * reading stands in front of them.
+ *
+ * **The `<svg>` it goes in resets the page's letter and word spacing.** A page's
+ * spacing is inherited as a length in pixels, and a pixel here is a unit of the
+ * `viewBox`, which draws about forty pixels wide: at -0.2px each letter was
+ * drawn before the last, and "Central" came out backwards and 110px wide.
+ */
 export const drawBox = (view: BoxView): SVGTemplateResult =>
   svg`<path d=${view.grid} part="grid"></path>${view.labels.map((label) =>
     label.name

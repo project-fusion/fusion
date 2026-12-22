@@ -654,9 +654,11 @@ export class HelixHeadlessSpatialSurfaceChart extends MixinChartStatus(
     const short = (value: number): number => Math.round(value * 1000) / 1000
     return html`<div aria-hidden="true" dir="ltr" ?hidden=${this.rendered} part="fallback">
       <svg
+        letter-spacing="normal"
         part="drawing"
         preserveAspectRatio="xMidYMid meet"
         viewBox="${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}"
+        word-spacing="normal"
         xmlns="http://www.w3.org/2000/svg"
         @click=${this.drag.click}
         @pointercancel=${this.onDrawingCancel}

@@ -100,6 +100,12 @@ describe('the frame', () => {
     const slot = part(element, 'plot')?.querySelector('slot')
     expect(slot?.assignedElements()[0]?.className).toBe('box')
   })
+
+  test('its words keep their own spacing, whatever the page sets', async () => {
+    const drawing = part(await plot(), 'drawing')
+    expect(drawing?.getAttribute('letter-spacing')).toBe('normal')
+    expect(drawing?.getAttribute('word-spacing')).toBe('normal')
+  })
 })
 
 describe('the contours', () => {
