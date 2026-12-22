@@ -39,6 +39,17 @@
  * and docs page in the footer, and they are swapped for React's before either
  * comparison. Nothing else may differ.
  *
+ * **Every page has no Helix diagnostics findings.** A template's own overview
+ * opened with two warnings about Helix's stylesheet in 0.313.0, the first thing
+ * a new project printed, and nothing here had read it.
+ *
+ * **And a Next.js app written from the docs builds.** A template is wired by
+ * hand, so it can be right where the docs are wrong: in 0.313.0 the typings
+ * import the React page asked for stopped `next build` with an error that did
+ * not name Helix, while the Next.js template built. So one more app is written
+ * from the code blocks of the Installation and React pages, built with
+ * Turbopack and with webpack, and opened.
+ *
  * Run `bun run build` and `bun run analyze` first; the tarballs are packed from
  * `dist`.
  *
@@ -58,7 +69,8 @@ import {
 } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
-import { extname, join, relative } from 'node:path'
+import { dirname, extname, join, relative } from 'node:path'
+import { blockUnder, splitMarkup } from '@fusion.dev/scripts/doc-blocks'
 import { awaitStill, awaitUpgrades } from '@fusion.dev/scripts/settle'
 import { manifests, publishes, root } from '@fusion.dev/scripts/workspace'
 import pixelmatch from 'pixelmatch'
@@ -105,10 +117,8 @@ const templates = named.filter(
 const failed = []
 /** Each template that built, by id, and where its project is. */
 const built = new Map()
-for (const id of templates) {
-  const project = join(scratch, id)
-  run('bun', ['run', 'helix', 'new', 'meridian', '--template', id, '--into', project], root)
-
+/** Points a project's `@fusion.dev` packages at the tarballs. */
+const fromTarballs = (project) => {
   const file = join(project, 'package.json')
   const manifest = JSON.parse(readFileSync(file, 'utf8'))
   for (const section of ['dependencies', 'devDependencies']) {
@@ -120,6 +130,12 @@ for (const id of templates) {
   }
   manifest.overrides = overrides
   writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`)
+}
+
+for (const id of templates) {
+  const project = join(scratch, id)
+  run('bun', ['run', 'helix', 'new', 'meridian', '--template', id, '--into', project], root)
+  fromTarballs(project)
 
   try {
     run('bun', ['install'], project)
@@ -291,8 +307,13 @@ const serve = async (id, project) => {
     await new Promise((done) => server.listen(0, '127.0.0.1', done))
     return { origin: `http://127.0.0.1:${server.address().port}`, stop: () => server.close() }
   }
+  return start(id, project, how.started)
+}
+
+/** Starts a project's own server, and says where once it answers. */
+const start = async (id, project, command) => {
   const port = await freePort()
-  const child = spawn('bun', [...how.started, String(port)], { cwd: project, stdio: 'ignore' })
+  const child = spawn('bun', [...command, String(port)], { cwd: project, stdio: 'ignore' })
   const origin = `http://127.0.0.1:${port}`
   for (let waited = 0; ; waited += 250) {
     try {
@@ -497,12 +518,45 @@ const picture = async (id, url, shot) => {
   }
 }
 
+/** The collector a project installed, with the lint data of its Helix, as one script for a page. */
+const collectorOf = async (project) => {
+  const entry = join(project, 'collector.ts')
+  writeFileSync(
+    entry,
+    `import { diagnose } from '@fusion.dev/helix-diagnostics'
+import lint from '@fusion.dev/helix/lint.json'
+globalThis.helixFindings = () => diagnose({ environment: 'ci', tiers: [{ lint }] }).findings
+`,
+  )
+  const bundle = await Bun.build({
+    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+    entrypoints: [entry],
+    format: 'iife',
+    target: 'browser',
+  })
+  rmSync(entry)
+  return bundle.outputs[0].text()
+}
+
+/** What Helix diagnostics says of an open page, as a developer would read it. */
+const diagnosed = async (tab, collector) => {
+  await tab.addScriptTag({ content: collector })
+  const found = await tab.evaluate(() => globalThis.helixFindings())
+  return found
+    .filter((finding) => finding.severity !== 'info')
+    .map((finding) => `diagnostics, ${finding.severity} ${finding.kind}: ${finding.message}`)
+}
+
 /** Every route's record and pictures for one template, served at `origin`. */
 const take = async (id, origin) => {
+  const collector = await collectorOf(built.get(id))
   const routes = {}
   for (const route of ROUTES) {
     const url = address(id, origin, route)
     const taken = { problems: [], record: null, shots: {}, url }
+    const read = await open(url, SHOTS[0])
+    taken.problems.push(...(await diagnosed(read.tab, collector)))
+    await read.tab.close()
     for (const shot of SHOTS) {
       const { shot: png, tab, thrown, undefinedTags } = await picture(id, url, shot)
       if (shot === SHOTS[0]) {
@@ -597,10 +651,144 @@ if (built.has(REFERENCE) && built.size > 1) {
     console.log(`  ${id}: ${differed === 0 ? 'renders as React on Vite does' : 'differs'}`)
   }
 }
+
+/* ------------------------------------------------- an app from the docs */
+
+/** The versions of Next.js, React and TypeScript come from this template. */
+const NEXT = 'react-nextjs'
+
+/**
+ * Writes a Next.js app from the code blocks of the docs, and nothing of a
+ * template's but its dependencies on Next.js, React and TypeScript.
+ *
+ * The typings are imported in a declaration file, as the page says, and in the
+ * layout, which is where a reader who skims it puts them.
+ */
+const writeDocumented = (project) => {
+  const page = (name) => readFileSync(join(root, `helix/docs/content/${name}.mdx`), 'utf8')
+  const installation = page('installation')
+  const react = page('react')
+  const typings = blockUnder(react, 'React')
+  const rows = splitMarkup(blockUnder(react, 'Object and Function Properties'))
+  const served = splitMarkup(blockUnder(react, 'Object and Function Properties', 1))
+  const template = join(root, 'helix/templates/templates', NEXT)
+  const manifest = JSON.parse(readFileSync(join(template, 'package.json'), 'utf8'))
+  const others = (section) =>
+    Object.fromEntries(Object.entries(section).filter(([name]) => !name.startsWith('@fusion.dev/')))
+  const helix = Object.fromEntries(
+    ['helix', 'helix-diagnostics', 'helix-styles'].map((name) => [`@fusion.dev/${name}`, 'latest']),
+  )
+  const table = (body, before = '') => `const rows = [
+  { location: 'Lisbon', name: 'Ada Rivera', team: 'Design' },
+  { location: 'Oslo', name: 'Sam Ortiz', team: 'Support' },
+]
+
+export default function Page() {
+  ${before}
+  return (
+    <>
+      <helix-button>Save</helix-button>
+      ${body}
+    </>
+  )
+}
+`
+  const files = {
+    'app/helix-elements.tsx': `${blockUnder(react, 'Register in a Client Component')}\n${rows.code}\n`,
+    'app/layout.tsx': `import type { ReactNode } from 'react'
+${blockUnder(installation, 'Import the Stylesheets')}
+${typings}
+import { HelixElements } from './helix-elements'
+
+export default function Layout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <HelixElements />
+        {children}
+      </body>
+    </html>
+  )
+}
+`,
+    'app/page.tsx': table(rows.markup),
+    'app/served/page.tsx': table(served.markup, served.code),
+    'helix-jsx.d.ts': typings,
+    'package.json': JSON.stringify({
+      ...JSON.parse(blockUnder(installation, 'Set the Browsers Your CSS Is Built For', 1)),
+      dependencies: { ...others(manifest.dependencies), ...helix },
+      devDependencies: others(manifest.devDependencies),
+      name: 'documented',
+      private: true,
+      type: 'module',
+    }),
+    'tsconfig.json': readFileSync(join(template, 'tsconfig.json'), 'utf8'),
+  }
+  for (const [name, body] of Object.entries(files)) {
+    mkdirSync(dirname(join(project, name)), { recursive: true })
+    writeFileSync(join(project, name), body)
+  }
+  fromTarballs(project)
+}
+
+/** What is wrong with the app the docs describe, built with one bundler. */
+const documented = async (project, bundler) => {
+  const label = `the app from the docs, with ${bundler}`
+  try {
+    run('bun', ['x', 'next', 'build', `--${bundler}`], project)
+  } catch (error) {
+    const output = `${error.stdout ?? ''}${error.stderr ?? ''}`.trim().split('\n').slice(0, 24)
+    return [`${label}: did not build.\n      ${output.join('\n      ')}`]
+  }
+  const problems = []
+  /* Next.js rewrites `light-dark()` for older browsers unless the project sets
+     its own, and an element with its own `data-color-mode` then draws in the
+     wrong mode, in a production build only. */
+  const chunks = join(project, '.next/static')
+  const sheets = readdirSync(chunks, { recursive: true }).filter((name) => name.endsWith('.css'))
+  if (!sheets.some((name) => readFileSync(join(chunks, name), 'utf8').includes('light-dark('))) {
+    problems.push('the built CSS holds no `light-dark()`')
+  }
+  const collector = await collectorOf(project)
+  const server = await start(label, project, ['x', 'next', 'start', '--port'])
+  try {
+    for (const route of ['/', '/served']) {
+      const { tab, thrown, undefinedTags } = await open(`${server.origin}${route}`, SHOTS[0])
+      const drawn = await tab.evaluate(
+        () =>
+          document
+            .querySelector('helix-data-table')
+            ?.shadowRoot?.querySelectorAll('[part~="body"] [role="row"], [part~="row"]').length ??
+          0,
+      )
+      problems.push(
+        ...thrown.map((error) => `${route}: the page threw: ${error}`),
+        ...undefinedTags.map((tag) => `${route}: ${tag} never defined`),
+        ...(drawn > 0 ? [] : [`${route}: the table drew no rows`]),
+        ...(await diagnosed(tab, collector)).map((problem) => `${route}: ${problem}`),
+      )
+      await tab.close()
+    }
+  } finally {
+    server.stop()
+  }
+  return problems.map((problem) => `${label}: ${problem}`)
+}
+
+if (built.has(NEXT)) {
+  const project = join(scratch, 'documented')
+  writeDocumented(project)
+  run('bun', ['install'], project)
+  for (const bundler of ['turbopack', 'webpack']) {
+    const problems = await documented(project, bundler)
+    findings.push(...problems)
+    console.log(`  docs, ${bundler}: ${problems.length === 0 ? 'builds and opens' : 'fails'}`)
+  }
+}
 await browser.close()
 
 if (findings.length > 0) {
-  console.error(`\ntemplates: ${findings.length} differences.\n\n  ${findings.join('\n\n  ')}\n`)
+  console.error(`\ntemplates: ${findings.length} problems.\n\n  ${findings.join('\n\n  ')}\n`)
   process.exit(1)
 }
 if (built.has(REFERENCE) && built.size > 1) {
