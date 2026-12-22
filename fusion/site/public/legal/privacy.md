@@ -85,7 +85,9 @@ security rules do not allow, it tells us the path of the page, the web address
 of the service it blocked, and the rule. The record does not say who you are.
 
 The site serves its own fonts, so loading a page does not tell a font service
-that you visited.
+that you visited. The theme builder can also load a font stylesheet from an
+address you give it. Your browser then asks that address for it, and so does the
+browser of anyone who opens a link to that theme.
 
 ## Why the Policy Is Short
 
