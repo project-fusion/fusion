@@ -113,7 +113,7 @@ axes](./visual-axes).
 
 | Value | Ground | Backdrop filter |
 | --- | --- | --- |
-| `glass` | `material-panel`: 72% white in light mode, and 72% of the dark ground in dark mode | `material-backdrop`: a 16px blur, 1.25 times the saturation, and a brightness of 1.06 in light and 0.8 in dark. A glass Dialog or Drawer adds a brightness of `material-scrim-lift` |
+| `glass` | `material-panel`: 52% white in light mode, and 52% of the dark ground in dark mode | `material-backdrop`: a 16px blur, 1.25 times the saturation, and a brightness of 1.06 in light and 0.8 in dark. A glass Dialog or Drawer adds a brightness of `material-scrim-lift` |
 | `frosted` | `material-translucent-strong`: 80% of the ground in both modes | A 32px blur, `material-blur-lg`, with no change to saturation |
 | `clear` | `material-clear`: a dark dim of `material-clear-dim`, 45%, in both modes, with light ink | A light blur, half of `material-blur-sm`, and 1.2 times the saturation |
 | `transparent` | None | None |
@@ -140,11 +140,16 @@ with a shadow and needs no backdrop filter.
 
 A translucent surface takes its color from what is behind it, so on a busy
 background it has no visible edge. **Every glass or frosted surface draws
-`material-border` as its edge**: 14% of near-black in light mode and 12% of
+`material-border` as its edge**: 8% of near-black in light mode and 8% of
 white in dark mode, a wash that takes the color of what shows through. Inside a
 glass or frosted surface, `border` and `border-floating` are `material-border`
 too, so the panel's edge and the lines inside it match. The quiet inks are
 raised inside it as well, so muted text stays readable over a busy page.
+
+**Give an important status a solid surface, or an icon with words.** A status
+color on glass keeps its hue, so it has less contrast than body text. Over the
+two hardest backgrounds, light glass on black and dark glass on white, it reads
+about 3.5:1, under the 4.5:1 that text needs. Muted text holds 4.5:1 on both.
 
 ## Where Glass Goes
 
