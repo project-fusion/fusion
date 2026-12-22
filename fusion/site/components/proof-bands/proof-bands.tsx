@@ -1,5 +1,4 @@
 import type { ThemeEngine } from '@fusion.dev/helix-theme'
-import Link from 'next/link'
 import { Band, band } from '@/components/band/band'
 import { Eyebrow } from '@/components/eyebrow/eyebrow'
 import { Lede } from '@/components/lede/lede'
@@ -105,8 +104,10 @@ export async function ProofBands({ engine }: { engine: ThemeEngine }) {
             </helix-list-item>
           </helix-list>
           <helix-flex class={styles.surfaces} data-density="sm" gap="lg" wrap>
+            {/* Files rather than pages, so plain links: `Link` asks for each as
+                a page before it is pressed, which for a file is a 404. */}
             {AGENT_SURFACES.map((surface) => (
-              <Link
+              <a
                 className={styles.surface}
                 data-link="quiet"
                 href={surface.href}
@@ -114,7 +115,7 @@ export async function ProofBands({ engine }: { engine: ThemeEngine }) {
               >
                 {surface.label}
                 <helix-icon name="arrow-right"></helix-icon>
-              </Link>
+              </a>
             ))}
           </helix-flex>
         </div>
