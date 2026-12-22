@@ -2,8 +2,8 @@
 description: What you may and may not do with the sandbox and the theme builder.
 kicker: Legal
 path: /legal/acceptable-use
-title: Acceptable Use
-updated: 2026-09-26
+title: Acceptable Use of the Sandbox and Theme Builder
+updated: 2026-12-22
 ---
 
 This policy covers `/design/sandbox` and `/design/theme`, the two pages that run
@@ -44,9 +44,9 @@ screenshot you take afterward.
 ## What We May Do
 
 We may change or withdraw either page at any time. We may rate-limit or block
-traffic that slows the site down. There are no accounts to suspend and no
-content to remove, so these are the only actions we can take, and they apply to
-the amount of traffic.
+traffic that slows the site down. These two pages have no accounts to suspend
+and no content to remove, so these are the only actions we can take, and they
+apply to the amount of traffic.
 
 ## If We Ever Host Your Code
 
