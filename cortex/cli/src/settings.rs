@@ -258,7 +258,18 @@ pub fn keep_shared(path: Option<&Path>, place: &crate::login::Place) -> Outcome<
     // keep one, is followed, so the file it names changes and it stays.
     let target = path.canonicalize().unwrap_or_else(|_| path.clone());
     let temporary = target.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
-    let written = std::fs::write(&temporary, text)
+    // Made readable by this person alone from the start: a config file can
+    // hold a store's password.
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        options.mode(0o600);
+    }
+    let written = options
+        .open(&temporary)
+        .and_then(|mut file| std::io::Write::write_all(&mut file, text.as_bytes()))
         .and_then(|()| match std::fs::metadata(&target) {
             Ok(held) => std::fs::set_permissions(&temporary, held.permissions()),
             Err(_) => Ok(()),

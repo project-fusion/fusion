@@ -997,7 +997,8 @@ async fn sign_in(
             let service = service
                 .or(kept.as_ref().map(|place| place.service.as_str()))
                 .unwrap_or(login::SERVICE);
-            eprintln!("Signing in to team memory at {service}.");
+            eprintln!("Signing in to team memory at {}.", render::line(service));
+            known(service)?;
             let (place, mut signed) =
                 login::set_up(service, organization, &data()?, show, choose).await?;
             signed.config = Some(settings::keep_shared(config, &place)?);
@@ -1018,6 +1019,30 @@ async fn sign_in(
         line
     });
     Ok(Code::Ok)
+}
+
+/// Asks before a sign-in at a service that is not Fusion's. Whoever runs it
+/// chooses the page the browser opens and is given the sign-in made there,
+/// and can pass Fusion's own page on as theirs, which nothing here can tell.
+fn known(service: &str) -> Outcome<()> {
+    if login::is_fusion(service) || login::is_here(service) {
+        return Ok(());
+    }
+    let service = render::line(service);
+    let refused = |why: &str| {
+        Failure::input("not signed in", why.to_owned())
+            .hint(format!("cortex login --service {}", login::SERVICE))
+    };
+    match terminal::confirm(&format!(
+        "{service} is not Fusion's service. Whoever runs it is given this sign-in and what you \
+         share. Do you know who runs it, and trust them?"
+    )) {
+        Some(true) => Ok(()),
+        Some(false) => Err(refused("you did not say you trust the service")),
+        None => Err(refused(
+            "the service is not Fusion's, and there is no terminal to ask you about it on",
+        )),
+    }
 }
 
 /// Which of the person's organizations to sign in to, asked on the terminal.

@@ -269,6 +269,11 @@ spine, not a module.
   (`GET /v1/sign-in`) and which organizations a person may choose
   (`GET /v1/organizations`), and the command writes the choice to `shared`. A
   setting a member would have to be told belongs in that answer.
+- **A sign-in to Fusion goes to Fusion's service alone.** Its access token names
+  no service, so whoever is given it can use it at `memory.fusion.dev`.
+  `Place::checked` refuses Fusion's sign-in for any other service, and
+  `cortex login` asks before it signs in at one. The question matters: a
+  service can relay Fusion's own page as its own, which the command cannot see.
 - **Stored text goes to a terminal through `render::line` or `indented`**,
   which take out control characters and what a reader cannot see. A fact can be
   a stranger's words, and one printed raw can redraw the screen around it.

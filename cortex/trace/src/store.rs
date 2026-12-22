@@ -570,6 +570,60 @@ mod sqlite {
         uuid::Uuid::parse_str(id).map(Id).map_err(storage)
     }
 
+    impl Sqlite {
+        /// Deletes the nodes `seed` selects, by the one id it binds, and every
+        /// node computed from them, in one write.
+        async fn remove(&self, seed: &'static str, id: Id) -> Result<Vec<Id>> {
+            let mut transaction = self
+                .pool
+                .begin_with("BEGIN IMMEDIATE")
+                .await
+                .map_err(storage)?;
+            let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+                "WITH RECURSIVE doomed (id) AS (
+                     {seed}
+                     UNION
+                     SELECT edges.child FROM edges JOIN doomed ON edges.parent = doomed.id
+                 )
+                 SELECT nodes.id FROM nodes JOIN doomed ON nodes.id = doomed.id"
+            )))
+            .bind(id.to_string())
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage)?;
+            let mut removed = Vec::with_capacity(rows.len());
+            for row in &rows {
+                let doomed: String = row.try_get("id").map_err(storage)?;
+                sqlx::query("DELETE FROM nodes WHERE id = ?")
+                    .bind(&doomed)
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(storage)?;
+                removed.push(parse(&doomed)?);
+            }
+            // Edges from survivors to what was removed go too, as they do in
+            // `Graph::delete_cascade`. A survivor cannot derive from a removed
+            // node, so this only clears edges to ids never held.
+            let gone: HashSet<String> = removed.iter().map(ToString::to_string).collect();
+            for parent in &gone {
+                sqlx::query("DELETE FROM edges WHERE parent = ?")
+                    .bind(parent)
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(storage)?;
+            }
+            transaction.commit().await.map_err(storage)?;
+            // The write-ahead log holds each page as it was written, a
+            // forgotten text's among them, until it is copied into the file
+            // and emptied. One another reader holds is emptied by a later
+            // write, so a failure here is no failure to forget.
+            let _ = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+                .execute(&self.pool)
+                .await;
+            Ok(removed)
+        }
+    }
+
     #[async_trait]
     impl Store for Sqlite {
         async fn append(&self, trace: Id, node: &Node) -> Result<()> {
@@ -808,46 +862,12 @@ mod sqlite {
         }
 
         async fn delete_cascade(&self, id: Id) -> Result<Vec<Id>> {
-            let mut transaction = self
-                .pool
-                .begin_with("BEGIN IMMEDIATE")
+            self.remove("SELECT ?", id).await
+        }
+
+        async fn forget(&self, trace: Id) -> Result<Vec<Id>> {
+            self.remove("SELECT id FROM nodes WHERE trace = ?", trace)
                 .await
-                .map_err(storage)?;
-            let rows = sqlx::query(
-                "WITH RECURSIVE doomed (id) AS (
-                     SELECT ?
-                     UNION
-                     SELECT edges.child FROM edges JOIN doomed ON edges.parent = doomed.id
-                 )
-                 SELECT nodes.id FROM nodes JOIN doomed ON nodes.id = doomed.id",
-            )
-            .bind(id.to_string())
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(storage)?;
-            let mut removed = Vec::with_capacity(rows.len());
-            for row in &rows {
-                let doomed: String = row.try_get("id").map_err(storage)?;
-                sqlx::query("DELETE FROM nodes WHERE id = ?")
-                    .bind(&doomed)
-                    .execute(&mut *transaction)
-                    .await
-                    .map_err(storage)?;
-                removed.push(parse(&doomed)?);
-            }
-            // Edges from survivors to what was removed go too, as they do in
-            // `Graph::delete_cascade`. A survivor cannot derive from a removed
-            // node, so this only clears edges to ids never held.
-            let gone: HashSet<String> = removed.iter().map(ToString::to_string).collect();
-            for parent in &gone {
-                sqlx::query("DELETE FROM edges WHERE parent = ?")
-                    .bind(parent)
-                    .execute(&mut *transaction)
-                    .await
-                    .map_err(storage)?;
-            }
-            transaction.commit().await.map_err(storage)?;
-            Ok(removed)
         }
     }
 }
@@ -1423,5 +1443,75 @@ mod tests {
         );
         drop(reopened);
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// Whether any file of the store in `folder` holds `trigram`.
+    fn left_in(folder: &std::path::Path, trigram: &str) -> bool {
+        std::fs::read_dir(folder).unwrap().any(|file| {
+            std::fs::read(file.unwrap().path())
+                .unwrap()
+                .windows(trigram.len())
+                .any(|bytes| bytes == trigram.as_bytes())
+        })
+    }
+
+    #[tokio::test]
+    async fn a_forgotten_text_is_left_in_neither_the_file_nor_its_index() {
+        // Whether the store is one from before the index overwrote what was
+        // deleted from it.
+        for old in [false, true] {
+            let folder = std::env::temp_dir().join(format!("trace-forgotten-{}", Id::new()));
+            std::fs::create_dir_all(&folder).unwrap();
+            let path = folder.join("trace.db");
+            let store = Sqlite::open(&path).await.unwrap();
+            let task = |goal: &str| {
+                Node::new(
+                    crate::Detail::Task {
+                        checks: vec![],
+                        goal: goal.to_owned(),
+                        project: None,
+                        revision: None,
+                    },
+                    vec![],
+                )
+            };
+            // No other text holds these letters, so a trigram of them left
+            // anywhere is this one's.
+            let secret = Id::new();
+            if old {
+                let pool = sqlx::SqlitePool::connect(&format!("sqlite://{}", path.display()))
+                    .await
+                    .unwrap();
+                sqlx::raw_sql(
+                    "INSERT INTO search_text (search_text, rank) VALUES ('secure-delete', 0);
+                     PRAGMA user_version = 1;",
+                )
+                .execute(&pool)
+                .await
+                .unwrap();
+                pool.close().await;
+            }
+            store.append(secret, &task("zqxjvkw")).await.unwrap();
+            for n in 0..40 {
+                store
+                    .append(Id::new(), &task(&format!("an ordinary goal, {n}")))
+                    .await
+                    .unwrap();
+            }
+            assert!(left_in(&folder, "zqxjvkw"));
+            store.forget(secret).await.unwrap();
+            drop(store);
+            if old {
+                // Opened by this release, which builds the index again.
+                let store = Sqlite::open(&path).await.unwrap();
+                let search = Search::new(crate::search::Query::parse("ordinary"));
+                assert_eq!(store.find(&search).await.unwrap().total, 40);
+                drop(store);
+            }
+            for trigram in ["zqx", "xjv", "vkw"] {
+                assert!(!left_in(&folder, trigram), "old: {old}, {trigram}");
+            }
+            std::fs::remove_dir_all(&folder).unwrap();
+        }
     }
 }

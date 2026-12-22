@@ -29,7 +29,16 @@ use sqlx::{Row, SqlitePool};
 use super::{Found, Hit, Kind, Page, Search, CAP, CLOSE, HALF, OPEN, OUTPUT_CAP};
 
 /// The index's version, in `PRAGMA user_version`.
-const VERSION: i64 = 1;
+const VERSION: i64 = 2;
+
+/// Has the index overwrite what is deleted from it, which the file's own
+/// `secure_delete` does not reach: without it the trigrams of a forgotten
+/// text stay, and spell it out.
+const OVERWRITE: &str = "INSERT INTO search_text (search_text, rank) VALUES ('secure-delete', 1);";
+
+/// Builds the index again from its entries, for a store whose index kept
+/// what was deleted from it.
+const REBUILD: &str = "INSERT INTO search_text (search_text) VALUES ('rebuild');";
 
 /// The entries, the trigram index over them, the view that reads each node's
 /// entries, and the triggers that keep the index in step with the nodes.
@@ -173,21 +182,34 @@ pub(crate) async fn migrate(pool: &SqlitePool) -> std::result::Result<(), sqlx::
         return Ok(());
     }
     let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
-    if version().fetch_one(&mut *transaction).await? >= VERSION {
+    let held = version().fetch_one(&mut *transaction).await?;
+    if held >= VERSION {
         return Ok(());
     }
     sqlx::raw_sql(sqlx::AssertSqlSafe(capped(SCHEMA)))
         .execute(&mut *transaction)
         .await?;
-    sqlx::raw_sql(sqlx::AssertSqlSafe(capped(BACKFILL)))
-        .execute(&mut *transaction)
-        .await?;
+    sqlx::raw_sql(OVERWRITE).execute(&mut *transaction).await?;
+    if held == 0 {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(capped(BACKFILL)))
+            .execute(&mut *transaction)
+            .await?;
+    } else {
+        sqlx::raw_sql(REBUILD).execute(&mut *transaction).await?;
+    }
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "PRAGMA user_version = {VERSION}"
     )))
     .execute(&mut *transaction)
     .await?;
-    transaction.commit().await
+    transaction.commit().await?;
+    if held > 0 {
+        // What the older index kept leaves the file once the log is copied in.
+        let _ = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+            .execute(pool)
+            .await;
+    }
+    Ok(())
 }
 
 /// Sets the title `trace` is found by, or takes it away. A trace the store
