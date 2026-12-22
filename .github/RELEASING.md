@@ -91,9 +91,12 @@ Enterprise, which held while the repository was private and no longer does.
 in the domains the branch touches, and a published version can be deprecated but never withdrawn. Authorship answers
 who may publish a preview; the label answers whether this branch wants one.
 
-**This runs the pull request's code with a publish token**, so the label is a
-statement about the diff. That is the residual risk and no configuration removes
-it, which is why the author check is not decoration. `pull_request`, not
+**The branch's dependencies never run beside the publish identity.** `pack`
+installs, builds, tests, and packs with a token that reads the repository, and
+`publish` hands those tarballs to npm: [which job holds
+what](#which-job-holds-what). `publish` still runs the branch's own copy of
+`publish.mjs` and of the workflow, so the owner's approval is a statement about
+the diff, and that is the residual risk. `pull_request`, not
 `pull_request_target`: a fork gets no secrets on this event, so a fork's build
 cannot publish whatever it is labeled.
 
@@ -299,8 +302,8 @@ protection. This is that access, narrowed as far as it goes: one App,
 `contents: write` and nothing else, used by one step that runs only after a
 version published, installed from the registry and promoted.
 
-**Its key is a secret of `production` alone.** Only the release job runs in that
-environment, and `production` admits `main` alone, so no branch can mint the
+**Its key is a secret of `production` alone.** Only `allocate`, `publish`, and
+`promote` in `release.yml` run in that environment, and `production` admits `main` alone, so no branch can mint the
 token that bypasses `main`'s ruleset. The token is narrowed again where it is
 minted, to `contents: write`. Visual baselines push onto branches with their own
 App, `BASELINES_APP_ID` and `BASELINES_APP_PRIVATE_KEY`, which no ruleset lets
@@ -326,6 +329,41 @@ workflow runs on `pull_request_target`, which the markers do not suppress, so it
 is the only one that survives the thing it detects. Writing about the marker is
 writing the marker, which is how this happened the first time, so describe it
 rather than quoting it.
+
+## Which job holds what
+
+**A job that installs or builds holds no right to publish.** Any package in the
+dependency tree can run code while it installs or builds, and `id-token: write`
+is the right to publish every package that trusts the workflow. So the release is
+five jobs, and the two sets do not meet:
+
+| Job | Runs dependencies | Holds |
+|---|---|---|
+| `allocate` | No | npm identity, `contents: write` for the attempt tag |
+| `pack` | Yes: installs, builds, and packs | `contents: read` |
+| `publish` | No | npm identity |
+| `prove` | Yes: installs what was published | `contents: read` |
+| `promote` | No | npm identity, `contents: write` for the release, and the App's key |
+
+The jobs without dependencies run Bun, Node, npm at a pinned version, and the
+scripts in this repository, which import nothing from the registry. `promote`
+rewrites `bun.lock` with `--lockfile-only --ignore-scripts`, which installs
+nothing.
+
+**What this leaves.** A hostile dependency in `pack` can still change what goes
+into a tarball, since it builds the tarball. It cannot publish another version,
+move `latest`, or reach a package outside the release. `publish` refuses a tarball
+whose name, version, sibling versions, or `publishConfig` is not the one this
+release expects.
+
+**An artifact carries each step to the next**, one for each domain: `allocated-`,
+`packed-`, `published-`, and `proved-`. A leg whose artifact is missing stops at
+the download, so a domain that failed goes no further and the other one goes on.
+
+**A failed job can be run again from GitHub, except `allocate` and `publish`.**
+Running `allocate` again spends another number. `publish` stops at the first
+package that is already on the registry, so choose "Re-run all jobs",
+which allocates a new number.
 
 ## What packing needs
 

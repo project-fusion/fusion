@@ -138,39 +138,41 @@ jobs:
       domain: cortex
       version: ${{ needs.cortex-version.outputs.version }}
 
+  # **Five jobs, so the publish identity never shares a job with installed
+  # code.** `allocate`, `publish` and `promote` hold `id-token: write` and
+  # install nothing but npm itself. `pack` and `prove` install, build and run
+  # the dependencies, and hold neither that identity nor an environment, so a
+  # dependency that turned hostile has no publish right to take. An artifact
+  # carries each step's result to the next:
+  # [RELEASING.md](../RELEASING.md#which-job-holds-what).
+  #
+  # **Each leg answers for its own domain.** GitHub gives a job one result for
+  # its whole matrix, so a job that asked for the one before it to succeed
+  # would hold a domain back for the other's failure. So each runs whatever
+  # happened, and a leg whose artifact is not there stops at the download.
+  #
   # **Not held back by another domain's binaries**: a Cortex release goes
   # ahead whatever Helix's did, and a domain whose binaries did not build
   # refuses in its first step. So the condition is written out rather than left
   # to the default, which skips a job whose dependency was skipped, and on one
   # line so it can carry the marker a folded block cannot.
-  release:
+  allocate:
     needs: [intent, cortex-binaries, helix-binaries]
     if: ${{ !cancelled() && needs.intent.result == 'success' && needs.intent.outputs.domains != '[]' && contains(fromJSON('["experimental", "on"]'), vars.PUBLISHING) }}  # dialect:quoted, GitHub's function
     runs-on: ubuntu-26.04
-    # The proof waits up to 30 minutes for the registry to serve every tarball,
-    # and reaches that wait about 5 minutes in (measured December 17, 2026).
-    timeout-minutes: 55
+    timeout-minutes: 15
     strategy:
-      # One domain must not take another down with it, and two domains must
-      # not race to move the same tag.
+      # One domain must not take another down with it.
       fail-fast: false
-      max-parallel: 1
       matrix:
         target: ${{ fromJson(needs.intent.outputs.domains) }}
     environment: production
     permissions:
-      # `id-token` is how the publish and promote steps authenticate: npm trusted
-      # publishing exchanges a short-lived OIDC token for rights on one package.
-      # No npm token exists here. `contents` is for the tag and the GitHub
-      # release that records it. The stamp-back does not
-      # use this token at all: `main` requires a pull request, so a direct push
-      # from `GITHUB_TOKEN` is declined, and the App installation token it uses
-      # instead is minted in the step above and named in the branch rule's
-      # bypass list.
+      # `contents` pushes the attempt tag. `id-token` is how the preflight
+      # authenticates: npm trusted publishing exchanges a short-lived OIDC token
+      # for rights on one package. No npm token exists here.
       contents: write
       id-token: write
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       # Before a number is allocated, so a release that cannot ship its binary
       # burns nothing.
@@ -196,8 +198,12 @@ jobs:
       - name: Fetch the tags, which carry the version
         run: git fetch --tags --force
 
-      - name: Set up bun and the dependencies
+      # The runtime alone: `publish.mjs` and `version.mjs` import only what Node
+      # ships and their own folder.
+      - name: Set up bun
         uses: ./.github/actions/setup
+        with:
+          dependencies: false
 
       # **Node is here for npm and for nothing else.** Every script this workflow
       # runs is invoked with `bun`, which executes `.mjs` directly; what still
@@ -229,7 +235,7 @@ jobs:
         id: version
         run: |
           bun fusion/scripts/version.mjs \
-            --domain "${{ matrix.target.domain }}" --bump "${{ matrix.target.level }}" --write
+            --domain "${{ matrix.target.domain }}" --bump "${{ matrix.target.level }}"
 
       # Before anything is published, and deliberately so. A version that has
       # been handed out must never be handed out again, whatever happens next:
@@ -252,13 +258,56 @@ jobs:
           tag="${{ matrix.target.domain }}-attempt-v${{ steps.version.outputs.version }}"
           git tag "$tag" "${{ github.sha }}"
           git push origin "$tag"
+          echo "${{ steps.version.outputs.version }}" > "$RUNNER_TEMP/version"
+
+      - name: Hand the version on
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: error
+          name: allocated-${{ matrix.target.domain }}
+          overwrite: true
+          path: ${{ runner.temp }}/version
+
+  # Installs, builds and packs, and can publish nothing.
+  pack:
+    needs: [intent, allocate]
+    if: ${{ !cancelled() && needs.allocate.result != 'skipped' }}  # dialect:quoted, GitHub's function
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJson(needs.intent.outputs.domains) }}
+    permissions:
+      contents: read
+    steps:
+      - name: Read the version this release allocated
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: allocated-${{ matrix.target.domain }}
+          path: ${{ runner.temp }}/allocated
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up bun and the dependencies
+        uses: ./.github/actions/setup
+
+      - name: Stamp the version into the manifests
+        run: >-
+          bun fusion/scripts/version.mjs --domain "${{ matrix.target.domain }}"
+          --set "$(cat "$RUNNER_TEMP/allocated/version")" --write
 
       # Not `--frozen-lockfile`, and not optional. `bun pm pack` reads a
       # sibling's version from `bun.lock` rather than from that sibling's
       # manifest, so packing straight after stamping ships every package pinned
       # to the previous release. `publish.mjs` refuses when it sees it; this is
-      # what stops it happening.
-      - name: Install dependencies, lockfile free, so the stamped versions resolve
+      # what stops it happening. The step above installed from the lockfile as
+      # committed, and this one changes the workspace versions in it.
+      - name: Install again, so the stamped versions resolve
         run: bun install
 
       # **The single-thread Moonshine build is fetched here, so the build carries
@@ -292,27 +341,185 @@ jobs:
       - name: Put each binary in its platform package
         run: .github/scripts/place-binaries.sh "${{ matrix.target.domain }}" "$RUNNER_TEMP/binaries"
 
+      - name: Pack every package
+        run: >-
+          bun fusion/scripts/publish.mjs --domain "${{ matrix.target.domain }}"
+          --pack "$RUNNER_TEMP/packed"
+
+      - name: Hand the tarballs on
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          compression-level: 0
+          if-no-files-found: error
+          name: packed-${{ matrix.target.domain }}
+          overwrite: true
+          path: ${{ runner.temp }}/packed
+
+  # Publishes the tarballs `pack` made, and runs nothing out of them.
+  publish:
+    needs: [intent, allocate, pack]
+    if: ${{ !cancelled() && needs.pack.result != 'skipped' }}  # dialect:quoted, GitHub's function
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJson(needs.intent.outputs.domains) }}
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Read the version this release allocated
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: allocated-${{ matrix.target.domain }}
+          path: ${{ runner.temp }}/allocated
+
+      - name: Fetch the tarballs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packed-${{ matrix.target.domain }}
+          path: ${{ runner.temp }}/packed
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up bun
+        uses: ./.github/actions/setup
+        with:
+          dependencies: false
+
+      # The same two steps as `allocate`, for the reasons given there.
+      - name: Install Node, which npm runs on
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install an npm that can do trusted publishing
+        run: npm install -g npm@11.21.1
+
       - name: Publish to staging
-        run: bun fusion/scripts/publish.mjs --domain "${{ matrix.target.domain }}" --tag next
+        run: >-
+          bun fusion/scripts/publish.mjs --domain "${{ matrix.target.domain }}" --tag next
+          --from "$RUNNER_TEMP/packed" --version "$(cat "$RUNNER_TEMP/allocated/version")"
+
+      - name: Say it is published
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: error
+          name: published-${{ matrix.target.domain }}
+          overwrite: true
+          path: ${{ runner.temp }}/allocated/version
+
+  # Installs what was published and runs it, so it can publish nothing.
+  prove:
+    needs: [intent, publish]
+    if: ${{ !cancelled() && needs.publish.result != 'skipped' }}  # dialect:quoted, GitHub's function
+    runs-on: ubuntu-26.04
+    # The proof waits up to 30 minutes for the registry to serve every tarball.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJson(needs.intent.outputs.domains) }}
+    permissions:
+      contents: read
+    steps:
+      - name: Read the version that was published
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: published-${{ matrix.target.domain }}
+          path: ${{ runner.temp }}/published
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up bun and the dependencies
+        uses: ./.github/actions/setup
+        with:
+          helix: false
 
       # Against what was published rather than a rebuild of it: installed from
       # the registry, from outside the workspace, the way a consumer gets it, with
-      # no credential.
+      # no credential. The script itself rather than `smoke:template`, which
+      # builds the workspace first for the tarballs it packs, and this packs none.
       - name: Prove the staged release installs
         run: >-
-          bun run smoke:template --domain "${{ matrix.target.domain }}" --registry-tag next
-          --version "${{ steps.version.outputs.version }}"
+          bun fusion/scripts/run-template-test.mjs --domain "${{ matrix.target.domain }}"
+          --registry-tag next --version "$(cat "$RUNNER_TEMP/published/version")"
 
-      # Only at `on`: `experimental` leaves the version at `next`, so `latest`
-      # does not move. Trusted publishing moves the tag, as it publishes:
+      - name: Say it is proved
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: error
+          name: proved-${{ matrix.target.domain }}
+          overwrite: true
+          path: ${{ runner.temp }}/published/version
+
+  # Only at `on`: `experimental` leaves the version at `next`, so `latest` does
+  # not move and nothing records a release.
+  promote:
+    needs: [intent, prove]
+    if: ${{ !cancelled() && needs.prove.result != 'skipped' && vars.PUBLISHING == 'on' }}  # dialect:quoted, GitHub's function
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      # Both legs write to `main`, so they take turns.
+      max-parallel: 1
+      matrix:
+        target: ${{ fromJson(needs.intent.outputs.domains) }}
+    environment: production
+    permissions:
+      # `contents` is for the tag and the GitHub release that records it. The
+      # stamp-back does not use this token: `main` requires a pull request, so a
+      # direct push from `GITHUB_TOKEN` is declined, and the App installation
+      # token it uses instead is minted in the step before it and named in the
+      # branch rule's bypass list.
+      contents: write
+      id-token: write
+    steps:
+      - name: Read the version that was proved
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: proved-${{ matrix.target.domain }}
+          path: ${{ runner.temp }}/proved
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Fetch the tags, which the release notes start from
+        run: git fetch --tags --force
+
+      - name: Set up bun
+        uses: ./.github/actions/setup
+        with:
+          dependencies: false
+
+      # The same two steps as `allocate`, for the reasons given there.
+      - name: Install Node, which npm runs on
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install an npm that can do trusted publishing
+        run: npm install -g npm@11.21.1
+
+      # Trusted publishing moves the tag, as it publishes:
       # [RELEASING.md](../RELEASING.md#how-promotion-authenticates).
       - name: Promote to production
-        if: vars.PUBLISHING == 'on'
         run: |
           bun fusion/scripts/publish.mjs \
             --domain "${{ matrix.target.domain }}" \
             --promote latest \
-            --version "${{ steps.version.outputs.version }}"
+            --version "$(cat "$RUNNER_TEMP/proved/version")"
 
       # Last, because the tag is the record of a release that happened. Written
       # before promotion it would name one that might not have, which is what
@@ -328,37 +535,34 @@ jobs:
       # `.github/scripts/record-release.sh` has the rest: why `--first-parent`,
       # and why an empty body warns rather than fails.
       - name: Record the release
-        if: vars.PUBLISHING == 'on'
         env:
           DOMAIN: ${{ matrix.target.domain }}
-          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SHA: ${{ github.sha }}
           SERVER_URL: ${{ github.server_url }}
           REPOSITORY: ${{ github.repository }}
-        run: .github/scripts/record-release.sh
+        run: VERSION=$(cat "$RUNNER_TEMP/proved/version") .github/scripts/record-release.sh
+
       # The one step that writes to a branch. Why an App, why the ruleset rather
       # than the App is what makes it land, and what the bypass costs:
       # [RELEASING.md](../RELEASING.md#the-app-that-writes-to-main).
       - name: Mint a token that may write to `main`
         id: app
-        if: vars.PUBLISHING == 'on'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ vars.STAMP_APP_ID }}
           # **A secret of the `production` environment and nowhere else**, so
-          # only this job, which runs on `main` alone, can mint the one token
+          # only a job that runs on `main` alone can mint the one token
           # that bypasses `main`'s ruleset. Narrowed to what the stamp does: one
           # push of a commit.
           private-key: ${{ secrets.STAMP_APP_PRIVATE_KEY }}
           permission-contents: write
 
       - name: Stamp the version back into the manifests
-        if: vars.PUBLISHING == 'on'
         env:
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           APP_ID: ${{ vars.STAMP_APP_ID }}
           APP_TOKEN: ${{ steps.app.outputs.token }}
           REPOSITORY: ${{ github.repository }}
           DOMAIN: ${{ matrix.target.domain }}
-          VERSION: ${{ steps.version.outputs.version }}
-        run: .github/scripts/stamp-manifests.sh
+        run: VERSION=$(cat "$RUNNER_TEMP/proved/version") .github/scripts/stamp-manifests.sh

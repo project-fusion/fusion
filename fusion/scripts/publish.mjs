@@ -28,12 +28,20 @@
  * by default and has no `npm trust` flag. `trust.mjs` prints where to turn it on.
  * `--preflight` proves it for every package before the release spends a number.
  *
+ * **CI packs in one job and publishes from another.** `--pack <directory>` leaves
+ * the tarballs and a list of them, `packed.json`, and `--from <directory>`
+ * publishes exactly those files. The job that packs has installed and built with
+ * every dependency, so it holds no publish identity, and the job that holds one
+ * installs nothing. Without either, one command does both, for a laptop.
+ *
  * Related and worth reading before building around this: npm now has
  * `npm stage publish`, a first-class staged release that may express exactly
  * the publish-then-promote shape this file implements by hand.
  *
  *   node fusion/scripts/publish.mjs --domain helix --tag next
  *   node fusion/scripts/publish.mjs --domain helix --tag next --dry-run
+ *   node fusion/scripts/publish.mjs --domain helix --pack /tmp/packed
+ *   node fusion/scripts/publish.mjs --domain helix --tag next --from /tmp/packed --version 1.4.0
  *   node fusion/scripts/publish.mjs --domain helix --tag exp-0 --otp 123456
  *   node fusion/scripts/publish.mjs --domain helix --promote latest --version 1.4.0
  *   node fusion/scripts/publish.mjs --domain helix --preflight
@@ -51,7 +59,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { argument, flag } from '@fusion.dev/scripts/argv'
 import { minifyJson } from '@fusion.dev/scripts/minify-json'
 import { stripMapComment } from '@fusion.dev/scripts/strip-map-comment'
@@ -70,12 +78,26 @@ const dry = flag('dry-run')
 const otp = argument('otp')
 const preflight = flag('preflight')
 const bootstrap = flag('bootstrap')
+const packInto = argument('pack')
+const from = argument('from')
 
 if (!Object.keys(DOMAINS).includes(domain)) {
   fail(`--domain must be one of ${Object.keys(DOMAINS).join(', ')}, not \`${domain}\`.`)
 }
-if (promote === undefined && tag === undefined && !preflight && !bootstrap) {
+if (
+  promote === undefined &&
+  tag === undefined &&
+  !preflight &&
+  !bootstrap &&
+  packInto === undefined
+) {
   fail('--tag is required when publishing. `latest` is reached by --promote, never directly.')
+}
+if (packInto !== undefined && (tag !== undefined || from !== undefined)) {
+  fail('--pack packs and publishes nothing, so it takes neither --tag nor --from.')
+}
+if (from !== undefined && pinned === undefined) {
+  fail('--from needs --version, so a tarball of another release is refused.')
 }
 if (tag === 'latest') {
   fail(
@@ -213,18 +235,9 @@ function explain(error, args, doing, printed = false) {
     console.error(
       '\n  npm wants a one-time password, which means two-factor is set to "authorization and ' +
         'writes". Two-factor is already on: this is not a prompt to enable it.\n\n' +
-        '  Three ways past it, and the first is usually the one wanted here.\n\n' +
-        '    A token in the environment. A granular or automation token publishes with no ' +
-        'one-time password:\n\n' +
-        '      env "npm_config_//registry.npmjs.org/:_authToken=$NPM_ADMIN_TOKEN" \\\n' +
-        '        node fusion/scripts/publish.mjs --domain <domain> --tag exp-0\n\n' +
-        '    A token cannot do `npm trust`, so it finishes the first publish and none of the ' +
-        'registrations that follow it.\n\n' +
-        '    Two-factor on "authorization only", set in the web settings and set back after. ' +
-        'Login stays behind whatever guards it.\n\n' +
-        '    `--otp 123456`, if the account has an authenticator app. A passkey account has no ' +
-        'code to pass: npm offers a browser challenge instead, and this script cannot present ' +
-        'one, because it pipes stdio and the prompt reaches no terminal.\n\n' +
+        '  Run it from a terminal, where npm prints a link and waits for the passkey. With an ' +
+        'authenticator app, pass `--otp 123456`. A token is not a way past it: the packages ' +
+        'refuse tokens, and nothing here holds one.\n\n' +
         '  CI meets none of this. Trusted publishing authenticates by OIDC and is exempt, which ' +
         'is the whole reason it is worth having.',
     )
@@ -615,54 +628,19 @@ const incomplete = (directory, manifest) => {
   return problems
 }
 
-const refusals = packages.flatMap(([, { directory, manifest }]) =>
-  incomplete(directory, manifest).map((problem) => `  ${directory}: ${problem}`),
-)
-if (refusals.length > 0) {
-  fail(
-    `Refusing to publish ${domain}, since npm would pack what is there:\n\n${refusals.join('\n')}`,
-  )
-}
+/** The list `--pack` leaves beside the tarballs, and `--from` reads. */
+const PACKED = 'packed.json'
 
-const version = packages[0][1].manifest.version
-const staging = mkdtempSync(join(tmpdir(), `${domain}-publish-`))
-/* **Every package is packed and checked before the first one publishes.** A
-   refusal below then stops the release with nothing on the registry, where it
-   used to stop after the packages ahead of it in the list had gone. */
-const ready = []
+/** The `package.json` inside a tarball. */
+const manifestIn = (tarball) =>
+  JSON.parse(run('tar', ['-xzOf', tarball, 'package/package.json'], root))
 
-for (const [name, { directory, manifest }] of packages) {
-  if (manifest.version !== version) {
-    fail(
-      `${directory}: \`${name}\` is ${manifest.version} while the domain is ${version}. Lockstep ` +
-        'is one version per domain, and half a release is worse than none.',
-    )
-  }
-
-  const into = join(staging, name.replace('@', '').replace('/', '-'))
-  mkdirSync(into, { recursive: true })
-  /* **Stripped before the pack, never by reopening the tarball.** Unpacking,
-     deleting the maps and re-tarring breaks the archive: BSD tar writes an
-     entry for `package/` and the registry answers `415 invalid path: package/`,
-     and it writes AppleDouble `._name` companions for files carrying macOS
-     xattrs. Stripping `dist` first means bun packs a tree that is already
-     correct and nothing touches the archive afterwards, which is what makes the
-     file's own promise true: what is packed is what is published. */
-  const dropped = strip(directory)
-  const squeezed = squeeze(directory, manifest)
-  try {
-    run('bun', ['pm', 'pack', '--destination', into], join(root, directory))
-  } finally {
-    squeezed.restore()
-  }
-  const [file] = readdirSync(into)
-  if (file === undefined) {
-    fail(`${directory}: packed nothing.`)
-  }
-
-  /* The stale-lockfile fault, refused before it reaches the registry rather
-     than after, because a published version cannot be taken back. */
-  const packed = JSON.parse(run('tar', ['-xzOf', join(into, file), 'package/package.json'], root))
+/**
+ * Refuses a tarball that pins a sibling at another version: the stale-lockfile
+ * fault, caught before it reaches the registry rather than after, because a
+ * published version cannot be taken back.
+ */
+const refuseStaleSiblings = (name, packed, version) => {
   for (const [dependency, range] of Object.entries({
     ...packed.dependencies,
     ...packed.optionalDependencies,
@@ -675,24 +653,127 @@ for (const [name, { directory, manifest }] of packages) {
       )
     }
   }
-
-  console.log(
-    `  ${name}@${version} (${file}, ${dropped} source maps stripped, ` +
-      `${squeezed.saved.toLocaleString('en-US')} bytes of JSON whitespace removed)`,
-  )
-  ready.push([
-    name,
-    [
-      'publish',
-      join(into, file),
-      '--tag',
-      tag,
-      '--access',
-      manifest.publishConfig.access,
-      ...(otp === undefined ? [] : ['--otp', otp]),
-    ],
-  ])
 }
+
+/** Packs every package of the domain under `staging`, and returns each name with its tarball. */
+const pack = (staging) => {
+  const refusals = packages.flatMap(([, { directory, manifest }]) =>
+    incomplete(directory, manifest).map((problem) => `  ${directory}: ${problem}`),
+  )
+  if (refusals.length > 0) {
+    fail(
+      `Refusing to publish ${domain}, since npm would pack what is there:\n\n${refusals.join('\n')}`,
+    )
+  }
+
+  const version = packages[0][1].manifest.version
+  const tarballs = []
+  for (const [name, { directory, manifest }] of packages) {
+    if (manifest.version !== version) {
+      fail(
+        `${directory}: \`${name}\` is ${manifest.version} while the domain is ${version}. Lockstep ` +
+          'is one version per domain, and half a release is worse than none.',
+      )
+    }
+
+    const into = join(staging, name.replace('@', '').replace('/', '-'))
+    mkdirSync(into, { recursive: true })
+    /* **Stripped before the pack, never by reopening the tarball.** Unpacking,
+       deleting the maps and re-tarring breaks the archive: BSD tar writes an
+       entry for `package/` and the registry answers `415 invalid path: package/`,
+       and it writes AppleDouble `._name` companions for files carrying macOS
+       xattrs. Stripping `dist` first means bun packs a tree that is already
+       correct and nothing touches the archive afterwards, which is what makes the
+       file's own promise true: what is packed is what is published. */
+    const dropped = strip(directory)
+    const squeezed = squeeze(directory, manifest)
+    try {
+      run('bun', ['pm', 'pack', '--destination', into], join(root, directory))
+    } finally {
+      squeezed.restore()
+    }
+    const [file] = readdirSync(into)
+    if (file === undefined) {
+      fail(`${directory}: packed nothing.`)
+    }
+    const tarball = join(into, file)
+    refuseStaleSiblings(name, manifestIn(tarball), version)
+
+    console.log(
+      `  ${name}@${version} (${file}, ${dropped} source maps stripped, ` +
+        `${squeezed.saved.toLocaleString('en-US')} bytes of JSON whitespace removed)`,
+    )
+    tarballs.push([name, tarball])
+  }
+  return { tarballs, version }
+}
+
+/**
+ * What `--pack` left in `directory`, held to this release: the domain's packages
+ * and no others, each at `--version`. The manifests in this checkout carry the
+ * last release's number, so the version comes from the command.
+ */
+const unpackedFrom = (directory) => {
+  const listed = JSON.parse(readFileSync(join(directory, PACKED), 'utf8'))
+  const names = packages.map(([name]) => name).sort()
+  if (JSON.stringify(Object.keys(listed).sort()) !== JSON.stringify(names)) {
+    fail(
+      `${directory} holds ${Object.keys(listed).length} packages, and they are not the ` +
+        `${names.length} that ${domain} publishes.`,
+    )
+  }
+  const tarballs = packages.map(([name, { manifest }]) => {
+    const tarball = resolve(directory, name.replace('@', '').replace('/', '-'), basename(listed[name]))
+    const packed = manifestIn(tarball)
+    if (packed.name !== name || packed.version !== pinned) {
+      fail(`${tarball} holds ${packed.name}@${packed.version}, not ${name}@${pinned}.`)
+    }
+    /* npm takes a tag and a registry from the manifest it is handed, so a tarball
+       that names its own would publish somewhere this command did not say. */
+    if (JSON.stringify(packed.publishConfig) !== JSON.stringify(manifest.publishConfig)) {
+      fail(`${tarball} carries a \`publishConfig\` that ${name} does not have in this checkout.`)
+    }
+    refuseStaleSiblings(name, packed, pinned)
+    return [name, tarball]
+  })
+  return { tarballs, version: pinned }
+}
+
+if (packInto !== undefined) {
+  const directory = resolve(packInto)
+  mkdirSync(directory, { recursive: true })
+  const { tarballs, version } = pack(directory)
+  const listed = Object.fromEntries(tarballs.map(([name, tarball]) => [name, basename(tarball)]))
+  writeFileSync(join(directory, PACKED), `${JSON.stringify(listed, null, 2)}\n`)
+  console.log(`${domain} ${version}: ${tarballs.length} packages packed in ${directory}`)
+  process.exit(0)
+}
+
+/* **Every package is packed and checked before the first one publishes.** A
+   refusal then stops the release with nothing on the registry, where it used to
+   stop after the packages ahead of it in the list had gone. */
+const { tarballs, version } =
+  from === undefined
+    ? pack(mkdtempSync(join(tmpdir(), `${domain}-publish-`)))
+    : unpackedFrom(resolve(from))
+const accessOf = new Map(
+  packages.map(([name, { manifest }]) => [name, manifest.publishConfig.access]),
+)
+/* `--ignore-scripts`: the tarball is finished, so nothing of its own runs beside
+   the publish identity. */
+const ready = tarballs.map(([name, tarball]) => [
+  name,
+  [
+    'publish',
+    tarball,
+    '--ignore-scripts',
+    '--tag',
+    tag,
+    '--access',
+    accessOf.get(name),
+    ...(otp === undefined ? [] : ['--otp', otp]),
+  ],
+])
 
 /* **Under OIDC, six at a time.** Each publish is about five seconds of upload and
    exchange, and in a row they took two minutes of a Helix release. It also starts
