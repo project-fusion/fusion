@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { overviewOf } from '@fusion.dev/helix-core'
 import { areaPath, overviewWords, readingWords, slotsOf } from './readings.js'
 
 describe('a reading in words', () => {
@@ -64,7 +65,7 @@ describe('what the readings come to', () => {
   const words = (slots: (number | undefined)[]) =>
     overviewWords(
       ({ first, high, last, low }) => `From ${first} to ${last}, highest ${high}, lowest ${low}`,
-      slots,
+      overviewOf(slots),
       (at) => String(slots[at]),
     )
 

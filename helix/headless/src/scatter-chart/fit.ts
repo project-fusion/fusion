@@ -7,22 +7,30 @@
  */
 
 /** The mean of some numbers. */
-const mean = (values: readonly number[]): number =>
-  values.reduce((sum, one) => sum + one, 0) / values.length
+const mean = (values: ArrayLike<number>): number => {
+  let sum = 0
+  for (let at = 0; at < values.length; at += 1) {
+    sum += values[at] as number
+  }
+  return sum / values.length
+}
 
 /** Pearson's r, or nothing where there are too few points or no spread to have one. */
 export const correlation = (
-  pairs: ReadonlyArray<readonly [number, number]>,
+  acrossValues: ArrayLike<number>,
+  upValues: ArrayLike<number>,
 ): number | undefined => {
-  if (pairs.length < 3) {
+  if (acrossValues.length < 3) {
     return undefined
   }
-  const across = mean(pairs.map(([x]) => x))
-  const up = mean(pairs.map(([, y]) => y))
+  const across = mean(acrossValues)
+  const up = mean(upValues)
   let both = 0
   let xs = 0
   let ys = 0
-  for (const [x, y] of pairs) {
+  for (let at = 0; at < acrossValues.length; at += 1) {
+    const x = acrossValues[at] as number
+    const y = upValues[at] as number
     both += (x - across) * (y - up)
     xs += (x - across) ** 2
     ys += (y - up) ** 2
@@ -43,15 +51,20 @@ export interface Fit {
  * there are fewer than two points or they share one measure across, which no
  * line up the page can be fitted to.
  */
-export const leastSquares = (pairs: ReadonlyArray<readonly [number, number]>): Fit | undefined => {
-  if (pairs.length < 2) {
+export const leastSquares = (
+  acrossValues: ArrayLike<number>,
+  upValues: ArrayLike<number>,
+): Fit | undefined => {
+  if (acrossValues.length < 2) {
     return undefined
   }
-  const across = mean(pairs.map(([x]) => x))
-  const up = mean(pairs.map(([, y]) => y))
+  const across = mean(acrossValues)
+  const up = mean(upValues)
   let both = 0
   let xs = 0
-  for (const [x, y] of pairs) {
+  for (let at = 0; at < acrossValues.length; at += 1) {
+    const x = acrossValues[at] as number
+    const y = upValues[at] as number
     both += (x - across) * (y - up)
     xs += (x - across) ** 2
   }

@@ -301,9 +301,9 @@ export class HelixHeadlessStat extends HelixElement {
    *
    * **A figure is read whole, so it is never broken between digits first.** At
    * full size "1,284" measured 104.5 pixels against a 6rem column and wrapped as
-   * "1,28" over "4". So a long value steps down
-   * the type scale, a second step where one is not enough, and breaks only where even that does not fit, and then only after a group separator. One step
-   * left "$8,402" as "$8," over "402" at 6rem.
+   * "1,28" over "4". So a long value steps down the type scale, a second step where
+   * one is not enough, and breaks only where even that does not fit, and then only
+   * after a group separator. One step left "$8,402" as "$8," over "402" at 6rem.
    *
    * Each size is measured on one line, with no wrapping, against the stat's own
    * width rather than the screen's, smallest step last. Measured afresh on every

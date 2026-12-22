@@ -2,7 +2,9 @@ import {
   CHART_PLOT,
   ChartPointerController,
   type Curve,
+  columnPoints,
   customElement,
+  type Extremes,
   extent,
   extremesOf,
   formatNumbers,
@@ -13,6 +15,8 @@ import {
   linear,
   linePath,
   MIRROR_RULE,
+  type OverviewPlaces,
+  overviewOf,
   PLOT_WIDTH,
   type Point,
   readingId,
@@ -27,6 +31,7 @@ import {
 } from '@fusion.dev/helix-core'
 import { html, nothing, type PropertyValues, svg, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
+import { guard } from 'lit/directives/guard.js'
 import { areaPath, overviewWords, readingWords, slotsOf } from '../readings.js'
 
 /**
@@ -37,6 +42,45 @@ import { areaPath, overviewWords, readingWords, slotsOf } from '../readings.js'
  * chart's, and this is 32 against that 100.
  */
 const STRIP_HEIGHT = 32
+
+/** A column of a bar plot, in drawing coordinates. */
+interface Column {
+  height: number
+  width: number
+  x: number
+  y: number
+}
+
+/** Everything a sparkline draws that a pointer moving over it does not change. */
+interface Drawing {
+  /** The path of the wash, or `''` where none is drawn. */
+  area: string
+  band: [number, number] | undefined
+  /** The columns, as templates, or none where the plot is a line. */
+  columns: readonly TemplateResult[]
+  /** How many readings the box has room for, blanks included. */
+  count: number
+  /** Where the highest and the lowest readings stand. */
+  extremes: Extremes
+  /** The marks on readings a line cannot reach, as `renderLone` draws them. */
+  lone: unknown
+  /** Where the readings `overview-label` names stand. */
+  overview: OverviewPlaces | undefined
+  /** The line's path, or `''` where none is drawn. */
+  path: string
+  /** How many readings hold a number. */
+  points: number
+  /** The reading at each place, or `undefined` for a blank. */
+  slots: (number | undefined)[]
+  /** The table's series this was measured from, or `undefined` for `values`. */
+  source: Series | undefined
+  /** Where the line ends, as the terminus and the drawing are told it. */
+  end: string | undefined
+  /** Where a reading stands in the box, as the style that puts a mark on it. */
+  place: (index: number, value: number) => string
+  /** The height of a value in the box. */
+  y: (value: number) => number
+}
 
 /**
  * @summary A small chart with no axes that shows the shape of a series beside its number.
@@ -415,6 +459,7 @@ export class HelixHeadlessSparkline extends HelixElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
+    this.altered = changed.size > 0
     if (changed.has('for')) {
       this.source.watch()
     }
@@ -455,8 +500,37 @@ export class HelixHeadlessSparkline extends HelixElement {
 
   /** How many readings there are, which the pointer and the keys walk. */
   get readings(): number {
-    return this.drawn().count
+    return this.held?.count ?? this.drawn().count
   }
+
+  /** What was last drawn, kept while only the reading a pointer or a key rests on moves. */
+  private held: Drawing | undefined
+
+  /** The reading the last render showed, to tell a render that only moves it. */
+  private showing = ''
+
+  /**
+   * The drawing, measured again on every update but one that only moves the
+   * reading.
+   *
+   * **A move changes the cursor and nothing behind it.** Measured on each one,
+   * 100,000 readings took 139 milliseconds a move (December 22, 2026). An
+   * update asked for with no property changed measures again, so an array
+   * changed in place and followed by `requestUpdate()` is drawn.
+   */
+  private measure(): Drawing {
+    const { announcement, at, keyed, settled } = this.pointer
+    const showing = [announcement, at, keyed, settled].join()
+    const moved = showing !== this.showing
+    this.showing = showing
+    if (!this.held || !moved || this.altered || this.held.source !== this.source.series[0]) {
+      this.held = this.lay()
+    }
+    return this.held
+  }
+
+  /** Whether a property changed since the last render. */
+  private altered = true
 
   /**
    * The reading at a place, in words: the table's cell as it is written, or
@@ -477,7 +551,8 @@ export class HelixHeadlessSparkline extends HelixElement {
     return { label: row.label, text: row.cells[column]?.text ?? '' }
   }
 
-  protected override render(): TemplateResult {
+  /** Measures the drawing from the readings. */
+  private lay(): Drawing {
     const { count, series } = this.drawn()
     const slots = slotsOf(series.points, count)
     const points = slots.filter((value): value is number => value !== undefined)
@@ -502,13 +577,23 @@ export class HelixHeadlessSparkline extends HelixElement {
       this.plot === 'bar'
         ? linear([Math.min(0, low), Math.max(0, high)], [STRIP_HEIGHT, 0])
         : linear([low, high], [STRIP_HEIGHT, 0])
+    /* **No more points than the screen has pixels to show them**, as Line Chart
+       draws its series. The screen's width stands for the sparkline's, which
+       is never wider, so a table of hundreds is not measured one by one. All
+       of them while hydrating, since the server knew no screen. */
+    const columns = this.hydrating
+      ? 0
+      : Math.round((globalThis.screen?.width ?? 0) * (globalThis.devicePixelRatio || 1))
     /* One path per unbroken run, so a blank reading is a gap in the line. A series with no blank is one run, and draws what it did. */
     const runs =
       this.plot === 'bar'
         ? []
         : unbroken(series)
             .map((run) => run.map((point): Point => [x(point.at), y(point.value)]))
-            .map((run) => ({ path: linePath(run, this.curve ?? 'smooth'), run }))
+            .map((run) => ({
+              path: linePath(columnPoints(run, columns, PLOT_WIDTH), this.curve ?? 'smooth'),
+              run,
+            }))
             .filter((one) => one.path !== '')
     const path = runs.map((one) => one.path).join('')
 
@@ -539,7 +624,7 @@ export class HelixHeadlessSparkline extends HelixElement {
      * off the bar so a two-reading series does not get two enormous slabs. */
     const slot = PLOT_WIDTH / Math.max(count, 1)
     const floor = y(0)
-    const bars =
+    const bars: Column[] =
       this.plot === 'bar'
         ? slots.flatMap((value, index) =>
             value === undefined
@@ -569,11 +654,6 @@ export class HelixHeadlessSparkline extends HelixElement {
      * the host cannot be styled from a template without a wrapper element that
      * carries nothing else. */
     const lastAt = slots.findLastIndex((value) => value !== undefined)
-    /* **A line moves to its new shape only through the same number of
-       readings**, so where it has one more or fewer, its terminus is told, and
-       jumps with it rather than gliding away from it. */
-    const jumped = this.drawnCount !== undefined && this.drawnCount !== points.length
-    this.drawnCount = points.length
     const end =
       points.length < 2
         ? undefined
@@ -583,18 +663,53 @@ export class HelixHeadlessSparkline extends HelixElement {
     /* Where a reading stands in the box, as percentages from the inline start
        and the top: on the line for a line, and on the top of its column for a
        bar. */
-    const at = (index: number, value: number): string => {
+    const place = (index: number, value: number): string => {
       const across = this.plot === 'bar' ? index * slot + slot / 2 : x(index)
       return `inset-inline-start: ${(across / PLOT_WIDTH) * 100}%; inset-block-start: ${
         (y(value) / STRIP_HEIGHT) * 100
       }%`
     }
+    return {
+      area,
+      band,
+      columns: bars.map(
+        (bar) =>
+          svg`<rect
+              height=${bar.height}
+              part="bar"
+              width=${bar.width}
+              x=${bar.x}
+              y=${bar.y}
+            />`,
+      ),
+      count,
+      end,
+      extremes: extremesOf(slots),
+      lone: this.renderLone(points.length < 2 ? undefined : series, place),
+      overview: overviewOf(slots),
+      path,
+      place,
+      points: points.length,
+      slots,
+      source: this.source.series[0],
+      y,
+    }
+  }
+
+  protected override render(): TemplateResult {
+    const drawing = this.measure()
+    const { area, band, columns, count, end, path, place, points, slots, y } = drawing
+    /* **A line moves to its new shape only through the same number of
+       readings**, so where it has one more or fewer, its terminus is told, and
+       jumps with it rather than gliding away from it. */
+    const jumped = this.drawnCount !== undefined && this.drawnCount !== points
+    this.drawnCount = points
     const name = this.named
     const named = name !== ''
     const overview = named
       ? overviewWords(
           (values) => formatWords(this, 'overviewLabel', { ...values }),
-          slots,
+          drawing.overview,
           (index) => this.reading(index, slots[index]).text,
         )
       : ''
@@ -603,7 +718,7 @@ export class HelixHeadlessSparkline extends HelixElement {
        `application` so a screen reader passes the arrows through, one tab
        stop, the readings walked by `pointer`. Decorative, it is hidden and
        takes no stop. */
-    const reads = named && points.length > 0
+    const reads = named && points > 0
     const described = [
       overview === '' ? '' : 'sparkline-overview',
       reads && this.keysLabel !== '' ? 'sparkline-keys' : '',
@@ -617,9 +732,9 @@ export class HelixHeadlessSparkline extends HelixElement {
         id=${CHART_PLOT}
         part="svg"
         preserveAspectRatio="none"
-        role=${named ? (points.length > 0 ? 'application' : 'img') : nothing}
+        role=${named ? (points > 0 ? 'application' : 'img') : nothing}
         style=${end ?? nothing}
-        tabindex=${named && points.length > 0 ? '0' : nothing}
+        tabindex=${named && points > 0 ? '0' : nothing}
         viewBox="0 0 ${PLOT_WIDTH} ${STRIP_HEIGHT}"
       >
         ${
@@ -663,21 +778,12 @@ export class HelixHeadlessSparkline extends HelixElement {
           path === '' ? nothing : svg`<path d=${path} part="line" />`
         }
         ${area === '' ? nothing : svg`<path d=${area} part="area" />`}
-        ${bars.map(
-          (bar) =>
-            svg`<rect
-              height=${bar.height}
-              part="bar"
-              width=${bar.width}
-              x=${bar.x}
-              y=${bar.y}
-            />`,
-        )}
+        ${guard([columns], () => columns)}
       </svg>
       ${
         /* The words the other charts show with nothing to draw. An empty
            sparkline drew a blank box, which reads as one that failed. */
-        points.length === 0 ? this.renderStatus() : nothing
+        points === 0 ? this.renderStatus() : nothing
       }${
         /* The mark on the last value, as an element beside the drawing rather
            than a `<circle>` inside it. `preserveAspectRatio="none"` is what lets
@@ -688,7 +794,7 @@ export class HelixHeadlessSparkline extends HelixElement {
         /* A line ends somewhere and a row of columns does not, so a bar plot
            draws no terminus: the last column already is the last reading, and a
            dot on top of it would be a second mark saying the same thing. */
-        points.length < 2 || this.plot === 'bar'
+        points < 2 || this.plot === 'bar'
           ? nothing
           : html`<span
               aria-hidden="true"
@@ -696,7 +802,7 @@ export class HelixHeadlessSparkline extends HelixElement {
               part="terminus"
               style=${end ?? nothing}
             ></span>`
-      }${this.renderLone(points.length < 2 ? undefined : series, at)}${this.renderMarks(slots, at)}${this.renderReading(slots, at)}${
+      }${guard([drawing.lone], () => drawing.lone)}${this.renderMarks(slots, place, drawing.extremes)}${this.renderReading(slots, place)}${
         named && count > 0 ? this.renderLive(slots) : nothing
       }${
         overview === ''
@@ -752,12 +858,12 @@ export class HelixHeadlessSparkline extends HelixElement {
   protected renderMarks(
     slots: (number | undefined)[],
     at: (index: number, value: number) => string,
+    found: Extremes = extremesOf(slots),
   ): TemplateResult | typeof nothing {
     const asked = writtenList(this.marks)
     if (asked.length === 0) {
       return nothing
     }
-    const found = extremesOf(slots)
     const place = (index: number | undefined, name: 'high' | 'low'): string | undefined =>
       asked.includes(name) && index !== undefined ? at(index, slots[index] as number) : undefined
     const high = place(found.high, 'high')
