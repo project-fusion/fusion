@@ -8,7 +8,7 @@ description: 'The cortex.brain/1 document a team memory view reads: facts, their
 A view of an organization's team memory, such as a map of its facts, reads one
 JSON document: `cortex.brain/1`. The document is the first frame of that memory
 for one reader, plus enough of the change log to replay it. A server builds it
-from the hosted team memory routes, under that reader's own token, so the
+from the Cortex for Teams routes, under that reader's own token, so the
 document holds only what the reader may read and the browser never holds a
 token.
 
@@ -189,7 +189,7 @@ to, and whether every untrusted fact is held. It returns:
 
 `Graph::why` gives the document's `why`. A server can write `facts`, `why`,
 `episodes` and `edges` from a graph, and add `seq`, `changes` and `requests`
-from its own routes. `Reading::hosted` reads as hosted team memory does.
+from its own routes. `Reading::hosted` reads as the hosted service does.
 
 The graph keeps the document's rules:
 
@@ -205,8 +205,8 @@ The graph keeps the document's rules:
   Engram's tables, so a graph holds neither.
 - **Trust travels with every item.** Each fact and episode carries its trust.
   An untrusted fact is held in a team or organization scope, and in every
-  scope when the reading holds every untrusted fact, as hosted team memory
-  does.
+  scope when the reading holds every untrusted fact, as the hosted
+  service does.
 - **One read is one snapshot.** SQLite reads the graph in one transaction,
   and Postgres in one repeatable-read transaction, so a fact forgotten during
   the read never appears beside its missing sources. A store that keeps the
@@ -214,14 +214,14 @@ The graph keeps the document's rules:
   sources it read.
 - **A replaced fact contests nothing.** Only a current fact contests another,
   as each store counts it.
-- **One organization's schema is one store.** Hosted team memory opens each
+- **One organization's schema is one store.** The hosted service opens each
   organization's schema as its own store, so a graph read from it holds
   nothing of another organization.
 
 `cortex graph --json` prints the graph of the scopes `--read` names, from the
 store the command uses.
 
-## Read the Snapshot from Hosted Team Memory
+## Read the Snapshot from Cortex for Teams
 
 `GET /v1/{organization}/graph` returns the document for the caller, under a
 member token or a view token. It holds `format`, `org`, `generated`, `seq`,
@@ -245,10 +245,10 @@ leaves out `changes` and `requests`, which `GET changes?after=<seq>` and
 
 An author is a string in one of these forms:
 
-- `account:<id>`: a person, as hosted team memory records them, by their
+- `account:<id>`: a person, as the hosted service records them, by their
   platform account
 - `deleted account`: a person whose account the platform deleted, once
-  hosted team memory has relabeled what they wrote
+  the hosted service has relabeled what they wrote
 - `person:<login>`, or `person` alone: the person at the terminal, as the
   `cortex` command records them in a store of its own
 - `session:<trace>`

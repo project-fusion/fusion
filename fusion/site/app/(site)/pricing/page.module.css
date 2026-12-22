@@ -640,6 +640,11 @@
   font-weight: var(--helix-weight-semibold);
 }
 
+.term > dt a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
 .term > dd {
   padding-inline-start: var(--helix-space-md);
   color: var(--helix-color-foreground-muted);
