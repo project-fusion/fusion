@@ -9,7 +9,10 @@ use fusion_cortex_core::{
     postgres::{Database, TEST_DATABASE},
     storage, Id,
 };
-use fusion_cortex_engram::{store::Store, Episode, Fact, Scope, Trust};
+use fusion_cortex_engram::{
+    store::{Postgres, Store},
+    Episode, Fact, Scope, Trust,
+};
 use fusion_cortex_server::{
     Authorizer, Member, Organization, Refusal, Role, Server, Stores, DELETED_ACCOUNT, SCHEMA,
 };
@@ -151,6 +154,89 @@ async fn each_organization_is_provisioned_kept_apart_and_removed() {
     assert_eq!(left, 0, "removing drops the schema");
     if let Err(error) = result {
         std::panic::resume_unwind(error.into_panic());
+    }
+}
+
+/// Starts building `store`'s index of its change log, as another instance of
+/// the service would: a removal here holds no handle on it.
+fn elsewhere(store: Postgres) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        // Ended by the removal, or done before it.
+        let _ = store.index_changes_by_time().await;
+    })
+}
+
+#[tokio::test]
+async fn a_removal_ends_an_index_build_that_would_hold_it_up() {
+    let database = lazy();
+    if !superuser(&database).await {
+        return;
+    }
+    let stores = Stores::new(database.clone());
+    let organization = Uuid::now_v7();
+    stores.provision(organization).await.unwrap();
+    let store = stores.store(organization).await.unwrap();
+    // A build waits for every older snapshot in the database, so this one
+    // keeps it part way for as long as the spec needs.
+    let mut older = database.pool().begin().await.unwrap();
+    sqlx::raw_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ; SELECT 1")
+        .execute(&mut *older)
+        .await
+        .unwrap();
+    let build = elsewhere(store);
+    let soon = std::time::Duration::from_secs(20);
+    tokio::time::timeout(soon, async {
+        loop {
+            let begun: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_class
+                 WHERE relname = 'changes_by_at' AND relnamespace::regnamespace::text = $1)",
+            )
+            .bind(Stores::schema(organization))
+            .fetch_one(database.pool())
+            .await
+            .unwrap();
+            if begun {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the build began");
+    assert!(!build.is_finished(), "it is part way");
+
+    tokio::time::timeout(soon, stores.remove(organization))
+        .await
+        .expect("the removal waits for no build")
+        .unwrap();
+    build.await.unwrap();
+    older.rollback().await.unwrap();
+    let left: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)")
+            .bind(format!("{}_rw", Stores::schema(organization)))
+            .fetch_one(database.pool())
+            .await
+            .unwrap();
+    assert!(!left, "the schema and its role are gone");
+}
+
+#[tokio::test]
+async fn a_removal_beside_an_index_build_never_fails_wherever_the_build_is() {
+    let database = lazy();
+    if !superuser(&database).await {
+        return;
+    }
+    let stores = Stores::new(database.clone());
+    for round in 0..30 {
+        let organization = Uuid::now_v7();
+        stores.provision(organization).await.unwrap();
+        let store = stores.store(organization).await.unwrap();
+        let build = elsewhere(store);
+        // From before the build's connection to after its last step.
+        tokio::time::sleep(std::time::Duration::from_millis(round)).await;
+        let removed = stores.remove(organization).await;
+        assert!(removed.is_ok(), "{round} ms into a build: {removed:?}");
+        build.await.unwrap();
     }
 }
 
