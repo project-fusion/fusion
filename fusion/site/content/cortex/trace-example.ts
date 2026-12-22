@@ -98,14 +98,22 @@ const SOURCE_NAMES = 3
 const CONTEXT_NAMES = 3
 
 /**
- * **How many rows a column sits higher than the others.** A group's name is
- * drawn at the middle of its notes, and a link that skips a column passes it
- * near its middle too: level with the rest, the sources sent the links from
- * "What will my plan cost?" through "Facts, in Engram", which read struck
- * through at 1440. Two rows up, their links run above that name, and no lit
- * link crosses a group's name for any of the four answers.
+ * **How many rows a column sits higher than its own middle.** A note's name is
+ * drawn to its right and a group's name at the middle of its notes, and a link
+ * that skips a column runs through both: level with each other, the columns
+ * sent the link from "What will my plan cost?" to its context through
+ * "lookup_account", which read struck through at 1440. These are the heights,
+ * searched in half rows, at which the lit links of the four answers cross the
+ * fewest names. Search again when the example's notes change.
  */
-const RAISED: Partial<Record<keyof typeof KINDS, number>> = { source: 2 }
+const RAISED: Record<keyof typeof KINDS, number> = {
+  context: 2.5,
+  fact: -1,
+  memory: 0.5,
+  output: 2.5,
+  source: 1,
+  tool_call: 2.5,
+}
 
 /**
  * **How far each kind steps right in rows**, in the graph's units. At 0.6 the
@@ -150,7 +158,7 @@ const placesFor = (layout: TraceLayout): Map<string, { x: number; y: number }> =
            retrievals and contexts share: on a row, the link from a
            retrieval to its context ran straight through a tool call it has
            nothing to do with. */
-        const off = (kind === 'tool_call' ? DOWN / 2 : 0) + ((kind && RAISED[kind]) ?? 0) * DOWN
+        const off = (kind === 'tool_call' ? DOWN / 2 : 0) + (kind ? RAISED[kind] : 0) * DOWN
         /* The sources' names are the longest, so the columns after them
            start a little further over; and the contexts' names are the next
            longest, so the outputs start further over again, or a context's

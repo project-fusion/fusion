@@ -146,8 +146,8 @@ export default function Page() {
         </Band>
 
         {/* **What Trace records, drawn with Helix**: an example of the graph
-            Trace keeps, in its own terms, and its deletion run on it. Said to
-            be an example, since Trace is still being built. */}
+            Trace keeps, in its own terms, and its deletion run on it. The
+            caption says it is an example. */}
         <Band cardId="trace-card" id="trace-example">
           <helix-flex class={band.bandSection} direction="column" gap="md">
             <Eyebrow>Trace</Eyebrow>
