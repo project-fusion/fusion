@@ -14,7 +14,7 @@ is no wrapper component, no patched React, and no React package.
 export default function Page() {
   return (
     <helix-card>
-      <h2 slot="header">Deployments</h2>
+      <helix-text as="h2" slot="header">Deployments</helix-text>
       <helix-button emphasis="solid" tone="primary">Ship it</helix-button>
     </helix-card>
   )
@@ -101,6 +101,7 @@ browser. Put every element import in one client component that renders `null`:
 'use client'
 import '@fusion.dev/helix/card'
 import '@fusion.dev/helix/button'
+import '@fusion.dev/helix/text'
 
 export function HelixElements(): null {
   return null

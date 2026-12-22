@@ -1125,6 +1125,11 @@ export class HelixHeadlessSplitter extends HelixElement {
   }
 
   private readonly handlePointerDown = (event: PointerEvent): void => {
+    /* The main button only: a right press opens a menu, and the drag it began
+       had no release to end it. */
+    if (event.button !== 0) {
+      return
+    }
     const separator = event.currentTarget as HTMLElement
     const box = this.getBoundingClientRect()
     this.origin = this.vertical

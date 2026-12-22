@@ -40,13 +40,16 @@ use those elements anywhere:
 ```ts
 import '@fusion.dev/helix-styles/helix.css'
 import '@fusion.dev/helix/accordion'
+import '@fusion.dev/helix/text'
 ```
 
 ```html
 <helix-accordion separation="outlined">
   <helix-accordion-item default-open>
     <span slot="summary">What is Helix?</span>
-    <p>A design system of web components, themed from your brand color.</p>
+    <helix-text as="p">
+      A design system of web components, themed from your brand color.
+    </helix-text>
   </helix-accordion-item>
 </helix-accordion>
 ```

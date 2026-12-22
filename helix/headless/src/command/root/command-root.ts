@@ -470,11 +470,17 @@ export class HelixHeadlessCommand extends MixinControllerOpen(HelixElement) {
    * Command-K focuses the address bar in some browsers and opens a search in
    * others, and a palette that opened underneath one of those would be a
    * palette the reader never sees.
+   *
+   * Nothing where the page has already canceled the press, such as an editor
+   * that adds a link with Command-K.
    */
   private readonly handleHotkey = (event: KeyboardEvent): void => {
     /* Core's chord, read both ways, so `mod` is Command or Control on any
        keyboard: a palette summoned by the habit of either platform. */
-    if (!matchesChord(event, this.hotkey, true) && !matchesChord(event, this.hotkey, false)) {
+    if (
+      event.defaultPrevented ||
+      (!matchesChord(event, this.hotkey, true) && !matchesChord(event, this.hotkey, false))
+    ) {
       return
     }
     event.preventDefault()
