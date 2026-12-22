@@ -1185,7 +1185,7 @@ impl Provider for Forgetful {
         if let Some((stores, organization)) = at {
             let store = stores.store(organization).await?;
             let first = store.authored("account:alice").await?[0];
-            store.forget(first).await?;
+            store.forget_episode(first).await?;
         }
         self.then.stream(request).await
     }
@@ -1250,6 +1250,106 @@ async fn an_episode_forgotten_as_the_model_reads_it_leaves_the_rest_for_the_next
         };
         assert_eq!((episodes.len(), asserted.len()), (1, 1));
         ledger.each_once();
+    })
+    .await;
+}
+
+/// A ledger whose reservation takes the organization's facts away, as a
+/// database that fails before a pass reaches its model does.
+struct Breaking {
+    at: Mutex<Option<(Arc<Stores>, Uuid)>>,
+    calls: Recording,
+}
+
+#[async_trait]
+impl Ledger for Breaking {
+    async fn reserve(&self, organization: Uuid, episodes: usize) -> Result<String, Refusal> {
+        let at = self.at.lock().unwrap().take();
+        if let Some((stores, broken)) = at {
+            let held = stores.held(broken).unwrap();
+            let mut transaction = held.begin().await.unwrap();
+            sqlx::raw_sql("ALTER TABLE facts RENAME TO facts_away")
+                .execute(&mut *transaction)
+                .await
+                .unwrap();
+            transaction.commit().await.unwrap();
+        }
+        self.calls.reserve(organization, episodes).await
+    }
+
+    async fn settle(&self, organization: Uuid, id: &str, episodes: usize) -> Result<(), Refusal> {
+        self.calls.settle(organization, id, episodes).await
+    }
+
+    async fn cancel(&self, organization: Uuid, id: &str) -> Result<(), Refusal> {
+        self.calls.cancel(organization, id).await
+    }
+}
+
+#[tokio::test]
+async fn a_pass_that_fails_before_its_model_is_called_costs_nothing() {
+    let models = scripts(&[FRIDAYS]);
+    within(Arc::clone(&models), |world| async move {
+        world.share("alice", "We ship on Fridays.").await;
+        let ledger = Arc::new(Breaking {
+            at: Mutex::new(Some((Arc::clone(&world.stores), world.organization))),
+            calls: Recording::default(),
+        });
+        let worker = world.worker(models, ledger.clone());
+        assert!(worker.pass(world.organization).await.is_err());
+        let calls: Vec<&str> = ledger
+            .calls
+            .calls
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(_, call)| *call)
+            .collect();
+        assert_eq!(calls, ["reserve", "cancel"]);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_call_the_ledger_did_not_take_is_charged_by_a_later_pass() {
+    let models = scripts(&[FRIDAYS]);
+    within(Arc::clone(&models), |world| async move {
+        world.share("alice", "We ship on Fridays.").await;
+        world.share("alice", "Friday is release day.").await;
+        let first = world.worker(models, Arc::new(Unmetered));
+        assert!(matches!(
+            first.pass(world.organization).await.unwrap(),
+            Pass::Consolidated { .. }
+        ));
+        let ledger = Arc::new(Recording::default());
+        *ledger.failing.lock().unwrap() = 3;
+        let changed = world.worker(
+            embedding_with(
+                embed::Scripted::new("scripted/2", 2)
+                    .with("Deploys are on Fridays.", vec![0.0, 1.0]),
+            ),
+            ledger.clone(),
+        );
+        assert_eq!(
+            changed.pass(world.organization).await.unwrap(),
+            Pass::Embedded { facts: 1 }
+        );
+        let ended = |ledger: &Recording| {
+            ledger
+                .terminal()
+                .into_values()
+                .flatten()
+                .collect::<Vec<_>>()
+        };
+        assert!(ended(&ledger).is_empty(), "three tries, none taken");
+        sql(
+            &world,
+            "UPDATE reservations SET decided_at = now() - interval '2 minutes'
+             WHERE state = 'settling'",
+        )
+        .await;
+        changed.pass(world.organization).await.unwrap();
+        assert_eq!(ended(&ledger), ["settle"], "charged once, a pass later");
     })
     .await;
 }

@@ -17,6 +17,7 @@ use chrono::{DateTime, Duration, Utc};
 use fusion_cortex_core::{
     hidden::{hidden, named},
     postgres::Database,
+    Id,
 };
 use fusion_cortex_engram::{Scope, Trust};
 use serde::{Deserialize, Serialize};
@@ -59,7 +60,6 @@ pub(crate) const STEPS: &[&str] = &[
     crate::sources::DETAILS_STEP,
     crate::sources::KIND_STEP,
     crate::trusted::FIRST_SENT_STEP,
-    crate::trusted::WAITING_STEP,
 ];
 
 /// The most characters one item's text holds: a fact, not a document.
@@ -385,24 +385,35 @@ pub(crate) async fn relabel(database: &Database, author: &str, to: &str) -> Resu
     transaction.commit().await.map_err(failed)
 }
 
-/// Takes the text of the episode `episode` out of the request that wrote
-/// it: what forgetting one episode forgets here.
-pub(crate) async fn forget_text(database: &Database, episode: Uuid) -> Result<(), Refusal> {
-    let mut transaction = database.begin().await.map_err(failed)?;
-    sqlx::query(
+/// Takes the text of `episodes` out of the requests that wrote them, in the
+/// write `connection` holds that forgets them, or only out of `author`'s
+/// where one is given. A request still waiting wrote nothing, and is
+/// withdrawn. Returns how many requests held any.
+pub(crate) async fn forget_text(
+    connection: &mut PgConnection,
+    episodes: &[Id],
+    author: Option<&str>,
+) -> Result<u64, Refusal> {
+    let ids: Vec<String> = episodes.iter().map(|id| id.0.to_string()).collect();
+    let changed = sqlx::query(
         "UPDATE requests
          SET items = (
              SELECT COALESCE(jsonb_agg(item), '[]'::jsonb)
              FROM jsonb_array_elements(items) AS item
-             WHERE item->>'episode' <> $1::text
+             WHERE item->>'episode' <> ALL($1::text[])
          )
-         WHERE items @> jsonb_build_array(jsonb_build_object('episode', $1::text))",
+         WHERE state <> 'pending' AND ($2::text IS NULL OR author = $2)
+           AND EXISTS (
+               SELECT 1 FROM jsonb_array_elements(items) AS item
+               WHERE item->>'episode' = ANY($1::text[])
+           )",
     )
-    .bind(episode.to_string())
-    .execute(&mut *transaction)
+    .bind(&ids)
+    .bind(author)
+    .execute(&mut *connection)
     .await
     .map_err(failed)?;
-    transaction.commit().await.map_err(failed)
+    Ok(changed.rows_affected())
 }
 
 /// The request `id`.
