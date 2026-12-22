@@ -20,6 +20,9 @@ interface HastNode {
 const textOf = (node: HastNode): string =>
   node.type === 'text' ? (node.value ?? '') : (node.children ?? []).map(textOf).join('')
 
+/** Whether a run between spaces is a word, which a figure such as `16%` is not. */
+const isWord = (run: string): boolean => run !== '' && !/^\W*\d/.test(run)
+
 /** The element children of a node with the tag given. */
 const childrenNamed = (node: HastNode, tagName: string): HastNode[] =>
   (node.children ?? []).filter((child) => child.tagName === tagName)
@@ -39,7 +42,9 @@ const childrenNamed = (node: HastNode, tagName: string): HastNode[] =>
  * out of sight when it stacks, which a sentence survives and a figure does not:
  * measured on November 4, 2026, 8 of the 21 stacked tables had a last column
  * of two to four words a cell, such as the color washes' "16% in light, 20% in
- * dark", and on a phone nothing said which state each value was for.
+ * dark", and on a phone nothing said which state each value was for. **A
+ * figure is no word**: counted as one, those same washes come to five a cell,
+ * and on December 22, 2026 the table was stacked with its last heading gone.
  */
 const stackTable = (table: HastNode): void => {
   const columns = childrenNamed(table, 'helix-table-column').length
@@ -57,7 +62,7 @@ const stackTable = (table: HastNode): void => {
   }
   const words = rows.reduce((sum, row) => {
     const cell = childrenNamed(row, 'helix-table-cell')[columns - 1]
-    return sum + (cell ? textOf(cell).trim().split(/\s+/).filter(Boolean).length : 0)
+    return sum + (cell ? textOf(cell).split(/\s+/).filter(isWord).length : 0)
   }, 0)
   if (words / rows.length < 5) {
     return
