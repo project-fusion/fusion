@@ -10,6 +10,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 pub mod embed;
+pub mod hidden;
 #[cfg(feature = "postgres")]
 pub mod postgres;
 pub mod provider;
