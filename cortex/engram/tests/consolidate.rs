@@ -95,7 +95,7 @@ struct SlowEmbedder<'a> {
 
 #[async_trait::async_trait]
 impl Embedder for SlowEmbedder<'_> {
-    fn model(&self) -> &str {
+    fn model(&self) -> &'static str {
         "scripted/embed"
     }
 

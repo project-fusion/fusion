@@ -805,11 +805,14 @@ fn question(fact: &Fact, source: &str, old: Option<&Fact>) -> String {
         render::line(&fact.content)
     );
     if let Some(old) = old {
-        out.push_str(&format!(
-            "It replaces this fact, trusted as {}:\n  {}\n",
-            old.trust,
-            render::line(&old.content)
-        ));
+        let _ = std::fmt::Write::write_fmt(
+            &mut out,
+            format_args!(
+                "It replaces this fact, trusted as {}:\n  {}\n",
+                old.trust,
+                render::line(&old.content)
+            ),
+        );
     }
     out.push_str("Confirm it as yours?");
     out
@@ -1049,11 +1052,11 @@ fn known(service: &str) -> Outcome<()> {
 fn choose(listed: &[fusion_cortex_engram::shared::Membership]) -> Outcome<usize> {
     let options: Vec<String> = listed.iter().map(login::described).collect();
     match terminal::choose("Which organization?", &options) {
-        Some(Some(at)) => Ok(at),
-        Some(None) => {
+        terminal::Choice::Picked(at) => Ok(at),
+        terminal::Choice::Declined => {
             Err(Failure::input("not signed in", "no organization was chosen").hint("cortex login"))
         }
-        None => Err(Failure::input(
+        terminal::Choice::NoTerminal => Err(Failure::input(
             "you belong to more than one organization with team memory",
             "there is no terminal to ask which one on",
         )
@@ -1180,6 +1183,10 @@ async fn check_contests(ask: &contests::Ask, settings: &Settings, json: bool) ->
     Ok(Code::Ok)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one arm for each command, in the order help lists them"
+)]
 async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
     let json = cli.options.json;
     let config = cli.options.config.clone();

@@ -513,6 +513,7 @@ impl Batch<'_> {
 
     /// Stores one claim: a source added to the fact it says again, or a new
     /// fact, superseding the one it contradicts.
+    #[expect(clippy::too_many_lines, reason = "one claim, in its order")]
     async fn apply(
         &self,
         claim: Claim,
