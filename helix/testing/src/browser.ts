@@ -655,6 +655,20 @@ const within = (work: unknown, limit: number, hook: string): Promise<unknown> =>
   ])
 
 /**
+ * The page's own clock, taken before any test can put a fake in its place. A
+ * test that ran out of time may have left one behind, and a wait on that never
+ * ends.
+ */
+const clock = {
+  /* None where the harness's own specs run, which is no browser. */
+  frame: globalThis.requestAnimationFrame?.bind(globalThis) as
+    | typeof requestAnimationFrame
+    | undefined,
+  now: performance.now.bind(performance),
+  timer: setTimeout.bind(globalThis),
+}
+
+/**
  * Waits for a test, and where it runs out of time says what the page was doing,
  * then waits as long again for the test to stop.
  *
@@ -670,26 +684,29 @@ const within = (work: unknown, limit: number, hook: string): Promise<unknown> =>
  * passes runs as it would without them.
  */
 const timed = async (body: () => unknown, limit: number): Promise<void> => {
-  const started = performance.now()
+  const started = clock.now()
   const work = Promise.resolve(body())
   const ended = work.then(
-    () => performance.now(),
-    () => performance.now(),
+    () => ({ at: clock.now(), why: '' }),
+    (error: unknown) => ({
+      at: clock.now(),
+      why: `, with: ${error instanceof Error ? error.message : String(error)}`,
+    }),
   )
   const late = new Promise<boolean>((done) => {
-    setTimeout(() => done(true), limit)
+    clock.timer(() => done(true), limit)
   })
   if (!(await Promise.race([work.then(() => false), late]))) {
     return
   }
-  const out = performance.now()
+  const out = clock.now()
   const since = (at: number | undefined): string =>
     at === undefined ? `not within ${limit}ms` : `${Math.round(at - out)}ms later`
   const giveUp = new Promise<undefined>((done) => {
-    setTimeout(() => done(undefined), limit)
+    clock.timer(() => done(undefined), limit)
   })
   const frame = new Promise<number>((done) => {
-    requestAnimationFrame(() => done(performance.now()))
+    clock.frame?.(() => done(clock.now()))
   })
   const [drew, stopped] = await Promise.all([
     Promise.race([frame, giveUp]),
@@ -697,7 +714,7 @@ const timed = async (body: () => unknown, limit: number): Promise<void> => {
   ])
   throw new Error(
     `timed out after ${limit}ms. The timer ran ${Math.round(out - started - limit)}ms late, ` +
-      `the next frame came ${since(drew)}, and the test ended ${since(stopped)}`,
+      `the next frame came ${since(drew)}, and the test ended ${since(stopped?.at)}${stopped?.why ?? ''}`,
   )
 }
 

@@ -193,19 +193,9 @@ test('`each` registers one test for a row, with its values in the name and the c
 })
 
 describe('a test that runs out of time', () => {
-  /* No browser here, so a frame is what this says it is. */
-  const frames = (after: number): (() => void) => {
-    const original = globalThis.requestAnimationFrame
-    globalThis.requestAnimationFrame = ((done: FrameRequestCallback) =>
-      setTimeout(() => done(performance.now()), after)) as unknown as typeof requestAnimationFrame
-    return () => {
-      globalThis.requestAnimationFrame = original
-    }
-  }
   const wait = (time: number): Promise<void> => new Promise((done) => setTimeout(done, time))
 
   test('has stopped before the next one starts, and says how long each wait was', async () => {
-    const restore = frames(5)
     const log: string[] = []
     harness.test(
       'slow',
@@ -219,21 +209,48 @@ describe('a test that runs out of time', () => {
       log.push('next')
     })
     const [slow, next] = await run()
-    restore()
     expect(log).toEqual(['slow ended', 'next'])
     expect(slow?.error).toMatch(
-      /^timed out after 60ms\. The timer ran \d+ms late, the next frame came \d+ms later, and the test ended \d+ms later$/,
+      /^timed out after 60ms\. The timer ran \d+ms late, the next frame came not within 60ms, and the test ended \d+ms later$/,
     )
     expect(next?.passed).toBe(true)
   })
 
   test('is left behind where it never ends', async () => {
-    const restore = frames(5)
     harness.test('stuck', () => new Promise(() => {}), 40)
     harness.test('next', () => {})
     const [stuck, next] = await run()
-    restore()
     expect(stuck?.error).toContain('and the test ended not within 40ms')
     expect(next?.passed).toBe(true)
+  })
+
+  test('says what a late test failed with', async () => {
+    harness.test(
+      'late',
+      async () => {
+        await wait(60)
+        throw new Error('the real reason')
+      },
+      40,
+    )
+    const [late] = await run()
+    expect(late?.error).toMatch(/and the test ended \d+ms later, with: the real reason$/)
+  })
+
+  test('is given up on by the real clock, where the test left a fake one behind', async () => {
+    const original = globalThis.setTimeout
+    harness.test(
+      'fakes the clock',
+      async () => {
+        await wait(5)
+        globalThis.setTimeout = (() => 0) as unknown as typeof setTimeout
+        await new Promise(() => {})
+      },
+      40,
+    )
+    const [fakes] = await run().finally(() => {
+      globalThis.setTimeout = original
+    })
+    expect(fakes?.error).toContain('and the test ended not within 40ms')
   })
 })
