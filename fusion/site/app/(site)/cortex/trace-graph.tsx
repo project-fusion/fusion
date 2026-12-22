@@ -4,14 +4,12 @@ import type { HelixGraph } from '@fusion.dev/helix'
 import { graphSnapshot } from '@fusion.dev/helix-graph/snapshot'
 import { useEffect, useRef, useState } from 'react'
 import {
-  boxFor,
   derivedFrom,
+  TRACE_BOX,
   TRACE_DELETED,
   TRACE_LINKS,
   TRACE_NODES,
   TRACE_REMOVED,
-  type TraceLayout,
-  traceIn,
   WHY_ORDER,
 } from '@/content/cortex/trace-example'
 import styles from './trace-graph.module.css'
@@ -23,11 +21,11 @@ const DELETED = TRACE_NODES.find((node) => node.id === TRACE_DELETED)?.label ?? 
  * The trace as the frame is handed it: whole, or without what Trace's
  * `delete_cascade` removed with the deleted memory.
  */
-const traceOf = (deleted: boolean, layout: TraceLayout) => {
+const traceOf = (deleted: boolean) => {
   const removed = deleted ? TRACE_REMOVED : new Set<string>()
   return {
     links: TRACE_LINKS.filter((link) => !removed.has(link.source) && !removed.has(link.target)),
-    nodes: traceIn(layout).filter((node) => !removed.has(node.id)),
+    nodes: TRACE_NODES.filter((node) => !removed.has(node.id)),
   }
 }
 
@@ -41,40 +39,19 @@ const FIRST = 'o-price'
 const nameOf = (id: string): string => TRACE_NODES.find((node) => node.id === id)?.label ?? id
 
 /**
- * Whether the groups are named in the drawing: in columns, and not in rows,
- * where the legend names them. The trace example's layout says why.
+ * **The trace drawn before Sigma loads**, at the size the frame is drawn, lit
+ * for the first answer, as the drawing opens. The connection fades it once
+ * Sigma has drawn.
  */
-const namedIn = (layout: TraceLayout): boolean => layout === 'columns'
-
-/**
- * **The trace drawn before Sigma loads**, in each layout, at the size the
- * frame is drawn: 34rem tall beside the text, and 64rem down a 390-pixel
- * phone in rows. Lit for the first answer, as the drawing opens. CSS shows the one
- * for the screen, and the connection fades both once Sigma has drawn.
- */
-const SNAPSHOTS = (['columns', 'rows'] as const).map((layout) => ({
-  layout,
-  markup: graphSnapshot(traceIn(layout), TRACE_LINKS, {
-    active: FIRST,
-    bounds: boxFor(layout),
-    groupLabels: namedIn(layout),
-    height: layout === 'rows' ? 1024 : 542,
-    labels: 'all',
-    reach: 'upstream',
-    width: layout === 'rows' ? 340 : 1280,
-  }),
-}))
-
-/**
- * Where the trace turns from columns to rows: below the band's own split width.
- *
- * **A tablet reads the rows too.** At 768 the six columns had about 620px, and
- * the lit names ran over the links and nodes beside them ("October price
- * retrieval" over its own note), measured December 9, 2026. In rows each name
- * has a line to itself, and from 48rem the drawing stands beside the answers
- * and their derivation, which fill the width the rows leave (`trace-graph.module.css`).
- */
-const NARROW = '(width < 64rem)'
+const SNAPSHOT = graphSnapshot(TRACE_NODES, TRACE_LINKS, {
+  active: FIRST,
+  bounds: TRACE_BOX,
+  groupLabels: true,
+  height: 542,
+  labels: 'all',
+  reach: 'upstream',
+  width: 1280,
+})
 
 /**
  * An example trace, drawn with Helix Graph by Sigma.js: four answers and
@@ -88,18 +65,7 @@ const NARROW = '(width < 64rem)'
 export function TraceGraph() {
   const frame = useRef<HelixGraph>(null)
   const box = useRef<HTMLDivElement>(null)
-  /* The renderer, once made, which is told the box to fit when the layout changes. */
-  const renderer = useRef<import('sigma').default | null>(null)
   const [deleted, setDeleted] = useState(false)
-  /* In rows on a narrow screen, and in columns otherwise, read once the page can ask. */
-  const [layout, setLayout] = useState<TraceLayout>('columns')
-  useEffect(() => {
-    const query = matchMedia(NARROW)
-    const follow = (): void => setLayout(query.matches ? 'rows' : 'columns')
-    follow()
-    query.addEventListener('change', follow)
-    return () => query.removeEventListener('change', follow)
-  }, [])
   /* **The note whose derivation is shown**, an answer at first, so the graph
      opens lit rather than waiting for a reader to guess that pressing does
      something. Pressing a note in the drawing chooses it too. */
@@ -133,17 +99,16 @@ export function TraceGraph() {
       if (!live) {
         return
       }
-      const trace = traceOf(now.current.deleted, layout)
+      const trace = traceOf(now.current.deleted)
       host.nodes = trace.nodes
       host.links = trace.links
       const sigma = new Sigma(new Graph(), drawing, sigmaOptions())
-      sigma.setCustomBBox(boxFor(layout))
-      renderer.current = sigma
+      sigma.setCustomBBox(TRACE_BOX)
       const connection = connectGraph(
         host,
         /* Every note is placed in its column, so no layout runs. */
         sigmaDriver(sigma, {
-          groupLabels: namedIn(layout),
+          groupLabels: true,
           labels: 'all',
           material: 'mark',
         }),
@@ -157,7 +122,6 @@ export function TraceGraph() {
       host.addEventListener('helix-activate', pressed)
       stop = () => {
         host.removeEventListener('helix-activate', pressed)
-        renderer.current = null
         connection.disconnect()
         sigma.kill()
       }
@@ -182,9 +146,7 @@ export function TraceGraph() {
       near.disconnect()
       stop()
     }
-    /* **Made again when the layout changes**, since the driver is told at
-       making whether to name the groups. */
-  }, [layout])
+  }, [])
 
   /* **The memory deleted as Trace deletes it**, the frame handed the trace
      without it, which draws only what changed. Nothing to hand before the
@@ -195,11 +157,10 @@ export function TraceGraph() {
     if (!host?.nodes?.length) {
       return
     }
-    renderer.current?.setCustomBBox(boxFor(layout))
-    const trace = traceOf(deleted, layout)
+    const trace = traceOf(deleted)
     host.nodes = trace.nodes
     host.links = trace.links
-  }, [deleted, layout])
+  }, [deleted])
 
   /* The choice handed to the frame, which lights it. */
   useEffect(() => {
@@ -236,20 +197,16 @@ export function TraceGraph() {
           class={styles.traceFrame}
           gestures="cooperative"
           label="An example trace of four answers"
-          legend={!namedIn(layout)}
           no-panel
           ref={frame}
         >
           <div className={styles.traceCanvas} ref={box} />
-          {SNAPSHOTS.map((snapshot) => (
-            <div
-              className={styles[snapshot.layout]}
-              // biome-ignore lint/security/noDangerouslySetInnerHtml: an SVG Helix Graph drew from this file's own trace, its names escaped
-              dangerouslySetInnerHTML={{ __html: snapshot.markup }}
-              data-helix-graph-snapshot=""
-              key={snapshot.layout}
-            />
-          ))}
+          <div
+            className={styles.columns}
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: an SVG Helix Graph drew from this file's own trace, its names escaped
+            dangerouslySetInnerHTML={{ __html: SNAPSHOT }}
+            data-helix-graph-snapshot=""
+          />
           {failed ? (
             <helix-text scale="caption" slot="footer">
               The trace could not load. Reload the page to try again.
@@ -257,11 +214,10 @@ export function TraceGraph() {
           ) : null}
         </helix-graph>
         <helix-text class={styles.traceCaption} emphasis="muted" scale="caption">
-          {layout === 'rows' ? 'Read from the top down' : 'Read from left to right'}: what came in,
-          the facts Engram kept from it, what was retrieved and looked up, the context the model was
-          given, and the answer it gave. The chosen answer is lit back to where it came from. An
-          example of four answers from a support assistant, built by Trace and Engram and drawn with
-          Helix Graph.
+          Read from left to right: what came in, the facts Engram kept from it, what was retrieved
+          and looked up, the context the model was given, and the answer it gave. The chosen answer
+          is lit back to where it came from. An example of four answers from a support assistant,
+          built by Trace and Engram and drawn with Helix Graph.
         </helix-text>
       </div>
       {/* **The answers, the derivation, and the deletion, in a row under the

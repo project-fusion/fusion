@@ -116,75 +116,41 @@ const RAISED: Record<keyof typeof KINDS, number> = {
 }
 
 /**
- * **How far each kind steps right in rows**, in the graph's units. At 0.6 the
- * six kinds spanned about 55 pixels of a 342 frame at 390, and every link ran
- * down one dark band over the notes between its ends. At 1 the links part
- * enough to follow, and the strip still leaves the names their room.
+ * **Each note's place**: the kinds side by side, each kind's notes down its
+ * column, with room left open at the middle, where the group's name is drawn.
  */
-const ROW_STEP = 1
-
-/** How the trace is laid out: in columns, across a wide screen, or in rows, down a narrow one. */
-export type TraceLayout = 'columns' | 'rows'
-
-/**
- * **Each note's place, in columns or in rows.**
- *
- * - `columns` sets each kind side by side, its notes down the column.
- * - `rows` stacks the kinds down the screen, one note to a line, so a phone
- *   names every note without two names sharing a line. Each kind steps a
- *   little to the right of the one before, so the trace still reads from
- *   what came in to the answer, and a line between kinds parts them.
- *
- * In columns, room is left open at each kind's middle, where its group's
- * name is drawn. Rows leave none, because the legend names the groups there.
- */
-const placesFor = (layout: TraceLayout): Map<string, { x: number; y: number }> => {
+const placed = (): Map<string, { x: number; y: number }> => {
   const at = new Map<string, { x: number; y: number }>()
-  let line = 0
   COLUMNS.forEach((column, across) => {
-    if (layout === 'columns') {
-      const kind = ORDER[across]
-      const half = Math.ceil(column.length / 2)
-      /* **Two open rows where the count is odd, one where it is even.** The
-         group's name is drawn at the middle of its notes, and with an odd
-         count the upper half is one longer, which pulls that middle up off a
-         single open row and onto the note above it. */
-      const open = column.length % 2 === 0 ? 1 : 2
-      column.forEach((id, down) => {
-        /* Up is positive in the drawing, so the first in a column is at the
-           top; the lower half steps down past the open middle rows. */
-        const row = down < half ? down : down + open
-        /* **The tool calls sit half a row off**, between the rows the
-           retrievals and contexts share: on a row, the link from a
-           retrieval to its context ran straight through a tool call it has
-           nothing to do with. */
-        const off = (kind === 'tool_call' ? DOWN / 2 : 0) + (kind ? RAISED[kind] : 0) * DOWN
-        /* The sources' names are the longest, so the columns after them
-           start a little further over; and the contexts' names are the next
-           longest, so the outputs start further over again, or a context's
-           name ran into the answer it produced. */
-        const x =
-          across * ACROSS +
-          (across > 0 ? SOURCE_NAMES : 0) +
-          (ORDER[across] === 'output' ? CONTEXT_NAMES : 0)
-        at.set(id, { x, y: (column.length / 2 - row) * DOWN + off })
-      })
-      return
-    }
-    /* **No group names in the drawing.** A name is drawn at the middle of its
-       group's notes, and in one strip down a phone every link that skips a
-       kind runs through that middle: at 390 the links struck through
-       "Memories", "Tool calls", "Sources", and "Facts, in Engram". A search
-       over where each half of each kind sits still left four links through
-       a name at best, so the frame's legend names the groups. */
+    const kind = ORDER[across]
+    const half = Math.ceil(column.length / 2)
+    /* **Two open rows where the count is odd, one where it is even.** The
+       group's name is drawn at the middle of its notes, and with an odd
+       count the upper half is one longer, which pulls that middle up off a
+       single open row and onto the note above it. */
+    const open = column.length % 2 === 0 ? 1 : 2
     column.forEach((id, down) => {
-      at.set(id, { x: across * ROW_STEP, y: -(line + down) })
+      /* Up is positive in the drawing, so the first in a column is at the
+         top; the lower half steps down past the open middle rows. */
+      const row = down < half ? down : down + open
+      /* **The tool calls sit half a row off**, between the rows the
+         retrievals and contexts share: on a row, the link from a
+         retrieval to its context ran straight through a tool call it has
+         nothing to do with. */
+      const off = (kind === 'tool_call' ? DOWN / 2 : 0) + (kind ? RAISED[kind] : 0) * DOWN
+      /* The sources' names are the longest, so the columns after them
+         start a little further over; and the contexts' names are the next
+         longest, so the outputs start further over again, or a context's
+         name ran into the answer it produced. */
+      const x =
+        across * ACROSS + (across > 0 ? SOURCE_NAMES : 0) + (kind === 'output' ? CONTEXT_NAMES : 0)
+      at.set(id, { x, y: (column.length / 2 - row) * DOWN + off })
     })
-    /* Past this kind's notes, and one more line between kinds. */
-    line += column.length + 1
   })
   return at
 }
+
+const PLACES = placed()
 
 /** Every note as the frame takes it, before it is placed. */
 const NOTES: readonly Omit<TraceNode, 'x' | 'y'>[] = EXAMPLE.nodes.map((node) => ({
@@ -198,13 +164,10 @@ const NOTES: readonly Omit<TraceNode, 'x' | 'y'>[] = EXAMPLE.nodes.map((node) =>
   ...(node.kind === 'output' ? { tone: 'primary' } : {}),
 }))
 
-/** The trace's notes placed for a layout. */
-export const traceIn = (layout: TraceLayout): TraceNode[] => {
-  const at = placesFor(layout)
-  return NOTES.map((one) => ({ ...one, ...(at.get(one.id) ?? { x: 0, y: 0 }) }))
-}
-
-export const TRACE_NODES: readonly TraceNode[] = traceIn('columns')
+export const TRACE_NODES: readonly TraceNode[] = NOTES.map((one) => ({
+  ...one,
+  ...(PLACES.get(one.id) ?? { x: 0, y: 0 }),
+}))
 
 export const TRACE_LINKS: readonly TraceLink[] = EXAMPLE.links
 
@@ -218,46 +181,19 @@ export const TRACE_REMOVED: ReadonlySet<string> = new Set(EXAMPLE.removed)
 const NAMES = 0.8 * ACROSS
 
 /**
- * How far under the last note the box reaches in rows, in lines, for the
- * legend. The frame's legend sits at the drawing's foot, and on a phone its six
- * groups wrap to two rows, about four lines of the drawing.
- */
-const LEGEND_LINES = 4
-
-/**
- * How far past the last kind the box reaches in rows, and how far before the
- * first, in the graph's units. **The strip at the start, its names after it.**
- * Fitted to the notes alone, the strip stood in the middle of the frame and
- * the names of the last kinds ran into its far edge, or turned and ran back
- * over the strip. Seven units is about the longest name at 390.
- */
-const ROW_NAMES = 7
-const ROW_INSET = 1
-
-/**
  * **The box the drawing is fitted to, with room for the answers' names.**
  * Sigma fits the notes to the frame, and a name is drawn to the right of its
- * note, so in columns the last column's names ran past the frame's edge. In
- * rows the notes take a narrow strip at the start, the names the room after
- * it, and the box reaches past the last note for the legend under it:
- * fitted to the notes alone, the answer at the foot sat behind the legend once
- * the legend wrapped.
+ * note, so the last column's names ran past the frame's edge.
  */
-export const boxFor = (layout: TraceLayout): { x: [number, number]; y: [number, number] } => {
-  const places = [...placesFor(layout).values()]
+export const TRACE_BOX = ((): { x: [number, number]; y: [number, number] } => {
+  const places = [...PLACES.values()]
   const xs = places.map((place) => place.x)
   const ys = places.map((place) => place.y)
-  if (layout === 'rows') {
-    return {
-      x: [Math.min(...xs) - ROW_INSET, Math.max(...xs) + ROW_NAMES],
-      y: [Math.min(...ys) - LEGEND_LINES, Math.max(...ys)],
-    }
-  }
   return {
     x: [Math.min(...xs), Math.max(...xs) + NAMES],
     y: [Math.min(...ys), Math.max(...ys)],
   }
-}
+})()
 
 /**
  * Everything a note was derived from, as Trace's `why()` walks it: up the

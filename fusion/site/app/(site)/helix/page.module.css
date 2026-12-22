@@ -130,6 +130,16 @@
   color: var(--helix-color-accent-surface);
 }
 
+/* The second action, as words on the fill, centered on the first one's line. */
+.closingCard :global([data-button="ghost"][data-button]) {
+  background: transparent;
+  color: inherit;
+}
+
+.closingCard :global([data-button="ghost"][data-button]:hover) {
+  background: color-mix(in oklab, currentColor 12%, transparent);
+}
+
 /* The quiet second door on the close keeps the inverted ink. */
 .closingCard :global([data-link]) {
   color: var(--helix-color-foreground-on-accent);
