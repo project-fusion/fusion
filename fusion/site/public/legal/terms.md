@@ -3,12 +3,12 @@ description: The terms for using this website, including the sandbox and the the
 kicker: Legal
 path: /legal/terms
 title: Terms of Use
-updated: 2026-12-12
+updated: 2026-12-22
 ---
 
-These terms cover this website. They do not cover the software. Every package
-Fusion publishes is MIT licensed, and the `LICENSE` file in the repository is
-the complete agreement for the software.
+These terms cover this website. They do not cover the software. Each package
+and app Fusion publishes comes with its own license, and that license is the
+complete agreement for it. Helix and Cortex are MIT licensed.
 
 ## The Site Is Provided as Is
 
