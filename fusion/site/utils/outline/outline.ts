@@ -38,10 +38,11 @@ export const outlineOf = (source: string): OutlineEntry[] => {
     }
     /* The inline marks a heading may carry, removed so the words match what the
        renderer put on screen: a link keeps its text and drops its target, and
-       code, emphasis and strong keep their contents. */
+       code, emphasis and strong keep their contents. An underscore inside a
+       word is the word's own, as in `node_modules`. */
     const label = heading[1]
       .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/[`*_]/g, '')
+      .replace(/[`*]|(?<!\w)_|_(?!\w)/g, '')
       .trim()
     const id = slugify(label)
     if (!id) {
