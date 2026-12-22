@@ -1,6 +1,6 @@
 # Scaffolds every template with `helix new`, installs it from packed tarballs,
 # builds it, and holds what it renders to React on Vite's, with no Helix
-# diagnostics findings. Then does the same for a Next.js app written from the docs:
+# diagnostics error or warning. Then does the same for a Next.js app written from the docs:
 # [run-template-build.mjs](../../fusion/scripts/run-template-build.mjs) says why
 # nothing else here does.
 #

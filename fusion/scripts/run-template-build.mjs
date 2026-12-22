@@ -39,7 +39,7 @@
  * and docs page in the footer, and they are swapped for React's before either
  * comparison. Nothing else may differ.
  *
- * **Every page has no Helix diagnostics findings.** A template's own overview
+ * **No page has a Helix diagnostics error or warning.** A template's own overview
  * opened with two warnings about Helix's stylesheet in 0.313.0, the first thing
  * a new project printed, and nothing here had read it.
  *

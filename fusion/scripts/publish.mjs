@@ -616,11 +616,21 @@ const incomplete = (directory, manifest) => {
       problems.push(`\`files\` names \`${entry}\` and there is none`)
     }
   }
-  if (manifest.os === undefined || problems.length > 0) {
+  const rust = manifest.os !== undefined || manifest.files?.includes('wasm')
+  if (!rust || problems.length > 0) {
     return problems
   }
   if (!manifest.files?.includes(NOTICES)) {
-    problems.push(`\`files\` leaves out \`${NOTICES}\`, the licenses of the crates in the binary`)
+    problems.push(
+      `\`files\` leaves out \`${NOTICES}\`, the licenses of the crates in what it ships`,
+    )
+  } else if (
+    !readFileSync(join(root, directory, NOTICES), 'utf8').startsWith('Third-party notices for ')
+  ) {
+    problems.push(`\`${NOTICES}\` is not the list \`crate-licenses.mjs\` writes`)
+  }
+  if (manifest.os === undefined) {
+    return problems
   }
   for (const entry of manifest.files ?? []) {
     if (entry === NOTICES) {
