@@ -110,6 +110,20 @@ describe('MarkdownStream', () => {
     }
   })
 
+  test('reads a break again where the text is replaced and the break was half of one', () => {
+    for (const [before, after] of [
+      ['a\rb', 'a\r\nb'],
+      ['- a\rb', '- a\r\nb'],
+      ['x\ry', 'x\r\n.'],
+    ] as const) {
+      for (const final of [false, true]) {
+        const stream = new MarkdownStream()
+        stream.read(before, final)
+        expect(stream.read(after, final).blocks).toEqual(parseBlocks(after.split('\r\n')))
+      }
+    }
+  })
+
   test('reads a line that turned out to go on with the block above as the whole text does', () => {
     const stream = new MarkdownStream()
     stream.read('a\n***b', false)
