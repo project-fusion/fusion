@@ -42,7 +42,7 @@ export const visibleText = (text: string): string => {
     return breakAt < 0 ? '' : `${complete}\n`
   }
   /* That line complete, and the next arriving as what may be a delimiter row. */
-  if (piped(last) && !piped(lines.at(-2)) && /^[ \t>]*[|:\- \t]*$/.test(partial)) {
+  if (piped(last) && !piped(lines.at(-2)) && /^[|:\- \t]*$/.test(bare)) {
     return lines.length > 1 ? `${lines.slice(0, -1).join('\n')}\n` : ''
   }
   /* The same under a header with no outer pipes, which is drawn as text until then. */
@@ -72,6 +72,7 @@ export class MarkdownStream {
   private text = ''
   private blocks: MarkdownBlock[] = []
   private starts: number[] = []
+  private finished = false
   private lines: string[] = []
 
   /**
@@ -80,11 +81,17 @@ export class MarkdownStream {
    */
   read(text: string, final: boolean): MarkdownRead {
     const drawn = final ? text : visibleText(text)
-    if (!drawn.startsWith(this.text)) {
+    /* **A finished text is read afresh, and so is what grows from one.** Its
+       end was read as the end, and a line after it can change the block before
+       the last: `---` under a paragraph is a rule, and `--- a` is more of the
+       paragraph. While a text streams, a line that starts a block can rarely
+       turn out to go on with the one above, which this settles at the end. */
+    if (final || this.finished || !drawn.startsWith(this.text)) {
       this.blocks = []
       this.starts = []
       this.lines = []
     }
+    this.finished = final
     this.text = drawn
     const lines = drawn === '' ? [] : drawn.replace(/\r\n?/g, '\n').split('\n')
     /* The trailing empty string a final line break leaves is not a line. */
@@ -109,6 +116,7 @@ export class MarkdownStream {
 
   /** Forgets everything read, as a new reply does. */
   reset(): void {
+    this.finished = false
     this.text = ''
     this.blocks = []
     this.starts = []

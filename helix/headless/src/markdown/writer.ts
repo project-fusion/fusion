@@ -84,15 +84,33 @@ const patchChildren = (parent: Node, drawn: Drawn[], next: MarkdownNode[]): Draw
   return kept
 }
 
-/** Reads what a server sent back into the nodes it was drawn from, where it is exactly them. */
-const adopt = (dom: Node, node: MarkdownNode): Drawn => ({
-  children:
-    typeof node === 'string'
-      ? []
-      : node.children.map((child, index) => adopt(dom.childNodes[index] as Node, child)),
-  dom,
-  node,
-})
+/**
+ * Reads what a server sent back into the nodes it was drawn from, where it is
+ * exactly them.
+ *
+ * **Text side by side is parsed as one node, and is split again here.** A
+ * task's text follows the space after its box, so every served task had fewer
+ * nodes than it was drawn from.
+ */
+const adopt = (dom: Node, node: MarkdownNode): Drawn => {
+  if (typeof node === 'string') {
+    return { children: [], dom, node }
+  }
+  let next = dom.firstChild
+  const children = node.children.map((child) => {
+    let at = next as Node
+    if (typeof child === 'string') {
+      if (child === '') {
+        at = dom.insertBefore((dom.ownerDocument as Document).createTextNode(''), next)
+      } else if ((at as Text).length > child.length) {
+        ;(at as Text).splitText(child.length)
+      }
+    }
+    next = at.nextSibling
+    return adopt(at, child)
+  })
+  return { children, dom, node }
+}
 
 /**
  * Draws a Markdown document into an element as its text grows.
@@ -107,6 +125,7 @@ export class MarkdownWriter {
   private readonly stream = new MarkdownStream()
   private drawn: Drawn[] = []
   private closed = 0
+  private finished = false
   private text = ''
   private options: MarkdownFilled
 
@@ -129,9 +148,12 @@ export class MarkdownWriter {
    * every block is closed.
    */
   write(text: string, final: boolean): void {
-    if (!text.startsWith(this.text)) {
+    /* The whole of a finished document is compared with what is drawn, as it
+       ends and where it changes after: see `MarkdownStream`. */
+    if (final || this.finished || !text.startsWith(this.text)) {
       this.closed = 0
     }
+    this.finished = final
     this.text = text
     const read = this.stream.read(text, final)
     if (this.drawn.length === 0 && this.host.childNodes.length > 0) {
@@ -166,6 +188,7 @@ export class MarkdownWriter {
     this.stream.reset()
     this.drawn = []
     this.closed = 0
+    this.finished = false
     this.text = ''
     this.host.replaceChildren()
   }
