@@ -1582,6 +1582,21 @@ describe('a row that asks for more', () => {
     // The browser's own scroll event as well, which asks nothing more.
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(asked).toBe(1)
+    /* A failure whose error is cleared as the page fetches is not asked about
+       again, and one cleared alone is. */
+    const busy = element as typeof element & { errorText: string; loading: boolean }
+    busy.errorText = ''
+    busy.loading = true
+    await settled(element)
+    busy.loading = false
+    busy.errorText = 'Could not load more'
+    await settled(element)
+    box.dispatchEvent(new Event('scroll'))
+    expect(asked).toBe(1)
+    busy.errorText = ''
+    await settled(element)
+    box.dispatchEvent(new Event('scroll'))
+    expect(asked).toBe(2)
   })
 })
 

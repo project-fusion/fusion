@@ -196,6 +196,17 @@ describe('a toggle with no name', () => {
    square, as an Icon Button is (the owner, December 9, 2026). Words, or a count
    in `end`, make it a labeled toggle. */
 describe('a toggle that holds only an icon', () => {
+  test('says its own state, whatever `aria-pressed` the host was given', async () => {
+    const host = (await mount(
+      '<helix-headless-toggle aria-pressed="false">Bold</helix-headless-toggle>',
+    )) as Toggle
+    await host.updateComplete
+    const button = host.shadowRoot?.querySelector('[part~="item"]') as HTMLElement
+    button.click()
+    await host.updateComplete
+    expect(button.getAttribute('aria-pressed')).toBe('true')
+  })
+
   const icon = '<svg viewBox="0 0 1 1"></svg>'
 
   test('an icon in start and no words is icon-only', async () => {

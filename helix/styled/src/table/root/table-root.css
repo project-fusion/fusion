@@ -134,8 +134,20 @@
 
 [part="expand-head"]:focus-visible,
 [part="grip-head"]:focus-visible,
-[part="table"]:focus-visible,
 [part="select-all"]:focus-visible {
+  outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
+  outline-offset: calc(var(--helix-size-focus-offset) * -1);
+}
+
+/* A table that scrolls and has focus: the ring is on the box the columns
+   scroll in, and not on the table, which they run past. No fade meanwhile,
+   since it fades the ring's sides with the cells. */
+[part="table"]:focus-visible {
+  outline: none;
+}
+
+:host(:state(scroll-focused)) {
+  mask-image: none;
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
   outline-offset: calc(var(--helix-size-focus-offset) * -1);
 }

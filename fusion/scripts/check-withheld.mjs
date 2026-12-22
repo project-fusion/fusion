@@ -83,9 +83,15 @@ const holds = (text) => {
   return false
 }
 
-/** A doc comment that says the owner decided it: in brackets, or beside a date. */
-const DECIDED =
-  /\(the owner\b|\bthe owner\b.{0,40}\b(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}/i
+/** A date as the comments write one. */
+const DATE =
+  '(?:January|February|March|April|May|June|July|August|September|October|November|December) \\d{1,2}, \\d{4}'
+
+/** A doc comment that says the owner decided it: by a verb, in brackets, or beside a date. */
+const DECIDED = new RegExp(
+  `\\(the owner(?:'s \\w+)?,|\\bthe owner (?:asked|chose|decided|picked|ruled|wanted|wants)\\b|\\bthe owner\\b.{0,40}\\b${DATE}|\\b${DATE}.{0,40}\\bthe owner\\b`,
+  'i',
+)
 
 /** The lines of a Helix source whose doc comments say so. */
 const decided = (text) =>

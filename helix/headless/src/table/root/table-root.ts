@@ -310,6 +310,7 @@ const ESTIMATE = 40
  * @cssstate empty - While there are no rows and none are loading.
  * @cssstate error - While `error-text` is set.
  * @cssstate loading - While `loading` is set, as the rows are on their way.
+ * @cssstate scroll-focused - The table itself has keyboard focus, which it takes while its columns run past its box, so the arrow keys can scroll them.
  */
 @customElement('helix-headless-table')
 export class HelixHeadlessTable extends MixinCollection(HelixElement) {
@@ -496,7 +497,8 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
    * of view, so you can add the next rows as a reader nears them.
    *
    * It is sent once for each number of rows. After a load that failed, clear
-   * `error-text` to have it sent again.
+   * `error-text` to have it sent again, or clear it and set `loading` where
+   * you fetch the rows yourself.
    */
   @property({ attribute: 'load-more', type: Boolean })
   loadMore = false
@@ -1661,7 +1663,7 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
    * Safari does not, so there the arrow keys could not reach the columns past
    * the edge. The stop is on the element with the `table` role, which has the
    * name, and the arrows scroll the host around it. A `grid` table has a stop
-   * of its own.
+   * of its own, and so has a table the page gave a `tabindex`.
    */
   private readonly markScroller = (): void => {
     const table = this.partNamed('table')
@@ -1676,11 +1678,26 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
         (scrolls(style.overflowY) && box.scrollHeight > box.clientHeight + 1)
       )
     })
-    if (overflows && !this.grid) {
+    if (overflows && !this.grid && !this.hasAttribute('tabindex')) {
       table.tabIndex = 0
     } else {
       table.removeAttribute('tabindex')
     }
+  }
+
+  /**
+   * Says whether the table itself has focus, so the ring is drawn on the host:
+   * the columns run past the box of the table, and a ring on it crossed them
+   * once they were scrolled.
+   */
+  private readonly markFocus = (event: Event): void => {
+    const table = this.partNamed('table')
+    this.toggleState(
+      'scroll-focused',
+      event.type === 'focusin' &&
+        this.shadowRoot?.activeElement === table &&
+        table?.matches(':focus-visible') === true,
+    )
   }
 
   override connectedCallback(): void {
@@ -1691,6 +1708,8 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
     if (this.hasUpdated) {
       this.watchEnd()
     }
+    this.addEventListener('focusin', this.markFocus)
+    this.addEventListener('focusout', this.markFocus)
     this.addEventListener('click', this.handleHeadClick)
     this.addEventListener('click', this.handleRowClick)
     this.addEventListener('helix-before-check', this.handleToggle)
@@ -1705,6 +1724,8 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
     this.watchedEnd = undefined
     this.watcher?.disconnect()
     this.watcher = undefined
+    this.removeEventListener('focusin', this.markFocus)
+    this.removeEventListener('focusout', this.markFocus)
     this.removeEventListener('click', this.handleHeadClick)
     this.removeEventListener('click', this.handleRowClick)
     this.removeEventListener('helix-before-check', this.handleToggle)
@@ -1877,19 +1898,27 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
       this.virtualize.settle()
     }
     /* An error taken down is a page trying again, so the same number of rows
-       can ask again. */
-    if (changed.get('errorText') && !this.errorText) {
+       can ask again. Not where `loading` is set with it: that page is fetching
+       already, and asking once it failed fetched again without end. */
+    if (changed.get('errorText') && !this.errorText && !this.loading) {
       this.askedAt = undefined
       this.virtualize.askAgain()
     }
     this.watchEnd()
     /* Observed afresh, which asks for one reading after this layout: wider
-       columns can overflow a table whose own box stays the same size. */
+       columns can overflow a table whose own box stays the same size. Each
+       heading too, which widens with a cell whose picture loads later. */
     const table = this.partNamed('table')
     if (table && typeof ResizeObserver !== 'undefined') {
       this.sizes ??= new ResizeObserver(this.markScroller)
-      this.sizes.unobserve(table)
+      this.sizes.disconnect()
       this.sizes.observe(table)
+      for (const column of this.tableColumns) {
+        const heading = column.shadowRoot?.querySelector('[part~="column"]')
+        if (heading) {
+          this.sizes.observe(heading)
+        }
+      }
     }
   }
 

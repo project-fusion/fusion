@@ -34,6 +34,8 @@ export interface AriaForwardOptions {
    * `aria-labelledby` and labels with words in them decide.
    */
   named?: () => boolean
+  /** States the control writes for itself, which the host's own attribute never replaces. */
+  own?: readonly string[]
   /** The focusable thing in the shadow root, or null before it renders. */
   target: () => HTMLElement | null
   /**
@@ -185,6 +187,9 @@ export class AriaForwardController implements ReactiveController {
   /** What is read after the host's names. See the option. */
   private readonly after: (() => Element[]) | undefined
 
+  /** The states carried down: all of them but the control's own. See the option. */
+  private readonly states: readonly string[]
+
   /** How to name the control, where its name is checked. See the option. */
   private readonly unnamed: string | undefined
 
@@ -194,6 +199,7 @@ export class AriaForwardController implements ReactiveController {
     this.asked = options.label ?? false
     this.named = options.named
     this.after = options.labelledByAfter
+    this.states = STATES.filter((state) => !options.own?.includes(state))
     this.unnamed = options.unnamed
     host.addController(this)
   }
@@ -257,7 +263,7 @@ export class AriaForwardController implements ReactiveController {
     }
     /* The states first, so a host `aria-label` is on the control before the
        labels below ask whether it has a name. */
-    for (const attribute of this.label ? [...STATES, 'aria-label'] : STATES) {
+    for (const attribute of this.label ? [...this.states, 'aria-label'] : this.states) {
       const value = this.host.getAttribute(attribute)
       if (value === null) {
         // Only if this controller is what put it there. See the note above.
@@ -321,7 +327,7 @@ export class AriaForwardController implements ReactiveController {
     this.observer.observe(this.host, {
       attributeFilter: [
         ...RELATIONSHIPS.map(([attribute]) => attribute),
-        ...STATES,
+        ...this.states,
         ...(this.asked === false ? [] : ['aria-label']),
       ],
     })

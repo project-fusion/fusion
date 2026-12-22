@@ -297,7 +297,8 @@ export class HelixHeadlessList extends HelixElement {
    * view, so you can add the next rows as a reader nears them.
    *
    * It is sent once for each number of rows. After a load that failed, clear
-   * `error-text` to have it sent again.
+   * `error-text` to have it sent again, or clear it and set `loading` where
+   * you fetch the rows yourself.
    */
   @property({ attribute: 'load-more', type: Boolean })
   loadMore = false
@@ -904,8 +905,9 @@ export class HelixHeadlessList extends HelixElement {
     }
     this.toggleState('loading', this.loading)
     /* An error taken down is a page trying again, so the same number of rows
-       can ask again. */
-    if (changed.get('errorText') && !this.errorText) {
+       can ask again. Not where `loading` is set with it: that page is fetching
+       already, and asking once it failed fetched again without end. */
+    if (changed.get('errorText') && !this.errorText && !this.loading) {
       this.askedAt = undefined
     }
     this.watchEnd()

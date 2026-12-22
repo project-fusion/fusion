@@ -2,6 +2,7 @@ import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import {
   hasLayout,
+  hasState,
   internalsOf,
   mount,
   part,
@@ -873,6 +874,16 @@ describe('a table that loads more', () => {
     await settle(host)
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(asked).toBe(2)
+    /* A page that clears the error as it fetches has asked already, so a
+       second failure is not asked about again. */
+    host.errorText = ''
+    host.loading = true
+    await settle(host)
+    host.loading = false
+    host.errorText = 'Could not load more'
+    await settle(host)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(asked).toBe(2)
   })
 })
 
@@ -969,6 +980,44 @@ describe('a table wider than its box', () => {
     ;(part(host, 'table') as HTMLElement).style.inlineSize = '100px'
     await frames()
     expect(stopOf(host)).toBe(null)
+  })
+
+  browser('is none where the page made the table a stop', async () => {
+    expect(stopOf(await wide('tabindex="0"'))).toBe(null)
+  })
+
+  browser('is one once a cell grows past the box', async () => {
+    const host = (await mount(markup)) as Updating
+    host.style.cssText = 'display: block; inline-size: 600px; overflow-x: auto'
+    const table = part(host, 'table') as HTMLElement
+    table.style.cssText =
+      'display: grid; grid-template-columns: repeat(2, minmax(max-content, 1fr))'
+    for (const column of host.querySelectorAll('helix-headless-table-column')) {
+      ;(column as HTMLElement).style.display = 'contents'
+      ;(part(column as HTMLElement, 'column') as HTMLElement).style.display = 'block'
+    }
+    await settle(host)
+    await frames()
+    expect(stopOf(host)).toBe(null)
+    const wider = document.createElement('div')
+    wider.style.inlineSize = '900px'
+    const cell = host.querySelector('helix-headless-table-cell') as HTMLElement
+    cell.style.display = 'block'
+    for (const row of host.querySelectorAll('helix-headless-table-row')) {
+      ;(row as HTMLElement).style.display = 'contents'
+    }
+    ;(part(host, 'head') as HTMLElement).style.display = 'contents'
+    cell.append(wider)
+    await frames()
+    expect(stopOf(host)).toBe('0')
+  })
+
+  browser('says when it has keyboard focus itself, so the ring is on the box', async () => {
+    const host = await wide()
+    ;(part(host, 'table') as HTMLElement).focus({ focusVisible: true } as FocusOptions)
+    expect(hasState(host, 'scroll-focused')).toBe(true)
+    ;(part(host, 'table') as HTMLElement).blur()
+    expect(hasState(host, 'scroll-focused')).toBe(false)
   })
 
   browser('is none in a grid, whose cells take focus', async () => {

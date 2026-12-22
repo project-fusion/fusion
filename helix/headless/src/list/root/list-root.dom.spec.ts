@@ -234,6 +234,28 @@ describe('a list that loads more', () => {
       expect(asked).toBe(2)
     }))
 
+  test('asks nothing more for an error taken down as the page fetches', () =>
+    watching(async () => {
+      const list = (await settled(`<helix-headless-list label="Files" load-more>
+        <helix-headless-list-item>One</helix-headless-list-item>
+      </helix-headless-list>`)) as Updatable & { errorText: string; loading: boolean }
+      let asked = 0
+      list.addEventListener('helix-load-more', () => {
+        asked += 1
+      })
+      reach(true)
+      for (let at = 0; at < 3; at++) {
+        list.errorText = ''
+        list.loading = true
+        await list.updateComplete
+        list.loading = false
+        list.errorText = 'Could not load more'
+        await list.updateComplete
+        reach(true)
+      }
+      expect(asked).toBe(1)
+    }))
+
   test('watches its end again once moved in the page', () =>
     watching(async () => {
       const list = await settled(`<helix-headless-list label="Files" load-more>

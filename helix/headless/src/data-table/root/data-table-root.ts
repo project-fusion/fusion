@@ -3618,8 +3618,9 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     this.markEmpty()
     this.toggleState('error', this.errorText !== '')
     /* An error taken down is a page trying again, so the same number of rows
-       can ask again. */
-    if (changed.get('errorText') && !this.errorText) {
+       can ask again. Not where `loading` is set with it: that page is fetching
+       already, and asking once it failed fetched again without end. */
+    if (changed.get('errorText') && !this.errorText && !this.loading) {
       this.virtualize.askAgain()
     }
     this.toggleState('empty', !this.loading && !this.hasRows)
