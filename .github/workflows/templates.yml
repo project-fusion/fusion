@@ -1,5 +1,6 @@
 # Scaffolds every template with `helix new`, installs it from packed tarballs,
-# builds it, and holds what it renders to React on Vite's:
+# builds it, and holds what it renders to React on Vite's, with no Helix
+# diagnostics findings. Then does the same for a Next.js app written from the docs:
 # [run-template-build.mjs](../../fusion/scripts/run-template-build.mjs) says why
 # nothing else here does.
 #
@@ -16,11 +17,20 @@ on:
   pull_request:
     paths:
       - .github/workflows/templates.yml
+      - fusion/scripts/lib/doc-blocks.mjs
       - fusion/scripts/lib/settle.mjs
       - fusion/scripts/run-template-build.mjs
       - helix/cem/**
       - helix/cli/src/new.rs
       - helix/create-app/**
+      - helix/diagnostics/src/**
+      # The two pages a Next.js app is written from, and what each import they
+      # name resolves to.
+      - helix/docs/content/installation.mdx
+      - helix/docs/content/react.mdx
+      - helix/styled/package.json
+      # The sheets every template loads, which diagnostics reads.
+      - helix/styles/src/**
       - helix/templates/**
   workflow_dispatch:
 
@@ -62,7 +72,7 @@ jobs:
       - name: Install Chromium
         uses: ./.github/actions/browser
 
-      - name: Scaffold, install, build, and compare every template
+      - name: Scaffold, build, and compare every template, and an app from the docs
         run: bun run smoke:scaffold
 
       # **`include-hidden-files`, since the pictures are under `.local`**, and
