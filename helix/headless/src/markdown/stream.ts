@@ -61,7 +61,11 @@ export const visibleText = (text: string): string => {
 /** What one read of a stream gives: its blocks, and how many of them are final. */
 export interface MarkdownRead {
   blocks: MarkdownBlock[]
-  /** The leading blocks no later text can change. */
+  /**
+   * How many leading blocks have ended. More text rarely changes one: a line
+   * read as a rule so far, `***`, can go on as `***bold***` with the paragraph
+   * above it.
+   */
   closed: number
 }
 
@@ -82,7 +86,7 @@ const wholeLines = (text: string): number => {
  *
  * **The line still arriving is read apart, each time, over the whole lines
  * before it**, so every read gives what the text says, however it arrived, and
- * costs what is new in it. Reading the open block again for each addition took
+ * parses only what is new in it. Reading the open block again for each addition took
  * 11.6 seconds for a list of 1,000 items arriving 40 characters at a time, in
  * Bun, and 0.1 this way (measured December 22, 2026). A text that does not go on
  * from the lines read starts over.
@@ -98,13 +102,22 @@ export class MarkdownStream {
    */
   read(text: string, final: boolean): MarkdownRead {
     const drawn = final ? text : visibleText(text)
-    if (!drawn.startsWith(this.text)) {
+    /* Also where a carriage return already read as a break turns out to be half
+       of one, in a text replaced by another. */
+    if (
+      !drawn.startsWith(this.text) ||
+      (this.text.endsWith('\r') && drawn[this.text.length] === '\n')
+    ) {
       this.reset()
     }
     const from = this.text.length
     const to = from + wholeLines(drawn.slice(from))
     if (to > from) {
-      const lines = drawn.slice(from, to).split(BREAK)
+      /* **Copied out of the text they came in.** V8 keeps a piece of a string as a
+         view into the whole, so each line held every character that had arrived
+         by then: 48 MB for a list of 1,500 lines (December 22, 2026). Joined to
+         another string and cut from that, it is a view into these lines alone. */
+      const lines = ` ${drawn.slice(from, to)}`.slice(1).split(BREAK)
       /* What follows the last break, which is nothing. */
       lines.pop()
       for (const line of lines) {
