@@ -236,26 +236,12 @@ async fn listening(
     else {
         return;
     };
-    // The server's end of the listening connection, as last seen: another one
-    // means the listener reconnected without saying so.
-    let mut end = None;
-    // Channels that could not be listened on, tried again on each beat.
-    let mut failed: Vec<String> = Vec::new();
     let mut ticks = tokio::time::interval(BEAT);
     ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tokio::select! {
             _ = ticks.tick() => {
                 let Some(alive) = notifier.upgrade() else { return };
-                for channel in std::mem::take(&mut failed) {
-                    if listener.listen(&channel).await.is_ok() {
-                        // What was said there before this was not heard.
-                        alive.wake(&channel);
-                        alive.listened(channel);
-                    } else {
-                        failed.push(channel);
-                    }
-                }
                 let tick = alive.beats().tick(Instant::now());
                 match tick {
                     Tick::Send => {
@@ -277,51 +263,37 @@ async fn listening(
                         // end: make a new one, listening on every channel,
                         // and only then end every kept answer.
                         alive.wake_all();
-                        let mut channels = alive.channels();
-                        channels.push(heartbeat.clone());
                         drop(alive);
-                        let Some(fresh) = connected(&pool, &channels, &notifier).await else {
+                        let Some(fresh) = replaced(&pool, &heartbeat, None, &notifier).await else {
                             return;
                         };
                         listener = fresh;
-                        let Some(alive) = notifier.upgrade() else { return };
-                        alive.beats().restarted();
-                        alive.wake_all();
                     }
                 }
             }
             channel = asked.recv() => {
                 let Some(channel) = channel else { return };
-                let heard = listener.listen(&channel).await;
-                if heard.is_err() {
+                // No longer than LATE: a half-open connection answers nothing.
+                let heard = tokio::time::timeout(LATE, listener.listen(&channel)).await;
+                if !matches!(heard, Ok(Ok(()))) {
+                    // Another connection, on this channel too: the old one
+                    // keeps failing until it is replaced.
                     if let Some(alive) = notifier.upgrade() {
                         alive.beats().restarted();
                     }
-                    if !reconnected(&mut listener, &notifier).await {
+                    let Some(fresh) = replaced(&pool, &heartbeat, Some(channel), &notifier).await
+                    else {
                         return;
-                    }
+                    };
+                    listener = fresh;
+                    continue;
                 }
                 let Some(notifier) = notifier.upgrade() else { return };
                 // Listening may reconnect without saying so, losing what was
-                // notified meanwhile: then every kept answer ends, and
-                // otherwise this channel's alone. A channel that cannot be
-                // listened on is read every KEEPALIVE until it is, and not
-                // confirmed, so nothing is kept under it.
-                let now = sqlx::query_scalar::<_, i32>("SELECT pg_backend_pid()")
-                    .fetch_one(&mut listener)
-                    .await
-                    .ok();
-                if heard.is_err() || now.is_none() || now != end {
-                    end = now;
-                    notifier.wake_all();
-                } else {
-                    notifier.wake(&channel);
-                }
-                if heard.is_ok() {
-                    notifier.listened(channel);
-                } else {
-                    failed.push(channel);
-                }
+                // notified meanwhile: every kept answer ends. A channel is
+                // asked for once in a process, so this is rare.
+                notifier.wake_all();
+                notifier.listened(channel);
             }
             note = listener.try_recv() => {
                 let weak = notifier.clone();
@@ -353,6 +325,28 @@ async fn listening(
             }
         }
     }
+}
+
+/// A new listening connection in place of a dead one, on the `heartbeat`,
+/// every channel listened on and `also`, with every kept answer ended once it
+/// hears; none once the notifier is gone.
+async fn replaced(
+    pool: &sqlx::PgPool,
+    heartbeat: &str,
+    also: Option<String>,
+    notifier: &Weak<Notifier>,
+) -> Option<sqlx::postgres::PgListener> {
+    let mut channels = notifier.upgrade()?.channels();
+    channels.push(heartbeat.to_owned());
+    channels.extend(also.clone());
+    let fresh = connected(pool, &channels, notifier).await?;
+    let alive = notifier.upgrade()?;
+    alive.beats().restarted();
+    if let Some(channel) = also {
+        alive.listened(channel);
+    }
+    alive.wake_all();
+    Some(fresh)
 }
 
 /// A new listening connection, listening on `channels`, tried again with a

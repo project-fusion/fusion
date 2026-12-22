@@ -367,11 +367,12 @@ pub async fn standing(held: &Database) -> fusion_cortex_core::Result<Standing> {
         "SELECT COUNT(*) FILTER (WHERE u.stopped_at IS NULL AND u.reason = 'unanswered'
                     AND u.tries >= $1),
                 COUNT(*) FILTER (WHERE u.stopped_at IS NOT NULL
-                    AND u.reason IN ('unanswered', 'store'))
+                    AND u.reason IN ('unanswered', 'store') AND u.answered < $2)
              FROM unread_items u JOIN episodes e ON e.id = u.episode
              WHERE e.consolidated_at IS NULL",
     )
     .bind(LASTING)
+    .bind(ANSWERED)
     .fetch_one(&mut *tx)
     .await
     .map_err(storage)?;
@@ -384,9 +385,9 @@ pub async fn standing(held: &Database) -> fusion_cortex_core::Result<Standing> {
 
 /// Puts back for the worker at most `most` of `held`'s items stopped because
 /// no model answered or the store failed, the earliest written first, each
-/// with its tries counted from none, and returns how many. **Never one a
-/// model answered and could not read**: it was paid for three times, and
-/// would be again, so a person decides that.
+/// with its tries counted from none, and returns how many. **Never one that
+/// was paid for [`ANSWERED`] times**, whatever failed last, and those an item
+/// was paid for still count, so a person decides on paying again.
 ///
 /// # Errors
 ///
@@ -394,14 +395,15 @@ pub async fn standing(held: &Database) -> fusion_cortex_core::Result<Standing> {
 pub async fn resume(held: &Database, most: i64) -> fusion_cortex_core::Result<usize> {
     let mut tx = held.begin().await?;
     let ids: Vec<Uuid> = sqlx::query_scalar(
-        "DELETE FROM unread_items WHERE episode IN (
+        "UPDATE unread_items SET stopped_at = NULL, tries = 0 WHERE episode IN (
              SELECT u.episode FROM unread_items u JOIN episodes e ON e.id = u.episode
                  WHERE u.stopped_at IS NOT NULL AND e.consolidated_at IS NULL
-                   AND u.reason IN ('unanswered', 'store')
+                   AND u.reason IN ('unanswered', 'store') AND u.answered < $2
                  ORDER BY e.seq LIMIT $1)
              RETURNING episode",
     )
     .bind(most)
+    .bind(ANSWERED)
     .fetch_all(&mut *tx)
     .await
     .map_err(storage)?;

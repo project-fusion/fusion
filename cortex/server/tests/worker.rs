@@ -1666,21 +1666,23 @@ async fn an_operator_sees_an_outage_and_puts_back_only_what_no_model_read() {
     use fusion_cortex_server::unread::{resume, standing, Standing, LASTING};
     let (models, _) = answering(Vec::new());
     within(models, |world| async move {
-        for text in ["One.", "Two.", "Three.", "Four.", "Five."] {
+        for text in ["One.", "Two.", "Three.", "Four.", "Five.", "Six."] {
             world.share("bob", text).await;
         }
         let held = world.stores.held(world.organization).unwrap();
         assert_eq!(standing(&held).await.unwrap(), Standing::default());
 
-        // One failing for hours, three stopped, and one failed once.
+        // One failing for hours, three stopped, one failed once, and one
+        // paid for three times though the store failed last.
         sql(
             &world,
             &format!(
                 "INSERT INTO unread_items (episode, tries, answered, reason, failed_at, stopped_at)
-                     SELECT id, CASE place WHEN 1 THEN {LASTING} WHEN 5 THEN 1 ELSE 8 END, 0,
-                         CASE place WHEN 3 THEN 'store' WHEN 4 THEN 'unreadable'
+                     SELECT id, CASE place WHEN 1 THEN {LASTING} WHEN 5 THEN 1 ELSE 8 END,
+                         CASE place WHEN 6 THEN 3 ELSE 0 END,
+                         CASE WHEN place IN (3, 6) THEN 'store' WHEN place = 4 THEN 'unreadable'
                              ELSE 'unanswered' END,
-                         now(), CASE WHEN place BETWEEN 2 AND 4 THEN now() END
+                         now(), CASE WHEN place IN (2, 3, 4, 6) THEN now() END
                      FROM (SELECT id, row_number() OVER (ORDER BY seq) AS place FROM episodes) e"
             ),
         )
@@ -1696,12 +1698,17 @@ async fn an_operator_sees_an_outage_and_puts_back_only_what_no_model_read() {
         assert_eq!(resume(&held, 10).await.unwrap(), 1);
         assert_eq!(resume(&held, 10).await.unwrap(), 0);
         let mut transaction = held.begin().await.unwrap();
-        let left: Vec<String> =
-            sqlx::query_scalar("SELECT reason FROM unread_items WHERE stopped_at IS NOT NULL")
-                .fetch_all(&mut *transaction)
-                .await
-                .unwrap();
-        assert_eq!(left, ["unreadable"], "a person decides on one paid for");
+        let left: Vec<String> = sqlx::query_scalar(
+            "SELECT reason FROM unread_items WHERE stopped_at IS NOT NULL ORDER BY reason",
+        )
+        .fetch_all(&mut *transaction)
+        .await
+        .unwrap();
+        assert_eq!(
+            left,
+            ["store", "unreadable"],
+            "a person decides on one paid for"
+        );
     })
     .await;
 }
