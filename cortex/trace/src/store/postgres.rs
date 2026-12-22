@@ -138,7 +138,8 @@ impl Postgres {
     }
 
     /// Deletes the nodes `ids` names, and every node of `trace` where one is
-    /// named, with every node derived from them in any trace, in one
+    /// named, with every node derived from them in any trace, though the node
+    /// itself is gone already, in one
     /// transaction. A trace is read under the lock its appends take, so none
     /// lands between the read and the delete.
     async fn remove(&self, ids: &[uuid::Uuid], trace: Option<Id>) -> Result<Vec<Id>> {
@@ -151,7 +152,8 @@ impl Postgres {
         let rows = database
             .query(
                 "WITH RECURSIVE doomed (id) AS (
-                     SELECT id FROM nodes WHERE id = ANY($1::uuid[]) OR trace = $2::uuid
+                     (SELECT unnest($1::uuid[])
+                      UNION SELECT id FROM nodes WHERE trace = $2::uuid)
                      UNION
                      SELECT edges.child FROM edges JOIN doomed ON edges.parent = doomed.id
                  )

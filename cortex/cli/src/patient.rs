@@ -104,9 +104,9 @@ mod tests {
 
     use super::*;
 
-    /// A provider elsewhere that is busy for its first `busy` calls.
+    /// A provider elsewhere that is busy for its `first` calls.
     struct Busy {
-        busy: usize,
+        first: usize,
         calls: Arc<AtomicUsize>,
         status: u16,
     }
@@ -122,7 +122,7 @@ mod tests {
         }
 
         async fn stream(&self, request: &Request) -> Result<Events> {
-            if self.calls.fetch_add(1, Ordering::SeqCst) < self.busy {
+            if self.calls.fetch_add(1, Ordering::SeqCst) < self.first {
                 return Err(status(self.status, Some(Duration::ZERO)));
             }
             MockProvider {
@@ -144,7 +144,7 @@ mod tests {
     async fn asked(busy: usize, status: u16) -> (Result<String>, usize) {
         let calls = Arc::new(AtomicUsize::new(0));
         let patient = Patient::new(Box::new(Busy {
-            busy,
+            first: busy,
             calls: Arc::clone(&calls),
             status,
         }));

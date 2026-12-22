@@ -919,6 +919,7 @@ pub(crate) mod conformance {
         a_node_is_appended_once(store).await;
         traces_list_newest_first_with_their_first_node(store).await;
         a_cascade_removes_what_derives_from_a_node_and_nothing_else(store).await;
+        a_cascade_reaches_what_derives_from_a_node_already_gone(store).await;
         a_cascade_crosses_traces(store).await;
         forgetting_a_trace_removes_it_and_what_it_fed(store).await;
         nodes_of_a_kind_come_from_every_trace_from_a_time(store).await;
@@ -1114,6 +1115,15 @@ pub(crate) mod conformance {
         assert_eq!(graph.len(), 2);
         assert!(graph.get(kept.id).is_some());
         assert!(store.delete_cascade(Id::new()).await.unwrap().is_empty());
+    }
+
+    async fn a_cascade_reaches_what_derives_from_a_node_already_gone(store: &dyn Store) {
+        let (trace, gone) = (Id::new(), Id::new());
+        let late = context(vec![gone]);
+        store.append(trace, &late).await.unwrap();
+
+        assert_eq!(store.delete_cascade(gone).await.unwrap(), vec![late.id]);
+        assert!(store.load(trace).await.unwrap().is_empty());
     }
 
     async fn a_cascade_crosses_traces(store: &dyn Store) {
