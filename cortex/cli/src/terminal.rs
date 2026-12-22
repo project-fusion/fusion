@@ -31,6 +31,55 @@ pub fn confirm(question: &str) -> Option<bool> {
     ))
 }
 
+/// Asks which of `options` the person at the terminal picks, by its number,
+/// or `None` where there is no terminal to ask on. `Some(None)` is a person
+/// who picked none.
+#[must_use]
+pub fn choose(question: &str, options: &[String]) -> Option<Option<usize>> {
+    if std::env::var_os(NO_TERMINAL).is_some() {
+        return None;
+    }
+    let (input, output) = open()?;
+    Some(pick(
+        question,
+        options,
+        &mut std::io::BufReader::new(input),
+        &mut std::io::BufWriter::new(output),
+    ))
+}
+
+/// Writes `options` numbered from one to `output`, and reads a number from
+/// `input`, asking again up to three times. An empty line is none.
+fn pick(
+    question: &str,
+    options: &[String],
+    input: &mut impl BufRead,
+    output: &mut impl Write,
+) -> Option<usize> {
+    for (at, option) in options.iter().enumerate() {
+        writeln!(output, "  {}. {option}", at + 1).ok()?;
+    }
+    for _ in 0..3 {
+        write!(output, "{question} [1-{}] ", options.len())
+            .and_then(|()| output.flush())
+            .ok()?;
+        let mut line = String::new();
+        input.read_line(&mut line).ok()?;
+        if line.trim().is_empty() {
+            return None;
+        }
+        if let Some(at) = line
+            .trim()
+            .parse::<usize>()
+            .ok()
+            .filter(|number| (1..=options.len()).contains(number))
+        {
+            return Some(at - 1);
+        }
+    }
+    None
+}
+
 #[cfg(unix)]
 fn open() -> Option<(std::fs::File, std::fs::File)> {
     let tty = std::fs::OpenOptions::new()
@@ -97,5 +146,16 @@ mod tests {
         assert!(!answered("\n").0);
         assert!(!answered("").0, "the end of input is no");
         assert!(!answered("yes please\n").0);
+    }
+
+    #[test]
+    fn a_choice_is_a_number_in_the_list() {
+        let options = ["Acme".to_owned(), "Globex".to_owned()];
+        let picked = |typed: &str| pick("Which?", &options, &mut typed.as_bytes(), &mut Vec::new());
+        assert_eq!(picked("2\n"), Some(1));
+        assert_eq!(picked("3\nAcme\n1\n"), Some(0), "asked again");
+        assert_eq!(picked("0\n9\nx\n1\n"), None, "three tries");
+        assert_eq!(picked("\n"), None);
+        assert_eq!(picked(""), None, "the end of input is none");
     }
 }

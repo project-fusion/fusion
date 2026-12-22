@@ -54,6 +54,15 @@ pub struct Server {
     /// The service itself, for the tasks that refresh kept answers, where
     /// the host asked for it with [`Server::refreshes`].
     me: std::sync::OnceLock<std::sync::Weak<Server>>,
+    /// Where a client signs in and a person approves, where the host said
+    /// so with [`Server::signing_in`].
+    door: Option<Door>,
+}
+
+/// What `GET /v1/sign-in` answers, but the client's id.
+struct Door {
+    approvals: String,
+    issuer: String,
 }
 
 /// What `POST /v1/token`, `POST /v1/view-token` and `POST /v1/source-token`
@@ -131,7 +140,22 @@ impl Server {
             models: None,
             kept: None,
             me: std::sync::OnceLock::new(),
+            door: None,
         }
+    }
+
+    /// The same service, telling a client that asks how to sign in to it:
+    /// `issuer` is the platform's sign-in, which serves `/oauth/authorize`
+    /// and `/oauth/token` under it, and `approvals` the page an
+    /// organization's requests are decided on, before the organization's id.
+    /// With this, `cortex login` needs no config file.
+    #[must_use]
+    pub fn signing_in(mut self, issuer: impl Into<String>, approvals: impl Into<String>) -> Self {
+        self.door = Some(Door {
+            approvals: approvals.into(),
+            issuer: issuer.into(),
+        });
+        self
     }
 
     /// The same service, answering the graph, pages of facts, and the count
@@ -228,6 +252,8 @@ impl Server {
         let path: Vec<&str> = request.uri().path().trim_matches('/').split('/').collect();
         let answered = match (request.method(), path.as_slice()) {
             (&Method::GET, ["health"]) => Ok(answer(StatusCode::OK, json!({ "ok": true }))),
+            (&Method::GET, ["v1", "sign-in"]) => self.sign_in(),
+            (&Method::GET, ["v1", "organizations"]) => self.organizations(&request).await,
             (&Method::POST, ["v1", "token"]) => self.exchange(&request, Kind::Member).await,
             (&Method::POST, ["v1", "view-token"]) => self.exchange(&request, Kind::View).await,
             (&Method::POST, ["v1", "source-token"]) => self.exchange(&request, Kind::Source).await,
@@ -263,6 +289,57 @@ impl Server {
             );
         }
         response
+    }
+
+    /// `GET /v1/sign-in`: how the Cortex client signs in to this service,
+    /// and where a person approves. It names nothing secret and nothing of
+    /// any organization, so it takes no token.
+    fn sign_in(&self) -> Result<Response<Body>, Refusal> {
+        let door = self
+            .door
+            .as_ref()
+            .ok_or_else(|| Refusal::not_found("This service does not say how to sign in to it."))?;
+        Ok(answer(
+            StatusCode::OK,
+            json!({
+                "approvals": door.approvals,
+                "client": self.client,
+                "issuer": door.issuer,
+            }),
+        ))
+    }
+
+    /// `GET /v1/organizations`: the organizations with hosted memory the
+    /// person belongs to, for a platform sign-in of the Cortex client, which
+    /// has no service token until one is chosen. Another client's sign-in is
+    /// refused, as [`Server::exchange`] refuses it, so no other application
+    /// a person signed in to learns where they belong.
+    async fn organizations(&self, request: &Request<Bytes>) -> Result<Response<Body>, Refusal> {
+        let held = self.authorizer.memberships(bearer(request)?).await?;
+        if held.client.as_deref() != Some(self.client.as_str()) {
+            return Err(Refusal::signed_out(
+                "Only the Cortex client's sign-in lists your organizations.",
+            ));
+        }
+        let organizations: Vec<Value> = held
+            .organizations
+            .iter()
+            .map(|one| {
+                json!({
+                    "id": one.id,
+                    "name": one.name,
+                    "role": match one.role {
+                        crate::Role::Owner => "owner",
+                        crate::Role::Admin => "admin",
+                        crate::Role::Member => "member",
+                    },
+                })
+            })
+            .collect();
+        Ok(answer(
+            StatusCode::OK,
+            json!({ "organizations": organizations }),
+        ))
     }
 
     /// `POST /v1/token` and `POST /v1/view-token`: a platform sign-in, in

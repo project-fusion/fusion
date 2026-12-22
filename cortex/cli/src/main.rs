@@ -474,9 +474,23 @@ enum Verb {
     ///
     /// Opens the platform's sign-in in your browser, which comes back to this
     /// computer on one of a few fixed ports, and keeps the sign-in in a file
-    /// only you can read. The config file's `shared` object says where the
-    /// memory, the sign-in, and the approval page are.
-    Login,
+    /// only you can read. The first sign-in lists the organizations you
+    /// belong to that have team memory, asks which one where there are
+    /// several, and writes it to your config file's `shared` object. After
+    /// that, `cortex login` signs in to the same one.
+    Login {
+        /// The organization to sign in to, by its name or its id, in place of
+        /// the one your config file names.
+        #[arg(long, value_name = "NAME")]
+        organization: Option<String>,
+
+        /// The memory service to sign in to, which receives your sign-in.
+        ///
+        /// Defaults to the one your config file names, then to Fusion's,
+        /// https://memory.fusion.dev.
+        #[arg(long, value_name = "URL")]
+        service: Option<String>,
+    },
     /// Forget the sign-in to your organization's shared memory, and end it
     /// at the platform.
     Logout,
@@ -811,8 +825,7 @@ fn settings(options: Options) -> Outcome<Settings> {
 /// Where the organization's shared memory is, from the config file.
 fn place(settings: &Settings) -> Outcome<&login::Place> {
     settings.shared.as_ref().ok_or_else(|| {
-        Failure::input("no shared memory", "the config file names none")
-            .hint("add a shared object, with service, organization, issuer, client and approvals, to the config file")
+        Failure::input("no shared memory", "you have not signed in to any").hint("cortex login")
     })
 }
 
@@ -916,19 +929,66 @@ async fn share(verb: Verb, settings: &Settings, json: bool) -> Outcome<Code> {
     }
 }
 
-async fn sign_in(place: &login::Place, json: bool) -> Outcome<Code> {
-    let signed = login::login(place, &data()?, |address| {
+/// Runs `cortex login`: signs in to the organization the config file names,
+/// or, where it names none or a flag names another, chooses one and writes it
+/// there.
+async fn sign_in(
+    settings: &Settings,
+    config: Option<&std::path::Path>,
+    organization: Option<&str>,
+    service: Option<&str>,
+    json: bool,
+) -> Outcome<Code> {
+    let show = |address: &str| {
         eprintln!("Sign in in your browser. If it does not open, visit:\n{address}\n");
         login::open_browser(address);
-    })
-    .await?;
+    };
+    let signed = match &settings.shared {
+        Some(place) if organization.is_none() && service.is_none() => {
+            login::login(place, &data()?, show).await?
+        }
+        kept => {
+            let service = service
+                .or(kept.as_ref().map(|place| place.service.as_str()))
+                .unwrap_or(login::SERVICE);
+            eprintln!("Signing in to team memory at {service}.");
+            let (place, mut signed) =
+                login::set_up(service, organization, &data()?, show, choose).await?;
+            signed.config = Some(settings::keep_shared(config, &place)?);
+            signed
+        }
+    };
     emit(&signed, json, |signed| {
-        format!(
-            "Signed in to organization {}'s shared memory at {}.",
-            signed.organization, signed.service
-        )
+        let who = signed.name.as_ref().map_or_else(
+            || format!("organization {}", signed.organization),
+            Clone::clone,
+        );
+        let mut line = format!("Signed in to {who}'s team memory at {}.", signed.service);
+        if let Some(config) = &signed.config {
+            line.push_str("\nSaved the organization in ");
+            line.push_str(&config.display().to_string());
+            line.push('.');
+        }
+        line
     });
     Ok(Code::Ok)
+}
+
+/// Which of the person's organizations to sign in to, asked on the terminal.
+fn choose(listed: &[fusion_cortex_engram::shared::Membership]) -> Outcome<usize> {
+    let options: Vec<String> = listed.iter().map(login::described).collect();
+    match terminal::choose("Which organization?", &options) {
+        Some(Some(at)) => Ok(at),
+        Some(None) => {
+            Err(Failure::input("not signed in", "no organization was chosen").hint("cortex login"))
+        }
+        None => Err(Failure::input(
+            "you belong to more than one organization with team memory",
+            "there is no terminal to ask which one on",
+        )
+        .hint("cortex login --organization <name>")
+        .choices(options)),
+    }
 }
 
 async fn sign_out(settings: &Settings, json: bool) -> Outcome<Code> {
@@ -1046,11 +1106,24 @@ async fn check_contests(ask: &contests::Ask, settings: &Settings, json: bool) ->
 
 async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
     let json = cli.options.json;
+    let config = cli.options.config.clone();
     let settings = settings(cli.options)?;
     let verb = match cli.verb {
         Verb::Context(ask) => return context::run(ask, &settings, json, paint).await,
         Verb::Recall(ask) => return recall::run(ask, &settings, json, paint).await,
-        Verb::Login => return sign_in(place(&settings)?, json).await,
+        Verb::Login {
+            organization,
+            service,
+        } => {
+            return sign_in(
+                &settings,
+                config.as_deref(),
+                organization.as_deref(),
+                service.as_deref(),
+                json,
+            )
+            .await
+        }
         verb @ (Verb::Share { .. }
         | Verb::Ingest { shared: true, .. }
         | Verb::Requests
