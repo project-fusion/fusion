@@ -7,11 +7,14 @@ title: Svelte
 
 # Svelte
 
+Add the typings once, in a declaration file that your `tsconfig.json` includes,
+such as `helix-svelte.d.ts` beside your source:
+
 ```ts
 import '@fusion.dev/helix/svelte'
 ```
 
-Add this types-only import once. It augments `SvelteHTMLElements`, so every
+The import augments `SvelteHTMLElements`, so every
 Helix tag is typed in a component. Svelte binds a handler as
 `onhelix-before-change={…}`, which is the shape the JSX typings already
 describe, so the Svelte typings read each tag's props from

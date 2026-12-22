@@ -22,8 +22,9 @@
  */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { type Config, optimize } from 'svgo'
+import type * as Svgo from 'svgo'
 
 /** One place to look for glyphs, and what a file is called when it is there. */
 export interface IconSource {
@@ -79,9 +80,34 @@ export interface BuildOptions {
 /* `removeViewBox` and `cleanupIds` off: the first would take the box a glyph is
    drawn in, and the second rewrites ids to single letters, which breaks a mark
    that defines a gradient by id. */
-const SVGO: Config = {
+const SVGO: Svgo.Config = {
   multipass: true,
   plugins: [{ name: 'preset-default', params: { overrides: { cleanupIds: false } } }],
+}
+
+/**
+ * SVGO's `optimize`, loaded when a build starts.
+ *
+ * **An optional peer and never a dependency.** Only a build uses SVGO, and
+ * every element's package depends on this one, so as a dependency it was
+ * installed in every app with the four packages it brings, and an advisory on
+ * one of those is reported against Helix.
+ *
+ * @throws where SVGO is not installed, with the command that installs it.
+ */
+export const optimizer = (
+  load: (name: string) => unknown = createRequire(import.meta.url),
+): typeof Svgo.optimize => {
+  try {
+    return (load('svgo') as typeof Svgo).optimize
+  } catch (why) {
+    if ((why as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') {
+      throw why
+    }
+    throw new Error(
+      'icons: building a set needs SVGO, which is not installed. Run `npm install --save-dev svgo@4`.',
+    )
+  }
 }
 
 /** `caret-down` becomes `caretDown`, which is what a consumer imports. */
@@ -131,7 +157,7 @@ const sourceFor = (slug: string, sources: IconSource[]): string => {
 }
 
 /** One glyph, read and optimized, as the module writes it. */
-const drawn = (slug: string, sources: IconSource[]) => {
+const drawn = (slug: string, sources: IconSource[], optimize: typeof Svgo.optimize) => {
   const source = optimize(sourceFor(slug, sources), SVGO).data
   const viewBox = /viewBox="([^"]+)"/.exec(source)?.[1] ?? '0 0 256 256'
   const content = source
@@ -148,7 +174,7 @@ const drawn = (slug: string, sources: IconSource[]) => {
 /**
  * Writes the module, and says how many glyphs are in it.
  *
- * @throws where a source is not a directory, where a name resolves to no file
+ * @throws where SVGO is not installed, where a source is not a directory, where a name resolves to no file
  * or to more than one, where the sources hold no glyph and no names were given,
  * and where `out` is a `.cjs` file.
  */
@@ -176,7 +202,8 @@ export function build(options: BuildOptions): number {
       .join(', ')
     throw new Error(`icons: no SVG files in ${where}`)
   }
-  const entries = names.map((slug) => drawn(slug, sources))
+  const optimize = optimizer()
+  const entries = names.map((slug) => drawn(slug, sources, optimize))
 
   /* **A `.js` or `.mjs` file holds JavaScript**, and no runtime reads type
      syntax in one. There the type is a JSDoc comment, which an editor and

@@ -159,6 +159,7 @@ The package includes the command that builds this set, so you can add any glyph
 yourself:
 
 ```sh
+npm install --save-dev @fusion.dev/helix-icons svgo@4
 npx helix-icons build --source ./brand-icons --out src/icons.ts
 ```
 
@@ -168,7 +169,8 @@ import { peak } from './icons'
 <helix-icon icon={peak} />
 ```
 
-The command reads a directory of SVG files and writes the module that
+SVGO cleans up each drawing, and only this command uses it. The command reads a
+directory of SVG files and writes the module that
 `helix-icon` draws from. It works the same way for your own drawings, another
 library's, or the 1,351 Phosphor glyphs this set does not include:
 

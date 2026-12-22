@@ -399,12 +399,16 @@
       "bin": {
         "helix-icons": "./dist/cli.js",
       },
-      "dependencies": {
-        "svgo": "^4.1.0",
-      },
       "devDependencies": {
         "@phosphor-icons/core": "^2.1.1",
+        "svgo": "^4.1.0",
       },
+      "peerDependencies": {
+        "svgo": "^4.1.0",
+      },
+      "optionalPeers": [
+        "svgo",
+      ],
     },
     "helix/map": {
       "name": "@fusion.dev/helix-map",

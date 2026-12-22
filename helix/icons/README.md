@@ -44,6 +44,7 @@ The generator that builds this set is the package's own command, so a folder of
 SVG files becomes a module the element draws from:
 
 ```sh
+npm install --save-dev @fusion.dev/helix-icons svgo@4
 npx helix-icons build --source ./brand-icons --out src/icons.ts
 ```
 
@@ -53,7 +54,8 @@ import { peak } from './icons'
 <helix-icon icon={peak} />
 ```
 
-The command reads any set of SVG files. More of Phosphor than this package
+SVGO cleans up each drawing, and only this command uses it. The command reads
+any set of SVG files. More of Phosphor than this package
 carries is the same command against the package it resolves from, and
 `--suffix` is for a set that spells a weight into the file name:
 

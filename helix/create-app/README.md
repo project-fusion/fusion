@@ -14,7 +14,7 @@ in a script, a missing name is an error and a missing template lists the templat
 and writes nothing.
 
 ```sh
-npm create @fusion.dev/helix-app@latest my-app --template react-vite
+npm create @fusion.dev/helix-app@latest my-app -- --template react-vite
 ```
 
 The same command works with `yarn create`, `pnpm create`, and `bun create`.

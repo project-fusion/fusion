@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { build } from './build.js'
+import { build, optimizer } from './build.js'
 
 /**
  * A set that is not Phosphor, which is the whole claim this generator makes.
@@ -185,5 +185,19 @@ describe('the language of the module', () => {
     const common = out.replace(/\.ts$/, '.cjs')
     expect(() => build({ out: common, sources: [{ directory }] })).toThrow(/ES module/)
     expect(existsSync(common)).toBe(false)
+  })
+})
+
+describe('without SVGO', () => {
+  const missing = (code: string) => (): never => {
+    throw Object.assign(new Error(code), { code })
+  }
+
+  test('a build names the package to install', () => {
+    expect(() => optimizer(missing('MODULE_NOT_FOUND'))).toThrow('npm install --save-dev svgo@4')
+  })
+
+  test('any other failure to load it is reported as it is', () => {
+    expect(() => optimizer(missing('ERR_REQUIRE_ESM'))).toThrow('ERR_REQUIRE_ESM')
   })
 })

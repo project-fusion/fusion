@@ -56,5 +56,15 @@ covers all of them.
 
 To use the elements, load them through a bundler, as
 [Installation](./installation) shows. A CDN that rewrites bare specifiers into
-URLs can serve the elements to a page with no build step, once the packages are
-public on npm.
+URLs can serve the elements to a page with no build step:
+
+```html
+<script type="module">
+  import 'https://esm.sh/@fusion.dev/helix@0.313.0/button'
+</script>
+```
+
+We loaded Button and Select this way from esm.sh on December 22, 2026. Both
+drew. The page made about a hundred requests, and the console warned
+that one internal element was registered twice, so use a bundler for an app.
+Name the version in the address, so a release never changes your page.

@@ -8,13 +8,12 @@ title: Installation
 # Installation
 
 ```sh
-bun add @fusion.dev/helix
+npm install @fusion.dev/helix @fusion.dev/helix-styles
 ```
 
-`@fusion.dev/helix-styles` is a required dependency, on purpose. The components
-use its semantic tokens and draw nothing without them. If the elements are
-installed and the tokens are missing, your page shows unstyled boxes. There is
-no fallback theme.
+`@fusion.dev/helix-styles` holds the tokens the components draw with. If the
+elements are on your page and the tokens are missing, your page shows unstyled
+boxes. There is no fallback theme.
 
 ## Start a New Project
 
@@ -29,8 +28,11 @@ The command asks for a project name and a template. To skip the questions, name
 both:
 
 ```sh
-npm create @fusion.dev/helix-app@latest my-app --template react-vite
+npm create @fusion.dev/helix-app@latest my-app -- --template react-vite
 ```
+
+npm takes the `--` before an option as its own. pnpm, Yarn, and Bun do not need
+it.
 
 Each template starts with the same three pages:
 
@@ -56,9 +58,7 @@ This one import loads four files in the order they must load:
 The order matters, and a wrong order fails without an error. We set the order
 once, inside the package, so you do not have to.
 
-The import resolves `@fusion.dev/helix-styles` through the dependency in
-`@fusion.dev/helix`, so installing `@fusion.dev/helix` is enough. Only a bundler
-resolves a bare specifier like this one. If you serve CSS through a `<link>`,
+Only a bundler resolves a bare specifier like this one. If you serve CSS through a `<link>`,
 link `helix.css` by its path, as [Without a bundler](./without-a-bundler)
 shows.
 
@@ -90,6 +90,34 @@ import the two files you want and skip `helix.css`.
 Import the files from a stylesheet you control, and keep them out of individual
 components. The order then stays visible in one place.
 
+## Set the Browsers Your CSS Is Built For
+
+Helix colors use `light-dark()`. By default, Vite and Next.js rewrite it for
+older browsers when they build for production, and then an element with its own
+`data-color-mode` draws in the wrong mode. A development server does not show
+this, so set the browsers before you deploy.
+
+In Vite, set `build.cssTarget`:
+
+```ts
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  build: { cssTarget: ['chrome123', 'edge123', 'firefox128', 'safari18', 'ios18'] },
+})
+```
+
+In Next.js, add `browserslist` to `package.json`:
+
+```json
+{
+  "browserslist": ["chrome >= 123", "edge >= 123", "firefox >= 128", "safari >= 18", "ios_saf >= 18"]
+}
+```
+
+The project templates set these for you. [Browser support](./browser-support)
+covers other bundlers.
+
 ## Register the Elements
 
 Import each family you use from its subpath:
@@ -100,7 +128,10 @@ import '@fusion.dev/helix/dialog'
 ```
 
 Each import has a side effect: it calls `customElements.define` for the
-elements of that family, and for the families they render. You can run it more
+elements of that family, and for the families they render. An element you write
+in your own markup needs its own import. For example, a data table's columns are
+`helix-table-column` elements, which `@fusion.dev/helix/table` registers. You can
+run an import more
 than once. A second `define` for the same tag throws an error and stops the rest
 of the module, so the helper behind the import checks the registry first.
 

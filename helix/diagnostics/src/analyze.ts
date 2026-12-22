@@ -294,6 +294,14 @@ const ALWAYS_WRITTEN = new Set([
 const SELECTS = /([^\s>+~,()]*)\[\s*([a-zA-Z][\w-]*)\s*[~^|$*]?=?[^\]]*\]/g
 
 /**
+ * A rule on the rows written inside a data table, as Helix's own
+ * `elements.css` has. The table draws rows of its own once it upgrades, so
+ * these are on the page only as a server sent them, and the server sent the
+ * table's attributes with them.
+ */
+const SERVED_ROWS = />\s*helix-table-row\b/
+
+/**
  * A rule selecting a Helix element by an attribute the element takes and
  * never writes back to itself.
  *
@@ -338,6 +346,7 @@ const unreflected = (
       .find((name) => {
         const published = tags.get(name)
         return (
+          !(name === 'helix-data-table' && SERVED_ROWS.test(selector)) &&
           published?.reflected !== undefined &&
           published.attributes.has(attribute) &&
           !published.reflected.has(attribute) &&

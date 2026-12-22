@@ -1325,6 +1325,16 @@ describe('unreflected attributes', () => {
         written: new Set(),
       },
     ],
+    [
+      'helix-data-table',
+      {
+        attributes: new Map([['selectable', null]]),
+        hooks: new Map(),
+        parts: new Map(),
+        reflected: new Set(),
+        written: new Set(),
+      },
+    ],
   ])
   const found = (markup: string, css: string): Raw[] => {
     document.body.innerHTML = markup
@@ -1350,6 +1360,14 @@ describe('unreflected attributes', () => {
       '.channel[label="Saturation"] [label]',
       0,
     ])
+  })
+
+  test('a rule on the rows a server wrote in a data table is not', () => {
+    const table = '<helix-data-table><helix-table-row></helix-table-row></helix-data-table>'
+    expect(
+      found(table, 'helix-data-table[selectable] > helix-table-row::before { top: 0 }'),
+    ).toEqual([])
+    expect(found(table, 'helix-data-table[selectable] { top: 0 }')).toHaveLength(1)
   })
 
   test('a reflected attribute, a data attribute, and an element the rule does not reach are not', () => {

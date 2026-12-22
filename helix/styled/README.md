@@ -30,6 +30,10 @@ Every component publishes its parts and its custom properties, so presentation i
 adjustable from outside the shadow root without a fork.
 
 Framework typings ship alongside: `@fusion.dev/helix/jsx`, `/vue` and `/svelte`.
+Import one from a `.d.ts` file that your `tsconfig.json` includes.
+
+Before you build for production, set the browsers your bundler writes CSS for, as
+[Installation](https://fusion.dev/design/docs/installation) shows.
 
 Built on [`@fusion.dev/helix-headless`](https://www.npmjs.com/package/@fusion.dev/helix-headless),
 which is the same behavior with no styling at all if you would rather bring your
