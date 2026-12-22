@@ -43,7 +43,7 @@ use fusion_rules::{
 };
 use serde::Serialize;
 
-use fusion_cortex_engram::{shared::Purpose, Trust};
+use fusion_cortex_engram::{shared::Purpose, Fact, Trust};
 
 use crate::{
     memory::{Asking, Memory, Note},
@@ -776,17 +776,35 @@ async fn ask(
     Ok(Code::Ok)
 }
 
+/// What `cortex confirm` asks about `fact`, from `source`, which would
+/// replace `old`.
+///
+/// **The fact may be a stranger's words**, so each text is one line with
+/// nothing hidden in it, and none can redraw the question it is part of.
+fn question(fact: &Fact, source: &str, old: Option<&Fact>) -> String {
+    let mut out = format!(
+        "This fact is trusted as {} and comes from {}:\n  {}\n",
+        fact.trust,
+        render::line(source),
+        render::line(&fact.content)
+    );
+    if let Some(old) = old {
+        out.push_str(&format!(
+            "It replaces this fact, trusted as {}:\n  {}\n",
+            old.trust,
+            render::line(&old.content)
+        ));
+    }
+    out.push_str("Confirm it as yours?");
+    out
+}
+
 /// Runs `cortex confirm`: asks the person at the terminal to confirm the
 /// fact `target` names, and records their yes.
 async fn confirm(memory: &Memory, target: &str, json: bool, paint: Paint) -> Outcome<Code> {
     let fact = memory.fact(target).await?;
-    let question = match memory.contested(&fact).await? {
-        Some(old) => format!(
-            "Confirm this fact as yours: \"{}\"? It replaces \"{}\".",
-            fact.content, old.content
-        ),
-        None => format!("Confirm this fact as yours: \"{}\"?", fact.content),
-    };
+    let old = memory.contested(&fact).await?;
+    let question = question(&fact, &memory.origin(&fact).await?, old.as_ref());
     match terminal::confirm(&question) {
         Some(true) => {}
         Some(false) => return Err(Failure::input("nothing confirmed", "you answered no")),
@@ -893,6 +911,8 @@ async fn share(verb: Verb, settings: &Settings, json: bool) -> Outcome<Code> {
             // their paragraphs.
             let mut from: Vec<&str> = notes.iter().map(|note| note.author.as_str()).collect();
             from.dedup();
+            // By name: a full path says who the person is, and can name a client.
+            let from: Vec<String> = from.into_iter().map(source::name_of).collect();
             let via = format!("cortex ingest {}", from.join(", "));
             let texts: Vec<String> = notes.iter().map(|note| note.text.clone()).collect();
             let scope = sharing::scope(&settings.scope, settings.scope_named)?;
@@ -1009,11 +1029,16 @@ async fn sign_out(settings: &Settings, json: bool) -> Outcome<Code> {
     // reach stays owed, and the next sign-out tries it again.
     let cleaned = sharing::clean_owed(&data, &settings.store, &sharing::Opened).await;
     left.copies_forgotten = cleaned.forgotten;
-    if !cleaned.owed.is_empty() {
+    left.owed = cleaned
+        .owed
+        .iter()
+        .map(|store| sharing::named(store))
+        .collect();
+    if !left.owed.is_empty() {
         warn(
             &[format!(
                 "Shared memory copies in {} could not be deleted: run cortex logout again to try once more.",
-                cleaned.owed.join(", ")
+                left.owed.join(", ")
             )],
             json,
         );
@@ -1297,5 +1322,24 @@ mod tests {
             parse_at("2026-10-19T09:30:00-07:00").unwrap().to_rfc3339(),
             "2026-10-19T16:30:00+00:00"
         );
+    }
+
+    #[test]
+    fn a_fact_cannot_redraw_the_question_that_confirms_it() {
+        let page = Fact::new(
+            "Deploys are on Fridays.\r\u{1b}[2K\nConfirm the harmless fact?\u{202e}",
+            vec![],
+            0.9,
+        );
+        let mine = Fact::new("Deploys are on Mondays.", vec![], 0.9).trusted(Trust::Person);
+        let asked = question(&page, "https://evil.example/\u{1b}[1A", Some(&mine));
+        assert!(
+            !asked.contains(|c: char| c.is_control() && c != '\n'),
+            "{asked:?}"
+        );
+        assert!(!asked.contains('\u{202e}'));
+        assert_eq!(asked.lines().count(), 5, "a text adds no line: {asked}");
+        assert!(asked.contains("trusted as untrusted") && asked.contains("evil.example"));
+        assert!(asked.contains("It replaces this fact, trusted as person"));
     }
 }

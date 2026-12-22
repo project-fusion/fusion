@@ -171,7 +171,9 @@ async fn recalled(shared: &Shared, settings: &Settings, arguments: &Value) -> Ou
             .collect::<Outcome<Vec<Scope>>>()?,
         None => settings.read.clone(),
     };
-    Ok(found(&recall::recall(shared, question, &read, most).await?))
+    Ok(found(
+        &recall::recall(shared, question, &read, most, settings.quarantine).await?,
+    ))
 }
 
 fn found(report: &recall::Report) -> Answer {

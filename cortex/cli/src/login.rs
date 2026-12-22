@@ -172,6 +172,10 @@ pub struct Left {
     /// placed, or were built on them, and were deleted from the store this
     /// command opened.
     pub copies_forgotten: usize,
+    /// The stores whose copies could not be deleted, which signing out again
+    /// tries again: a file by its path, a database by its host and name.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub owed: Vec<String>,
 }
 
 /// The folder the credentials file is kept in, in `data`.
@@ -630,7 +634,16 @@ async fn refresh(kept: Credentials, data: &Path) -> Outcome<Credentials> {
         .map(|(name, value)| (*name, value.as_str()))
         .collect();
     let tokens = grant(&kept.issuer, &form).await.map_err(|failure| {
-        Failure::input("the sign-in has ended", failure.why).hint("cortex login")
+        // Only a refusal ends the sign-in. A platform that cannot be reached
+        // leaves it as it was, for the next command.
+        if failure.what == REFUSED {
+            Failure::input("the sign-in has ended", failure.why).hint("cortex login")
+        } else {
+            Failure::input(
+                failure.what,
+                format!("{}; the sign-in is kept", failure.why),
+            )
+        }
     })?;
     let fresh = Credentials {
         access: tokens.access,
@@ -717,6 +730,7 @@ pub async fn logout(data: &Path) -> Outcome<Left> {
         forgotten,
         ended,
         copies_forgotten: 0,
+        owed: Vec::new(),
     })
 }
 
@@ -956,6 +970,8 @@ struct Tokens {
 }
 
 /// The platform's token endpoint's answer to `form`.
+const REFUSED: &str = "the platform refused the sign-in";
+
 async fn grant(issuer: &str, form: &[(&str, &str)]) -> Outcome<Tokens> {
     let response = client()
         .post(format!("{}/oauth/token", issuer.trim_end_matches('/')))
@@ -974,6 +990,12 @@ async fn grant(issuer: &str, form: &[(&str, &str)]) -> Outcome<Tokens> {
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or(Value::Null);
+    if status.is_server_error() || status.as_u16() == 429 {
+        return Err(Failure::input(
+            "the platform did not answer the sign-in",
+            format!("it answered {}: try again in a minute", status.as_u16()),
+        ));
+    }
     if !status.is_success() {
         let said = body["error_description"]
             .as_str()
@@ -981,7 +1003,7 @@ async fn grant(issuer: &str, form: &[(&str, &str)]) -> Outcome<Tokens> {
             .or_else(|| body["msg"].as_str())
             .unwrap_or("nothing");
         return Err(Failure::input(
-            "the platform refused the sign-in",
+            REFUSED,
             format!("it answered {} and {}", status.as_u16(), short(said)),
         ));
     }
@@ -990,12 +1012,7 @@ async fn grant(issuer: &str, form: &[(&str, &str)]) -> Outcome<Tokens> {
             .as_str()
             .filter(|value| !value.is_empty())
             .map(str::to_owned)
-            .ok_or_else(|| {
-                Failure::input(
-                    "the platform refused the sign-in",
-                    format!("it gave no {name}"),
-                )
-            })
+            .ok_or_else(|| Failure::input(REFUSED, format!("it gave no {name}")))
     };
     // An answer that says nothing of when the token ends is taken to last
     // the platform's usual hour, so a missing field does not turn the

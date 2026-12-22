@@ -37,13 +37,21 @@ fn origin(episode: &EpisodeView) -> String {
         .source
         .as_deref()
         .map_or_else(|| "an unnamed source".to_owned(), source::display);
-    format!("{from}, {}", date(episode.occurred_at))
+    format!("{}, {}", line(&from), date(episode.occurred_at))
 }
 
-/// Text indented under a label, one line per line.
+/// `text` as one line that prints as it is: no line break, no escape
+/// sequence, and nothing a reader cannot see. Every fact, name, and address
+/// goes through this or [`indented`], since any of them can be a stranger's.
+#[must_use]
+pub fn line(text: &str) -> String {
+    label::printable(&text.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
+/// Text indented under a label, one line per line, that prints as it is.
 fn indented(out: &mut String, depth: usize, text: &str) {
     let pad = "  ".repeat(depth);
-    for line in text.lines() {
+    for line in label::printable(text).lines() {
         let _ = writeln!(out, "{pad}{line}");
     }
 }
@@ -61,7 +69,7 @@ fn episode(out: &mut String, depth: usize, episode: &EpisodeView, paint: Paint) 
 
 fn fact(out: &mut String, depth: usize, fact: &FactView, paint: Paint) {
     let pad = "  ".repeat(depth);
-    let _ = writeln!(out, "{pad}{} {}", paint.bold("fact"), fact.content);
+    let _ = writeln!(out, "{pad}{} {}", paint.bold("fact"), line(&fact.content));
     let mut about = format!(
         "{}  confidence {:.2}, {}, {}",
         fact.id, fact.confidence, fact.scope, fact.trust
@@ -110,9 +118,9 @@ pub fn consolidated(report: &Consolidated, paint: Paint) -> String {
                 out,
                 "\n{} {}\n  {} {}\n",
                 paint.bold("superseded"),
-                old.content,
+                line(&old.content),
                 paint.dim("by"),
-                new.content
+                line(&new.content)
             );
         }
     }
@@ -122,12 +130,12 @@ pub fn consolidated(report: &Consolidated, paint: Paint) -> String {
                 out,
                 "\n{} {}\n  {} {}\n",
                 paint.bold("contested"),
-                old.content,
+                line(&old.content),
                 paint.dim(&format!(
                     "by a fact trusted as {}, and both stay current:",
                     new.trust
                 )),
-                new.content
+                line(&new.content)
             );
         }
     }
@@ -137,7 +145,7 @@ pub fn consolidated(report: &Consolidated, paint: Paint) -> String {
                 out,
                 "\n{} {}",
                 paint.bold("another source for"),
-                held.content
+                line(&held.content)
             );
             episode(&mut out, 1, added, paint);
         }
@@ -148,21 +156,22 @@ pub fn consolidated(report: &Consolidated, paint: Paint) -> String {
             "\n{} {}: {}",
             paint.fail("failed"),
             plural(failed.episodes.len(), "episode waits", "episodes wait"),
-            failed.error
+            line(&failed.error)
         );
     }
     for skipped in &report.skipped {
         let _ = writeln!(
             out,
-            "\n{} {skipped}",
-            paint.dim("left out, naming no episode:")
+            "\n{} {}",
+            paint.dim("left out, naming no episode:"),
+            line(skipped)
         );
     }
     out.trim_end().to_owned()
 }
 
 pub fn asked(report: &Asked, paint: Paint) -> String {
-    let mut out = format!("{}\n\n", report.answer);
+    let mut out = format!("{}\n\n", label::printable(&report.answer));
     let place = if report.local {
         "on this machine"
     } else {
@@ -198,19 +207,7 @@ pub fn asked(report: &Asked, paint: Paint) -> String {
             Some(page) => format!("Confirm it in your browser: {page}"),
             None => format!("Confirm it as yours: cortex confirm {}", held.id),
         };
-        // A held fact may come from a file or a service, so nothing in it
-        // moves the terminal.
-        let content: String = held
-            .content
-            .chars()
-            .map(|character| {
-                if character.is_control() {
-                    ' '
-                } else {
-                    character
-                }
-            })
-            .collect();
+        let content = line(&held.content);
         let _ = write!(
             out,
             "\n{} {content}\n  {}\n",
@@ -244,7 +241,7 @@ pub fn confirmed(report: &Confirmed, paint: Paint) -> String {
             out,
             "\n{} {}\n  {}\n",
             paint.bold("replaced"),
-            replaced.content,
+            line(&replaced.content),
             paint.dim("It is kept for why. Forget the confirmation to make it current again.")
         );
     }
@@ -275,7 +272,7 @@ pub fn why(report: &Why, paint: Paint) -> String {
         } => {
             answer(&mut out, "answer", said, paint);
             if let Some(question) = &derivation.question {
-                let _ = writeln!(out, "  {} {question}", paint.bold("question"));
+                let _ = writeln!(out, "  {} {}", paint.bold("question"), line(question));
             }
             if let Some(context) = derivation.context {
                 let _ = writeln!(
@@ -298,7 +295,12 @@ pub fn why(report: &Why, paint: Paint) -> String {
                         label::printable(&shared.content),
                         paint.dim(&label::printable(&shared.uri))
                     );
-                    let _ = writeln!(out, "      {} {}", paint.dim("placed:"), placed.reason);
+                    let _ = writeln!(
+                        out,
+                        "      {} {}",
+                        paint.dim("placed:"),
+                        line(&placed.reason)
+                    );
                     continue;
                 }
                 let content = placed
@@ -307,7 +309,7 @@ pub fn why(report: &Why, paint: Paint) -> String {
                     .map_or("a fact Engram no longer holds", |fact| {
                         fact.content.as_str()
                     });
-                let _ = writeln!(out, "    {} {content}", paint.bold("fact"));
+                let _ = writeln!(out, "    {} {}", paint.bold("fact"), line(content));
                 if let Some(fact) = &placed.fact {
                     let _ = writeln!(
                         out,
@@ -318,7 +320,12 @@ pub fn why(report: &Why, paint: Paint) -> String {
                         ))
                     );
                 }
-                let _ = writeln!(out, "      {} {}", paint.dim("placed:"), placed.reason);
+                let _ = writeln!(
+                    out,
+                    "      {} {}",
+                    paint.dim("placed:"),
+                    line(&placed.reason)
+                );
                 for under in &placed.episodes {
                     episode(&mut out, 3, under, paint);
                 }
@@ -372,7 +379,7 @@ pub fn forgot(report: &Forgot, paint: Paint) -> String {
             if report.dry_run { "rests" } else { "rested" }
         );
         for removed in &report.facts {
-            let _ = writeln!(out, "  {} {}", paint.bold("fact"), removed.content);
+            let _ = writeln!(out, "  {} {}", paint.bold("fact"), line(&removed.content));
         }
     }
     if !report.restored.is_empty() {
@@ -397,7 +404,7 @@ pub fn forgot(report: &Forgot, paint: Paint) -> String {
             }
         );
         for restored in &report.restored {
-            let _ = writeln!(out, "  {} {}", paint.bold("fact"), restored.content);
+            let _ = writeln!(out, "  {} {}", paint.bold("fact"), line(&restored.content));
         }
     }
     let _ = write!(
@@ -462,7 +469,7 @@ pub fn distrusted(report: &Distrusted, paint: Paint) -> String {
                 out,
                 "  {} {}  {}",
                 paint.bold("fact"),
-                lowered.fact.content,
+                line(&lowered.fact.content),
                 paint.dim(&format!("{} to {}", lowered.fact.trust, lowered.to))
             );
         }
@@ -499,7 +506,6 @@ pub fn graph(graph: &Graph, paint: Paint) -> String {
         out.push_str("No facts in the scopes you read.\n");
     }
     for fact in &graph.facts {
-        let id = fact.id.0.simple().to_string();
         let mut marks = vec![fact.trust.as_str()];
         if fact.held {
             marks.push("held");
@@ -510,7 +516,8 @@ pub fn graph(graph: &Graph, paint: Paint) -> String {
         let _ = writeln!(
             out,
             "{}  {}  {}",
-            paint.dim(&id[..8]),
+            // Whole: ids start with the time, so facts of one pass share a start.
+            paint.dim(&fact.id.to_string()),
             label::printable(&fact.content),
             paint.dim(&format!(
                 "({}, {})",

@@ -284,11 +284,7 @@ impl Backlog {
                 format!("`{wanted}` names more than one item"),
                 "name the item by its id",
             )
-            .choices(
-                many.iter()
-                    .map(|found| format!("{}  {}", found.id, found.title))
-                    .collect(),
-            )),
+            .choices(many.iter().map(|found| found.id.clone()).collect())),
         }
     }
 

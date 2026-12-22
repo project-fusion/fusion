@@ -502,28 +502,6 @@ impl Shared {
     }
 
     /// The current facts nearest `question`, in `scopes` (the
-    /// organization's alone where empty), each with its score. The question
-    /// goes to the service, which ranks and keeps nothing of it.
-    ///
-    /// # Errors
-    ///
-    /// What the service answers.
-    pub async fn nearest(
-        &self,
-        question: &str,
-        scopes: &[Scope],
-        most: usize,
-    ) -> Result<Vec<(SharedFact, f32)>> {
-        Ok(self
-            .recall(question, scopes, most)
-            .await?
-            .facts
-            .into_iter()
-            .map(|found| (found.fact, found.score))
-            .collect())
-    }
-
-    /// The current facts nearest `question`, in `scopes` (the
     /// organization's alone where empty), each with its score, the facts it
     /// is in contest with, and the episodes it rests on. The service ranks
     /// by meaning or by words, logs which facts it returned to whom, and

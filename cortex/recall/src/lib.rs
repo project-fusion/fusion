@@ -1200,6 +1200,10 @@ pub struct Found {
     /// where an owner turned that on. It is placed between `<untrusted>`
     /// tags, unless the reader's own quarantine holds it.
     pub unverified: bool,
+    /// Whether it is in an open contest, or no check for one has read it:
+    /// memory disagrees about it, or does not know yet, so no reader is
+    /// given it as fact, whatever its trust.
+    pub unsettled: bool,
     /// Its cosine similarity to the question, from -1 to 1.
     pub similarity: f32,
 }
@@ -1233,6 +1237,7 @@ impl Selection {
     ///         .trusted(trust),
     ///     held,
     ///     unverified,
+    ///     unsettled: false,
     ///     similarity: 0.8,
     /// };
     ///
@@ -1241,9 +1246,14 @@ impl Selection {
     /// assert!(Selection::top(8).holds_shared(&found(Trust::Person, true, false)), "the service held it");
     /// assert!(!Selection::top(8).holds_shared(&found(Trust::Untrusted, true, true)), "its organization lets agents read it");
     /// assert!(Selection::top(8).quarantine().holds_shared(&found(Trust::Untrusted, true, true)), "this reader's quarantine holds it");
+    /// let contested = Found { unsettled: true, ..found(Trust::Person, false, false) };
+    /// assert!(Selection::top(8).holds_shared(&contested), "memory disagrees about it");
     /// ```
     #[must_use]
     pub fn holds_shared(&self, found: &Found) -> bool {
+        if found.unsettled {
+            return true;
+        }
         // Only a fact the service holds as untrusted: one it marks with any
         // other trust still needs the shared bar, so it is never placed
         // unlabeled on the mark alone.
@@ -1376,6 +1386,7 @@ mod tests {
                 .trusted(trust),
             held,
             unverified: false,
+            unsettled: false,
             similarity,
         }
     }

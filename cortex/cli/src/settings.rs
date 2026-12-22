@@ -118,25 +118,27 @@ impl Settings {
     pub fn resolve(given: Given) -> Outcome<Self> {
         let file = read_config(given.config.as_deref())?;
         let store = given.store.or(file.store).map_or_else(default_store, Ok)?;
+        let of_file = file.provider.unwrap_or_else(|| "ollama".to_owned());
+        let name = given.provider.unwrap_or_else(|| of_file.clone());
+        // The config file's address, key, and model are its provider's. A
+        // flag that names another provider takes none of them, or its key
+        // would go to the server the file names.
+        let same = name == of_file;
         let provider = Client {
-            base: given.base.or(file.base),
-            key_env: given.key_env.or(file.key_env),
-            local: given.local || file.local.unwrap_or(false),
-            model: given.model.or(file.model),
-            name: given
-                .provider
-                .or(file.provider)
-                .unwrap_or_else(|| "ollama".to_owned()),
+            base: given.base.or(file.base.filter(|_| same)),
+            key_env: given.key_env.or(file.key_env.filter(|_| same)),
+            local: given.local || (same && file.local.unwrap_or(false)),
+            model: given.model.or(file.model.filter(|_| same)),
+            name,
         };
-        let embedder = given
-            .embedder
-            .or(file.embedder)
-            .unwrap_or_else(|| "ollama".to_owned());
+        let of_file = file.embedder.unwrap_or_else(|| "ollama".to_owned());
+        let embedder = given.embedder.unwrap_or_else(|| of_file.clone());
+        let same = embedder == of_file;
         let embedder = (embedder != "none").then(|| Client {
-            base: given.embed_base.or(file.embed_base),
-            key_env: given.embed_key_env.or(file.embed_key_env),
+            base: given.embed_base.or(file.embed_base.filter(|_| same)),
+            key_env: given.embed_key_env.or(file.embed_key_env.filter(|_| same)),
             local: provider.local,
-            model: given.embed_model.or(file.embed_model),
+            model: given.embed_model.or(file.embed_model.filter(|_| same)),
             name: embedder,
         });
         let named = given.scope.or(file.scope);
@@ -421,5 +423,38 @@ mod tests {
             "no half write is left"
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_provider_named_by_a_flag_takes_nothing_from_another_ones_config() {
+        let path =
+            std::env::temp_dir().join(format!("cortex-config-{}.json", uuid::Uuid::now_v7()));
+        std::fs::write(
+            &path,
+            r#"{ "provider": "chat", "base": "http://127.0.0.1:1/v1", "key_env": "MINE", "model": "m",
+                 "embedder": "embeddings", "embed_base": "http://127.0.0.1:2/v1", "embed_key_env": "MINE" }"#,
+        )
+        .unwrap();
+        let given = |provider: Option<&str>, embedder: Option<&str>| {
+            Settings::resolve(Given {
+                config: Some(path.clone()),
+                embedder: embedder.map(str::to_owned),
+                provider: provider.map(str::to_owned),
+                store: Some(":memory:".to_owned()),
+                ..Given::default()
+            })
+            .unwrap()
+        };
+        let other = given(Some("anthropic"), Some("gemini"));
+        assert_eq!(other.provider.base, None, "its key stays from that server");
+        assert_eq!(other.provider.key_env, None);
+        assert_eq!(other.provider.model, None);
+        let embedder = other.embedder.unwrap();
+        assert_eq!((embedder.base, embedder.key_env), (None, None));
+        for same in [given(None, None), given(Some("chat"), Some("embeddings"))] {
+            assert_eq!(same.provider.base.as_deref(), Some("http://127.0.0.1:1/v1"));
+            assert_eq!(same.embedder.unwrap().key_env.as_deref(), Some("MINE"));
+        }
+        std::fs::remove_file(&path).unwrap();
     }
 }

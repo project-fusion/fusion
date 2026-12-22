@@ -393,6 +393,8 @@ impl Reqwest {
         let client = reqwest::Client::builder()
             .connect_timeout(std::time::Duration::from_secs(30))
             .read_timeout(std::time::Duration::from_mins(10))
+            // A redirect would carry the key's header to another server.
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|error| Error::Transport(chain(&error)))?;
         Ok(Self { client })

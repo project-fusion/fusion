@@ -18,7 +18,7 @@ use std::{
 use chrono::{DateTime, Utc};
 use fusion_cortex_core::{
     embed::Embedder,
-    provider::{Message, Provider, Request, Role},
+    provider::{Message, Provider, Request, Role, Stop},
     Id,
 };
 use fusion_cortex_engram::{
@@ -894,9 +894,11 @@ impl Memory {
             its vector now, so a fact never stays without one for long. */
             match backfill(self.engram.as_ref(), embedder, 32).await {
                 Ok(vectors) => report.backfilled = vectors,
-                Err(error) => report
-                    .warnings
-                    .push(format!("{} embedded nothing: {error}", embedder.model())),
+                Err(error) => report.warnings.push(format!(
+                    "{} embedded nothing: {}",
+                    embedder.model(),
+                    stopped(&format!("local/{}", embedder.model()), &error)
+                )),
             }
         }
         let held = self.held().await?;
@@ -939,7 +941,12 @@ impl Memory {
                     .iter()
                     .filter_map(|episode| held.episode(*episode))
                     .collect(),
-                error: failed.error.to_string(),
+                error: match &failed.error {
+                    fusion_cortex_extract::Error::Provider { error, .. } => {
+                        stopped(provider.id(), error)
+                    }
+                    other => other.to_string(),
+                },
             })
             .collect();
         report.skipped = pass
@@ -1051,6 +1058,7 @@ impl Memory {
             .await
             .map_err(|error| crate::models::failed(provider.id(), &error))?;
         let answer = response.joined().trim().to_owned();
+        warnings.extend(unfinished(&response.stop, &answer)?);
         let output = output(&response, provider, &answer, started, shown.id);
         let trace = Id::new();
         let id = output.id;
@@ -1125,8 +1133,6 @@ impl Memory {
         Ok(removed)
     }
 
-    /// The answer `target` names: an output node's id, `last`, or text an
-    /// answer or its question holds, the latest first. None is `last`.
     /// The current fact `target` names: its id, or the start of one that no
     /// other current fact's id starts with.
     ///
@@ -1322,6 +1328,19 @@ impl Memory {
             })
             .collect();
         Ok((origins, held))
+    }
+
+    /// Where the fact `fact` came from, as a person reads it.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`] if the store fails.
+    pub async fn origin(&self, fact: &Fact) -> Outcome<String> {
+        Ok(self
+            .origins([fact])
+            .await?
+            .remove(&fact.id)
+            .unwrap_or_default())
     }
 
     /// Where each of `facts` came from: the addresses of the episodes it
@@ -2016,6 +2035,34 @@ fn shared_held<'a>(
     })
 }
 
+/// Why a model did not do its part, with the command that helps where there
+/// is one, on one line.
+fn stopped(provider: &str, error: &fusion_cortex_core::Error) -> String {
+    let failure = crate::models::failed(provider, error);
+    match failure.hint {
+        Some(hint) => format!("{}, try: {hint}", failure.why),
+        None => failure.why,
+    }
+}
+
+/// A warning where the model stopped before the end of its answer.
+///
+/// # Errors
+///
+/// [`Failure`] where it answered nothing.
+fn unfinished(stop: &Stop, answer: &str) -> Outcome<Option<String>> {
+    let why = match stop {
+        Stop::MaxTokens => "it reached its token limit",
+        Stop::Refusal => "it declined to answer",
+        _ => "it stopped with no text",
+    };
+    if answer.is_empty() {
+        return Err(Failure::input("the model gave no answer", why));
+    }
+    Ok(matches!(stop, Stop::MaxTokens | Stop::Refusal)
+        .then(|| format!("The answer may be cut short: {why}.")))
+}
+
 /// What `placed` labels each fact by.
 struct Placing<'a> {
     /// Each fact's source, by its id.
@@ -2026,9 +2073,6 @@ struct Placing<'a> {
     shared: &'a HashMap<Id, Node>,
 }
 
-/// The context's parts: the instruction, each fact with why it was placed,
-/// and the question last. Each fact is labeled by its trust as
-/// [`label::fact`] labels it, a fact of shared memory says so, and what each
 /// A fact of shared memory as `cortex ask` places it: as another's, never
 /// as this person's, with no image or link in it, as recall prints it, and,
 /// where it is still held (a project's held fact an owner or admin let
@@ -2048,6 +2092,9 @@ fn shared_message(fact: &Fact, source: &str, contested: bool) -> String {
     )
 }
 
+/// The context's parts: the instruction, each fact with why it was placed,
+/// and the question last. Each fact is labeled by its trust as
+/// [`label::fact`] labels it, a fact of shared memory says so, and what each
 /// fact was given comes back beside the parts.
 fn placed(
     question: &str,
@@ -2547,6 +2594,7 @@ mod tests {
                 .trusted(trust),
             held,
             unverified: false,
+            unsettled: false,
             similarity,
         };
         let shared = [
@@ -2667,6 +2715,7 @@ mod tests {
                     .trusted(Trust::Person),
                 held: false,
                 unverified: false,
+                unsettled: false,
                 similarity: 0.9,
             })
             .collect()
