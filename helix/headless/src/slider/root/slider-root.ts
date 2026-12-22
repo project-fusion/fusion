@@ -1,6 +1,7 @@
 import {
   AriaForwardController,
   customElement,
+  decimals,
   formatNumber,
   formatWords,
   HelixFormElement,
@@ -410,14 +411,20 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
   }
 
   /**
-   * How many decimals the step is written to, so a label is not float noise.
+   * How many decimals a value on the grid is written to, so a label is not
+   * float noise.
    *
    * `min + index * step` on a fractional step prints `0.30000000000000004`,
    * which is arithmetic being honest and a label being wrong. Rounding back to
    * the step's own precision is what the reader asked for when they wrote it.
+   *
+   * `min` counts too, since the grid starts there: from `0.5` in steps of `1`
+   * every value ends in `.5`, and rounded to the step's places alone `1.5`
+   * became 2, a value the native range does not hold.
    */
   private get precision(): number {
-    return String(this.stride).split('.')[1]?.length ?? 0
+    /* A hundred is the most `toFixed` writes. */
+    return Math.min(100, Math.max(decimals(this.stride), decimals(this.lowest)))
   }
 
   /**
@@ -537,15 +544,26 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
   @state()
   private dragging = false
 
+  /** The pointer that is dragging, so a second finger neither moves nor ends the drag. */
+  private dragPointer: number | undefined = undefined
+
+  /** Stops following the pointer that a press on a range's track started. */
+  private releaseTrack: (() => void) | undefined = undefined
+
   /** Ends a drag when its pointer lifts, wherever it lifts. */
-  private readonly endDrag = (): void => {
+  private readonly endDrag = (event?: PointerEvent): void => {
+    if (event && event.pointerId !== this.dragPointer) {
+      return
+    }
     this.dragging = false
+    this.dragPointer = undefined
     window.removeEventListener('pointerup', this.endDrag)
     window.removeEventListener('pointercancel', this.endDrag)
   }
 
-  private startDrag(): void {
+  private startDrag(pointer: number): void {
     this.dragging = true
+    this.dragPointer = pointer
     window.addEventListener('pointerup', this.endDrag)
     window.addEventListener('pointercancel', this.endDrag)
   }
@@ -608,12 +626,12 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
    * nearest thumb there.
    */
   private readonly handlePress = (event: PointerEvent): void => {
-    if (this.isDisabled || this.readOnly || event.button !== 0) {
+    if (this.isDisabled || this.readOnly || event.button !== 0 || this.releaseTrack) {
       return
     }
     const inputs = [...this.renderRoot.querySelectorAll<HTMLInputElement>('input[part="control"]')]
     if (inputs.includes(event.composedPath()[0] as HTMLInputElement)) {
-      this.startDrag()
+      this.startDrag(event.pointerId)
       return
     }
     const first = inputs[0]
@@ -634,20 +652,35 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
       }
     })
     event.preventDefault()
+    const before = this.value
     this.moveThumb(at, wanted)
     /* A pointer's focus, so no ring, as a press on the thumb itself draws
        none. */
     inputs[at]?.focus({ focusVisible: false, preventScroll: true } as FocusOptions)
-    this.startDrag()
+    this.startDrag(event.pointerId)
     field.setPointerCapture?.(event.pointerId)
     const move = (next: PointerEvent): void => {
-      this.moveThumb(at, this.valueAt(next, first, inset))
+      if (next.pointerId === event.pointerId) {
+        this.moveThumb(at, this.valueAt(next, first, inset))
+      }
     }
-    const end = (): void => {
+    /* `change` only where the press left another value, as a native range sends
+       it: a press on the thumb's own place, or one refused, changed nothing. */
+    const end = (last: PointerEvent): void => {
+      if (last.pointerId !== event.pointerId) {
+        return
+      }
+      this.releaseTrack?.()
+      this.endDrag(last)
+      if (this.value !== before) {
+        this.announceChange()
+      }
+    }
+    this.releaseTrack = () => {
+      this.releaseTrack = undefined
       field.removeEventListener('pointermove', move)
       field.removeEventListener('pointerup', end)
       field.removeEventListener('pointercancel', end)
-      this.announceChange()
     }
     field.addEventListener('pointermove', move)
     field.addEventListener('pointerup', end)
@@ -656,6 +689,7 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
 
   override disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.releaseTrack?.()
     this.endDrag()
   }
 
@@ -822,7 +856,10 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
   private settled(at: number): number {
     const low = Math.min(this.lowest, this.highest)
     const high = Math.max(this.lowest, this.highest)
-    return Math.min(high, Math.max(low, this.snapped(Math.min(high, Math.max(low, at)))))
+    const near = this.snapped(Math.min(high, Math.max(low, at)))
+    /* A `max` off the grid is never held: the native range stops a step short. */
+    const held = near > high ? this.snapped(near - this.stride) : near
+    return Math.min(high, Math.max(low, held))
   }
 
   /**

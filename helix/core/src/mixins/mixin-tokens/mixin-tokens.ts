@@ -2,6 +2,7 @@ import { caretUp } from '@fusion.dev/helix-icons'
 import { html, nothing, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import type { HelixElement } from '../../helix-element/helix-element.js'
+import { composing } from '../../utils/composing/composing.js'
 import { drawIcon } from '../../utils/draw-icon/draw-icon.js'
 import { inlineStep } from '../../utils/inline-step/inline-step.js'
 import { numberConverter } from '../../utils/number-converter/number-converter.js'
@@ -358,6 +359,11 @@ export const MixinTokens = <T extends Constructor<HelixElement>>(Base: T) => {
     }
 
     protected tokenKeydown(event: KeyboardEvent, typed: string): boolean {
+      /* Text being composed is not in `typed` yet, so the Backspace that edits
+         it would take the last token instead. */
+      if (composing(event)) {
+        return false
+      }
       /* The arrow toward the start of the line, with the caret at the start of
          the text, moves to the last token. */
       const control = event.target as HTMLInputElement | null

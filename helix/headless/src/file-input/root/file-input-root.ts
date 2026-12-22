@@ -382,38 +382,87 @@ export class HelixHeadlessFileInput extends MixinField(HelixFormElement) {
     this.requestUpdate()
   }
 
+  /** The arrivals `transformFiles` is still working on, one after another. */
+  private working: Promise<void> | undefined = undefined
+
+  /** Moves on when what the field held is replaced or emptied, which drops the arrivals still being worked on. */
+  private epoch = 0
+
+  /** Drops every arrival still being worked on. */
+  private forgetArrivals(): void {
+    this.epoch += 1
+    this.working = undefined
+  }
+
+  /**
+   * Takes arriving files after the ones before them.
+   *
+   * **One arrival at a time**, since `transformFiles` may be slow: a second
+   * drop that landed while the first was being worked on was written over when
+   * the first finished. A pick replaces what the field holds, so it drops the
+   * arrivals still waiting, as `clear()` and a form reset do.
+   */
+  private take(arriving: File[], picked = false): void {
+    if (picked) {
+      this.forgetArrivals()
+    }
+    const { epoch } = this
+    const run = (): Promise<void> | undefined =>
+      epoch === this.epoch ? this.admit(arriving, picked) : undefined
+    const work = this.working ? this.working.then(run) : run()
+    if (!work) {
+      return
+    }
+    const settled = work.then(() => {
+      if (this.working === settled) {
+        this.working = undefined
+      }
+    })
+    this.working = settled
+  }
+
   /**
    * Screens arriving files and commits what is taken, after the files the
-   * field keeps, through `transformFiles` where it is set.
+   * field keeps, through `transformFiles` where it is set. Returns the work
+   * still to come, where there is any.
    */
-  private take(arriving: File[], keeping: File[], picked = false): void {
+  private admit(arriving: File[], picked: boolean): Promise<void> | undefined {
+    const keeping = picked ? [] : this.files
+    /* The picker already chose as many as the field holds, so only a drop
+       or a paste is cut to one. */
+    const multiple = this.multiple || picked
     const { kept, refused } = screenFiles(arriving, keeping, {
       accept: this.accept,
       maxFileSize: this.maxFileSize,
       maxFiles: this.maxFiles,
-      /* The picker already chose as many as the field holds, so only a drop
-         or a paste is cut to one. */
-      multiple: this.multiple || picked,
+      multiple,
       validate: this.validate,
     })
     const taken = kept.filter((file) => !keeping.includes(file))
     const transform = this.transformFiles
     if (!transform || taken.length === 0) {
       this.finish(kept, taken, refused, picked)
-      return
+      return undefined
     }
-    const held = kept.filter((file) => keeping.includes(file))
-    Promise.resolve()
+    const { epoch } = this
+    /* The files kept are read as the work ends, so one the reader removed
+       meanwhile stays removed. */
+    const land = (made: File[], failed: RefusedFile[]): void => {
+      if (epoch !== this.epoch) {
+        return
+      }
+      const held = picked || (!multiple && made.length > 0) ? [] : this.files
+      this.finish([...held, ...made], made, [...refused, ...failed], picked)
+    }
+    return Promise.resolve()
       .then(() => transform(taken))
       .then(
-        (made) => this.finish([...held, ...made], made, refused, picked),
+        (made) => land(made, []),
         (error: unknown) => {
           const message = error instanceof Error ? error.message : String(error)
-          this.finish(
-            held,
+          land(
             [],
-            [...refused, ...taken.map((file) => ({ file, message, reason: 'invalid' as const }))],
-            picked,
+            taken.map((file) => ({ file, message, reason: 'invalid' as const })),
           )
         },
       )
@@ -499,7 +548,7 @@ export class HelixHeadlessFileInput extends MixinField(HelixFormElement) {
       return
     }
     event.preventDefault()
-    this.take(pasted, this.files)
+    this.take(pasted)
   }
 
   /**
@@ -545,6 +594,7 @@ export class HelixHeadlessFileInput extends MixinField(HelixFormElement) {
    * about the page learns anything it did not already have.
    */
   clear(): void {
+    this.forgetArrivals()
     this.commit([])
   }
 
@@ -701,7 +751,7 @@ export class HelixHeadlessFileInput extends MixinField(HelixFormElement) {
        for what it holds and a refusal is what puts the previous list back.
        Screened first, since `accept` only filters the picker and the size,
        the count and `validate` are this field's own. */
-    this.take(this.files, [], true)
+    this.take(this.files, true)
   }
 
   /*
@@ -740,7 +790,7 @@ export class HelixHeadlessFileInput extends MixinField(HelixFormElement) {
     // A single-file control takes the last file it accepts, the way choosing
     // again in the picker replaces what it held, and keeps what it held when
     // it accepts none.
-    this.take(dropped, this.files)
+    this.take(dropped)
   }
 
   /**
@@ -798,6 +848,7 @@ export class HelixHeadlessFileInput extends MixinField(HelixFormElement) {
    */
   override formResetCallback(): void {
     super.formResetCallback()
+    this.forgetArrivals()
     if (this.control) {
       restoreValue(this.control, '')
     }

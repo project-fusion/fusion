@@ -19,7 +19,7 @@ import {
   words,
 } from '@fusion.dev/helix-core'
 import { eye, eyeSlash, x } from '@fusion.dev/helix-icons'
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
+import { html, noChange, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 
 /** What the control accepts, which is text of one kind or another. */
@@ -421,8 +421,32 @@ export class HelixHeadlessInput extends MixinVoice(
        so wherever the answer does not follow it has to be put back: that is a
        refusal, and it is equally a consumer who owns the value and has not
        given a new one yet. Both are "what is on screen is not the answer". */
+    this.unfinished = next === '' && control.validity?.badInput === true
+    if (this.unfinished) {
+      this.requestUpdate()
+    }
     this.requestValue(next)
     restoreValue(control, this.value)
+  }
+
+  /**
+   * Whether the control shows text that is no number yet, such as the `1e` on
+   * the way to `1e5` under `type="number"`.
+   *
+   * The platform reports that text as an empty value, and writing the empty
+   * value back would erase what the reader is in the middle of typing.
+   */
+  private unfinished = false
+
+  /** Empties text that is no number along with the value. */
+  override formResetCallback(): void {
+    super.formResetCallback()
+    const control = this.control
+    if (this.unfinished && control) {
+      this.unfinished = false
+      control.value = this.value
+      this.requestUpdate()
+    }
   }
 
   /**
@@ -554,6 +578,13 @@ export class HelixHeadlessInput extends MixinVoice(
     super.updated(changed)
     this.releaseCaret?.()
     this.releaseCaret = undefined
+    /* A value from the page takes the place of text that is no number, which
+       the binding cannot see: it compares with what it last wrote. */
+    const control = this.control
+    if (this.unfinished && this.value !== '' && control) {
+      this.unfinished = false
+      restoreValue(control, this.value)
+    }
     this.sync()
   }
 
@@ -643,7 +674,7 @@ export class HelixHeadlessInput extends MixinVoice(
       <input
         part="control"
         id=${this.controlId}
-        .value=${this.value}
+        .value=${this.unfinished && this.value === '' ? noChange : this.value}
         type=${this.effectiveType}
         name=${this.name || nothing}
         placeholder=${this.placeholder || nothing}

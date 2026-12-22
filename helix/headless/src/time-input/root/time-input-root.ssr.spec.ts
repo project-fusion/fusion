@@ -67,3 +67,12 @@ describe('time input server output', () => {
     expect(partTag(markup, 'control')).toBe('')
   })
 })
+
+test('a closed field is served without its list, and an open one with it', () => {
+  const shut = ssr(html`<helix-headless-time-input label="Start"></helix-headless-time-input>`)
+  expect(shut).not.toContain('part="picker"')
+  const open = ssr(
+    html`<helix-headless-time-input label="Start" default-open></helix-headless-time-input>`,
+  )
+  expect(open).toContain('part="picker"')
+})

@@ -818,6 +818,8 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
      * `preventDefault()` on `helix-change` keeps the old value, watches the
      * select shut as though it had been chosen, and tells the form it moved. */
     if (!this.requestValue(next)) {
+      /* Refused in the list too, or it marks the option this does not hold. */
+      event.preventDefault()
       event.stopPropagation()
       return
     }

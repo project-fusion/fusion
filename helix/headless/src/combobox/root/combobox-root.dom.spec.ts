@@ -1408,3 +1408,17 @@ describe('how the list opens by a pointer', () => {
     expect(lit(host as HTMLElement)).toHaveLength(0)
   })
 })
+
+test('a refused choice is not marked in the list', async () => {
+  const host = (await mount(
+    '<helix-headless-combobox label="L" value="a"><helix-headless-option value="a">A</helix-headless-option><helix-headless-option value="b">B</helix-headless-option></helix-headless-combobox>',
+  )) as HTMLElement & { renderRoot: ShadowRoot; updateComplete: Promise<unknown>; value: string }
+  host.addEventListener('helix-before-change', (event) => event.preventDefault())
+  const list = host.renderRoot.querySelector('helix-headless-listbox') as HTMLElement & {
+    requestValue(next: string): boolean
+    value: string
+  }
+  list.requestValue('b')
+  await host.updateComplete
+  expect([host.value, list.value]).toEqual(['a', 'a'])
+})

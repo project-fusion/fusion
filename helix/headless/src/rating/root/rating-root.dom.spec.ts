@@ -705,3 +705,17 @@ describe('the preview', () => {
     expect(host.value).toBe('2')
   })
 })
+
+/* A step bound before its value has loaded divided `max` by zero, and the
+   element threw and drew nothing. */
+test.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+  'a `step` of %p reads as whole marks',
+  async (step) => {
+    const host = (await mount(
+      '<helix-headless-rating label="L" max="5"></helix-headless-rating>',
+    )) as HTMLElement & { renderRoot: ShadowRoot; step: number; updateComplete: Promise<unknown> }
+    host.step = step
+    await host.updateComplete
+    expect(host.renderRoot.querySelectorAll('[part~="option"]').length).toBe(5)
+  },
+)

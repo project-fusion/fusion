@@ -329,10 +329,14 @@ export class HelixHeadlessRating extends MixinControllerValue(MixinField(HelixFo
    * and a step's own place in this list is where it sits along the row. Counted
    * from the part a reader can press instead, a floor above zero would widen
    * every target and slide the row left.
+   *
+   * A `step` that is no positive number, such as one bound before its value has
+   * loaded, reads as whole marks. Divided by, zero asked for endless targets.
    */
   private get positions(): number[] {
-    const count = Math.max(1, Math.round(this.max / this.step))
-    return Array.from({ length: count }, (_, index) => Number(((index + 1) * this.step).toFixed(2)))
+    const step = this.step > 0 && Number.isFinite(this.step) ? this.step : 1
+    const count = Math.max(1, Math.round(this.max / step))
+    return Array.from({ length: count }, (_, index) => Number(((index + 1) * step).toFixed(2)))
   }
 
   /** Every score a reader can choose, which is the positions `min` leaves open. */

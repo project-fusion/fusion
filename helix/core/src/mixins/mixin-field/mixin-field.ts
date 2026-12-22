@@ -447,7 +447,15 @@ export const MixinField = <T extends Constructor<HelixElement>>(Base: T) => {
       if (this.feedback !== '') {
         return this.feedback
       }
-      if (!this.validates || !this.touched || internalsOf(this).validity.valid) {
+      /* A disabled control is barred from validation, so what the browser said
+         of it before no longer holds. A page's own `feedback` still shows. */
+      const { isDisabled } = this as unknown as { isDisabled?: boolean }
+      if (
+        !this.validates ||
+        !this.touched ||
+        isDisabled === true ||
+        internalsOf(this).validity.valid
+      ) {
         return ''
       }
       return internalsOf(this).validationMessage
@@ -644,9 +652,12 @@ export const MixinField = <T extends Constructor<HelixElement>>(Base: T) => {
      * The message is not derived from the control's kind, deliberately. "Tick
      * this box" and "Choose one" are not the same instruction and a lookup
      * table would be one more thing to keep in step with the components.
+     *
+     * A disabled control reports nothing, as `copyValidity` does for one.
      */
     protected reportRequired(empty: boolean, message: string, anchor: string): void {
-      if (this.required && empty) {
+      const { isDisabled } = this as unknown as { isDisabled?: boolean }
+      if (this.required && empty && isDisabled !== true) {
         internalsOf(this).setValidity(
           { valueMissing: true },
           this.valueMissingMessage || message,

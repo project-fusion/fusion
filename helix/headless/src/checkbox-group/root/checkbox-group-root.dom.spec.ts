@@ -457,3 +457,26 @@ describe('a box whose definition loads after it was added', () => {
     expect(late.element.getAttribute('name')).toBe('shared')
   })
 })
+
+/* Leaving stopped listening to the boxes and arriving did not start again, so
+   a required group moved in the page refused a form its boxes answered. */
+test('a group moved in the page still hears a box a script checks', async () => {
+  const host = (await mount(
+    '<helix-headless-checkbox-group label="L" required><helix-headless-checkbox value="a">A</helix-headless-checkbox></helix-headless-checkbox-group>',
+  )) as HTMLElement & { updateComplete: Promise<unknown>; validity: ValidityState }
+  const box = host.firstElementChild as HTMLElement & {
+    checked: boolean
+    updateComplete: Promise<unknown>
+  }
+  await box.updateComplete
+  /* The double says `slotchange` for a slot whose host moved, which updates the
+     group. A browser does not, its boxes being the same ones. */
+  host.shadowRoot?.addEventListener('slotchange', (event) => event.stopImmediatePropagation(), true)
+  document.body.append(document.createElement('div'))
+  document.body.lastElementChild?.append(host)
+  await host.updateComplete
+  box.checked = true
+  await box.updateComplete
+  await host.updateComplete
+  expect(host.validity.valid).toBe(true)
+})

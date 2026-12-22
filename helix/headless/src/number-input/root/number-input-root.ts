@@ -1,7 +1,9 @@
 import {
   AriaForwardController,
   appleTouch,
+  composing,
   customElement,
+  decimals,
   formatNumber,
   formatWords,
   numberAsValue as fromNumber,
@@ -22,7 +24,7 @@ import { minus, plus } from '@fusion.dev/helix-icons'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
-import { decimals, formatGrain, strideOf } from '../grain.js'
+import { formatGrain, strideOf } from '../grain.js'
 
 /**
  * How far a pointer travels for one step of the value, in pixels.
@@ -857,8 +859,14 @@ export class HelixHeadlessNumberInput extends MixinControllerValue(MixinField(He
   /**
    * Pulls a typed number into range and onto the step grid, and returns
    * whether that moved the value.
+   *
+   * A read-only field is left alone: the reader changed nothing, so passing
+   * through it with Tab must not rewrite a value the page put there.
    */
   private settle(): boolean {
+    if (this.isDisabled || this.readOnly) {
+      return false
+    }
     const control = this.control
     const parsed = this.numeric
     if (!control || parsed === null) {
@@ -901,6 +909,10 @@ export class HelixHeadlessNumberInput extends MixinControllerValue(MixinField(He
    * what a reader pressing them meant.
    */
   private readonly handleKeydown = (event: KeyboardEvent): void => {
+    /* An input method takes the arrows to move through its candidates. */
+    if (composing(event)) {
+      return
+    }
     if (event.key === 'ArrowUp') {
       this.stepUp()
     } else if (event.key === 'ArrowDown') {

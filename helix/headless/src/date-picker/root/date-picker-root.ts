@@ -611,6 +611,23 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
   }
 
   /**
+   * The first month on show when the reader last chose a date, kept until the
+   * value moves from outside or the calendar opens again.
+   *
+   * With nothing declaring a month, the view follows the value, so with two
+   * months a press in the second made it the first and moved every day out from
+   * under the pointer.
+   */
+  @state()
+  private held: Date | undefined = undefined
+
+  /** Whether a date is in one of the months shown. */
+  private shows(date: Date): boolean {
+    const end = this.system.start(this.system.add(this.shown, this.monthCount))
+    return date >= this.shown && date < end
+  }
+
+  /**
    * The month to open on when nothing has declared one.
    *
    * Split out from `shown` so `month` can report what is on display without the
@@ -621,6 +638,9 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
     /* Today as the reader's calendar has it, not as UTC does: at 8 PM on
        October 31 in Los Angeles it is November in UTC, and a calendar with no
        value opened on a month with no today in it. */
+    if (this.held) {
+      return this.held
+    }
     const from = asDate(this.selected[0] ?? '') ?? asDate(todayIn(this.timeZone)) ?? new Date()
     return this.system.start(from)
   }
@@ -628,10 +648,11 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
   /**
    * The date the tab stop sits on, which is where the arrows move from.
    *
-   * It has to be a date the grid actually renders, so the month is compared
-   * with its year. Comparing the month alone puts the stop on the same date a
-   * year away, which is rendered nowhere, and the grid is left with no tab stop
-   * at all and no way into it from the keyboard.
+   * It has to be a date in a month on show, the second as well as the first
+   * where there are two, so the month is compared with its year. Comparing the
+   * month alone puts the stop on the same date a year away, which is rendered
+   * nowhere, and the grid is left with no tab stop at all and no way into it
+   * from the keyboard.
    *
    * Each candidate is tested in turn rather than the first one winning
    * outright. Where the last date focused is in some other month, the selected
@@ -642,7 +663,7 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
    * October 1".
    *
    * Today counts only where it can be chosen, and the fallback is the first
-   * day of the month that can, so a reader tabbing in lands on a date they can
+   * day on show that can, so a reader tabbing in lands on a date they can
    * pick. Measured before: with `min="2026-03-03"`, the stop sat on "Sunday,
    * March 1, 2026", unavailable. A month with nothing to choose keeps its
    * first day, so the grid still has a way in.
@@ -655,11 +676,11 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
       asDate(this.selected[0] ?? ''),
       today && !this.barred(today) ? today : null,
     ]) {
-      if (candidate && this.system.same(candidate, shown)) {
+      if (candidate && this.shows(candidate)) {
         return candidate
       }
     }
-    for (let day = shown; this.system.same(day, shown); day = addDays(day, 1)) {
+    for (let day = shown; this.shows(day); day = addDays(day, 1)) {
       if (!this.barred(day)) {
         return day
       }
@@ -775,7 +796,11 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
     const date = this.clamp(wanted)
     this.focused = fromDate(date)
     this.previewed = ''
-    this.show(date)
+    /* A date already on show moves the stop alone. Past the last month, the
+       view moves on until that month is the last, as it does one at a time. */
+    if (!this.shows(date)) {
+      this.show(date < this.shown ? date : this.system.add(date, 1 - this.monthCount))
+    }
     this.updateComplete.then(() => {
       /* Date Input calls this as its panel opens, before the panel is placed. */
       this.renderRoot
@@ -822,6 +847,7 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
        refuses a date that has not been chosen yet. `requestChange` is the one
        path every stateful change in the library goes through. */
     this.choosing = true
+    this.held = this.shown
     this.requestValue(next.join(','))
   }
 
@@ -840,8 +866,8 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
      * as "choose the focused day" and are then `preventDefault()`ed: the
      * button's own activation is canceled and the month never moves. */
     const path = event.composedPath()
-    const grid = this.partNamed('grid')
-    if (!grid || !path.includes(grid)) {
+    const grids = [...this.renderRoot.querySelectorAll('[part~="grid"]')]
+    if (!grids.some((grid) => path.includes(grid))) {
       return
     }
     const from = this.anchor
@@ -1081,6 +1107,7 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
    */
   showChosen(): void {
     this.focused = ''
+    this.held = undefined
     this.pageYear = undefined
     this.periodFocus = undefined
     this.view = 'day'
@@ -1366,6 +1393,7 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
        Input, Tab into the grid landed on the day picked before. */
     if (changed.has('value') && !this.choosing) {
       this.focused = ''
+      this.held = undefined
     }
     this.choosing = false
     /* A page's `<label for>` names the group where the page wrote no

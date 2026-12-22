@@ -170,10 +170,21 @@ export class HelixHeadlessCheckbox extends MixinControllerChecked(MixinField(Hel
       this.indeterminate = false
     }
     input.checked = this.checked
+    input.indeterminate = this.indeterminate
     // A refused change changed nothing, so there is no `change` to send.
     if (taken) {
       this.relayNativeEvent(event)
     }
+  }
+
+  /**
+   * Drops the dash before the change is announced, so a listener reads a box
+   * that is no longer indeterminate and the box draws the change once. Runs
+   * only for a change that was taken.
+   */
+  protected override announceInput(): void {
+    this.indeterminate = false
+    super.announceInput()
   }
 
   /** Reports the value and the validity the host stands behind. */

@@ -1,7 +1,7 @@
 import type { PropertyValues } from 'lit'
 import { property } from 'lit/decorators.js'
 import { HelixBeforeCheckEvent } from '../../events/events.js'
-import type { HelixElement } from '../../helix-element/helix-element.js'
+import type { HelixFormElement } from '../../helix-form-element/helix-form-element.js'
 import { requestChange } from '../../utils/request-change/request-change.js'
 
 // biome-ignore lint/suspicious/noExplicitAny: mixin constructors are variadic by nature
@@ -78,7 +78,7 @@ export declare class MixinControllerCheckedInterface {
  * writes it. Each element applying this lists it as `@cssstate checked`: a
  * class-level tag on a mixin reaches no manifest, here or on the inner class.
  */
-export const MixinControllerChecked = <T extends Constructor<HelixElement>>(Base: T) => {
+export const MixinControllerChecked = <T extends Constructor<HelixFormElement>>(Base: T) => {
   // JSDoc is duplicated from MixinControllerCheckedInterface deliberately. The
   // interface is what TypeScript consumers see; this class is what the manifest
   // analyzer reads when resolving inherited members into dependent packages.
@@ -192,7 +192,7 @@ export const MixinControllerChecked = <T extends Constructor<HelixElement>>(Base
         /* `input` here and `change` relayed from the inner control, which is
            the pair a native checkbox sends. Announced after `apply`, so a
            handler reading `currentTarget.checked` reads the new state. */
-        this.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+        this.announceInput()
       }
       return applied
     }

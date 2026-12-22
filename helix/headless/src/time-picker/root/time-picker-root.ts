@@ -504,10 +504,16 @@ export class HelixHeadlessTimePicker extends MixinPickerFeedback(
        by one check.
        `isDisabled` rather than `disabled`, which is only the half a consumer
        wrote: an ancestor `<fieldset disabled>` is the other half. */
-    if (this.isDisabled) {
-      return
+    const { value } = (event as HelixBeforeChangeEvent).detail
+    if (!this.isDisabled) {
+      this.choose(value)
     }
-    this.choose((event as HelixBeforeChangeEvent).detail.value)
+    /* The list takes the change only where this holds the same times. Where it
+       was refused, or a third pick started a range over, the list would draw
+       and announce a time that is not the value. */
+    if (this.value !== value) {
+      event.preventDefault()
+    }
   }
 
   /**
@@ -1186,7 +1192,20 @@ export class HelixHeadlessTimePicker extends MixinPickerFeedback(
    * component could not move focus into the picker.
    */
   override focus(options?: FocusOptions): void {
-    ;(this.partNamed('list') ?? this.partNamed('column'))?.focus(options)
+    /* After a render that is on its way, here and in the list, since Time Input
+       draws this as its panel opens and moves focus in at once. */
+    if (this.isUpdatePending) {
+      void this.updateComplete.then(() => this.focus(options))
+      return
+    }
+    const target =
+      this.partNamed<HTMLElement & Partial<HelixFormElement>>('list') ??
+      this.partNamed<HTMLElement & Partial<HelixFormElement>>('column')
+    if (target?.isUpdatePending) {
+      void target.updateComplete?.then(() => target.focus(options))
+      return
+    }
+    target?.focus(options)
   }
 
   /**
@@ -1225,7 +1244,14 @@ export class HelixHeadlessTimePicker extends MixinPickerFeedback(
       .value=${value}
       @helix-before-change=${(event: Event) => {
         event.stopPropagation()
-        this.moveColumn(part, (event as HelixBeforeChangeEvent).detail.value)
+        const to = (event as HelixBeforeChangeEvent).detail.value
+        this.moveColumn(part, to)
+        /* The wheel turns only where the time took its part: a refused one
+           leaves the time alone, and one past `max` lands on the nearest. */
+        const { meridiem, minute, second, shown } = this.parts
+        if (String({ hour: shown, meridiem, minute, second }[part]) !== to) {
+          event.preventDefault()
+        }
       }}
       @input=${this.handleListInput}
     >
