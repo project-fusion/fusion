@@ -1554,24 +1554,33 @@ impl Memory {
         let mut removed_facts = Vec::new();
         let mut removed_nodes: HashSet<Id> = HashSet::new();
         for episode in &doomed {
-            let removed = self
-                .engram
-                .forget_episode(episode.id)
-                .await
-                .map_err(|error| storage("cannot forget an episode", &error))?;
-            removed_facts.extend(
-                removed
-                    .into_iter()
-                    .filter(|id| before.facts.contains_key(id)),
-            );
+            // The trace goes first. An episode still held can be forgotten
+            // again by its id, but no command finds a trace node whose
+            // episode is gone.
+            let unfinished = |error: &fusion_cortex_core::Error| {
+                storage("cannot finish forgetting", error).hint(format!(
+                    "run it again, or cortex forget {} for the episode it stopped at",
+                    episode.id
+                ))
+            };
             if let Some(node) = episode.node {
                 removed_nodes.extend(
                     self.trace
                         .delete_cascade(node)
                         .await
-                        .map_err(|error| storage("cannot forget an episode", &error))?,
+                        .map_err(|error| unfinished(&error))?,
                 );
             }
+            let removed = self
+                .engram
+                .forget_episode(episode.id)
+                .await
+                .map_err(|error| unfinished(&error))?;
+            removed_facts.extend(
+                removed
+                    .into_iter()
+                    .filter(|id| before.facts.contains_key(id)),
+            );
         }
 
         let after = self.held().await?;
