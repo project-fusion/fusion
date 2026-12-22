@@ -563,11 +563,11 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
   /** Stops following the pointer that a press on the track started. */
   private releaseTrack: (() => void) | undefined = undefined
 
-  /** The value before the press, which a cancelled drag goes back to. */
+  /** The value before the press, which a canceled drag goes back to. */
   private pressedFrom = ''
 
   /**
-   * The value a cancelled drag went back to, until the next edit, so the
+   * The value a canceled drag went back to, until the next edit, so the
    * `change` a native range still sends after the cancel is not relayed.
    */
   private undone: string | undefined = undefined
@@ -576,7 +576,7 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
    * Ends a drag when its pointer lifts, wherever it lifts, or puts the value
    * back when the browser cancels it.
    *
-   * **A cancelled touch was a scroll.** The browser sends the press first and
+   * **A canceled touch was a scroll.** The browser sends the press first and
    * decides after a few pixels that the finger is panning the page, and by then
    * the press has moved the thumb. Measured in Chromium before this: a swipe
    * up the page from 80% of the track left a slider at 50 on 82, with a
@@ -740,7 +740,7 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
     }
     /* `change` only where the press left another value, as a native range sends
        it: a press on the thumb's own place, or one refused, changed nothing, and
-       a cancelled one was put back. */
+       a canceled one was put back. */
     const end = (last: PointerEvent): void => {
       if (last.pointerId !== event.pointerId) {
         return
