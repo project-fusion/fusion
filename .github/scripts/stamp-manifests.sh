@@ -68,7 +68,9 @@ for attempt in 1 2 3 4; do
 
   bun fusion/scripts/version.mjs \
     --domain "$DOMAIN" --set "$VERSION" --allow-major --write
-  bun install >/dev/null
+  # The lockfile alone: nothing is installed and no script runs beside the token
+  # that may write to `main`.
+  bun install --lockfile-only --ignore-scripts >/dev/null
 
   git add -- '**/package.json' '**/src/version.ts' '**/plugin/plugin.json' '**/plugin/.claude-plugin/plugin.json' '**/plugin/.cursor-plugin/plugin.json' bun.lock
   if git diff --cached --quiet; then
