@@ -1,6 +1,7 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { hasState, internalsOf, mount, registerDom } from '@fusion.dev/helix-testing/dom'
+import { MarkdownWriter } from '../writer.js'
 import type { HelixHeadlessMarkdown } from './markdown-root.js'
 
 beforeAll(async () => {
@@ -186,6 +187,43 @@ describe('markdown', () => {
       '<helix-headless-markdown text="# New"><h1>Old</h1></helix-headless-markdown>',
     )) as HelixHeadlessMarkdown
     expect(stale.innerHTML).toBe('<h1>New</h1>')
+  })
+
+  test('draws text added to a finished document, streaming or not', async () => {
+    const element = await fresh()
+    element.text = '# a\n\nb'
+    await element.updateComplete
+    const heading = element.firstElementChild
+    element.text = '# a\n\nb and *more*'
+    await element.updateComplete
+    expect(element.innerHTML).toBe('<h1>a</h1><p>b and <em>more</em></p>')
+    element.streaming = true
+    element.text = '# a\n\nb and *more*\n\nc'
+    await element.updateComplete
+    expect(element.innerHTML).toBe('<h1>a</h1><p>b and <em>more</em></p><p>c</p>')
+    expect(element.firstElementChild === heading).toBe(true)
+  })
+
+  test('takes over served text that lies side by side, and keeps its nodes as it changes', async () => {
+    const { markdownToHtml } = await import('../tree.js')
+    const tags = {
+      callout: 'helix-headless-callout',
+      checkbox: 'helix-headless-checkbox',
+      codeBlock: 'helix-headless-code-block',
+    }
+    for (const text of ['- [ ] a *b*', 'a [b](javascript:x) *c*', '- [x] a\n- [ ] b `c`']) {
+      const html = markdownToHtml(text, { tags })
+      const host = document.createElement('div')
+      host.innerHTML = html
+      const first = host.firstElementChild
+      const writer = new MarkdownWriter(host, { tags })
+      writer.write(text, true)
+      expect(host.firstElementChild === first).toBe(true)
+      expect(host.innerHTML).toBe(html)
+      writer.write(`${text} and *more*`, true)
+      expect(host.firstElementChild === first).toBe(true)
+      expect(host.innerHTML).toBe(markdownToHtml(`${text} and *more*`, { tags }))
+    }
   })
 
   test("keeps a task's box named by its words as they arrive", async () => {

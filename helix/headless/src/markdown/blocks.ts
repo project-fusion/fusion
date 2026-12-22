@@ -587,7 +587,11 @@ const advance = (read: Read, text: string, at: number, depth: number, untabled?:
         const missing = open.head.length - value.length
         if (missing <= empty) {
           empty -= missing
-          value.push(...Array<string>(missing).fill(''))
+          /* One at a time: spread as arguments, 125,000 cells overflowed the
+             stack in V8. */
+          for (let at = 0; at < missing; at += 1) {
+            value.push('')
+          }
         }
         return withOpen(read, { ...open, empty, rows: { before: open.rows, value } })
       }

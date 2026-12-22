@@ -197,6 +197,7 @@ describe('parseBlocks', () => {
     expect(cellsIn(table(2000, 2000, 'a'))).toBeLessThan(50_000)
     expect(cellsIn(table(10, 3000, 'a'))).toBe(30_000)
     expect(cellsIn(table(30, 30, 'a'))).toBe(900)
+    expect(cellsIn(table(150_000, 1, 'a'))).toBeGreaterThan(0)
   })
 
   test('says where each top-level block starts', () => {
