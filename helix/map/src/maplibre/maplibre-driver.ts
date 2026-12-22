@@ -34,6 +34,8 @@ interface MapLibreEvent {
   point?: { x: number; y: number }
   /** On `sourcedata`: `metadata` where a source learned its TileJSON, credit and all. */
   sourceDataType?: string
+  /** On `sourcedata`: the tile that arrived, absent where the source said something else. */
+  tile?: unknown
 }
 
 /** The frame's routes and areas, as MapLibre draws GeoJSON. */
@@ -798,7 +800,8 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
      names a fallback for, which `mapLibreStyle` does for `FUSION_TILES`, is
      read from the fallback once its own server goes unanswered, refuses it
      (403, a firewall's rate limit, 429) or fails (5xx). It moves once, and
-     the map is unreached only where the fallback goes unanswered too.
+     the map is unreached only where the fallback goes unanswered too, or
+     turns it away before a tile of it has arrived.
 
      **Moved by setting the style again**, with the source's URL changed,
      which MapLibre's diff does by replacing the source. Its own `setUrl`
@@ -806,6 +809,13 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
      loading for good, measured on MapLibre 6.18 against tiles answering
      429: the map stayed empty. */
   failed: (unreached) => {
+    const { arrived, empty } = tilesOf(map)
+    const came = (event?: MapLibreEvent): void => {
+      if (event?.sourceId !== undefined && event.tile) {
+        arrived.add(event.sourceId)
+        empty.delete(event.sourceId)
+      }
+    }
     const heard = (event?: MapLibreEvent): void => {
       const id = event?.sourceId
       const status = event?.error?.status
@@ -816,15 +826,25 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
       const fallback = style ? fallbackFor(map, style, id) : undefined
       if (style && fallback !== undefined) {
         movedTo(map).set(id, fallback)
+        /* The source is replaced, and the tiles it had go with it. */
+        arrived.delete(id)
         map.setStyle(keptMoved(map, style) as never, { diff: true })
         return
       }
-      if (status === 0) {
+      const refused = turnedAway(status) && MOVED.get(map)?.has(id) === true
+      if (!arrived.has(id) && (status === 0 || refused)) {
+        empty.add(id)
+      }
+      if (status === 0 || empty.has(id)) {
         unreached()
       }
     }
+    map.on('sourcedata', came)
     map.on('error', heard)
-    return () => map.off('error', heard)
+    return () => {
+      map.off('sourcedata', came)
+      map.off('error', heard)
+    }
   },
   /* **The padding is added to the camera's**, which holds a Stage's safe
      area: said outright, because MapLibre 7 makes the other reading its
@@ -1941,7 +1961,12 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
       if (tiled === undefined) {
         read()
       }
-      return tiled?.every((id) => map.isSourceLoaded?.(id) === true) === true
+      /* **A source that failed is not a source drawn.** MapLibre answers that
+         it is loaded, since nothing of it is on its way, which said the map
+         was finished 5ms after it said its tiles could not load, measured on
+         MapLibre 6.18, and took the frame's notice down with it. */
+      const { empty } = tilesOf(map)
+      return tiled?.every((id) => map.isSourceLoaded?.(id) === true && !empty.has(id)) === true
     }
     if (whole()) {
       done()
@@ -2018,6 +2043,19 @@ const movedTo = (map: object): Map<string, string> => {
     MOVED.set(map, moved)
   }
   return moved
+}
+
+/** What each map's sources have drawn: those a tile has arrived for, and those that failed before one did. */
+const TILES = new WeakMap<object, { arrived: Set<string>; empty: Set<string> }>()
+
+/** What the sources of `map` have drawn, made the first time it is asked. */
+const tilesOf = (map: object): { arrived: Set<string>; empty: Set<string> } => {
+  let tiles = TILES.get(map)
+  if (!tiles) {
+    tiles = { arrived: new Set(), empty: new Set() }
+    TILES.set(map, tiles)
+  }
+  return tiles
 }
 
 /** A status that sends the default tiles to their fallback: no answer, a refusal, or a server error. */

@@ -44,9 +44,9 @@ export interface MapDriver {
   behind?(place: MapPlace): boolean
   /**
    * Calls `unreached` when the renderer cannot reach its tile source, as when
-   * a content blocker cancels the request, and returns what stops the
-   * listening. A source that answered with an error of its own, a tile that
-   * does not exist, is not unreached.
+   * a content blocker cancels the request, or when the last source it can
+   * read turns it away, and returns what stops the listening. A tile that
+   * does not exist is not unreached.
    */
   failed?(unreached: () => void): () => void
   /**
@@ -1681,7 +1681,12 @@ export const connectMap = (
   /* **Waited on whether or not there is a snapshot**, since the frame is told
      too: `helix-map-ready` and `:state(ready)` are what a page shows a
      finished map on. */
-  const stopFailing = driver.failed?.(() => (frame as Frame).fail?.())
+  const stopFailing = driver.failed?.(() => {
+    /* A picture of the map does not move with it, so a map with no tiles of
+       its own is not left standing behind one. */
+    snapshots.forEach(away)
+    ;(frame as Frame).fail?.()
+  })
   const stopWaiting = driver.ready?.(() => {
     /* **Placed again first**, so what stands on the map stands where the
        finished map puts it. A marker was last placed when the view last
