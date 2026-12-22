@@ -334,6 +334,9 @@ and the first of those that is set wins. The config file is JSON, named
 | `--scope` | `CORTEX_SCOPE` | `personal` | The scope new episodes are recorded in |
 | `--read` | `CORTEX_READ` | `personal` and the scope you write to | The scopes `ask` reads, comma-separated in the variable |
 | `--script` | `CORTEX_SCRIPT` | none | The script the `scripted` provider and embedder answer from |
+| `--local` | none | off | Says that a `chat` or `responses` server runs on your machine |
+| `--quarantine` | none | off | Holds every fact no person has confirmed, in every scope |
+| `--config` | `CORTEX_CONFIG` | `config.json` in a `cortex` folder in your config directory | The config file |
 
 The config file uses the names after `--`, with underscores:
 
@@ -348,7 +351,12 @@ The config file uses the names after `--`, with underscores:
 ```
 
 The config file names the variable that holds a key, as `key_env`, and never
-holds the key itself.
+holds the key itself. Its `base`, `key_env`, and `model` belong to its
+`provider`: a `--provider` that names another client uses none of them.
+
+`cortex login` writes the `shared` field, which says where your organization's
+team memory is. [Sharing Memory With Your
+Team](/cortex/docs/team-memory) covers it.
 
 ## Choose a Model
 

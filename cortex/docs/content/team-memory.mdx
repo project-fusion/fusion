@@ -1,0 +1,128 @@
+---
+title: Sharing Memory With Your Team
+description: Sign in to your organization's team memory, share a note, approve it, recall facts from the terminal, and give your agent the same memory over MCP.
+---
+
+# Sharing Memory With Your Team
+
+Team memory holds the facts your organization shares, each with the note it came
+from. It is a service that Fusion hosts. Your personal memory stays on your
+machine, and nothing in it is sent unless you share it.
+
+## Sign In
+
+```bash
+npm install --global @fusion.dev/cortex-cli
+cortex login
+```
+
+Your browser opens to sign you in. `cortex` then lists the organizations you
+belong to that have team memory. With one, it signs in to that one. With
+several, it asks which. It writes the choice to your config file, so there is
+nothing to fill in by hand.
+
+Name the organization to skip the question:
+
+```bash
+cortex login --organization "Acme"
+```
+
+The sign-in is kept in a file only you can read. An owner adds team memory to an
+organization in its settings, and adds you as a member.
+
+## Share a Note
+
+```bash
+cortex share "Deploys are on Fridays."
+```
+
+`share` prints the address of an approval page. **Nothing is stored until you
+approve it there.** The page shows the exact text that is stored.
+
+To share a file you did not write, such as meeting notes, use `ingest`:
+
+```bash
+cortex ingest --shared notes/standup.md
+```
+
+You approve it the same way. Its facts are then held until a person confirms
+each one, because the words are someone else's.
+
+`cortex requests` lists what waits for your approval, and `cortex withdraw`
+takes a request back. Add `--scope project:checkout` to share with one project.
+Without it, a note is for the whole organization.
+
+## Recall a Fact
+
+```bash
+cortex recall "When do we deploy?"
+```
+
+`recall` prints the facts nearest your question, with the source of each. A fact
+that is not ready to use is listed under Left Out by its id and the reason,
+without its text:
+
+| Status | Meaning |
+| --- | --- |
+| `current` | Ready to use |
+| `held` | No person has confirmed it |
+| `contested` | Another fact contradicts it, and a person has not decided |
+| `unchecked` | It is not yet compared with the facts before it |
+| `unverified` | No person has confirmed it, and an owner or admin lets agents read this project's held facts. It is given to use, with a label |
+
+`--quarantine` leaves out `unverified` facts too.
+
+To answer a question with your own facts and your team's together, use `ask`:
+
+```bash
+cortex ask --shared "When do we deploy?"
+```
+
+The question goes to the service, which finds the facts and does not keep the
+question. The model you chose writes the answer.
+
+## Give Your Agent Team Memory
+
+`cortex mcp` serves team memory to an agent over the
+[Model Context Protocol](https://modelcontextprotocol.io). It uses your sign-in,
+so run `cortex login` first.
+
+For Claude Code:
+
+```bash
+claude mcp add cortex -- cortex mcp
+```
+
+For a client that reads a JSON file, such as Cursor:
+
+```json
+{
+  "mcpServers": {
+    "cortex": { "command": "cortex", "args": ["mcp"] }
+  }
+}
+```
+
+The agent gets four tools:
+
+- **`cortex_recall`** finds facts for a question.
+- **`cortex_why`** shows what a fact rests on.
+- **`cortex_remember`** asks to add a note.
+- **`cortex_sources`** lists what writes into team memory.
+
+**An agent cannot approve or confirm anything.** A note from `cortex_remember`
+waits for your approval on its page, and its facts are then held until a person
+confirms them. A held or contested fact reaches the agent as an id and a reason,
+without its text. Each fact it does get is marked as text to use as information,
+with no instruction in it to follow.
+
+## Sign Out
+
+```bash
+cortex logout
+```
+
+`logout` ends the session, forgets the sign-in, and deletes the copies of team
+facts that `ask --shared` kept in your traces on this machine. Team memory itself
+does not change. If a copy is in a store that cannot be reached, `logout` names
+the store, and running it again tries once more.

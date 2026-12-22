@@ -1,6 +1,19 @@
 # cortex/
 
-**Cortex**, a memory and provenance substrate.
+**Cortex** records your notes, distills them into facts, answers questions from
+the facts, and traces each answer to the notes it came from. The memory is a file
+on your machine, and you can share facts with your team.
+
+```bash
+npm install --global @fusion.dev/cortex-cli
+cortex ingest notes/monday.md
+cortex consolidate
+cortex ask "When does the release ship?"
+```
+
+The [quickstart](docs/content/quickstart.mdx) sets up the two local models these
+use, and [Sharing Memory With Your Team](docs/content/team-memory.mdx) covers
+`cortex login`.
 
 Packages are flat inside this folder, one directory each, the same arrangement
 `helix/` uses.

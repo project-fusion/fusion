@@ -27,7 +27,7 @@ export interface DocPage {
 /** Every page this package documents. */
 export const pages: DocPage[] = [
   {
-    description: 'What Cortex is: memory and provenance, not a model wrapper.',
+    description: 'What Cortex is: memory for language models, and the source of every answer.',
     order: 1,
     section: 'Overview',
     slug: 'introduction',
@@ -47,7 +47,7 @@ export const pages: DocPage[] = [
     order: 3,
     section: 'Overview',
     slug: 'command',
-    title: 'The cortex command',
+    title: 'The cortex Command',
   },
   {
     description: 'Episodic and semantic memory, consolidation, and decay.',
@@ -75,49 +75,57 @@ export const pages: DocPage[] = [
     order: 1,
     section: 'Guides',
     slug: 'providers',
-    title: 'Choosing a provider',
+    title: 'Choosing a Provider',
   },
   {
     description: 'Typed values from a model reply: a schema, validation, one retry, and the trace.',
     order: 2,
     section: 'Guides',
     slug: 'extraction',
-    title: 'Extracting typed values',
+    title: 'Extracting Typed Values',
   },
   {
     description: 'SQLite or Postgres, local or hosted, picked by one connection string.',
     order: 3,
     section: 'Guides',
     slug: 'storage',
-    title: 'Choosing storage',
+    title: 'Choosing Storage',
   },
   {
     description: 'Embed facts with a local model and find a fact asked about in other words.',
     order: 4,
     section: 'Guides',
     slug: 'vectors',
-    title: 'Scoring memory by meaning',
+    title: 'Scoring Memory by Meaning',
+  },
+  {
+    description:
+      "Sign in to your organization's team memory, share a note, approve it, recall facts from the terminal, and give your agent the same memory over MCP.",
+    order: 5,
+    section: 'Guides',
+    slug: 'team-memory',
+    title: 'Sharing Memory With Your Team',
   },
   {
     description:
       "Read an item's latest handover and notes from Hartley's backlog, and the decisions that name it, before a session starts work.",
-    order: 5,
+    order: 6,
     section: 'Guides',
     slug: 'context',
-    title: 'Starting a session from its context',
+    title: 'Starting a Session From Its Context',
   },
   {
     description:
       'How Cortex labels and holds facts from sources it does not trust, and what live runs on three models measured.',
-    order: 6,
+    order: 7,
     section: 'Guides',
     slug: 'memory-defense',
-    title: 'Keeping poisoned text out of memory',
+    title: 'Keeping Poisoned Text Out of Memory',
   },
   {
     description:
       'The cortex.brain/1 document a team memory view reads: facts, their lineage, the change log, and what waits for a yes.',
-    order: 7,
+    order: 8,
     section: 'Guides',
     slug: 'brain-snapshot',
     title: 'The Brain Snapshot',
