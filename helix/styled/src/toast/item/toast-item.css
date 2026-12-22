@@ -394,7 +394,8 @@ slot[name="icon"]::slotted(*) {
 
 /* Gone, and it takes its own space with it, once it has gone from view: see
    the leaving rule below. */
-:host([data-closed]) [part="item"] {
+:host([data-closed]) [part="item"],
+:host(:state(waiting)) [part="item"] {
   /* The last thing holding the box open. **Both sides named**, here and
      wherever this sheet moves the padding: WebKit does not transition
      `padding-block`, the shorthand, so in Safari the box dropped its 24 pixels
@@ -416,13 +417,15 @@ slot[name="icon"]::slotted(*) {
   display: grid;
 }
 
-/* Held back by the region's `max-visible`: out of the stack until a message
-   before it goes, and its entrance plays when it shows. */
+/* Held back by the region's `max-visible`: out of the stack until there is
+   room, and its entrance plays when it shows. It goes behind as a message
+   leaves, by the rule under this one, and takes no box once it has. */
 :host(:state(waiting)) {
   display: none;
 }
 
-:host([data-closed]) {
+:host([data-closed]),
+:host(:state(waiting)) {
   grid-template-rows: minmax(0, 0fr);
   margin-block-start: 0;
   opacity: 0;
@@ -439,8 +442,12 @@ slot[name="icon"]::slotted(*) {
      invisible box to watch, and the eye reports that as a disappearance. And
      it accelerates out, having decelerated in: `easing-decelerate` on the
      arrival is a thing coming to rest. The gap closes on `easing-standard`, the
-     curve of things already on the page moving to make room. */
+     curve of things already on the page moving to make room.
+
+     `display` turns at the end of it all, for a message going behind. Where
+     the browser cannot wait on it, that message goes at once. */
   transition:
+    display calc(var(--helix-duration-fast) + var(--helix-duration-normal)) allow-discrete,
     opacity var(--helix-duration-fast) var(--helix-easing-accelerate),
     translate var(--helix-duration-fast) var(--helix-easing-accelerate),
     grid-template-rows var(--helix-duration-normal) var(--helix-easing-standard)
@@ -480,8 +487,10 @@ slot[name="icon"]::slotted(*) {
      slides. The fade is the shadow part's: a page's own reduced motion rule
      takes every light-DOM transition to 0.01ms, the host's included, and
      keeps only the delays. */
-  :host([data-closed]) {
+  :host([data-closed]),
+  :host(:state(waiting)) {
     transition:
+      display var(--helix-duration-fade) allow-discrete,
       opacity 0s var(--helix-duration-fade),
       grid-template-rows 0s var(--helix-duration-fade),
       margin-block-start 0s var(--helix-duration-fade),
@@ -489,7 +498,8 @@ slot[name="icon"]::slotted(*) {
     translate: none;
   }
 
-  :host([data-closed]) [part="item"] {
+  :host([data-closed]) [part="item"],
+  :host(:state(waiting)) [part="item"] {
     opacity: 0;
     transition:
       opacity var(--helix-duration-fade) var(--helix-easing-accelerate),

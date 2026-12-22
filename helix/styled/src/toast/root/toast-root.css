@@ -50,12 +50,44 @@
   pointer-events: auto;
 }
 
+/* **How many messages wait behind, on the message's own ground**, at the far
+   end of the stack, where the oldest message is: above a stack at the bottom
+   and, the column being reversed, under one at the top. It is a count and not a
+   message, so it is smaller, quieter, and only as wide as its words. */
+[part="more"] {
+  background-color: var(
+    --toast-background-color,
+    light-dark(var(--helix-color-surface-raised), var(--helix-color-surface-sunken))
+  );
+  border-radius: var(--toast-radius, var(--helix-radii-floating));
+  box-shadow: var(--toast-shadow, var(--helix-shadow-floating));
+  color: var(--toast-description-color, var(--helix-color-foreground-muted));
+  font-family: var(--helix-font-sans);
+  font-size: var(--helix-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--helix-leading-normal);
+  margin-block-start: var(--_toast-gap);
+  order: -1;
+  padding: var(--helix-space-2xs) var(--helix-space-sm);
+}
+
+/* The edge the ground stands for, as a message draws it. */
+@media (forced-colors: active) {
+  [part="more"] {
+    border: var(--helix-border-thin) solid CanvasText;
+  }
+}
+
 /* **The stack moves off a modal's surface as the surface arrives**, at the pace
    a bottom sheet rises, so the two travel together. The region writes the move
    as its own `translate`. */
 @media (prefers-reduced-motion: no-preference) {
   [part="region"] {
     transition: translate var(--helix-duration-normal) var(--helix-easing-decelerate);
+  }
+
+  [part="more"] {
+    animation: helix-toast-more var(--helix-duration-normal) var(--helix-easing-decelerate);
   }
 }
 
@@ -100,6 +132,12 @@
 
 :host([placement$="center"]) [part="region"] {
   align-items: center;
+}
+
+@keyframes helix-toast-more {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Not printed, being an overlay. */

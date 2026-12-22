@@ -25,7 +25,7 @@ describe('toast server output', () => {
     expect(
       rendered(ssr(html`<helix-headless-toast></helix-headless-toast>`), 'helix-headless-toast'),
     ).toMatch(
-      /<div part="region" popover="manual" tabindex="-1"><slot><\/slot><span part="live" role="status">(<!--lit-part-->)?(<!--\/lit-part-->)?<\/span><span part="live" role="alert">(<!--lit-part-->)?(<!--\/lit-part-->)?<\/span><\/div>/,
+      /<div part="region" popover="manual" tabindex="-1"><slot><\/slot><span part="live" role="status">(<!--lit-part-->)?(<!--\/lit-part-->)?<\/span><span part="live" role="alert">(<!--lit-part-->)?(<!--\/lit-part-->)?<\/span>(<!--lit-part-->)?(<!--\/lit-part-->)?<\/div>/,
     )
     expect(
       rendered(

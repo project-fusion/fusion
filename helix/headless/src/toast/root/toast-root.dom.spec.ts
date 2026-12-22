@@ -456,51 +456,356 @@ describe('add()', () => {
   })
 })
 
-describe('max-visible', () => {
-  type Held = Item & { waiting: boolean }
-  const items = (host: HTMLElement): Held[] =>
-    [...host.querySelectorAll('helix-headless-toast-item')] as Held[]
-  const settled = async (host: HTMLElement): Promise<void> => {
-    for (let round = 0; round < 3; round += 1) {
-      await new Promise((done) => setTimeout(done, 0))
-      for (const one of items(host)) {
-        await one.updateComplete
-      }
+type Held = Item & { waiting: boolean }
+
+type Options = {
+  action?: Element
+  duration?: number
+  heading?: string
+  id?: string
+  tone?: string
+}
+
+type Stack = HTMLElement & {
+  add(message: string, options?: Options): Held
+  undoable(
+    message: string,
+    options: { commit?: () => void; duration?: number; undo: () => void },
+  ): Promise<string>
+  updateComplete: Promise<boolean>
+}
+
+const stackOf = async (attributes = ''): Promise<Stack> =>
+  (await mount(
+    `<helix-headless-toast label="Notifications" ${attributes}></helix-headless-toast>`,
+  )) as Stack
+
+const items = (host: HTMLElement): Held[] =>
+  [...host.querySelectorAll('helix-headless-toast-item')] as Held[]
+
+const settled = async (host: HTMLElement): Promise<void> => {
+  for (let round = 0; round < 3; round += 1) {
+    await new Promise((done) => setTimeout(done, 0))
+    for (const one of items(host)) {
+      await one.updateComplete
     }
   }
+  await (host as Stack).updateComplete
+}
 
-  test('shows that many messages, and the next once one goes', async () => {
-    const host = (await mount(`<helix-headless-toast label="Notifications" max-visible="2">
-      <helix-headless-toast-item duration="5000">One</helix-headless-toast-item>
-      <helix-headless-toast-item duration="5000">Two</helix-headless-toast-item>
-      <helix-headless-toast-item>Three</helix-headless-toast-item>
-    </helix-headless-toast>`)) as HTMLElement
+const later = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
+
+/** The messages in the stack a reader can see, in the page's order. */
+const shown = (host: HTMLElement): string[] =>
+  items(host)
+    .filter((one) => !one.hidden)
+    .map((one) => one.textContent?.trim() ?? '')
+
+const waiting = (host: HTMLElement): string[] =>
+  items(host)
+    .filter((one) => one.waiting)
+    .map((one) => one.textContent?.trim() ?? '')
+
+const count = (host: HTMLElement): string | undefined =>
+  host.shadowRoot?.querySelector('[part="more"]')?.textContent ?? undefined
+
+const button = (label: string): HTMLElement => {
+  const made = document.createElement('button')
+  made.textContent = label
+  return made
+}
+
+/** Everything the live regions say from now on, in order. */
+const listen = (host: HTMLElement): { heard: string[]; stop: () => void } => {
+  const heard: string[] = []
+  const live = [...(host.shadowRoot?.querySelectorAll('[part="live"]') ?? [])]
+  const last = live.map(() => '')
+  const watcher = new MutationObserver(() => {
+    live.forEach((one, index) => {
+      const words = one.textContent ?? ''
+      if (words !== '' && words !== last[index]) {
+        heard.push(words)
+      }
+      last[index] = words
+    })
+  })
+  watcher.observe(host.shadowRoot as ShadowRoot, {
+    characterData: true,
+    childList: true,
+    subtree: true,
+  })
+  return { heard, stop: () => watcher.disconnect() }
+}
+
+describe('max-visible', () => {
+  test('is 3 unless a page sets it', async () => {
+    const host = await stackOf()
+    for (const word of ['One', 'Two', 'Three', 'Four']) {
+      host.add(word)
+    }
     await settled(host)
-    expect(items(host).map((one) => one.hidden)).toEqual([false, false, true])
-    expect(items(host).map((one) => one.waiting)).toEqual([false, false, true])
-    items(host)[0]?.dismiss()
+    expect(shown(host)).toEqual(['Two', 'Three', 'Four'])
+    host.setAttribute('max-visible', '4')
     await settled(host)
-    expect(items(host).map((one) => one.hidden)).toEqual([true, false, false])
+    expect(shown(host)).toEqual(['One', 'Two', 'Three', 'Four'])
   })
 
-  test('holds a message added past the limit, and says it once it shows', async () => {
-    const host = (await mount(
-      `<helix-headless-toast label="Notifications" max-visible="1"></helix-headless-toast>`,
-    )) as HTMLElement & { add(message: string): Item }
-    const first = host.add('Saved')
-    const second = host.add('Uploaded') as Held
+  test('a message that would leave by itself leaves early, and a page can keep it', async () => {
+    const host = await stackOf('max-visible="1"')
+    const first = host.add('Saved', { duration: 5000 })
     await settled(host)
-    expect(second.waiting).toBe(true)
-    expect(second.hidden).toBe(true)
-    await new Promise((done) => setTimeout(done, 40))
-    const polite = host.shadowRoot?.querySelector('[role="status"]')
-    expect(polite?.textContent).not.toContain('Uploaded')
-    first.dismiss()
+    host.add('Uploaded', { duration: 5000 })
     await settled(host)
-    await nextFrame()
-    expect(second.hidden).toBe(false)
-    expect(second.isConnected).toBe(true)
-    expect(polite?.textContent).toContain('Uploaded')
+    expect(first.open).toBe(false)
+    expect(shown(host)).toEqual(['Uploaded'])
+    expect(count(host)).toBeUndefined()
+    host.addEventListener('helix-dismiss', (event) => event.preventDefault(), { once: true })
+    host.add('Shared', { duration: 5000 })
+    await settled(host)
+    expect(shown(host)).toEqual(['Shared'])
+    expect(waiting(host)).toEqual(['Uploaded'])
+  })
+
+  test('an error and a message with no duration wait, and come back newest first', async () => {
+    const host = await stackOf('max-visible="1"')
+    host.add('Offline', { duration: 5000, tone: 'danger' })
+    host.add('Read the terms')
+    const last = host.add('Saved', { duration: 5000 })
+    await settled(host)
+    expect(shown(host)).toEqual(['Saved'])
+    expect(waiting(host)).toEqual(['Offline', 'Read the terms'])
+    last.dismiss()
+    await settled(host)
+    expect(shown(host)).toEqual(['Read the terms'])
+    items(host)
+      .find((one) => one.textContent === 'Read the terms')
+      ?.dismiss()
+    await settled(host)
+    expect(shown(host)).toEqual(['Offline'])
+  })
+
+  test('a message with an action is the last to make way, and the first back', async () => {
+    const host = await stackOf('max-visible="2"')
+    host.add('Archived', { action: button('Undo'), duration: 5000 })
+    host.add('Offline', { tone: 'danger' })
+    const last = host.add('Saved')
+    await settled(host)
+    expect(shown(host)).toEqual(['ArchivedUndo', 'Saved'])
+    host.setAttribute('max-visible', '1')
+    await settled(host)
+    expect(shown(host)).toEqual(['Saved'])
+    last.dismiss()
+    await settled(host)
+    expect(shown(host)).toEqual(['ArchivedUndo'])
+  })
+
+  test('stops the time of a message behind, and runs what was left once it is back', async () => {
+    const host = await stackOf('max-visible="1"')
+    const archived = host.add('Archived', { action: button('Undo'), duration: 200 })
+    await settled(host)
+    await later(60)
+    const last = host.add('Saved')
+    await settled(host)
+    await later(300)
+    expect(archived.open).toBe(true)
+    last.dismiss()
+    await settled(host)
+    expect(archived.hidden).toBe(false)
+    /* The bar's animation starts over with the message, as far in as its clock. */
+    const bar = archived.shadowRoot?.querySelector('[part="timer"]') as HTMLElement
+    const spent = -Number.parseInt(bar.style.animationDelay, 10)
+    expect(spent).toBeGreaterThanOrEqual(50)
+    expect(spent).toBeLessThan(200)
+    await closes(archived)
+    expect(state(archived)).toBe('open=false paused=false')
+  })
+
+  test('says how many are waiting, in words a page can set', async () => {
+    const host = await stackOf()
+    for (const word of ['One', 'Two', 'Three']) {
+      host.add(word)
+    }
+    await settled(host)
+    expect(count(host)).toBeUndefined()
+    host.add('Four')
+    host.add('Five')
+    await settled(host)
+    expect(count(host)).toBe('2 more')
+    host.setAttribute('more-label', '{count} weitere')
+    await settled(host)
+    expect(count(host)).toBe('2 weitere')
+    items(host)[0]?.dismiss()
+    await settled(host)
+    expect(count(host)).toBe('1 weitere')
+  })
+
+  test('keeps the message a pointer is on, and the new one waits where there is no other place', async () => {
+    const host = await stackOf('max-visible="1"')
+    const first = host.add('Saved', { duration: 5000 })
+    await settled(host)
+    host.dispatchEvent(new PointerEvent('pointerenter'))
+    first.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, composed: true }))
+    host.add('Uploaded', { duration: 5000 })
+    await settled(host)
+    expect(shown(host)).toEqual(['Saved'])
+    expect(waiting(host)).toEqual(['Uploaded'])
+    host.dispatchEvent(new PointerEvent('pointerleave'))
+    await settled(host)
+    expect(shown(host)).toEqual(['Uploaded'])
+  })
+
+  test('keeps the message focus is in', async () => {
+    const host = await stackOf('max-visible="1"')
+    const undo = button('Undo')
+    host.add('Archived', { action: undo })
+    await settled(host)
+    undo.focus()
+    host.add('Uploaded')
+    await settled(host)
+    expect(shown(host)).toEqual(['ArchivedUndo'])
+    expect(document.activeElement).toBe(undo)
+  })
+})
+
+describe('a message said again', () => {
+  test('updates the one there and starts its time over', async () => {
+    const host = await stackOf()
+    const first = host.add('Saved', { duration: 200 })
+    await settled(host)
+    await later(120)
+    expect(host.add('Saved', { duration: 200 })).toBe(first)
+    await settled(host)
+    await later(120)
+    expect(state(first)).toBe('open=true paused=false')
+    expect(items(host)).toHaveLength(1)
+    await closes(first)
+    expect(first.open).toBe(false)
+    expect(host.add('Saved')).not.toBe(first)
+  })
+
+  test('stands alone where its words, heading or tone differ, or it has an action', async () => {
+    const host = await stackOf('max-visible="9"')
+    host.add('Saved')
+    host.add('Saved', { heading: 'Draft' })
+    host.add('Saved', { tone: 'success' })
+    host.add('Saved', { action: button('Undo') })
+    host.add('Saved', { action: button('Undo') })
+    await settled(host)
+    expect(items(host)).toHaveLength(5)
+  })
+
+  test('an id puts the later message in the place of the earlier one, whole', async () => {
+    const host = await stackOf()
+    const first = host.add('Uploading', { action: button('Cancel'), id: 'upload' })
+    host.add('Shared')
+    await settled(host)
+    const { heard, stop } = listen(host)
+    await later(1100)
+    const second = host.add('Uploaded', { duration: 5000, id: 'upload', tone: 'success' })
+    await settled(host)
+    await later(60)
+    stop()
+    expect(second).toBe(first)
+    expect(shown(host)).toEqual(['Uploaded', 'Shared'])
+    expect(second.querySelector('[slot="actions"]')).toBeNull()
+    expect(second.getAttribute('tone')).toBe('success')
+    expect(second.duration).toBe(5000)
+    expect(second.id).toBe('')
+    expect(heard.at(-1)).toBe('Success. Uploaded')
+    host.add('Offline', { id: 'upload' })
+    await settled(host)
+    expect([second.hasAttribute('tone'), second.hasAttribute('duration')]).toEqual([false, false])
+  })
+
+  test('leaves a message the page rendered alone', async () => {
+    const host = await region('<helix-headless-toast-item>Saved</helix-headless-toast-item>')
+    ;(host as Stack).add('Saved')
+    await settled(host)
+    expect(items(host)).toHaveLength(2)
+  })
+})
+
+describe('a burst', () => {
+  test('says an error at once, and the others at most once a second', async () => {
+    const host = await stackOf()
+    const { heard, stop } = listen(host)
+    host.add('One')
+    await later(60)
+    host.add('Two')
+    host.add('Three')
+    await later(60)
+    expect(heard).toEqual(['One'])
+    host.add('Offline', { tone: 'danger' })
+    await later(60)
+    expect(heard).toEqual(['One', 'Error. Offline'])
+    await later(1100)
+    stop()
+    expect(heard).toEqual(['One', 'Error. Offline', 'Two. Three'])
+  })
+
+  test('of twelve in a second loses neither the error first nor the undo in the middle', async () => {
+    const host = await stackOf()
+    const { heard, stop } = listen(host)
+    let undone = 0
+    let committed = 0
+    for (let index = 0; index < 12; index += 1) {
+      if (index === 0) {
+        host.add('Could not reach the server', { tone: 'danger' })
+      } else if (index === 6) {
+        void host.undoable('Archived the report', {
+          commit: () => (committed += 1),
+          duration: 1000,
+          undo: () => (undone += 1),
+        })
+      } else {
+        host.add(`Page ${index} published`, { duration: 700 })
+      }
+      await later(50)
+    }
+    await settled(host)
+    const find = (words: string): Held =>
+      items(host).find((one) => one.textContent?.includes(words)) as Held
+    const failed = find('Could not reach')
+    const archived = find('Archived')
+    /* Both are still there, with the newest one. */
+    expect([failed.hidden, archived.hidden]).toEqual([false, false])
+    expect(shown(host).at(-1)).toBe('Page 11 published')
+    expect(shown(host)).toHaveLength(3)
+    expect([undone, committed]).toEqual([0, 0])
+    /* The undo goes by its own clock, and the error stays until dismissed. */
+    await closes(archived)
+    await later(20)
+    expect(committed).toBe(1)
+    expect(failed.open).toBe(true)
+    stop()
+    const all = heard.join(' | ')
+    expect(all).toContain('Error. Could not reach the server')
+    expect(all).toContain('Archived the report')
+    /* And not a backlog of ten. */
+    expect(heard.length).toBeLessThanOrEqual(5)
+  })
+
+  test('gives an undo pushed behind its full time on screen', async () => {
+    const host = await stackOf('max-visible="1"')
+    let committed = 0
+    const start = Date.now()
+    void host.undoable('Archived', {
+      commit: () => (committed += 1),
+      duration: 400,
+      undo: () => {},
+    })
+    await later(100)
+    for (let index = 0; index < 5; index += 1) {
+      host.add(`Page ${index}`, { duration: 150 })
+      await later(60)
+    }
+    const archived = items(host)[0] as Held
+    expect([archived.waiting, committed]).toEqual([true, 0])
+    await closes(archived)
+    await later(20)
+    expect(committed).toBe(1)
+    /* 400 of its own, and at least 240 behind the others. */
+    expect(Date.now() - start).toBeGreaterThanOrEqual(640)
   })
 })
 

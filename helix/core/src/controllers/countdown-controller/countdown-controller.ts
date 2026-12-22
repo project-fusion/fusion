@@ -78,6 +78,13 @@ export class CountdownController implements ReactiveController {
     return this.timer !== undefined
   }
 
+  /** The milliseconds left, or nothing where no clock was started or it has run out. */
+  get left(): number | undefined {
+    return this.remaining === undefined || this.startedAt === undefined
+      ? this.remaining
+      : Math.max(this.remaining - (Date.now() - this.startedAt), 0)
+  }
+
   hostConnected(): void {
     if (this.options.holdWhileHidden && typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.handleVisibility)
@@ -94,13 +101,20 @@ export class CountdownController implements ReactiveController {
     }
   }
 
-  /** Starts the clock at `ms`. Nothing, zero or less starts nothing. */
+  /**
+   * Starts the clock at `ms`. Nothing, zero or less starts nothing. While
+   * something holds the clock, it waits at `ms` for the last hold to go.
+   */
   start(ms: number | undefined): void {
     if (ms === undefined || !(ms > 0)) {
       return
     }
     this.remaining = ms
-    this.resume()
+    if (this.holds > 0) {
+      this.options.paused?.(true)
+    } else {
+      this.resume()
+    }
   }
 
   /** Stops the clock and keeps the time that is left. */

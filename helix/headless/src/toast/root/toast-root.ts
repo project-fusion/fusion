@@ -24,10 +24,16 @@ import {
   scrollHolders,
   words,
 } from '@fusion.dev/helix-core'
-import { html, type PropertyValues, type TemplateResult } from 'lit'
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import '../../button/index.js'
 import { joinSaid, messageWords } from '../words.js'
+
+/** How many messages show at once where a page does not say. */
+const MOST = 3
+
+/** The least time between two polite announcements, in milliseconds, and how long one stays. */
+const BREATH = 1000
 
 /**
  * @summary The region that holds toast messages, and the only element that announces them.
@@ -89,10 +95,19 @@ import { joinSaid, messageWords } from '../words.js'
  * message, then the one before it, then back to where it was before it entered
  * the stack.
  *
- * **`max-visible` limits how many messages show at once**, as Zag's `max`
- * does. The messages after that many, in document order, wait: each is hidden,
- * its timer has not started, and the region says it once it shows, when a
- * message before it goes. A waiting message has `:state(waiting)`.
+ * **At most `max-visible` messages show at once, 3 unless you set it, and the
+ * newest is always one of them.** An older one makes way: first a message with
+ * a `duration`, which leaves as it would when its time ran out; then an error
+ * or a message with no `duration`; and last a message with an action. An error,
+ * a message with no `duration` and one with an action are never lost: each
+ * waits behind with its timer stopped, has `:state(waiting)`, and comes back
+ * once there is room. The `more` part says how many are waiting. A message a
+ * pointer or focus is on stays, and where every place is held that way, the
+ * new message waits.
+ *
+ * **A burst is not read out as a backlog.** An error is said at once. Every
+ * other message is said at most once a second, with the ones that arrived
+ * since, and one that has already left is not said.
  *
  * **Keyboard.**
  *
@@ -114,6 +129,8 @@ import { joinSaid, messageWords } from '../words.js'
  * @anatomy item
  * @practice {undo} Do an action that can be undone, then call `undoable()`. - The message holds an Undo button and shows for 8 seconds, which replaces a confirmation dialog.
  * @practice Call `add()` to show a message from a page with no framework state. - It appends a message and removes it once it is dismissed, and the messages you render stay yours.
+ * @practice Say one message for one action, however many things it changed. - "12 pages published" is read at a glance, and twelve messages push each other out of a stack that shows 3.
+ * @practice Give `add()` an `id` for a message that a later one replaces. - "Uploading" becomes "Uploaded" in its place, with the later message's words, action, and time.
  * @practice Render a second region inside a modal dialog for a message with an action. - While a modal is open, a message outside it stays visible, and its actions cannot be pressed.
  * @documentation https://fusion.dev/design/components/toast
  *
@@ -122,6 +139,7 @@ import { joinSaid, messageWords } from '../words.js'
  * @event {HelixDismissEvent} helix-dismiss - A message is being dismissed, by its control or by its timer. The message sends it, and you can listen for it on the region. Cancelable: canceling it keeps the message.
  *
  * @csspart live - The two regions that say each message as it arrives, a polite `status` and an assertive `alert`, inside the stack. Empty at rest, and hide them with the standard clip, never `display: none`.
+ * @csspart more - The count of the messages waiting behind, at the far end of the stack. It is there only while one waits.
  * @csspart region - The stack the messages are in. It is in the top layer while a message shows, and takes focus from `hotkey` where no message holds a control.
  */
 @customElement('helix-headless-toast')
@@ -162,12 +180,18 @@ export class HelixHeadlessToast extends HelixElement {
   label = ''
 
   /**
-   * How many messages show at once. The messages after that many wait, hidden
-   * and with their timers stopped, until a message before them goes. Unset,
-   * every message shows.
+   * How many messages show at once, at least 1. The newest always shows. Past
+   * that many, an older message with a `duration` leaves early, and an error,
+   * a message with no `duration` or one with an action waits behind until
+   * there is room.
    */
-  @property({ attribute: 'max-visible', converter: numberConverter('max-visible', undefined) })
-  maxVisible?: number
+  @property({ attribute: 'max-visible', converter: numberConverter('max-visible', MOST) })
+  maxVisible: number = MOST
+
+  /** What the count of waiting messages says, where `{count}` is how many there are. */
+  @words
+  @property({ attribute: 'more-label' })
+  moreLabel = '{count} more'
 
   /**
    * Which corner or edge the stack sits at.
@@ -242,75 +266,110 @@ export class HelixHeadlessToast extends HelixElement {
      through the stack meets each message once, in the message. */
   private readonly hush = new DelayController(this, { renders: false })
 
-  /**
-   * Words waiting for the next frame: the polite ones and the urgent ones.
-   *
-   * Collected rather than written straight in, because the accessibility tree
-   * is built once a frame: two messages that arrive in separate tasks of one
-   * frame would otherwise each overwrite the region, and only the second
-   * would be heard.
-   */
-  private readonly pending: { said: string[]; urgent: string[] } = { said: [], urgent: [] }
+  /** The messages a screen reader has heard, or that arrived while none could. */
+  private readonly told = new WeakSet<Element>()
 
-  /** Whether a frame is already coming to say what is pending. */
+  /** The messages to say, in the order they arrived. */
+  private readonly untold = new Set<HTMLElement>()
+
+  /** Whether a frame is already coming to say them. */
   private filling = false
 
+  /** When the last polite message was said. */
+  private spokeAt = Number.NEGATIVE_INFINITY
+
+  /* Runs until a polite message may be said again. */
+  private readonly breath = new DelayController(this, { renders: false })
+
   /**
-   * Says messages that have just arrived, each once, `danger` ones assertively.
+   * Says messages that have just arrived, each once: `danger` ones assertively
+   * and at once, and the others politely, no more than once every `BREATH`.
+   * The ones that arrive in between are said together at the end of it, so a
+   * burst is a sentence or two and not a list read long after it matters.
    *
-   * Emptied first and filled a frame later, so a message with the same words
-   * as the one before is still a change, and so a region the stack has just
-   * shown is in the accessibility tree before its words land. Every message
-   * that arrives before that frame is said in it, each as its own sentence.
+   * Kept as messages and turned into words only as they are said, because by
+   * then some have left, and because the accessibility tree is built once a
+   * frame: two messages that arrive in separate tasks of one frame would each
+   * overwrite the region, and only the second would be heard.
    */
-  private announce(arrived: readonly HTMLElement[]): void {
+  private tell(arrived: readonly Node[]): void {
+    const showing = this.showing
     for (const one of arrived) {
-      const words = this.wordsOf(one)
-      if (words !== '') {
-        ;(isDanger(one) ? this.pending.urgent : this.pending.said).push(words)
+      /* An error is news even from behind the stack. */
+      if (
+        one instanceof HTMLElement &&
+        one.parentElement === this &&
+        !this.told.has(one) &&
+        (showing.includes(one) || (isDanger(one) && isOpen(one)))
+      ) {
+        this.untold.add(one)
       }
     }
-    if (this.filling || (this.pending.said.length === 0 && this.pending.urgent.length === 0)) {
+    this.speak()
+  }
+
+  /** Brings the next frame that says something, now or once a breath has passed. */
+  private speak(): void {
+    if (this.filling || this.untold.size === 0) {
+      return
+    }
+    const rest = this.spokeAt + BREATH - Date.now()
+    if (rest > 0 && ![...this.untold].some(isDanger)) {
+      if (!this.breath.pending) {
+        this.breath.start(rest, () => this.speak())
+      }
       return
     }
     this.filling = true
+    /* Emptied first and filled a frame later, so a message with the same words
+       as the one before is still a change, and so a region the stack has just
+       shown is in the accessibility tree before its words land. */
     this.said = ''
     this.urgent = ''
-    const fill = (): void => {
-      this.filling = false
-      this.said = joinSaid(this.pending.said)
-      this.urgent = joinSaid(this.pending.urgent)
-      this.pending.said = []
-      this.pending.urgent = []
-      this.hush.start(1000, () => {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => this.fill())
+    } else {
+      this.fill()
+    }
+  }
+
+  /** Puts the words in the regions, or through `ariaNotify` where a modal has made them inert. */
+  private fill(): void {
+    this.filling = false
+    const due = Date.now() - this.spokeAt >= BREATH
+    const said: string[] = []
+    const urgent: string[] = []
+    for (const one of [...this.untold]) {
+      const danger = isDanger(one)
+      if (!danger && !due) {
+        continue
+      }
+      this.untold.delete(one)
+      /* Gone already, or gone behind, and then it is said when it is back. */
+      if (one.parentElement !== this || !isOpen(one) || (!danger && this.held.has(one))) {
+        continue
+      }
+      this.told.add(one)
+      const words = this.wordsOf(one)
+      if (words !== '') {
+        ;(danger ? urgent : said).push(words)
+      }
+    }
+    if (said.length > 0) {
+      this.spokeAt = Date.now()
+    }
+    if (this.blocked()) {
+      this.notify(urgent, 'high')
+      this.notify(said, 'normal')
+    } else if (said.length > 0 || urgent.length > 0) {
+      this.said = joinSaid(said)
+      this.urgent = joinSaid(urgent)
+      this.hush.start(BREATH, () => {
         this.said = ''
         this.urgent = ''
       })
     }
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(fill)
-    } else {
-      fill()
-    }
-  }
-
-  /**
-   * Says the messages that have just arrived: through the regions, or through
-   * `ariaNotify` where a modal dialog has made them inert.
-   */
-  private tell(added: readonly Node[]): void {
-    const showing = this.showing
-    const arrived = added.filter(
-      (one): one is HTMLElement => one instanceof HTMLElement && showing.includes(one),
-    )
-    if (arrived.length === 0) {
-      return
-    }
-    if (this.blocked()) {
-      this.notify(arrived)
-    } else {
-      this.announce(arrived)
-    }
+    this.speak()
   }
 
   /** The element focus came from when it entered the stack. */
@@ -370,7 +429,7 @@ export class HelixHeadlessToast extends HelixElement {
   /** The words said after each message `undoable()` made: the key that undoes it. */
   private readonly hints = new WeakMap<Element, string>()
 
-  /** The undoable messages showing, oldest first, each with what undoes it and what keeps it. */
+  /** The undoable messages not yet settled, oldest first, each with what undoes it and what keeps it. */
   private readonly undoables: Array<{ item: Element; keep: () => void; undo: () => void }> = []
 
   /**
@@ -386,6 +445,10 @@ export class HelixHeadlessToast extends HelixElement {
    * `undo` runs if the reader undoes, and `commit` runs if the message closes
    * any other way, for an app that holds the real deletion back until then.
    * The promise settles to `undone` or `kept` accordingly.
+   *
+   * **It is the last message to make way in a full stack**, and it waits behind
+   * with its time stopped, so it always shows for all of it and is never kept
+   * early.
    *
    * **A message that is never closed is kept.** `commit` runs as the region
    * leaves the page, as on a route change, and as the page itself is hidden
@@ -476,7 +539,7 @@ export class HelixHeadlessToast extends HelixElement {
     })
   }
 
-  /** Keeps every undoable message still showing, as the region or the page goes. */
+  /** Keeps every undoable message, showing or waiting behind, as the region or the page goes. */
   private keepAll(): void {
     for (const one of [...this.undoables]) {
       one.keep()
@@ -487,9 +550,13 @@ export class HelixHeadlessToast extends HelixElement {
     this.keepAll()
   }
 
-  /** Undoes the newest undoable message on `undo-keys`, unless a field or the app has the keystroke. */
+  /**
+   * Undoes the newest undoable message showing on `undo-keys`, unless a field
+   * or the app has the keystroke. One waiting behind is out of sight, so the
+   * keys leave it until it is back.
+   */
   private readonly handleUndo = (event: KeyboardEvent): void => {
-    const newest = this.undoables.at(-1)
+    const newest = this.undoables.filter((one) => !this.held.has(one.item)).at(-1)
     if (
       !newest ||
       this.undoKeys === '' ||
@@ -509,8 +576,14 @@ export class HelixHeadlessToast extends HelixElement {
     return hint ? joinSaid([messageWords(item), hint]) : messageWords(item)
   }
 
-  /** Messages `add()` made, which are the region's to remove. */
-  private readonly made = new WeakSet<Element>()
+  /**
+   * Messages `add()` made, which are the region's to remove, each with what a
+   * later one has to match to take its place.
+   */
+  private readonly made = new WeakMap<Element, string | undefined>()
+
+  /** Messages `add()` has just given new words, which arrive again. */
+  private readonly renewed = new Set<HTMLElement>()
 
   /**
    * Shows a message from script, and returns the element.
@@ -523,6 +596,15 @@ export class HelixHeadlessToast extends HelixElement {
    * `heading` gives the message a title, which names it, and `message` becomes
    * the line of detail under it. `action` is an element for the message's
    * `actions` slot, such as an Undo button you have wired up.
+   *
+   * **`id` names the message, so a later one takes its place**: "Uploading"
+   * and then "Uploaded" with one `id` are one message, whose words, tone,
+   * action and time are the later one's. The `id` is the region's own and is
+   * not written on the element. Without one, a message with the same words,
+   * heading and tone as one still there updates it in the same way, unless it
+   * has an action, since two actions are two things to do. A message updated
+   * returns the element it already had, counts as the newest, and is said
+   * again.
    */
   add(
     message: string,
@@ -531,11 +613,24 @@ export class HelixHeadlessToast extends HelixElement {
       dismissible?: boolean
       duration?: number
       heading?: string
+      id?: string
       tone?: 'danger' | 'info' | 'success' | 'warning'
     } = {},
   ): HTMLElement {
     const tier = (this.constructor as typeof HelixElement).tier
-    const item = document.createElement(`${tier}toast-item`)
+    const match =
+      options.id === undefined
+        ? options.action
+          ? undefined
+          : JSON.stringify([message, options.heading, options.tone])
+        : `#${options.id}`
+    const there =
+      match === undefined
+        ? undefined
+        : [...this.children].find((one) => isOpen(one) && this.made.get(one) === match)
+    const item = (there ?? document.createElement(`${tier}toast-item`)) as HTMLElement
+    const focused = there !== undefined && deepContains(item, deepActiveElement())
+    item.replaceChildren()
     if (options.heading === undefined) {
       item.textContent = message
     } else {
@@ -545,17 +640,24 @@ export class HelixHeadlessToast extends HelixElement {
       options.action.setAttribute('slot', 'actions')
       item.append(options.action)
     }
-    if (options.tone) {
-      item.setAttribute('tone', options.tone)
+    write(item, 'tone', options.tone)
+    write(item, 'duration', options.duration?.toString())
+    item.toggleAttribute('dismissible', options.dismissible ?? true)
+    this.made.set(item, match)
+    if (there === undefined) {
+      this.append(item)
+      return item
     }
-    if (options.duration !== undefined) {
-      item.setAttribute('duration', String(options.duration))
+    ;(item as HTMLElement & { renew?: () => void }).renew?.()
+    /* The newest again, and news again. The words that changed bring the
+       watcher, which finds it here. */
+    this.arrivals.delete(item)
+    this.asked.delete(item)
+    this.told.delete(item)
+    this.renewed.add(item)
+    if (focused && !deepContains(item, deepActiveElement())) {
+      focusTarget(item)?.focus()
     }
-    if (options.dismissible ?? true) {
-      item.toggleAttribute('dismissible', true)
-    }
-    this.made.add(item)
-    this.append(item)
     return item
   }
 
@@ -563,8 +665,7 @@ export class HelixHeadlessToast extends HelixElement {
   private sweep(): void {
     for (const one of [...this.children]) {
       /* Closed, and not merely waiting under `max-visible`. */
-      const closed = (one as { open?: boolean }).open === false
-      if (!(one instanceof HTMLElement) || !closed || !one.hidden || !this.made.has(one)) {
+      if (!(one instanceof HTMLElement) || isOpen(one) || !one.hidden || !this.made.has(one)) {
         continue
       }
       this.made.delete(one)
@@ -616,7 +717,18 @@ export class HelixHeadlessToast extends HelixElement {
 
   private readonly handlePointerLeave = (): void => {
     this.pointerIn = false
+    this.pointed = undefined
     this.inform()
+    this.restack()
+  }
+
+  /** The message a pointer is on, which stays where it is. */
+  private pointed: Element | undefined
+
+  private readonly handlePointerOver = (event: PointerEvent): void => {
+    this.pointed = event
+      .composedPath()
+      .find((one): one is Element => one instanceof Element && one.parentElement === this)
   }
 
   /** Focus leaving the stack, and not moving between its messages. */
@@ -627,36 +739,100 @@ export class HelixHeadlessToast extends HelixElement {
     }
     this.focusIn = false
     this.inform()
+    this.restack()
   }
 
   /** The messages `max-visible` holds back. */
   private readonly held = new WeakSet<Element>()
 
+  /** How many messages are held back, which the `more` part says. */
+  @state()
+  private behind = 0
+
   /**
-   * Holds back the messages past `max-visible`, and returns the ones it has
-   * just let go. A message that has been dismissed takes no place in the line.
+   * The order the messages arrived in. The page decides where in the stack a
+   * message goes, so its place there does not say which is the newest.
+   */
+  private readonly arrivals = new WeakMap<Element, number>()
+
+  /** How many messages have arrived. */
+  private arrived = 0
+
+  /** Messages asked to leave early that a page kept, which are not asked again. */
+  private readonly asked = new WeakSet<Element>()
+
+  /** Whether a message would leave by itself, with nothing in it a reader must see or do. */
+  private passing(one: HTMLElement): boolean {
+    return (
+      ((one as { duration?: number }).duration ?? 0) > 0 &&
+      !isDanger(one) &&
+      !hasAction(one) &&
+      !this.asked.has(one)
+    )
+  }
+
+  /**
+   * Fits the stack to `max-visible`, and returns the messages with room again.
+   *
+   * The messages a reader is on keep their places, then the newest takes one,
+   * and then the ones with an action, the ones that must be read and the ones
+   * that would leave by themselves, the newer first in each. Of those without a
+   * place, the last kind leaves and the others wait. A message that has been
+   * dismissed takes no place.
    */
   private queue(): HTMLElement[] {
-    const max = this.maxVisible
     const line = [...this.children].filter(
-      (one): one is HTMLElement & { waiting?: boolean } =>
-        one instanceof HTMLElement && (one as { open?: boolean }).open !== false,
+      (one): one is HTMLElement & { dismiss?: () => boolean; waiting?: boolean } =>
+        one instanceof HTMLElement && isOpen(one),
+    )
+    for (const one of line) {
+      if (!this.arrivals.has(one)) {
+        this.arrived += 1
+        this.arrivals.set(one, this.arrived)
+      }
+    }
+    const age = (one: Element): number => this.arrivals.get(one) ?? 0
+    /* The last to arrive, while it is still here. Once it has gone, none of the
+       others is news, and the one with an action is the first back. */
+    const newest = line.find((one) => age(one) === this.arrived)
+    const active = this.focusIn ? deepActiveElement() : null
+    const rank = (one: HTMLElement): number => {
+      if (!this.held.has(one) && (one === this.pointed || deepContains(one, active))) {
+        return 0
+      }
+      if (one === newest) {
+        return 1
+      }
+      return hasAction(one) ? 2 : this.passing(one) ? 4 : 3
+    }
+    const places = Math.max(Number.isNaN(Number(this.maxVisible)) ? MOST : this.maxVisible, 1)
+    const placed = new Set(
+      line
+        .map((one) => ({ age: age(one), one, rank: rank(one) }))
+        .sort((a, b) => a.rank - b.rank || b.age - a.age)
+        .slice(0, places)
+        .map(({ one }) => one),
     )
     const released: HTMLElement[] = []
-    line.forEach((one, at) => {
-      const wait = max !== undefined && max >= 0 && at >= max
-      if (this.held.has(one) && !wait) {
-        released.push(one)
+    let behind = 0
+    for (const one of line) {
+      let wait = !placed.has(one)
+      if (wait && one !== newest && one.dismiss && this.passing(one)) {
+        this.asked.add(one)
+        one.dismiss()
+        wait = isOpen(one)
       }
       if (wait) {
+        behind += 1
         this.held.add(one)
-      } else {
-        this.held.delete(one)
+      } else if (this.held.delete(one) && isOpen(one)) {
+        released.push(one)
       }
       if ((one.waiting ?? false) !== wait) {
         one.waiting = wait
       }
-    })
+    }
+    this.behind = behind
     return released
   }
 
@@ -690,7 +866,7 @@ export class HelixHeadlessToast extends HelixElement {
    */
   private place(added: readonly Node[] = []): void {
     const region = this.region
-    if (!region || typeof region.showPopover !== 'function') {
+    if (!this.isConnected || !region || typeof region.showPopover !== 'function') {
       return
     }
     const showing = this.showing
@@ -906,18 +1082,12 @@ export class HelixHeadlessToast extends HelixElement {
    * is the one channel left under a modal. A browser without it says nothing,
    * as it did before.
    */
-  private notify(arrived: readonly HTMLElement[]): void {
+  private notify(messages: readonly string[], priority: 'high' | 'normal'): void {
     const speaker = document as Document & {
       ariaNotify?: (announcement: string, options?: { priority?: 'high' | 'normal' }) => void
     }
-    if (typeof speaker.ariaNotify !== 'function') {
-      return
-    }
-    for (const one of arrived) {
-      const words = this.wordsOf(one)
-      if (words !== '') {
-        speaker.ariaNotify(words, { priority: isDanger(one) ? 'high' : 'normal' })
-      }
+    for (const one of messages) {
+      speaker.ariaNotify?.(one, { priority })
     }
   }
 
@@ -987,6 +1157,7 @@ export class HelixHeadlessToast extends HelixElement {
     /* On the host, which a pointer enters through any message in the stack. */
     this.addEventListener('pointerenter', this.handlePointerEnter)
     this.addEventListener('pointerleave', this.handlePointerLeave)
+    this.addEventListener('pointerover', this.handlePointerOver)
     this.addEventListener('helix-dismiss', this.handleDismiss)
     document.addEventListener('keydown', this.handleHotkey)
     document.addEventListener('keydown', this.handleUndo)
@@ -1006,7 +1177,8 @@ export class HelixHeadlessToast extends HelixElement {
       owner: this,
     })
     this.watcher = new MutationObserver((records) => {
-      const added = records.flatMap((record) => [...record.addedNodes])
+      const added = [...records.flatMap((record) => [...record.addedNodes]), ...this.renewed]
+      this.renewed.clear()
       /* First, so a message past `max-visible` is held before it is shown or said. */
       this.restack()
       this.inform()
@@ -1015,7 +1187,9 @@ export class HelixHeadlessToast extends HelixElement {
       this.sweep()
     })
     this.watcher.observe(this, {
-      attributeFilter: ['hidden'],
+      /* `data-closed` as well, for a message dismissed while it waits, which
+         was hidden already. */
+      attributeFilter: ['data-closed', 'hidden'],
       attributes: true,
       childList: true,
       subtree: true,
@@ -1073,8 +1247,10 @@ export class HelixHeadlessToast extends HelixElement {
     this.removeEventListener('focusout', this.handleFocusOut)
     this.removeEventListener('pointerenter', this.handlePointerEnter)
     this.removeEventListener('pointerleave', this.handlePointerLeave)
+    this.removeEventListener('pointerover', this.handlePointerOver)
     this.removeEventListener('helix-dismiss', this.handleDismiss)
     this.pointerIn = false
+    this.pointed = undefined
     this.focusIn = false
     document.removeEventListener('keydown', this.handleHotkey)
     this.watcher?.disconnect()
@@ -1084,6 +1260,12 @@ export class HelixHeadlessToast extends HelixElement {
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed)
     this.queue()
+    /* On the page as it loaded, so these are not news, even back from behind. */
+    for (const one of this.children) {
+      if (!this.held.has(one)) {
+        this.told.add(one)
+      }
+    }
     this.inform()
     this.place()
   }
@@ -1102,7 +1284,11 @@ export class HelixHeadlessToast extends HelixElement {
   protected override render(): TemplateResult {
     /* The regions inside the stack, so they are in the top layer with it and
        take no place on the page. */
-    return html`<div part="region" popover="manual" tabindex="-1"><slot></slot><span part="live" role="status">${this.said}</span><span part="live" role="alert">${this.urgent}</span></div>`
+    return html`<div part="region" popover="manual" tabindex="-1"><slot></slot><span part="live" role="status">${this.said}</span><span part="live" role="alert">${this.urgent}</span>${
+      this.behind > 0
+        ? html`<div part="more">${formatWords(this, 'moreLabel', { count: this.behind })}</div>`
+        : nothing
+    }</div>`
   }
 }
 
@@ -1131,6 +1317,22 @@ const PRESSES = [
 /** Whether a message is a `danger` one, which is said assertively. */
 const isDanger = (item: HTMLElement): boolean =>
   ((item as HTMLElement & { tone?: string }).tone ?? item.getAttribute('tone')) === 'danger'
+
+/** Whether a message is still here, showing or waiting. */
+const isOpen = (item: Element): boolean => (item as { open?: boolean }).open !== false
+
+/** Whether a message holds something to do, such as Undo. */
+const hasAction = (item: Element): boolean =>
+  [...item.children].some((one) => one.getAttribute('slot') === 'actions')
+
+/** Sets an attribute, or takes it off where there is nothing to set. */
+const write = (element: Element, name: string, value: string | undefined): void => {
+  if (value === undefined) {
+    element.removeAttribute(name)
+  } else {
+    element.setAttribute(name, value)
+  }
+}
 
 /** Whether a popover is showing, asked where the selector may not parse. */
 const popoverOpen = (region: HTMLElement): boolean => {

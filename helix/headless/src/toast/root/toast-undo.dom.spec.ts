@@ -119,6 +119,51 @@ describe('an undoable message', () => {
     expect(committed).toEqual(['left', 'hidden'])
   })
 
+  test('commits one waiting behind as the page is hidden, and as the region leaves', async () => {
+    for (const leave of ['pagehide', 'remove']) {
+      const host = await region()
+      host.setAttribute('max-visible', '1')
+      const committed: string[] = []
+      const kept = host.undoable('Archived one', {
+        commit: () => committed.push(leave),
+        duration: 40,
+        undo: () => {},
+      })
+      const item = newest(host) as Item & { waiting: boolean }
+      ;(host as unknown as { add(message: string): void }).add('Uploaded')
+      await host.updateComplete
+      await item.updateComplete
+      await new Promise((done) => setTimeout(done, 120))
+      /* Its clock is stopped, so 120ms on a 40ms message commits nothing. */
+      expect(item.waiting).toBe(true)
+      expect(committed).toEqual([])
+      if (leave === 'pagehide') {
+        window.dispatchEvent(new Event('pagehide'))
+      } else {
+        host.remove()
+      }
+      expect(await kept).toBe('kept')
+      expect(committed).toEqual([leave])
+    }
+  })
+
+  test('undoes the newest one showing, not one waiting behind', async () => {
+    const host = await region()
+    host.setAttribute('max-visible', '1')
+    const order: string[] = []
+    void host.undoable('Archived one', { undo: () => order.push('one') })
+    ;(host as unknown as { add(message: string): void }).add('Uploaded')
+    await host.updateComplete
+    await new Promise((done) => setTimeout(done, 0))
+    pressUndo()
+    expect(order).toEqual([])
+    newest(host).dismiss()
+    await new Promise((done) => setTimeout(done, 0))
+    await host.updateComplete
+    pressUndo()
+    expect(order).toEqual(['one'])
+  })
+
   test('leaves the keys to the app with an empty undo-keys, or where the app handled them', async () => {
     const host = await region()
     let undone = 0

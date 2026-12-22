@@ -30,12 +30,20 @@ The message holds an Undo button and shows for 8 seconds. While it shows:
   focus is in a text field, which keeps the key for its own undo, or the app
   handled the key first and called `preventDefault()`.
 - A pointer or focus in the stack pauses its timer.
+- In a full stack it is the last message to make way. It waits behind with its
+  timer stopped, so the reader always has the full time to undo.
 - A screen reader hears the message and then which keys undo it.
 - The shortcut overlay and its sheet list the key.
 
 An app with an undo of its own on those keys, such as a canvas or an editor,
 sets `undo-keys=""` on the region. The Undo button stays, and the keys stay
 the app's.
+
+## Say One Message for One Action
+
+An action on many things shows one message, such as "12 pages published",
+with one Undo that takes all of it back. Twelve messages push each other out of
+a stack that shows 3.
 
 ## Hold Back What Cannot Be Taken Back
 

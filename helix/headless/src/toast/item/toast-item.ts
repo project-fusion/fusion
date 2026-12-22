@@ -18,6 +18,7 @@ import {
 } from '@fusion.dev/helix-core'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
+import { keyed } from 'lit/directives/keyed.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 
 /**
@@ -91,7 +92,7 @@ import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
  * @cssstate closed - The message has been dismissed and is hidden, or leaving.
  * @cssstate dragging - From the moment a finger starts swiping the message until its release has come to rest, on screen or off it.
  * @cssstate paused - The dismiss timer is paused, while a pointer or focus is on the message or in the stack, or while the page is hidden.
- * @cssstate waiting - The region holds the message back, past its `max-visible`, until a message before it goes.
+ * @cssstate waiting - The region holds the message back, past its `max-visible`, until there is room for it.
  */
 @customElement('helix-headless-toast-item')
 export class HelixHeadlessToastItem extends MixinDismissible(HelixElement) {
@@ -111,7 +112,8 @@ export class HelixHeadlessToastItem extends MixinDismissible(HelixElement) {
    * such as `5s`.
    *
    * Read once when the item is first rendered. Changing it afterwards does not
-   * restart a message the reader is already partway through.
+   * restart a message the reader is already partway through. The region's
+   * `add()` starts the time over where it updates a message already there.
    */
   @property({ converter: timeConverter('duration', undefined) })
   duration?: number
@@ -226,7 +228,8 @@ export class HelixHeadlessToastItem extends MixinDismissible(HelixElement) {
   /**
    * Whether the region holds the message back, because more messages are
    * showing than its `max-visible`. The region sets it. A waiting message is
-   * hidden, its timer has not started, and it is said once it shows.
+   * hidden, and its timer waits with it: it starts, or carries on from what was
+   * left, once the message shows.
    */
   @property({ attribute: false, type: Boolean })
   waiting = false
@@ -237,12 +240,23 @@ export class HelixHeadlessToastItem extends MixinDismissible(HelixElement) {
   /** Whether the timer is held for `waiting`, so the hold is let go once. */
   private holding = false
 
+  /**
+   * How much of `duration` was spent when the message last went behind. The
+   * bar's animation starts over as the message shows again, so it starts this
+   * far in, where the clock is.
+   */
+  private spent = 0
+
+  /** Counts the times the message was started over, so its bar starts over too. */
+  private round = 0
+
   /** Starts the timer when the message first shows, and holds it while it waits again. */
   private wait(waiting: boolean): void {
     if (waiting) {
       if (this.started && !this.holding) {
         this.holding = true
         this.countdown.hold()
+        this.spent = Math.max((this.duration ?? 0) - (this.countdown.left ?? 0), 0)
       }
       return
     }
@@ -253,6 +267,31 @@ export class HelixHeadlessToastItem extends MixinDismissible(HelixElement) {
       this.started = true
       this.countdown.start(this.duration)
     }
+  }
+
+  /**
+   * @internal Starts the message over with the `duration` it has now, for a
+   * region that has given it new words.
+   */
+  renew(): void {
+    this.countdown.cancel()
+    this.spent = 0
+    this.round += 1
+    this.requestUpdate()
+    if (!this.hasUpdated) {
+      return
+    }
+    if (this.waiting) {
+      /* Nothing is left to carry on, so it starts as a new one once it shows. */
+      this.started = false
+      if (this.holding) {
+        this.holding = false
+        this.countdown.release()
+      }
+      return
+    }
+    this.started = true
+    this.countdown.start(this.duration)
   }
 
   /** Whether it is showing, whoever said so, and `undefined` until somebody has. */
@@ -512,11 +551,14 @@ export class HelixHeadlessToastItem extends MixinDismissible(HelixElement) {
       }
       ${
         this.duration
-          ? html`<div
+          ? keyed(
+              this.round,
+              html`<div
               part="timer"
-              style=${`--toast-duration: ${this.duration}ms`}
+              style=${`--toast-duration: ${this.duration}ms${this.spent > 0 ? `; animation-delay: -${this.spent}ms` : ''}`}
               aria-hidden="true"
-            ></div>`
+            ></div>`,
+            )
           : nothing
       }
     </div>`
