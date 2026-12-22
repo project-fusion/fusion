@@ -39,8 +39,8 @@ export const clearMessage = (tag: string): string =>
   'and a surface that holds text takes glass, so its words keep a ground. Set material="glass".'
 
 /**
- * Reports a text surface given `material="clear"`, which it draws as glass
- * (the owner's ruling, December 9, 2026). Once for each tag.
+ * Reports a text surface given `material="clear"`, which it draws as glass.
+ * Once for each tag.
  *
  * **In a development build only**, as the liquid glass warning is.
  */

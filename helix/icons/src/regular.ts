@@ -1,6 +1,5 @@
 /**
- * The set at regular weight, which is what the package draws by default (the
- * owner, December 14, 2026).
+ * The set at regular weight, which is what the package draws by default.
  *
  * **A subpath that says so, beside one that does not.** The root export is this
  * same weight, so nothing here is a second copy: an import site naming

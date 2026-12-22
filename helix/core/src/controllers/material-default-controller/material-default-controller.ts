@@ -11,8 +11,8 @@ type Surface = ReactiveControllerHost &
   HTMLElement & { material?: string | undefined; open?: boolean }
 
 /**
- * **A theme's material for every floating surface that names none** (the
- * owner, December 17, 2026: a dialog the workbench forgot to hand its Glass
+ * **A theme's material for every floating surface that names none**
+ * (December 17, 2026: a dialog the workbench forgot to hand its Glass
  * theme's material drew solid). A theme sets `--helix-material-default` to
  * `glass`, `frosted` or `clear` once, at its root, and each Dialog, Drawer,
  * Menu, Popover and Tooltip without a `material` of its own takes it.

@@ -64,8 +64,8 @@ export interface RadialDriver extends GraphDriver {
    * Picks a group out where the view already is, by name: the other groups'
    * notes, spokes and hubs step back, and nothing moves. No name, or
    * `undefined`, brings every group back. A list beside the drawing opens a
-   * group with it, so reading the list never moves the drawing (the owner's
-   * map, December 17, 2026). A focused group shows alone, so the pick waits
+   * group with it, so reading the list never moves the drawing
+   * (December 17, 2026). A focused group shows alone, so the pick waits
    * until the view is on the whole ring again.
    */
   highlight(group: string | undefined): void
@@ -306,7 +306,7 @@ let measure: (text: string, size: number) => number | undefined = () => undefine
  * How many pixels a unit of the drawing that last measured is, so a width
  * asked in pixels is measured at the size the drawing draws it: measured at
  * a whole pixel size, an opened group's names ran a tenth wider than their
- * room, off the frame's edge and under its controls (the owner's map,
+ * room, off the frame's edge and under its controls (memory map,
  * December 17, 2026).
  */
 let drawnScale = 1
@@ -507,7 +507,7 @@ export const radialDriver = (
   /**
    * The way back's box in the drawing's box, in pixels, while a group is
    * focused, so no name runs under it: a column framed again by a legend's
-   * filter put its top name under the button (the owner's map, December 17,
+   * filter put its top name under the button (memory map, December 17,
    * 2026). Before the button has a layout, its size from its own text.
    */
   const backBox = (): Box | undefined => {
@@ -1280,7 +1280,7 @@ export const radialDriver = (
   /**
    * **A note in question wears a dashed ring in the accent**, just outside
    * its dot, whatever its dot is: the one mark on a fact that is not the ink,
-   * as the brain prototype drew a contest (the owner, December 17, 2026).
+   * as the brain prototype drew a contest.
    */
   const contested = (node: DrawnNode, r: number): string =>
     `<circle cx="${node.x}" cy="${node.y}" r="${r + 3.5 / view.scale}" fill="none" stroke="${looks?.mark ?? looks?.ink ?? 'currentColor'}" stroke-width="1.2" stroke-dasharray="2 2.5" vector-effect="non-scaling-stroke"/>`

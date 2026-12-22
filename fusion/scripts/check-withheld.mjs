@@ -21,6 +21,11 @@
  * each run is compared whole and in its `/`-separated parts, so an
  * `owner/repository` slug is caught by either half.
  *
+ * **And who decided a thing, in what a package publishes.** A doc comment in a
+ * Helix source ships in its typings and its component data, where "the owner,
+ * December 17, 2026" tells a reader nothing. A date beside a measurement is
+ * fine. Ordinary comments are stripped from the build and are not read.
+ *
  *   bun fusion/scripts/check-withheld.mjs                    every tracked file
  *   bun fusion/scripts/check-withheld.mjs --commits A..B     and those commits
  *   bun fusion/scripts/check-withheld.mjs --pushing          and what the push brings,
@@ -78,6 +83,16 @@ const holds = (text) => {
   return false
 }
 
+/** A doc comment that says the owner decided it: in brackets, or beside a date. */
+const DECIDED =
+  /\(the owner\b|\bthe owner\b.{0,40}\b(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}/i
+
+/** The lines of a Helix source whose doc comments say so. */
+const decided = (text) =>
+  [...text.matchAll(/\/\*\*[\s\S]*?\*\//g)]
+    .filter(([comment]) => DECIDED.test(comment.replace(/\s*\n\s*\*\s?/g, ' ')))
+    .map(({ index }) => text.slice(0, index).split('\n').length)
+
 const problems = []
 
 /* Every tracked file, and its path, since a name can be a file's name. Binary
@@ -99,8 +114,14 @@ for (const file of files) {
     continue
   }
   read += 1
-  if (holds(content.toString('utf8'))) {
+  const text = content.toString('utf8')
+  if (holds(text)) {
     problems.push(`${file}: holds a withheld name`)
+  }
+  if (/^helix\/[^/]+\/src\/.*\.ts$/.test(file) && !/\.spec\.ts$/.test(file)) {
+    for (const line of decided(text)) {
+      problems.push(`${file}:${line}: a published doc comment says the owner decided it`)
+    }
   }
 }
 
@@ -157,7 +178,7 @@ if (problems.length > 0) {
     console.error(`  ${problem}`)
   }
   console.error(
-    '\n  Nothing here says which name it was, and that is deliberate. Remove it, or ask\n' +
+    '\n  Nothing here says which withheld name it was, and that is deliberate. Remove it, or ask\n' +
       '  whoever keeps the list. A commit message is rewritten with `git commit --amend`\n' +
       '  or a rebase; an address, by committing with the right one.',
   )
