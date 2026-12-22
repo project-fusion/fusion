@@ -493,6 +493,19 @@ describe('splitter while it moves', () => {
     expect([during, hasState(host, 'dragging')]).toEqual([true, false])
   })
 
+  test('a right press starts no drag', async () => {
+    const host = await splitter()
+    const bar = separator(host)
+    bar.dispatchEvent(
+      new (globalThis as unknown as { PointerEvent: typeof MouseEvent }).PointerEvent(
+        'pointerdown',
+        { bubbles: true, button: 2, cancelable: true },
+      ),
+    )
+    await host.updateComplete
+    expect(bar.hasAttribute('data-dragging')).toBe(false)
+  })
+
   test('a keyboard move never reads as a drag', async () => {
     const host = await splitter('default-position="50" step="5"')
     await press(host, 'ArrowRight')

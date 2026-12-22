@@ -68,6 +68,18 @@ describe('command', () => {
     expect(host.open).toBe(true)
   })
 
+  test('a hotkey the page has already canceled is left to the page', async () => {
+    const host = await palette()
+    const taken = (event: Event): void => event.preventDefault()
+    document.body.addEventListener('keydown', taken)
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'k', metaKey: true }),
+    )
+    document.body.removeEventListener('keydown', taken)
+    await settle(host)
+    expect(host.open).toBe(false)
+  })
+
   test('and closes it again, so one key is the whole gesture', async () => {
     const host = await palette()
     press('k', { metaKey: true })
