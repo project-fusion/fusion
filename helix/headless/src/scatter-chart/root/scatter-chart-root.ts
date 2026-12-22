@@ -1058,7 +1058,7 @@ export class HelixHeadlessScatterChart extends MixinChartStatus(MixinChartSource
    * The drawn point nearest a pointer, within `reach` pixels, `undefined` for
    * none in reach, and `null` with no plot to measure.
    *
-   * **A walk over every point drawn, which a move can afford**: 0.9
+   * **A walk over every point drawn, which a move can afford**: 0.5
    * milliseconds for 300,000 points, measured in Chromium on December 22, 2026.
    */
   private pointNear(event: PointerEvent, reach: number): ScatterPoint | undefined | null {
