@@ -506,7 +506,7 @@ async fn browse(place: &Place, show: impl FnOnce(&str)) -> Outcome<Tokens> {
         &challenge(&verifier),
         &state,
     ));
-    let code = tokio::time::timeout(WAIT, callback(&listener, &state))
+    let code = tokio::time::timeout(WAIT, callback(&listener, &state, &place.issuer))
         .await
         .map_err(|_| {
             Failure::input(
@@ -897,7 +897,15 @@ fn decode(text: &str) -> String {
 /// Waits for the browser's return with `state`, and answers it. A request for
 /// another path, or with another state, is answered and passed over, so a page
 /// that guesses the port can neither end the wait nor hand in its own code.
-async fn callback(listener: &TcpListener, state: &str) -> Outcome<String> {
+///
+/// **A code goes to the platform that made it, and to no other.** A service
+/// can name its own platform, whose page sends the browser on to Fusion's.
+/// The code that comes back is then Fusion's, and handing it to the service's
+/// platform would sign that service in as you. So a return that names its
+/// issuer (`iss`, RFC 9207) must name `issuer`, where the code is about to go.
+/// One that names none is taken, since a platform need not send it; Fusion's
+/// own consent page adds it.
+async fn callback(listener: &TcpListener, state: &str, issuer: &str) -> Outcome<String> {
     loop {
         let Ok((mut stream, _)) = listener.accept().await else {
             continue;
@@ -949,6 +957,20 @@ async fn callback(listener: &TcpListener, state: &str) -> Outcome<String> {
         if path != "/callback" || get("state").as_deref() != Some(state) {
             answer(&mut stream, 404, "text/plain", "Not found.").await;
             continue;
+        }
+        // Every one of them, so a second cannot hide behind the first.
+        let other = params.iter().find(|(name, value)| {
+            name == "iss" && value.trim_end_matches('/') != issuer.trim_end_matches('/')
+        });
+        if let Some((_, other)) = other {
+            answer(&mut stream, 200, "text/html", &NOT_SIGNED_IN.page()).await;
+            return Err(Failure::input(
+                format!("the sign-in came from {}", short(other)),
+                format!(
+                    "{} was asked for it, and would have been given a sign-in that is not its own; nothing was sent to it",
+                    short(issuer)
+                ),
+            ));
         }
         if let Some(code) = get("code").filter(|code| !code.is_empty()) {
             answer(&mut stream, 200, "text/html", &SIGNED_IN.page()).await;
@@ -1233,6 +1255,8 @@ mod tests {
 
     use super::*;
 
+    const ISSUER: &str = "https://sign-in.example.com/auth/v1";
+
     fn place(issuer: &str) -> Place {
         Place {
             approvals: "https://app.example.com/memory".to_owned(),
@@ -1402,7 +1426,7 @@ mod tests {
             let real = browse(port, "/callback?code=ours&state=right").await;
             (other, forged, real)
         });
-        let code = callback(&listener, "right").await.unwrap();
+        let code = callback(&listener, "right", ISSUER).await.unwrap();
         let (other, forged, real) = browser.await.unwrap();
         assert_eq!(code, "ours");
         assert!(other.starts_with("HTTP/1.1 404"));
@@ -1423,8 +1447,31 @@ mod tests {
         tokio::spawn(
             async move { browse(port, "/callback?error=access_denied%0A&state=right").await },
         );
-        let failure = callback(&listener, "right").await.unwrap_err();
+        let failure = callback(&listener, "right", ISSUER).await.unwrap_err();
         assert_eq!(failure.why, "the platform answered access_denied");
+    }
+
+    #[tokio::test]
+    async fn a_code_another_platform_issued_is_handed_to_nobody() {
+        let theirs = "https%3A%2F%2Ffusion.example.com%2Fauth%2Fv1";
+        let ours = "https%3A%2F%2Fsign-in.example.com%2Fauth%2Fv1";
+        for (said, taken) in [
+            (format!("&iss={ours}"), true),
+            (format!("&iss={ours}%2F"), true),
+            (String::new(), true),
+            (format!("&iss={theirs}"), false),
+            (format!("&iss={ours}&iss={theirs}"), false),
+            ("&iss=".to_owned(), false),
+        ] {
+            let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let target = format!("/callback?code=relayed&state=right{said}");
+            let browser = tokio::spawn(async move { browse(port, &target).await });
+            let came = callback(&listener, "right", ISSUER).await;
+            let page = browser.await.unwrap();
+            assert_eq!(came.is_ok(), taken, "{said}");
+            assert_eq!(page.contains("Signed In to Cortex"), taken, "{said}");
+        }
     }
 
     #[tokio::test]
@@ -1671,10 +1718,13 @@ mod tests {
             .await
             .unwrap();
         tokio::spawn(async move { browse(port, "/callback?code=ours&state=right").await });
-        let code = tokio::time::timeout(Duration::from_secs(15), callback(&listener, "right"))
-            .await
-            .expect("the real return gets through")
-            .unwrap();
+        let code = tokio::time::timeout(
+            Duration::from_secs(15),
+            callback(&listener, "right", ISSUER),
+        )
+        .await
+        .expect("the real return gets through")
+        .unwrap();
         assert_eq!(code, "ours");
         drop(silent);
     }
