@@ -464,6 +464,15 @@ fn head(links: &std::collections::HashMap<Id, Option<Id>>, from: Id) -> Option<I
     Some(current)
 }
 
+/// The current facts among `held`.
+#[cfg(any(feature = "postgres", feature = "sqlite"))]
+fn heads(held: &[crate::Link]) -> Vec<Id> {
+    held.iter()
+        .filter(|link| link.superseded_by.is_none())
+        .map(|link| link.id)
+        .collect()
+}
+
 #[cfg(feature = "postgres")]
 mod postgres;
 #[cfg(feature = "postgres")]
@@ -852,52 +861,60 @@ mod sqlite {
                         .map_err(storage)?;
                 }
             }
-            for fact in facts {
-                Self::unsupersede(&mut *transaction, fact).await?;
-            }
             Ok(())
         }
 
-        /// Makes current again each fact that the current fact `fact`
-        /// superseded and that is more trusted than it, and marks `fact` as
-        /// contesting the most trusted of them, as `Memory` does.
-        async fn unsupersede(transaction: &mut sqlx::SqliteConnection, fact: &str) -> Result<()> {
-            let Some(row) =
-                sqlx::query("SELECT trust FROM facts WHERE id = ? AND superseded_by IS NULL")
-                    .bind(fact)
-                    .fetch_optional(&mut *transaction)
-                    .await
-                    .map_err(storage)?
-            else {
-                return Ok(());
-            };
-            let newer = trust(&row)?.unwrap_or_default();
-            let older =
-                sqlx::query("SELECT id, trust FROM facts WHERE superseded_by = ? ORDER BY rowid")
-                    .bind(fact)
-                    .fetch_all(&mut *transaction)
-                    .await
-                    .map_err(storage)?;
-            let mut best: Option<(Trust, String)> = None;
-            for row in older {
-                let held = trust(&row)?.unwrap_or_default();
-                if held <= newer {
-                    continue;
-                }
-                let id: String = row.try_get("id").map_err(storage)?;
-                sqlx::query("UPDATE facts SET superseded_by = NULL WHERE id = ?")
-                    .bind(&id)
-                    .execute(&mut *transaction)
-                    .await
-                    .map_err(storage)?;
-                if best.as_ref().is_none_or(|(trust, _)| held > *trust) {
-                    best = Some((held, id));
-                }
-            }
-            if let Some((_, older)) = best {
+        /// Makes current again each fact the lineages of `facts` replaced
+        /// with a less trusted one, and marks the newer fact as contesting
+        /// it, as [`crate::given_back`] reads them.
+        async fn unsupersede(
+            transaction: &mut sqlx::SqliteConnection,
+            facts: &[String],
+        ) -> Result<()> {
+            let rows = sqlx::query(
+                "WITH RECURSIVE
+                 ahead (id, superseded_by) AS (
+                     SELECT id, superseded_by FROM facts
+                     WHERE id IN (SELECT value FROM json_each(?))
+                     UNION
+                     SELECT facts.id, facts.superseded_by
+                     FROM facts JOIN ahead ON facts.id = ahead.superseded_by
+                 ),
+                 lineage (id) AS (
+                     SELECT id FROM ahead
+                     UNION
+                     SELECT facts.id FROM facts JOIN lineage ON facts.superseded_by = lineage.id
+                 )
+                 SELECT id, superseded_by, trust FROM facts
+                 WHERE id IN (SELECT id FROM lineage) ORDER BY rowid",
+            )
+            .bind(serde_json::to_string(facts).map_err(storage)?)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(storage)?;
+            let held = rows
+                .iter()
+                .map(|row| {
+                    let next: Option<String> = row.try_get("superseded_by").map_err(storage)?;
+                    Ok(crate::Link {
+                        id: parse(&row.try_get::<String, _>("id").map_err(storage)?)?,
+                        superseded_by: next.as_deref().map(parse).transpose()?,
+                        trust: trust(row)?.unwrap_or_default(),
+                    })
+                })
+                .collect::<Result<Vec<_>>>()?;
+            for back in crate::given_back(&super::heads(&held), &held) {
+                sqlx::query(
+                    "UPDATE facts SET superseded_by = NULL
+                     WHERE id IN (SELECT value FROM json_each(?))",
+                )
+                .bind(listed(&back.older))
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage)?;
                 sqlx::query("UPDATE facts SET contests = ? WHERE id = ?")
-                    .bind(older)
-                    .bind(fact)
+                    .bind(back.contests.to_string())
+                    .bind(back.newer.to_string())
                     .execute(&mut *transaction)
                     .await
                     .map_err(storage)?;
@@ -921,11 +938,12 @@ mod sqlite {
         }
 
         /// Repoints every supersession link that leads to a fact in `doomed`
-        /// past it, as [`crate::past`] does.
+        /// past it, as [`crate::past`] does, and returns the facts moved.
         async fn repoint(
             transaction: &mut sqlx::SqliteConnection,
             doomed: &HashMap<Id, Option<Id>>,
-        ) -> Result<()> {
+        ) -> Result<Vec<String>> {
+            let mut moved = Vec::new();
             let ids: Vec<String> = doomed.keys().map(ToString::to_string).collect();
             let set = serde_json::to_string(&ids).map_err(storage)?;
             let rows = sqlx::query(
@@ -948,9 +966,10 @@ mod sqlite {
                         .execute(&mut *transaction)
                         .await
                         .map_err(storage)?;
+                    moved.push(id.to_string());
                 }
             }
-            Ok(())
+            Ok(moved)
         }
 
         /// Forgets the episodes `episodes` names, every fact that rests on
@@ -998,7 +1017,7 @@ mod sqlite {
                     Ok((id, links.get(&id).copied().flatten()))
                 })
                 .collect::<Result<_>>()?;
-            Self::repoint(&mut transaction, &doomed_links).await?;
+            let moved = Self::repoint(&mut transaction, &doomed_links).await?;
             for id in &doomed {
                 sqlx::query("DELETE FROM facts WHERE id = ?")
                     .bind(id)
@@ -1030,8 +1049,11 @@ mod sqlite {
                 .execute(&mut *transaction)
                 .await
                 .map_err(storage)?;
-            let lost: Vec<String> = lost.into_iter().filter(|id| !doomed.contains(id)).collect();
+            let mut lost: Vec<String> =
+                lost.into_iter().filter(|id| !doomed.contains(id)).collect();
             Self::retrust(&mut transaction, &lost).await?;
+            lost.extend(moved);
+            Self::unsupersede(&mut transaction, &lost).await?;
             transaction.commit().await.map_err(storage)?;
             episodes
                 .iter()
@@ -1602,7 +1624,7 @@ mod sqlite {
                     .fetch_all(&mut *transaction)
                     .await
                     .map_err(storage)?;
-            Self::repoint(&mut transaction, &HashMap::from([(fact, *next)])).await?;
+            let moved = Self::repoint(&mut transaction, &HashMap::from([(fact, *next)])).await?;
             sqlx::query("DELETE FROM facts WHERE id = ?")
                 .bind(fact.to_string())
                 .execute(&mut *transaction)
@@ -1613,6 +1635,7 @@ mod sqlite {
                 .execute(&mut *transaction)
                 .await
                 .map_err(storage)?;
+            Self::unsupersede(&mut transaction, &moved).await?;
             Self::consolidate(
                 &mut *transaction,
                 &serde_json::to_string(&sources).map_err(storage)?,
@@ -1628,15 +1651,21 @@ mod sqlite {
                 .begin_with("BEGIN IMMEDIATE")
                 .await
                 .map_err(storage)?;
-            let set = sqlx::query("UPDATE episodes SET trust = ? WHERE id = ?")
+            let Some(row) = sqlx::query("SELECT trust FROM episodes WHERE id = ?")
+                .bind(episode.to_string())
+                .fetch_optional(&mut *transaction)
+                .await
+                .map_err(storage)?
+            else {
+                return Ok(false);
+            };
+            let raised = trust > self::trust(&row)?.unwrap_or_default();
+            sqlx::query("UPDATE episodes SET trust = ? WHERE id = ?")
                 .bind(trust.as_str())
                 .bind(episode.to_string())
                 .execute(&mut *transaction)
                 .await
                 .map_err(storage)?;
-            if set.rows_affected() == 0 {
-                return Ok(false);
-            }
             let facts: Vec<String> =
                 sqlx::query_scalar("SELECT DISTINCT fact FROM sources WHERE episode = ?")
                     .bind(episode.to_string())
@@ -1644,6 +1673,9 @@ mod sqlite {
                     .await
                     .map_err(storage)?;
             Self::retrust(&mut transaction, &facts).await?;
+            if !raised {
+                Self::unsupersede(&mut transaction, &facts).await?;
+            }
             transaction.commit().await.map_err(storage)?;
             Ok(true)
         }
@@ -1681,6 +1713,8 @@ pub(crate) mod conformance {
         forgetting_a_source_recomputes_a_facts_trust(store).await;
         setting_an_episodes_trust_recomputes_its_facts(store).await;
         a_fact_that_falls_below_what_it_superseded_gives_it_back(store).await;
+        a_sound_fact_comes_back_from_behind_every_fact_that_fell(store).await;
+        a_fact_that_comes_back_gives_back_what_it_fell_below(store).await;
         an_episode_waits_for_consolidation_until_a_fact_derives_from_it(store).await;
         an_episode_is_recorded_once(store).await;
         superseding_mid_chain_leaves_one_current_fact(store).await;
@@ -2635,6 +2669,92 @@ pub(crate) mod conformance {
         );
         store.forget(first).await.unwrap();
         store.forget(second).await.unwrap();
+    }
+
+    /// A chain of facts, each replacing the one before, from an episode each,
+    /// in a trace each, at workspace trust.
+    async fn chain_of(store: &dyn Store, name: &str) -> [(Id, Id, Id); 3] {
+        let mut made = Vec::new();
+        for at in 0..3 {
+            let trace = Id::new();
+            let said = format!("{name}: {at}");
+            let episode = record_trusted(store, &said, trace, Trust::Workspace).await;
+            let fact = Fact::new(&said, vec![episode.id], 0.8);
+            let old = made.last().map(|(_, _, fact)| *fact);
+            store.assert_fact(&fact, old).await.unwrap();
+            made.push((trace, episode.id, fact.id));
+        }
+        made.try_into().unwrap()
+    }
+
+    async fn a_sound_fact_comes_back_from_behind_every_fact_that_fell(store: &dyn Store) {
+        for order in [[1, 2], [2, 1]] {
+            let chain = chain_of(store, &format!("chain {order:?}")).await;
+            for at in order {
+                store
+                    .set_trust(chain[at].1, Trust::Untrusted)
+                    .await
+                    .unwrap();
+            }
+            let sound = held(store, chain[0].2).await.unwrap();
+            assert_eq!(sound.superseded_by, None, "lowered in order {order:?}");
+            let last = held(store, chain[2].2).await.unwrap();
+            assert_eq!(last.superseded_by, None);
+            let between = held(store, chain[1].2).await.unwrap();
+            if order == [1, 2] {
+                assert_eq!(last.contests, Some(sound.id));
+                assert_eq!(between.superseded_by, Some(last.id), "no fork");
+            } else {
+                // The middle one came back before it fell.
+                assert_eq!(last.contests, Some(between.id));
+                assert_eq!(between.contests, Some(sound.id));
+            }
+            for (trace, _, _) in chain {
+                store.forget(trace).await.unwrap();
+            }
+        }
+
+        // The middle one fell behind a sound head, and the head is forgotten,
+        // or its fact deleted.
+        for delete in [false, true] {
+            let chain = chain_of(store, &format!("chain, delete {delete}")).await;
+            store.set_trust(chain[1].1, Trust::Untrusted).await.unwrap();
+            assert!(!held(store, chain[0].2).await.unwrap().is_current());
+            if delete {
+                store.delete_fact(chain[2].2).await.unwrap();
+            } else {
+                store.forget(chain[2].0).await.unwrap();
+            }
+            assert!(held(store, chain[0].2).await.unwrap().is_current());
+            assert_eq!(
+                held(store, chain[1].2).await.unwrap().contests,
+                Some(chain[0].2)
+            );
+            for (trace, _, _) in chain {
+                store.forget(trace).await.unwrap();
+            }
+        }
+    }
+
+    async fn a_fact_that_comes_back_gives_back_what_it_fell_below(store: &dyn Store) {
+        let chain = chain_of(store, "three trusts").await;
+        store.set_trust(chain[1].1, Trust::Tool).await.unwrap();
+        assert!(!held(store, chain[1].2).await.unwrap().is_current());
+        store.set_trust(chain[2].1, Trust::Untrusted).await.unwrap();
+        for (_, _, fact) in chain {
+            assert!(held(store, fact).await.unwrap().is_current());
+        }
+        assert_eq!(
+            held(store, chain[2].2).await.unwrap().contests,
+            Some(chain[1].2)
+        );
+        assert_eq!(
+            held(store, chain[1].2).await.unwrap().contests,
+            Some(chain[0].2)
+        );
+        for (trace, _, _) in chain {
+            store.forget(trace).await.unwrap();
+        }
     }
 
     async fn adding_a_source_narrows_the_scope_and_moves_the_node(store: &dyn Store) {

@@ -1498,11 +1498,7 @@ impl Postgres {
 
     /// Recomputes the trust of each fact in `facts` from the sources the store
     /// holds, leaving a fact with none as it was.
-    async fn retrust(
-        &self,
-        connection: &mut PgConnection,
-        facts: &[uuid::Uuid],
-    ) -> Result<Vec<uuid::Uuid>> {
+    async fn retrust(&self, connection: &mut PgConnection, facts: &[uuid::Uuid]) -> Result<()> {
         for fact in facts {
             let sources: Vec<uuid::Uuid> = self
                 .database
@@ -1536,74 +1532,92 @@ impl Postgres {
                     .map_err(storage_error)?;
             }
         }
-        let mut revived = Vec::new();
-        for fact in facts {
-            revived.extend(self.unsupersede(&mut *connection, *fact).await?);
-        }
-        Ok(revived)
+        Ok(())
     }
 
-    /// Makes current again each fact that the current fact `fact` superseded
-    /// and that is more trusted than it, and marks `fact` as contesting the
-    /// most trusted of them, as `Memory` does.
+    /// Makes current again each fact the lineages of `facts` replaced with a
+    /// less trusted one, and marks the newer fact as contesting it, as
+    /// [`crate::given_back`] reads them.
     ///
-    /// In shared mode only a fact with the same owner comes back, so a
+    /// In shared mode a line behind a fact ends where the owner changes, so a
     /// contest an owner or admin resolved stays resolved. Returns the facts
-    /// made current again.
+    /// made current again, and the ones that contest them.
     async fn unsupersede(
         &self,
         connection: &mut PgConnection,
-        fact: uuid::Uuid,
-    ) -> Result<Vec<uuid::Uuid>> {
-        let owned = if self.shared {
-            "SELECT id, trust FROM facts
-             WHERE superseded_by = $1
-               AND owner IS NOT DISTINCT FROM (SELECT owner FROM facts WHERE id = $1)
-             ORDER BY seq"
+        facts: &[uuid::Uuid],
+    ) -> Result<(Vec<uuid::Uuid>, Vec<uuid::Uuid>)> {
+        if facts.is_empty() {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        let sql = if self.shared {
+            "WITH RECURSIVE
+             ahead (id, superseded_by) AS (
+                 SELECT id, superseded_by FROM facts WHERE id = ANY($1::uuid[])
+                 UNION
+                 SELECT facts.id, facts.superseded_by
+                 FROM facts JOIN ahead ON facts.id = ahead.superseded_by
+             ),
+             lineage (id, owner) AS (
+                 SELECT facts.id, facts.owner FROM facts JOIN ahead ON ahead.id = facts.id
+                 WHERE facts.superseded_by IS NULL
+                 UNION
+                 SELECT facts.id, facts.owner
+                 FROM facts JOIN lineage ON facts.superseded_by = lineage.id
+                 WHERE facts.owner IS NOT DISTINCT FROM lineage.owner
+             )
+             SELECT id, superseded_by, trust FROM facts
+             WHERE id IN (SELECT id FROM lineage) ORDER BY seq"
         } else {
-            "SELECT id, trust FROM facts WHERE superseded_by = $1 ORDER BY seq"
+            "WITH RECURSIVE
+             ahead (id, superseded_by) AS (
+                 SELECT id, superseded_by FROM facts WHERE id = ANY($1::uuid[])
+                 UNION
+                 SELECT facts.id, facts.superseded_by
+                 FROM facts JOIN ahead ON facts.id = ahead.superseded_by
+             ),
+             lineage (id) AS (
+                 SELECT id FROM ahead WHERE superseded_by IS NULL
+                 UNION
+                 SELECT facts.id FROM facts JOIN lineage ON facts.superseded_by = lineage.id
+             )
+             SELECT id, superseded_by, trust FROM facts
+             WHERE id IN (SELECT id FROM lineage) ORDER BY seq"
         };
-        let Some(row) = self
+        let rows = self
             .database
-            .query("SELECT trust FROM facts WHERE id = $1 AND superseded_by IS NULL")
-            .bind(fact)
-            .fetch_optional(&mut *connection)
-            .await
-            .map_err(storage_error)?
-        else {
-            return Ok(Vec::new());
-        };
-        let newer = trust(&row)?.unwrap_or_default();
-        let older = self
-            .database
-            .query(owned)
-            .bind(fact)
+            .query(sql)
+            .bind(facts)
             .fetch_all(&mut *connection)
             .await
             .map_err(storage_error)?;
-        let mut best: Option<(Trust, uuid::Uuid)> = None;
-        let mut revived = Vec::new();
-        for row in older {
-            let held = trust(&row)?.unwrap_or_default();
-            if held <= newer {
-                continue;
-            }
-            let id: uuid::Uuid = row.try_get("id").map_err(storage_error)?;
+        let held = rows
+            .iter()
+            .map(|row| {
+                let next: Option<uuid::Uuid> =
+                    row.try_get("superseded_by").map_err(storage_error)?;
+                Ok(crate::Link {
+                    id: Id(row.try_get("id").map_err(storage_error)?),
+                    superseded_by: next.map(Id),
+                    trust: trust(row)?.unwrap_or_default(),
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let (mut revived, mut contesting) = (Vec::new(), Vec::new());
+        for back in crate::given_back(&super::heads(&held), &held) {
+            let older = uuids(&back.older);
             self.database
-                .query("UPDATE facts SET superseded_by = NULL WHERE id = $1")
-                .bind(id)
+                .query("UPDATE facts SET superseded_by = NULL WHERE id = ANY($1::uuid[])")
+                .bind(&older)
                 .execute(&mut *connection)
                 .await
                 .map_err(storage_error)?;
-            revived.push(id);
-            if best.as_ref().is_none_or(|(trust, _)| held > *trust) {
-                best = Some((held, id));
-            }
+            self.add_contest(connection, back.newer.0, back.contests.0)
+                .await?;
+            revived.extend(older);
+            contesting.push(back.newer.0);
         }
-        if let Some((_, older)) = best {
-            self.add_contest(connection, fact, older).await?;
-        }
-        Ok(revived)
+        Ok((revived, contesting))
     }
 
     /// Marks the episodes `ids` as consolidated, where they are not already.
@@ -1688,13 +1702,14 @@ fn links_from(rows: &[PgRow]) -> Result<HashMap<Id, Option<Id>>> {
 
 impl Postgres {
     /// Repoints every supersession link that leads to a fact in `doomed` past
-    /// it, as [`crate::past`] does.
+    /// it, as [`crate::past`] does. Returns the facts made current again, and
+    /// every fact moved.
     async fn repoint(
         &self,
         connection: &mut PgConnection,
         doomed: &HashMap<Id, Option<Id>>,
-    ) -> Result<Vec<uuid::Uuid>> {
-        let mut reinstated = Vec::new();
+    ) -> Result<(Vec<uuid::Uuid>, Vec<uuid::Uuid>)> {
+        let (mut reinstated, mut moved) = (Vec::new(), Vec::new());
         let ids: Vec<uuid::Uuid> = doomed.keys().map(|id| id.0).collect();
         let links = self.links_of(&mut *connection, &ids, true).await?;
         for (id, next) in &links {
@@ -1706,6 +1721,7 @@ impl Postgres {
                 if after.is_none() {
                     reinstated.push(id.0);
                 }
+                moved.push(id.0);
                 self.database
                     .query("UPDATE facts SET superseded_by = $1 WHERE id = $2")
                     .bind(after.map(|id| id.0))
@@ -1715,7 +1731,7 @@ impl Postgres {
                     .map_err(storage_error)?;
             }
         }
-        Ok(reinstated)
+        Ok((reinstated, moved))
     }
 
     /// The confirmation episodes (person trust, in shared mode) that are
@@ -1793,7 +1809,7 @@ impl Postgres {
             .iter()
             .map(|id| (Id(*id), links.get(&Id(*id)).copied().flatten()))
             .collect();
-        let reinstated = self.repoint(&mut transaction, &doomed_links).await?;
+        let (reinstated, moved) = self.repoint(&mut transaction, &doomed_links).await?;
         // Every contest a doomed fact is in ends with it.
         let ending = self.touching(&mut transaction, &doomed).await?;
         let uncontested: Vec<uuid::Uuid> = self
@@ -1822,12 +1838,16 @@ impl Postgres {
                 .map_err(storage_error)?;
         }
         let lost: Vec<uuid::Uuid> = lost.into_iter().filter(|id| !doomed.contains(id)).collect();
-        let revived = self.retrust(&mut transaction, &lost).await?;
+        self.retrust(&mut transaction, &lost).await?;
+        let touched: Vec<uuid::Uuid> = lost.iter().chain(&moved).copied().collect();
+        let (revived, contesting) = self.unsupersede(&mut transaction, &touched).await?;
         self.log_forgotten(&mut transaction, &doomed, &episodes)
             .await?;
         self.log_facts(&mut transaction, "fact.retrusted", &lost)
             .await?;
         self.log_side_effects(&mut transaction, &reinstated, &revived, &uncontested)
+            .await?;
+        self.log_contesting(&mut transaction, &contesting, &lost)
             .await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(episodes
@@ -2502,7 +2522,10 @@ impl Store for Postgres {
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
-        let reinstated = self
+        // Another person's confirmation of the fact holds its text, so it
+        // goes with it, as it does when the fact's episodes are forgotten.
+        let confirmations = self.confirmations_of(&mut transaction, &[fact.0]).await?;
+        let (reinstated, moved) = self
             .repoint(&mut transaction, &HashMap::from([(fact, *next)]))
             .await?;
         self.database
@@ -2519,9 +2542,28 @@ impl Store for Postgres {
             .into_iter()
             .filter(|id| *id != fact.0)
             .collect();
+        for sql in [
+            "DELETE FROM sources WHERE episode = ANY($1::uuid[])",
+            "DELETE FROM reinforcements WHERE episode = ANY($1::uuid[])",
+            "DELETE FROM episodes WHERE id = ANY($1::uuid[])",
+        ] {
+            if confirmations.is_empty() {
+                break;
+            }
+            self.database
+                .query(sql)
+                .bind(&confirmations)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage_error)?;
+        }
+        let (revived, contesting) = self.unsupersede(&mut transaction, &moved).await?;
         self.consolidate(&mut transaction, &sources).await?;
-        self.log_forgotten(&mut transaction, &[fact.0], &[]).await?;
-        self.log_side_effects(&mut transaction, &reinstated, &[], &uncontested)
+        self.log_forgotten(&mut transaction, &[fact.0], &confirmations)
+            .await?;
+        self.log_side_effects(&mut transaction, &reinstated, &revived, &uncontested)
+            .await?;
+        self.log_contesting(&mut transaction, &contesting, &[])
             .await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(true)
@@ -2529,17 +2571,24 @@ impl Store for Postgres {
 
     async fn set_trust(&self, episode: Id, trust: Trust) -> Result<bool> {
         let mut transaction = self.write().await?;
-        let set = self
+        let Some(row) = self
             .database
+            .query("SELECT trust FROM episodes WHERE id = $1 FOR UPDATE")
+            .bind(episode.0)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(storage_error)?
+        else {
+            return Ok(false);
+        };
+        let raised = trust > self::trust(&row)?.unwrap_or_default();
+        self.database
             .query("UPDATE episodes SET trust = $1 WHERE id = $2")
             .bind(trust.as_str())
             .bind(episode.0)
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?;
-        if set.rows_affected() == 0 {
-            return Ok(false);
-        }
         let facts: Vec<uuid::Uuid> = self
             .database
             .scalar("SELECT DISTINCT fact FROM sources WHERE episode = $1")
@@ -2547,10 +2596,18 @@ impl Store for Postgres {
             .fetch_all(&mut *transaction)
             .await
             .map_err(storage_error)?;
-        let revived = self.retrust(&mut transaction, &facts).await?;
+        self.retrust(&mut transaction, &facts).await?;
+        // Trust rising supersedes nothing and brings nothing back.
+        let (revived, contesting) = if raised {
+            (Vec::new(), Vec::new())
+        } else {
+            self.unsupersede(&mut transaction, &facts).await?
+        };
         self.log_facts(&mut transaction, "fact.retrusted", &facts)
             .await?;
         self.log_side_effects(&mut transaction, &[], &revived, &[])
+            .await?;
+        self.log_contesting(&mut transaction, &contesting, &facts)
             .await?;
         transaction.commit().await.map_err(storage_error)?;
         Ok(true)
@@ -3271,6 +3328,23 @@ impl Postgres {
         self.log_facts(connection, "fact.reinstated", &back).await?;
         self.log_facts(connection, "fact.uncontested", uncontested)
             .await
+    }
+
+    /// Writes a `fact.contested` row for each of `contesting`, a fact that
+    /// gave back what it had replaced, but those in `logged`, which the
+    /// change already has a row for.
+    async fn log_contesting(
+        &self,
+        connection: &mut PgConnection,
+        contesting: &[uuid::Uuid],
+        logged: &[uuid::Uuid],
+    ) -> Result<()> {
+        let unsaid: Vec<uuid::Uuid> = contesting
+            .iter()
+            .filter(|id| !logged.contains(id))
+            .copied()
+            .collect();
+        self.log_facts(connection, "fact.contested", &unsaid).await
     }
 
     /// Writes an `episode.recorded` row for `episode` to the change log.

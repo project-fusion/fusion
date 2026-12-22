@@ -57,7 +57,7 @@
 //! memory.assert_fact(Fact::new("on a time-of-use plan", vec![episode], 0.9), None);
 //! ```
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use chrono::{DateTime, SubsecRound as _, Utc};
 use fusion_cortex_core::{embed::Embedding, Id};
@@ -545,6 +545,7 @@ impl Memory {
         let Some(held) = self.episodes.iter_mut().find(|held| held.id == episode) else {
             return false;
         };
+        let raised = trust > held.trust;
         held.trust = trust;
         let touched: HashSet<Id> = self
             .facts
@@ -553,6 +554,10 @@ impl Memory {
             .map(|fact| fact.id)
             .collect();
         self.retrust(&touched);
+        // Trust rising supersedes nothing and brings nothing back.
+        if !raised {
+            self.unsupersede(&touched);
+        }
         true
     }
 
@@ -576,40 +581,35 @@ impl Memory {
                 fact.trust = trust;
             }
         }
-        self.unsupersede(facts);
     }
 
-    /// Makes current again each fact that one of `facts` superseded and that
-    /// is now more trusted than it, and marks the newer fact as contesting
-    /// it, so a less trusted fact never stays the successor of a more trusted
-    /// one after a source is forgotten or distrusted. Only a current fact
-    /// gives back what it superseded, so a lineage never forks.
+    /// Makes current again each fact the lineages of `facts` replaced with a
+    /// less trusted one, and marks the newer fact as contesting it, as
+    /// [`given_back`] reads them.
     fn unsupersede(&mut self, facts: &HashSet<Id>) {
-        let heads: HashMap<Id, Trust> = self
+        let heads: Vec<Id> = self
             .facts
             .iter()
-            .filter(|fact| facts.contains(&fact.id) && fact.is_current())
-            .map(|fact| (fact.id, fact.trust))
+            .filter(|fact| facts.contains(&fact.id))
+            .filter_map(|fact| self.lineage_head(fact.id))
             .collect();
-        let mut contested: HashMap<Id, (Trust, Id)> = HashMap::new();
-        for older in &mut self.facts {
-            let Some(newer) = older.superseded_by else {
-                continue;
-            };
-            let Some(trust) = heads.get(&newer) else {
-                continue;
-            };
-            if older.trust > *trust {
-                older.superseded_by = None;
-                let best = contested.entry(newer).or_insert((older.trust, older.id));
-                if older.trust > best.0 {
-                    *best = (older.trust, older.id);
+        let held: Vec<Link> = self
+            .facts
+            .iter()
+            .map(|fact| Link {
+                id: fact.id,
+                superseded_by: fact.superseded_by,
+                trust: fact.trust,
+            })
+            .collect();
+        for back in given_back(&heads, &held) {
+            for fact in &mut self.facts {
+                if back.older.contains(&fact.id) {
+                    fact.superseded_by = None;
                 }
-            }
-        }
-        for fact in &mut self.facts {
-            if let Some((_, older)) = contested.get(&fact.id) {
-                fact.contests = Some(*older);
+                if fact.id == back.newer {
+                    fact.contests = Some(back.contests);
+                }
             }
         }
     }
@@ -696,8 +696,13 @@ impl Memory {
             .filter(|fact| fact.derived_from.iter().any(|id| episodes.contains(id)))
             .map(|fact| fact.id)
             .collect();
+        let mut lost = lost;
         for fact in &mut self.facts {
-            fact.superseded_by = past(fact.superseded_by, &doomed);
+            let after = past(fact.superseded_by, &doomed);
+            if after != fact.superseded_by {
+                lost.insert(fact.id);
+            }
+            fact.superseded_by = after;
             fact.contests = fact.contests.filter(|id| !doomed.contains_key(id));
             fact.derived_from.retain(|id| !episodes.contains(id));
             fact.reinforced_by.retain(|id| !episodes.contains(id));
@@ -719,6 +724,7 @@ impl Memory {
         self.consolidated.retain(|id| !episodes.contains(id));
         self.facts.retain(|fact| !doomed.contains_key(&fact.id));
         self.retrust(&lost);
+        self.unsupersede(&lost);
         removed
     }
 
@@ -743,11 +749,17 @@ impl Memory {
         };
         let sources = held.derived_from.clone();
         let doomed = HashMap::from([(fact, held.superseded_by)]);
+        let mut moved = HashSet::new();
         for other in &mut self.facts {
-            other.superseded_by = past(other.superseded_by, &doomed);
+            let after = past(other.superseded_by, &doomed);
+            if after != other.superseded_by {
+                moved.insert(other.id);
+            }
+            other.superseded_by = after;
             other.contests = other.contests.filter(|id| *id != fact);
         }
         self.facts.retain(|held| held.id != fact);
+        self.unsupersede(&moved);
         self.mark_consolidated(&sources);
         true
     }
@@ -882,6 +894,82 @@ pub(crate) fn nearest<T: std::borrow::Borrow<Fact>>(
     ranked.sort_by(|a, b| b.1.total_cmp(&a.1));
     ranked.truncate(most);
     ranked
+}
+
+/// A fact as [`given_back`] reads it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Link {
+    pub id: Id,
+    pub superseded_by: Option<Id>,
+    pub trust: Trust,
+}
+
+/// What a current fact gives back: the facts behind it that are current
+/// again, and the most trusted of them, which it contests from now on.
+#[derive(Debug, Eq, PartialEq)]
+pub(crate) struct GivenBack {
+    pub newer: Id,
+    pub older: Vec<Id>,
+    pub contests: Id,
+}
+
+/// The facts each of `heads`, current facts among `held`, replaced and is
+/// less trusted than: on each line behind it, the nearest one.
+///
+/// **It looks past the facts between.** Where two facts replaced a sound one
+/// in turn and both came from a source found compromised, the last is no less
+/// trusted than the one it replaced, and only the first of the three says
+/// that the lineage fell. What comes back is a head of its own and is read
+/// the same way, and what lies between stays behind the newer fact, so a
+/// lineage never forks. In whatever order the trusts fell, the sound fact is
+/// current again.
+///
+/// Every store asks this, so the three cannot come to differ.
+pub(crate) fn given_back(heads: &[Id], held: &[Link]) -> Vec<GivenBack> {
+    let trusts: HashMap<Id, Trust> = held.iter().map(|link| (link.id, link.trust)).collect();
+    let mut behind: HashMap<Id, Vec<Id>> = HashMap::new();
+    for link in held {
+        if let Some(newer) = link.superseded_by {
+            behind.entry(newer).or_default().push(link.id);
+        }
+    }
+    let replaced = |id: Id| behind.get(&id).into_iter().flatten().copied();
+    let mut found = Vec::new();
+    let mut read = HashSet::new();
+    let mut heads: VecDeque<Id> = heads.iter().copied().collect();
+    while let Some(newer) = heads.pop_front() {
+        let Some(&trust) = trusts.get(&newer).filter(|_| read.insert(newer)) else {
+            continue;
+        };
+        let mut older = Vec::new();
+        let mut best: Option<(Trust, Id)> = None;
+        // A corrupted store can hold a cycle, which `walked` ends.
+        let mut walked = HashSet::from([newer]);
+        let mut line: VecDeque<Id> = replaced(newer).collect();
+        while let Some(id) = line.pop_front() {
+            if !walked.insert(id) {
+                continue;
+            }
+            let stood = trusts.get(&id).copied().unwrap_or_default();
+            if stood <= trust {
+                line.extend(replaced(id));
+                continue;
+            }
+            older.push(id);
+            if best.is_none_or(|(most, _)| stood > most) {
+                best = Some((stood, id));
+            }
+        }
+        if let Some((_, contests)) = best {
+            heads.extend(&older);
+            found.push(GivenBack {
+                newer,
+                older,
+                contests,
+            });
+        }
+    }
+    found
 }
 
 /// The fact a supersession link leads to once the facts in `doomed` are gone:
