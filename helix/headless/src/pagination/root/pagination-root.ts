@@ -13,6 +13,7 @@ import {
   LayoutMotionController,
   MIRROR_RULE,
   numberConverter,
+  repeat,
   requestChange,
   words,
   wordsLocale,
@@ -33,7 +34,6 @@ import {
   type TemplateResult,
 } from 'lit'
 import { property, state } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 
 /** What one step control is made of, once the arithmetic is done. */

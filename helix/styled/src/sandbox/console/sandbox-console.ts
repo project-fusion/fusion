@@ -2,6 +2,7 @@ import {
   customElement,
   HelixBeforeChangeEvent,
   HelixElement,
+  repeat,
   requestChange,
   stopPress,
   words,
@@ -11,7 +12,6 @@ import { levelSaid } from '@fusion.dev/helix-headless/log'
 import type { CSSResultGroup, TemplateResult } from 'lit'
 import { nothing } from 'lit'
 import { property, state } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
 import { html } from 'lit/static-html.js'
 import type { ConsoleDetail } from '../events/index.js'
 import '../../button/index.js'

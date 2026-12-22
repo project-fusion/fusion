@@ -1,13 +1,22 @@
 /** One observer per tree, and the callbacks it runs when a label in it changes. */
 const trees = new Map<Node, { heard: Set<() => void>; observer: MutationObserver }>()
 
-/** Whether a change touched a `<label>`: one added or taken out, its `for`, or its words. */
+/** Whether a node is a `<label>` or holds one. */
+const holdsLabel = (node: Node): boolean =>
+  node instanceof Element && (node.matches('label') || node.querySelector('label') !== null)
+
+/**
+ * Whether a change touched a `<label>`: one added or taken out, its `for`, or
+ * its words.
+ *
+ * **Only what was added or taken out is searched, never `target`.** The target
+ * of a row leaving a list is the list, and searching it once for each row made
+ * closing a branch of 10,000 rows take 15 seconds, measured in Chromium on
+ * December 22, 2026. A label elsewhere in the target did not change.
+ */
 const touchesLabel = ({ addedNodes, removedNodes, target }: MutationRecord): boolean =>
-  [target, ...addedNodes, ...removedNodes].some(
-    (node) =>
-      (node instanceof Element ? node : node.parentElement)?.closest('label') != null ||
-      (node instanceof Element && node.querySelector('label') !== null),
-  )
+  (target instanceof Element ? target : target.parentElement)?.closest('label') != null ||
+  [...addedNodes, ...removedNodes].some(holdsLabel)
 
 /**
  * Calls `heard` whenever a `<label>` changes in the tree `host` is in: one is

@@ -77,8 +77,12 @@
   outline-offset: calc(var(--helix-size-focus-offset) * -1);
 }
 
-[part="header"] + [part="search-field"],
-:is([part="header"], [part="search-field"]) ~ [part="frame"] [part="tree"] {
+/* **Asked as not first, never as after a header.** A selector that follows
+   `[part="header"]` to a later sibling is one the browser checks for every
+   row's later siblings each time a row's `part` changes, which is every arrow
+   key: 33 milliseconds a press with 10,000 rows, and nothing asked this way. */
+[part="search-field"]:not(:first-child),
+[part="frame"]:not(:first-child) [part="tree"] {
   border-start-end-radius: var(--helix-radii-none);
   border-start-start-radius: var(--helix-radii-none);
 }
@@ -212,11 +216,13 @@
   color: var(--helix-color-syntax-keyword);
 }
 
-[part="summary"],
-[part="count"] {
+[part="circular"],
+[part="count"],
+[part="summary"] {
   color: var(--helix-color-foreground-muted);
 }
 
+[part="circular"],
 [part="count"] {
   font-family: var(--helix-font-sans);
   font-size: var(--helix-text-xs);

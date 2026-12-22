@@ -8,6 +8,7 @@ import {
   hostAria,
   internalsOf,
   numberConverter,
+  repeat,
   SPOKEN_RULE,
   stopPress,
   TOUCHES_RULE,
@@ -28,7 +29,6 @@ import {
 } from '@fusion.dev/helix-icons'
 import { nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
 import { html } from 'lit/static-html.js'
 import {
   type DeviceButton,

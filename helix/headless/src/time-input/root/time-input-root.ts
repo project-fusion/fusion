@@ -23,6 +23,7 @@ import {
   MixinTokens,
   numberConverter,
   readWrittenTime,
+  repeat,
   slottedWords,
   timeFault,
   words,
@@ -32,7 +33,6 @@ import {
 import { clock, x } from '@fusion.dev/helix-icons'
 import { nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 import { html } from 'lit/static-html.js'
 /* Base elements here, styled ones in the styled file. The arrangement Date

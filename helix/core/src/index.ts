@@ -753,6 +753,7 @@ export {
   reorderKey,
   reorderStep,
 } from './utils/reorder/reorder.js'
+export { type RepeatKey, type RepeatTemplate, repeat } from './utils/repeat/repeat.js'
 export { measuring, RENDER_SLOT, reportRender } from './utils/report-render/report-render.js'
 export {
   RUNTIME_LOG,

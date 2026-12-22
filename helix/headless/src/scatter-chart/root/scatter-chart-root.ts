@@ -15,6 +15,7 @@ import {
   PLOT_HEIGHT,
   PLOT_WIDTH,
   type Row,
+  repeat,
   rowValues,
   seriesIndex,
   ticks,
@@ -24,7 +25,6 @@ import {
 import { html, nothing, type PropertyValues, svg, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
 import { keyed } from 'lit/directives/keyed.js'
-import { repeat } from 'lit/directives/repeat.js'
 import '../../tooltip/index.js'
 import { correlation, type Fit, leastSquares } from '../fit.js'
 import { layersOf } from '../layers.js'

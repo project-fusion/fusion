@@ -24,6 +24,7 @@ import {
   MixinTokens,
   onApple,
   PopoverController,
+  repeat,
   reportValues,
   type SheetController,
   StatusController,
@@ -36,7 +37,6 @@ import {
 import { caretDown } from '@fusion.dev/helix-icons'
 import { nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 import { html } from 'lit/static-html.js'
 import type { HelixHeadlessListbox } from '../../listbox/root/listbox-root.js'

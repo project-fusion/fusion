@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   ancestorsOf,
   child,
+  copyText,
   cursorFor,
   flatten,
   search,
@@ -116,5 +117,59 @@ describe('siblingBranches', () => {
     const rows = flatten({ a: {}, b: [1], c: 3, d: { e: {} } }, new Set(['', '/d']))
     const a = rows.find((row) => row.path === '/a') as (typeof rows)[number]
     expect(siblingBranches(rows, a)).toEqual(['/a', '/b'])
+  })
+})
+
+/** A node that knows its parent, and an object two keys share. */
+const looped = (): Record<string, unknown> => {
+  const shared = { id: 1 }
+  const root: Record<string, unknown> = { first: shared, second: shared }
+  root.child = { name: 'leaf', parent: root }
+  return root
+}
+
+describe('a value inside itself', () => {
+  test('is an entry that does not open, and what two keys share opens under both', () => {
+    const { opened: open } = seed(looped(), 9)
+    expect([...open]).toEqual(['', '/first', '/second', '/child'])
+    const rows = flatten(looped(), new Set([...open, '/child/parent']))
+    expect(rows.filter((row) => row.circular).map((row) => row.path)).toEqual(['/child/parent'])
+    expect(rows.find((row) => row.path === '/child/parent')?.branch).toBe(false)
+    expect(rows.find((row) => row.path === '/second')?.branch).toBe(true)
+  })
+
+  test('is searched once', () => {
+    expect([...search(looped(), 'parent')]).toEqual(['/child/parent'])
+    expect([...search(looped(), 'leaf')]).toEqual(['/child/name'])
+  })
+})
+
+describe('what a copy takes', () => {
+  test('a string as itself, and a branch as indented JSON', () => {
+    expect(copyText('a b')).toBe('a b')
+    expect(copyText(null)).toBe('null')
+    expect(copyText({ a: [1] })).toBe(JSON.stringify({ a: [1] }, null, 2))
+  })
+
+  test('a value inside itself is marked, and what two keys share is written twice', () => {
+    expect(JSON.parse(copyText(looped()))).toEqual({
+      child: { name: 'leaf', parent: '[Circular]' },
+      first: { id: 1 },
+      second: { id: 1 },
+    })
+  })
+
+  test('a bigint keeps its digits, alone and in a branch', () => {
+    expect(copyText(9007199254740993n)).toBe('9007199254740993n')
+    expect(JSON.parse(copyText({ id: 9007199254740993n }))).toEqual({ id: '9007199254740993n' })
+  })
+
+  test('a value that refuses to be written copies its name and throws nothing', () => {
+    const refuses = {
+      toJSON: () => {
+        throw new Error('no')
+      },
+    }
+    expect(copyText(refuses)).toBe('[object Object]')
   })
 })

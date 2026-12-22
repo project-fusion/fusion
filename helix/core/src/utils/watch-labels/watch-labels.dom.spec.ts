@@ -139,4 +139,22 @@ describe('a watch on the labels in a tree', () => {
       globalThis.MutationObserver = real
     }
   })
+
+  test('a change to a big tree is read from what changed, and the tree is not searched', async () => {
+    const { count } = watched()
+    const list = document.createElement('ul')
+    document.body.append(list)
+    await settle()
+    let searched = 0
+    const find = list.querySelector.bind(list)
+    list.querySelector = ((words: string) => {
+      searched += 1
+      return find(words)
+    }) as typeof list.querySelector
+    list.append(document.createElement('li'))
+    list.firstElementChild?.remove()
+    await settle()
+    expect(searched).toBe(0)
+    expect(count()).toBe(0)
+  })
 })

@@ -29,6 +29,7 @@ import {
   PLOT_WIDTH,
   PlotLevelsController,
   type Point,
+  repeat,
   rowLabels,
   ScaleMemory,
   type Series,
@@ -42,7 +43,6 @@ import {
 } from '@fusion.dev/helix-core'
 import { html, nothing, svg, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
 import '../../tooltip/index.js'
 
 /** Two decimals, as a line's path is written, which is more than a 100 unit view box can show. */

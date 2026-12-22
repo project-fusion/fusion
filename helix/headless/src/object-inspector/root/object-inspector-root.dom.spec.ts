@@ -753,3 +753,54 @@ describe('focusing the inspector', () => {
     active?.blur()
   })
 })
+
+describe('a value JSON has no word for', () => {
+  const looped = (): Record<string, unknown> => {
+    const root: Record<string, unknown> = { id: 9007199254740993n, name: 'root' }
+    root.self = root
+    return root
+  }
+
+  test('draws a value inside itself as a mark that does not open, in words a page can set', async () => {
+    const host = await inspector('default-depth="9"', looped())
+    const self = rows(host).at(-1)
+    expect(rows(host)).toHaveLength(4)
+    expect(self?.hasAttribute('aria-expanded')).toBe(false)
+    expect(self?.querySelector('[part="circular"]')?.textContent).toBe('Circular')
+    host.setAttribute('circular-label', 'Zirkulär')
+    await host.updateComplete
+    expect(rows(host).at(-1)?.querySelector('[part="circular"]')?.textContent).toBe('Zirkulär')
+  })
+
+  test('draws a bigint as a number with its suffix', async () => {
+    const host = await inspector('', looped())
+    expect(host.shadowRoot?.querySelector('[part="number"]')?.textContent).toBe('9007199254740993n')
+  })
+
+  test('the copy button is given its text at the press', async () => {
+    const host = await inspector('', looped())
+    const copy = host.shadowRoot?.querySelector('[part="copy"]') as HTMLElement & { value: string }
+    let copied = ''
+    copy.addEventListener('click', () => {
+      copied = copy.value
+    })
+    copy.click()
+    expect(JSON.parse(copied)).toEqual({
+      id: '9007199254740993n',
+      name: 'root',
+      self: '[Circular]',
+    })
+  })
+})
+
+describe('a row', () => {
+  test('is drawn again when the rows are on it, and when what it shows changes', async () => {
+    const host = await inspector()
+    await press(host, 'ArrowDown')
+    expect(active(host)).toBe(rows(host)[1])
+    expect(rows(host)[0]?.getAttribute('part')).not.toContain('row-active')
+    host.value = { ...VALUE, name: 'other' }
+    await host.updateComplete
+    expect(host.shadowRoot?.textContent).toContain('other')
+  })
+})

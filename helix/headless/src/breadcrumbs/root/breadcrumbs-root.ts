@@ -5,13 +5,13 @@ import {
   hostAria,
   internalsOf,
   numberConverter,
+  repeat,
   UpgradeController,
   whenHydrated,
   words,
 } from '@fusion.dev/helix-core'
 import { nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
-import { repeat } from 'lit/directives/repeat.js'
 import { html } from 'lit/static-html.js'
 import { HelixHeadlessBreadcrumb } from '../breadcrumb/breadcrumb.js'
 
