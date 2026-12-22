@@ -77,7 +77,7 @@ const DEEPEST_ADDRESS = 32
 
 /** A node of the working list, and the delimiter run or bracket it may be. */
 interface Token {
-  bracket?: { active: boolean; image: boolean }
+  bracket?: { image: boolean }
   delimiter?: Delimiter
   /** How many marks are nested in the node. Absent where none are. */
   depth?: number
@@ -123,8 +123,11 @@ const readDestination = (
   skip()
   let href = ''
   if (text[index] === '<') {
-    const close = text.indexOf('>', index + 1)
-    if (close < 0 || /[\n<]/.test(text.slice(index + 1, close))) {
+    let close = index + 1
+    while (close < text.length && !/[\n<>]/.test(text[close] ?? '')) {
+      close += 1
+    }
+    if (text[close] !== '>') {
       return undefined
     }
     href = text.slice(index + 1, close)
@@ -166,6 +169,10 @@ const readDestination = (
     }
     let end = index + 1
     while (end < text.length && text[end] !== closer) {
+      /* A title in parentheses holds no other one, as CommonMark has it. */
+      if (quote === '(' && text[end] === '(') {
+        return undefined
+      }
       end += text[end] === '\\' ? 2 : 1
     }
     if (end >= text.length) {
@@ -355,7 +362,12 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
   const tokens: Token[] = []
   /* Where the brackets still open are in `tokens`, the last one at the end. */
   const brackets: number[] = []
+  /* A link holds no link, so a `[` before this place in `tokens`, where the last
+     link ended, opens none. */
+  let linked = 0
   const unclosed = new Set<string>()
+  /* The lengths of backtick run that nothing further on closes. */
+  const unclosedCode = new Set<number>()
   let plain = ''
   const flush = (): void => {
     if (plain !== '') {
@@ -391,7 +403,10 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
       const run = /^`+/.exec(rest)?.[0] ?? '`'
       const closer = new RegExp(`(?<!\`)${run}(?!\`)`, 'g')
       closer.lastIndex = at + run.length
-      const match = closer.exec(text)
+      const match = unclosedCode.has(run.length) ? null : closer.exec(text)
+      if (!match) {
+        unclosedCode.add(run.length)
+      }
       if (match) {
         flush()
         let code = text.slice(at + run.length, match.index).replace(/\n/g, ' ')
@@ -481,7 +496,7 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
     if (character === '!' && text[at + 1] === '[') {
       flush()
       brackets.push(tokens.length)
-      tokens.push({ bracket: { active: true, image: true }, node: { kind: 'text', text: '![' } })
+      tokens.push({ bracket: { image: true }, node: { kind: 'text', text: '![' } })
       at += 2
       continue
     }
@@ -491,7 +506,7 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
     if (character === '[') {
       flush()
       brackets.push(tokens.length)
-      tokens.push({ bracket: { active: true, image: false }, node: { kind: 'text', text: '[' } })
+      tokens.push({ bracket: { image: false }, node: { kind: 'text', text: '[' } })
       at += 1
       continue
     }
@@ -504,7 +519,7 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
         at += 1
         continue
       }
-      if (!opener.bracket.active) {
+      if (!opener.bracket.image && openerAt < linked) {
         tokens.splice(openerAt, 1, { node: opener.node })
         plain += ']'
         at += 1
@@ -548,18 +563,10 @@ export const parseInline = (text: string, options: InlineOptions = {}): Markdown
             ...(destination?.title === undefined ? {} : { title: destination.title }),
           },
         })
-        /* A link holds no link, so the brackets before it can no longer open
-           one. Below one already turned off, all of them are. */
-        for (let index = brackets.length - 1; index >= 0; index -= 1) {
-          const bracket = tokens[brackets[index] ?? 0]?.bracket
-          if (bracket && !bracket.image) {
-            if (!bracket.active) {
-              break
-            }
-            bracket.active = false
-          }
-        }
+        linked = tokens.length
       }
+      /* What an image took off the end is free for a new `[`. */
+      linked = Math.min(linked, tokens.length)
       if (!destination) {
         at = text.length
         continue

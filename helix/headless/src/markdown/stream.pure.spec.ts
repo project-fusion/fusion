@@ -11,6 +11,13 @@ describe('visibleText', () => {
     expect(visibleText('a\n  - -')).toBe('a\n')
   })
 
+  test('holds a rule until its line ends, since text after it makes it text', () => {
+    expect(visibleText('a\n--- ')).toBe('a\n')
+    expect(visibleText('a\n* * * ')).toBe('a\n')
+    expect(visibleText('a\n--- b')).toBe('a\n--- b')
+    expect(visibleText('a\n--- \n')).toBe('a\n--- \n')
+  })
+
   test('draws a marker once it is decided', () => {
     expect(visibleText('a\n# T')).toBe('a\n# T')
     expect(visibleText('a\n- i')).toBe('a\n- i')
@@ -54,6 +61,23 @@ describe('MarkdownStream', () => {
     const stream = new MarkdownStream()
     stream.read('# a\n\nb', false)
     expect(stream.read('c', false).blocks).toEqual([{ kind: 'paragraph', text: 'c' }])
+  })
+
+  test('ends as the whole text reads, however the text arrives', () => {
+    for (const text of [
+      'Hello\n--- and more',
+      'Hello\n*** bold***',
+      '- a\n- - - b',
+      'a | b\n- | -\n1 | 2',
+      'a | b\n- | c',
+      'a | b\n[ ] |\n:-#',
+    ]) {
+      const stream = new MarkdownStream()
+      for (let at = 1; at <= text.length; at += 1) {
+        stream.read(text.slice(0, at), false)
+      }
+      expect(stream.read(text, true).blocks).toEqual(new MarkdownStream().read(text, true).blocks)
+    }
   })
 
   test('reads a fence growing line by line as one block', () => {

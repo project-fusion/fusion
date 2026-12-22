@@ -41,6 +41,22 @@ describe('markdownToHtml', () => {
     )
   })
 
+  test("names a task's box by nothing where the task starts with no words of its own", () => {
+    for (const text of ['- [ ] - one\n  - two', '- [ ] ```\n  code\n  ```', '- [ ] > said']) {
+      expect(markdownToHtml(text)).not.toContain('aria-label')
+    }
+    expect(markdownToHtml('- [ ] # Head')).toContain('aria-label="Head"')
+    const nested = markdownToHtml(`${'- [ ] '.repeat(99)}a${'\nlazy words'.repeat(1000)}`)
+    expect(nested.length).toBeLessThan(20_000)
+  })
+
+  test("cuts a long task's name at a word", () => {
+    const name = (text: string) => /aria-label="([^"]*)"/.exec(markdownToHtml(text))?.[1]
+    expect(name(`- [ ] ${'word '.repeat(40)}`)).toBe('word '.repeat(40).trim())
+    expect(name(`- [ ] ${'word '.repeat(60)}`)).toBe(`${'word '.repeat(40).trim()}…`)
+    expect(name(`- [ ] ${'a'.repeat(199)}😀`)).toBe(`${'a'.repeat(199)}…`)
+  })
+
   test('draws a table with columns sized from its header and aligned by attribute', () => {
     expect(markdownToHtml('| Name | Description |\n| - | -: |\n| a | b |')).toBe(
       '<div data-table=""><table data-columns="2"><colgroup><col width="47.62%"><col width="52.38%"></colgroup>' +

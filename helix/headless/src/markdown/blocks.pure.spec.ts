@@ -183,8 +183,20 @@ describe('parseBlocks', () => {
     }
     for (const marker of ['>', '- ', '1. ']) {
       const [block] = blocks(`${marker.repeat(20_000)}a`)
-      expect(depthOf(block)).toBe(100)
+      expect(depthOf(block)).toBe(30)
     }
+  })
+
+  test('fills short rows of a wide table only so far, and an ordinary one all the way', () => {
+    const cellsIn = (text: string): number => {
+      const [table] = blocks(text)
+      return table?.kind === 'table' ? table.rows.reduce((sum, row) => sum + row.length, 0) : 0
+    }
+    const table = (columns: number, rows: number, row: string) =>
+      `${'|a'.repeat(columns)}|\n${'|-'.repeat(columns)}|\n${`${row}\n`.repeat(rows)}`
+    expect(cellsIn(table(2000, 2000, 'a'))).toBeLessThan(50_000)
+    expect(cellsIn(table(10, 3000, 'a'))).toBe(30_000)
+    expect(cellsIn(table(30, 30, 'a'))).toBe(900)
   })
 
   test('says where each top-level block starts', () => {
