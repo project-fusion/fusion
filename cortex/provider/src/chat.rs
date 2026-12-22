@@ -288,9 +288,19 @@ impl Provider for Chat {
     }
 }
 
+/// A list, where `null` is an empty one.
+fn or_none<'de, D, T>(deserializer: D) -> std::result::Result<Vec<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<Vec<T>>::deserialize(deserializer).map(Option::unwrap_or_default)
+}
+
 #[derive(Deserialize)]
 struct Chunk {
-    #[serde(default)]
+    /// Some servers send `null` for none.
+    #[serde(default, deserialize_with = "or_none")]
     choices: Vec<Choice>,
     #[serde(default)]
     error: Option<Value>,
@@ -312,7 +322,7 @@ struct ChunkDelta {
     reasoning: Option<String>,
     reasoning_content: Option<String>,
     refusal: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "or_none")]
     tool_calls: Vec<CallDelta>,
 }
 

@@ -849,7 +849,7 @@ async fn recalled(
     read: &[Scope],
     most: usize,
 ) -> Outcome<recall::Report> {
-    recall::recall(shared, question, read, most.clamp(1, 50)).await
+    recall::recall(shared, question, read, most.clamp(1, 50), false).await
 }
 
 /// Every current and held fact the organization holds, read a page at a
@@ -983,6 +983,7 @@ pub async fn run_recall(
                     most.clamp(1, 50),
                 ),
                 read,
+                false,
             ),
             _ => recalled(shared, &question.question, read, most).await?,
         };

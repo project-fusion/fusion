@@ -23,6 +23,7 @@ chrono.workspace = true
 clap = { version = "4", features = ["derive", "env"] }
 fusion-cortex-core.workspace = true
 fusion-cortex-engram = { workspace = true, features = ["consolidate", "postgres", "shared", "sqlite"] }
+fusion-cortex-extract.workspace = true
 fusion-cortex-provider = { workspace = true, features = ["anthropic", "chat", "embeddings", "gemini", "http", "ollama", "responses"] }
 fusion-cortex-recall.workspace = true
 fusion-cortex-trace = { workspace = true, features = ["postgres", "sqlite"] }

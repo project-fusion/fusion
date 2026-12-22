@@ -7,9 +7,9 @@
 
 use std::fmt::Write as _;
 
-use fusion_cortex_core::Error;
+use fusion_cortex_core::{storage::Location, Error};
 use fusion_cortex_engram::{
-    shared::{Purpose, Shared, Waiting},
+    shared::{Purpose, Recalled, Shared, Waiting},
     Fact, Scope,
 };
 use fusion_cortex_recall::Found;
@@ -137,23 +137,50 @@ pub struct Cleaned {
 
 /// Whether a store is there to clean: a database, or a file that exists.
 fn there(location: &str) -> bool {
-    location.starts_with("postgres") || std::path::Path::new(location).exists()
+    match Location::parse(location) {
+        Ok(Location::Sqlite(path)) => path.exists(),
+        Ok(Location::Memory) | Err(_) => false,
+        Ok(Location::Postgres(_)) => true,
+    }
+}
+
+/// `location` as a message names it: a file by its path, and a database by
+/// its host and name alone, since its URL can hold a password.
+#[must_use]
+pub fn named(location: &str) -> String {
+    match Location::parse(location) {
+        Ok(Location::Postgres(database)) => {
+            let after = database
+                .url
+                .split_once("://")
+                .map_or("", |(_, after)| after);
+            let after = after.split(['?', '#']).next().unwrap_or_default();
+            // A password can hold an unescaped `@` or `/`, so what is shown
+            // starts after the last one.
+            let place = after.rsplit('@').next().unwrap_or_default();
+            if place.is_empty() {
+                "a Postgres database".to_owned()
+            } else {
+                format!("the Postgres database at {place}")
+            }
+        }
+        _ => location.to_owned(),
+    }
 }
 
 /// `store` as the list of owed stores records it: a database as it is, and
 /// a file by its full path, so a logout from another folder finds it.
 #[must_use]
 pub fn located(store: &str) -> String {
-    if store.starts_with("postgres") {
+    let Ok(Location::Sqlite(path)) = Location::parse(store) else {
         return store.to_owned();
-    }
-    let path = std::path::Path::new(store);
+    };
     if let Ok(full) = path.canonicalize() {
         return full.to_string_lossy().into_owned();
     }
     std::env::current_dir().map_or_else(
         |_| store.to_owned(),
-        |here| here.join(path).to_string_lossy().into_owned(),
+        |here| here.join(&path).to_string_lossy().into_owned(),
     )
 }
 
@@ -394,30 +421,39 @@ pub async fn nearest(
     // start of a longer one finds the same facts.
     let question: String = question.chars().take(QUESTION).collect();
     let found = shared
-        .nearest(&question, &scopes, most)
+        .recall(&question, &scopes, most)
         .await
         .map_err(|error| refused("cannot read shared memory", &error))?;
     Ok(found
+        .facts
         .into_iter()
         // A fact outside the scopes asked for is not this reader's to place.
-        .filter(|(fact, _)| scopes.contains(&fact.scope))
-        .map(|(fact, similarity)| {
-            let mut placed = Fact::new(fact.content, vec![], fact.confidence)
-                .within(fact.scope)
-                .trusted(fact.trust);
-            placed.id = fact.id;
-            placed.contests = fact.contests;
-            if let Some(updated_at) = fact.updated_at {
-                placed.updated_at = updated_at;
-            }
-            Found {
-                fact: placed,
-                held: fact.held,
-                unverified: fact.unverified,
-                similarity,
-            }
-        })
+        .filter(|recalled| scopes.contains(&recalled.fact.scope))
+        .map(placeable)
         .collect())
+}
+
+/// A fact the service recalled, as Recall decides whether to place it.
+fn placeable(recalled: Recalled) -> Found {
+    // Only `current` is settled: a status this version does not know
+    // is not vouched for.
+    let unsettled = recalled.status != "current" || !recalled.contested_with.is_empty();
+    let (fact, similarity) = (recalled.fact, recalled.score);
+    let mut placed = Fact::new(fact.content, vec![], fact.confidence)
+        .within(fact.scope)
+        .trusted(fact.trust);
+    placed.id = fact.id;
+    placed.contests = fact.contests;
+    if let Some(updated_at) = fact.updated_at {
+        placed.updated_at = updated_at;
+    }
+    Found {
+        fact: placed,
+        held: fact.held,
+        unverified: fact.unverified,
+        unsettled,
+        similarity,
+    }
 }
 
 pub(crate) fn refused(what: &str, error: &Error) -> Failure {
@@ -671,6 +707,8 @@ mod tests {
         io::{AsyncReadExt as _, AsyncWriteExt as _},
         net::TcpListener,
     };
+
+    use fusion_cortex_engram::Trust;
 
     use super::*;
 
@@ -987,5 +1025,69 @@ mod tests {
     #[test]
     fn what_the_service_said_reaches_the_terminal_on_one_line() {
         assert_eq!(one_line("a\nb\u{1b}[31mc"), "a b [31mc");
+    }
+
+    #[test]
+    fn a_store_is_named_without_its_password_and_found_however_it_is_written() {
+        for (location, shown) in [
+            (
+                "postgres://me:p%40ss@db.example.com:5432/notes?sslmode=require&password=hunter2",
+                "the Postgres database at db.example.com:5432/notes",
+            ),
+            (
+                "postgresql://me:p@ss@db.example.com/notes",
+                "the Postgres database at db.example.com/notes",
+            ),
+        ] {
+            assert_eq!(named(location), shown);
+        }
+        let dir = std::env::temp_dir().join(format!("cortex-located-{}", Uuid::now_v7()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("postgres.db");
+        std::fs::write(&path, "").unwrap();
+        let plain = path.to_string_lossy().into_owned();
+        for written in [
+            plain.clone(),
+            format!("sqlite:{plain}"),
+            format!("sqlite://{plain}"),
+        ] {
+            assert!(there(&written), "{written}");
+            assert_eq!(located(&written), located(&plain));
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn only_a_fact_the_service_calls_current_can_be_placed_as_fact() {
+        let recalled = |status: &str, contested_with: Vec<fusion_cortex_core::Id>| {
+            placeable(Recalled {
+                fact: serde_json::from_value(serde_json::json!({
+                    "id": Uuid::now_v7(),
+                    "content": "Deploys are on Fridays.",
+                    "scope": Scope::Organization,
+                    "trust": Trust::Person,
+                    "confidence": 0.9,
+                    "held": false,
+                    "contests": null,
+                }))
+                .unwrap(),
+                score: 0.9,
+                status: status.to_owned(),
+                contested_with,
+                cites: vec![],
+            })
+        };
+        let selection = fusion_cortex_recall::Selection::top(8);
+        assert!(!selection.holds_shared(&recalled("current", vec![])));
+        let rival = vec![fusion_cortex_core::Id::new()];
+        for held in [
+            recalled("contested", rival.clone()),
+            recalled("contested", vec![]),
+            recalled("current", rival),
+            recalled("unchecked", vec![]),
+            recalled("a status from a newer service", vec![]),
+        ] {
+            assert!(selection.holds_shared(&held), "{held:?}");
+        }
     }
 }

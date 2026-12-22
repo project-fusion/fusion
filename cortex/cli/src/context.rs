@@ -345,7 +345,7 @@ async fn team(context: &mut Context, settings: &Settings, most: usize) {
     };
     let read = async {
         let (shared, _) = crate::reach(settings).await?;
-        crate::recall::recall(&shared, &title, &settings.read, most).await
+        crate::recall::recall(&shared, &title, &settings.read, most, settings.quarantine).await
     };
     match read.await {
         // The title is the item's, untrusted, and printed once already.
@@ -567,11 +567,18 @@ fn when(time: chrono::DateTime<chrono::Utc>) -> String {
         .to_string()
 }
 
+/// A record's own word where it is printed outside its block, such as an
+/// author's name: one line, and short, so it cannot read as a sentence of
+/// Cortex's.
+fn word(text: &str) -> String {
+    crate::render::line(text).chars().take(60).collect()
+}
+
 fn source(note: &NoteView) -> String {
     format!(
         "{} by {}, {}, {}",
-        note.kind,
-        note.author,
+        word(&note.kind),
+        word(&note.author),
         when(note.at),
         note.address
     )
@@ -611,7 +618,7 @@ pub fn render(report: &Report, paint: Paint) -> String {
                     "{row}item {}, {}, handover by {}, {}",
                     handed.item.id,
                     handed.item.scope,
-                    handed.handover.author,
+                    word(&handed.handover.author),
                     when(handed.handover.at)
                 );
                 let _ = writeln!(
@@ -640,7 +647,7 @@ fn decision(out: &mut String, decision: &DecisionView, paint: Paint) {
     let heading = decision
         .heading
         .as_deref()
-        .map_or_else(String::new, |heading| format!("{heading}, "));
+        .map_or_else(String::new, |heading| format!("{}, ", word(heading)));
     let source = format!("decision log, {heading}{}", decision.address);
     let _ = writeln!(out, "{}", paint.dim(&source));
     let _ = writeln!(out, "{}", marked(&source, &decision.text));
@@ -730,9 +737,14 @@ fn render_one(context: &Context, paint: Paint) -> String {
             .source_id
             .as_deref()
             .map_or_else(String::new, |id| format!("#{id}, "));
-        let mut about = format!("{row}item {}, {}, {}", item.id, item.status, item.scope);
+        let mut about = format!(
+            "{row}item {}, {}, {}",
+            item.id,
+            word(&item.status),
+            item.scope
+        );
         if let Some(pull) = &item.pull_request {
-            let _ = write!(about, ", {pull}");
+            let _ = write!(about, ", {}", word(pull));
         }
         let _ = writeln!(out, "\n{}", paint.dim(&about));
         let _ = writeln!(

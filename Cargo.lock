@@ -1171,6 +1171,7 @@ dependencies = [
  "clap",
  "fusion-cortex-core",
  "fusion-cortex-engram",
+ "fusion-cortex-extract",
  "fusion-cortex-provider",
  "fusion-cortex-recall",
  "fusion-cortex-trace",

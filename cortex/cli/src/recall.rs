@@ -92,8 +92,31 @@ pub struct Report {
     pub ranking: String,
     /// The facts to use, best first, unverified ones marked.
     pub facts: Vec<FactView>,
-    /// The contested and held facts, left out, best first.
+    /// The contested and held facts, left out, best first. Printed without
+    /// their text, in JSON too, which an agent reads.
+    #[serde(serialize_with = "without_text")]
     pub left_out: Vec<FactView>,
+}
+
+/// A fact left out, as a reader is given it: which, and why.
+#[derive(Serialize)]
+struct LeftOut<'a> {
+    id: &'a str,
+    scope: &'a str,
+    status: &'a str,
+    contested_with: &'a [String],
+}
+
+fn without_text<S: serde::Serializer>(
+    facts: &[FactView],
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.collect_seq(facts.iter().map(|fact| LeftOut {
+        id: &fact.id,
+        scope: &fact.scope,
+        status: &fact.status,
+        contested_with: &fact.contested_with,
+    }))
 }
 
 fn view(found: &Recalled) -> FactView {
@@ -150,15 +173,16 @@ pub fn scopes(read: &[Scope]) -> Vec<Scope> {
 }
 
 /// Splits what the service recalled into the facts to use and the facts
-/// left out, keeping only those in `scopes`.
-fn sorted(recall: &Recall, scopes: &[Scope]) -> (Vec<FactView>, Vec<FactView>) {
+/// left out, keeping only those in `scopes`. A reader in `quarantine` is
+/// given no fact a person has not confirmed, whoever lets agents read it.
+fn sorted(recall: &Recall, scopes: &[Scope], quarantine: bool) -> (Vec<FactView>, Vec<FactView>) {
     recall
         .facts
         .iter()
         // A fact outside the scopes asked for is not this reader's.
         .filter(|found| scopes.contains(&found.fact.scope))
         .map(view)
-        .partition(|fact| fact.status == "current" || fact.status == "unverified")
+        .partition(|fact| fact.status == "current" || (fact.status == "unverified" && !quarantine))
 }
 
 /// Recalls the facts nearest `question` from `shared`, at most `most`, in
@@ -172,6 +196,7 @@ pub async fn recall(
     question: &str,
     read: &[Scope],
     most: usize,
+    quarantine: bool,
 ) -> Outcome<Report> {
     let scopes = scopes(read);
     // The service takes a question of at most this many characters; the
@@ -181,15 +206,15 @@ pub async fn recall(
         .recall(&asked, &scopes, most)
         .await
         .map_err(|error| sharing::refused("cannot read shared memory", &error))?;
-    Ok(report_of(question, &recall, read))
+    Ok(report_of(question, &recall, read, quarantine))
 }
 
 /// The report of what `recall` found for `question`, in the organization's
 /// scope and the projects `read` names, as `cortex recall` prints it.
 #[must_use]
-pub fn report_of(question: &str, recall: &Recall, read: &[Scope]) -> Report {
+pub fn report_of(question: &str, recall: &Recall, read: &[Scope], quarantine: bool) -> Report {
     let scopes = scopes(read);
-    let (facts, left_out) = sorted(recall, &scopes);
+    let (facts, left_out) = sorted(recall, &scopes, quarantine);
     Report {
         note: DATA_NOTE,
         question: Some(printable(question)),
@@ -211,7 +236,14 @@ pub async fn run(ask: Ask, settings: &Settings, json: bool, paint: Paint) -> Out
         return Err(Failure::input("nothing to recall", "give a question"));
     }
     let (shared, _) = crate::reach(settings).await?;
-    let report = recall(&shared, &question, &settings.read, most).await?;
+    let report = recall(
+        &shared,
+        &question,
+        &settings.read,
+        most,
+        settings.quarantine,
+    )
+    .await?;
     crate::emit(&report, json, |report| render(report, paint));
     Ok(Code::Ok)
 }
@@ -289,7 +321,7 @@ pub fn block(fact: &FactView) -> String {
 fn why_left_out(fact: &FactView) -> String {
     match fact.status.as_str() {
         "contested" => format!("in a contest with {}", fact.contested_with.join(", ")),
-        "held" => "held until a person confirms it".to_owned(),
+        "held" | "unverified" => "held until a person confirms it".to_owned(),
         _ => "not yet checked against the facts before it".to_owned(),
     }
 }
@@ -415,7 +447,7 @@ mod tests {
                 ),
             ],
         };
-        let (facts, left_out) = sorted(&recall, &scopes(&[web]));
+        let (facts, left_out) = sorted(&recall, &scopes(&[web]), false);
         assert_eq!(facts.len(), 1);
         assert_eq!(facts[0].text, "Deploys are on Fridays.");
         let statuses: Vec<&str> = left_out.iter().map(|fact| fact.status.as_str()).collect();
@@ -434,7 +466,7 @@ mod tests {
                 vec![],
             )],
         };
-        let (facts, left_out) = sorted(&recall, &scopes(&[]));
+        let (facts, left_out) = sorted(&recall, &scopes(&[]), false);
         let report = Report {
             note: DATA_NOTE,
             question: Some("what shipped?".to_owned()),
@@ -470,7 +502,7 @@ mod tests {
             ranking: "words".to_owned(),
             facts: vec![unchecked, beacon],
         };
-        let (facts, left_out) = sorted(&recall, &scopes(&[]));
+        let (facts, left_out) = sorted(&recall, &scopes(&[]), false);
         assert_eq!(left_out[0].status, "unchecked");
         assert_eq!(facts[0].cites[0].url, None, "not a plain address");
         assert_eq!(
@@ -508,9 +540,15 @@ mod tests {
             ranking: "words".to_owned(),
             facts: vec![readable, held],
         };
-        let (facts, left_out) = sorted(&recall, &[Scope::Organization, api]);
+        let (facts, left_out) = sorted(&recall, &[Scope::Organization, api], false);
         assert_eq!(facts.len(), 1);
         assert_eq!(facts[0].status, "unverified");
+        let (quarantined, _) = sorted(
+            &recall,
+            &[Scope::Organization, Scope::Project("api".to_owned())],
+            true,
+        );
+        assert!(quarantined.is_empty(), "quarantine gives none unconfirmed");
         assert!(kept(&facts[0]).ends_with("unverified: no person has confirmed it"));
         assert_eq!(
             left_out[0].status, "held",

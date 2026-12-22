@@ -158,6 +158,12 @@ pub fn provider(client: &Client, settings: &Settings) -> Outcome<Box<dyn Provide
             }
             Box::new(responses)
         }
+        "openai" if client.base.is_some() => {
+            return Err(
+                Failure::input("openai takes no --base", "it sends to OpenAI alone")
+                    .hint("cortex --provider responses --base <address> ..."),
+            )
+        }
         "openai" => Box::new(Responses::openai(
             needed(key(client, Some("OPENAI_API_KEY"))?, client)?,
             model(client, "--model")?,
@@ -220,7 +226,11 @@ pub fn embedder(settings: &Settings) -> Outcome<Option<Box<dyn Embedder>>> {
                 .base
                 .as_deref()
                 .unwrap_or("https://api.openai.com/v1");
-            let fallback = (!loopback(base)).then_some("OPENAI_API_KEY");
+            // OpenAI's key goes to OpenAI alone.
+            let fallback = base
+                .strip_prefix("https://api.openai.com")
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+                .then_some("OPENAI_API_KEY");
             let mut embedder =
                 embeddings::Embeddings::new(base, model(client, "--embed-model")?, transport()?)
                     .local(client.local || loopback(base));

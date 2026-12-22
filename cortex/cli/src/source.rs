@@ -55,6 +55,18 @@ pub fn display(uri: &str) -> String {
     }
 }
 
+/// The address `uri` without the folders it is in, for a request that leaves
+/// this computer.
+pub fn name_of(uri: &str) -> String {
+    match uri.strip_prefix("file://") {
+        Some(path) => Path::new(path).file_name().map_or_else(
+            || "a file".to_owned(),
+            |name| name.to_string_lossy().into_owned(),
+        ),
+        None => uri.to_owned(),
+    }
+}
+
 /// The paragraphs of `text`: runs of lines between blank lines, each trimmed.
 /// A paragraph that is only a Markdown heading is a title, and is left out.
 pub fn paragraphs(text: &str) -> Vec<String> {
