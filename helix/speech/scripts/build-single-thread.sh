@@ -8,6 +8,8 @@
 #
 # The versions come from single-thread.json. After a build, publish the two
 # files as a new release, and put its tag and the digests this prints there.
+# A new version of either project needs its licenses read again, for
+# THIRD-PARTY-NOTICES.txt.
 #
 # Needs Python 3.10 or later, git, and about 4 GB free. ONNX Runtime installs
 # its own emsdk. Takes about 15 minutes on an M-series Mac. The work happens in
