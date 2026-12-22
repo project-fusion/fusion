@@ -79,6 +79,7 @@ change before they are final.
 | A Site that is removed | Its owners are emailed an archive of its content and media. Its data is deleted 30 days later |
 | A workspace's history of changes | For the life of the workspace |
 | A record that an account was deleted | For as long as we need to show the deletion happened. It holds a coded form of the account's ID, when the deletion was asked for, and when each step finished, and nothing else about you |
+| A coded form of each sign-in of a deleted account | 30 days after the deletion finishes, so that a browser still signed in is turned away |
 
 ## If Your Data Is Affected
 
@@ -97,7 +98,7 @@ the law requires.
 
 ## Uptime
 
-We check every service every five minutes, and we are alerted when one stops
+We check our main services every five minutes, and we are alerted when one stops
 answering. The [status page](/status) shows the result of those checks.
 
 ## Where We Host
@@ -105,8 +106,8 @@ answering. The [status page](/status) shows the result of those checks.
 | Provider | What it runs |
 |---|---|
 | Fly.io | The app, Folio's content service, and AI requests |
-| Supabase | Sign-in and our databases |
-| Vercel | This site and map tiles |
+| Supabase | Sign-in, our databases, and the images and other files in Sites |
+| Vercel | This site and map tiles, the Sites that Folio publishes, Hartley's update checks, and error reports |
 | Anthropic | AI answers, when you ask for one |
-| Resend | Email, such as invitations |
+| Resend | Email, such as sign-in links and invitations |
 | GitHub | Our code, and each Folio site's published content in its own repository |
