@@ -56,8 +56,12 @@ pub enum Reason {
     Unanswered,
     /// A model answered with nothing that could be read as facts.
     Unreadable,
-    /// The store failed while the item was read.
+    /// The store failed as a model's answer was written.
     Store,
+    /// The store was busy as a model's answer was written, or the worker's
+    /// claim had lapsed. The try was paid for, so it makes the next wait
+    /// longer, but it says nothing of the item and never stops it.
+    Passing,
 }
 
 impl Reason {
@@ -65,8 +69,13 @@ impl Reason {
         match self {
             Self::Unanswered => "unanswered",
             Self::Unreadable => "unreadable",
-            Self::Store => "store",
+            Self::Store | Self::Passing => "store",
         }
+    }
+
+    /// Whether a model answered the try, so it was paid for.
+    fn answered(self) -> bool {
+        self != Self::Unanswered
     }
 }
 
@@ -130,47 +139,79 @@ fn wait_after(tries: i32) -> Duration {
     FIRST_WAIT * 2_u32.pow(doubled)
 }
 
-/// Records one more failed try of each of `episodes`, and returns them by how
-/// long each waits before a worker claims it again. A model answered the try
-/// where `answered`.
+/// Records one more failed try of each of `episodes` that `worker` claimed,
+/// and hands each back to wait before a worker claims it again. **Both or
+/// neither**: a try counted without the wait would be made, and paid for, once
+/// more. It takes no turn to write in the store, whose writers may be why the
+/// try failed.
 ///
 /// # Errors
 ///
-/// [`Error::Storage`] where the table cannot be written.
+/// [`Error::Storage`] where the tables cannot be written.
 pub(crate) async fn record(
     held: &Database,
+    worker: &str,
     episodes: &[Id],
-    answered: bool,
     reason: Reason,
-) -> fusion_cortex_core::Result<BTreeMap<Duration, Vec<Id>>> {
+) -> fusion_cortex_core::Result<()> {
     let ids: Vec<Uuid> = episodes.iter().map(|id| id.0).collect();
     let mut tx = held.begin().await?;
     let rows: Vec<(Uuid, i32, bool)> = sqlx::query_as(
         "INSERT INTO unread_items AS u (episode, tries, answered, reason, failed_at)
              SELECT id, 1, $2, $3, now() FROM unnest($1::uuid[]) AS id
          ON CONFLICT (episode) DO UPDATE SET
-             tries = u.tries + 1, answered = u.answered + EXCLUDED.answered,
+             tries = CASE WHEN $6 THEN u.tries + 1 ELSE LEAST(u.tries + 1, $4 - 1) END,
+             answered = CASE WHEN $6 THEN u.answered + EXCLUDED.answered
+                 ELSE LEAST(u.answered + EXCLUDED.answered, $5 - 1) END,
              reason = EXCLUDED.reason, failed_at = now(),
              stopped_at = CASE
-                 WHEN u.tries + 1 >= $4 OR u.answered + EXCLUDED.answered >= $5 THEN now()
+                 WHEN $6 AND (u.tries + 1 >= $4 OR u.answered + EXCLUDED.answered >= $5)
+                 THEN now()
              END
          RETURNING episode, tries, stopped_at IS NOT NULL",
     )
     .bind(&ids)
-    .bind(i32::from(answered))
+    .bind(i32::from(reason.answered()))
     .bind(reason.name())
     .bind(TRIES)
     .bind(ANSWERED)
+    .bind(reason != Reason::Passing)
     .fetch_all(&mut *tx)
     .await
     .map_err(storage)?;
-    tx.commit().await.map_err(storage)?;
-    let mut waits: BTreeMap<Duration, Vec<Id>> = BTreeMap::new();
+    let mut waits: BTreeMap<Duration, Vec<Uuid>> = BTreeMap::new();
     for (episode, tries, stopped) in rows {
         let wait = if stopped { STOPPED } else { wait_after(tries) };
-        waits.entry(wait).or_default().push(Id(episode));
+        waits.entry(wait).or_default().push(episode);
     }
-    Ok(waits)
+    // As `Postgres::release` does: an item some fact already rests on is
+    // read, and no claim would take it again.
+    sqlx::query(
+        "UPDATE episodes SET consolidated_at = now(), claimed_by = NULL,
+             claimed_until = NULL, reservation = NULL
+         WHERE id = ANY($1::uuid[]) AND claimed_by = $2
+           AND (EXISTS (SELECT 1 FROM sources WHERE sources.episode = episodes.id)
+                OR EXISTS (SELECT 1 FROM reinforcements WHERE reinforcements.episode = episodes.id))",
+    )
+    .bind(&ids)
+    .bind(worker)
+    .execute(&mut *tx)
+    .await
+    .map_err(storage)?;
+    for (wait, episodes) in waits {
+        sqlx::query(
+            "UPDATE episodes SET claimed_by = NULL, reservation = NULL,
+                 claimed_until = clock_timestamp() + make_interval(secs => $3)
+             WHERE id = ANY($1::uuid[]) AND claimed_by = $2",
+        )
+        .bind(&episodes)
+        .bind(worker)
+        .bind(wait.as_secs_f64())
+        .execute(&mut *tx)
+        .await
+        .map_err(storage)?;
+    }
+    tx.commit().await.map_err(storage)
 }
 
 /// Whether any of `episodes` has one answered try left. Such a batch is read

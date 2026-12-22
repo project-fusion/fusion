@@ -422,7 +422,11 @@ impl Worker {
         let called = asked.any.load(Ordering::Relaxed);
         // Only the items a call was made for count a try, however the pass
         // ended. The rest go back as they were.
-        let tried = self.tried(&store, organization, &done).await?;
+        let lost = match &ended {
+            Err(Error::Busy(_) | Error::Conflict(_)) => Reason::Passing,
+            _ => Reason::Store,
+        };
+        let tried = self.tried(organization, &done, lost).await?;
         let left: Vec<Id> = episodes
             .iter()
             .filter(|one| !done.consolidated.contains(one) && !tried.contains(one))
@@ -448,13 +452,13 @@ impl Worker {
                 })
             }
             Err(Error::Busy(_)) => {
-                store.release(&self.id, &left, BUSY_WAIT).await?;
+                self.give_back(&store, &left, BUSY_WAIT).await?;
                 Ok(Pass::Waiting("a busy store"))
             }
             Err(Error::Conflict(_)) => {
                 // The lease lapsed, or an episode went: hand back whatever is
                 // still this worker's.
-                store.release(&self.id, &left, BUSY_WAIT).await?;
+                self.give_back(&store, &left, BUSY_WAIT).await?;
                 Ok(Pass::Dropped)
             }
             Err(error) => {
@@ -465,7 +469,7 @@ impl Worker {
                 } else {
                     BUSY_WAIT
                 };
-                store.release(&self.id, &left, wait).await?;
+                self.give_back(&store, &left, wait).await?;
                 Err(error)
             }
         };
@@ -503,34 +507,33 @@ impl Worker {
 
     /// Counts a try for each item of `done` a model was asked about and did
     /// not read, hands those back and returns them, and lets go of the tries
-    /// of the items it read.
+    /// of the items it read. Each waits longer than it did before, or for a
+    /// person where it was tried enough ([`crate::unread`]). `lost` is why the
+    /// store did not take the last answer, where it did not.
     async fn tried(
         &self,
-        store: &Postgres,
         organization: Uuid,
         done: &Consolidation,
+        lost: Reason,
     ) -> Result<Vec<Id>> {
+        let held = self.stores.held(organization)?;
         let mut tried: Vec<Id> = Vec::new();
         for batch in &done.failed {
-            let unanswered = batch.error.is_unanswered();
-            let reason = if unanswered {
+            let reason = if batch.error.is_unanswered() {
                 Reason::Unanswered
             } else {
                 Reason::Unreadable
             };
-            self.not_read(store, organization, &batch.episodes, !unanswered, reason)
-                .await?;
+            crate::unread::record(&held, &self.id, &batch.episodes, reason).await?;
             tried.extend(batch.episodes.iter().copied());
         }
         if !done.reading.is_empty() {
-            self.not_read(store, organization, &done.reading, true, Reason::Store)
-                .await?;
+            crate::unread::record(&held, &self.id, &done.reading, lost).await?;
             tried.extend(done.reading.iter().copied());
         }
         if !done.consolidated.is_empty() {
             // A row left behind names an item already read, which no list
             // shows.
-            let held = self.stores.held(organization)?;
             if let Err(error) = crate::unread::read(&held, &done.consolidated).await {
                 crate::logged::error(&error);
             }
@@ -538,22 +541,13 @@ impl Worker {
         Ok(tried)
     }
 
-    /// Hands back `episodes`, which a try did not read, each to wait longer
-    /// than it did before, or for a person where it was tried enough
-    /// ([`crate::unread`]).
-    async fn not_read(
-        &self,
-        store: &Postgres,
-        organization: Uuid,
-        episodes: &[Id],
-        answered: bool,
-        reason: Reason,
-    ) -> Result<()> {
-        let held = self.stores.held(organization)?;
-        for (wait, episodes) in crate::unread::record(&held, episodes, answered, reason).await? {
-            store.release(&self.id, &episodes, wait).await?;
+    /// Hands back `episodes`, which no model was asked about, for `wait`.
+    /// Where there are none, a busy store is not asked.
+    async fn give_back(&self, store: &Postgres, episodes: &[Id], wait: Duration) -> Result<()> {
+        if episodes.is_empty() {
+            return Ok(());
         }
-        Ok(())
+        store.release(&self.id, episodes, wait).await
     }
 
     /// A pass with nothing to consolidate: facts not yet checked for a
