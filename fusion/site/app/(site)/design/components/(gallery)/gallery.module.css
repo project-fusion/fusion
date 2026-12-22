@@ -115,10 +115,27 @@
   --tag-radius: var(--helix-radii-sm);
 
   aspect-ratio: 1;
+  flex: none;
   justify-content: center;
   padding-inline: var(--helix-space-none);
 }
 
 .statusMark helix-icon {
   --icon-size: 0.875rem;
+}
+
+/* **On the drawing's corner where two cards share a phone.** Beside the name it
+   took a third of the line, so a name of two words wrapped and the mark itself
+   was squeezed narrower than its icon. */
+@media (width < 36rem) {
+  .familyCard {
+    position: relative;
+  }
+
+  .statusMark {
+    inset-block-start: var(--helix-space-sm);
+    inset-inline-end: var(--helix-space-sm);
+    position: absolute;
+    z-index: var(--helix-layer-raised);
+  }
 }

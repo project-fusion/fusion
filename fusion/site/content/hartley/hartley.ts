@@ -131,7 +131,7 @@ export const HARTLEY_BAND = {
 
 /** The close: how to take part while there is nothing to download. */
 export const ALPHA = {
-  lede: 'Write to us to take part.',
+  lede: 'Send us an email to join.',
   title: 'Hartley Is in Alpha on macOS',
 }
 
