@@ -1420,7 +1420,7 @@ async fn an_item_no_model_answers_for_waits_longer_each_time_then_stops_until_a_
                 assert!(waits > 1e9, "stopped: {waits}");
                 break;
             }
-            let expected = 600.0 * f64::from(1 << (tried - 1));
+            let expected = 600.0 * f64::from(1_i32 << (tried - 1));
             assert!(
                 (expected - 60.0..=expected).contains(&waits),
                 "try {tried} waits {waits}, not {expected}"
