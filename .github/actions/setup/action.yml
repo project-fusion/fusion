@@ -48,6 +48,11 @@ runs:
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       with:
         bun-version: ${{ steps.bun.outputs.version }}
+        # **A job without dependencies downloads its own Bun.** The action keeps
+        # the program in the Actions cache, and any job on the same branch can
+        # write there, one that ran a hostile dependency included. The jobs that
+        # hold the publish identity are the ones without dependencies.
+        no-cache: ${{ inputs.dependencies != 'true' }}
 
     - name: Install dependencies
       if: inputs.dependencies == 'true'

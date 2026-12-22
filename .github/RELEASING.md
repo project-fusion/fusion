@@ -350,20 +350,28 @@ scripts in this repository, which import nothing from the registry. `promote`
 rewrites `bun.lock` with `--lockfile-only --ignore-scripts`, which installs
 nothing.
 
+**What passes between them is checked, since `pack` and `prove` can say
+anything.**
+
+- The version comes from `allocate`, as a job output named for the domain. It is
+  never read from an artifact, which any job in the run can write.
+- `publish` reads each tarball itself, with `read-tarball.mjs`, and refuses one
+  whose entries are not plain files under `package/`, or whose name, version,
+  sibling versions, or `publishConfig` is not this release's.
+- `promote` moves `latest` where `prove` finished with the version `allocate`
+  gave.
+- Jobs without dependencies download Bun each time. The other jobs keep it in
+  the Actions cache, which any job on the branch can write.
+
 **What this leaves.** A hostile dependency in `pack` can still change what goes
-into a tarball, since it builds the tarball. It cannot publish another version,
-move `latest`, or reach a package outside the release. `publish` refuses a tarball
-whose name, version, sibling versions, or `publishConfig` is not the one this
-release expects.
+into a tarball, since it builds the tarball. It cannot publish another version or
+reach a package outside the release.
 
-**An artifact carries each step to the next**, one for each domain: `allocated-`,
-`packed-`, `published-`, and `proved-`. A leg whose artifact is missing stops at
-the download, so a domain that failed goes no further and the other one goes on.
-
-**A failed job can be run again from GitHub, except `allocate` and `publish`.**
-Running `allocate` again spends another number. `publish` stops at the first
-package that is already on the registry, so choose "Re-run all jobs",
-which allocates a new number.
+**A failed job can be run again from GitHub.** `allocate` takes another number.
+`publish` stops at the first package that is already on the registry, so choose
+"Re-run all jobs", which allocates a new one. `prove` and `promote` go on with the
+number they had, and `promote` refuses a version older than the domain's last
+release.
 
 ## What packing needs
 
@@ -397,8 +405,9 @@ proved, and left at `next`: it exists, a consumer can install it by name, and
 `latest` still points where it did. The number is already burnt by the attempt
 tag, so stopping there costs nothing and repeats nothing.
 
-**A failed promotion can leave some packages moved.** The step stops at the first
-refusal, and the packages before it stay on the new version.
+**A failed promotion can leave some packages moved.** The step tries every
+package, names each one that refused, and fails. The others stay on the new
+version.
 
 ## Two traps in the runner setup
 

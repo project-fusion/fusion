@@ -62,6 +62,7 @@ import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { argument, flag } from '@fusion.dev/scripts/argv'
 import { minifyJson } from '@fusion.dev/scripts/minify-json'
+import { readManifest } from '@fusion.dev/scripts/read-tarball'
 import { stripMapComment } from '@fusion.dev/scripts/strip-map-comment'
 import { DOMAINS, domainOf, manifests, publishes, root } from '@fusion.dev/scripts/workspace'
 
@@ -631,9 +632,14 @@ const incomplete = (directory, manifest) => {
 /** The list `--pack` leaves beside the tarballs, and `--from` reads. */
 const PACKED = 'packed.json'
 
-/** The `package.json` inside a tarball. */
-const manifestIn = (tarball) =>
-  JSON.parse(run('tar', ['-xzOf', tarball, 'package/package.json'], root))
+/** The `package.json` npm will publish from a tarball, or a refusal of the tarball. */
+const manifestIn = (tarball) => {
+  try {
+    return readManifest(readFileSync(tarball))
+  } catch (error) {
+    return fail(`${tarball}: ${error.message}.`)
+  }
+}
 
 /**
  * Refuses a tarball that pins a sibling at another version: the stale-lockfile
@@ -767,6 +773,8 @@ const ready = tarballs.map(([name, tarball]) => [
     'publish',
     tarball,
     '--ignore-scripts',
+    '--registry',
+    'https://registry.npmjs.org/',
     '--tag',
     tag,
     '--access',
