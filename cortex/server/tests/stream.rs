@@ -28,6 +28,8 @@ const CORTEX: &str = "cortex-client";
 struct Platform {
     organization: Uuid,
     members: Mutex<HashMap<String, Role>>,
+    /// Whether the platform does not answer now.
+    away: std::sync::atomic::AtomicBool,
 }
 
 impl Platform {
@@ -46,6 +48,9 @@ impl Platform {
     }
 
     fn still_of(&self, account: &str, organization: Uuid) -> Result<Role, Refusal> {
+        if self.away.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(Refusal::unavailable("The platform is away."));
+        }
         if organization != self.organization {
             return Err(Refusal::forbidden("Not a member."));
         }
@@ -117,6 +122,7 @@ async fn world(recheck: Duration) -> Option<World> {
             ("bob".to_owned(), Role::Member),
             ("carol".to_owned(), Role::Admin),
         ])),
+        away: std::sync::atomic::AtomicBool::new(false),
     });
     let (keys, pkcs8) = Keys::generate("k1").unwrap();
     let server =
@@ -315,6 +321,23 @@ async fn a_stream_closes_when_its_person_is_removed_or_its_token_runs_out() {
         })
         .await;
         assert_eq!(seen.last().unwrap().1["why"], "removed");
+
+        // A platform that does not answer removes no one.
+        let still = world.token(Kind::View, "carol", chrono::Duration::minutes(10));
+        let mut body = world.open(&still, None).await;
+        let away = |to| {
+            world
+                .platform
+                .away
+                .store(to, std::sync::atomic::Ordering::SeqCst);
+        };
+        away(true);
+        let seen = events(&mut body, Duration::from_secs(5), |seen| {
+            seen.iter().any(|(name, _)| name == "closed")
+        })
+        .await;
+        away(false);
+        assert_eq!(seen.last().unwrap().1["why"], "unavailable");
 
         let short = world.token(Kind::View, "alice", chrono::Duration::seconds(1));
         let mut body = world.open(&short, None).await;
