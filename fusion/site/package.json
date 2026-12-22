@@ -17,6 +17,7 @@
     "faces": "bun scripts/build-faces.mjs",
     "frame": "bun scripts/build-frame.mjs",
     "hydration": "bun scripts/check-hydration.mjs",
+    "map-layers": "bun scripts/check-map-layers.mjs",
     "maplibre-copy": "bun scripts/copy-maplibre.mjs",
     "routes": "bun scripts/check-routes.mjs",
     "routes-check": "bun scripts/check-routes.mjs --check",
