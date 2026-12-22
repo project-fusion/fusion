@@ -67,8 +67,11 @@ describe('input time server output', () => {
     expect(partTag(ssr(field), 'trigger')).toContain('aria-expanded="false"')
   })
 
-  test('the picker ships inside it, rather than being built on hydration', () => {
-    expect(partTag(ssr(field), 'picker')).toContain('helix-time-picker')
+  /* A closed picker is hidden until a script opens it, and is about 990 nodes. */
+  test('the picker ships inside an open field, and a closed one ships without it', () => {
+    const open = html`<helix-time-input default-open label="Starts"></helix-time-input>`
+    expect(partTag(ssr(open), 'picker')).toContain('helix-time-picker')
+    expect(hasPart(ssr(field), 'picker')).toBe(false)
   })
 
   test('the host carries only what the consumer wrote', () => {
