@@ -1,12 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import {
-  currentReading,
-  internalsOf,
-  mount,
-  part,
-  registerDom,
-} from '@fusion.dev/helix-testing/dom'
+import { currentReading, hasState, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
 
 /** How long the readout waits for the keys to rest, read from core once the DOM is up. */
 let speakAfter = 0
@@ -492,37 +486,29 @@ describe('the slice, heard by the page', () => {
 })
 
 /* The slice shown and the empty ring could not be styled from outside: no
-   state said either. happy-dom has no `ElementInternals.states`, so the set
-   is supplied, as `field-invalid.dom.spec.ts` reads it. */
+   state said either. */
 describe('the states a stylesheet reads', () => {
-  const states = (host: HTMLElement): Set<string> => {
-    const internals = internalsOf(host)
-    if (!('states' in internals)) {
-      Object.defineProperty(internals, 'states', { value: new Set<string>() })
-    }
-    return internals.states as unknown as Set<string>
-  }
+  const states = (host: HTMLElement): string[] =>
+    ['active', 'empty'].filter((name) => hasState(host, name))
 
   test('are active while a slice is shown, and empty with nothing to draw', async () => {
     const host = (await chart(TRAFFIC, 'for="traffic"')) as HTMLElement & {
       pointer: { set: (at: number) => void }
       updateComplete: Promise<unknown>
     }
-    const set = states(host)
     host.pointer.set(1)
     await host.updateComplete
-    expect([...set]).toEqual(['active'])
+    expect(states(host)).toEqual(['active'])
     host.pointer.set(-1)
     await host.updateComplete
-    expect([...set]).toEqual([])
+    expect(states(host)).toEqual([])
     const empty = (await chart('', '')) as HTMLElement & {
       requestUpdate: () => void
       updateComplete: Promise<unknown>
     }
-    const none = states(empty)
     empty.requestUpdate()
     await empty.updateComplete
-    expect([...none]).toEqual(['empty'])
+    expect(states(empty)).toEqual(['empty'])
   })
 })
 

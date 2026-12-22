@@ -1,12 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import {
-  internalsOf,
-  part,
-  registerDom,
-  settle,
-  type Updatable,
-} from '@fusion.dev/helix-testing/dom'
+import { hasState, part, registerDom, settle, type Updatable } from '@fusion.dev/helix-testing/dom'
 import type { FilterSource, FilterSourceRequest, FilterSuggestion } from '../suggest.js'
 
 beforeAll(async () => {
@@ -62,8 +56,6 @@ const shown = (host: Field): string[] =>
   [...host.querySelectorAll('helix-headless-option')].map((option) => option.textContent ?? '')
 
 const live = (host: Field): string => part(host, 'live')?.textContent ?? ''
-
-const states = (host: Field): Set<string> => internalsOf(host).states as unknown as Set<string>
 
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
 
@@ -179,13 +171,13 @@ describe('a filter field with a source', () => {
         answer = resolve
       })
     await enter(host)
-    expect(states(host).has('loading')).toBe(true)
+    expect(hasState(host, 'loading')).toBe(true)
     expect((part(host, 'loading') as HTMLElement).hidden).toBe(false)
     expect(live(host)).toBe('Loading')
     answer(['open', 'closed'])
     await settle(host)
     await settle(host)
-    expect(states(host).has('loading')).toBe(false)
+    expect(hasState(host, 'loading')).toBe(false)
     expect(live(host)).toBe('2 suggestions')
   })
 
@@ -194,7 +186,7 @@ describe('a filter field with a source', () => {
     host.source = () => Promise.reject(new Error('offline'))
     await enter(host)
     await settle(host)
-    expect(states(host).has('loading')).toBe(false)
+    expect(hasState(host, 'loading')).toBe(false)
     expect(shown(host)).toEqual([])
   })
 

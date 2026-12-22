@@ -830,19 +830,15 @@ describe('a time picker in a page written in another language', () => {
 
 describe('a time picker’s states', () => {
   test('`blank` while no time is chosen', async () => {
-    const states = (host: Time) => internalsOf(host).states
     const empty = await picker()
-    expect(states(empty).has('blank')).toBe(true)
+    expect(hasState(empty, 'blank')).toBe(true)
     const chosen = await picker('value="09:15"')
-    expect(states(chosen).has('blank')).toBe(false)
+    expect(hasState(chosen, 'blank')).toBe(false)
   })
 
   test('`range-pending` while a range holds one time', async () => {
-    const states = (host: Time) => internalsOf(host).states
-    expect(states(await picker('mode="range" value="09:15"')).has('range-pending')).toBe(true)
-    expect(states(await picker('mode="range" value="09:15,10:00"')).has('range-pending')).toBe(
-      false,
-    )
+    expect(hasState(await picker('mode="range" value="09:15"'), 'range-pending')).toBe(true)
+    expect(hasState(await picker('mode="range" value="09:15,10:00"'), 'range-pending')).toBe(false)
   })
 })
 

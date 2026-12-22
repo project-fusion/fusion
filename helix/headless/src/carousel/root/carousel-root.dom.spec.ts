@@ -2,6 +2,7 @@ import '@fusion.dev/helix-testing/dom/register'
 import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
 import {
   hasLayout,
+  hasState,
   internalsOf,
   mount,
   part,
@@ -1022,9 +1023,7 @@ describe('a mouse dragging the track', () => {
     return track
   }
 
-  const dragging = (cal: Carousel): boolean =>
-    (internalsOf(cal) as ElementInternals & { states?: Set<string> })?.states?.has('dragging') ??
-    false
+  const dragging = (cal: Carousel): boolean => hasState(cal, 'dragging')
 
   test('turns snapping off for the length of the drag, under mouse-drag', async () => {
     const cal = await carousel('mouse-drag')

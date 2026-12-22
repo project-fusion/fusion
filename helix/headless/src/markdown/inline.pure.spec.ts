@@ -67,20 +67,31 @@ describe('parseInline, over text written to be slow or deep', () => {
       0,
     )
 
-  test('reads a long run of marks that close nothing at once', () => {
-    const start = performance.now()
-    for (const part of ['*a_ ', 'a** b* c_ ', '[a](b (c ', '[a](b', 'a]']) {
-      expect(textOf(parseInline(part.repeat(20_000))).length).toBeGreaterThan(0)
+  /* **By how the time grows, not by the clock.** Eight times the text takes
+     about eight times as long, and sixty-four times where a mark looks back
+     over the rest. A limit in milliseconds measured the machine: the same runs
+     took 0.15 seconds on a laptop and 2.1 on a CI runner. Processor time, since
+     time spent waiting for a busy machine is not time spent reading: measured
+     December 22, 2026, 9 to 11 alone and at most 18 beside 23 other runs. */
+  test('reads a long run of marks that close nothing in time that grows with its length', () => {
+    const read = (count: number): number => {
+      const start = process.cpuUsage().user
+      for (const whole of [
+        ...['*a_ ', 'a** b* c_ ', '[a](b (c ', '[a](b', 'a]', '\\``a'].map((part) =>
+          part.repeat(count),
+        ),
+        `${'[a](b (c '.repeat(count)}})`,
+        `${'!['.repeat(count * 3)}${'[a](b)'.repeat(count)}`,
+      ]) {
+        expect(textOf(parseInline(whole)).length).toBeGreaterThan(0)
+      }
+      return process.cpuUsage().user - start
     }
-    for (const whole of [
-      `${'[a](b (c '.repeat(20_000)})`,
-      '\\``a'.repeat(20_000),
-      `${'!['.repeat(60_000)}${'[a](b)'.repeat(20_000)}`,
-    ]) {
-      expect(textOf(parseInline(whole)).length).toBeGreaterThan(0)
-    }
-    expect(performance.now() - start).toBeLessThan(2000)
-  })
+    const best = (count: number): number => Math.min(read(count), read(count), read(count))
+    /* Read once first, so the short runs are not the ones that warm it up. */
+    read(2500)
+    expect(best(20_000) / best(2500)).toBeLessThan(32)
+  }, 30_000)
 
   test('reads no title in parentheses that holds another', () => {
     expect(parseInline('[a](b (c))')).toEqual([
