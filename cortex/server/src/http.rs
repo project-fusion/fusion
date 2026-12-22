@@ -1,6 +1,11 @@
 //! The HTTP service: requests in, JSON answers out.
 
-use std::{convert::Infallible, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    convert::Infallible,
+    sync::{Arc, Mutex, PoisonError},
+    time::Duration,
+};
 
 use http_body_util::{combinators::UnsyncBoxBody, BodyExt, Full, Limited};
 use hyper::{
@@ -65,8 +70,17 @@ pub const CONNECTIONS: usize = 1_000;
 /// The most requests that may write a service works on at once. Each goes on
 /// when its client hangs up, so its connection's place cannot count it, and
 /// a client that sends and hangs up again and again starts no more than
-/// these: past it, a request waits for one to end.
+/// these: past it, a request waits for one to end, for [`ROOM_WITHIN`].
 const WORKING: usize = 256;
+
+/// How long a request waits for one of the [`WORKING`] places before it is
+/// refused as `503 unavailable`, so those that wait never hold every
+/// connection.
+const ROOM_WITHIN: Duration = Duration::from_secs(5);
+
+/// The most of the [`WORKING`] places one organization's requests hold. Past
+/// it a request is refused at once, as one that waited would hold a place.
+const EACH: usize = 64;
 
 /// How long [`serve`] waits after a connection could not be accepted, as
 /// when the process has no files left to open.
@@ -93,9 +107,29 @@ pub struct Server {
     me: std::sync::OnceLock<std::sync::Weak<Server>>,
     /// Room for the requests that run in tasks of their own.
     working: Arc<tokio::sync::Semaphore>,
+    /// How many of those places each organization's requests hold.
+    shares: Mutex<HashMap<Uuid, usize>>,
     /// Where a client signs in and a person approves, where the host said
     /// so with [`Server::signing_in`].
     door: Option<Door>,
+}
+
+/// One of the places an organization's requests hold.
+struct Share<'a> {
+    shares: &'a Mutex<HashMap<Uuid, usize>>,
+    organization: Uuid,
+}
+
+impl Drop for Share<'_> {
+    fn drop(&mut self) {
+        let mut shares = self.shares.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(held) = shares.get_mut(&self.organization) {
+            *held -= 1;
+            if *held == 0 {
+                shares.remove(&self.organization);
+            }
+        }
+    }
 }
 
 /// What `GET /v1/sign-in` answers, but the client's id.
@@ -180,6 +214,7 @@ impl Server {
             kept: None,
             me: std::sync::OnceLock::new(),
             working: Arc::new(tokio::sync::Semaphore::new(WORKING)),
+            shares: Mutex::default(),
             door: None,
         }
     }
@@ -300,7 +335,12 @@ impl Server {
             return self.boxed(request).await;
         }
         // A client that hangs up here, waiting for room, has begun nothing.
-        let place = Arc::clone(&self.working).acquire_owned().await;
+        let room = Arc::clone(&self.working).acquire_owned();
+        let Ok(place) = tokio::time::timeout(ROOM_WITHIN, room).await else {
+            return refused(&Refusal::unavailable(
+                "Team memory is busy. Try again in a moment.",
+            ));
+        };
         let working = async move {
             let _place = place;
             me.boxed(request).await
@@ -321,6 +361,28 @@ impl Server {
                 ))
             }
         }
+    }
+
+    /// One of `organization`'s places, held until it is dropped.
+    ///
+    /// # Errors
+    ///
+    /// `429 too_many` past [`EACH`].
+    fn share(&self, organization: Uuid) -> Result<Share<'_>, Refusal> {
+        let mut shares = self.shares.lock().unwrap_or_else(PoisonError::into_inner);
+        let held = shares.entry(organization).or_default();
+        if *held >= EACH {
+            return Err(Refusal::new(
+                429,
+                "too_many",
+                "Your organization has too many requests under way. Try again in a moment.",
+            ));
+        }
+        *held += 1;
+        Ok(Share {
+            shares: &self.shares,
+            organization,
+        })
     }
 
     /// [`Server::answered`], laid out by itself. The compiler works out a
@@ -350,9 +412,18 @@ impl Server {
                         checked = Some(asking.elapsed());
                         match caller {
                             Ok(caller) => {
-                                let routed: Boxed<'_, _> =
-                                    Box::pin(self.route(route, &caller, &request));
-                                routed.await
+                                let share = match *method {
+                                    Method::GET => Ok(None),
+                                    _ => self.share(organization).map(Some),
+                                };
+                                match share {
+                                    Ok(_share) => {
+                                        let routed: Boxed<'_, _> =
+                                            Box::pin(self.route(route, &caller, &request));
+                                        routed.await
+                                    }
+                                    Err(refusal) => Err(refusal),
+                                }
                             }
                             Err(refusal) => Err(refusal),
                         }
@@ -1313,6 +1384,32 @@ mod tests {
         let answered = server.respond(exchange("goes on")).await;
         assert_eq!(answered.status(), StatusCode::UNAUTHORIZED);
         assert_eq!(server.working.available_permits(), WORKING);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_request_that_finds_no_room_is_refused_and_not_kept_waiting() {
+        let (_, server) = staged();
+        let most = u32::try_from(WORKING).unwrap();
+        let _busy = Arc::clone(&server.working)
+            .acquire_many_owned(most)
+            .await
+            .unwrap();
+        let answered = server.respond(exchange("waits")).await;
+        assert_eq!(answered.status(), StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    #[tokio::test]
+    async fn one_organization_never_holds_every_place() {
+        let (_, server) = staged();
+        let (full, other) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        let mut held: Vec<_> = (0..EACH).map(|_| server.share(full).unwrap()).collect();
+        let refused = server.share(full).err().expect("past its share");
+        assert_eq!((refused.status, refused.code), (429, "too_many"));
+        drop(server.share(other).expect("another has its own"));
+        held.pop();
+        drop(server.share(full).expect("one ended"));
+        held.clear();
+        assert!(server.shares.lock().unwrap().is_empty(), "none is kept");
     }
 
     #[tokio::test]

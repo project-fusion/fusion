@@ -5225,6 +5225,55 @@ async fn forgetting_an_edited_item_takes_the_text_it_replaced_and_its_details() 
 }
 
 #[tokio::test]
+async fn forgetting_a_person_or_a_call_takes_their_text_another_is_replacing() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let token = world.feed(100).await;
+        let from = |key: &str, text: &str, who: &str| json!([item(key, "pr", "helix", text, who)]);
+        let mut calls = Vec::new();
+        for (key, text, who) in [
+            ("pr:1", "Alice wrote one.", "github:alice"),
+            ("pr:1", "Dana wrote it between.", "github:dana"),
+            ("pr:1", "Bob wrote it again.", "github:bob"),
+            ("pr:2", "Alice wrote two.", "github:alice"),
+            ("pr:2", "Bob wrote two again.", "github:bob"),
+        ] {
+            let (status, answer) = world.sends(&token, from(key, text, who)).await;
+            assert_eq!(status, StatusCode::OK, "{answer}");
+            calls.push(answer["batch"].as_str().unwrap().to_owned());
+        }
+        let texts = || async {
+            let mut texts = Vec::new();
+            for id in store.authored("source:feed").await.unwrap() {
+                texts.push(store.episode(id).await.unwrap().unwrap().content);
+            }
+            texts
+        };
+        assert_eq!(texts().await.len(), 4, "both old texts wait to be settled");
+
+        let path = format!("sources/feed/batches/{}", calls[3]);
+        let (status, answer) = world
+            .call("page-carol", Method::DELETE, &path, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let left = texts().await;
+        assert_eq!(left.len(), 3, "{left:?}");
+        assert!(left.iter().all(|text| !text.contains("Alice wrote two")));
+
+        let path = "principals/github%3Aalice";
+        let (status, answer) = world
+            .call("page-carol", Method::DELETE, path, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let left = texts().await;
+        assert_eq!(left.len(), 2, "what Bob wrote stays: {left:?}");
+        assert!(left.iter().all(|text| text.contains("Bob")), "{left:?}");
+        assert_eq!(world.number(REPLACING).await, 0);
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn what_an_earlier_release_left_of_a_forgotten_item_goes() {
     within(|world| async move {
         let store = world.stores.store(world.organization).await.unwrap();

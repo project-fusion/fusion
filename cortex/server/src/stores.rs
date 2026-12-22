@@ -105,6 +105,7 @@ impl Stores {
         held.migrate(crate::requests::COMPONENT, crate::requests::STEPS)
             .await?;
         crate::trusted::prepare(&held).await?;
+        crate::sources::prepare(&held).await?;
         if let Err(refusal) = crate::sources::mend(&held).await {
             // Tried again when the store is next opened.
             crate::logged::line(&refusal.message);
