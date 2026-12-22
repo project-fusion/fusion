@@ -363,19 +363,26 @@
 }
 
 /* **The header stays in view under the masthead**, on the page's own ground so
-   the rows pass under it, with each plan's action in its column. */
+   the rows pass under it. */
 .table thead {
   inset-block-start: var(--helix-size-header);
   position: sticky;
   z-index: var(--helix-layer-raised);
 }
 
-/* Short, since it stays over the rows: the name and price at body size and
-   a small action, about 100 pixels in all. */
+/* Short, since it stays over the rows: the names alone, about 45 pixels. The
+   prices and the actions are the first row under it, and scroll away. */
 .table thead :is(th, td) {
   background-color: var(--helix-color-background);
-  border-block-end-color: var(--helix-color-border);
+  border-block-end-color: transparent;
   padding-block: var(--helix-space-sm);
+  vertical-align: bottom;
+}
+
+/* The names' row and this one read as one header until the names stick. */
+.table tbody .prices > td {
+  border-block-end-color: var(--helix-color-border);
+  padding-block: 0 var(--helix-space-sm);
   vertical-align: bottom;
 }
 
@@ -399,7 +406,7 @@
   margin-block-start: var(--helix-space-xs);
 }
 
-/* The corner holds the comparison's one line, under the limits' names. */
+/* The comparison's one line, over the limits' names. */
 .cornerNote {
   color: var(--helix-color-foreground-muted);
   font-size: var(--helix-text-sm);

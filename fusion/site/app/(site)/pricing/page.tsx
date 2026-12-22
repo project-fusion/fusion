@@ -226,14 +226,27 @@ export default function Page() {
                   ))}
                   <col className={styles.contactColumn} />
                 </colgroup>
-                {/* The header stays in view while the rows scroll under it,
-                    with each plan's action in its column. */}
+                {/* **The names alone stay in view**: with the prices and the
+                    actions in the same row, the header covered 107px of the
+                    rows it names. */}
                 <thead>
                   <tr>
-                    <td className={styles.cornerNote}>{COMPARE_NOTE}</td>
+                    <td />
                     {PLANS.map((plan, index) => (
                       <th data-lead={index === LEAD ? '' : undefined} key={plan.name} scope="col">
                         <span className={styles.columnName}>{plan.name}</span>
+                      </th>
+                    ))}
+                    <th scope="col">
+                      <span className={styles.columnName}>{CONTACT_COLUMN}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className={styles.prices}>
+                    <td className={styles.cornerNote}>{COMPARE_NOTE}</td>
+                    {PLANS.map((plan, index) => (
+                      <td data-lead={index === LEAD ? '' : undefined} key={plan.name}>
                         <span className={styles.columnPrice}>{quoted(index)}</span>
                         <a
                           className={styles.columnAction}
@@ -244,10 +257,9 @@ export default function Page() {
                         >
                           {SIGN_UP.action}
                         </a>
-                      </th>
+                      </td>
                     ))}
-                    <th scope="col">
-                      <span className={styles.columnName}>{CONTACT_COLUMN}</span>
+                    <td>
                       <span className={styles.columnPrice}>Contact us</span>
                       <Link
                         className={styles.columnAction}
@@ -258,10 +270,8 @@ export default function Page() {
                       >
                         Contact Us
                       </Link>
-                    </th>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
                   {LIMITS.map((limit) => (
                     <tr key={limit.name}>
                       <th scope="row">{limit.name}</th>
