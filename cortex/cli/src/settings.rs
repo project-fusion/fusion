@@ -57,7 +57,7 @@ pub struct File {
 }
 
 /// The flags and variables, before the config file fills what they leave out.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Given {
     pub base: Option<String>,
     pub config: Option<PathBuf>,

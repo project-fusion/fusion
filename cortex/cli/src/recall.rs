@@ -276,7 +276,13 @@ fn content(fact: &FactView) -> String {
 /// what it rests on between `<untrusted>` tags.
 pub fn place(out: &mut String, fact: &FactView, paint: Paint) {
     let _ = writeln!(out, "{}", paint.dim(&kept(fact)));
-    let _ = writeln!(out, "{}", marked(&fact.address, &content(fact)));
+    let _ = writeln!(out, "{}", block(fact));
+}
+
+/// One fact's text and what it rests on, between its `<untrusted>` tags.
+#[must_use]
+pub fn block(fact: &FactView) -> String {
+    marked(&fact.address, &content(fact))
 }
 
 /// Why a fact was left out.
