@@ -396,7 +396,7 @@
 }
 
 [part="control"]:focus-visible::-webkit-slider-thumb,
-[part="control"]:active::-webkit-slider-thumb {
+[part="control"]:is(:active, [data-held])::-webkit-slider-thumb {
   box-shadow:
     0 0 0 var(--helix-border-thick) var(--slider-thumb-ring-color, var(--helix-color-background)),
     var(--helix-shadow-md),
@@ -404,7 +404,7 @@
 }
 
 [part="control"]:focus-visible::-moz-range-thumb,
-[part="control"]:active::-moz-range-thumb {
+[part="control"]:is(:active, [data-held])::-moz-range-thumb {
   box-shadow:
     0 0 0 var(--helix-border-thick) var(--slider-thumb-ring-color, var(--helix-color-background)),
     var(--helix-shadow-md),
@@ -414,14 +414,14 @@
 /* **Held, the halo reaches a step further**, so a press reads past the hover:
    at the same width, 24% against the hover's 12% was taken for the same
    thumb by two scorers (round 17). After the focus rules, at their weight. */
-[part="control"]:active::-webkit-slider-thumb {
+[part="control"]:is(:active, [data-held])::-webkit-slider-thumb {
   box-shadow:
     0 0 0 var(--helix-border-thick) var(--slider-thumb-ring-color, var(--helix-color-background)),
     var(--helix-shadow-md),
     0 0 0 var(--helix-space-xs) var(--_slider-halo);
 }
 
-[part="control"]:active::-moz-range-thumb {
+[part="control"]:is(:active, [data-held])::-moz-range-thumb {
   box-shadow:
     0 0 0 var(--helix-border-thick) var(--slider-thumb-ring-color, var(--helix-color-background)),
     var(--helix-shadow-md),
@@ -560,12 +560,16 @@
   pointer-events: none;
 }
 
-:host([range]) [part="control"]::-webkit-slider-thumb {
-  pointer-events: auto;
-}
+/* On a touch screen the field takes the press on a thumb too. See
+   `PRESSES_RULE` in `helix/core`. */
+@media not (pointer: coarse) {
+  :host([range]) [part="control"]::-webkit-slider-thumb {
+    pointer-events: auto;
+  }
 
-:host([range]) [part="control"]::-moz-range-thumb {
-  pointer-events: auto;
+  :host([range]) [part="control"]::-moz-range-thumb {
+    pointer-events: auto;
+  }
 }
 
 /*

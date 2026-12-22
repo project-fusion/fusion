@@ -1,6 +1,7 @@
 import {
   AriaForwardController,
   customElement,
+  DRAGS_RULE,
   decimals,
   formatNumber,
   formatWords,
@@ -11,6 +12,7 @@ import {
   MixinControllerValue,
   MixinField,
   numberConverter,
+  PRESSES_RULE,
   reportValues,
   restoreValue,
   words,
@@ -87,6 +89,10 @@ const SLIDER_KEYS = new Set([
  *
  * Under `readonly` none of these move the thumb, and Tab still reaches it.
  *
+ * **Touch.** A swipe that starts on the slider and runs across the track
+ * scrolls the page and leaves the value as it was. A drag along the track moves
+ * the thumb.
+ *
  * Each thumb is an `<input type="range">` with `aria-valuetext` where the value
  * is formatted or worded. A range's thumbs say they stop at each other with
  * `aria-valuemin` and `aria-valuemax`.
@@ -117,7 +123,7 @@ const SLIDER_KEYS = new Set([
  * @event {HelixBeforeChangeEvent} helix-before-change - Fired as the value changes. Cancelable: call `preventDefault()` to keep the current value.
  * @event {Event} input - Fired after the value changes.
  *
- * @csspart control - The range input, one per thumb. On a range each carries `data-thumb`, `start`, `middle`, or `end`, and `data-index`, its place from the lowest.
+ * @csspart control - The range input, one per thumb. On a range each carries `data-thumb`, `start`, `middle`, or `end`, and `data-index`, its place from the lowest. It carries `data-held` while a press on the track holds its thumb.
  * @csspart feedback - The error message under the track.
  * @csspart field - The row that holds the control and its readout.
  * @csspart hint - The help text under the track, shown while there is no error.
@@ -155,6 +161,8 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
    * `registerWords('de', { 'helix-slider': { rangeText: '{start} bis {end}' } })`.
    */
   static words = 'helix-slider'
+
+  protected static override markRules = [DRAGS_RULE, PRESSES_RULE]
 
   /* A consumer's `aria-describedby` names ids in their own tree and the control
      is in this shadow root, so the reference has to be carried down as an
@@ -506,6 +514,7 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
     // Stopped for the reason `Input.handleInput` gives: the inner control's own
     // `input` is composed and would reach a consumer beside this element's.
     event.stopPropagation()
+    this.undone = undefined
     const control = event.target as HTMLInputElement
     /* Which of a range's thumbs moved, by its place from the lowest. */
     const at = Number(control.dataset.index ?? 0)
@@ -547,10 +556,32 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
   /** The pointer that is dragging, so a second finger neither moves nor ends the drag. */
   private dragPointer: number | undefined = undefined
 
-  /** Stops following the pointer that a press on a range's track started. */
+  /** The thumb a press on the track holds, by its place from the lowest, as `data-held`. */
+  @state()
+  private held: number | undefined = undefined
+
+  /** Stops following the pointer that a press on the track started. */
   private releaseTrack: (() => void) | undefined = undefined
 
-  /** Ends a drag when its pointer lifts, wherever it lifts. */
+  /** The value before the press, which a cancelled drag goes back to. */
+  private pressedFrom = ''
+
+  /**
+   * The value a cancelled drag went back to, until the next edit, so the
+   * `change` a native range still sends after the cancel is not relayed.
+   */
+  private undone: string | undefined = undefined
+
+  /**
+   * Ends a drag when its pointer lifts, wherever it lifts, or puts the value
+   * back when the browser cancels it.
+   *
+   * **A cancelled touch was a scroll.** The browser sends the press first and
+   * decides after a few pixels that the finger is panning the page, and by then
+   * the press has moved the thumb. Measured in Chromium before this: a swipe
+   * up the page from 80% of the track left a slider at 50 on 82, with a
+   * `change`.
+   */
   private readonly endDrag = (event?: PointerEvent): void => {
     if (event && event.pointerId !== this.dragPointer) {
       return
@@ -559,9 +590,28 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
     this.dragPointer = undefined
     window.removeEventListener('pointerup', this.endDrag)
     window.removeEventListener('pointercancel', this.endDrag)
+    if (event?.type === 'pointercancel' && this.value !== this.pressedFrom) {
+      this.requestValue(this.pressedFrom)
+      this.undone = this.value
+      /* The controls directly: a render between the press and the cancel may not
+         have run, and Lit would see no change to write. */
+      for (const input of this.renderRoot.querySelectorAll<HTMLInputElement>(
+        'input[part="control"]',
+      )) {
+        restoreValue(
+          input,
+          this.range ? String(this.points[Number(input.dataset.index)]) : this.value,
+        )
+      }
+    }
   }
 
-  private startDrag(pointer: number): void {
+  private startDrag(pointer: number, from: string): void {
+    this.undone = undefined
+    /* A second finger joins the first one's drag, and goes back as far. */
+    if (!this.dragging) {
+      this.pressedFrom = from
+    }
     this.dragging = true
     this.dragPointer = pointer
     window.addEventListener('pointerup', this.endDrag)
@@ -601,8 +651,12 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
     return this.settled(this.lowest + fraction * (this.highest - this.lowest))
   }
 
-  /** Moves one of a range's thumbs, kept between its neighbors, and says whether it moved. */
+  /** Moves a thumb, a range's kept between its neighbors, and says whether it moved. */
   private moveThumb(at: number, wanted: number): boolean {
+    if (!this.range) {
+      const next = String(wanted)
+      return next !== this.value && this.requestValue(next)
+    }
     const points = this.points
     const gap = this.gap
     const low = at > 0 ? (points[at - 1] ?? this.lowest) + gap : Number.NEGATIVE_INFINITY
@@ -614,10 +668,22 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
     return next !== points.join(',') && this.requestValue(next)
   }
 
+  /** Whether a pointer is over an input's box: beside it are the readout and the marks. */
+  private covers(input: HTMLElement, event: PointerEvent): boolean {
+    const box = input.getBoundingClientRect()
+    return (
+      event.clientX >= box.left &&
+      event.clientX <= box.right &&
+      event.clientY >= box.top &&
+      event.clientY <= box.bottom
+    )
+  }
+
   /**
-   * A press on the field: on a thumb, the start of the platform's own drag,
-   * and on a range's track, the nearest thumb taken to the point and dragged
-   * from there.
+   * A press on the field: on an input, the start of the platform's own drag,
+   * and anywhere else on the track, the nearest thumb taken to the point and
+   * dragged from there. That is a range's track, and on a touch screen every
+   * slider's, thumbs included. See `PRESSES_RULE`.
    *
    * **A range's inputs take presses on their thumbs only**, being stacked on
    * one track, so a press beside a thumb reached no input at all and did
@@ -631,12 +697,12 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
     }
     const inputs = [...this.renderRoot.querySelectorAll<HTMLInputElement>('input[part="control"]')]
     if (inputs.includes(event.composedPath()[0] as HTMLInputElement)) {
-      this.startDrag(event.pointerId)
+      this.startDrag(event.pointerId, this.value)
       return
     }
     const first = inputs[0]
     const field = event.currentTarget as HTMLElement
-    if (!this.range || !first) {
+    if (!first || (!this.range && !this.covers(first, event))) {
       return
     }
     const inset = this.thumbInset(field)
@@ -644,9 +710,10 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
     /* The nearest thumb, and of two at the same place the one the press is
        past, so a press above a closed range opens it upward. */
     let at = 0
-    this.points.forEach((one, index) => {
+    const points = this.range ? this.points : []
+    points.forEach((one, index) => {
       const distance = Math.abs(one - wanted)
-      const best = Math.abs((this.points[at] ?? 0) - wanted)
+      const best = Math.abs((points[at] ?? 0) - wanted)
       if (distance < best || (distance === best && wanted > one)) {
         at = index
       }
@@ -654,10 +721,17 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
     event.preventDefault()
     const before = this.value
     this.moveThumb(at, wanted)
+    this.held = at
     /* A pointer's focus, so no ring, as a press on the thumb itself draws
-       none. */
-    inputs[at]?.focus({ focusVisible: false, preventScroll: true } as FocusOptions)
-    this.startDrag(event.pointerId)
+       none. A finger's waits until it lifts, since until then it may be
+       scrolling the page past the slider. */
+    const focus = (): void =>
+      inputs[at]?.focus({ focusVisible: false, preventScroll: true } as FocusOptions)
+    const touch = event.pointerType === 'touch'
+    if (!touch) {
+      focus()
+    }
+    this.startDrag(event.pointerId, before)
     field.setPointerCapture?.(event.pointerId)
     const move = (next: PointerEvent): void => {
       if (next.pointerId === event.pointerId) {
@@ -665,19 +739,27 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
       }
     }
     /* `change` only where the press left another value, as a native range sends
-       it: a press on the thumb's own place, or one refused, changed nothing. */
+       it: a press on the thumb's own place, or one refused, changed nothing, and
+       a cancelled one was put back. */
     const end = (last: PointerEvent): void => {
       if (last.pointerId !== event.pointerId) {
         return
       }
       this.releaseTrack?.()
       this.endDrag(last)
+      if (last.type !== 'pointerup') {
+        return
+      }
+      if (touch) {
+        focus()
+      }
       if (this.value !== before) {
         this.announceChange()
       }
     }
     this.releaseTrack = () => {
       this.releaseTrack = undefined
+      this.held = undefined
       field.removeEventListener('pointermove', move)
       field.removeEventListener('pointerup', end)
       field.removeEventListener('pointercancel', end)
@@ -696,7 +778,7 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
   /** Relayed, because `change` does not cross a shadow boundary on its own. */
   private readonly handleChange = (event: Event): void => {
     event.stopPropagation()
-    if (!this.readOnly) {
+    if (!this.readOnly && this.value !== this.undone) {
       this.announceChange()
     }
   }
@@ -1060,6 +1142,7 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
         id=${ids[index] ?? nothing}
         data-thumb=${which}
         data-index=${index}
+        ?data-held=${this.held === index}
         type="range"
         style="--slider-from: ${this.along(start)}; --slider-to: ${this.along(end)}${this.axis}"
         min=${this.lowest}
@@ -1118,7 +1201,11 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
       @focusin=${this.handleFocusChange}
       @focusout=${this.handleFocusChange}
       @pointerdown=${this.handlePress}
+      data-drags=${
+        this.isDisabled || this.readOnly ? nothing : this.orientation === 'vertical' ? 'y' : 'x'
+      }
       data-markers=${this.markerValues.length > 0 ? '' : nothing}
+      data-presses
       data-range=${this.range ? '' : nothing}
       data-thumbs=${this.thumbContent ? '' : nothing}
       data-tooltip=${this.tooltip ? '' : nothing}
@@ -1131,6 +1218,7 @@ export class HelixHeadlessSlider extends MixinControllerValue(MixinField(HelixFo
           : html`<input
               part="control"
               id=${this.controlId}
+              ?data-held=${this.held === 0}
               type="range"
               style=${this.fillStyle}
               data-origin=${this.origin ?? nothing}

@@ -217,6 +217,18 @@ export const TOUCHES_RULE = '[data-touches]{touch-action:none}'
  * down the horizontal. `DragDismissController` marks the surface
  * `data-drags="x"` or `data-drags="y"` while it can be dragged, and takes the
  * mark off while it cannot, such as a closed drawer or one with
- * `swipe="false"`.
+ * `swipe="false"`. Slider marks its field with the axis of its track.
  */
 export const DRAGS_RULE = '[data-drags=x]{touch-action:pan-y}[data-drags=y]{touch-action:pan-x}'
+
+/**
+ * On a touch screen, hands every press on a native range to the box around it.
+ *
+ * **Safari's range keeps a touch that starts on its thumb.** The page cannot
+ * scroll from there whatever `touch-action` says, and a swipe across the track
+ * moves the value. A tap on the track does nothing. Measured in iOS 27. A
+ * component that follows the pointer itself marks the box `data-presses`, and
+ * the browser then reads the touch as it would on any other box. The range
+ * keeps its place in the Tab order, its keys, and its role.
+ */
+export const PRESSES_RULE = '@media (pointer:coarse){[data-presses] input{pointer-events:none}}'
