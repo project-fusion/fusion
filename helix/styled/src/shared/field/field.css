@@ -59,7 +59,9 @@
 }
 
 [part="hint"] {
-  color: var(--helix-color-foreground-muted);
+  /* A family that fades its whole host sets this while disabled, so the hint
+     stays readable through the fade. */
+  color: var(--_field-hint-color, var(--helix-color-foreground-muted));
 }
 
 /* Never beside the hint, always instead of it: the two are one line that changes

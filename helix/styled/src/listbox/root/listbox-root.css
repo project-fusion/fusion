@@ -88,6 +88,7 @@
  */
 :host(:disabled) {
   --_field-disabled-opacity: 1;
+  --_field-hint-color: var(--helix-color-foreground);
   opacity: var(--helix-opacity-disabled);
 }
 

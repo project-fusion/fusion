@@ -242,3 +242,19 @@ describe('a toggle that holds only an icon', () => {
     expect(hasState(host, 'icon-only')).toBe(false)
   })
 })
+
+describe('a toggle named by `aria-label`', () => {
+  test('gives the name to the button inside, and follows it', async () => {
+    const host = (await mount(
+      '<helix-headless-toggle aria-label="Desktop"><svg slot="start"></svg></helix-headless-toggle>',
+    )) as Toggle
+    const button = part(host, 'item') as HTMLElement
+    expect(button.getAttribute('aria-label')).toBe('Desktop')
+    host.setAttribute('aria-label', 'Phone')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(button.getAttribute('aria-label')).toBe('Phone')
+    host.removeAttribute('aria-label')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(button.hasAttribute('aria-label')).toBe(false)
+  })
+})
