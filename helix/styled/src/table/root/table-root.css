@@ -152,6 +152,12 @@
   outline-offset: calc(var(--helix-size-focus-offset) * -1);
 }
 
+/* Outside the box where the headings stick, since they are drawn over a ring
+   inside it. */
+:host([windowed]:state(scroll-focused)) {
+  outline-offset: var(--helix-size-focus-offset);
+}
+
 /* **The headings take the fill `--table-heading-background-color` names**,
    at rest as well as while windowed, relayed into each column's box. Unset, it
    is no fill, and a windowed table gives it the page's background below. The
