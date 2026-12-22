@@ -62,6 +62,12 @@ describe('isometricDriver', () => {
     expect(svg.getAttribute('viewBox')?.split(' ')).toHaveLength(4)
   })
 
+  test('its words keep their own spacing, whatever the page sets', () => {
+    const { svg } = drawn()
+    expect(svg.getAttribute('letter-spacing')).toBe('normal')
+    expect(svg.getAttribute('word-spacing')).toBe('normal')
+  })
+
   test('draws each note as a solid, back to front, a block where the note gives no shape', () => {
     const { layer } = drawn()
     const solids = [...layer('notes').children]
