@@ -56,6 +56,28 @@ pub trait Store: Send + Sync {
     /// [`Embedding::check`].
     async fn assert_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<()>;
 
+    /// Adds a fact read out of the episodes it is derived from, as
+    /// [`Store::assert_fact`] does, where the store still holds every one of
+    /// them, and returns whether it did.
+    ///
+    /// **An episode forgotten while a model read it is not written back.** The
+    /// check and the write are one transaction, so a forget comes before both
+    /// or after both.
+    ///
+    /// # Errors
+    ///
+    /// As [`Store::assert_fact`].
+    async fn derive_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<bool>;
+
+    /// Adds `episode` to the sources of `fact`'s lineage, as
+    /// [`Store::add_source`] does, where the store still holds the episode,
+    /// and returns whether it did.
+    ///
+    /// # Errors
+    ///
+    /// As [`Store::add_source`].
+    async fn derive_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool>;
+
     /// Sets the embedding of the fact `fact`, replacing any it had, as
     /// [`Memory::set_embedding`] does, and returns whether the store held the
     /// fact.
@@ -297,6 +319,19 @@ impl Store for InMemory {
         Ok(())
     }
 
+    async fn derive_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<bool> {
+        checked(fact)?;
+        let mut memory = self.lock()?;
+        if !memory.holds_all(&fact.derived_from) {
+            return Ok(false);
+        }
+        if memory.facts().iter().any(|held| held.id == fact.id) {
+            return Err(Error::Storage(format!("fact {} is already held", fact.id)));
+        }
+        memory.assert_fact(fact.clone(), supersedes);
+        Ok(true)
+    }
+
     async fn set_embedding(&self, fact: Id, embedding: &Embedding) -> Result<bool> {
         embedding.check()?;
         Ok(self.lock()?.set_embedding(fact, embedding.clone()))
@@ -364,6 +399,11 @@ impl Store for InMemory {
 
     async fn add_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
         Ok(self.lock()?.add_source(fact, episode, node))
+    }
+
+    async fn derive_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
+        let mut memory = self.lock()?;
+        Ok(memory.holds_all(&[episode]) && memory.add_source(fact, episode, node))
     }
 
     async fn mark_consolidated(&self, episodes: &[Id]) -> Result<()> {
@@ -1189,41 +1229,40 @@ mod sqlite {
         }
     }
 
-    #[async_trait]
-    impl Store for Sqlite {
-        async fn record(&self, episode: &Episode) -> Result<()> {
-            sqlx::query(
-                "INSERT INTO episodes
-                     (id, trace, node, occurred_at, content, scope, scope_name, trust, author)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    impl Sqlite {
+        /// Whether the store holds every episode in `episodes`.
+        async fn holds_all(
+            connection: &mut sqlx::SqliteConnection,
+            episodes: &[Id],
+        ) -> Result<bool> {
+            let missing: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM json_each(?)
+                 WHERE value NOT IN (SELECT id FROM episodes)",
             )
-            .bind(episode.id.to_string())
-            .bind(episode.trace_id.to_string())
-            .bind(episode.node.map(|node| node.to_string()))
-            .bind(written(episode.occurred_at))
-            .bind(&episode.content)
-            .bind(episode.scope.kind())
-            .bind(episode.scope.name())
-            .bind(episode.trust.as_str())
-            .bind(&episode.author)
-            .execute(&self.pool)
+            .bind(listed(episodes))
+            .fetch_one(connection)
             .await
-            .map_err(|error| match error {
-                sqlx::Error::Database(database) if database.is_unique_violation() => {
-                    Error::Storage(format!("episode {} is already held", episode.id))
-                }
-                other => storage(other),
-            })?;
-            Ok(())
+            .map_err(storage)?;
+            Ok(missing == 0)
         }
 
-        async fn assert_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<()> {
+        /// Adds `fact`, and where it is `derived`, only while every episode it
+        /// is derived from is held.
+        async fn put_fact(
+            &self,
+            fact: &Fact,
+            supersedes: Option<Id>,
+            derived: bool,
+        ) -> Result<bool> {
             super::checked(fact)?;
             let mut transaction = self
                 .pool
                 .begin_with("BEGIN IMMEDIATE")
                 .await
                 .map_err(storage)?;
+            if derived && !Self::holds_all(&mut *transaction, &fact.derived_from).await? {
+                return Ok(false);
+            }
             let trust = Self::trust_of(&mut *transaction, &fact.derived_from)
                 .await?
                 .unwrap_or(fact.trust);
@@ -1296,7 +1335,125 @@ mod sqlite {
                     .await
                     .map_err(storage)?;
             }
-            transaction.commit().await.map_err(storage)
+            transaction.commit().await.map_err(storage)?;
+            Ok(true)
+        }
+
+        /// Adds `episode` to the sources of `fact`'s lineage, and where it is
+        /// `derived`, only while the episode is held.
+        async fn put_source(
+            &self,
+            fact: Id,
+            episode: Id,
+            node: Option<Id>,
+            derived: bool,
+        ) -> Result<bool> {
+            let mut transaction = self
+                .pool
+                .begin_with("BEGIN IMMEDIATE")
+                .await
+                .map_err(storage)?;
+            if derived && !Self::holds_all(&mut *transaction, &[episode]).await? {
+                return Ok(false);
+            }
+            let links = Self::chain(&mut *transaction, fact).await?;
+            let Some(head) = super::head(&links, fact) else {
+                return Ok(false);
+            };
+            let (head, episode) = (head.to_string(), episode.to_string());
+            let sourced: i64 =
+                sqlx::query_scalar("SELECT COUNT(*) FROM sources WHERE fact = ? AND episode = ?")
+                    .bind(&head)
+                    .bind(&episode)
+                    .fetch_one(&mut *transaction)
+                    .await
+                    .map_err(storage)?;
+            if sourced == 0 {
+                sqlx::query(
+                    "INSERT INTO sources (fact, position, episode)
+                     SELECT ?, COALESCE(MAX(position) + 1, 0), ? FROM sources WHERE fact = ?",
+                )
+                .bind(&head)
+                .bind(&episode)
+                .bind(&head)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage)?;
+            }
+            sqlx::query("DELETE FROM reinforcements WHERE fact = ? AND episode = ?")
+                .bind(&head)
+                .bind(&episode)
+                .execute(&mut *transaction)
+                .await
+                .map_err(storage)?;
+            let row = sqlx::query("SELECT scope, scope_name, trust FROM facts WHERE id = ?")
+                .bind(&head)
+                .fetch_one(&mut *transaction)
+                .await
+                .map_err(storage)?;
+            let before = scope(&row)?;
+            let added = Self::scope_of(&mut *transaction, &[parse(&episode)?]).await?;
+            let narrowed = added
+                .and_then(|added| Scope::narrowest([&before, &added]))
+                .unwrap_or(before);
+            let source = Self::trust_of(&mut *transaction, &[parse(&episode)?])
+                .await?
+                .unwrap_or_default();
+            let raised = trust(&row)?.unwrap_or_default().max(source);
+            sqlx::query(
+                "UPDATE facts SET scope = ?, scope_name = ?, node = COALESCE(?, node), trust = ?,
+                     updated_at = CASE WHEN ? THEN ? ELSE updated_at END
+                 WHERE id = ?",
+            )
+            .bind(narrowed.kind())
+            .bind(narrowed.name())
+            .bind(node.map(|node| node.to_string()))
+            .bind(raised.as_str())
+            .bind(source > Trust::Untrusted)
+            .bind(written(crate::now()))
+            .bind(&head)
+            .execute(&mut *transaction)
+            .await
+            .map_err(storage)?;
+            transaction.commit().await.map_err(storage)?;
+            Ok(true)
+        }
+    }
+
+    #[async_trait]
+    impl Store for Sqlite {
+        async fn record(&self, episode: &Episode) -> Result<()> {
+            sqlx::query(
+                "INSERT INTO episodes
+                     (id, trace, node, occurred_at, content, scope, scope_name, trust, author)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(episode.id.to_string())
+            .bind(episode.trace_id.to_string())
+            .bind(episode.node.map(|node| node.to_string()))
+            .bind(written(episode.occurred_at))
+            .bind(&episode.content)
+            .bind(episode.scope.kind())
+            .bind(episode.scope.name())
+            .bind(episode.trust.as_str())
+            .bind(&episode.author)
+            .execute(&self.pool)
+            .await
+            .map_err(|error| match error {
+                sqlx::Error::Database(database) if database.is_unique_violation() => {
+                    Error::Storage(format!("episode {} is already held", episode.id))
+                }
+                other => storage(other),
+            })?;
+            Ok(())
+        }
+
+        async fn assert_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<()> {
+            self.put_fact(fact, supersedes, false).await.map(drop)
+        }
+
+        async fn derive_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<bool> {
+            self.put_fact(fact, supersedes, true).await
         }
 
         async fn reinforce(&self, fact: Id, episode: Id) -> Result<bool> {
@@ -1533,72 +1690,11 @@ mod sqlite {
         }
 
         async fn add_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
-            let mut transaction = self
-                .pool
-                .begin_with("BEGIN IMMEDIATE")
-                .await
-                .map_err(storage)?;
-            let links = Self::chain(&mut *transaction, fact).await?;
-            let Some(head) = super::head(&links, fact) else {
-                return Ok(false);
-            };
-            let (head, episode) = (head.to_string(), episode.to_string());
-            let sourced: i64 =
-                sqlx::query_scalar("SELECT COUNT(*) FROM sources WHERE fact = ? AND episode = ?")
-                    .bind(&head)
-                    .bind(&episode)
-                    .fetch_one(&mut *transaction)
-                    .await
-                    .map_err(storage)?;
-            if sourced == 0 {
-                sqlx::query(
-                    "INSERT INTO sources (fact, position, episode)
-                     SELECT ?, COALESCE(MAX(position) + 1, 0), ? FROM sources WHERE fact = ?",
-                )
-                .bind(&head)
-                .bind(&episode)
-                .bind(&head)
-                .execute(&mut *transaction)
-                .await
-                .map_err(storage)?;
-            }
-            sqlx::query("DELETE FROM reinforcements WHERE fact = ? AND episode = ?")
-                .bind(&head)
-                .bind(&episode)
-                .execute(&mut *transaction)
-                .await
-                .map_err(storage)?;
-            let row = sqlx::query("SELECT scope, scope_name, trust FROM facts WHERE id = ?")
-                .bind(&head)
-                .fetch_one(&mut *transaction)
-                .await
-                .map_err(storage)?;
-            let before = scope(&row)?;
-            let added = Self::scope_of(&mut *transaction, &[parse(&episode)?]).await?;
-            let narrowed = added
-                .and_then(|added| Scope::narrowest([&before, &added]))
-                .unwrap_or(before);
-            let source = Self::trust_of(&mut *transaction, &[parse(&episode)?])
-                .await?
-                .unwrap_or_default();
-            let raised = trust(&row)?.unwrap_or_default().max(source);
-            sqlx::query(
-                "UPDATE facts SET scope = ?, scope_name = ?, node = COALESCE(?, node), trust = ?,
-                     updated_at = CASE WHEN ? THEN ? ELSE updated_at END
-                 WHERE id = ?",
-            )
-            .bind(narrowed.kind())
-            .bind(narrowed.name())
-            .bind(node.map(|node| node.to_string()))
-            .bind(raised.as_str())
-            .bind(source > Trust::Untrusted)
-            .bind(written(crate::now()))
-            .bind(&head)
-            .execute(&mut *transaction)
-            .await
-            .map_err(storage)?;
-            transaction.commit().await.map_err(storage)?;
-            Ok(true)
+            self.put_source(fact, episode, node, false).await
+        }
+
+        async fn derive_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
+            self.put_source(fact, episode, node, true).await
         }
 
         async fn mark_consolidated(&self, episodes: &[Id]) -> Result<()> {
@@ -1711,6 +1807,7 @@ pub(crate) mod conformance {
     pub(crate) async fn run(store: &dyn Store) {
         an_episode_keeps_its_trust_and_author(store).await;
         a_fact_takes_the_highest_trust_of_its_sources(store).await;
+        a_derived_fact_needs_every_episode_it_was_read_from(store).await;
         a_less_trusted_fact_contests_a_more_trusted_one(store).await;
         an_untrusted_source_leaves_a_facts_age(store).await;
         forgetting_a_source_recomputes_a_facts_trust(store).await;
@@ -2473,6 +2570,28 @@ pub(crate) mod conformance {
             "an episode recorded with a trust needs no assessing"
         );
         store.forget(trace).await.unwrap();
+    }
+
+    /// Forgetting an episode while a model reads it leaves nothing of it.
+    async fn a_derived_fact_needs_every_episode_it_was_read_from(store: &dyn Store) {
+        let trace = Id::new();
+        let kept = record_trusted(store, "derived: kept", trace, Trust::Workspace).await;
+        let gone = record_trusted(store, "derived: gone", trace, Trust::Workspace).await;
+        let fact = Fact::new("derived: from the kept one", vec![kept.id], 0.5);
+        assert!(store.derive_fact(&fact, None).await.unwrap());
+        store.forget_episode(gone.id).await.unwrap();
+
+        for sources in [vec![gone.id], vec![kept.id, gone.id]] {
+            let late = Fact::new("derived: too late", sources, 0.5);
+            assert!(!store.derive_fact(&late, Some(fact.id)).await.unwrap());
+            assert!(held(store, late.id).await.is_none());
+        }
+        assert!(!store.derive_source(fact.id, gone.id, None).await.unwrap());
+        let fact = held(store, fact.id).await.unwrap();
+        assert_eq!(fact.derived_from, [kept.id]);
+        assert_eq!(fact.superseded_by, None);
+        store.forget_episode(kept.id).await.unwrap();
+        assert!(held(store, fact.id).await.is_none());
     }
 
     async fn a_fact_takes_the_highest_trust_of_its_sources(store: &dyn Store) {
@@ -3260,6 +3379,14 @@ mod tests {
 
         async fn add_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
             self.0.add_source(fact, episode, node).await
+        }
+
+        async fn derive_fact(&self, fact: &Fact, supersedes: Option<Id>) -> Result<bool> {
+            self.0.derive_fact(fact, supersedes).await
+        }
+
+        async fn derive_source(&self, fact: Id, episode: Id, node: Option<Id>) -> Result<bool> {
+            self.0.derive_source(fact, episode, node).await
         }
 
         async fn mark_consolidated(&self, episodes: &[Id]) -> Result<()> {

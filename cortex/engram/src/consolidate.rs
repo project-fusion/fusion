@@ -364,6 +364,7 @@ impl Batch<'_> {
         schema: &Schema,
         pass: &mut Consolidation,
     ) -> Result<()> {
+        let before = pass.nodes.len();
         // An episode without a node of its own is shown by a source node that
         // names it, so `why()` reaches it either way.
         let shown: Vec<Id> = self
@@ -397,6 +398,15 @@ impl Batch<'_> {
                     return Ok(());
                 }
             };
+        // An episode forgotten while the model read it takes the whole reply
+        // with it: the prompt holds its text, so no node of this batch is kept.
+        // The other episodes wait for the next pass.
+        for id in &ids {
+            if self.store.episode(*id).await?.is_none() {
+                pass.nodes.truncate(before);
+                return Ok(());
+            }
+        }
         pass.nodes.extend(extraction.nodes);
 
         let mut held: Held = self
@@ -514,11 +524,14 @@ impl Batch<'_> {
             parents.extend(*node);
             let recorded = memory_node(*fact, parents, pass);
             for (episode, _) in added {
-                self.store
-                    .add_source(*fact, episode, Some(recorded))
-                    .await?;
-                sources.push(episode);
-                pass.sourced.push((*fact, episode));
+                if self
+                    .store
+                    .derive_source(*fact, episode, Some(recorded))
+                    .await?
+                {
+                    sources.push(episode);
+                    pass.sourced.push((*fact, episode));
+                }
             }
             *node = Some(recorded);
             return Ok(None);
@@ -537,13 +550,16 @@ impl Batch<'_> {
         parents.extend(rests_on.iter().map(|(_, shown)| *shown));
         fact.node = Some(memory_node(fact.id, parents, pass));
         fact.embedding = vectors.and_then(|vectors| vectors.get(statement).cloned());
-        if self.quoted {
+        let supersedes = if self.quoted {
             fact.contests = contradicted.map(|old| old.id);
-            self.store.assert_fact(&fact, None).await?;
+            None
         } else {
-            self.store
-                .assert_fact(&fact, contradicted.map(|old| old.id))
-                .await?;
+            contradicted.map(|old| old.id)
+        };
+        // An episode forgotten since the check above leaves no fact behind.
+        if !self.store.derive_fact(&fact, supersedes).await? {
+            pass.nodes.pop();
+            return Ok(None);
         }
         pass.asserted.push(fact.id);
         match contradicted {

@@ -1,8 +1,8 @@
 //! The consolidation pass, on a scripted model, against both stores.
 
 use fusion_cortex_core::{
-    provider::{Block, Response, Scripted, Stop, Usage},
-    Id,
+    provider::{Block, Events, Provider, Request, Response, Scripted, Stop, Usage},
+    Id, Result,
 };
 use fusion_cortex_engram::{
     consolidate::{consolidate, Consolidation, Options},
@@ -33,6 +33,57 @@ async fn stores() -> Vec<(&'static str, Box<dyn Store>)> {
         ("in memory", Box::new(InMemory::new())),
         ("sqlite", Box::new(Sqlite::in_memory().await.unwrap())),
     ]
+}
+
+/// A model whose reply arrives after `gone` was forgotten.
+struct Slow<'a> {
+    gone: Id,
+    model: Scripted,
+    store: &'a dyn Store,
+}
+
+#[async_trait::async_trait]
+impl Provider for Slow<'_> {
+    fn id(&self) -> &str {
+        self.model.id()
+    }
+
+    fn is_local(&self) -> bool {
+        true
+    }
+
+    async fn stream(&self, request: &Request) -> Result<Events> {
+        self.store.forget_episode(self.gone).await?;
+        self.model.stream(request).await
+    }
+}
+
+#[tokio::test]
+async fn an_episode_forgotten_while_the_model_reads_it_does_not_come_back() {
+    for (name, store) in stores().await {
+        let store = store.as_ref();
+        let gone = Episode::new("The codename is marmalade.", Id::new());
+        let kept = Episode::new("Standup is at nine.", Id::new());
+        for episode in [&gone, &kept] {
+            store.record(episode).await.unwrap();
+        }
+        let slow = Slow {
+            gone: gone.id,
+            model: scripted(&[
+                r#"{"facts":[{"statement":"The codename is marmalade.","confidence":0.9,"episodes":[1]}]}"#,
+            ]),
+            store,
+        };
+        let pass = consolidate(&slow, store, &Options::default())
+            .await
+            .unwrap();
+        assert!(current(store).await.is_empty(), "{name}");
+        let kept_nodes = serde_json::to_string(&pass.nodes).unwrap();
+        assert!(!kept_nodes.contains("marmalade"), "{name}: {kept_nodes}");
+        let waiting = store.unconsolidated().await.unwrap();
+        assert_eq!(waiting.len(), 1, "{name}: the other episode waits");
+        assert_eq!(waiting[0].id, kept.id, "{name}");
+    }
 }
 
 /// A trace holding every node the passes wrote, and a session's own nodes.

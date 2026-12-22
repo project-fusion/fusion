@@ -362,6 +362,14 @@ impl Memory {
         id
     }
 
+    /// Whether this memory holds every episode in `episodes`.
+    #[must_use]
+    pub fn holds_all(&self, episodes: &[Id]) -> bool {
+        episodes
+            .iter()
+            .all(|id| self.episodes.iter().any(|episode| episode.id == *id))
+    }
+
     /// The highest trust of the episodes in `sources` this memory holds.
     fn trust_of(&self, sources: &[Id]) -> Option<Trust> {
         Trust::highest(
