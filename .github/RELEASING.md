@@ -355,9 +355,12 @@ anything.**
 
 - The version comes from `allocate`, as a job output named for the domain. It is
   never read from an artifact, which any job in the run can write.
-- `publish` reads each tarball itself, with `read-tarball.mjs`, and refuses one
-  whose entries are not plain files under `package/`, or whose name, version,
-  sibling versions, or `publishConfig` is not this release's.
+- `publish` reads each tarball itself, with `read-tarball.mjs`. It refuses one
+  whose entries are not plain files under `package/`, or whose `package.json` is
+  not this checkout's with the release's version. It then publishes a new tarball
+  written from what it read.
+- `prove` installs the version it was given by number, so a proof that runs again
+  later cannot test a newer release.
 - `promote` moves `latest` where `prove` finished with the version `allocate`
   gave.
 - Jobs without dependencies download Bun each time. The other jobs keep it in
@@ -365,7 +368,9 @@ anything.**
 
 **What this leaves.** A hostile dependency in `pack` can still change what goes
 into a tarball, since it builds the tarball. It cannot publish another version or
-reach a package outside the release.
+reach a package outside the release. One that also runs in `prove` can say a
+release is proved when it is not, so the proof finds mistakes and is no defense
+against an attack.
 
 **A failed job can be run again from GitHub.** `allocate` takes another number.
 `publish` stops at the first package that is already on the registry, so choose

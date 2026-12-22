@@ -165,7 +165,9 @@ if (registryTag !== undefined) {
       }
       continue
     }
-    dependencies[name] = registryTag
+    /* The version where one is given: `next` can have moved to a later release
+       by the time a proof runs again, and that is not the one it answers for. */
+    dependencies[name] = expected ?? registryTag
     packed.push(name)
   }
 }
@@ -415,6 +417,10 @@ for (const name of packed) {
     continue
   }
   const manifest = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'))
+  if (expected !== undefined && manifest.version !== expected) {
+    problems.push(`${name}: installed ${manifest.version}, and this proof is of ${expected}.`)
+    continue
+  }
 
   for (const field of ['dependencies', 'peerDependencies']) {
     for (const [dependency, range] of Object.entries(manifest[field] ?? {})) {
