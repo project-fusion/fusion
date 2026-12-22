@@ -72,12 +72,12 @@ ${RADAR.frames.map((one) => `      ${one}`).join('\n')}
 </helix-map>`
 
 /**
- * A band's cells, two by two on a wide card: each thing's name, what it does,
+ * A band's cells, two or three to a row on a wide card: each thing's name, what it does,
  * and what you write for it, set as code.
  */
 function Features({ features }: { features: readonly MapFeature[] }) {
   return (
-    <div className={styles.mapsFeatures}>
+    <div className={styles.mapsFeatures} data-thirds={features.length % 3 === 0 ? '' : undefined}>
       {features.map((feature) => (
         <helix-flex class={styles.mapsFeature} direction="column" gap="sm" key={feature.title}>
           <Claim>{feature.title}</Claim>
@@ -214,11 +214,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
               <Eyebrow>{points?.kicker}</Eyebrow>
               <SectionTitle>{points?.title}</SectionTitle>
               <Lede>{points?.body?.[0]}</Lede>
-              <Snippet code={POINTS_MARKUP} label="The markup" language="html" wrap />
             </helix-flex>
-            <div className={band.bandSection}>
+            <div className={`${band.bandSection} ${band.bandShown}`}>
               <MapsPoints credit={credit} />
             </div>
+            <helix-flex class={`${band.bandSection} ${band.bandCode}`} direction="column" gap="md">
+              <Snippet code={POINTS_MARKUP} label="The markup" language="html" wrap />
+            </helix-flex>
           </div>
         </Band>
 
@@ -239,11 +241,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
               <Eyebrow>{terrain?.kicker}</Eyebrow>
               <SectionTitle>{terrain?.title}</SectionTitle>
               <Lede>{terrain?.body?.[0]}</Lede>
-              <Snippet code={TERRAIN_MARKUP} label="The markup" language="html" wrap />
             </helix-flex>
-            <div className={band.bandSection}>
+            <div className={`${band.bandSection} ${band.bandShown}`}>
               <MapsTerrain />
             </div>
+            <helix-flex class={`${band.bandSection} ${band.bandCode}`} direction="column" gap="md">
+              <Snippet code={TERRAIN_MARKUP} label="The markup" language="html" wrap />
+            </helix-flex>
           </div>
         </Band>
 
@@ -264,14 +268,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
               <Eyebrow>{radar?.kicker}</Eyebrow>
               <SectionTitle>{radar?.title}</SectionTitle>
               <Lede>{radar?.body?.[0]}</Lede>
+            </helix-flex>
+            <div className={`${band.bandSection} ${band.bandShown}`}>
+              <MapsRadar />
+            </div>
+            <helix-flex class={`${band.bandSection} ${band.bandCode}`} direction="column" gap="md">
               <Snippet code={RADAR_MARKUP} label="The markup" language="html" wrap />
               <helix-text emphasis="muted" scale="caption">
                 {radar?.body?.[1]}
               </helix-text>
             </helix-flex>
-            <div className={band.bandSection}>
-              <MapsRadar />
-            </div>
           </div>
         </Band>
 
