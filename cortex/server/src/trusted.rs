@@ -785,14 +785,13 @@ pub async fn rehold(
         });
         if still {
             if let Some(authorizer) = authorizer {
-                match decides(authorizer, organization, &one.enabled_by, &mut roles).await {
-                    Some(answer) => still = answer,
+                let role = decides(authorizer, organization, &one.enabled_by, &mut roles).await;
+                let Some(answer) = role else {
                     // The platform did not answer: asked again next pass.
-                    None => {
-                        left += 1;
-                        continue;
-                    }
-                }
+                    left += 1;
+                    continue;
+                };
+                still = answer;
             }
         }
         // An item forgotten or removed by any path is no longer raised.
@@ -816,12 +815,11 @@ pub async fn rehold(
             }
             continue;
         }
-        let contested = match &outranked {
-            Some(outranked) => outranked.contains(&one.episode),
-            None => {
-                left += usize::from(still);
-                false
-            }
+        let contested = if let Some(outranked) = &outranked {
+            outranked.contains(&one.episode)
+        } else {
+            left += usize::from(still);
+            false
         };
         if still && !contested {
             continue;

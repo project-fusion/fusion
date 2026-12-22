@@ -1159,3 +1159,97 @@ async fn a_newer_pin_never_replaces_a_more_trusted_one() {
         "a policy-trusted pin is contested, not replaced"
     );
 }
+
+/// A model that forgets the first of an author's episodes in `at` before it
+/// answers, as a person may while a pass reads them.
+struct Forgetful {
+    at: Mutex<Option<(Arc<Stores>, Uuid)>>,
+    then: Scripted,
+}
+
+#[async_trait]
+impl Provider for Forgetful {
+    fn id(&self) -> &str {
+        self.then.id()
+    }
+
+    fn is_local(&self) -> bool {
+        true
+    }
+
+    async fn stream(
+        &self,
+        request: &fusion_cortex_core::provider::Request,
+    ) -> fusion_cortex_core::Result<fusion_cortex_core::provider::Events> {
+        let at = self.at.lock().unwrap().take();
+        if let Some((stores, organization)) = at {
+            let store = stores.store(organization).await?;
+            let first = store.authored("account:alice").await?[0];
+            store.forget(first).await?;
+        }
+        self.then.stream(request).await
+    }
+}
+
+#[tokio::test]
+async fn an_episode_forgotten_as_the_model_reads_it_leaves_the_rest_for_the_next_pass() {
+    let model = Arc::new(Forgetful {
+        at: Mutex::new(None),
+        then: Scripted::new(
+            MODEL,
+            vec![
+                Ok(reply(FRIDAYS)),
+                Ok(reply(
+                    r#"{"facts": [{"statement": "Deploys are on Fridays.", "confidence": 0.9, "episodes": [1]}]}"#,
+                )),
+            ],
+        ),
+    });
+    let models = Arc::new(Scripts {
+        provider: Some(model.clone()),
+        embedder: Arc::new(
+            embed::Scripted::new(MODEL, 2).with("Deploys are on Fridays.", vec![1.0, 0.0]),
+        ),
+    });
+    within(Arc::clone(&models), |world| async move {
+        world.share("alice", "We ship on Fridays.").await;
+        world.share("alice", "Friday is release day.").await;
+        *model.at.lock().unwrap() = Some((Arc::clone(&world.stores), world.organization));
+        let ledger = Arc::new(Recording::default());
+        let worker = world.worker(models, ledger.clone());
+        let store = world.stores.store(world.organization).await.unwrap();
+
+        assert_eq!(
+            worker.pass(world.organization).await.unwrap(),
+            Pass::Dropped
+        );
+        assert!(
+            store.current_facts().await.unwrap().is_empty(),
+            "a reply to a forgotten text writes nothing"
+        );
+        ledger.each_once();
+        assert!(
+            ledger
+                .calls
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|(_, call)| *call == "settle"),
+            "the call was made, so it is paid for"
+        );
+
+        sql(
+            &world,
+            "UPDATE episodes SET claimed_until = NULL WHERE claimed_by IS NULL",
+        )
+        .await;
+        let Pass::Consolidated { episodes, asserted } =
+            worker.pass(world.organization).await.unwrap()
+        else {
+            panic!("the other episode is read by the next pass");
+        };
+        assert_eq!((episodes.len(), asserted.len()), (1, 1));
+        ledger.each_once();
+    })
+    .await;
+}

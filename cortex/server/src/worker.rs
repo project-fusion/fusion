@@ -143,8 +143,8 @@ pub enum Pass {
     /// The episodes wait, for the reason given: the hour's limit, no model,
     /// no balance, or a busy store.
     Waiting(&'static str),
-    /// The lease lapsed while it worked: what it did not finish, the next
-    /// claimant does.
+    /// The lease lapsed while it worked, or an episode was forgotten as the
+    /// model read it: what it did not finish, a later pass does.
     Dropped,
     /// Nothing waited to be consolidated, and the pass gave `facts` facts
     /// vectors from the organization's embedding model, as after a change
@@ -318,6 +318,7 @@ impl Worker {
         crate::logged::doing(organization, "a worker's pass", self.passing(organization)).await
     }
 
+    #[allow(clippy::too_many_lines, reason = "one pass, in its order")]
     async fn passing(&self, organization: Uuid) -> Result<Pass> {
         let store = self.stores.store(organization).await?;
         self.sweep(&store, organization).await?;

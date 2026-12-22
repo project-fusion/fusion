@@ -3582,6 +3582,7 @@ impl Postgres {
 
     /// Adds `fact`, and where it is `derived`, only while every episode it is
     /// derived from is held.
+    #[allow(clippy::too_many_lines, reason = "one write, in its order")]
     async fn put_fact(&self, fact: &Fact, supersedes: Option<Id>, derived: bool) -> Result<bool> {
         super::checked(fact)?;
         let mut transaction = self.write().await?;
@@ -3687,6 +3688,7 @@ impl Postgres {
 
     /// Adds `episode` to the sources of `fact`'s lineage, and where it is
     /// `derived`, only while the episode is held.
+    #[allow(clippy::too_many_lines, reason = "one write, in its order")]
     async fn put_source(
         &self,
         fact: Id,

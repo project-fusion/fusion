@@ -3,7 +3,13 @@
 //! They need `CORTEX_POSTGRES_URL` to name a database whose login is a
 //! superuser, as CI's is, and skip without.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::HashMap,
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    },
+};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Duration, Utc};
@@ -47,6 +53,8 @@ const SIGN_INS: &[&str] = &[
 struct Platform {
     organization: Uuid,
     roles: HashMap<String, Role>,
+    /// The most facts the organization's plan keeps.
+    facts: Arc<AtomicUsize>,
 }
 
 impl Platform {
@@ -134,7 +142,7 @@ impl Authorizer for Platform {
         Ok(Organization {
             id: organization,
             embedding_model: None,
-            facts: 10_000,
+            facts: self.facts.load(Ordering::SeqCst),
         })
     }
 }
@@ -189,6 +197,7 @@ struct World {
     stores: Arc<Stores>,
     organization: Uuid,
     tokens: HashMap<String, String>,
+    facts: Arc<AtomicUsize>,
 }
 
 async fn world(keeping: bool) -> Option<World> {
@@ -212,6 +221,7 @@ async fn world(keeping: bool) -> Option<World> {
     let organization = Uuid::now_v7();
     let stores = Arc::new(Stores::new(database));
     stores.provision(organization).await.unwrap();
+    let facts = Arc::new(AtomicUsize::new(10_000));
     let platform = Arc::new(Platform {
         organization,
         roles: HashMap::from([
@@ -220,6 +230,7 @@ async fn world(keeping: bool) -> Option<World> {
             ("carol".to_owned(), Role::Admin),
             ("dana".to_owned(), Role::Owner),
         ]),
+        facts: Arc::clone(&facts),
     });
     let server = Server::new(
         platform,
@@ -257,6 +268,7 @@ async fn world(keeping: bool) -> Option<World> {
         stores,
         organization,
         tokens,
+        facts,
     })
 }
 
@@ -380,6 +392,60 @@ impl World {
             .await
             .unwrap();
         transaction.commit().await.unwrap();
+    }
+
+    /// Runs `statements`, which take no value, in the organization's
+    /// schema, as its role.
+    async fn run(&self, statements: String) {
+        let held = self.stores.held(self.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(statements))
+            .execute(&mut *transaction)
+            .await
+            .unwrap();
+        transaction.commit().await.unwrap();
+    }
+
+    /// Makes every `change` (`INSERT`, `UPDATE` or `DELETE`) of `table` fail,
+    /// as a database that stops part way through a call does.
+    async fn failing(&self, change: &str, table: &str) {
+        self.run(format!(
+            "CREATE FUNCTION stop_{table}() RETURNS trigger LANGUAGE plpgsql
+                 AS $$ BEGIN RAISE EXCEPTION 'stopped'; END $$;
+             CREATE TRIGGER stop BEFORE {change} ON {table}
+                 FOR EACH ROW EXECUTE FUNCTION stop_{table}()"
+        ))
+        .await;
+    }
+
+    /// Lets `table` change again after [`World::failing`].
+    async fn mended(&self, table: &str) {
+        self.run(format!(
+            "DROP TRIGGER stop ON {table}; DROP FUNCTION stop_{table}()"
+        ))
+        .await;
+    }
+
+    /// Approves the source `feed` for `helix`'s pull requests, `hourly` an
+    /// hour, and returns a token that writes as it.
+    async fn feed(&self, hourly: u32) -> String {
+        let approval =
+            json!({ "scopes": ["helix"], "kinds": ["pr"], "writer": "owner", "hourly": hourly });
+        let (status, answer) = self
+            .call("page-carol", Method::PUT, "sources/feed", approval)
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        self.source_token("cli-carol", "feed").await.unwrap()
+    }
+
+    async fn sends(&self, token: &str, items: Value) -> (StatusCode, Value) {
+        self.call_with(
+            token,
+            Method::POST,
+            "sources/feed/episodes",
+            json!({ "items": items }),
+        )
+        .await
     }
 
     async fn done(self) {
@@ -1286,6 +1352,7 @@ async fn sweep(world: &World) -> Pass {
     let platform = Arc::new(Platform {
         organization: world.organization,
         roles: HashMap::new(),
+        facts: Arc::clone(&world.facts),
     });
     Worker::new(
         "sweeper",
@@ -3595,6 +3662,7 @@ async fn raise_unchecked(world: &World, carol: Role, consolidated: &[Id], apart:
     let platform = Platform {
         organization: world.organization,
         roles: HashMap::from([("carol".to_owned(), carol)]),
+        facts: Arc::clone(&world.facts),
     };
     let store = world.stores.store(world.organization).await.unwrap();
     let held = world.stores.held(world.organization).unwrap();
@@ -3704,6 +3772,7 @@ async fn a_trust_policy_raises_only_an_answers_source_and_turning_it_off_holds_t
             .call("page-carol", Method::PUT, "sources/answers/trusted", trust(json!(["answer"])))
             .await;
         assert_eq!((status, answer["trusted_kinds"].clone()), (StatusCode::OK, json!(["answer"])), "{answer}");
+        assert_eq!(answer["waiting_to_lower"], json!(0), "{answer}");
 
         assert!(
             raise_after_a_pass(&world, Role::Member, &pass, &pass).await.is_empty(),
@@ -4542,6 +4611,312 @@ async fn a_compact_graph_names_what_a_fact_replaced_by_id_and_repeats_no_lineage
         );
         for fact in graph["facts"].as_array().unwrap() {
             assert_eq!(fact.get("sources"), None, "sources once, in why");
+        }
+    })
+    .await;
+}
+
+/// Two pull requests as `feed` sends them.
+fn two_changes() -> Value {
+    json!([
+        item("pr:1", "pr", "helix", "Change one.", "github:alice"),
+        item("pr:2", "pr", "helix", "Change two.", "github:alice"),
+    ])
+}
+
+#[tokio::test]
+async fn two_approvals_at_once_write_one_request_once() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        for round in 0..5 {
+            let request = world
+                .ask("cli-alice", &format!("Round {round} is on Friday."))
+                .await;
+            let (one, other) = tokio::join!(
+                world.approve("page-alice", request),
+                world.approve("page-alice", request)
+            );
+            let mut statuses = [one.0, other.0];
+            statuses.sort();
+            assert_eq!(statuses, [StatusCode::OK, StatusCode::CONFLICT]);
+            assert_eq!(
+                store.episodes().await.unwrap().len(),
+                round + 1,
+                "the one refused takes nothing back"
+            );
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_withdrawal_and_an_approval_at_once_agree_on_what_is_written() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let mut written = 0;
+        for round in 0..5 {
+            let request = world.ask("cli-alice", &format!("Round {round}.")).await;
+            let path = format!("requests/{request}");
+            let (approved, withdrawn) = tokio::join!(
+                world.approve("page-alice", request),
+                world.call("page-alice", Method::DELETE, &path, json!({}))
+            );
+            assert_ne!(
+                approved.0 == StatusCode::OK,
+                withdrawn.0 == StatusCode::OK,
+                "one of the two happened: {approved:?} {withdrawn:?}"
+            );
+            written += usize::from(approved.0 == StatusCode::OK);
+            assert_eq!(store.episodes().await.unwrap().len(), written);
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn an_approval_that_fails_part_way_leaves_the_request_waiting() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let request = world.ask("cli-alice", "Deploys are on Fridays.").await;
+        world.failing("UPDATE", "requests").await;
+        let (status, answer) = world.approve("page-alice", request).await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
+        assert!(store.episodes().await.unwrap().is_empty());
+        world.mended("requests").await;
+        assert_eq!(world.approve("page-alice", request).await.0, StatusCode::OK);
+        assert_eq!(store.episodes().await.unwrap().len(), 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_sources_call_that_fails_part_way_writes_nothing_and_counts_nothing() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let token = world.feed(2).await;
+        world.failing("INSERT", "source_items").await;
+        let (status, answer) = world.sends(&token, two_changes()).await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
+        assert!(
+            !answer.to_string().contains("stopped"),
+            "the database's words stay on the log: {answer}"
+        );
+        assert!(store.authored("source:feed").await.unwrap().is_empty());
+        world.mended("source_items").await;
+        let (status, answer) = world.sends(&token, two_changes()).await;
+        assert_eq!(status, StatusCode::OK, "the hour still has room: {answer}");
+        assert_eq!(answer["written"], json!(2), "{answer}");
+        assert_eq!(store.authored("source:feed").await.unwrap().len(), 2);
+        let (status, answer) = world.sends(&token, two_changes()).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(answer["skipped"], json!(2), "sent again, nothing is new");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn two_calls_at_once_never_pass_a_sources_limit() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let token = world.feed(2).await;
+        let one = json!([
+            item("pr:3", "pr", "helix", "Change three.", "github:alice"),
+            item("pr:4", "pr", "helix", "Change four.", "github:alice"),
+        ]);
+        let (first, second) =
+            tokio::join!(world.sends(&token, two_changes()), world.sends(&token, one));
+        let through = [&first, &second]
+            .iter()
+            .filter(|(status, _)| *status == StatusCode::OK)
+            .count();
+        assert_eq!(through, 1, "{first:?} {second:?}");
+        assert_eq!(store.authored("source:feed").await.unwrap().len(), 2);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_forget_that_fails_part_way_leaves_items_whole_and_is_asked_again() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let token = world.feed(100).await;
+        let (_, sent) = world.sends(&token, two_changes()).await;
+        let batch = sent["batch"].as_str().unwrap().to_owned();
+        let removals = json!({ "keys": ["pr:1", "pr:2"] });
+        world.failing("DELETE", "source_items").await;
+        let (status, answer) = world
+            .call_with(
+                &token,
+                Method::POST,
+                "sources/feed/removals",
+                removals.clone(),
+            )
+            .await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
+        for path in [
+            format!("sources/feed/batches/{batch}"),
+            "principals/github%3Aalice".to_owned(),
+        ] {
+            let (status, answer) = world
+                .call("page-carol", Method::DELETE, &path, json!({}))
+                .await;
+            assert_eq!(
+                status,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "{path}: {answer}"
+            );
+        }
+        assert_eq!(
+            store.authored("source:feed").await.unwrap().len(),
+            2,
+            "each item keeps its episode with its row"
+        );
+        world.mended("source_items").await;
+
+        let (status, answer) = world
+            .call_with(&token, Method::POST, "sources/feed/removals", removals)
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(answer["removed"], json!(2), "asked again, it finishes");
+        assert!(store.authored("source:feed").await.unwrap().is_empty());
+        let (_, answer) = world.sends(&token, two_changes()).await;
+        assert_eq!(answer["written"], json!(2), "no row was left: {answer}");
+        let (status, answer) = world
+            .call(
+                "page-carol",
+                Method::DELETE,
+                "principals/github%3Aalice",
+                json!({}),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert!(
+            store.authored("source:feed").await.unwrap().is_empty(),
+            "an encoded principal is read as the one it names"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_policy_raises_only_a_checked_fact_and_a_later_contest_lowers_it() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let held = world.stores.held(world.organization).unwrap();
+        let workflow = "project-fusion/console/.github/workflows/answers.yml";
+        let approval = json!({ "scopes": ["helix"], "kinds": ["answer"], "writer": "github", "repository": "123", "workflow": workflow, "environment": "memory-feed" });
+        let (status, answer) = world
+            .call("page-carol", Method::PUT, "sources/answers", approval)
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let run = format!("gh|123|{workflow}@refs/heads/main|schedule|memory-feed");
+        let token = world.run_token(&run, "answers").await.unwrap();
+        let items = json!({ "items": [item("answer:1", "answer", "helix", "Ship the map on Friday.", "person:owner")] });
+        let (status, answer) = world
+            .call_with(&token, Method::POST, "sources/answers/episodes", items)
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let (status, answer) = world
+            .call(
+                "page-carol",
+                Method::PUT,
+                "sources/answers/trusted",
+                json!({ "kinds": ["answer"] }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let episode = store.authored("source:answers").await.unwrap()[0];
+        let scope = Scope::Project("helix".to_owned());
+        let ships =
+            Fact::new("The map ships on Friday.", vec![episode], 0.5).within(scope.clone());
+        store.assert_fact(&ships, None).await.unwrap();
+
+        let raised = raise_unchecked(&world, Role::Admin, &[episode], &[episode]).await;
+        assert!(raised.is_empty(), "no contest check has finished");
+        let trust = || async { store.fact(ships.id).await.unwrap().unwrap().trust };
+        assert_eq!(trust().await, Trust::Untrusted, "it stays held");
+        // A later pass, which consolidated nothing, finds it checked.
+        assert_eq!(
+            raise_after_a_pass(&world, Role::Admin, &[], &[]).await,
+            [episode]
+        );
+        assert_eq!(trust().await, Trust::Tool);
+        let platform = Platform {
+            organization: world.organization,
+            roles: HashMap::from([("carol".to_owned(), Role::Admin)]),
+            facts: Arc::clone(&world.facts),
+        };
+        let again = || trusted::rehold(&held, &store, Some(&platform), world.organization);
+        assert_eq!(again().await.lowered, 0, "nothing contests it");
+
+        let said = Episode::new("No: the map ships on Monday.", Id::new())
+            .within(scope.clone())
+            .trusted(Trust::Person)
+            .by("account:alice");
+        store.record(&said).await.unwrap();
+        let monday = Fact::new("The map ships on Monday.", vec![said.id], 0.9).within(scope);
+        store.assert_fact(&monday, None).await.unwrap();
+        assert!(store.contest(ships.id, monday.id).await.unwrap());
+        let lowered = again().await;
+        assert_eq!((lowered.lowered, lowered.left), (1, Some(0)));
+        assert_eq!(trust().await, Trust::Untrusted, "a person says otherwise");
+        assert!(
+            raise_after_a_pass(&world, Role::Admin, &[episode], &[episode])
+                .await
+                .is_empty(),
+            "and it is not raised again while the contest is open"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn an_organization_at_its_limit_of_facts_takes_nothing_new() {
+    within(|world| async move {
+        let token = world.feed(100).await;
+        let waiting = world.ask("cli-alice", "This one waited already.").await;
+        a_fact(&world, "alice", "share", "Deploys are on Fridays.").await;
+        world.facts.store(1, Ordering::SeqCst);
+        let ask = json!({ "purpose": "share", "items": [{ "text": "One more.", "scope": { "kind": "organization" } }] });
+        let (status, answer) = world
+            .call("cli-alice", Method::POST, "requests", ask.clone())
+            .await;
+        assert_eq!(status, StatusCode::CONFLICT, "{answer}");
+        assert_eq!(answer["error"]["code"], "full", "{answer}");
+        let (status, answer) = world.sends(&token, two_changes()).await;
+        assert_eq!(status, StatusCode::CONFLICT, "{answer}");
+        assert_eq!(answer["error"]["code"], "full", "{answer}");
+        assert_eq!(
+            world.approve("page-alice", waiting).await.0,
+            StatusCode::OK,
+            "what a person was asked before is still theirs to answer"
+        );
+        world.facts.store(2, Ordering::SeqCst);
+        let (status, _) = world
+            .call("cli-alice", Method::POST, "requests", ask)
+            .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let (status, _) = world.sends(&token, two_changes()).await;
+        assert_eq!(status, StatusCode::OK);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_text_with_an_unseen_character_and_a_broken_cursor_are_bad_requests() {
+    within(|world| async move {
+        for text in ["Deploys\0 are on Fridays.", "Deploys\u{E0041} are on Fridays."] {
+            let ask = json!({ "purpose": "share", "items": [{ "text": text, "scope": { "kind": "organization" } }] });
+            let (status, answer) = world
+                .call("cli-alice", Method::POST, "requests", ask)
+                .await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+        }
+        for path in ["facts?after=soon", "facts?most=-1", "graph?after=soon", "graph?most=x"] {
+            let (status, answer) = world
+                .call("page-bob", Method::GET, path, json!({}))
+                .await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{path}: {answer}");
         }
     })
     .await;

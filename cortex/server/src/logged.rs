@@ -112,7 +112,7 @@ fn said(error: &(dyn StdError + 'static)) -> String {
             ("constraint", database.constraint()),
         ] {
             if let Some(name) = name {
-                said.push_str(&format!(", {what} {name}"));
+                said.extend([", ", what, " ", name]);
             }
         }
         said.push_str(": ");

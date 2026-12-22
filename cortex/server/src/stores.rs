@@ -92,7 +92,7 @@ impl Stores {
         }
         drop(kept);
         if opened.is_err() {
-            self.let_go(organization, cell);
+            self.let_go(organization, &cell);
         }
         opened
     }
@@ -121,14 +121,14 @@ impl Stores {
     /// Takes `organization`'s empty cell out of the map where no one else
     /// holds it, so an id asked for with no store there, which a stranger may
     /// send, leaves nothing behind.
-    fn let_go(&self, organization: Uuid, cell: Cell) {
+    fn let_go(&self, organization: Uuid, cell: &Cell) {
         let mut cells = self.cells();
         let ours = cells
             .get(&organization)
-            .is_some_and(|kept| Arc::ptr_eq(kept, &cell));
+            .is_some_and(|kept| Arc::ptr_eq(kept, cell));
         // The map's own and this one: a cell is only ever handed out under
         // the lock held here.
-        let unused = Arc::strong_count(&cell) == 2;
+        let unused = Arc::strong_count(cell) == 2;
         let empty = cell.try_lock().is_ok_and(|kept| kept.is_none());
         if ours && unused && empty {
             cells.remove(&organization);
@@ -170,7 +170,7 @@ impl Stores {
         let cell = self.cells().get(&organization).cloned();
         if let Some(cell) = cell {
             *cell.lock().await = None;
-            self.let_go(organization, cell);
+            self.let_go(organization, &cell);
         }
         if let Ok(mut builds) = self.indexing.lock() {
             builds.remove(&organization);
@@ -327,7 +327,7 @@ impl Stores {
         *kept = None;
         let removed = self.dropped(organization).await;
         drop(kept);
-        self.let_go(organization, cell);
+        self.let_go(organization, &cell);
         removed
     }
 
@@ -392,5 +392,38 @@ impl Stores {
             .await
             .map_err(failed)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn one_organizations_slow_open_holds_no_other() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(std::time::Duration::from_millis(50))
+            .connect_lazy("postgres://nobody@127.0.0.1:1/nothing")
+            .unwrap();
+        let stores = Stores::new(Database::new(pool, false));
+        let (slow, other) = (Uuid::now_v7(), Uuid::now_v7());
+        let cell = stores.cell(slow);
+        let opening = cell.lock().await;
+        let wait = std::time::Duration::from_secs(5);
+        let opened = tokio::time::timeout(wait, stores.store(other)).await;
+        assert!(
+            opened.expect("the other is not waited for").is_err(),
+            "no database is there"
+        );
+        tokio::time::timeout(wait, stores.forget(other))
+            .await
+            .expect("nor is it to forget another");
+        drop(opening);
+        drop(cell);
+        assert!(stores.store(slow).await.is_err());
+        assert!(
+            stores.cells().is_empty(),
+            "an id with no store leaves nothing behind"
+        );
     }
 }
