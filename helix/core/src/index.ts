@@ -583,6 +583,7 @@ export {
   pressedOwnControl,
   refocusWithin,
 } from './utils/focusable-elements/focusable-elements.js'
+export { fragmentId } from './utils/fragment-id/fragment-id.js'
 export {
   afterLinkFollowed,
   followLink,

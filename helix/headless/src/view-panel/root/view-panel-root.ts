@@ -1,12 +1,14 @@
 import {
   customElement,
+  deepActiveElement,
+  deepContains,
   formatWords,
   HelixElement,
   MIRROR_RULE,
   words,
 } from '@fusion.dev/helix-core'
 import { caretRight } from '@fusion.dev/helix-icons'
-import { nothing, type TemplateResult } from 'lit'
+import { nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js'
 import { html } from 'lit/static-html.js'
@@ -47,7 +49,8 @@ const closable = (element: Element): element is Closable =>
  *
  * The panel lists Filters, Sort, Columns, and Export, each with what it holds
  * now, such as "Status, Amount" or "Due, descending". A press opens that
- * section in the panel, and Back returns to the list. A section with nothing
+ * section in the panel and moves focus to Back, and Back returns to the list
+ * and to the section's button. A section with nothing
  * slotted is left out, except Sort, which the panel draws itself from the
  * table's `sortable` columns. Reset clears the search, the filters, and the
  * sort. Show closes the drawer or the dialog the panel is in, with how many
@@ -181,6 +184,9 @@ export class HelixHeadlessViewPanel extends HelixElement {
   @state()
   private opened: Section | undefined = undefined
 
+  /** Whether the next render moves focus with the section, since the button pressed is hidden by it. */
+  private movesFocus = false
+
   protected readonly binding = new TableBinding(this)
 
   /** The bound table, once it is in the tree. */
@@ -196,7 +202,30 @@ export class HelixHeadlessViewPanel extends HelixElement {
 
   /** Opens one section in the panel, or returns to the list with nothing. */
   openSection(section: Section | undefined): void {
+    const active = deepActiveElement()
+    this.movesFocus ||= active !== null && deepContains(this, active)
     this.opened = section
+  }
+
+  /** A press on a section or on Back, which takes focus with it in a browser that gives a pressed button none. */
+  private goTo(section: Section | undefined): void {
+    this.movesFocus = true
+    this.openSection(section)
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed)
+    const before = (changed as Map<PropertyKey, unknown>).get('opened')
+    if (!this.movesFocus) {
+      return
+    }
+    this.movesFocus = false
+    if (before === this.opened || !(changed as Map<PropertyKey, unknown>).has('opened')) {
+      return
+    }
+    this.renderRoot
+      .querySelector<HTMLElement>(this.opened ? '[part="back"]' : `[data-section="${before}"]`)
+      ?.focus()
   }
 
   /** Clears the search, the filters, and the sort, as Reset does. */
@@ -320,7 +349,7 @@ export class HelixHeadlessViewPanel extends HelixElement {
     return html`<div part="header">
         ${
           opened
-            ? html`<button part="back" type="button" @click=${() => this.openSection(undefined)}>${this.backLabel}</button>`
+            ? html`<button part="back" type="button" @click=${() => this.goTo(undefined)}>${this.backLabel}</button>`
             : html`<span part="title">${this.label || this.fallbackLabel}</span>`
         }
         <button part="reset" type="button" @click=${() => this.reset()}>${this.resetLabel}</button>
@@ -330,7 +359,7 @@ export class HelixHeadlessViewPanel extends HelixElement {
         ${sections.map(
           (
             section,
-          ) => html`<button part="section" type="button" @click=${() => this.openSection(section)}>
+          ) => html`<button part="section" type="button" data-section=${section} @click=${() => this.goTo(section)}>
             <span part="section-name">${names[section]}</span>
             ${table && view ? html`<span part="summary">${this.summary(section, table, view)}</span>` : nothing}
             <svg aria-hidden="true" data-mirror fill="currentColor" part="section-mark" viewBox=${caretRight.viewBox}>${unsafeSVG(caretRight.content)}</svg>

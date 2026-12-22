@@ -3,6 +3,7 @@ import {
   anchorElement,
   auditEntry,
   auditWrapped,
+  composing,
   customElement,
   DrilldownController,
   deepActiveElement,
@@ -1249,6 +1250,10 @@ export class HelixHeadlessMenu extends MixinCollection(MixinControllerOpen(Helix
        on a right-to-left page the left arrow opens and the right comes back. */
     const along = inlineStep(this, event.key)
 
+    /* An input method takes the arrows, Enter and Escape for its own candidates. */
+    if (composing(event)) {
+      return
+    }
     /* The keys the filter field answers, and Escape over a filter, which
        empties it before the next one goes back or closes. */
     if (this.filters?.keydown(event, items, at)) {

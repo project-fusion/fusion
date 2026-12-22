@@ -2,6 +2,8 @@ import {
   customElement,
   formatWords,
   HelixElement,
+  keyClaimed,
+  repeat,
   ToolbarController,
   words,
 } from '@fusion.dev/helix-core'
@@ -15,6 +17,8 @@ import type { HelixHeadlessQuickFilter } from '../filter/quick-filter.js'
 /** A preset the row draws: one written as a child, or one kept in browser storage. */
 interface Preset {
   count?: number | undefined
+  /** What the preset is known by between renders, so removing one keeps the others' buttons. */
+  key: unknown
   label: string
   saved: boolean
   view: PartialView
@@ -55,7 +59,8 @@ const storage = (): Storage | undefined => {
  * and drawn after your presets, and a saved preset can be removed.
  *
  * The buttons are one tab stop, and the arrow keys, Home, and End move among
- * them, as in a toolbar.
+ * them, as in a toolbar. Delete or Backspace on a saved preset removes it, and
+ * focus moves to the preset after it, or to the last one.
  *
  * @since 0.238.0
  * @status experimental
@@ -162,11 +167,12 @@ export class HelixHeadlessQuickFilters extends HelixElement {
       )
       .map((child) => ({
         count: child.count,
+        key: child,
         label: child.textContent?.trim() ?? '',
         saved: false,
         view: child.parts,
       }))
-    return [...written, ...this.saved.map((one) => ({ ...one, saved: true }))]
+    return [...written, ...this.saved.map((one) => ({ ...one, key: one, saved: true }))]
   }
 
   private get storageName(): string {
@@ -230,6 +236,29 @@ export class HelixHeadlessQuickFilters extends HelixElement {
     this.writeSaved()
   }
 
+  /**
+   * Removes a saved view as a reader does, and moves focus on from the buttons
+   * that go with it. `at` is the preset's place in the row.
+   */
+  private async removeFocused(index: number, at: number): Promise<void> {
+    this.removeSaved(index)
+    await this.updateComplete
+    const buttons = this.renderRoot.querySelectorAll<HTMLElement>('[part~="preset"]')
+    const next = buttons[Math.min(at, buttons.length - 1)]
+    ;(next ?? this.renderRoot.querySelector<HTMLElement>('[part="save"]'))?.focus()
+  }
+
+  /** Delete and Backspace on a saved preset. A held key removes one, since each is gone for good. */
+  private handlePresetKey(event: KeyboardEvent, index: number, at: number): void {
+    if ((event.key !== 'Delete' && event.key !== 'Backspace') || keyClaimed(event)) {
+      return
+    }
+    event.preventDefault()
+    if (!event.repeat) {
+      void this.removeFocused(index, at)
+    }
+  }
+
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     super.willUpdate(changed)
     if (changed.has('viewKey') && typeof window !== 'undefined') {
@@ -246,14 +275,21 @@ export class HelixHeadlessQuickFilters extends HelixElement {
     this.requestUpdate()
   }
 
-  protected renderPreset(table: ToolTable | null, preset: Preset, savedAt: number): TemplateResult {
+  protected renderPreset(
+    table: ToolTable | null,
+    preset: Preset,
+    savedAt: number,
+    at: number,
+  ): TemplateResult {
     const pressed = table ? holdsView(table.view, preset.view) : false
     const count = preset.count ?? table?.countView(preset.view)
     return html`<button
         part="preset${pressed ? ' preset-pressed' : ''}${preset.saved ? ' preset-saved' : ''}"
         type="button"
+        aria-keyshortcuts=${preset.saved ? 'Delete' : nothing}
         aria-pressed=${pressed ? 'true' : 'false'}
         @click=${() => this.choose(preset.view)}
+        @keydown=${preset.saved ? (event: KeyboardEvent) => this.handlePresetKey(event, savedAt, at) : nothing}
       ><span part="name">${preset.label}</span>${
         count === undefined ? nothing : html` <span part="count">${count}</span>`
       }</button
@@ -264,7 +300,7 @@ export class HelixHeadlessQuickFilters extends HelixElement {
               type="button"
               tabindex="-1"
               aria-label=${formatWords(this, 'removeLabel', { name: preset.label })}
-              @click=${() => this.removeSaved(savedAt)}
+              @click=${() => this.removeFocused(savedAt, at)}
             >×</button>`
           : nothing
       }`
@@ -272,14 +308,14 @@ export class HelixHeadlessQuickFilters extends HelixElement {
 
   protected override render(): TemplateResult {
     const table = this.table
-    let savedAt = -1
+    const presets = this.presets
+    const written = presets.filter((preset) => !preset.saved).length
     return html`<div part="list" role="toolbar" aria-label=${this.label || this.fallbackLabel}>
-        ${this.presets.map((preset) => {
-          if (preset.saved) {
-            savedAt += 1
-          }
-          return this.renderPreset(table, preset, savedAt)
-        })}${
+        ${repeat(
+          presets,
+          (preset) => preset.key,
+          (preset, at) => this.renderPreset(table, preset, at - written, at),
+        )}${
           this.saveLabel
             ? html`<button part="save" type="button" @click=${() => this.saveView()}>${this.saveLabel}</button>`
             : nothing

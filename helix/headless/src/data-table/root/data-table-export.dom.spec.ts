@@ -1,6 +1,6 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { mount as mountMarkup, registerDom } from '@fusion.dev/helix-testing/dom'
+import { hasLayout, mount as mountMarkup, registerDom } from '@fusion.dev/helix-testing/dom'
 import type { ExportDetail, ExportOptions } from '../index.js'
 
 /* Export: which rows, columns and values go in, the formats, the request a
@@ -114,3 +114,43 @@ test('Control or Command with C copies the cell that holds focus', async () => {
   )
   expect(written).toEqual(['$5', "Invoice\tAmount\tNote\r\nB\t$9\t'=1+1"])
 })
+
+/* Reads a selection in a shadow root, which only a browser has. */
+const browser = hasLayout() ? test : (): void => {}
+
+browser(
+  'Control+C leaves text selected in a cell to the browser, and copies a cell otherwise',
+  async () => {
+    const element = (await mountMarkup(`<helix-headless-data-table label="Notes" row-key="id">
+    <helix-headless-table-column field="note">Note</helix-headless-table-column>
+  </helix-headless-data-table>`)) as HTMLElement & {
+      rows: readonly Record<string, unknown>[]
+      updateComplete: Promise<unknown>
+    }
+    element.rows = [
+      { id: '1', note: 'hello world' },
+      { id: '2', note: 'second' },
+    ]
+    await element.updateComplete
+    const cell = (at: number): HTMLElement =>
+      element.shadowRoot?.querySelector(`[data-row="${at}"] > [data-column="0"]`) as HTMLElement
+    const taken = (at: number): boolean =>
+      !cell(at).dispatchEvent(
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          ctrlKey: true,
+          key: 'c',
+        }),
+      )
+    const text = [...(cell(0).querySelector('bdi')?.childNodes ?? [])].find(
+      (node) => node.nodeType === Node.TEXT_NODE && node.textContent,
+    )
+    document.getSelection()?.setBaseAndExtent(text as Node, 0, text as Node, 5)
+    expect(taken(0)).toBe(false)
+    expect(taken(1)).toBe(true)
+    document.getSelection()?.removeAllRanges()
+    expect(taken(0)).toBe(true)
+  },
+)

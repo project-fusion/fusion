@@ -126,4 +126,40 @@ describe('quick filters', () => {
     await settle(row, table)
     expect(localStorage.getItem('helix-views:refused')).toBeNull()
   })
+
+  test('remove a saved preset with Delete, and move focus to the one after it', async () => {
+    localStorage.clear()
+    const { row, table } = await page('view-key="keys"')
+    for (const name of ['One', 'Two']) {
+      ;(row as unknown as { saveView: (label: string) => boolean }).saveView(name)
+    }
+    await settle(row, table)
+    const active = (): string => row.shadowRoot?.activeElement?.textContent?.trim() ?? ''
+    const press = async (key: string, repeat = false): Promise<void> => {
+      row.shadowRoot?.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          key,
+          repeat,
+        }),
+      )
+      await settle(row, table)
+    }
+    presets(row)[0]?.focus()
+    await press('Delete')
+    expect(presets(row)).toHaveLength(5)
+    presets(row)[3]?.focus()
+    expect(presets(row)[3]?.getAttribute('aria-keyshortcuts')).toBe('Delete')
+    await press('Delete')
+    expect(presets(row)).toHaveLength(4)
+    expect(active()).toStartWith('Two')
+    await press('Delete', true)
+    expect(presets(row)).toHaveLength(4)
+    await press('Backspace')
+    expect(presets(row)).toHaveLength(3)
+    expect(active()).toStartWith('Largest')
+    expect(localStorage.getItem('helix-views:keys')).toBe('[]')
+  })
 })

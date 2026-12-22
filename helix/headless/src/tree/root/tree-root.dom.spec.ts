@@ -583,3 +583,45 @@ describe('an item whose definition loads after it was added', () => {
     expect(row?.getAttribute('aria-setsize')).toBe('2')
   })
 })
+
+test('a tree of check marks reads its items a fixed number of times, however many it holds', async () => {
+  const reads = async (count: number): Promise<number> => {
+    const host = (await mount(`<helix-headless-tree label="Files" selection-mode="multiple">
+      <helix-headless-tree-item value="branch" open>Branch
+        ${Array.from({ length: count }, (_, at) => `<helix-headless-tree-item slot="children" value="l${at}">L${at}</helix-headless-tree-item>`).join('')}
+      </helix-headless-tree-item>
+    </helix-headless-tree>`)) as Tree
+    await host.updateComplete
+    let asked = 0
+    const own = host.querySelectorAll.bind(host)
+    host.querySelectorAll = ((selector: string) => {
+      asked += 1
+      return own(selector)
+    }) as typeof host.querySelectorAll
+    ;(host.querySelector('[value="l0"]') as Item).select()
+    await host.updateComplete
+    return asked
+  }
+  expect(await reads(40)).toBe(await reads(4))
+})
+
+test('a branch of check marks counts the leaves at every depth under it, and no disabled one', async () => {
+  const host =
+    (await mount(`<helix-headless-tree label="Files" selection-mode="multiple" active="deep">
+    <helix-headless-tree-item value="top" open>Top
+      <helix-headless-tree-item slot="children" value="middle" open>Middle
+        <helix-headless-tree-item slot="children" value="deep">Deep</helix-headless-tree-item>
+        <helix-headless-tree-item slot="children" value="off" disabled>Off</helix-headless-tree-item>
+      </helix-headless-tree-item>
+      <helix-headless-tree-item slot="children" value="shallow">Shallow</helix-headless-tree-item>
+    </helix-headless-tree-item>
+  </helix-headless-tree>`)) as Tree
+  await host.updateComplete
+  const item = (value: string) =>
+    host.querySelector(`[value="${value}"]`) as Item & { checked: boolean | 'mixed' }
+  expect([item('top').checked, item('middle').checked]).toEqual(['mixed', true])
+  expect([item('top').level, item('middle').level, item('deep').level]).toEqual([1, 2, 3])
+  item('top').select()
+  await host.updateComplete
+  expect((host as unknown as { values: string[] }).values).toEqual(['deep', 'shallow'])
+})
