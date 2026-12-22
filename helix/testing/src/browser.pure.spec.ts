@@ -191,3 +191,49 @@ test('`each` registers one test for a row, with its values in the name and the c
     [3, 4],
   ])
 })
+
+describe('a test that runs out of time', () => {
+  /* No browser here, so a frame is what this says it is. */
+  const frames = (after: number): (() => void) => {
+    const original = globalThis.requestAnimationFrame
+    globalThis.requestAnimationFrame = ((done: FrameRequestCallback) =>
+      setTimeout(() => done(performance.now()), after)) as unknown as typeof requestAnimationFrame
+    return () => {
+      globalThis.requestAnimationFrame = original
+    }
+  }
+  const wait = (time: number): Promise<void> => new Promise((done) => setTimeout(done, time))
+
+  test('has stopped before the next one starts, and says how long each wait was', async () => {
+    const restore = frames(5)
+    const log: string[] = []
+    harness.test(
+      'slow',
+      async () => {
+        await wait(90)
+        log.push('slow ended')
+      },
+      60,
+    )
+    harness.test('next', () => {
+      log.push('next')
+    })
+    const [slow, next] = await run()
+    restore()
+    expect(log).toEqual(['slow ended', 'next'])
+    expect(slow?.error).toMatch(
+      /^timed out after 60ms\. The timer ran \d+ms late, the next frame came \d+ms later, and the test ended \d+ms later$/,
+    )
+    expect(next?.passed).toBe(true)
+  })
+
+  test('is left behind where it never ends', async () => {
+    const restore = frames(5)
+    harness.test('stuck', () => new Promise(() => {}), 40)
+    harness.test('next', () => {})
+    const [stuck, next] = await run()
+    restore()
+    expect(stuck?.error).toContain('and the test ended not within 40ms')
+    expect(next?.passed).toBe(true)
+  })
+})
