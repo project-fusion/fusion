@@ -1159,7 +1159,7 @@ const playwright = async () => {
       throw error
     }
     throw new Error(
-      '`helix visual` pictures pages with Playwright, which is not installed. Install it with `npm install --save-dev playwright`, then its browser with `npx playwright install chromium`.',
+      '`helix` opens pages with Playwright, which is not installed. Install it with `npm install --save-dev playwright`, then its browser with `npx playwright install chromium`.',
     )
   }
 }

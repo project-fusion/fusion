@@ -366,7 +366,9 @@ impl Relay {
         match served(settings) {
             Ok(text) => {
                 self.unserved = None;
-                text
+                /* No file is no settings of its own: a 404 is logged as an
+                error in the console of every page that asks. */
+                Some(text.unwrap_or_else(|| "{}".to_owned()))
             }
             Err(why) => {
                 if self.unserved.as_deref() != Some(why.as_str()) {
