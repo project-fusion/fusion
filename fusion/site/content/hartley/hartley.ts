@@ -83,9 +83,9 @@ export const PROOFS: readonly Proof[] = [
   },
   {
     body: 'Cortex keeps each model call, tool call, and edit Hartley makes. For an agent you connect with a subscription, it keeps your messages, the agent’s tool calls, and its answers. Search opens the step that matched.',
-    claim: 'Every step kept in Cortex, and searchable.',
+    claim: 'What it said and did, kept in Cortex and searchable.',
     id: 'record',
-    name: 'Every step recorded',
+    name: 'A record you can search',
     shots: [
       {
         alt: 'Search in Hartley. The word discount finds eight matches in the session Discount applied twice, among them a tool call and the output of a tool.',
