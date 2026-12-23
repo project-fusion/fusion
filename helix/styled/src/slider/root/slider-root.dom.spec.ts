@@ -242,14 +242,14 @@ describe('slider bounds', () => {
    A browser's: the side is a `:dir()` rule, and happy-dom matches none. */
 const browser = hasLayout() ? test : (): void => {}
 
-describe('slider fill on a right-to-left page', () => {
+describe('which way a slider fill runs', () => {
   afterEach(() => {
     document.documentElement.removeAttribute('dir')
   })
 
-  const along = async (): Promise<string> => {
+  const along = async (attrs = 'default-value="40"'): Promise<string> => {
     const host = (await mount(
-      '<helix-slider default-value="40" label="A" max="100" min="0"></helix-slider>',
+      `<helix-slider ${attrs} label="A" max="100" min="0"></helix-slider>`,
     )) as Updatable
     await host.updateComplete
     return getComputedStyle(part(host, 'control') as Element)
@@ -265,6 +265,22 @@ describe('slider fill on a right-to-left page', () => {
     document.documentElement.dir = 'rtl'
     expect(await along()).toMatch(/^linear-gradient\(\s*to left,/)
   })
+
+  /* A range's ran across the track, half its width in each color. */
+  for (const dir of ['ltr', 'rtl']) {
+    for (const [what, attrs] of [
+      ['one thumb', 'default-value="40"'],
+      ['an origin', 'default-value="40" origin="center"'],
+      ['two thumbs', 'default-value="20,70" range'],
+    ] as const) {
+      browser(`and from the foot on a vertical track with ${what}, ${dir}`, async () => {
+        document.documentElement.dir = dir
+        expect(await along(`${attrs} orientation="vertical"`)).toMatch(
+          /^linear-gradient\(\s*to top,/,
+        )
+      })
+    }
+  }
 })
 
 /* The labels under the marks. The mask that punches the thumb out of the marks
