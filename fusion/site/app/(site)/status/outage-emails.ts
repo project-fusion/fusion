@@ -1,9 +1,9 @@
 import { OUTAGE_EMAILS } from '@/utils/site/site'
 
 /** What came of a request: it was done, or why it was not. */
-export type Answer = 'address' | 'done' | 'failed' | 'link' | 'network' | 'paused'
+export type Answer = 'address' | 'closed' | 'done' | 'failed' | 'link' | 'network' | 'paused'
 
-const REASONS: ReadonlySet<string> = new Set(['address', 'link', 'network', 'paused'])
+const REASONS: ReadonlySet<string> = new Set(['address', 'closed', 'link', 'network', 'paused'])
 
 /**
  * Sends to one of the console's outage email routes. The address or the secret

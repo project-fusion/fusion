@@ -7,6 +7,7 @@ import styles from './outage-form.module.css'
 
 const REFUSED: Record<Exclude<Answer, 'done'>, string> = {
   address: 'Enter an email address, such as you@company.com.',
+  closed: 'We are not taking addresses for outage emails right now.',
   failed: 'It was not sent. Try again in a few minutes.',
   link: 'It was not sent. Try again in a few minutes.',
   network: 'Too many requests came from your network. Try again in an hour.',
@@ -23,7 +24,7 @@ export function OutageForm() {
   const again = useRef(false)
   const [asked, setAsked] = useState('')
   const [pending, setPending] = useState(false)
-  const [refused, setRefused] = useState('')
+  const [refused, setRefused] = useState<Exclude<Answer, 'done'>>()
 
   /* The control that had focus is gone, so focus goes to what took its place. */
   useEffect(() => {
@@ -42,18 +43,18 @@ export function OutageForm() {
     }
     const email = input.current?.value.trim() ?? ''
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setRefused(REFUSED.address)
+      setRefused('address')
       input.current?.focus()
       return
     }
     setPending(true)
-    setRefused('')
+    setRefused(undefined)
     const answer = await send('subscribe', { email })
     setPending(false)
     if (answer === 'done') {
       setAsked(email)
     } else {
-      setRefused(REFUSED[answer])
+      setRefused(answer)
     }
   }
 
@@ -62,7 +63,7 @@ export function OutageForm() {
       <div className={styles.form}>
         <p className={styles.sent} ref={sent} tabIndex={-1}>
           <strong>Check your inbox.</strong> If {asked} is not on the list yet, we sent it a link to
-          confirm. The link works for 3 days.
+          confirm. The link works for 3 days. An address gets at most one link a day.
         </p>
         <button
           className={styles.again}
@@ -84,6 +85,7 @@ export function OutageForm() {
         <helix-input
           autocomplete="email"
           class={styles.input}
+          feedback={refused === 'address' ? REFUSED.address : undefined}
           inputmode="email"
           label="Email address"
           name="email"
@@ -97,7 +99,7 @@ export function OutageForm() {
         </button>
       </div>
       <p aria-live="polite" className={styles.refused} role="status">
-        {refused}
+        {refused && refused !== 'address' ? REFUSED[refused] : ''}
       </p>
       <helix-text as="p" emphasis="muted" scale="caption">
         One email when an incident starts, at each update, and when it ends. See the{' '}
