@@ -45,9 +45,10 @@ const MIDDLE = { lat: 30.2745, lng: -97.7507 }
  *
  * Each zoom keeps the places clear of the words and the bar at the layout's
  * narrowest and tallest, which `hero.pure.spec.ts` holds it to. **The wide one
- * stays under 13 at every height the hero can be**, since the tiles change
- * there: one that crossed it drew the live map from other tiles than the
- * picture, whose streets are up to 3 pixels away in places.
+ * stays under 13 in windows up to 1440**, since the tiles change there: one
+ * that crossed it drew the live map from other tiles than the picture, whose
+ * streets are up to 3 pixels away in places. A wider window has larger type
+ * and so a taller hero, and there it does cross.
  */
 export const HERO_VIEWS = {
   middle: {
@@ -66,7 +67,10 @@ export const HERO_VIEWS = {
   },
   wide: {
     reach: { left: 1280, right: 720 },
-    view: { center: MIDDLE, height: 727, pitch: 45, width: 2560, zoom: 12.91 },
+    /* **Do not round the zoom.** At 12.91 the first place's edge fell within a
+       sixtieth of a pixel of a whole one in the visual check's window, and
+       full-page pictures of one page drew it on either row. */
+    view: { center: MIDDLE, height: 727, pitch: 45, width: 2560, zoom: 12.903 },
   },
 } as const satisfies Record<HeroLayout, HeroView>
 
