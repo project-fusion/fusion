@@ -906,6 +906,12 @@ main helix-outline:not(:defined) > a {
   padding-inline: var(--helix-space-sm);
 }
 
+/* A second-level link stands in from the first, as Outline draws it, so its
+   words do not move sideways. */
+main helix-outline:not(:defined) > a[data-level="2"] {
+  padding-inline-start: calc(var(--helix-space-sm) * 2);
+}
+
 /* A link takes Outline's touch size, or the box grows by 160 pixels on a phone. */
 @media (pointer: coarse) {
   main helix-outline:not(:defined) > a {
