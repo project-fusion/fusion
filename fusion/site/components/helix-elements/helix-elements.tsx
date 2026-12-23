@@ -73,6 +73,7 @@ export function HelixElements(): null {
        no name, 66 wide where the lockup is 99, and the sections stood 122
        pixels left of center until the name arrived and moved them. */
     const elements = Promise.allSettled([
+      import('@fusion.dev/helix/skip-link'),
       import('@fusion.dev/helix/app-header'),
       import('@fusion.dev/helix/flex'),
       import('@fusion.dev/helix/text'),

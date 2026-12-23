@@ -1,0 +1,22 @@
+/* **Tab indents in an editor**, so a reader without a pointer pressed it to
+   move on and changed the example instead. The line is a row under the editor,
+   so no code moves or is covered: the fourth, which is past the rows both
+   panes that hold an editor name. */
+.leaveEditor {
+  border-block-start: var(--helix-border-thin) solid var(--helix-color-border);
+  color: var(--helix-color-foreground-muted);
+  display: none;
+  font-size: var(--helix-text-xs);
+  grid-row: 4;
+  line-height: var(--helix-leading-normal);
+  margin: 0;
+  padding: var(--helix-space-2xs) var(--helix-space-sm);
+}
+
+/* A touch screen has no Tab to press. */
+@media (hover: hover) {
+  :has(> helix-sandbox-editor:focus-within, > [data-file] > helix-sandbox-editor:focus-within)
+    > .leaveEditor {
+    display: block;
+  }
+}

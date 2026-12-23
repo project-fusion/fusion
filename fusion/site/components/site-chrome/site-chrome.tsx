@@ -29,6 +29,8 @@ export function SiteChrome({
 }) {
   return (
     <>
+      {/* First in the page, so the first press of Tab offers the way past the header. */}
+      <helix-skip-link href="#main">Skip to Content</helix-skip-link>
       {/* Registered here rather than in the root layout, which is an ancestor of
           the spec runner and cannot register anything without giving that page
           two copies of the library. */}
@@ -55,7 +57,9 @@ export function SiteChrome({
         ]}
         path={path}
       />
-      <main style={{ viewTransitionName: 'site-content' }}>{children}</main>
+      <main id="main" style={{ viewTransitionName: 'site-content' }}>
+        {children}
+      </main>
 
       <SiteFooter />
     </>
