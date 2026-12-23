@@ -23,6 +23,8 @@
   font-family: var(--helix-font-sans);
   font-weight: var(--_log-heading-weight, var(--helix-weight-medium));
   inline-size: calc(100% + var(--_log-row-inset, 0px) * 2);
+  /* The log's own line, to a whole pixel, so the marks centered on it start on one. */
+  line-height: round(1lh, 1px);
   margin-inline: calc(var(--_log-row-inset, 0px) * -1);
   padding-block: var(--helix-space-2xs);
   padding-inline: var(--_log-row-inset, var(--log-padding-inline, var(--helix-space-md)));

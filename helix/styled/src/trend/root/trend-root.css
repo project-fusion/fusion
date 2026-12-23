@@ -7,7 +7,8 @@
   font-variant-numeric: tabular-nums;
   font-weight: var(--helix-weight-medium);
   gap: var(--trend-gap, var(--helix-space-2xs));
-  line-height: var(--helix-leading-tight);
+  /* A whole number of pixels, so the arrow centered on it starts on one. */
+  line-height: round(calc(1em * var(--helix-leading-tight)), 1px);
 }
 
 /* The judgment colors the arrow and the number both.

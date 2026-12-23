@@ -48,7 +48,8 @@
   /* Code shows the characters written, as Code's does: Fira Code's ligatures
      drew `</` and `=>` as single marks. */
   font-variant-ligatures: none;
-  line-height: var(--helix-leading-normal);
+  /* A row is a whole number of pixels, so every row and its mark start on one. */
+  line-height: round(calc(1em * var(--helix-leading-normal)), 1px);
   padding-block: var(--helix-space-xs);
 }
 
@@ -168,7 +169,8 @@
   /* **The caret turns as its row opens and shuts**, as a tree's chevron does
      and at its pace. */
   transition: rotate var(--helix-duration-normal) var(--helix-easing-emphasized);
-  vertical-align: -0.125em;
+  /* An eighth of the em under the baseline, to a whole pixel. */
+  vertical-align: round(-0.125em, 1px);
 }
 
 /* **The tree runs left to right on any page, so a shut caret points right on
@@ -227,6 +229,9 @@
 [part="count"] {
   font-family: var(--helix-font-sans);
   font-size: var(--helix-text-xs);
+  /* The row's line is the code's, and a second face on it at the same height
+     makes the row taller. */
+  line-height: 1;
   margin-inline-start: var(--helix-space-xs);
 }
 
