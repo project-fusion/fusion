@@ -1652,14 +1652,14 @@ export const radialDriver = (
       taken.push({ bottom: node.y + r, left: node.x - r, right: node.x + r, top: node.y - r })
     }
     const pillBoxes = pills().map(({ box }) => box)
-    taken.push(
-      ...pillBoxes.map((box) => ({
-        bottom: box.bottom + margin,
-        left: box.left - margin,
-        right: box.right + margin,
-        top: box.top - margin,
-      })),
-    )
+    /* What is read: the pills, and each name as it is placed. */
+    const words: Box[] = pillBoxes.map((box) => ({
+      bottom: box.bottom + margin,
+      left: box.left - margin,
+      right: box.right + margin,
+      top: box.top - margin,
+    }))
+    taken.push(...words)
     /* The spokes drawn now, hub to dot, so no name sits across one. */
     const spokeLines: [Point, Point][] = []
     for (const node of nodes.values()) {
@@ -1924,6 +1924,7 @@ export const radialDriver = (
           }
           if (clearOf(box, taken) && clearOf(box, chrome) && inside(box) && !crossesSpoke(box)) {
             taken.push(box)
+            words.push(box)
             name(
               text,
               node.x,
@@ -1936,12 +1937,39 @@ export const radialDriver = (
             continue
           }
         }
-        /* A name that must show, where nothing is clear, takes its first place over whatever is there. */
+        /* **A name that must show gives way in steps where nothing is clear**:
+           over a dot or a spoke first, cut to its first words and set further
+           off if it has to be, then with its leader across a pill, and never
+           itself over a group's pill or another name while any place is left.
+           Only then does it take its first place, over
+           whatever is there. */
         const faint = look.label === 'never' && node.id !== hovered
-        const plan = forced
-          ? [...tries, { ...(tries[0] as (typeof tries)[number]), over: true }]
-          : tries
-        for (const attempt of plan) {
+        type Attempt = (typeof tries)[number] & { gives?: 'all' | 'leader' | 'spot' }
+        const plan: Attempt[] = [...tries]
+        /* The first place that is clear but for its leader, kept so none is measured twice. */
+        let spare: Attempt | undefined
+        if (forced) {
+          const near = [
+            ...tries,
+            ...tries.filter((one) => one.cut === 1).map((one) => ({ ...one, cut: 0.35 })),
+          ]
+          const far = [-3.45, 3.45, -4.6, 4.6, -5.75, 5.75].flatMap((dy) =>
+            [0, 40, 80].flatMap((shift) =>
+              [first, !first].map((right) => ({ cut: 0.35, dy, right, shift })),
+            ),
+          )
+          plan.push(...[...near, ...far].map((one) => ({ ...one, gives: 'spot' as const })))
+        }
+        const attempts = function* (): Generator<Attempt> {
+          yield* plan
+          if (spare) {
+            yield spare
+          }
+          if (forced) {
+            yield { ...(tries[0] as (typeof tries)[number]), gives: 'all' }
+          }
+        }
+        for (const attempt of attempts()) {
           const room = width < 2 ? Infinity : (attempt.right ? roomRight : roomLeft) - attempt.shift
           const across = Math.min(limit, room) * attempt.cut
           /* Whole where it fits, else in two rows broken between words, and only then cut. */
@@ -1966,18 +1994,23 @@ export const radialDriver = (
             right: attempt.right ? x + wide : x,
             top: y - size * 0.8,
           }
-          const over = 'over' in attempt
+          const { gives } = attempt
           if (
             !clearOf(box, chrome) ||
-            (!over && (!clearOf(box, taken) || !inside(box) || crossesSpoke(box)))
+            (gives !== 'all' && (!clearOf(box, words) || !inside(box))) ||
+            (gives === undefined && (!clearOf(box, taken) || crossesSpoke(box)))
           ) {
             continue
           }
           const moved = attempt.dy !== 0 || attempt.shift > 0
-          if (moved && !leaderClear(node, { x, y })) {
+          if (moved && gives !== 'leader' && !leaderClear(node, { x, y })) {
+            if (gives === 'spot') {
+              spare ??= { ...attempt, gives: 'leader' }
+            }
             continue
           }
           taken.push(box)
+          words.push(box)
           const strong = look.selected || look.raised || node.id === hovered
           if (moved) {
             /* Moved a line off its dot, a short leader ties it back. */

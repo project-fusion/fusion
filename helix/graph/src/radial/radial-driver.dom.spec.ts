@@ -734,6 +734,63 @@ describe('radialDriver', () => {
     expect(driver.focused()).toBeUndefined()
   })
 
+  test('a name that must show never covers a group’s pill, however long both names are', () => {
+    const long = [
+      'Office',
+      'Warehouse and Fulfillment',
+      'Customer Support Operations',
+      'Finance and Administration',
+      'Product Engineering',
+      'Marketing Communications',
+      'Legal and Compliance',
+      'Field Installation Crews',
+    ].map((name, at) => ({
+      color: 'rgb(200, 60, 60)',
+      faded: false,
+      ids: Array.from({ length: 6 }, (_, one) => `${at}-${one}`),
+      name,
+    }))
+    const all = long.flatMap(({ ids, name }) =>
+      ids.map((id, at) => ({
+        id,
+        label: `Quarterly inventory reconciliation for ${name} ${at}`,
+        size: 1 + (at % 3),
+        x: 0,
+        y: 0,
+      })),
+    )
+    const box = document.createElement('div')
+    document.body.append(box)
+    const driver = radialDriver(box, { center: 'Office' })
+    const svg = box.querySelector('svg') as SVGSVGElement
+    svg.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 640)
+    driver.groups?.(long)
+    driver.draw({ links: [], nodes: all })
+    const shown = all.filter((_, at) => at % 3 === 0)
+    driver.look(looksOf(Object.fromEntries(shown.map(({ id }) => [id, { label: 'always' }]))))
+
+    const read = (one: Element, name: string) => Number(one.getAttribute(name))
+    const pills = [...svg.querySelectorAll('[data-hub] rect')].map((rect) => ({
+      bottom: read(rect, 'y') + read(rect, 'height'),
+      left: read(rect, 'x'),
+      right: read(rect, 'x') + read(rect, 'width'),
+      top: read(rect, 'y'),
+    }))
+    expect(pills.length).toBeGreaterThan(3)
+    /* The middle of a name's first line, a point inside it whatever the face. */
+    const covering = [...svg.querySelectorAll('[data-layer="names"] text')].filter((text) => {
+      const size = read(text, 'font-size')
+      const half = ((text.textContent ?? '').length * size * 0.5) / 2
+      const side = { end: -1, middle: 0, start: 1 }[text.getAttribute('text-anchor') as 'end']
+      const x = read(text, 'x') + half * side
+      const y = read(text, 'y') - size * 0.35
+      return pills.some((one) => x > one.left && x < one.right && y > one.top && y < one.bottom)
+    })
+    expect(svg.querySelectorAll('[data-layer="names"] text').length).toBeGreaterThanOrEqual(16)
+    expect(covering.map((text) => text.textContent)).toEqual([])
+    box.remove()
+  })
+
   test('tells the frame where it put every note once it has laid them out', async () => {
     const { driver } = drawn()
     const told = await new Promise<ReadonlyMap<string, { x: number; y: number }>>((done) => {
