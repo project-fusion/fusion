@@ -954,8 +954,8 @@ async fn share(verb: Verb, settings: &Settings, json: bool) -> Outcome<Code> {
             emit(&asked, json, |asked| {
                 format!(
                     "Asked for source {}. An owner or admin approves it on the Sources page; it waits until {}.",
-                    asked["name"].as_str().unwrap_or(&name),
-                    asked["expires_at"].as_str().unwrap_or("it expires"),
+                    render::line(asked["name"].as_str().unwrap_or(&name)),
+                    render::line(asked["expires_at"].as_str().unwrap_or("it expires")),
                 )
             });
             Ok(Code::Ok)

@@ -194,7 +194,8 @@ fn same_origin(one: &str, other: &str) -> bool {
 /// Whether a path can be put after `address` and be under it: it has no
 /// query, no fragment and no space, any of which would make the address
 /// checked and the one asked two addresses. Nor has its host a character
-/// [`landing`] writes in place of another.
+/// [`landing`] writes in place of another, or a dot at its end, which a
+/// server may take for a host it does not know.
 fn plain(address: &str) -> bool {
     !address.contains(|character: char| character.is_whitespace() || character.is_control())
         && reqwest::Url::parse(address).is_ok_and(|url| {
@@ -202,7 +203,7 @@ fn plain(address: &str) -> bool {
                 && url.fragment().is_none()
                 && !url
                     .host_str()
-                    .is_some_and(|host| host.contains(['~', '(', ')']))
+                    .is_some_and(|host| host.ends_with('.') || host.contains(['~', '(', ')']))
         })
 }
 
@@ -266,8 +267,10 @@ async fn vouched(place: &Place) -> Outcome<bool> {
     };
     let page = written(&door.approvals);
     let approvals = written(&place.approvals);
-    let what = if written(&door.issuer) != written(&place.issuer) || door.client != place.client {
+    let what = if written(&door.issuer) != written(&place.issuer) {
         format!("sign people in at {}", written(&place.issuer))
+    } else if door.client != place.client {
+        format!("sign people in as the client {}", place.client)
     } else if approvals != page && approvals != format!("{page}/{}", place.organization) {
         format!("take approvals at {approvals}")
     } else {
@@ -310,7 +313,7 @@ pub fn known(
     };
     let question = match platform {
         Some(platform) => format!(
-            "Your config file names a service and the platform to sign in at. The service does \
+            "Your config file names a service, and the platform where you sign in to it. The service does \
              not say whether they belong together.{}{}\nWhoever runs the platform can use this \
              sign-in at the service. Do you know who runs both, and trust them?",
             shown("Service", service),
@@ -579,6 +582,15 @@ pub async fn set_up(
             "a token is never sent in the clear",
         ));
     }
+    if !plain(service) {
+        return Err(Failure::input(
+            format!(
+                "{} is not an address to build on",
+                crate::render::line(service)
+            ),
+            "it has a space, a `?` or a `#`, or a character no host has",
+        ));
+    }
     let shown = written(service);
     let silent = |why: String| {
         Failure::input(format!("{shown} does not say how to sign in"), why)
@@ -711,7 +723,7 @@ pub fn described(one: &Membership) -> String {
 /// alone names no service, and a version before this one came back to it for
 /// every service, so no platform may register it.
 ///
-/// No two services have one path: `~`, `(` and `)` stand where an address has
+/// No two services that listen at once have one path: `~`, `(` and `)` stand where an address has
 /// `:`, `[` and `]`, and [`plain`] refuses a host that holds them.
 fn landing(place: &Place) -> String {
     let named = host(&place.service).unwrap_or_default();
@@ -1871,7 +1883,7 @@ mod tests {
     }
 
     #[test]
-    fn an_address_that_is_checked_is_the_one_that_is_asked() {
+    fn an_address_that_could_be_read_two_ways_is_refused() {
         for address in [
             "https://host.example/?t=evil",
             "https://host.example/?",
@@ -1880,6 +1892,7 @@ mod tests {
             " https://host.example/acme",
             "https://host.example/ac\tme",
             "https://host~8080/acme",
+            "https://host.example./acme",
         ] {
             assert!(!plain(address), "{address:?}");
             let (mut service, mut issuer, mut approvals) =
@@ -1915,7 +1928,7 @@ mod tests {
             assert!(answer.is_ok());
             question
         };
-        // A Cyrillic letter, and a user name that reads as Fusion's host.
+        // A Cyrillic letter that reads as a Latin one.
         let alike = asked("https://memory.fus\u{456}on.dev", None);
         assert!(alike.contains("\n  Service: memory.xn--"), "{alike}");
         assert!(!alike.contains('\u{456}'), "{alike}");
@@ -2034,6 +2047,31 @@ mod tests {
             fresh(&elsewhere, &data).await.unwrap_err().what,
             "not signed in"
         );
+        fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_kept_sign_in_goes_nowhere_its_config_file_may_not() {
+        // As 0.45 wrote it, which still reads and still holds.
+        let organization = Uuid::from_u128(7);
+        let fusion: Place = serde_json::from_value(serde_json::json!({
+            "approvals": format!("https://app.fusion.dev/memory/{organization}"),
+            "client": "715fa046-04ec-49b3-8921-93937ce646b5",
+            "issuer": "https://qgpzruhhtbxkoowtonzd.supabase.co/auth/v1",
+            "organization": organization,
+            "ports": [47_310, 47_311, 47_312],
+            "service": "https://memory.fusion.dev",
+        }))
+        .unwrap();
+        let data = scratch();
+        write(&data, &kept(&fusion, Utc::now())).unwrap();
+        assert!(fusion.checked().is_ok() && is_kept(&fusion, &data));
+
+        // Refused before the sign-in is read, let alone sent.
+        let mut moved = fusion;
+        moved.approvals = "https://evil.example/memory".to_owned();
+        let failure = shared(&moved, &data).await.unwrap_err();
+        assert!(failure.what.contains("evil.example"), "{}", failure.what);
         fs::remove_dir_all(&data).unwrap();
     }
 
@@ -2476,5 +2514,9 @@ mod tests {
                 .is_err(),
             "a service in the clear is refused before anything is asked"
         );
+        let (base, asked) = hosted(serde_json::json!([])).await;
+        let odd = format!("{base}/?t=evil");
+        assert!(set_up(&odd, None, &data, |_| (), none).await.is_err());
+        assert!(asked.lock().unwrap().is_empty(), "and so is an odd one");
     }
 }
