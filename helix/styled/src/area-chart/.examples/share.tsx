@@ -68,6 +68,7 @@ export function Example() {
         for="visits"
         share
       ></helix-area-chart>
+      <helix-legend for="visits"></helix-legend>
     </helix-flex>
   )
 }

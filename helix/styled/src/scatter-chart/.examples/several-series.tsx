@@ -85,6 +85,10 @@ export function Example() {
         for="runs"
         gridlines="y"
       ></helix-scatter-chart>
+      <helix-legend
+        entries="measures"
+        for="runs"
+      ></helix-legend>
     </helix-flex>
   )
 }
