@@ -16,6 +16,7 @@
  * - A theme kept from before, with only its radius moved, comes back without
  *   the blue it was saved with.
  * - A half-typed brand changes nothing, and a whole one does.
+ * - A saved color mode, API tier, and theme apply before any script loads.
  *
  * Run after `next build`: `bun run preferences`, or `--origin` with the address
  * of a build that is already being served.
@@ -224,6 +225,23 @@ try {
       `Changed: ${old.join(', ') || 'nothing at all'}.`,
     )
     check('no page error', errors.length === 0, errors.join(' / '))
+
+    const other = colorScheme === 'light' ? 'dark' : 'light'
+    const early = await context.newPage()
+    await early.route('**/_next/**/*.js', (route) => route.abort())
+    await early.addInitScript((mode) => {
+      localStorage.setItem('fusion-color-mode', mode)
+      localStorage.setItem('fusion-api-tier', 'headless')
+    }, other)
+    await early.goto(origin, { waitUntil: 'load' })
+    const drawn = await early.evaluate(() => ({ ...document.documentElement.dataset }))
+    check(
+      "a saved mode, tier, and theme apply with none of the site's scripts loaded",
+      drawn.colorMode === other &&
+        drawn.apiTier === 'headless' &&
+        (await early.locator('#site-theme').count()) === 1,
+      `The page had ${JSON.stringify(drawn)}, so it paints before it knows them.`,
+    )
     await context.close()
   }
 } finally {
