@@ -37,7 +37,7 @@ export default function SandboxPage() {
       {/* On the page rather than in `sandbox/layout.tsx`, which is an ancestor
           of `specs/` and would register the library into the one document that
           must not have it. */}
-      <HelixElements />
+      <HelixElements whole />
       {/* The page's name for a screen reader's heading list, which the panes
           alone do not give. Hidden by the same rule as the gallery's count. */}
       <h1 data-hidden-visually>Sandbox</h1>

@@ -14,7 +14,7 @@ import styles from '../tool-shell.module.css'
 export default function ThemeLayout({ children }: { children: ReactNode }) {
   return (
     <div className={styles.sandboxShell}>
-      <HelixElements />
+      <HelixElements whole />
       <div className={styles.arriving}>
         <Loading />
       </div>
