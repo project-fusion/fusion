@@ -25,10 +25,11 @@ const directionOf = (slot: HTMLSlotElement): 'ltr' | 'rtl' => {
  *
  * **Chrome 160 crashes the tab otherwise.** Removing an element from a shadow
  * tree ends the page, with no error, where the element's `<slot dir="auto">`
- * holds a slot that has words. That is any component that passes its own slot
- * to a button: `<helix-button><slot></slot></helix-button>`. Found on
- * December 23, 2026 in 160.0.8195.19; 159 is sound, and no Helix code is needed
- * to cause it. A written `ltr` or `rtl` does not crash.
+ * holds a slot with anything in it, words or an icon. That is any component
+ * that passes its own slot to a button and then stops drawing the button, as
+ * `Terminal` and `Map` do when `controls` changes. Found on December 23, 2026
+ * in 160.0.8195.19; 159 is sound, and no Helix code is needed to cause it. A
+ * written `ltr` or `rtl` does not crash.
  *
  * Words that change inside the passed slot without its nodes changing keep the
  * direction they had, which is the one thing `auto` does that this does not.
