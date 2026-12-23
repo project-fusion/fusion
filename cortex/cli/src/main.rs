@@ -951,13 +951,7 @@ async fn share(verb: Verb, settings: &Settings, json: bool) -> Outcome<Code> {
         }) => {
             let place = place(settings)?;
             let asked = login::ask_source(place, &data()?, &name, &projects, &kinds).await?;
-            emit(&asked, json, |asked| {
-                format!(
-                    "Asked for source {}. An owner or admin approves it on the Sources page; it waits until {}.",
-                    render::line(asked["name"].as_str().unwrap_or(&name)),
-                    render::line(asked["expires_at"].as_str().unwrap_or("it expires")),
-                )
-            });
+            emit(&asked, json, |asked| sharing::asked(asked, &name));
             Ok(Code::Ok)
         }
         Verb::Withdraw { request } => {
@@ -1003,23 +997,26 @@ async fn sign_in(
             signed
         }
     };
-    emit(&signed, json, |signed| {
-        let who = signed.name.as_ref().map_or_else(
-            || format!("organization {}", signed.organization),
-            |name| render::line(name),
-        );
-        let mut line = format!(
-            "Signed in to {who}'s team memory at {}.",
-            login::written(&signed.service)
-        );
-        if let Some(config) = &signed.config {
-            line.push_str("\nSaved the organization in ");
-            line.push_str(&config.display().to_string());
-            line.push('.');
-        }
-        line
-    });
+    emit(&signed, json, signed_in);
     Ok(Code::Ok)
+}
+
+/// How `login` prints. The name is its owner's, and the service gives it.
+fn signed_in(signed: &login::Signed) -> String {
+    let who = signed.name.as_ref().map_or_else(
+        || format!("organization {}", signed.organization),
+        |name| render::line(name),
+    );
+    let mut line = format!(
+        "Signed in to {who}'s team memory at {}.",
+        login::written(&signed.service)
+    );
+    if let Some(config) = &signed.config {
+        line.push_str("\nSaved the organization in ");
+        line.push_str(&config.display().to_string());
+        line.push('.');
+    }
+    line
 }
 
 /// Which of the person's organizations to sign in to, asked on the terminal.
@@ -1295,6 +1292,21 @@ mod tests {
             let named = NaiveDate::parse_from_str(day, "%Y-%m-%d").unwrap();
             assert_eq!(printed, named.format("%B %-d, %Y").to_string(), "{day}");
         }
+    }
+
+    #[test]
+    fn a_sign_in_prints_the_organization_on_one_line() {
+        let mut signed = login::Signed {
+            organization: uuid::Uuid::nil(),
+            name: Some("Acme\u{1b}[2J\nSaved".to_owned()),
+            service: "https://memory.example.com".to_owned(),
+            config: None,
+        };
+        let printed = signed_in(&signed);
+        assert!(!printed.contains(['\u{1b}', '\n']), "{printed}");
+        assert!(printed.ends_with("at https://memory.example.com."));
+        signed.name = None;
+        assert!(signed_in(&signed).contains("organization 00000000"));
     }
 
     fn note(trust: Trust) -> Note {

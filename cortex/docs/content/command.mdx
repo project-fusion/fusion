@@ -358,6 +358,27 @@ holds the key itself. Its `base`, `key_env`, and `model` belong to its
 team memory is. [Sharing Memory With Your
 Team](/cortex/docs/team-memory) covers it.
 
+### Sign In to a Service You Host
+
+`cortex login --service https://memory.example.com` signs in to a service of
+your own. Register three return addresses for its client at your sign-in
+platform, and no others:
+
+```text
+http://127.0.0.1:47310/callback/memory.example.com
+http://127.0.0.1:47311/callback/memory.example.com
+http://127.0.0.1:47312/callback/memory.example.com
+```
+
+`cortex` listens on the first of the three ports that is free. The end of the
+address is your service's host. A port follows a `~`, as in
+`/callback/memory.example.com~8443`, and a path follows the host, as in
+`/callback/example.com/memory`.
+
+**Register no wildcard and no other service's address.** Your platform's sign-in
+does not say which service it is for, so an address that names another service
+lets that service use a sign-in to yours.
+
 ## Choose a Model
 
 | `--provider` | API | Key |
