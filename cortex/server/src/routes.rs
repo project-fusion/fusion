@@ -83,6 +83,18 @@ pub const QUESTIONS: usize = 120;
 /// included: past it the route refuses, for the caller to name fewer scopes.
 pub const GRAPH_MOST: usize = 50_000;
 
+/// Refuses a graph of `held` facts and episodes past [`GRAPH_MOST`].
+fn fits(held: usize) -> Result<(), Refusal> {
+    if held > GRAPH_MOST {
+        return Err(Refusal::new(
+            413,
+            "too_large",
+            "The graph holds too much to send at once. Name fewer scopes.",
+        ));
+    }
+    Ok(())
+}
+
 /// An organization's route, as its method and path name it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Route {
@@ -1347,6 +1359,12 @@ impl Server {
         // those, so the read stays the same size however much memory holds.
         let most: Option<usize> =
             numbered(&asked, "most")?.map(|most: usize| most.clamp(1, GRAPH_MOST));
+        // Everything is counted before any of it is read: a graph too large
+        // to send would otherwise be held whole only to be refused.
+        if most.is_none() {
+            let held = on.store.graph_size(&reading, GRAPH_MOST + 1).await;
+            fits(held.map_err(stored)?)?;
+        }
         // The source links of the episodes it shows come in the same batch,
         // in no second read.
         let (graph, total, links, times) = on
@@ -1363,13 +1381,7 @@ impl Server {
         let origins = sources::origins_of(&links);
         let partial = origins.is_err();
         let origins = origins.unwrap_or_default();
-        if graph.facts.len() + graph.superseded.len() + graph.episodes.len() > GRAPH_MOST {
-            return Err(Refusal::new(
-                413,
-                "too_large",
-                "The graph holds too much to send at once. Name fewer scopes.",
-            ));
-        }
+        fits(graph.facts.len() + graph.superseded.len() + graph.episodes.len())?;
         let projects = projects_of(&graph, &reading);
         // The owners came in the graph's own snapshot, in no second read.
         let sources: HashMap<Uuid, String> = graph

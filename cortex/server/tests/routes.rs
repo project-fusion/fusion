@@ -5540,3 +5540,51 @@ async fn forgetting_a_source_that_fails_part_way_is_finished_when_asked_again() 
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_graph_too_large_to_send_is_refused_before_it_is_read() {
+    within(|world| async move {
+        let store = world.stores.store(world.organization).await.unwrap();
+        let fill = |more: usize| {
+            let held = world.stores.held(world.organization).unwrap();
+            async move {
+                let mut transaction = held.begin().await.unwrap();
+                sqlx::query(
+                    "INSERT INTO episodes (id, trace, occurred_at, content, scope, trust)
+                     SELECT gen_random_uuid(), gen_random_uuid(), now(), 'x', 'organization',
+                         'untrusted' FROM generate_series(1, $1)",
+                )
+                .bind(i64::try_from(more).unwrap())
+                .execute(&mut *transaction)
+                .await
+                .unwrap();
+                transaction.commit().await.unwrap();
+            }
+        };
+        let (every, project) = (
+            Reading::every(),
+            Reading::hosted([Scope::Project("helix".to_owned())]),
+        );
+        fill(3).await;
+        assert_eq!(store.graph_size(&every, 10).await.unwrap(), 3);
+        assert_eq!(store.graph_size(&every, 2).await.unwrap(), 2, "no further");
+        assert_eq!(store.graph_size(&project, 10).await.unwrap(), 0);
+
+        fill(fusion_cortex_server::GRAPH_MOST - 2).await;
+        let (status, refused) = world
+            .call("page-bob", Method::GET, "graph", json!({}))
+            .await;
+        assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE, "{refused}");
+        assert_eq!(refused["error"]["code"], "too_large");
+        let (status, _) = world
+            .call(
+                "page-bob",
+                Method::GET,
+                "graph?scopes=project:helix",
+                json!({}),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "a scope that fits is sent");
+    })
+    .await;
+}
