@@ -34,9 +34,12 @@
   padding-block: var(--helix-space-2xs);
 }
 
+/* A name longer than its line, as one on a phone is, breaks inside it. A
+   shorter one moves to the next line whole. */
 .row code {
   font: inherit;
-  white-space: nowrap;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .host {
