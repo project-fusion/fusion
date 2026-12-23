@@ -132,19 +132,6 @@ export function DocsNav({
       onFocus={warm}
       onPointerOver={warm}
     >
-      {/* `heading`, because every branch in this rail is the name of the list
-          under it and none of them is a page. A section is a bucket, and a
-          group row carries `group-<href>` precisely because its own page moved
-          down to be its first child, so nothing here that holds rows is
-          somewhere a reader can go.
-
-          It replaces `subordinate`, which was one reading short. That value
-          spends its single step on the first nesting and has nothing left for
-          the second, so "Installation" came out at the size of "Angular"
-          underneath it and only the indent said which held which. Under this
-          one the branch changes at every depth and the pages stay at the size
-          every other page is, which is the shape a reader of documentation
-          already knows. */}
       <button
         aria-controls={tree}
         aria-expanded={shown}
@@ -160,7 +147,18 @@ export function DocsNav({
         <helix-icon name="caret-down" rotate={shown ? 180 : undefined}></helix-icon>
       </button>
       <div className={docsShell.docsNavTree} data-shown={shown ? '' : undefined} id={tree}>
-        <helix-tree active={pathname} chevron-placement="end" label={label} nesting="heading">
+        {/* `peer`, so every row has one ink and one size: a page and a group can
+            stand side by side, where a difference between the two reads as a
+            fault. The chevron says what opens, and the indent what is inside.
+            `leaf`, so pressing a group opens it and never marks it the current
+            page. A group's own page is its first child. */}
+        <helix-tree
+          active={pathname}
+          chevron-placement="end"
+          label={label}
+          nesting="peer"
+          selection-mode="leaf"
+        >
           {sections.map((section, index) => (
             <helix-tree-item
               key={section.title}
