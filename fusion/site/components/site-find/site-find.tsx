@@ -54,6 +54,7 @@ const DESTINATIONS: Findable[] = [
     items: [
       { href: '/insights', label: 'Insights' },
       { href: '/company/thesis', label: 'Thesis' },
+      { description: 'Start, edit, and publish a site', href: '/folio/help', label: 'Folio Help' },
     ],
   },
 ]
@@ -67,6 +68,8 @@ export interface Findable {
     description?: string
     href: string
     label: string
+    /** What the row answers to as a reader types, where its name is not enough. */
+    words?: string
   }[]
 }
 
@@ -285,6 +288,7 @@ export function SiteFind({
                   alternate-label={one.alternateLabel}
                   description={one.description}
                   key={one.href}
+                  text-value={one.words}
                   value={one.href}
                 >
                   {one.label}
