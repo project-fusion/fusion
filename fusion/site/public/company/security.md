@@ -107,6 +107,7 @@ answering. The [status page](/status) shows the result of those checks.
 |---|---|
 | Fly.io | The app, Folio's content service, and AI requests |
 | Supabase | Sign-in, our databases, and the images and other files in Sites |
+| Google Cloud | A backup copy of the images and other files in Sites, in Oregon |
 | Vercel | This site and map tiles, the Sites that Folio publishes, Hartley's update checks, and error reports |
 | Anthropic | AI answers, when you ask for one |
 | Resend | Email, such as sign-in links and invitations |
