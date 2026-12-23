@@ -54,10 +54,12 @@ export default defineConfig({
      viewport, so the snapshot held the region on one run and lost it on the
      next. And its points layer, whose count buttons are written once the map
      settles: a run where the map did not start lost the "Food and drink"
-     group and its 30 counts. */
+     group and its 30 counts. The home page's map is left out whole, since its
+     credit arrives with it too. */
   aria: {
     hide: [
       '[inert]:has([data-skeleton])',
+      '[data-site-near-map]',
       '[data-site-points-canvas]',
       'helix-map-points[cluster]',
     ],
@@ -118,6 +120,10 @@ export default defineConfig({
      frame and credit are still pictured, and the map family's own browser
      specs draw the clusters.
 
+     **And the home page's map**, which starts as a reader nears it for the
+     same reason, and whose credit comes with its picture. The list beside it
+     and the size it holds are still pictured.
+
      **And a family page's anatomy frame**, below the first screen of the
      Button page. Chromium paints a cross-origin frame only once it is in
      view, so a whole-page picture held it empty, measured on November 19,
@@ -130,6 +136,7 @@ export default defineConfig({
     '[data-site-measure]',
     '[data-site-count]',
     '[data-site-points-canvas]',
+    '[data-site-near-map]',
     '[data-site-anatomy]',
     '[data-site-picture]',
   ],
