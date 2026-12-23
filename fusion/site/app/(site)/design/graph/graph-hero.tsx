@@ -80,6 +80,7 @@ export function GraphHero() {
       >
         {still ? null : (
           <helix-toggle-group
+            class="siteEven"
             label="Thoughts"
             onChange={(event) => setPassing(event.currentTarget.value === 'passing')}
             value={passing ? 'passing' : 'paused'}

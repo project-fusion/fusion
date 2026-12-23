@@ -301,3 +301,31 @@ helix-sandbox-editor::part(editor) {
 .themeStage[data-pane="audit"] helix-sandbox::part(body) {
   display: none;
 }
+
+/* **The choices of a separation are one width where every word fits**, as
+   `.siteEven` gives the site's other switches. The panel here is as wide as the
+   reader drags it, and equal columns do not wrap, so under the width four
+   choices or three need, the group wraps as it did. */
+.themeEven {
+  container-type: inline-size;
+}
+
+.themeEven > helix-toggle-group {
+  inline-size: 100%;
+}
+
+@container (inline-size >= 18.375rem) {
+  .themeEven > helix-toggle-group::part(track) {
+    display: inline-grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+  }
+}
+
+@container (inline-size >= 13.875rem) {
+  .themeEvenThree > helix-toggle-group::part(track) {
+    display: inline-grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+  }
+}
