@@ -37,6 +37,19 @@ const pressUndo = (target: EventTarget = document.body): void => {
   )
 }
 
+/** Runs what throws in a listener, which a browser reports on the window. */
+const quietly = (run: () => void): void => {
+  const report = (event: Event): void => event.preventDefault()
+  window.addEventListener('error', report)
+  try {
+    run()
+  } catch {
+    // A DOM that throws it from `dispatchEvent`.
+  } finally {
+    window.removeEventListener('error', report)
+  }
+}
+
 describe('an undoable message', () => {
   test('holds an Undo button that undoes, and settles as undone', async () => {
     const host = await region()
@@ -171,6 +184,45 @@ describe('an undoable message', () => {
     newest(again).dismiss()
     expect(await kept).toBe('kept')
     expect(order).toEqual(['undo', 'commit'])
+  })
+
+  test('an undo that throws can be pressed again, and has not committed', async () => {
+    const host = await region()
+    const order: string[] = []
+    let broken = true
+    const settled = host.undoable('Archived one', {
+      commit: () => order.push('commit'),
+      undo: () => {
+        if (broken) {
+          order.push('failed')
+          throw new Error('offline')
+        }
+        order.push('undo')
+      },
+    })
+    quietly(pressUndo)
+    expect(order).toEqual(['failed'])
+    expect(newest(host).open).toBe(true)
+    broken = false
+    pressUndo()
+    expect(await settled).toBe('undone')
+    expect(order).toEqual(['failed', 'undo'])
+  })
+
+  test('an undo that takes the region away and then throws settles, and never commits', async () => {
+    const host = await region()
+    const order: string[] = []
+    const settled = host.undoable('Archived one', {
+      commit: () => order.push('commit'),
+      undo: () => {
+        host.remove()
+        throw new Error('offline')
+      },
+    })
+    quietly(pressUndo)
+    const late = new Promise((done) => setTimeout(() => done('never'), 50))
+    expect(await Promise.race([settled, late])).toBe('undone')
+    expect(order).toEqual([])
   })
 
   test('commits every message as the page goes, though one commit throws', async () => {

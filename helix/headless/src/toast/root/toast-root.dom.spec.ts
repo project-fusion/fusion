@@ -722,7 +722,21 @@ describe('max-visible', () => {
     expect(document.activeElement).toBe(first)
   })
 
-  test('moved with a pointer in it, lets its messages run, and fits the ones added on the way', async () => {
+  test('moved with a pointer in it, lets its messages run', async () => {
+    const host = await stackOf()
+    const only = host.add('Saved', { duration: 5000 })
+    await settled(host)
+    host.dispatchEvent(new PointerEvent('pointerenter'))
+    await settled(host)
+    expect(only.hasAttribute('data-paused')).toBe(true)
+    const parent = host.parentElement as HTMLElement
+    host.remove()
+    parent.append(host)
+    await settled(host)
+    expect(only.hasAttribute('data-paused')).toBe(false)
+  })
+
+  test('moved with a pointer in it, keeps its places, and fits the ones added on the way', async () => {
     const host = await stackOf('max-visible="1"')
     const first = host.add('Saved', { action: button('Undo'), duration: 5000 })
     await settled(host)
@@ -820,16 +834,22 @@ describe('a message said again', () => {
     const host = await stackOf('max-visible="2"')
     const cancel = button('Cancel')
     const upload = host.add('Uploading', { action: cancel, duration: 5000, id: 'upload' })
-    host.add('Shared')
     await settled(host)
     cancel.focus()
+    const failed = host.add('Offline', { tone: 'danger' })
+    const shared = host.add('Shared', { duration: 5000 })
+    await settled(host)
+    expect(shown(host)).toEqual(['UploadingCancel', 'Shared'])
     const open = button('Open')
     host.add('Uploaded', { action: open, duration: 5000, id: 'upload' })
     /* Nothing leaves or goes behind in the middle of the change. */
     expect([upload.open, upload.waiting]).toEqual([true, false])
+    expect([shared.open, shared.waiting]).toEqual([true, false])
+    expect([failed.open, failed.waiting]).toEqual([true, true])
     await settled(host)
     await nextFrame()
-    expect(shown(host)).toEqual(['UploadedOpen', 'Shared'])
+    /* The newest is the one replaced, so the error comes before the timed one. */
+    expect(shown(host)).toEqual(['UploadedOpen', 'Offline'])
     expect(document.activeElement).toBe(open)
     expect(upload.hasAttribute('data-paused')).toBe(true)
   })
@@ -850,6 +870,35 @@ describe('a message said again', () => {
     expect(document.activeElement).toBe(outside)
     expect(upload.hasAttribute('data-paused')).toBe(false)
     outside.remove()
+  })
+
+  test('keeps its message where a dismissal was refused, and updates that one', async () => {
+    const host = await stackOf()
+    const first = host.add('Uploading', { id: 'upload' })
+    await settled(host)
+    host.addEventListener('helix-dismiss', (event) => event.preventDefault(), { once: true })
+    expect(first.dismiss()).toBe(false)
+    expect(host.add('Uploaded', { id: 'upload' })).toBe(first)
+    await settled(host)
+    expect(shown(host)).toEqual(['Uploaded'])
+  })
+
+  test('an add that throws changes nothing, and the messages waiting still come back', async () => {
+    const host = await stackOf('max-visible="1"')
+    const cancel = button('Cancel')
+    host.add('Offline', { tone: 'danger' })
+    const upload = host.add('Uploading', { action: cancel, id: 'upload' })
+    await settled(host)
+    cancel.focus()
+    /* From a page with no types. */
+    const wrong = 'Undo' as unknown as Element
+    expect(() => host.add('Uploaded', { action: wrong, id: 'upload' })).toThrow()
+    await settled(host)
+    expect(shown(host)).toEqual(['UploadingCancel'])
+    expect(document.activeElement).toBe(cancel)
+    upload.dismiss()
+    await settled(host)
+    expect(shown(host)).toEqual(['Offline'])
   })
 
   test('leaves a message the page rendered alone', async () => {

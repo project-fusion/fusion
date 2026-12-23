@@ -511,12 +511,18 @@ export class HelixHeadlessToast extends HelixElement {
         }
         /* Before it runs, since what it runs can take the region off the page,
            which keeps every message not yet settled. One that throws undid
-           nothing, so the reader can try again. */
+           nothing, so the reader can try again, unless the message has gone
+           with the region. That one settles, and never commits what the reader
+           asked to undo. */
         settled = true
         try {
           options.undo()
         } catch (error) {
-          settled = false
+          if (item.isConnected) {
+            settled = false
+          } else {
+            finish('undone')
+          }
           throw error
         }
         finish('undone')
@@ -633,6 +639,8 @@ export class HelixHeadlessToast extends HelixElement {
       tone?: 'danger' | 'info' | 'success' | 'warning'
     } = {},
   ): HTMLElement {
+    /* First, so an action that is not an element throws before anything has changed. */
+    options.action?.setAttribute('slot', 'actions')
     const tier = (this.constructor as typeof HelixElement).tier
     const match =
       options.id === undefined
@@ -651,7 +659,6 @@ export class HelixHeadlessToast extends HelixElement {
        element was removed the same way as another, and the stack would let go
        of its timers, or fit itself, halfway through this change. */
     const refocus = there !== undefined && this.holdFocus(item, options.dismissible ?? true)
-    this.changing = true
     item.replaceChildren()
     if (options.heading === undefined) {
       item.textContent = message
@@ -659,14 +666,12 @@ export class HelixHeadlessToast extends HelixElement {
       item.append(slotted('heading', options.heading), slotted('description', message))
     }
     if (options.action) {
-      options.action.setAttribute('slot', 'actions')
       item.append(options.action)
     }
     write(item, 'tone', options.tone)
     write(item, 'duration', options.duration?.toString())
     item.toggleAttribute('dismissible', options.dismissible ?? true)
     this.made.set(item, match)
-    this.changing = false
     if (there === undefined) {
       this.append(item)
       return item
@@ -683,9 +688,6 @@ export class HelixHeadlessToast extends HelixElement {
     }
     return item
   }
-
-  /** Whether `add()` is giving a message new words, which the stack is not fitted during. */
-  private changing = false
 
   /**
    * Moves focus from what a message is about to lose onto the stack, and
@@ -905,9 +907,6 @@ export class HelixHeadlessToast extends HelixElement {
    * stack and says them, once each has shown.
    */
   private restack(): void {
-    if (this.changing) {
-      return
-    }
     const released = this.queue()
     if (released.length === 0) {
       return
