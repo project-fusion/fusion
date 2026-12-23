@@ -342,7 +342,11 @@ export function Showcase(): React.ReactElement {
             media-placement="end"
             separation="outlined"
           >
-            <helix-stat-group class={styles.showcaseStats} divided>
+            {/* **Two columns, so the row never changes height.** Flowing, the
+                two figures stood on one line or on two at the same width,
+                depending on when they were measured, and the page under the
+                panel moved by 57px. */}
+            <helix-stat-group class={styles.showcaseStats} columns={2} divided>
               <helix-stat>
                 1,284
                 <span slot="label">Installs</span>
