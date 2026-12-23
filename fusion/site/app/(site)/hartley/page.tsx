@@ -1,5 +1,12 @@
 import { ProductPage } from '@/components/product-page/product-page'
-import { ALPHA, CONVERSATION, HARTLEY_HERO, JOIN, PROOFS } from '@/content/hartley/hartley'
+import {
+  ALPHA,
+  CONVERSATION,
+  HARTLEY_DOES,
+  HARTLEY_HERO,
+  JOIN,
+  PROOFS,
+} from '@/content/hartley/hartley'
 import { PRODUCTS } from '@/content/products/products'
 import { pageMetadata } from '@/utils/metadata/metadata'
 
@@ -24,12 +31,14 @@ export default function Page() {
     <ProductPage
       action={{ href: JOIN, label: 'Join the Alpha' }}
       close={ALPHA}
+      desktop
       folder="hartley"
       hero={HARTLEY_HERO}
       id="hartley"
       mark="hartley"
       name={product.name}
       proofs={PROOFS}
+      proofsLede={HARTLEY_DOES}
       proofsTitle="Any Model, a Full Record, and Your Approval"
       secondary={{ href: '#models', label: 'See What Hartley Does' }}
       shot={CONVERSATION}

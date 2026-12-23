@@ -189,13 +189,8 @@
 /**
  * **One plot height for both charts with depth**, which brings the view to the
  * height of the others.
- *
- * **No letter spacing.** The page's is a length once it is inherited, and the
- * drawing's own units are about forty times a pixel, so an axis name came out
- * with its letters on top of each other or in reverse.
  */
 .showcaseSpatial {
-  letter-spacing: 0;
   --spatial-bar-chart-block-size: var(--_showcase-spatial);
   --spatial-surface-chart-block-size: var(--_showcase-spatial);
   --_showcase-spatial: 18rem;

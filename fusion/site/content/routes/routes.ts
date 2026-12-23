@@ -144,7 +144,7 @@ const PROSE: Route[] = [
     title: 'Getting Help',
   },
   {
-    description: 'An agent that works with any model and records every step.',
+    description: 'The agent that shows its work. Use any model, and search what it said and did.',
     kind: 'page',
     path: '/hartley',
     priority: 0.9,

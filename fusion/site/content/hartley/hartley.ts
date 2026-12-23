@@ -121,18 +121,24 @@ export const PROOFS: readonly Proof[] = [
 
 /** The hero, as the page and its `.md` both say it. */
 export const HARTLEY_HERO = {
-  accent: 'and records every step.',
-  lede: 'Hartley answers, researches, and works in your files, by text or voice.',
+  accent: 'shows its work.',
+  /* True of every agent it runs: for one connected with a subscription, Cortex
+     keeps the messages, the tool calls, and the answers. */
+  lede: 'Use any model. Search what it said and did.',
   /** The line under the actions. */
   note: 'For macOS.',
-  title: 'An agent that works with any model,',
+  title: 'The agent that',
 }
+
+/** What it does, under the heading of the row of three. */
+export const HARTLEY_DOES =
+  'Hartley answers, researches, and works in your files, by text or voice.'
 
 /** The home page's band, which `/index.md` renders too. */
 export const HARTLEY_BAND = {
-  lede: 'Every step it takes is recorded in Cortex.',
+  lede: HARTLEY_HERO.lede,
   proofs: PROOFS.map((proof) => ({ body: proof.claim, name: proof.name })),
-  title: 'An Agent That Works With Any Model',
+  title: 'The Agent That Shows Its Work',
 }
 
 /** The close: how to take part while there is nothing to download. */
@@ -144,6 +150,7 @@ export const ALPHA = {
 export const HARTLEY: PageCopy = {
   blocks: [
     {
+      body: [HARTLEY_DOES],
       items: PROOFS.map((proof) => ({ body: proof.claim, name: proof.name })),
       title: 'What Hartley Does',
     },
