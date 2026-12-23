@@ -12,6 +12,7 @@ The elements themselves are on the
 [Graph reference](https://fusion.dev/design/components/graph).
 
 ```js
+import '@fusion.dev/helix/graph'
 import { connectGraph } from '@fusion.dev/helix-graph'
 import { sigmaDriver, sigmaOptions } from '@fusion.dev/helix-graph/sigma'
 import Graph from 'graphology'

@@ -28,14 +28,14 @@ the framework typings generated from both. The components are custom elements,
 so it works in React, Vue, Svelte, Angular, or no framework at all.
 
 ```sh
-bun add @fusion.dev/helix
+bun add @fusion.dev/helix @fusion.dev/helix-styles
 ```
 
 Two imports at your app root, in this order, then the elements are usable
 anywhere:
 
 ```ts
-import '@fusion.dev/helix/helix.css'
+import '@fusion.dev/helix-styles/helix.css'
 import '@fusion.dev/helix'
 ```
 
@@ -64,7 +64,7 @@ and documented CSS parts.
 | Package | Use when |
 |---|---|
 | `@fusion.dev/helix` | You want Helix components as they ship |
-| `@fusion.dev/helix-styles` | Always. Tokens and the base layer, and the styled tier already brings it |
+| `@fusion.dev/helix-styles` | Always. The tokens and the base layer, in `helix.css` |
 | `@fusion.dev/helix-headless` | You want the behavior and none of the styling |
 | `@fusion.dev/helix-theme` | You are generating or validating a theme |
 | `@fusion.dev/helix-icons` | The icon set on its own |
