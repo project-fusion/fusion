@@ -162,6 +162,31 @@ string, leaves it on. In JSX, `modal={false}` sets the property and does the
 same. Other features that are on by default turn off with an attribute named
 `no-`, such as `no-copy`.
 
+## Find the Elements in a Playwright Test
+
+Playwright looks inside shadow roots, so `getByRole` and `getByLabel` find most
+controls by the words you gave them:
+
+```ts
+await page.getByRole('textbox', { name: 'Email' }).fill('ada@example.com')
+await page.getByRole('button', { name: 'Plan' }).click()
+await page.locator('helix-option', { hasText: 'Pro' }).click()
+await page.getByRole('button', { name: 'Add order' }).click()
+await page.locator('helix-dialog').getByRole('button', { name: 'Delete all' }).click()
+```
+
+Two cases need the tag:
+
+- **Options, table rows, and table cells you write as elements.** Each one has
+  its role in the browser's accessibility tree, set without a `role` attribute.
+  Playwright reads the attribute, so `getByRole('option')` finds nothing. Use
+  `helix-option`, `helix-table-row`, or `helix-table-cell`.
+- **What you put inside a dialog.** It stays a child of `helix-dialog`, so a
+  search inside `getByRole('dialog')` does not reach it. Search inside
+  `helix-dialog`.
+
+We checked this with Playwright in Chromium on December 23, 2026.
+
 ## Declarative Shadow DOM Is Opt-In
 
 The elements need no declarative shadow DOM (DSD). Each element attaches its

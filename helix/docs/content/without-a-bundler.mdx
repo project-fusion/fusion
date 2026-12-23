@@ -13,11 +13,39 @@ step, you can use the Helix styles. The elements need a bundler for now.
 
 ## Use the Styles Alone
 
+Install the styles and copy their `dist` folder to where you serve files from:
+
+```sh
+npm install @fusion.dev/helix-styles
+mkdir -p vendor
+cp -r node_modules/@fusion.dev/helix-styles/dist vendor/helix-styles
+```
+
+Link `helix.css` by its path:
+
 ```html
-<link
-  href="/vendor/helix-styles/helix.css"
-  rel="stylesheet"
-/>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      content="width=device-width"
+      name="viewport"
+    />
+    <title>Orders</title>
+    <link
+      href="/vendor/helix-styles/helix.css"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <h1>Orders</h1>
+    <button
+      data-button="solid"
+      data-button-tone="primary"
+    >Add an Order</button>
+  </body>
+</html>
 ```
 
 `helix.css` imports four files in the order they must load:
@@ -28,21 +56,16 @@ step, you can use the Helix styles. The elements need a bundler for now.
 4. `elements.css`
 
 Its `@import`s are relative, so a browser resolves them against the stylesheet's
-own URL. Copy the whole `dist` folder and link `helix.css`. We checked this in
-Chromium: one `<link>` makes five requests, and every layer resolves.
+own URL. Copy the whole `dist` folder. We checked this in Chromium: one `<link>`
+makes five requests, and every layer resolves.
 
-*Until August 24, 2026, this page listed `tokens.css` and `base.css` without
-`primitives.css`. `tokens.css` refers to the primitives throughout and imports
-nothing. If you followed the old instructions, every semantic token is declared
-and every color resolves to `rgba(0, 0, 0, 0)`. If your page looks unstyled in
-that way, link `helix.css`.*
+The styles draw headings and text, and the markup in [Recipes](./recipes), such
+as buttons, links, and prose. A native `<input>`, `<select>`, `<dialog>`, or a
+`<table>` outside prose takes the Helix font and keeps the browser's own look.
+Use the elements for those.
 
-`elements.css` matters most on a page with no bundler. Without a bundler, the
-module graph loads over the network, so the markup is on the page longer before
-the element definitions arrive. `elements.css` is the fourth layer that
-`helix.css` imports. It used to be a second link, and moving it into the same
-package made its import relative. Only a bundler resolves a bare specifier in an
-`@import`, so a bare specifier would not work on a page with no bundler.
+`elements.css` hides each element until its definition loads. That takes longer
+on a page with no bundler, because the browser fetches the modules one at a time.
 
 ## The Elements Need a Bundler
 
@@ -60,11 +83,11 @@ URLs can serve the elements to a page with no build step:
 
 ```html
 <script type="module">
-  import 'https://esm.sh/@fusion.dev/helix@0.313.0/button'
+  import 'https://esm.sh/@fusion.dev/helix@0.315.4/button'
 </script>
 ```
 
-We loaded Button and Select this way from esm.sh on December 22, 2026. Both
-drew. The page made about a hundred requests, and the console warned
+We loaded Button, Input, Table, and Dialog from esm.sh on December 23, 2026, and
+each one drew. The page made about a hundred requests, and the console warned
 that one internal element was registered twice, so use a bundler for an app.
 Name the version in the address, so a release never changes your page.

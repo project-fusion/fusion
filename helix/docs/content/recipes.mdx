@@ -11,7 +11,7 @@ not render, such as:
 
 - your own anchors
 - your own buttons
-- a card you built yourself
+- a link around a whole card
 - prose from a CMS
 
 Recipes are `data-` attributes. They need no JavaScript, and they use the same
@@ -89,10 +89,17 @@ Set them on `helix-navigation` or on any element that contains it.
 ## Surfaces and Layout
 
 ```html
-<div data-card>…</div>
+<a data-card href="/orders/1001">
+  <helix-card>…</helix-card>
+</a>
 <li data-list-item>…</li>
 <div data-dock="bottom-end">…</div>
 ```
+
+`data-card` is for a link or a button around a card. It removes the underline and
+outlines the card while the pointer is over it. It draws no surface of its own.
+For a surface on a plain element, use `data-separation`, as
+[Surface Axes](#surface-axes) shows.
 
 `data-dock` pins an element to a corner of the window. `data-dock-within` pins it
 to a corner of the nearest positioned ancestor.
