@@ -8,6 +8,7 @@ import {
   formatWords,
   HelixElement,
   inlineStep,
+  isHeldPress,
   keyClaimed,
   LayoutMotionController,
   MixinCollection,
@@ -904,6 +905,10 @@ export class HelixHeadlessTree extends MixinCollection(MixinControllerActive(Hel
       return
     }
     if (!KEYS.has(event.key)) {
+      return
+    }
+    if (isHeldPress(event)) {
+      event.preventDefault()
       return
     }
     this.typeahead.reset()

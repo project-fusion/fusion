@@ -12,6 +12,7 @@ import {
   inlineStep,
   inRowOrder,
   internalsOf,
+  isHeldPress,
   KeyboardNavigationController,
   LayoutMotionController,
   type NavigableItem,
@@ -810,6 +811,8 @@ export class HelixHeadlessList extends HelixElement {
       event.preventDefault()
       event.stopPropagation()
       this.choose('')
+    } else if (isHeldPress(event)) {
+      event.preventDefault()
     } else if (event.key === 'Enter' && !toggle) {
       event.preventDefault()
       this.act(row)

@@ -24,6 +24,17 @@ any of it:
 - `Home` and `End` go to the first and last item.
 - In `Listbox`, `Select`, `Menu`, and `Tree`, typing jumps to a matching item.
 
+A held `Enter` or `Space` presses a control once. A browser repeats a held key,
+and clicks a native button for each repeat of `Enter`. Helix ignores the repeats
+on every button and row a component draws, so holding `Enter` on the next button
+of a `Pagination`, a `Carousel`, or a date picker moves one step. Your own
+`keydown` listeners still hear every repeat. These still repeat while held:
+
+- typed characters, line breaks, and the arrow keys
+- `Enter` in the field of `Find`, which goes from match to match
+- keys sent to a `Device Screen`
+- links, file fields, and buttons you write yourself
+
 ### Focus
 
 A `Dialog` traps focus while it is open and returns focus to the element that

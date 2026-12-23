@@ -11,6 +11,7 @@ import {
   hostAria,
   inlineStep,
   internalsOf,
+  isHeldPress,
   isRtl,
   MixinViewport,
   numberConverter,
@@ -3133,6 +3134,10 @@ export class HelixHeadlessCanvas extends MixinViewport(HelixElement) {
     }
     /* Space adds the stop to the selection or takes it away; Command or
        Control with A selects everything. */
+    if (isHeldPress(event)) {
+      event.preventDefault()
+      return
+    }
     if (event.key === ' ' && !this.linking) {
       event.preventDefault()
       this.toggle(key)
@@ -3524,7 +3529,10 @@ export class HelixHeadlessCanvas extends MixinViewport(HelixElement) {
     event.stopPropagation()
     if (event.key === 'Enter' || event.key === 'Escape') {
       event.preventDefault()
-      this.finishEditing(event.currentTarget as HTMLInputElement, event.key === 'Enter')
+      /* The Enter that opened the label is still held. */
+      if (!event.repeat) {
+        this.finishEditing(event.currentTarget as HTMLInputElement, event.key === 'Enter')
+      }
     }
   }
 

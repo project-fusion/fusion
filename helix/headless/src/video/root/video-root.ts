@@ -13,6 +13,7 @@ import {
   formatWords,
   HelixElement,
   IdleController,
+  isHeldPress,
   type MediaCopy,
   MediaSessionController,
   motionPaused,
@@ -1464,7 +1465,9 @@ export class HelixHeadlessVideo extends HelixElement {
     })
     if (taken) {
       event.preventDefault()
-      this.sayKey(event.key, paused, video)
+      if (!isHeldPress(event)) {
+        this.sayKey(event.key, paused, video)
+      }
     }
   }
 

@@ -1212,7 +1212,9 @@ export class HelixHeadlessSplitter extends HelixElement {
    */
   private readonly handleKeydown = (event: KeyboardEvent): void => {
     if (event.key === 'Enter') {
-      this.toggleCollapse()
+      if (!event.repeat) {
+        this.toggleCollapse()
+      }
       event.preventDefault()
       return
     }

@@ -719,7 +719,9 @@ export class ReorderController implements ReactiveController {
       if (grip && from >= 0) {
         event.preventDefault()
         event.stopPropagation()
-        this.take(grip.element, { from, key: grip.key, type: 'pick' })
+        if (!event.repeat) {
+          this.take(grip.element, { from, key: grip.key, type: 'pick' })
+        }
       }
       return
     }
@@ -736,7 +738,9 @@ export class ReorderController implements ReactiveController {
       if (!native) {
         event.preventDefault()
         event.stopPropagation()
-        this.send({ type: 'drop' })
+        if (!event.repeat) {
+          this.send({ type: 'drop' })
+        }
       }
       return
     }

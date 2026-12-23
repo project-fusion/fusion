@@ -15,6 +15,7 @@ import {
   hostWords,
   inlineStep,
   internalsOf,
+  isHeldPress,
   isRtl,
   ListedController,
   labelsOf,
@@ -897,6 +898,9 @@ export class HelixHeadlessSelect extends MixinControllerOpen(
     const where = opens[event.key]
     if (where !== undefined) {
       event.preventDefault()
+      if (isHeldPress(event)) {
+        return
+      }
       /* ArrowUp opens on the chosen option where there is one, and on the
          last where there is none, which is where Up from nothing goes. */
       this.openAt(

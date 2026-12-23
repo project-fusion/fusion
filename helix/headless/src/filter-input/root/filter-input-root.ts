@@ -1301,6 +1301,10 @@ export class HelixHeadlessFilterInput extends MixinVoice(
     if (this.tokenKeydown(event, this.value)) {
       return
     }
+    if (event.key === 'Enter' && event.repeat) {
+      event.preventDefault()
+      return
+    }
     /* A key that acts on the suggestions acts on what was typed, so a request
        still waiting out `filterDelay` goes now, as Combobox narrows. */
     if (['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) {

@@ -38,6 +38,7 @@ import {
   inlineStep,
   inRowOrder,
   internalsOf,
+  isHeldPress,
   LayoutMotionController,
   MixinCollection,
   markMatches,
@@ -4796,7 +4797,9 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     }
     if (event.key === 'Enter' && !event.shiftKey && !event.altKey) {
       event.preventDefault()
-      void this.commitEdit(1, 0)
+      if (!event.repeat) {
+        void this.commitEdit(1, 0)
+      }
       return true
     }
     if (event.key === 'Tab') {
@@ -4841,14 +4844,16 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
     if (column.type === 'boolean') {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault()
-        this.toggleCell(column, row)
+        if (!event.repeat) {
+          this.toggleCell(column, row)
+        }
         return true
       }
       return false
     }
     if (event.key === 'Enter' || event.key === 'F2') {
       event.preventDefault()
-      return this.editCell(row, column.field)
+      return event.repeat || this.editCell(row, column.field)
     }
     if (typesCharacter(event) && event.key !== ' ') {
       event.preventDefault()
@@ -6118,6 +6123,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
         event.preventDefault()
         this.moveTo(found, place.column)
       }
+      return
+    }
+    if (isHeldPress(event)) {
+      event.preventDefault()
       return
     }
     if (event.key === 'Enter' || event.key === ' ' || event.key === 'F2') {

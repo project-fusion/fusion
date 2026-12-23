@@ -704,7 +704,9 @@ export class ChartPointerController implements ReactiveController {
     if ((event.key === 'Enter' || event.key === ' ') && this.onReading) {
       if (this.at >= 0) {
         event.preventDefault()
-        this.onReading('press', { ...this.detail(), pointerType: 'keyboard' })
+        if (!event.repeat) {
+          this.onReading('press', { ...this.detail(), pointerType: 'keyboard' })
+        }
       }
       return
     }

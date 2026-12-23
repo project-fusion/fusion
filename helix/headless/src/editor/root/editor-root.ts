@@ -973,7 +973,9 @@ export class HelixHeadlessEditor extends HelixElement {
     }
     if (event.key === 'Enter') {
       event.preventDefault()
-      this.applyLink()
+      if (!event.repeat) {
+        this.applyLink()
+      }
     } else if (event.key === 'Escape') {
       event.preventDefault()
       this.closeLink()

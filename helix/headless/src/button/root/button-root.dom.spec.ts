@@ -396,6 +396,12 @@ describe('button as its form’s default button', () => {
     expect(enter.defaultPrevented).toBe(true)
     /* Enter pressed it, where the script click it makes read as `virtual`. */
     expect(pressed).toEqual(['keyboard'])
+    /* The same Enter, still held. It is taken, so the browser submits nothing either. */
+    const init = { bubbles: true, cancelable: true, key: 'Enter', repeat: true }
+    const repeated = new KeyboardEvent('keypress', init)
+    form.querySelector('input')?.dispatchEvent(repeated)
+    expect(submitted).toBe(1)
+    expect(repeated.defaultPrevented).toBe(true)
   })
 
   test('and not where a native submit button comes first', async () => {
@@ -611,10 +617,10 @@ describe('a key held down', () => {
     test(`presses once on ${tag}, and other keys repeat`, async () => {
       const host = await mount(`<helix-headless-${tag} label="Save">Save</helix-headless-${tag}>`)
       const inner = control(host) as HTMLButtonElement
-      for (const key of ['Enter', ' ']) {
-        expect(pressed(inner, key, false)).toBe(true)
-        expect(pressed(inner, key, true)).toBe(false)
-      }
+      expect(pressed(inner, 'Enter', false)).toBe(true)
+      expect(pressed(inner, 'Enter', true)).toBe(false)
+      /* A browser clicks for Space once, when it comes up. */
+      expect(pressed(inner, ' ', true)).toBe(true)
       expect(pressed(inner, 'Tab', true)).toBe(true)
     })
   }

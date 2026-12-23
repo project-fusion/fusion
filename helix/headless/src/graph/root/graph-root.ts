@@ -1480,7 +1480,9 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       event.stopPropagation()
-      this.choose(this.cursor)
+      if (!event.repeat) {
+        this.choose(this.cursor)
+      }
       return
     }
     if (event.key.length === 1 && !event.altKey && !event.ctrlKey && !event.metaKey) {
@@ -1689,7 +1691,9 @@ export class HelixHeadlessGraph extends MixinViewport(MixinControllerActive(Heli
       this.moveTo(moves[event.key] as number)
     } else if (event.key === 'Enter' && this.fieldKeys) {
       event.preventDefault()
-      this.choose(this.cursor)
+      if (!event.repeat) {
+        this.choose(this.cursor)
+      }
     } else if (event.key === 'Escape') {
       if (this.fieldKeys) {
         event.preventDefault()
