@@ -455,7 +455,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - uses: project-fusion/fusion/helix/visual/action@helix-v0.315.1
+      - uses: project-fusion/fusion/helix/visual/action@helix-v0.315.2
         with:
           mode: check
 ```
@@ -466,7 +466,7 @@ Helix release has a tag, `helix-v` and its version, so use the one of the
 exact code, name the commit the tag points at, which this prints:
 
 ```sh
-git ls-remote https://github.com/project-fusion/fusion refs/tags/helix-v0.315.1
+git ls-remote https://github.com/project-fusion/fusion refs/tags/helix-v0.315.2
 ```
 
 It runs on GitHub's Linux runners. The runner image is part of what a baseline
