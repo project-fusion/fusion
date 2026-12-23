@@ -31,12 +31,14 @@ export interface Action {
 export function ProductPage({
   action,
   close,
+  desktop,
   folder,
   hero: words,
   id,
   mark,
   name,
   proofs,
+  proofsLede,
   proofsTitle,
   secondary,
   shot,
@@ -46,6 +48,11 @@ export function ProductPage({
   action: Action
   /** The closing card's heading and line. */
   close: { lede: string; title: string }
+  /**
+   * Whether the product is a desktop app, whose picture takes the window's
+   * controls. An app in a browser leaves no place for them.
+   */
+  desktop?: boolean | undefined
   /** The folder under `public/media` the pictures are in. */
   folder: string
   /** The hero's words. `note` is the one quiet line under its actions. */
@@ -57,6 +64,8 @@ export function ProductPage({
   /** The page's own name, for the ids its sections take. */
   id: string
   proofs: readonly Proof[]
+  /** A line under that heading, where the hero does not already say it. */
+  proofsLede?: string | undefined
   /** The heading over the row of three. */
   proofsTitle: string
   /** A quieter action beside the main one in the hero. */
@@ -122,7 +131,7 @@ export function ProductPage({
             {/* The app, under the words, as wide as the shell allows. */}
             {shot && (
               <AppShot
-                chrome
+                chrome={desktop}
                 className={styles.heroShot}
                 folder={folder}
                 motion="tilt"
@@ -136,6 +145,7 @@ export function ProductPage({
         <Band cardId={`${id}-proofs`}>
           <helix-flex class={band.bandSection} direction="column" gap="md">
             <SectionTitle>{proofsTitle}</SectionTitle>
+            {proofsLede && <Lede>{proofsLede}</Lede>}
           </helix-flex>
 
           <div className={`${band.bandRow} ${styles.stagger}`}>

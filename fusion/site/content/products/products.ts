@@ -209,7 +209,7 @@ export const PRODUCTS: Product[] = [
      interim name). Its actions go to app.fusion.dev, the one app, which the
      site reaches and never markets (D8). */
   {
-    body: 'An agent that works with any model and records every step. Hartley answers, researches, and works in your files, by text or voice.',
+    body: 'The agent that shows its work. Hartley answers, researches, and works in your files, by text or voice.',
     destinations: [],
     group: 'use',
     href: '/hartley',
@@ -219,7 +219,7 @@ export const PRODUCTS: Product[] = [
     /* In alpha on macOS, with nothing to download until signed builds exist,
        so its page asks a reader to join the alpha. */
     state: 'Alpha',
-    summary: 'An agent that records every step.',
+    summary: 'The agent that shows its work.',
   },
   {
     body: 'A smart, easy CMS. Edit your site in forms or by clicking the page itself, ask the assistant for a change and approve it, and every published change is a commit in your site’s own repository.',
