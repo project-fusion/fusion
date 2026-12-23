@@ -1016,9 +1016,15 @@ describe('what the player says', () => {
  * it, so Space on Mute played the video and left it unmuted, and a menu row
  * chosen with Space also toggled playback. */
 describe('the keys around the controls', () => {
-  const press = (target: Element, key: string): boolean =>
+  const press = (target: Element, key: string, repeat = false): boolean =>
     target.dispatchEvent(
-      new KeyboardEvent('keydown', { bubbles: true, cancelable: true, composed: true, key }),
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        key,
+        repeat,
+      }),
     )
 
   /** The player, with play and pause counted instead of played. */
@@ -1035,6 +1041,14 @@ describe('the keys around the controls', () => {
     }
     return { host, toggles: () => toggles }
   }
+
+  test.each([' ', 'k'])('%p held plays once', async (key) => {
+    const { host, toggles } = await counted()
+    const stage = part(host, 'stage') as Element
+    press(stage, key)
+    expect(press(stage, key, true)).toBe(false)
+    expect(toggles()).toBe(1)
+  })
 
   test('Space on a control is the control’s, and Space on the picture plays', async () => {
     const { host, toggles } = await counted()

@@ -619,8 +619,9 @@ describe('a key held down', () => {
       const inner = control(host) as HTMLButtonElement
       expect(pressed(inner, 'Enter', false)).toBe(true)
       expect(pressed(inner, 'Enter', true)).toBe(false)
-      /* A browser clicks for Space once, when it comes up. */
-      expect(pressed(inner, ' ', true)).toBe(true)
+      /* A browser clicks as Space comes up, on the button its press began on. */
+      expect(pressed(inner, ' ', false)).toBe(true)
+      expect(pressed(inner, ' ', true)).toBe(false)
       expect(pressed(inner, 'Tab', true)).toBe(true)
     })
   }

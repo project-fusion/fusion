@@ -335,7 +335,9 @@ export class HelixHeadlessDrilldownItem extends HelixElement {
       return
     }
     event.preventDefault()
-    ;(event.currentTarget as HTMLAnchorElement).click()
+    if (!event.repeat) {
+      ;(event.currentTarget as HTMLAnchorElement).click()
+    }
   }
 
   /** Whether the row renders as a link. */

@@ -260,6 +260,7 @@ describe('a finder attached', () => {
     replacement.dispatchEvent(new Event('input', { bubbles: true }))
     await searched(find)
     key(replacement, 'Enter')
+    key(replacement, 'Enter', { repeat: true })
     key(replacement, 'Enter', onApple() ? { metaKey: true } : { ctrlKey: true })
     expect(asked.filter((entry) => entry.startsWith('replace'))).toEqual([
       'replace cat dog one',

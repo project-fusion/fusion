@@ -89,7 +89,7 @@ const afterDispatch = (click: Event, then: () => void): void => {
  *
  * **Keyboard.** Enter and Space press the button, as on a native one. A key held
  * down presses once: the presses a browser sends while Enter is held are
- * ignored, and so is a key already down when focus arrives.
+ * ignored, and so is an Enter or Space already down when focus arrives.
  *
  * @since 0.1.0
  * @status stable

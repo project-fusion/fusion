@@ -766,7 +766,6 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
 
   /** The keyboard of a `grid` table, in `grid-controller.ts`. */
   private readonly gridKeys = new TableGridController(this, {
-    activate: (place, event) => this.activate(place, event),
     arrive: (to, control) => {
       if (this.replaces && !control) {
         this.chooseOnly(to)
@@ -778,6 +777,7 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
     lead: () => this.lead,
     on: () => this.grid,
     part: (name) => this.partNamed(name),
+    press: (place, event) => this.pressOn(place, event),
     reveal: (row) => this.revealRow(row),
     rows: () => (this.childrenKnown ? this.arrangedRows : []),
     rowWords: () => this.arrangedRows.map((row) => textOf(row.children[0])),
@@ -1347,54 +1347,37 @@ export class HelixHeadlessTable extends MixinCollection(HelixElement) {
   }
 
   /**
-   * Enter, Space or F2 on a cell of a `grid` table, and whether it did
-   * anything. Left alone, Enter and F2 move into the cell's controls.
+   * What Enter or Space does on a cell of a `grid` table, or `undefined` where
+   * it does nothing. Left alone, Enter moves into the cell's controls.
    */
-  private activate(place: GridCell, event: KeyboardEvent): boolean {
+  private pressOn(place: GridCell, event: KeyboardEvent): (() => void) | undefined {
     const leads = this.lead
     const lead = leads[place.column] === 'select'
-    if (event.key === 'F2') {
-      return false
-    }
-    if (place.row >= 0 && leads[place.column] === 'expand') {
-      const row = this.arrangedRows[place.row] as Row | undefined
-      const found = this.keyed.find((one) => one.row === row)
-      if (found && row?.branch) {
-        this.toggleRow(found.key)
-        return true
-      }
-      return false
-    }
     if (place.row === -1) {
       if (lead) {
-        this.chooseAll()
-        return true
+        return () => this.chooseAll()
       }
       const shown = this.tableColumns.filter((one) => one.shown)
       const column = shown[place.column - leads.length]
-      if (column?.canSort) {
-        this.toggleSort(column.field)
-        return true
-      }
-      return false
+      return column?.canSort ? () => this.toggleSort(column.field) : undefined
     }
     const row = this.arrangedRows[place.row] as Row | undefined
     const found = this.keyed.find((one) => one.row === row)
+    if (leads[place.column] === 'expand') {
+      return found && row?.branch ? () => this.toggleRow(found.key) : undefined
+    }
     if (this.selectable && found && (event.key === ' ' || lead)) {
       /* Under `replace` Space selects the row alone, and Control or Command
          with it adds or takes out the row, as a press does. */
-      if (this.replaces && !lead && !(event.ctrlKey || event.metaKey)) {
-        this.chooseOnly(place.row)
-      } else {
-        this.chooseRow(found.key, !this.chosen.has(found.key))
-      }
-      return true
+      return this.replaces && !lead && !(event.ctrlKey || event.metaKey)
+        ? () => this.chooseOnly(place.row)
+        : () => this.chooseRow(found.key, !this.chosen.has(found.key))
     }
     if (event.key === 'Enter' && row?.href && !row.disabled) {
-      followLink(this.ownerDocument, { href: row.href, rel: row.rel, target: row.target }, event)
-      return true
+      const link = { href: row.href, rel: row.rel, target: row.target }
+      return () => followLink(this.ownerDocument, link, event)
     }
-    return false
+    return undefined
   }
 
   /**
