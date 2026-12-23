@@ -5,6 +5,12 @@
   font-size: var(--helix-text-lg);
 }
 
+/* **The title starts where the Resources pages' other titles do**, 136 from the
+   top at 1440, where a band's own padding put it at 205. */
+.top {
+  padding-block-start: var(--helix-space-2xl);
+}
+
 /* **The board follows the head without a band's gap of its own.** Two bands
    in a row put 216px of empty page between the last line of the head and the
    card, at 1440, which read as a page that had stopped loading. */
@@ -75,13 +81,14 @@
 
 /* A bar a day, each filling its share of the row.
  *
- * **Brighter in dark than the status colors**, which are mixed for a small mark
- * beside a word: a row of them that wide sat dim on the near-black card. One
- * strength for the three, so none of them reads as louder than it is. */
+ * **Brighter than the status colors**, which are mixed for a small mark beside a
+ * word: a row of them that wide sat dim on the near-black card, and in light the
+ * amber and the red read as brown. Green in light is the status color, since it
+ * is the ground the other two have to stand out from. */
 .days {
   --_day-up: light-dark(var(--helix-color-success), oklch(0.7 0.15 155));
-  --_day-partial: light-dark(var(--helix-color-warning), oklch(0.7 0.15 75));
-  --_day-down: light-dark(var(--helix-color-danger), oklch(0.7 0.15 25));
+  --_day-partial: light-dark(oklch(0.78 0.165 72), oklch(0.7 0.15 75));
+  --_day-down: light-dark(oklch(0.65 0.21 25), oklch(0.7 0.15 25));
   display: grid;
   gap: 2px;
   grid-template-columns: repeat(90, minmax(0, 1fr));
@@ -90,13 +97,25 @@
   padding: 0;
 }
 
+.slot {
+  display: grid;
+}
+
 .day {
+  appearance: none;
   /* A day with no probes is quieter than a day that has a reading: drawn as
      solid blocks in the border color, the history read as a wall of gray with
      the real days at its end. */
   background: color-mix(in oklab, var(--helix-color-border) 50%, transparent);
   block-size: 1.75rem;
+  border: 0;
   border-radius: var(--helix-radii-sm);
+  padding: 0;
+}
+
+.day:focus-visible {
+  outline: 2px solid var(--helix-color-foreground);
+  outline-offset: 2px;
 }
 
 .day[data-day="up"] {
@@ -107,8 +126,16 @@
   background: var(--_day-partial);
 }
 
+/* **Broken across the middle, so red is told from green without its color.** To
+   a reader who does not see red, the two measured 1.3 apart in light and 2.3 in
+   dark, where 10 is a clear difference. Amber stays 16 or more from green in
+   light and 9 in dark. */
 .day[data-day="down"] {
-  background: var(--_day-down);
+  background: linear-gradient(
+    var(--_day-down) calc(50% - 1.5px),
+    transparent 0 calc(50% + 1.5px),
+    var(--_day-down) 0
+  );
 }
 
 .phone {
@@ -136,7 +163,7 @@
     grid-template-columns: repeat(30, minmax(0, 1fr));
   }
 
-  .day:nth-last-child(n + 31),
+  .slot:nth-last-child(n + 31),
   .wide {
     display: none;
   }

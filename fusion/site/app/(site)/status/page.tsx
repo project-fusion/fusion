@@ -1,5 +1,6 @@
 import { INCIDENTS } from '@/content/status/incidents'
 import { pageMetadata } from '@/utils/metadata/metadata'
+import { DayBars } from './day-bars'
 import styles from './page.module.css'
 import {
   checksBegan,
@@ -8,10 +9,10 @@ import {
   headline,
   lastDays,
   longDay,
+  MONTH,
   readStatus,
   recentIncidents,
   uptime,
-  WINDOW,
   when,
 } from './status'
 
@@ -56,7 +57,7 @@ export default async function Page() {
 
   return (
     <>
-      <section data-band>
+      <section className={styles.top} data-band>
         <helix-flex data-shell direction="column" gap="lg">
           <helix-text emphasis="muted" scale="label">
             Status
@@ -81,7 +82,6 @@ export default async function Page() {
           <div data-shell>
             <div className={styles.list} data-material="glass" data-substrate>
               {status.components.map((component) => {
-                const days = lastDays(component.days, now)
                 return (
                   <div className={styles.row} key={component.name}>
                     <div className={styles.head}>
@@ -93,33 +93,20 @@ export default async function Page() {
                         {STATE_LABEL[component.state]}
                       </span>
                     </div>
-                    <ol aria-label={`${component.name}, by day`} className={styles.days}>
-                      {days.map((day) => {
+                    <DayBars
+                      days={lastDays(component.days, now).map((day) => {
                         const state = dayState(day)
-                        const label = `${longDay(day.day)}: ${DAY_LABEL[state]}`
-                        return (
-                          <li
-                            aria-label={label}
-                            className={styles.day}
-                            data-day={state}
-                            key={day.day}
-                            title={label}
-                          />
-                        )
+                        return {
+                          day: day.day,
+                          label: `${longDay(day.day)}: ${DAY_LABEL[state]}`,
+                          state,
+                        }
                       })}
-                    </ol>
-                    <div className={styles.foot}>
-                      <helix-text emphasis="muted" scale="caption">
-                        <span className={styles.wide}>{WINDOW} days ago</span>
-                        <span className={styles.phone}>30 days ago</span>
-                      </helix-text>
-                      <helix-text class={styles.uptime} scale="caption">
-                        {uptime(component.days, now)}
-                      </helix-text>
-                      <helix-text emphasis="muted" scale="caption">
-                        Today
-                      </helix-text>
-                    </div>
+                      name={component.name}
+                    >
+                      <span className={styles.wide}>{uptime(component.days, now)}</span>
+                      <span className={styles.phone}>{uptime(component.days, now, MONTH)}</span>
+                    </DayBars>
                   </div>
                 )
               })}
