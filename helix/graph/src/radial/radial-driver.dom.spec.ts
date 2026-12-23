@@ -75,6 +75,12 @@ const drawn = (over: Partial<Record<string, Partial<NodeLook>>> = {}, raised: st
   return { box, driver, layer, svg }
 }
 
+/** A press and its release, with no move between. */
+const press = (target: Element | null | undefined) => {
+  target?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }))
+  target?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 }))
+}
+
 describe('radialDriver', () => {
   /* What a reduced motion reset writes. The property stays at `all`, so a size
      set on the measuring text had not arrived when it was read. Only a browser
@@ -191,14 +197,6 @@ describe('radialDriver', () => {
     const { driver, layer } = drawn()
     const pressed: (string | undefined)[] = []
     driver.onPress?.((id) => pressed.push(id))
-    const press = (target: Element | null | undefined) => {
-      target?.dispatchEvent(
-        new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }),
-      )
-      target?.dispatchEvent(
-        new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 }),
-      )
-    }
     press(layer('notes').querySelector('[data-id="border"] circle'))
     expect(pressed).toEqual(['border'])
     press(layer('hubs').querySelector('[data-hub="Cortex"] rect'))
@@ -209,6 +207,62 @@ describe('radialDriver', () => {
     )
     press(layer('hubs').querySelector('[data-hub="Cortex"] rect'))
     expect(driver.focused()).toBeUndefined()
+  })
+
+  test('in a focused group, a press on a name selects its note', () => {
+    const { driver, layer } = drawn()
+    const pressed: (string | undefined)[] = []
+    driver.onPress?.((id) => pressed.push(id))
+    driver.focus('Cortex', false)
+    press(layer('names').querySelector('[data-id="hosted"]'))
+    expect(pressed).toEqual(['hosted'])
+  })
+
+  test('with cooperative gestures, a finger taps a group open and its drag moves nothing', () => {
+    const { driver, layer, svg } = drawn()
+    driver.gestures?.('cooperative')
+    const touch = (kind: string, target: Element | null, x = 0): void => {
+      target?.dispatchEvent(
+        new PointerEvent(kind, {
+          bubbles: true,
+          button: 0,
+          clientX: x,
+          pointerId: 1,
+          pointerType: 'touch',
+        }),
+      )
+    }
+    const hub = () => layer('hubs').querySelector('[data-hub="Cortex"] rect')
+    const before = svg.innerHTML
+    touch('pointerdown', svg)
+    touch('pointermove', svg, 60)
+    touch('pointerup', svg, 60)
+    expect(svg.innerHTML).toBe(before)
+    touch('pointerdown', hub())
+    touch('pointermove', hub(), 60)
+    touch('pointerup', hub(), 60)
+    expect(driver.focused()).toBeUndefined()
+    touch('pointerdown', hub())
+    touch('pointerup', hub())
+    expect(driver.focused()).toBe('Cortex')
+  })
+
+  test('opens a group with a long name with its notes past the end of its pill', () => {
+    const { driver, layer } = drawn()
+    const long = 'Priya Nair, Engineering and Security'
+    driver.groups?.(groups.map((one) => (one.name === 'Cortex' ? { ...one, name: long } : one)))
+    driver.draw({ links, nodes })
+    driver.look(looksOf())
+    driver.focus(long, false)
+    const pill = layer('hubs').querySelector(`[data-hub="${long}"] rect`)
+    const start = Number(pill?.getAttribute('x'))
+    const width = Number(pill?.getAttribute('width'))
+    for (const id of ['trust', 'hosted']) {
+      const at = Number(
+        layer('notes').querySelector(`[data-id="${id}"] circle`)?.getAttribute('cx'),
+      )
+      expect(at > start + width || at < start).toBe(true)
+    }
   })
 
   test('in a focused group, hides the others and opens its notes as a column, each named after its dot', () => {
