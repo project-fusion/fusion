@@ -1,14 +1,8 @@
 import {
-  browserSpeech,
   customElement,
   DelayController,
   HelixElement,
   HelixResizeEvent,
-  onDevice,
-  pageSpeechEngine,
-  recognizeSpeech,
-  type SpeechListener,
-  type SpeechSession,
   words,
 } from '@fusion.dev/helix-core'
 import { HelixConsoleEvent } from '../events/index.js'
@@ -32,6 +26,7 @@ const PAINT_PATIENCE = 1000
 import type { CSSResultGroup } from 'lit'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
+import { keyed } from 'lit/directives/keyed.js'
 import { COMPILED, compile } from '../compile.js'
 import { defaultFrame, withScript } from '../frame.js'
 import {
@@ -43,6 +38,7 @@ import {
   relayFetch,
   relayPrefixes,
 } from '../relay.js'
+import { PreviewDictation } from './preview-dictation.js'
 import { styles as sheet } from './sandbox-preview.css.js'
 
 /** What the frame is allowed, here and in a tab `open()` makes. */
@@ -52,7 +48,8 @@ const SANDBOX = 'allow-scripts allow-forms'
  * Features the frame may use, here and in a tab `open()` makes. Clipboard
  * write and fullscreen are the preview's own controls. The microphone is
  * dictation: the frame has an opaque origin, so a field in it can ask for the
- * microphone only when this frame is granted it.
+ * microphone only when this frame is granted it. A `restricted` preview grants
+ * none of them.
  */
 const ALLOW = 'clipboard-write *; fullscreen *; microphone *'
 
@@ -86,6 +83,8 @@ export interface PreviewRender {
   /** The material the frame gives its floating surfaces, where one is asked for. */
   floatingMaterial?: 'clear' | 'frosted' | 'glass'
   layout: 'padded' | 'centered' | 'fullscreen' | 'hug'
+  /** Set where the preview is `restricted`, so a document can refuse what it does not hold to a stricter policy. */
+  restricted?: true
   source: string
   styles: string
   type: 'helix-preview-render'
@@ -240,6 +239,18 @@ export type PreviewMessage =
  * frame's document, as `reload()` does, and one opens the example in a new
  * tab, as `open()` does. The tab runs it in a frame sandboxed as this one is.
  *
+ * **Dictation starts from a button outside the frame.** The frame's opaque
+ * origin keeps the browser's recognizer from starting there, so a field that
+ * asks to listen draws the `dictation` button over the preview's corner, and
+ * this page listens once it is pressed. The button stays while it listens, and
+ * a press stops it. It stops by itself when the example or the document
+ * changes, or when something fills the screen.
+ *
+ * **Set `restricted` for an example someone else wrote.** The frame is then
+ * granted no clipboard, full screen, or microphone. Decide it from what you
+ * hold, such as a source that differs from your own, and never from a value in
+ * the link.
+ *
  * @since 0.1.0
  * @status stable
  * @aliases Result
@@ -249,6 +260,8 @@ export type PreviewMessage =
  * @event {HelixResizeEvent} helix-resize - Fired when the height of the frame's content changes, with the new height.
  *
  * @csspart controls - The buttons in the preview's corner, under `controls`.
+ * @csspart dictation - The button that starts dictation for a field in the frame, and stops it while this page listens.
+ * @csspart dictation-status - The live region around `dictation`, which a screen reader announces when it changes.
  * @csspart error - The error the example threw and did not catch, shown over it while the preview is `failed`.
  * @csspart frame - The iframe.
  * @csspart open - The button that opens the example in a new tab, under `controls`.
@@ -307,6 +320,11 @@ export class HelixSandboxPreview extends HelixElement {
    */
   @property({ type: Object })
   dependencies?: Record<string, string>
+
+  /** The name of the button that starts dictation for a field in the frame that asked for it. */
+  @words
+  @property({ attribute: 'dictate-label' })
+  dictateLabel = 'Start dictation'
 
   /**
    * Writing direction inside the frame.
@@ -370,6 +388,11 @@ export class HelixSandboxPreview extends HelixElement {
   @property()
   layout?: 'padded' | 'centered' | 'fullscreen' | 'hug'
 
+  /** The name of the button that stops dictation, which shows while this page listens. */
+  @words
+  @property({ attribute: 'listening-label' })
+  listeningLabel = 'Listening. Stop dictation'
+
   /**
    * Module files an example imports by a relative path in the built-in
    * document, each path, such as `utils.js`, to its source. Not read where
@@ -403,6 +426,16 @@ export class HelixSandboxPreview extends HelixElement {
   reloadLabel = 'Reload preview'
 
   /**
+   * Whether the example is held to less than your own: the frame is granted no
+   * clipboard, full screen, or microphone, and its dictation is refused. Set it
+   * for an example someone else wrote. The render message carries
+   * `restricted: true`, so your `src` can hold the example to a stricter
+   * Content Security Policy too. A change loads the frame's document again.
+   */
+  @property({ reflect: true, type: Boolean })
+  restricted = false
+
+  /**
    * A script to run as a module after the markup, on every render of new
    * source. A sandbox writes its `js` pane here.
    */
@@ -431,11 +464,12 @@ export class HelixSandboxPreview extends HelixElement {
   /** Whether the frame has said it is listening. */
   private ready = false
 
-  /** The recognizer running for the frame, on this page. */
-  private speech: SpeechSession | undefined
-
-  /** Which ask `speech` belongs to. */
-  private speechId: number | undefined
+  /** Dictation for the frame, on this page. */
+  private readonly dictation = new PreviewDictation(
+    () => window,
+    () => this.requestUpdate(),
+    true,
+  )
 
   /** The source the frame was last sent, which it holds and does not run again. */
   private sentSource: string | undefined
@@ -529,6 +563,11 @@ export class HelixSandboxPreview extends HelixElement {
     return withScript(this.source, this.script)
   }
 
+  /** What the frame's `allow` grants. */
+  private get grants(): string {
+    return this.restricted ? '' : ALLOW
+  }
+
   private get frame(): HTMLIFrameElement | null {
     return this.renderRoot.querySelector('iframe')
   }
@@ -617,6 +656,7 @@ export class HelixSandboxPreview extends HelixElement {
    * either arriving is enough.
    */
   private readonly handleFrameLoad = (): void => {
+    this.dictation.cancel()
     this.ready = true
     this.toggleState('loading', false)
     this.send()
@@ -643,9 +683,9 @@ export class HelixSandboxPreview extends HelixElement {
     }
     const data = event.data
     /* The frame's origin is opaque, so a recognizer started there ends at
-       once. This page listens for it. A press in the frame counts as a press
-       in this page too, which is what lets this page install a language. */
-    if (this.speak(event, window)) {
+       once. This page listens for it, once the button outside the frame is
+       pressed. */
+    if (this.dictation.take(event, this.restricted)) {
       return
     }
     /* Behind both checks above, so only this element's own frame, still on
@@ -774,6 +814,7 @@ export class HelixSandboxPreview extends HelixElement {
       direction: this.direction ?? 'ltr',
       ...(this.floatingMaterial ? { floatingMaterial: this.floatingMaterial } : {}),
       layout: this.layout ?? 'padded',
+      ...(this.restricted ? { restricted: true } : {}),
       source: this.sending,
       styles: this.styles,
       type: 'helix-preview-render',
@@ -787,6 +828,9 @@ export class HelixSandboxPreview extends HelixElement {
   private send(): void {
     if (!this.ready || this.compiling.size > 0) {
       return
+    }
+    if (this.sending !== this.sentSource) {
+      this.dictation.cancel()
     }
     this.frame?.contentWindow?.postMessage(this.message, HelixSandboxPreview.target)
     this.sentSource = this.sending
@@ -807,7 +851,8 @@ export class HelixSandboxPreview extends HelixElement {
    * that do not reach it. A short inline script in the tab sends the example,
    * so on a page whose Content Security Policy refuses inline scripts the tab
    * opens empty, as the built-in document does there. Dictation in the tab
-   * listens through the tab's own recognizer, asked from this page.
+   * listens through the tab's own recognizer, after a press on a button over
+   * the frame.
    */
   open(): Window | null {
     const tab = window.open('', '_blank')
@@ -819,7 +864,7 @@ export class HelixSandboxPreview extends HelixElement {
     tab.document.title = this.label || this.fallbackLabel
     body.style.margin = '0'
     const frame = tab.document.createElement('iframe')
-    frame.setAttribute('allow', ALLOW)
+    frame.setAttribute('allow', this.grants)
     frame.setAttribute('sandbox', SANDBOX)
     frame.title = this.label || this.fallbackLabel
     frame.style.cssText = 'block-size: 100vh; border: none; display: block; inline-size: 100vw'
@@ -836,14 +881,35 @@ export class HelixSandboxPreview extends HelixElement {
     /* **The tab's frame is relayed by this page**, which still holds the tab:
        a listener added to the tab's window from here hears what its frame
        posts there, under the checks this element's own frame is held to. */
-    /* Dictation is listened for the same way, with the tab's own recognizer,
-       since the press that may install a language was made in the tab. */
+    /* Dictation is listened for the same way, with the tab's own recognizer
+       and a button of its own over the frame. */
+    const button = tab.document.createElement('button')
+    button.type = 'button'
+    button.hidden = true
+    button.style.cssText = 'font: 16px system-ui; inset: 8px 8px auto auto; position: fixed'
+    const dictation = new PreviewDictation(
+      () => tab,
+      () => {
+        button.hidden = dictation.phase === 'idle'
+        button.textContent =
+          dictation.phase === 'listening' ? this.listeningLabel : this.dictateLabel
+      },
+      false,
+    )
+    button.addEventListener('click', () => dictation.press())
+    frame.addEventListener('load', () => dictation.cancel())
+    tab.document.addEventListener('fullscreenchange', () => {
+      if (tab.document.fullscreenElement) {
+        dictation.cancel()
+      }
+    })
+    const { restricted } = this
     const relays = relayPrefixes(this.relay).length > 0
     tab.addEventListener('message', (event: MessageEvent) => {
       if (event.source !== frame.contentWindow || event.origin !== 'null') {
         return
       }
-      if (this.speak(event, tab)) {
+      if (dictation.take(event, restricted)) {
         return
       }
       if (relays && isFetch(event.data)) {
@@ -853,13 +919,14 @@ export class HelixSandboxPreview extends HelixElement {
     const send = tab.document.createElement('script')
     send.textContent = `const frame = document.currentScript.previousElementSibling
 frame.onload = () => frame.contentWindow.postMessage(${JSON.stringify(this.message)}, '*')`
-    body.append(frame, send)
+    body.append(frame, send, button)
     return tab
   }
 
   override connectedCallback(): void {
     super.connectedCallback()
     window.addEventListener('message', this.handleMessage)
+    document.addEventListener('fullscreenchange', this.handleFullscreen)
     this.readSurroundingMode()
     this.modeWatch ??= new MutationObserver(() => this.readSurroundingMode())
     this.modeWatch.observe(this.ownerDocument.documentElement, {
@@ -872,88 +939,18 @@ frame.onload = () => frame.contentWindow.postMessage(${JSON.stringify(this.messa
     super.disconnectedCallback()
     window.removeEventListener('message', this.handleMessage)
     this.modeWatch?.disconnect()
-    this.speech?.stop()
-    this.speech = undefined
+    document.removeEventListener('fullscreenchange', this.handleFullscreen)
+    this.dictation.cancel()
   }
 
   /**
-   * Takes a frame's ask to start or stop listening, and returns whether the
-   * message was one. `scope` is the window that holds the frame, whose
-   * recognizer listens.
+   * Listening stops when something fills the screen, which hides the button
+   * that says so.
    */
-  private speak(event: MessageEvent, scope: Window): boolean {
-    const data = event.data as PreviewMessage | undefined
-    if (data?.type === 'helix-speech-start') {
-      this.hear(data, event.source as Window, scope, event.ports[0])
-      return true
+  private readonly handleFullscreen = (): void => {
+    if (document.fullscreenElement) {
+      this.dictation.cancel()
     }
-    if (data?.type === 'helix-speech-stop') {
-      if (this.speechId === data.id) {
-        this.speech?.stop()
-      }
-      return true
-    }
-    return false
-  }
-
-  /**
-   * Listens for a frame that cannot listen for itself, and sends each guess
-   * back to that frame.
-   *
-   * **An engine this page registered listens in its place**, so a page that
-   * gives its own fields another engine gives it to its examples too. The
-   * browser's recognizer listens in `scope`, the window that holds the frame:
-   * a tab `open()` makes holds its own. A registered engine runs in this page,
-   * so it listens only for the frame this page holds.
-   */
-  private hear(ask: PreviewSpeechStart, source: Window, scope: Window, port?: MessagePort): void {
-    this.speech?.stop()
-    this.speechId = ask.id
-    const tell = (
-      kind: 'end' | 'error' | 'final' | 'level' | 'partial' | 'stopped' | 'where',
-      text?: string,
-      error?: string,
-      level?: number,
-      where?: { company: string | undefined; hosts: readonly string[] },
-    ): void => {
-      const message = {
-        company: where?.company,
-        error,
-        hosts: where ? [...where.hosts] : undefined,
-        id: ask.id,
-        kind,
-        level,
-        text,
-        type: 'helix-speech-heard',
-      }
-      if (port) {
-        port.postMessage(message)
-      } else {
-        source.postMessage(message, '*')
-      }
-    }
-    const listener: SpeechListener = {
-      end: (reason, message) => {
-        tell(
-          reason === 'error' ? 'error' : reason === 'stopped' ? 'stopped' : 'end',
-          undefined,
-          message,
-        )
-        if (this.speechId === ask.id) {
-          this.speech = undefined
-          this.speechId = undefined
-        }
-      },
-      final: (text) => tell('final', text),
-      level: (level) => tell('level', undefined, undefined, level),
-      partial: (text) => tell('partial', text),
-      where: (company, hosts) => tell('where', undefined, undefined, undefined, { company, hosts }),
-    }
-    const engine = pageSpeechEngine()
-    this.speech =
-      engine !== browserSpeech && scope === window
-        ? (ask.local === true ? onDevice(engine) : engine).listen({ lang: ask.lang, listener })
-        : recognizeSpeech(ask.lang, listener, { local: ask.local === true, scope })
   }
 
   /**
@@ -991,6 +988,7 @@ frame.onload = () => frame.contentWindow.postMessage(${JSON.stringify(this.messa
    * nothing has failed in it. The built-in document loads too.
    */
   private unready(): void {
+    this.dictation.cancel()
     this.ready = false
     this.sentSource = undefined
     this.failedSource = undefined
@@ -1018,6 +1016,11 @@ frame.onload = () => frame.contentWindow.postMessage(${JSON.stringify(this.messa
     const remapped = map !== this.loadedMap
     this.loadedMap = map
     if (changed.has('src') || remapped) {
+      this.unready()
+      return
+    }
+    /* `render` has drawn a new frame, whose document is on its way. */
+    if (changed.get('restricted') !== undefined) {
       this.unready()
       return
     }
@@ -1064,21 +1067,42 @@ frame.onload = () => frame.contentWindow.postMessage(${JSON.stringify(this.messa
     </div>`
   }
 
+  /** The button that starts and stops dictation, while a field in the frame asks for it. */
+  private renderDictation(): TemplateResult | typeof nothing {
+    const { phase } = this.dictation
+    if (phase === 'idle') {
+      return nothing
+    }
+    const listening = phase === 'listening'
+    const name = listening ? this.listeningLabel : this.dictateLabel
+    return html`<button
+      part="dictation"
+      type="button"
+      @click=${() => this.dictation.press()}
+    >${name}</button>`
+  }
+
   protected override render(): TemplateResult {
-    return html`<iframe
+    /* `allow` and `sandbox` first, since a frame is granted what they say when
+       `src` starts it loading. A new frame when `restricted` changes, since a
+       document keeps what it was loaded with until another replaces it. */
+    return html`${keyed(
+      this.restricted,
+      html`<iframe
       part="frame"
+      allow=${this.grants}
+      sandbox=${SANDBOX}
       @load=${this.handleFrameLoad}
       src=${this.src || nothing}
       srcdoc=${this.src === '' ? defaultFrame(this.map) : nothing}
       title=${this.label || this.fallbackLabel}
       aria-describedby=${this.failure === undefined ? nothing : 'error'}
-      allow=${ALLOW}
-      sandbox=${SANDBOX}
-    ></iframe>${
+    ></iframe>`,
+    )}${
       this.failure === undefined
         ? nothing
         : html`<pre part="error" id="error">${this.failure}</pre>`
-    }${this.renderControls()}`
+    }${this.renderControls()}<div part="dictation-status" role="status">${this.renderDictation()}</div>`
   }
 
   static override styles: CSSResultGroup = sheet
