@@ -6126,7 +6126,10 @@ export class HelixHeadlessDataTable extends MixinCollection(HelixElement) {
       return
     }
     if (isHeldPress(event)) {
-      event.preventDefault()
+      /* A Space on a row that cannot be selected scrolls, and keeps scrolling. */
+      if (event.key === 'Enter' || this.selectable || !this.drawnPage[place.row]) {
+        event.preventDefault()
+      }
       return
     }
     if (event.key === 'Enter' || event.key === ' ' || event.key === 'F2') {

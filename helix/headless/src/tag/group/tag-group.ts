@@ -378,7 +378,11 @@ export class HelixHeadlessTagGroup extends HelixElement {
       return
     }
     if (isHeldPress(event)) {
-      event.preventDefault()
+      /* Only where the press did something, so a Space that scrolls the page
+         keeps scrolling it. */
+      if (this.selectionMode || (event.key === 'Enter' && tag.href !== '')) {
+        event.preventDefault()
+      }
       return
     }
     const multiple = this.selectionMode === 'multiple'

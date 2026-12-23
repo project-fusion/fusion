@@ -210,7 +210,9 @@ export class HelixHeadlessSpeedDialItem extends HelixElement {
     const link = this.renderRoot.querySelector<HTMLAnchorElement>('a[part="item"]')
     if (link) {
       event.preventDefault()
-      link.click()
+      if (!event.repeat) {
+        link.click()
+      }
     }
   }
 

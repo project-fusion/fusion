@@ -38,17 +38,17 @@ export interface GridCell extends GridPlace {
 }
 
 export interface TableGridOptions {
-  /**
-   * Acts on a cell for Enter, Space or F2, and says whether it did. A key it
-   * leaves alone moves into the cell's controls, Enter and F2 only.
-   */
-  activate: (place: GridCell, event: KeyboardEvent) => boolean
   /** The headings that are drawn, in order. */
   columns: () => HelixHeadlessTableColumn[]
   /** The columns the table draws before the consumer's cells, in order. */
   lead: () => readonly LeadColumn[]
   /** The element in the table's own shadow root holding a part of that name. */
   part: (name: string) => HTMLElement | null
+  /**
+   * What Enter or Space on a cell does, or `undefined` where it does nothing. An
+   * Enter that does nothing moves into the cell's controls, as F2 does.
+   */
+  press: (place: GridCell, event: KeyboardEvent) => (() => void) | undefined
   /** The rows in the order they are drawn. */
   rows: () => Element[]
   /**
@@ -432,19 +432,15 @@ export class TableGridController implements ReactiveController {
       }
       return
     }
-    if (isHeldPress(event)) {
-      event.preventDefault()
-      return
-    }
     if (event.key === 'Enter' || event.key === ' ' || event.key === 'F2') {
-      if (event.key !== 'F2' && this.options.activate(place, event)) {
+      const act = event.key === 'F2' ? undefined : this.options.press(place, event)
+      const first = act || event.key === ' ' ? undefined : this.controlsIn(place)[0]
+      if (act || first) {
         event.preventDefault()
-        return
       }
-      const first = event.key === ' ' ? undefined : this.controlsIn(place)[0]
-      if (first) {
-        event.preventDefault()
-        first.focus()
+      if (!isHeldPress(event)) {
+        act?.()
+        first?.focus()
       }
       return
     }

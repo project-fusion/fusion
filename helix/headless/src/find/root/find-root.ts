@@ -709,7 +709,9 @@ export class HelixHeadlessFind extends MixinControllerOpen(HelixElement) {
     }
     event.preventDefault()
     if (origin.getAttribute('part') === 'replace-field') {
-      this.replace(event.metaKey || event.ctrlKey)
+      if (!event.repeat) {
+        this.replace(event.metaKey || event.ctrlKey)
+      }
     } else {
       this.search(event.shiftKey ? 'previous' : 'next')
     }

@@ -182,6 +182,54 @@ describe('a key held down', () => {
     },
   )
 
+  test.each([
+    '<helix-menu label="L" open><helix-menu-item href="#a">A</helix-menu-item></helix-menu>',
+    '<helix-drilldown label="L"><helix-drilldown-item href="#a">A</helix-drilldown-item></helix-drilldown>',
+    '<helix-speed-dial label="L" open><helix-speed-dial-item href="#a">A</helix-speed-dial-item></helix-speed-dial>',
+  ])('follows a link once in %s', async (html) => {
+    let count = 0
+    const host = await mount(html)
+    await rendered()
+    const row = host.querySelector('[href]')?.shadowRoot?.querySelector('a') as HTMLElement
+    row.addEventListener('click', (event) => {
+      event.preventDefault()
+      count += 1
+    })
+    row.focus()
+    for (const repeat of [false, true, true]) {
+      row.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          key: ' ',
+          repeat,
+        }),
+      )
+    }
+    expect(count).toBe(1)
+  })
+
+  /* A browser clicks a button as Space comes up, if the last `keydown` it got
+     was left alone. So the press is left alone and the repeats are not. */
+  test('of Space reaches a button as one press, and never as a repeat', async () => {
+    await mount('<helix-button>Save</helix-button>')
+    await rendered()
+    controls()[0]?.focus()
+    expect([send(' '), send(' ', true)]).toEqual([true, false])
+  })
+
+  test.each([
+    '<helix-tag-group label="L"><helix-tag>A</helix-tag></helix-tag-group>',
+    '<helix-table label="L" grid><helix-table-column>N</helix-table-column><helix-table-row><helix-table-cell>1</helix-table-cell></helix-table-row></helix-table>',
+  ])('keeps scrolling the page with Space where Space presses nothing, in %s', async (html) => {
+    await mount(html)
+    await rendered()
+    const stop = controls().at(-1) as HTMLElement
+    stop.focus()
+    expect([send(' '), send(' ', true)]).toEqual([true, true])
+  })
+
   test.each(Object.keys(REPEATS))('repeats in %s, by design', async (family) => {
     expect(await held(family)).not.toEqual([])
   })
