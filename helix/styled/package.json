@@ -1003,10 +1003,6 @@
       "types": "./dist/virtual-list/index.d.ts",
       "default": "./dist/virtual-list/index.js"
     },
-    "./vue": {
-      "types": "./types/vue.d.ts",
-      "default": "./dist/typings.js"
-    },
     "./voice-level": {
       "react-native": {
         "types": "./dist/voice-level/index.native.d.ts",
@@ -1014,6 +1010,10 @@
       },
       "types": "./dist/voice-level/index.d.ts",
       "default": "./dist/voice-level/index.js"
+    },
+    "./vue": {
+      "types": "./types/vue.d.ts",
+      "default": "./dist/typings.js"
     },
     "./words": {
       "types": "./types/words.d.ts",
