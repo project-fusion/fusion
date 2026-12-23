@@ -51,7 +51,8 @@ An owner or admin decides whether changes need a review, in Folio's
 When a change needs a review:
 
 1. The editor chooses **Request a Review**.
-2. An approver opens the change under **Changes**, checks it, and chooses
+2. Tell your approver. Folio does not email them yet.
+3. An approver opens the change under **Changes**, checks it, and chooses
    **Approve and Publish**.
 
 Folio's **Settings** is the last row of Folio's sidebar.

@@ -5,6 +5,10 @@ path: /folio/help/getting-help
 title: Getting Help
 ---
 
+## See If Fusion Is Down
+
+[fusion.dev/status](/status) shows whether each service is working now.
+
 ## Write to Us
 
 Email [support@fusion.dev](mailto:support@fusion.dev). We aim to reply

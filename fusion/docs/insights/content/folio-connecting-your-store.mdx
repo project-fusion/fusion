@@ -6,8 +6,8 @@ title: Connecting Your Store
 ---
 
 You can connect a store only when your site is built to sell from Shopify. The
-starter site is not yet, so its **Settings** refuses a store key. If you want to
-sell from your site, write to [support@fusion.dev](mailto:support@fusion.dev).
+starter site is not yet, so it does not take a store key. If you want to sell
+from your site, write to [support@fusion.dev](mailto:support@fusion.dev).
 
 ## Connect Your Products
 
