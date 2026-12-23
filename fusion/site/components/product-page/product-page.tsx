@@ -36,6 +36,7 @@ export function ProductPage({
   hero: words,
   id,
   mark,
+  more,
   name,
   proofs,
   proofsLede,
@@ -59,6 +60,8 @@ export function ProductPage({
   hero: { accent: string; lede: string; note: string; title: string }
   /** The product's mark, small, beside its name over the headline. */
   mark: MarkId
+  /** A quieter link beside the action in the closing card. */
+  more?: Action | undefined
   /** The product's name, over the headline. */
   name: string
   /** The page's own name, for the ids its sections take. */
@@ -218,12 +221,17 @@ export function ProductPage({
           <helix-flex align-items="center" data-shell direction="column" gap="lg">
             <SectionTitle>{close.title}</SectionTitle>
             <Lede>{close.lede}</Lede>
-            {link(action, {
-              className: 'siteActions',
-              'data-button': 'solid',
-              'data-button-tone': 'primary',
-              'data-density': 'lg',
-            })}
+            <helix-flex
+              align-items="center"
+              class="siteActions"
+              data-density="lg"
+              gap="lg"
+              justify-content="center"
+              wrap
+            >
+              {link(action, { 'data-button': 'solid', 'data-button-tone': 'primary' })}
+              {more && link(more, { 'data-link': '' })}
+            </helix-flex>
           </helix-flex>
         </section>
       </div>

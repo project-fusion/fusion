@@ -61,6 +61,9 @@ export const FOLIO_HERO = {
   title: 'A smart, easy CMS',
 }
 
+/** Folio's help, beside the action in the closing card. */
+export const FOLIO_HELP = { href: '/folio/help', label: 'Folio Help' }
+
 /** The home page's band. */
 export const FOLIO_BAND = {
   lede: 'Edit your site in forms, and publish when it is ready.',

@@ -63,6 +63,7 @@ const RESOURCES: LinkMenu = {
         { href: '/insights', label: 'Insights' },
         { href: '/announcements', label: 'Announcements' },
         { href: '/company/thesis', label: 'Thesis' },
+        { href: '/folio/help', label: 'Folio Help' },
       ],
       title: 'Reading',
     },

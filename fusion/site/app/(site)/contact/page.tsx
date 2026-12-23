@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { CONTACT, INCLUDE, NEXT } from '@/content/contact/contact'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { EMAIL, MAILTO } from '@/utils/site/site'
@@ -54,7 +55,12 @@ export default function Page() {
            *               address is the wrong way to close it: the address appeared twice,
            *               and the sentence had to explain itself.
            */}
-          <Address />
+          <helix-flex align-items="center" gap="sm" wrap>
+            <Address />
+            <Link data-button="outlined" data-density="lg" href="/folio/help">
+              Folio Help
+            </Link>
+          </helix-flex>
         </helix-flex>
       </section>
 
