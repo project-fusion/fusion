@@ -18,6 +18,7 @@
     "frame": "bun scripts/build-frame.mjs",
     "hydration": "bun scripts/check-hydration.mjs",
     "map-layers": "bun scripts/check-map-layers.mjs",
+    "maps-hero": "bun scripts/check-maps-hero.mjs",
     "maplibre-copy": "bun scripts/copy-maplibre.mjs",
     "preferences": "bun scripts/check-preferences.mjs",
     "routes": "bun scripts/check-routes.mjs",

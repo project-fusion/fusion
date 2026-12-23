@@ -22,23 +22,70 @@
 /* =============================================================== hero === */
 
 /* **The map drawn on the server**, over the canvas and under the markers,
-   letting the pointer through to the map. One for each side of the layout's
-   break, since the map opens at a different camera on each. */
+   letting the pointer through to the map. */
 .mapsSnapshot {
   inset: 0;
   pointer-events: none;
   position: absolute;
 }
 
-@media (width > 48rem) {
-  .mapsSnapshotNarrow {
+/* **The hero's pictures, one for each layout's camera**, each drawn wider than
+   the hero and cropped by it. As tall as the map, and scaled with it, which is
+   what the map's zoom then does; the ground runs on past the picture's edges,
+   where its streets fade out before they would end on a line. */
+.mapsPicture {
+  background: var(--helix-color-surface);
+  display: none;
+  /* Twice as wide as the map and about the anchor, since a snapshot stands in
+     the middle of its box. The frame crops it. */
+  inline-size: 200%;
+  inset-inline: auto;
+  left: calc(var(--_maps-anchor) - 100%);
+}
+
+.mapsPicture svg {
+  block-size: 100%;
+  inline-size: auto;
+  mask-image: linear-gradient(
+    to right,
+    transparent var(--_maps-from),
+    black calc(var(--_maps-from) + 3%),
+    black calc(var(--_maps-to) - 3%),
+    transparent var(--_maps-to)
+  );
+  max-inline-size: none;
+}
+
+.mapsPicture[data-layout="wide"] {
+  display: block;
+}
+
+/* Where the camera's center stands: a point the live map measures, so the
+   picture and the map are placed by one line of this file. */
+.mapsAnchor {
+  left: var(--_maps-anchor);
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+}
+
+@media (width < 80rem) {
+  .mapsPicture[data-layout="wide"] {
     display: none;
+  }
+
+  .mapsPicture[data-layout="middle"] {
+    display: block;
   }
 }
 
 @media (max-width: 48rem) {
-  .mapsSnapshotWide {
+  .mapsPicture[data-layout="middle"] {
     display: none;
+  }
+
+  .mapsPicture[data-layout="narrow"] {
+    display: block;
   }
 }
 
@@ -48,6 +95,14 @@
   --map-block-size: min(84svh, 50rem);
   /* How tall the credit's line is, which the bar stands above. */
   --_maps-credit: 1.75rem;
+  /* How wide the words' column is, and how far in it starts. */
+  --_maps-words: min(48rem, 52%);
+  --_maps-words-start: max(0px, calc((100% - var(--site-band-measure)) / 2 - var(--site-inset)));
+  /* **Where the camera's center stands**: the middle of the map the words
+     leave clear. And which of the hero's cameras is on, which the live map
+     reads with it. */
+  --_maps-anchor: calc((100% + var(--_maps-words-start) + var(--_maps-words)) / 2);
+  --_maps-layout: wide;
   /* Declared here rather than inherited: the page's text color was settled
      at the root, in the site's scheme, and a heading inside a scope painted
      dark inherited that black. Declared on the scope, the token resolves in
@@ -92,12 +147,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--helix-space-md);
-  inline-size: min(48rem, 52%);
+  inline-size: var(--_maps-words);
   inset-block-start: 0;
   /* **On the bands' edge past their measure**: at 3840 the pitch sat at the
      window's gutter, 112 pixels in, while every band under it started at 1,200
      (round 18). Under 90rem plus the gutters this is 0, as before. */
-  inset-inline-start: max(0px, calc((100% - var(--site-band-measure)) / 2 - var(--site-inset)));
+  inset-inline-start: var(--_maps-words-start);
   /* At the top, as every product page's hero starts, and clear of the bar
      docked under it at the foot. */
   justify-content: flex-start;
@@ -220,12 +275,22 @@ h1.mapsTitle {
   z-index: calc(var(--helix-layer-raised) + 1);
 }
 
+/* Between a phone and a desktop, the words leave less than the wide camera's
+   places need, so the city is drawn from farther off. */
+@media (width < 80rem) {
+  .mapsHero {
+    --_maps-layout: middle;
+  }
+}
+
 /* **A phone reads it in order and on the page**: the words above the map,
    the bar under it, each in the page's own flow and without the chrome it
    needs to float, and the wash only at the foot, there being nothing beside
    the words to wash. */
 @media (max-width: 48rem) {
   .mapsHero {
+    --_maps-anchor: 50%;
+    --_maps-layout: narrow;
     --map-block-size: min(62svh, 32rem);
   }
 
