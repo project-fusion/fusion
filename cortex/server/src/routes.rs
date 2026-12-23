@@ -2746,10 +2746,12 @@ impl Drop for Following {
 }
 
 /// Reads again, after each change `wake` hears, the answers of
-/// `organization` asked for lately, until none is, the service is gone, or
-/// the listener may have changed channels (`unsure` moved); then lets the
-/// organization go, for the next answer kept to start another. A change
-/// during a refresh is read once more after it.
+/// `organization` asked for lately, until none is or the service is gone;
+/// then lets the organization go, for the next answer kept to start another.
+/// Where the listener may have changed channels (`unsure` moved), it lets go
+/// first and reads last, so what it reads starts the task that follows the
+/// channel as it is now. A change during a refresh is read once more after
+/// it.
 async fn refreshing(
     me: std::sync::Weak<Server>,
     organization: Uuid,
@@ -2766,12 +2768,14 @@ async fn refreshing(
         wake.borrow_and_update();
         let Some(server) = me.upgrade() else { return };
         let Some(kept) = server.kept() else { return };
-        if server.notifier().unsure() != unsure {
-            return;
-        }
         if kept.leave_if_idle(organization) {
             following.left = true;
             return;
+        }
+        let moved = server.notifier().unsure() != unsure;
+        if moved {
+            kept.unfollow(organization);
+            following.left = true;
         }
         for (_, recipe) in kept.recipes(organization) {
             let Ok(request) = Request::get(recipe.uri).body(Bytes::new()) else {
@@ -2789,6 +2793,9 @@ async fn refreshing(
                     Some(recipe.asked_at),
                 )
                 .await;
+        }
+        if moved {
+            return;
         }
     }
 }
