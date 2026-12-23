@@ -29,6 +29,11 @@
   color: var(--helix-color-foreground);
 }
 
+[part="sonify"]:active {
+  background-color: var(--helix-color-press);
+  color: var(--helix-color-foreground);
+}
+
 [part="sonify"]:focus-visible {
   outline: var(--helix-size-focus-ring) solid var(--helix-color-focus-ring);
   outline-offset: var(--helix-size-focus-offset);
