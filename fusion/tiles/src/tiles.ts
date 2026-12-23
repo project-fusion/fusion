@@ -62,6 +62,22 @@ export interface TilesConfig {
   versions: readonly string[]
 }
 
+/**
+ * One coordinate of a tile's address, or `NaN` for anything but a plain whole
+ * number, so each tile has one address. `Number` reads `05`, `5.0`, `0x5` and
+ * nothing at all as numbers too.
+ */
+export const coordinate = (text: string | null): number =>
+  text !== null && /^(0|[1-9]\d{0,7})$/.test(text) ? Number(text) : Number.NaN
+
+/**
+ * Whether a query holds each of these names once and no other. `vercel.json`
+ * writes a request's path as a query, so these are the names it writes, and an
+ * address with a query of its own is not one this server gives out.
+ */
+export const holdsOnly = (query: URLSearchParams, names: readonly string[]): boolean =>
+  [...query].length === names.length && names.every((name) => query.has(name))
+
 /** How long one read from storage may take, its body included, in milliseconds. */
 const READ_TIMEOUT = 5000
 

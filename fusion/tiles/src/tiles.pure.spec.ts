@@ -5,6 +5,7 @@ import type { RangeResponse, Source } from 'pmtiles'
 import {
   ATTRIBUTION,
   about,
+  coordinate,
   createServer,
   DOCS,
   IMMUTABLE,
@@ -50,6 +51,27 @@ function server() {
     source,
   }
 }
+
+test('a coordinate is read only as it is written in a tile address', () => {
+  expect(['0', '7', '4194303'].map(coordinate)).toEqual([0, 7, 4194303])
+  for (const other of [null, '', ' 5', '05', '5.0', '+5', '-1', '5e0', '0x5', '123456789']) {
+    expect(coordinate(other)).toBeNaN()
+  }
+})
+
+test('an address with a query of its own is not found, and is not kept', async () => {
+  const { GET: tile } = await import('../api/tile.js')
+  const { GET: tileJson } = await import('../api/tilejson.js')
+  const own = 'version=2026-11-22&z=0&x=0&y=0'
+  for (const query of [`${own}&probe=1`, `${own}&z=9`, `${own}&z=0`, 'version=2026-11-22&z=0']) {
+    const answer = await tile(new Request(`https://tiles.test/api/tile?${query}`))
+    expect([answer.status, answer.headers.get('cache-control')]).toEqual([404, 'no-store'])
+  }
+  const json = await tileJson(new Request('https://tiles.test/api/tilejson?version=1&probe=1'))
+  expect(json.status).toBe(404)
+  /* 503, since these specs hold no storage keys: the address was taken. */
+  expect((await tile(new Request(`https://tiles.test/api/tile?${own}`))).status).toBe(503)
+})
 
 describe('storage errors', () => {
   test('are not cached, so the next request reads storage again', async () => {
