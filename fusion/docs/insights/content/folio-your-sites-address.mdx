@@ -7,9 +7,10 @@ title: Your Site's Address
 
 ## Your Free Address
 
-Every Folio site has a free address on fusionsites.app, made from your
-workspace's address. A workspace at app.fusion.dev/camp-pine has its site at
-camp-pine.fusionsites.app.
+Every Folio site has a free address on fusionsites.app. Your first site's
+address is made from your workspace's address: a workspace at
+app.fusion.dev/camp-pine has its site at camp-pine.fusionsites.app. The site
+keeps that address if you change your workspace's address later.
 
 Your free address keeps working after you add your own domain. Drafts are
 shown on your free address alone.

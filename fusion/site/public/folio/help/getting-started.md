@@ -64,8 +64,8 @@ Once it is ready, Folio appears in the bar on the left.
 
 1. In Folio's sidebar, open **Pages**.
 2. Choose **New Page**.
-3. Give the page a title, then choose **Add a Block** to add a section, such
-   as a photo with a heading, or a row of short points.
+3. Give the page a title, then choose **Add a Section** and pick a block,
+   such as a photo with a heading, or a row of short points.
 
 Folio keeps your edits in a draft as you type. Your site does not change until
 you publish. [Editing and Publishing](/folio/help/editing-and-publishing) says

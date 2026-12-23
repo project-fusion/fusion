@@ -1,9 +1,13 @@
 ---
-description: Connect your Shopify store, so your site shows your products and has a cart.
+description: Connect the Shopify store that your site is built to sell from.
 kicker: Folio Help
 path: /folio/help/connecting-your-store
 title: Connecting Your Store
 ---
+
+You can connect a store only when your site is built to sell from Shopify. The
+starter site is not yet, so its **Settings** refuses a store key. If you want to
+sell from your site, write to [support@fusion.dev](mailto:support@fusion.dev).
 
 ## Connect Your Products
 

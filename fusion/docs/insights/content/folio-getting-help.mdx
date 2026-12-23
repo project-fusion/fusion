@@ -7,8 +7,8 @@ title: Getting Help
 
 ## Write to Us
 
-Email [support@fusion.dev](mailto:support@fusion.dev). We answer within one
-business day.
+Email [support@fusion.dev](mailto:support@fusion.dev). We aim to reply
+within two business days.
 
 To help us answer quickly, include:
 

@@ -11,7 +11,7 @@ Open a page, or anything else under **Content** in Folio's sidebar, and
 change it. Folio saves each edit to your draft as you type. Your site does
 not change until you publish.
 
-On a page, choose **Add a Block** to add a section, and drag a block to move
+On a page, choose **Add a Section**, then choose a block. Drag a block to move
 it.
 
 ## See Your Changes
@@ -45,7 +45,8 @@ An owner or admin decides whether changes need a review, in Folio's
 
 - **Review before publishing** is **Not needed**, **Optional**, or
   **Required**.
-- **Who can approve** lists every role but viewer. Owners always approve.
+- **Who can approve** lists every role but viewer. It shows when review is
+  optional or required. Owners always approve.
 
 When a change needs a review:
 

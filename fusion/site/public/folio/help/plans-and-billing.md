@@ -12,7 +12,10 @@ includes:
 
 - one Folio site, at its free address on fusionsites.app;
 - one editor;
-- $0.20 of AI usage a day, up to $3 a month.
+- up to $0.20 of AI usage a day, and at most $3 a month.
+
+All free accounts also share a daily limit on AI usage. When it is reached, free
+AI usage starts again the next day.
 
 The Site and Team plans are not open yet. [Pricing](/pricing) lists what each
 one includes.
