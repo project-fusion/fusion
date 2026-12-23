@@ -4,9 +4,20 @@
   flex-direction: column;
   font-size: var(--helix-text-control);
   gap: var(--table-export-gap, var(--helix-space-lg));
-  /* The narrowest supported column, 280. At 18rem the panel ran 8 past it. */
-  min-inline-size: 17.5rem;
+  min-inline-size: 0;
   position: relative;
+}
+
+/* **280 wide where the panel sizes its container, as a popover does, and never
+   wider than the column it is in.** As the host's own least width, 280 ran past
+   the edge of a page with padding around it. A percentage there counts as
+   nothing while a popover is measured, and the popover shrank to 186. This box
+   has no height, and takes back the gap it is given. */
+:host::before {
+  content: "";
+  inline-size: 17.5rem;
+  margin-block-end: calc(var(--table-export-gap, var(--helix-space-lg)) * -1);
+  max-inline-size: 100%;
 }
 
 /* Every group is a `Radio Group`, so its choices are the ones every other set
