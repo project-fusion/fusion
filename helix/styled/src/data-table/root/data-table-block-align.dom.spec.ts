@@ -101,11 +101,8 @@ describe('a row taller than its text', () => {
     expect(
       Math.abs(offset(capitals(notes?.querySelector('a') as Element), row)),
     ).toBeLessThanOrEqual(1)
-    /* A quarter more for the tag. `vertical-align: middle` puts its middle half
-       the lowercase height above the baseline, and the row's is half the
-       capitals' height above it. In Fusion Sans at 13 pixels those heights are
-       6.88 and 9.23, so the tag stands 1.17 below the row's middle. */
-    expect(Math.abs(offset(tag.getBoundingClientRect(), row))).toBeLessThanOrEqual(1.25)
+    /* The table raises the tag: `vertical-align: middle` alone put it 1.16 low. */
+    expect(Math.abs(offset(tag.getBoundingClientRect(), row))).toBeLessThanOrEqual(1)
   })
 
   geometry('keeps the row as tall as it was', async () => {
