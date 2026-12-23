@@ -790,6 +790,72 @@ helix-drawer helix-tree {
   --helix-size-icon: var(--helix-size-icon-sm);
 }
 
+/* ============================================== before Helix arrives ===== */
+
+/* **A page's text, and the rows that hold it, show before their definition.** `helix.css`
+   hides a tag until its definition loads, and on a slow connection that is four
+   to seven seconds with no title, and on Pricing three prices with no plan
+   names. Each takes the ramp its `as` or `scale` gives it, so the words stay where they
+   are when the definition lands. The ramp is in `:where()`, so a page's own
+   size wins, as it does after.
+
+   Only text in the page itself: one inside an element that is still hidden,
+   such as a dialog or a tab's panel, stays hidden with it. */
+main :is(helix-text, helix-flex):not(:defined, :not(:defined, helix-flex, helix-text) *) {
+  visibility: visible;
+}
+
+:where(helix-text:not(:defined)) {
+  overflow-wrap: break-word;
+}
+
+:where(helix-text:is([as="h1"], [as="h2"], [as="h3"], [as="h4"], [as="p"]):not(:defined)) {
+  display: block;
+}
+
+:where(helix-text:is([as="h1"], [as="h2"], [as="h3"], [as="h4"]):not(:defined, [scale])) {
+  font-weight: var(--helix-weight-semibold);
+  letter-spacing: var(--helix-tracking-tight);
+  line-height: var(--helix-leading-heading);
+}
+
+:where(helix-text[as="h1"]:not(:defined, [scale])) {
+  font-family: var(--helix-font-display);
+  font-size: var(--helix-text-3xl);
+}
+
+:where(helix-text[as="h2"]:not(:defined, [scale])) {
+  font-size: var(--helix-text-2xl);
+}
+
+:where(helix-text[as="h3"]:not(:defined, [scale])) {
+  font-size: var(--helix-text-xl);
+}
+
+:where(helix-text[as="h4"]:not(:defined, [scale])) {
+  font-size: var(--helix-text-lg);
+  letter-spacing: var(--helix-tracking-normal);
+}
+
+:where(helix-text[as="p"]:not(:defined, [scale])) {
+  font-size: var(--helix-text-md);
+  line-height: var(--helix-leading-normal);
+}
+
+:where(helix-text[scale="caption"]:not(:defined)) {
+  font-size: var(--helix-text-sm);
+}
+
+:where(helix-text[scale="label"]:not(:defined)) {
+  font-size: var(--helix-text-xs);
+  font-weight: var(--helix-weight-medium);
+  letter-spacing: var(--helix-tracking-wide);
+}
+
+:where(helix-text[emphasis="muted"]:not(:defined)) {
+  color: var(--helix-color-foreground-muted);
+}
+
 /* ============================================================ motion ===== */
 
 /* Cross-route transitions. */
