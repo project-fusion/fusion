@@ -47,6 +47,9 @@
 - application "Signups by channel":
   - status
 - paragraph: "Signups by channel. Highest: Direct Q4 101; Partner Q4 63."
+- list "Signups by channel":
+  - listitem: Direct
+  - listitem: Partner
 - table "Net cash by quarter":
   - caption: Net cash by quarter
   - rowgroup:
