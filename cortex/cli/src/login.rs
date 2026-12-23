@@ -723,15 +723,16 @@ pub fn described(one: &Membership) -> String {
 /// alone names no service, and a version before this one came back to it for
 /// every service, so no platform may register it.
 ///
-/// No two services that listen at once have one path: `~`, `(` and `)` stand where an address has
-/// `:`, `[` and `]`, and [`plain`] refuses a host that holds them.
+/// No two services that listen at once have one path: `~`, `(` and `)` stand
+/// where an address has `:`, `[` and `]`, and [`plain`] refuses a host that
+/// holds them.
 fn landing(place: &Place) -> String {
     let named = host(&place.service).unwrap_or_default();
     let url = reqwest::Url::parse(&place.service).ok();
     let port = url
         .as_ref()
         .filter(|url| url.port().is_some() || url.scheme() != "https")
-        .and_then(|url| url.port_or_known_default())
+        .and_then(reqwest::Url::port_or_known_default)
         .map_or_else(String::new, |port| format!(":{port}"));
     let under = url
         .as_ref()
@@ -741,6 +742,20 @@ fn landing(place: &Place) -> String {
         .replace('[', "(")
         .replace(']', ")");
     format!("/callback/{named}{under}")
+}
+
+/// No sign-in came back to `redirect` in time. A platform that does not know
+/// that address says so in the browser and sends nothing here, so the address
+/// is named: it is what the platform has to register.
+fn late(redirect: &str) -> Failure {
+    Failure::input(
+        "not signed in",
+        format!(
+            "the browser did not come back to {redirect} within five minutes. Where it shows an \
+             error about redirect_uri, the platform has not registered that address"
+        ),
+    )
+    .hint("cortex login")
 }
 
 /// The platform's tokens for `place`, from a sign-in in the browser.
@@ -758,13 +773,7 @@ async fn browse(place: &Place, show: impl FnOnce(&str)) -> Outcome<Tokens> {
     ));
     let code = tokio::time::timeout(WAIT, callback(&listener, &state, place))
         .await
-        .map_err(|_| {
-            Failure::input(
-                "not signed in",
-                "the browser did not come back within five minutes",
-            )
-            .hint("cortex login")
-        })??;
+        .map_err(|_| late(&redirect))??;
     drop(listener);
     grant(
         &place.issuer,
@@ -1995,6 +2004,16 @@ mod tests {
         for page in browser.await.unwrap() {
             assert!(page.starts_with("HTTP/1.1 404"), "{page}");
         }
+    }
+
+    #[test]
+    fn a_sign_in_that_never_comes_back_names_its_address() {
+        let mut fusion = place(SIGN_IN);
+        fusion.service = SERVICE.to_owned();
+        let failure = late(&format!("http://127.0.0.1:47310{}", landing(&fusion)));
+        assert!(failure
+            .why
+            .contains("http://127.0.0.1:47310/callback/memory.fusion.dev"));
     }
 
     #[tokio::test]

@@ -51,9 +51,9 @@ cortex why
 | `sources` | Asks to let a source, such as a repository, write into team memory |
 | `logout` | Signs out, and deletes the copies of team facts on your machine |
 
-**Update `cortex` before you sign in.** An older version comes back from the
-browser to an address that Fusion no longer accepts. The browser shows an error
-about `redirect_uri`, and the command stops after five minutes.
+**Update `cortex` before you sign in.** This version comes back from the browser
+to an address of its own. Where the browser shows an error about `redirect_uri`,
+`cortex` is out of date.
 
 ```sh
 npm install --global @fusion.dev/cortex-cli@latest

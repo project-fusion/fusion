@@ -671,7 +671,7 @@ pub fn listed(report: &Listed) -> String {
             let _ = writeln!(
                 out,
                 "  - [{}] {}",
-                one_line(&item.scope.to_string()),
+                one_line(&item.scope),
                 one_line(&item.text)
             );
             if !item.marks.is_empty() {
@@ -685,6 +685,16 @@ pub fn listed(report: &Listed) -> String {
         out.push('\n');
     }
     out.trim_end().to_owned()
+}
+
+/// How `sources ask` prints the request the service made of `name`.
+#[must_use]
+pub fn asked(answer: &serde_json::Value, name: &str) -> String {
+    format!(
+        "Asked for source {}. An owner or admin approves it on the Sources page; it waits until {}.",
+        one_line(answer["name"].as_str().unwrap_or(name)),
+        one_line(answer["expires_at"].as_str().unwrap_or("it expires")),
+    )
 }
 
 /// `text` as [`crate::render::line`] prints it, at most 100 characters of
@@ -716,6 +726,33 @@ mod tests {
         let said = Error::Storage("no\u{1b}[2J\nSigned in to Acme.".to_owned());
         let failure = refused("cannot share", &said);
         assert!(!failure.why.contains(['\u{1b}', '\n']), "{}", failure.why);
+
+        let hostile = "a\u{1b}[2J\nb";
+        let source = asked(
+            &serde_json::json!({ "name": hostile, "expires_at": hostile }),
+            "docs",
+        );
+        assert!(!source.contains(['\u{1b}', '\n']), "{source}");
+        assert!(asked(&serde_json::json!({}), "docs").contains("source docs."));
+
+        let report = Listed {
+            requests: vec![Listing {
+                id: Uuid::nil(),
+                purpose: Purpose::Share,
+                state: "pending".to_owned(),
+                expires_at: chrono::Utc::now(),
+                items: vec![Item {
+                    text: hostile.to_owned(),
+                    untrusted: true,
+                    scope: format!("project:{hostile}"),
+                    marks: vec![hostile.to_owned()],
+                }],
+                approve: "https://app.example.com/memory/requests/1".to_owned(),
+            }],
+        };
+        let printed = listed(&report);
+        assert!(!printed.contains('\u{1b}'), "{printed}");
+        assert_eq!(printed.lines().count(), 4, "{printed}");
     }
 
     #[test]
