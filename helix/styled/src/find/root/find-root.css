@@ -1,6 +1,7 @@
 :host {
   container-type: inline-size;
   display: block;
+  position: relative;
 }
 
 /* **The bar is one strip on the raised surface, and dense by nature**, as a

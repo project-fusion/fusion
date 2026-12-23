@@ -8,6 +8,7 @@
 :host {
   display: block;
   min-inline-size: 0;
+  position: relative;
 }
 
 /* **Across the whole host, whatever the host is.** Before the table upgrades, a
