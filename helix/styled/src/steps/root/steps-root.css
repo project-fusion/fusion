@@ -24,6 +24,10 @@
   --_steps-body-align: center;
   --_steps-row-gap: var(--helix-space-xs);
   --_steps-content: none;
+  /* A step tighter than the column's, since a row divides its width between
+     the names: at `sm` a third of a 280 column cut "Shipping" short with 26
+     pixels of padding around it. */
+  --_steps-label-inset: var(--helix-space-xs);
   /* How far the focus ring reaches back from the name to take in the mark:
      over it in a row, beside it in a column. */
   --_steps-ring-reach-block: calc(var(--_steps-mark-box) + var(--_steps-row-gap));
@@ -116,6 +120,7 @@
   --_steps-body-align: start;
   --_steps-row-gap: var(--helix-space-2xs);
   --_steps-content: grid;
+  --_steps-label-inset: var(--helix-space-sm);
   /* The step's own column gap is `2xs`, between the mark and the name. */
   --_steps-ring-reach-block: var(--helix-space-none);
   --_steps-ring-reach-inline: calc(var(--_steps-mark-box) + var(--helix-space-2xs));
