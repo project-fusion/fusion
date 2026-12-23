@@ -6,7 +6,7 @@
 
   inline-size: 100%;
   /* The field over it, and the space around the field. */
-  scroll-margin-block-start: calc(var(--helix-size-control) + var(--helix-space-xl) * 2);
+  scroll-margin-block-start: calc(var(--helix-size-control) + var(--helix-space-xl) + 1.25rem);
 }
 
 /* The element's own button, which opens the floating picker. */
