@@ -84,8 +84,12 @@ describe('flex layout', () => {
     expect(getComputedStyle(split).justifyContent).toBe('space-between')
     expect(getComputedStyle(split).flexWrap).toBe('wrap')
     expect(getComputedStyle(split).alignItems).toBe('center')
+    /* Read off a plain box, since Chrome 159 writes `flex-start` back as
+       `flow-start`. */
+    const box = await mount('<div style="display: flex; align-items: flex-start">x</div>')
+    const expected = getComputedStyle(box).alignItems
     const start = await mount('<helix-flex layout="cluster" align-items="start">x</helix-flex>')
-    expect(getComputedStyle(start).alignItems).toBe('flex-start')
+    expect(getComputedStyle(start).alignItems).toBe(expected)
   })
 
   /* The description once said the rest were pushed to the end, and a third
