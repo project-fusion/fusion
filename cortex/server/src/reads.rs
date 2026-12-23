@@ -57,10 +57,13 @@ pub(crate) async fn prune(held: &Database) -> fusion_cortex_core::Result<()> {
             WRITES_KEPT_DAYS,
         ),
         // An open one stays, whatever its age, for the ask or the decision
-        // that closes it.
+        // that closes it. So does a yes whose source is still approved: the
+        // activity log reads who gave it from here.
         (
-            "DELETE FROM source_requests
-             WHERE state <> 'open' AND asked_at < now() - make_interval(days => $1)",
+            "DELETE FROM source_requests r
+             WHERE state <> 'open' AND asked_at < now() - make_interval(days => $1)
+               AND NOT (state = 'approved'
+                        AND EXISTS (SELECT 1 FROM source_grants g WHERE g.name = r.name))",
             REQUESTS_KEPT_DAYS,
         ),
     ] {
