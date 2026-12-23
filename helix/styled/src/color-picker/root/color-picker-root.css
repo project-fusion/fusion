@@ -617,7 +617,8 @@
   font-family: var(--helix-font-sans);
   font-size: var(--helix-text-sm);
   font-weight: var(--helix-weight-medium);
-  line-height: var(--helix-leading-tight);
+  /* A whole number of pixels, since every row of the picker sits under it. */
+  line-height: round(calc(1em * var(--helix-leading-tight)), 1px);
   margin-block-end: var(--helix-space-xs);
   padding-inline: var(--color-picker-padding, var(--helix-space-none));
 }

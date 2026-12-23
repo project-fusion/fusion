@@ -1,8 +1,9 @@
 /* The item is a three-column grid: media, body, trailing. */
 :host {
   /* One line of body text, which is what the body is set in and what the unread
-     mark is drawn to, so the mark cannot drift off the line it belongs to. */
-  --_notifications-line: calc(var(--helix-text-sm) * var(--helix-leading-normal));
+     mark is drawn to, so the mark cannot drift off the line it belongs to. A
+     whole number of pixels, so what is centered on it starts on one. */
+  --_notifications-line: round(calc(var(--helix-text-sm) * var(--helix-leading-normal)), 1px);
   /* **`xs`, which is a feed rather than a list of settings.** At `sm` a row with
      an action measured 85 pixels to carry one 19.5 pixel line: the message was
      under a quarter of its own row. Declared once, because the unread dot is
