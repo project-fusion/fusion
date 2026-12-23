@@ -582,6 +582,13 @@
  * slider means to anybody who has used a fader, so `direction: rtl` turns the
  * axis over and the maximum is at the top where a reader expects it.
  */
+/* Every fill runs from the foot, where the minimum is, whichever way the page
+   reads. Said once for the three gradients: restated in each, a range's was
+   missed, and its fill ran across the track. */
+:host([orientation="vertical"]) {
+  --_slider-along: to top;
+}
+
 :host([orientation="vertical"]) [part="field"] {
   flex-direction: column;
 }
@@ -592,36 +599,11 @@
 }
 
 :host([orientation="vertical"]) [part="control"] {
-  /* Bottom to top, to match the axis the line above turned over. A gradient
-     takes no logical keyword, so this is the one declaration that has to be
-     restated rather than inherited from the horizontal rule. */
-  --_slider-track-image: var(
-    --slider-track-image,
-    linear-gradient(
-      to top,
-      var(--slider-fill-color, var(--helix-color-primary)) calc(var(--slider-fraction, 0) * 100%),
-      var(--_slider-track-color) calc(var(--slider-fraction, 0) * 100%)
-    )
-  );
   direction: rtl;
   inline-size: var(--slider-length, 9rem);
   margin-block: calc(var(--_slider-thumb-length) / 2);
   margin-inline: 0;
   writing-mode: vertical-lr;
-}
-
-/* The same span, bottom to top. */
-:host([orientation="vertical"]) [part="control"][data-origin] {
-  --_slider-track-image: var(
-    --slider-track-image,
-    linear-gradient(
-      to top,
-      var(--_slider-track-color) calc(var(--slider-from, 0) * 100%),
-      var(--slider-fill-color, var(--helix-color-primary)) calc(var(--slider-from, 0) * 100%),
-      var(--slider-fill-color, var(--helix-color-primary)) calc(var(--slider-to, 0) * 100%),
-      var(--_slider-track-color) calc(var(--slider-to, 0) * 100%)
-    )
-  );
 }
 
 /* The marks turn with the track: their length becomes the track's thickness,
