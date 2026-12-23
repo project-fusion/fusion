@@ -153,3 +153,23 @@ export function toEvents(body: unknown, at: string, release?: string): SinkEvent
   }
   return [...events.values()]
 }
+
+/**
+ * A count that starts again each minute: each call takes one place, and says
+ * whether there was one left.
+ *
+ * @param most - The places in a minute
+ */
+export function perMinute(most: number): (now?: number) => boolean {
+  let minute = -1
+  let taken = 0
+  return (now = Date.now()) => {
+    const at = Math.floor(now / 60_000)
+    if (at !== minute) {
+      minute = at
+      taken = 0
+    }
+    taken += 1
+    return taken <= most
+  }
+}

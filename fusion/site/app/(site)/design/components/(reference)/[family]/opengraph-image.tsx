@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation'
 import { ImageResponse } from 'next/og'
 import { plainText } from '@/components/code-text/code-text'
 import { SITE_BRAND } from '@/utils/theme-defaults/theme-defaults'
@@ -33,6 +34,10 @@ export const contentType = 'image/png'
 
 export default async function Image({ params }: { params: Promise<{ family: string }> }) {
   const family = findFamily((await params).family)
+  /* A card is drawn for a family in the catalog, and for no other address. */
+  if (!family) {
+    notFound()
+  }
 
   return new ImageResponse(
     <div
@@ -54,20 +59,31 @@ export default async function Image({ params }: { params: Promise<{ family: stri
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-        <div style={{ fontSize: 96, lineHeight: 1.02 }}>{family?.label ?? 'Components'}</div>
+        <div style={{ fontSize: 96, lineHeight: 1.02 }}>{family.label}</div>
         {/* The summary is written as the one sentence that says what the
             component is, which is exactly what a card wants. Clamped rather
             than wrapped freely: `ImageResponse` has no overflow, so a long
             sentence would draw past the edge instead of ending. */}
         <div style={{ color: '#9aa4b2', fontSize: 34, lineHeight: 1.3, maxWidth: 900 }}>
-          {family?.summary ? plainText(family.summary) : 'The Helix component reference'}
+          {plainText(family.summary)}
         </div>
       </div>
 
       {/* The stage, because it is the one fact a reader wants before they
           depend on something and the page already refuses to soften it. */}
-      {family ? (
-        <div style={{ display: 'flex', gap: 16 }}>
+      <div style={{ display: 'flex', gap: 16 }}>
+        <div
+          style={{
+            border: '2px solid #3f4650',
+            borderRadius: 999,
+            color: '#9aa4b2',
+            fontSize: 26,
+            padding: '8px 24px',
+          }}
+        >
+          {family.status === 'stable' ? 'Stable' : 'Experimental'}
+        </div>
+        {family.since ? (
           <div
             style={{
               border: '2px solid #3f4650',
@@ -77,25 +93,10 @@ export default async function Image({ params }: { params: Promise<{ family: stri
               padding: '8px 24px',
             }}
           >
-            {family.status === 'stable' ? 'Stable' : 'Experimental'}
+            {`Since ${family.since}`}
           </div>
-          {family.since ? (
-            <div
-              style={{
-                border: '2px solid #3f4650',
-                borderRadius: 999,
-                color: '#9aa4b2',
-                fontSize: 26,
-                padding: '8px 24px',
-              }}
-            >
-              {`Since ${family.since}`}
-            </div>
-          ) : null}
-        </div>
-      ) : (
-        <div />
-      )}
+        ) : null}
+      </div>
     </div>,
     size,
   )

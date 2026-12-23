@@ -12,6 +12,9 @@ import { renderDocument } from '../../../../utils/mdx/mdx'
 import styles from './page.module.css'
 import { ReadingProgress } from './reading'
 
+/** An address that names no page is a 404. */
+export const dynamicParams = false
+
 export function generateStaticParams(): { slug: string }[] {
   return INSIGHTS.map((insight) => ({ slug: insight.slug }))
 }
