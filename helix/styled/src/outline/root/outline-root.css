@@ -77,6 +77,9 @@
 
 /* The links, back here from the base layer. */
 ::slotted(a) {
+  /* The words on the middle of a row taller than they are, as a touch row is,
+     so the mark beside the current one is centered on them. */
+  align-content: center;
   border-radius: var(--outline-link-radius, var(--helix-radii-sm));
   color: var(--outline-link-color, var(--helix-color-foreground-muted));
   /* One step down from the prose it sits beside. */

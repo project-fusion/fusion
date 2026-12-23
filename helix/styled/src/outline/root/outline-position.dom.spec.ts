@@ -242,3 +242,37 @@ if (hasLayout()) {
     })
   })
 }
+
+/* The rows a touch screen gives, set on the links here since the browser that
+   runs this has a mouse. The words stood at the top of the row, 9 pixels above
+   the middle of the mark. */
+if (hasLayout()) {
+  describe('a row as tall as a finger needs', () => {
+    test('the mark and the words of the current link share a middle', async () => {
+      const nav = (await mount(
+        `<helix-outline label="On this page">
+          <a href="#one" style="min-block-size: 44px">One</a>
+          <a href="#two" style="min-block-size: 44px">Two</a>
+        </helix-outline>
+        <div id="one" style="height: 800px">One</div>
+        <div id="two" style="height: 800px">Two</div>`,
+      )) as Nav
+      window.scrollTo(0, 0)
+      await nav.updateComplete
+      const mark = part(nav, 'indicator') as HTMLElement
+      for (let frame = 0; frame < 3; frame += 1) {
+        await new Promise((done) => requestAnimationFrame(done))
+      }
+      for (const moving of mark.getAnimations()) {
+        moving.finish()
+      }
+      const link = nav.querySelector('a[aria-current]') as HTMLElement
+      const words = document.createRange()
+      words.selectNodeContents(link)
+      const middle = ({ height, top }: DOMRect): number => top + height / 2
+      expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+      const off = middle(mark.getBoundingClientRect()) - middle(words.getBoundingClientRect())
+      expect(Math.abs(off)).toBeLessThanOrEqual(1)
+    })
+  })
+}
