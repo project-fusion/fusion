@@ -222,7 +222,7 @@ export const PRODUCTS: Product[] = [
     summary: 'The agent that shows its work.',
   },
   {
-    body: 'A smart, easy CMS. Edit your site in forms or by clicking the page itself, ask the assistant for a change and approve it, and every published change is a commit in your site’s own repository.',
+    body: 'A smart, easy CMS. Edit your site in forms or by clicking the page itself, and ask the AI Assistant for a change and approve it.',
     destinations: [],
     group: 'use',
     href: '/folio',
