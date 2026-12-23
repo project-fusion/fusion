@@ -16,12 +16,18 @@
  * **Then the backup**: with Fusion's tile server refusing, the maps ask
  * OpenFreeMap, whose address the policy must name too.
  *
+ * **And a map's first picture keeps its scale**: `mapSnapshot`'s, in a box
+ * smaller than it, on a page with Helix's styles. They hold an `svg` to its
+ * box's width, which drew a phone the whole view at 45%, under a map that
+ * opened at full scale.
+ *
  * Run after `next build`: `bun run map-layers`. It starts `next start` on its
  * own port. `SITE_ORIGIN` checks a server that is already up in its place, and
  * `SITE_CHROMIUM=chrome` uses the Chrome you have.
  */
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
+import { mapSnapshot } from '@fusion.dev/helix-map/snapshot'
 import { chromium } from 'playwright'
 
 const site = join(import.meta.dirname, '..')
@@ -132,6 +138,35 @@ async function drawn(page, map) {
   return false
 }
 
+/** How a snapshot of 800 by 600 is drawn in a box of 300 by 400: its size, and how far its middle is from the box's. */
+async function snapshotIn(page) {
+  const { picture } = await mapSnapshot(
+    { center: { lat: 30.27, lng: -97.74 }, height: 600, width: 800, zoom: 12 },
+    {
+      fetch: async (url) =>
+        String(url).endsWith('.json')
+          ? Response.json({ maxzoom: 14, tiles: ['https://tiles.test/{z}/{x}/{y}.pbf'] })
+          : new Response(null, { status: 204 }),
+      tiles: 'https://tiles.test/tiles.json',
+    },
+  )
+  return page.evaluate((markup) => {
+    const box = document.createElement('div')
+    box.style.cssText = 'block-size: 400px; inline-size: 300px; position: relative'
+    box.innerHTML = markup
+    document.body.append(box)
+    const [inner, outer] = [box.querySelector('svg'), box].map((one) => one.getBoundingClientRect())
+    box.remove()
+    return {
+      off: Math.hypot(
+        inner.x + inner.width / 2 - outer.x - outer.width / 2,
+        inner.y + inner.height / 2 - outer.y - outer.height / 2,
+      ),
+      size: `${Math.round(inner.width)} by ${Math.round(inner.height)}`,
+    }
+  }, picture)
+}
+
 /** Presses a control as a reader's click does: a map type's radio button sits under its own picture. */
 const press = (element) => element.click()
 
@@ -210,6 +245,11 @@ try {
   }
   note(await reached(asked, TILES), 'the streets come from tiles.fusion.dev')
   note(blocked.size === 0, `the policy blocks nothing${blocked.size ? `: ${[...blocked]}` : ''}`)
+  const snapshot = await snapshotIn(page)
+  note(
+    snapshot.size === '800 by 600' && snapshot.off < 1,
+    `a snapshot of 800 by 600 keeps its scale and its middle in a box of 300 by 400: ${snapshot.size}, ${snapshot.off.toFixed(1)} px off`,
+  )
   await page.close()
 
   const backup = await open(browser, picture, TILES)
