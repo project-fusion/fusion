@@ -34,8 +34,15 @@
  * failure: where it passes, React has delivered the handler itself, and the
  * report says this React no longer needs the bridge for that page.
  *
+ * **And the header's glass, on a page scrolled before its script ran.** The
+ * header is defined late here, after React has hydrated, which on a real load
+ * is a matter of luck. Until December 22, 2026 the page then never heard that
+ * it was scrolled, and its text ran through the wordmark.
+ *
  * Run after `next build`: `bun run hydration`. It starts `next start` on its
- * own port, with the settings the visual check gives it.
+ * own port, with the settings the visual check gives it. `SITE_ORIGIN` checks
+ * a server that is already up in its place, and `SITE_CHROMIUM=chrome` uses
+ * the Chrome you have.
  */
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
@@ -43,12 +50,24 @@ import { chromium } from 'playwright'
 
 const site = join(import.meta.dirname, '..')
 const PORT = 3418
-const origin = `http://127.0.0.1:${PORT}`
+const origin = process.env.SITE_ORIGIN ?? `http://127.0.0.1:${PORT}`
 
 /** The bridge, blinded: `Object.keys` leaves out React's props keys, which only the bridge reads. */
 const BLIND = () => {
   const keys = Object.keys
   Object.keys = (target) => keys(target).filter((key) => !key.startsWith('__reactProps$'))
+}
+
+/** The header's definition, held back two seconds so that React has hydrated by then. */
+const LATE_HEADER = () => {
+  const define = customElements.define.bind(customElements)
+  customElements.define = (name, ...rest) => {
+    if (name === 'helix-app-header') {
+      setTimeout(() => define(name, ...rest), 2000)
+    } else {
+      define(name, ...rest)
+    }
+  }
 }
 
 /**
@@ -134,11 +153,13 @@ const PAGES = [
   },
 ]
 
-const server = spawn('bunx', ['next', 'start', '--hostname', '127.0.0.1', '--port', String(PORT)], {
-  cwd: site,
-  env: { ...process.env, SITE_OFFLINE_MAPS: '1' },
-  stdio: ['ignore', 'ignore', 'inherit'],
-})
+const server = process.env.SITE_ORIGIN
+  ? undefined
+  : spawn('bunx', ['next', 'start', '--hostname', '127.0.0.1', '--port', String(PORT)], {
+      cwd: site,
+      env: { ...process.env, SITE_OFFLINE_MAPS: '1' },
+      stdio: ['ignore', 'ignore', 'inherit'],
+    })
 
 const ready = async () => {
   for (let attempt = 0; attempt < 120; attempt += 1) {
@@ -159,7 +180,7 @@ const lines = []
 let browser
 try {
   await ready()
-  browser = await chromium.launch()
+  browser = await chromium.launch({ channel: process.env.SITE_CHROMIUM })
   for (const one of PAGES) {
     const results = {}
     for (const blind of [false, true]) {
@@ -204,9 +225,36 @@ try {
           : '. Without the bridge it does not, so the bridge is what made it work.'),
     )
   }
+
+  /* The bar itself is always clear: the sheet under it is what is lit. */
+  for (const path of ['/', '/maps', '/pricing']) {
+    const context = await browser.newContext({ viewport: { height: 844, width: 390 } })
+    await context.addInitScript(LATE_HEADER)
+    const page = await context.newPage()
+    await page.goto(`${origin}${path}`, { waitUntil: 'domcontentloaded' })
+    /* Once the page is tall enough to scroll, which its first bytes are not. */
+    await page.waitForFunction(() => {
+      scrollTo({ behavior: 'instant', top: 200 })
+      return scrollY === 200
+    })
+    await page.waitForFunction(hydrated, 'helix-app-header', { timeout: 15000 })
+    await page.evaluate(() => customElements.whenDefined('helix-app-header'))
+    const lit = await page
+      .waitForFunction(() => document.querySelector('[data-lit]') !== null, undefined, {
+        timeout: 2000,
+      })
+      .then(() => true)
+      .catch(() => false)
+    const said = `${path}: the header has its glass on a page scrolled before the script ran`
+    lines.push(`  ${lit ? 'ok  ' : 'FAIL'} ${said}`)
+    if (!lit) {
+      failures.push(said)
+    }
+    await context.close()
+  }
 } finally {
   await browser?.close()
-  server.kill()
+  server?.kill()
 }
 
 console.log(`hydration: the production build, on Chromium\n${lines.join('\n')}`)

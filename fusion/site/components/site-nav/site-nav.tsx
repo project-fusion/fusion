@@ -391,13 +391,27 @@ export function SiteNav({
        instead.
 
        `scrolled` for the state it is already in, since a listener only hears
-       the next change and a reload part-way down the page has already crossed. */
-    setScrolled(header.scrolled)
+       the next change and a reload part-way down the page has already crossed.
+
+       **Read once the header is defined**, which on a cold load is after this
+       runs. Until then it has no `scrolled` to read, and it says nothing of
+       the position it starts at. A page scrolled while it loaded, or reloaded
+       part-way down, kept a bar with no glass under it, and its text ran
+       through the wordmark until the page went back to its top. */
+    let mounted = true
+    void customElements.whenDefined('helix-app-header').then(() => {
+      if (mounted) {
+        setScrolled(header.scrolled)
+      }
+    })
     const hear = (event: Event) => {
       setScrolled((event as CustomEvent<{ scrolled: boolean }>).detail.scrolled)
     }
     header.addEventListener('helix-scrolled', hear)
-    return () => header.removeEventListener('helix-scrolled', hear)
+    return () => {
+      mounted = false
+      header.removeEventListener('helix-scrolled', hear)
+    }
   }, [])
 
   /* **The sheet stays the bar's height.** It grew to the bottom of an open
