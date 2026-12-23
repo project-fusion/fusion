@@ -3,60 +3,60 @@
 #
 # **An entry is for a finding that does not reach what we publish, or that has
 # no fixed version we can take.** Its reason says what uses the package and what
-# is exposed. **Each entry ends on its `ignoreUntil`**: the scan fails on the
+# is exposed. **Each entry ends on its `effectiveUntil`**: the scan fails on the
 # finding again from that day, so someone looks again.
 
 [[IgnoredVulns]]
 id = "GHSA-2xp8-p559-r942"
-ignoreUntil = 2027-03-22
+effectiveUntil = 2027-03-22
 reason = "css-what 7.0.0, through SVGO, which Helix's icon command runs over icon files chosen by whoever builds. SVGO 4.1.0, its newest, holds css-what at 7 and css-select at 6, and the fix is in css-what 8.1.0. Exposed: an icon file made to harm could stop or slow that build, or write CSS nobody meant into an icon."
 
 [[IgnoredVulns]]
 id = "GHSA-4x64-245j-54h4"
-ignoreUntil = 2027-03-22
+effectiveUntil = 2027-03-22
 reason = "css-what 7.0.0, through SVGO, which Helix's icon command runs over icon files chosen by whoever builds. SVGO 4.1.0, its newest, holds css-what at 7 and css-select at 6, and the fix is in css-what 8.1.0. Exposed: an icon file made to harm could stop or slow that build, or write CSS nobody meant into an icon."
 
 [[IgnoredVulns]]
 id = "GHSA-9j36-46c5-8qff"
-ignoreUntil = 2027-03-22
+effectiveUntil = 2027-03-22
 reason = "css-what 7.0.0, through SVGO, which Helix's icon command runs over icon files chosen by whoever builds. SVGO 4.1.0, its newest, holds css-what at 7 and css-select at 6, and the fix is in css-what 8.1.0. Exposed: an icon file made to harm could stop or slow that build, or write CSS nobody meant into an icon."
 
 [[IgnoredVulns]]
 id = "GHSA-42h4-gpjh-8xhf"
-ignoreUntil = 2027-03-22
+effectiveUntil = 2027-03-22
 reason = "domutils 3.2.2, through SVGO, which Helix's icon command runs over icon files chosen by whoever builds. SVGO 4.1.0, its newest, holds css-select at 6, and the fix is in domutils 4.1.0. Exposed: an icon file made to harm could stop or slow that build."
 
 [[IgnoredVulns]]
 id = "GHSA-5pwf-qwq7-cwxj"
-ignoreUntil = 2027-03-22
+effectiveUntil = 2027-03-22
 reason = "domutils 3.2.2, through SVGO, which Helix's icon command runs over icon files chosen by whoever builds. SVGO 4.1.0, its newest, holds css-select at 6, and the fix is in domutils 4.1.0. Exposed: an icon file made to harm could stop or slow that build."
 
 [[IgnoredVulns]]
 id = "GHSA-67qx-9g9r-35qr"
-ignoreUntil = 2027-03-22
+effectiveUntil = 2027-03-22
 reason = "domutils 3.2.2, through SVGO, which Helix's icon command runs over icon files chosen by whoever builds. SVGO 4.1.0, its newest, holds css-select at 6, and the fix is in domutils 4.1.0. Exposed: an icon file made to harm could stop or slow that build."
 
 [[IgnoredVulns]]
 id = "GHSA-f3vc-4w2g-4762"
-ignoreUntil = 2027-03-22
+effectiveUntil = 2027-03-22
 reason = "domutils 3.2.2, through SVGO, which Helix's icon command runs over icon files chosen by whoever builds. SVGO 4.1.0, its newest, holds css-select at 6, and the fix is in domutils 4.1.0. Exposed: an icon file made to harm could stop or slow that build."
 
 [[IgnoredVulns]]
 id = "GHSA-pvqx-4ghw-x6gp"
-ignoreUntil = 2027-03-22
+effectiveUntil = 2027-03-22
 reason = "domutils 3.2.2, through SVGO, which Helix's icon command runs over icon files chosen by whoever builds. SVGO 4.1.0, its newest, holds css-select at 6, and the fix is in domutils 4.1.0. Exposed: an icon file made to harm could stop or slow that build."
 
 [[IgnoredVulns]]
 id = "GHSA-qx47-vpjg-465w"
-ignoreUntil = 2027-03-22
+effectiveUntil = 2027-03-22
 reason = "domutils 3.2.2, through SVGO, which Helix's icon command runs over icon files chosen by whoever builds. SVGO 4.1.0, its newest, holds css-select at 6, and the fix is in domutils 4.1.0. Exposed: an icon file made to harm could stop or slow that build."
 
 [[IgnoredVulns]]
 id = "GHSA-wp8c-jm64-5g84"
-ignoreUntil = 2027-03-22
+effectiveUntil = 2027-03-22
 reason = "parse5 7.3.0, through Lit's server renderer, a development dependency of the Helix packages that their tests use. Its newest, 4.1.0, holds parse5 at 7, and the fix is in 8.1.1. Exposed: nothing we publish."
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0543"
-ignoreUntil = 2027-03-22
+effectiveUntil = 2027-03-22
 reason = "chrono is unmaintained, with no flaw known and no newer version to take. sqlx and our own crates use it. Exposed: a flaw found later would not be fixed upstream."
