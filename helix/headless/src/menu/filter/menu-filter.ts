@@ -213,7 +213,11 @@ export class MenuFilterController implements ReactiveController {
     }
     if (event.key === 'Enter') {
       /* A press on the row, which chooses it, opens its submenu, or follows
-         its link, as a pointer's does. */
+         its link, as a pointer's does. A repeat is taken and presses nothing,
+         as on a row. */
+      if (event.repeat) {
+        return true
+      }
       items[at]?.renderRoot.querySelector<HTMLElement>('[part="item"]')?.click()
       return true
     }

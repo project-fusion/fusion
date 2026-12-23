@@ -715,9 +715,18 @@ export class HelixHeadlessMenuItem extends HelixElement {
    * Space is different, and that is the platform rather than a choice: an
    * anchor ignores it. So the row presses itself, and the click that comes back
    * both announces and navigates.
+   *
+   * **A repeated key chooses nothing**, linked or not. The Enter that opened
+   * the menu is still down when focus reaches the first row, and its repeats
+   * chose that row and opened the menu again: four times in eight, measured
+   * December 22, 2026.
    */
   private readonly handleKeydown = (event: KeyboardEvent): void => {
     if (event.key !== 'Enter' && event.key !== ' ') {
+      return
+    }
+    if (event.repeat) {
+      event.preventDefault()
       return
     }
     const link = this.renderRoot.querySelector<HTMLAnchorElement>('a[part="item"]')
