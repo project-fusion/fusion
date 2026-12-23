@@ -1418,6 +1418,76 @@ describe('mapLibreDriver', () => {
       expect(order().indexOf('helix-raster-p-0')).toBe(order().indexOf('building') + 1)
     })
 
+    test('the Satellite map type hides the style’s roads and names, and leaves the page’s lines and names as they are', () => {
+      const { addUnder, asked, map } = styled()
+      addUnder({ id: 'track', type: 'line' })
+      addUnder({ id: 'track-name', type: 'symbol' })
+      const driver = maplibre.mapLibreDriver(map)
+      const shown = new Map<string, unknown>([['track-name', 'none']])
+      map.getLayoutProperty = (id) => shown.get(id) ?? 'visible'
+      map.setLayoutProperty = (id, _name, value) => {
+        shown.set(id, value)
+        asked.push(`${id} ${value}`)
+      }
+      asked.length = 0
+      driver.labels?.(false)
+      expect(asked).toEqual(['road none', 'label-city none'])
+      driver.labels?.(true)
+      expect(asked.slice(2)).toEqual(['road visible', 'label-city visible'])
+    })
+
+    /* A layer turned on went over the ones already drawn, so imagery turned on
+       after the shading covered it, and a page loaded with both did not. */
+    test('layers are drawn in one order, whichever was turned on first', () => {
+      const radar = (id: string): MapLayerSpec =>
+        layer('raster', { frame: 0, frames: [`https://tiles.test/${id}/{z}/{x}/{y}.png`], id })
+      const all = [
+        layer('contours', { src: DEM }),
+        radar('rain'),
+        IMAGERY,
+        layer('terrain', { src: DEM }),
+        layer('landcover'),
+        radar('wind'),
+      ]
+      const orders = (left: MapLayerSpec[]): MapLayerSpec[][] =>
+        left.length === 0
+          ? [[]]
+          : left.flatMap((one) =>
+              orders(left.filter((other) => other !== one)).map((rest) => [one, ...rest]),
+            )
+      const drawnBy = (pressed: MapLayerSpec[]): string[] => {
+        const { map, order } = styled()
+        const on = new Set<MapLayerSpec>()
+        const drawn = maplibre.mapLibreDriver(map).layers?.(() => all.filter((one) => on.has(one)))
+        for (const one of pressed) {
+          on.add(one)
+          drawn?.update()
+        }
+        return order().filter((id) => !/^helix-(area|route)/.test(id))
+      }
+      const wrong = orders(all).filter(
+        (pressed) =>
+          drawnBy(pressed).join() !==
+          [
+            'land',
+            'landcover',
+            'building',
+            'helix-landcover-x',
+            'helix-raster-p-0',
+            'helix-terrain-x',
+            'helix-contours-x',
+            'helix-contours-x-label',
+            'road',
+            'helix-raster-rain-0',
+            'helix-raster-wind-0',
+            'label-city',
+          ].join(),
+      )
+      expect(wrong.map((pressed) => pressed.map((one) => `${one.kind} ${one.id}`).join())).toEqual(
+        [],
+      )
+    })
+
     test('a picture of a map type is drawn of the style alone, its imagery over the land', async () => {
       const drawn: { layers: Layer[]; sources: Record<string, unknown> }[] = []
       class Picture {

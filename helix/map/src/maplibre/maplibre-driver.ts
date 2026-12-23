@@ -292,6 +292,18 @@ const terrainSource = (id: string, use: 'dem' | 'shade'): string => `helix-terra
 /** A raster layer's frame, one source and one style layer each, so every frame's tiles stay loaded. */
 const rasterFrame = (id: string, at: number): string => `helix-raster-${id}-${at}`
 
+/** The lowest layer a kind of extra draws, whose absence means it is not drawn. */
+const firstLayerOf = (kind: MapLayerSpec['kind'], id: string): string =>
+  kind === 'buildings'
+    ? buildingsLayer(id)
+    : kind === 'contours'
+      ? contoursSource(id)
+      : kind === 'landcover'
+        ? landcoverLayer(id)
+        : kind === 'terrain'
+          ? terrainLayer(id)
+          : rasterFrame(id, 0)
+
 /**
  * The buildings raised to the heights the tiles record, where the tiles mark a
  * building as one to raise.
@@ -634,21 +646,6 @@ const bared = new WeakMap<MapLibreMap, boolean>()
 const isLabel = (layer: { id: string; type: string }): boolean =>
   !layer.id.startsWith('helix-') && (layer.type === 'line' || layer.type === 'symbol')
 
-/* Each line and label shown or hidden, where it is not already, since a
-   layout set is itself a style change and one set on every `styledata`
-   would be heard as another. */
-const showLabels = (map: MapLibreMap, shown: boolean): void => {
-  const visibility = shown ? 'visible' : 'none'
-  for (const layer of map.getStyle()?.layers ?? []) {
-    if (
-      isLabel(layer) &&
-      (map.getLayoutProperty?.(layer.id, 'visibility') ?? 'visible') !== visibility
-    ) {
-      map.setLayoutProperty(layer.id, 'visibility', visibility)
-    }
-  }
-}
-
 /** The base style's layers, for a style that was set with a page's layers already in it. */
 const carriedBase = new WeakMap<object, ReadonlySet<string>>()
 
@@ -661,6 +658,24 @@ const baseLayers = (map: MapLibreMap): ReadonlySet<string> | undefined => {
   return sheet?.layers
     ? (carriedBase.get(sheet) ?? new Set(sheet.layers.map((layer) => layer.id)))
     : undefined
+}
+
+/* Each line and label shown or hidden, where it is not already, since a
+   layout set is itself a style change and one set on every `styledata`
+   would be heard as another. A line or a name the page added is its own to
+   show or hide. */
+const showLabels = (map: MapLibreMap, shown: boolean): void => {
+  const base = baseLayers(map)
+  const visibility = shown ? 'visible' : 'none'
+  for (const layer of map.getStyle()?.layers ?? []) {
+    if (
+      isLabel(layer) &&
+      base?.has(layer.id) !== false &&
+      (map.getLayoutProperty?.(layer.id, 'visibility') ?? 'visible') !== visibility
+    ) {
+      map.setLayoutProperty(layer.id, 'visibility', visibility)
+    }
+  }
 }
 
 /** A small map drawn off the page and read back as a picture, which MapLibre's own class makes. */
@@ -1288,7 +1303,7 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
     }
     /* **Under the frame's routes and areas, over the land**: the first of
        our layers where there is one, the place names where there is not. */
-    const under = (): string | undefined =>
+    const underRoutes = (): string | undefined =>
       map.getLayer(LAYERS[0]?.id ?? '')
         ? LAYERS[0]?.id
         : map.getStyle()?.layers?.find((layer) => layer.type === 'symbol')?.id
@@ -1306,7 +1321,9 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
     const underRoads = (): string | undefined => {
       const base = baseLayers(map)
       const layers = (map.getStyle()?.layers ?? []).filter(
-        (layer) => layer.type !== 'fill' || !layer.id.startsWith('helix-'),
+        (layer) =>
+          !(layer.type === 'fill' && layer.id.startsWith('helix-')) &&
+          !layer.id.startsWith('helix-contours-'),
       )
       const added = (layer: { id: string }): boolean =>
         base !== undefined && !base.has(layer.id) && !layer.id.startsWith('helix-')
@@ -1315,6 +1332,25 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
         .slice(lastFill + 1)
         .find((layer) => ['fill-extrusion', 'line', 'symbol'].includes(layer.type) || added(layer))
         ?.id
+    }
+    /* **One order, whichever was turned on first**: the order the layers have
+       in the frame, except that land cover is under the rest of the ground and
+       contour lines are over it. Each is drawn under the first of those after
+       it that is on the map already. Drawn over them all, imagery turned on
+       after the shading covered it, until the page was loaded again. */
+    const under = (spec: MapLayerSpec, specs: MapLayerSpec[]): string | undefined => {
+      const onGround = (one: MapLayerSpec): boolean =>
+        one.kind === 'raster' ? one.ground === true : one.kind !== 'buildings'
+      const rank = (one: MapLayerSpec): number =>
+        one.kind === 'landcover' ? 0 : one.kind === 'contours' ? 2 : 1
+      const above = specs
+        .filter((one) => onGround(one) === onGround(spec))
+        .sort((a, b) => rank(a) - rank(b))
+      const next = above
+        .slice(above.indexOf(spec) + 1)
+        .map((one) => firstLayerOf(one.kind, one.id))
+        .find((id) => map.getLayer(id))
+      return next ?? (onGround(spec) ? underRoads() : underRoutes())
     }
     /* **Raised only while the map is tilted.** Looking straight down, the
        buildings are the style's own flat footprints and the ground is flat,
@@ -1369,7 +1405,7 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
                   ...buildingsExtrusion(spec, source),
                   layout: { visibility: standing ? 'visible' : 'none' },
                 } as never,
-                under(),
+                under(spec, specs),
               )
             } catch {
               continue
@@ -1411,7 +1447,7 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
                   'source-layer': 'landcover',
                   type: 'fill',
                 } as never,
-                water >= 0 ? style[water]?.id : underRoads(),
+                water >= 0 ? style[water]?.id : under(spec, specs),
               )
             } catch {
               continue
@@ -1449,7 +1485,7 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
               /* One place for both, found before either is added: found
                  again after the lines, it was under them, and the lines
                  were drawn across their own labels. */
-              const beneath = underRoads()
+              const beneath = under(spec, specs)
               map.addLayer(
                 {
                   id: source,
@@ -1544,7 +1580,7 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
                   source: terrainSource(spec.id, 'shade'),
                   type: 'hillshade',
                 } as never,
-                underRoads(),
+                under(spec, specs),
               )
               if (spec.raised) {
                 lifts.set(spec.id, {
@@ -1597,7 +1633,7 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
                 source: name,
                 type: 'raster',
               } as never,
-              spec.ground ? underRoads() : under(),
+              under(spec, specs),
             )
           } catch {
             /* A style still loading refuses both, and its `load` draws again. */
@@ -1651,16 +1687,8 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
     }
     /* A replaced style takes every layer of ours with it, the points' too. */
     const restore = (): void => {
-      const lostExtras = [...drawnExtras.entries()].filter(([id, had]) =>
-        had.kind === 'buildings'
-          ? !map.getLayer(buildingsLayer(id))
-          : had.kind === 'terrain'
-            ? !map.getLayer(terrainLayer(id))
-            : had.kind === 'contours'
-              ? !map.getLayer(contoursSource(id))
-              : had.kind === 'landcover'
-                ? !map.getLayer(landcoverLayer(id))
-                : !map.getLayer(rasterFrame(id, 0)),
+      const lostExtras = [...drawnExtras.entries()].filter(
+        ([id, had]) => !map.getLayer(firstLayerOf(had.kind, id)),
       )
       for (const [id] of lostExtras) {
         drawnExtras.delete(id)
