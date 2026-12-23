@@ -57,6 +57,15 @@ An approver is anyone whose role can approve changes. Choose the roles under
 [Editing and Publishing](/folio/help/editing-and-publishing) says how
 approval works.
 
+To let a client approve:
+
+1. In Folio's **Settings**, open **Workflow**.
+2. Set **Review before publishing** to **Optional** or **Required**.
+3. Under **Who can approve**, choose **Clients**.
+
+With clients on, nobody publishes their own changes. A client or another
+approver does.
+
 ## Who Counts Toward a Plan
 
 Each plan has a number of editors, and the Free plan has one. Viewers and
