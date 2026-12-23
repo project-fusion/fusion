@@ -165,8 +165,9 @@
   color: var(--helix-color-foreground-muted);
   inline-size: var(--_object-inspector-toggle);
   margin-inline-end: var(--helix-space-2xs);
-  /* **The caret turns as its row opens and shuts**, as a tree's chevron does. */
-  transition: rotate var(--helix-duration-fast) var(--helix-easing-standard);
+  /* **The caret turns as its row opens and shuts**, as a tree's chevron does
+     and at its pace. */
+  transition: rotate var(--helix-duration-normal) var(--helix-easing-emphasized);
   vertical-align: -0.125em;
 }
 
