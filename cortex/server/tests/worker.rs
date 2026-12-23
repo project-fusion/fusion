@@ -1830,3 +1830,38 @@ async fn a_pass_deletes_the_rows_nothing_reads_and_keeps_the_rest() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_pass_prunes_source_requests_long_closed_and_keeps_an_open_one() {
+    let models = scripts(&[]);
+    within(Arc::clone(&models), |world| async move {
+        // The tables are made as the store opens.
+        world.stores.store(world.organization).await.unwrap();
+        sql(
+            &world,
+            "INSERT INTO source_requests
+                 (id, name, scopes, kinds, writer, asked_by, asked_at, expires_at, state)
+             SELECT gen_random_uuid(), named.name, '{helix}', '{pr}', 'owner', 'account:dana',
+                 now() - make_interval(days => named.days), now(), named.state
+             FROM (VALUES ('declined-long-ago', 401, 'declined'),
+                          ('expired-long-ago', 401, 'expired'),
+                          ('declined-lately', 399, 'declined'),
+                          ('open-all-along', 401, 'open')) AS named (name, days, state)",
+        )
+        .await;
+        world
+            .worker(models, Arc::new(Recording::default()))
+            .pass(world.organization)
+            .await
+            .unwrap();
+        let held = world.stores.held(world.organization).unwrap();
+        let mut transaction = held.begin().await.unwrap();
+        let names: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM source_requests ORDER BY name")
+                .fetch_all(&mut *transaction)
+                .await
+                .unwrap();
+        assert_eq!(names, ["declined-lately", "open-all-along"]);
+    })
+    .await;
+}
