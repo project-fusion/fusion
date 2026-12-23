@@ -248,7 +248,7 @@ export default headless('object-inspector', {
                 hidden={entry.notCircular}
                 part="circular"
               >
-                <Text part="circular-words">{props.circularLabel}</Text>
+                <Text part="circular-words">{entry.circularWords}</Text>
               </View>
             </Pressable>
             {inspector.blank && (

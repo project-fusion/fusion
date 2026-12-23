@@ -119,11 +119,12 @@ const kindsOf = (row: Row, drawn: boolean) => {
 }
 
 /** The words of each kind, which only the kind a row draws holds. */
-const wordsOfKinds = (row: Row, kinds: ReturnType<typeof kindsOf>) => {
+const wordsOfKinds = (row: Row, kinds: ReturnType<typeof kindsOf>, circular: string) => {
   const words = wordsOf(row)
   const unless = (hidden: boolean): string => (hidden ? '' : words)
   return {
     booleanWords: unless(kinds.notBoolean),
+    circularWords: kinds.notCircular ? '' : circular,
     nullWords: unless(kinds.notNull),
     numberWords: unless(kinds.notNumber),
     stringWords: unless(kinds.notString),
@@ -140,8 +141,9 @@ const countOf = (row: Row, words: Counts): string => {
   return counted(message, entries(row.value as object).length)
 }
 
-/** The messages a branch counts its entries in. */
+/** The messages a branch counts its entries in, and the words of a value inside itself. */
 interface Counts {
+  readonly circular: unknown
   readonly items: unknown
   readonly keys: unknown
 }
@@ -158,7 +160,7 @@ const rowFields = (row: Row, at: number, lit: boolean, words: Counts, render: un
   const kinds = kindsOf(row, drawn)
   return {
     ...kinds,
-    ...wordsOfKinds(row, kinds),
+    ...wordsOfKinds(row, kinds, String(words.circular ?? '')),
     about,
     active: lit,
     at,
@@ -545,14 +547,17 @@ export const useInspector = (
 
   const items = read('itemsLabel')
   const counts = read('keysLabel')
+  const circular = given(family, props, 'circularLabel')
   const render = read('renderValue')
   const lit = touched ? model.cursor : -1
   /* Worked out as what they read moves, since a list of ten thousand rows holds
      its drawn rows only while its data stands. */
   const rows = useMemo(
     () =>
-      model.rows.map((row, at) => rowFields(row, at, at === lit, { items, keys: counts }, render)),
-    [counts, items, lit, model.rows, render],
+      model.rows.map((row, at) =>
+        rowFields(row, at, at === lit, { circular, items, keys: counts }, render),
+      ),
+    [circular, counts, items, lit, model.rows, render],
   )
   const current = model.rows[model.cursor]
   const copyText = useMemo(() => copyable(current), [current])
