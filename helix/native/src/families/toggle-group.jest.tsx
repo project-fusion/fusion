@@ -245,7 +245,7 @@ describe('a toggle group where several can be pressed', () => {
   })
 
   test('draws the indicator’s fill on each pressed toggle, and none on the rest', async () => {
-    await render(<Formats defaultValue="bold" />)
+    await render(<Formats defaultValue="bold" marker="segmented" />)
     const hostOf = (name: string) => screen.getByRole('togglebutton', { name }).parent as Drawn
     expect(styleOf(hostOf('Bold')).backgroundColor).toBe(token('color-surface-overlay'))
     expect(styleOf(hostOf('Italic')).backgroundColor).toBeUndefined()
@@ -254,7 +254,7 @@ describe('a toggle group where several can be pressed', () => {
 
 describe('what a phone draws of a toggle group', () => {
   test('gives each toggle the row’s height inside the framed track', async () => {
-    await render(<Views />)
+    await render(<Views marker="segmented" />)
     const control = Number(token('size-control'))
     const inset = Number(token('space-2xs')) + Number(token('border-thin'))
     expect(styleOf(screen.getByRole('radio', { name: 'List' })).height).toBeCloseTo(

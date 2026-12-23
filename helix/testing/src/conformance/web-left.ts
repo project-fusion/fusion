@@ -416,11 +416,16 @@ const CHARTS: ReadonlySet<string> = new Set([
   'spatial-treemap',
 ])
 
-/** What a chart's reading says: its readout's words, and its live region's. */
+/**
+ * What a chart's reading says: its readout's words, and the reading's own, the
+ * name of the `reading` part a screen reader's focus follows under the keys.
+ * The live region repeats it once the keys rest, and says a pointer's alone.
+ */
 const readingOf = (mounted: Mounted): { readonly readout: string; readonly said: string } => {
   const words = (part: string) =>
     (mounted.root.shadowRoot?.querySelector(`[part="${part}"]`)?.textContent ?? '').trim()
-  return { readout: words('readout'), said: words('live') }
+  const reading = mounted.root.shadowRoot?.querySelector('[part="reading"]')
+  return { readout: words('readout'), said: reading?.getAttribute('aria-label') ?? words('live') }
 }
 
 /** What the element's field holds, and whether the element is marked wrong. */

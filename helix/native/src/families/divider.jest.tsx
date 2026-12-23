@@ -98,9 +98,11 @@ describe('the generated Divider', () => {
     const view = await render(themed(<HelixDivider orientation="vertical" />))
     const { host, lines } = drawn(view.toJSON())
     expect(styleOf(host)).toMatchObject({ alignSelf: 'stretch', flexDirection: 'column' })
+    /* The floor is the divider's, once: on each half it made an empty one two lines long. */
+    expect(styleOf(host).minHeight).toBeGreaterThan(0)
     for (const line of lines) {
       expect(styleOf(line)).toMatchObject({ flexGrow: 1, width: 1 })
-      expect(styleOf(line).minHeight).toBeGreaterThan(0)
+      expect(styleOf(line)).not.toHaveProperty('minHeight')
       expect(styleOf(line)).not.toHaveProperty('height')
     }
   })
