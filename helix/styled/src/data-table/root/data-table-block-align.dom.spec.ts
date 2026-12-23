@@ -131,6 +131,22 @@ describe('a row taller than its text', () => {
     expect(letters.top - row.top).toBeLessThan(row.bottom - letters.bottom - 1)
   })
 
+  geometry('leaves the rule over the row clear of a tag in a `start` column', async () => {
+    const host = await table()
+    const column = document.querySelector('#aligned-state') as Table
+    column.setAttribute('vertical-align', 'start')
+    await settle(column)
+    for (let at = 0; at < 3; at += 1) {
+      await frame()
+      await settle(host)
+    }
+    const [grip, , , state] = firstRow(host)
+    const tag = state?.querySelector('helix-tag') as Element
+    expect(rowOf(grip as HTMLElement).top - tag.getBoundingClientRect().top).toBeLessThanOrEqual(
+      0.5,
+    )
+  })
+
   geometry('takes the table’s hook, and a column’s attribute over it', async () => {
     const host = await table()
     host.style.setProperty('--data-table-cell-block-align', 'end')

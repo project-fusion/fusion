@@ -199,6 +199,14 @@
     inset-block-start: calc((1ex - 1cap) / 2);
     position: relative;
   }
+
+  /* Not in a `start` cell, where a tag already meets the rule over its row and
+     a pixel higher it covers it. */
+  @container style(--data-table-cell-block-align: start) {
+    [part~="cell"] > :is(helix-badge, helix-loader, helix-sparkline, helix-tag) {
+      inset-block-start: auto;
+    }
+  }
 }
 
 /* **A value longer than its column ends in an ellipsis, on one line**, so the
