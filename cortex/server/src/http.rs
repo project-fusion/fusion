@@ -81,10 +81,12 @@ const ROOM_WITHIN: Duration = Duration::from_secs(5);
 /// it a request is refused at once, as one that waited would hold a place.
 const EACH: usize = 64;
 
-/// The most of the [`WORKING`] places the sign-ins exchanged for a token hold
-/// together. Nobody is known yet, so they count against no organization, and
-/// a flood of them leaves the rest of the places to people signed in.
-const SIGNING_IN: usize = 64;
+/// The most of the [`WORKING`] places held by requests with another service's
+/// sign-in: one exchanged for a token, or an ask for a source. Nobody is
+/// known yet, so they count against no organization, and a flood of them
+/// leaves the rest of the places to people signed in. More than
+/// [`crate::REQUESTS_EACH`], so one address never holds them all.
+const SIGNING_IN: usize = 128;
 
 /// The service: an authorizer the host supplies, the organizations' stores,
 /// the keys of its own tokens, and the platform client id Cortex signs in as.
@@ -819,6 +821,11 @@ impl Server {
     async fn ask_source(&self, request: &Request<Bytes>) -> Result<Response<Body>, Refusal> {
         use crate::source_requests::{self, Asked};
         use crate::sources::{self, Approval, Writer};
+        let Ok(_place) = self.signing_in.try_acquire() else {
+            return Err(Refusal::unavailable(
+                "Too many people are asking at once. Try again in a moment.",
+            ));
+        };
         let token = bearer(request)?;
         let asked: Asked = serde_json::from_slice(request.body()).map_err(|_| {
             Refusal::new(

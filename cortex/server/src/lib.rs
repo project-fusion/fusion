@@ -45,12 +45,12 @@ pub use authorize::{
     Authorizer, Member, Membership, Memberships, Organization, Refusal, Role, VercelRun, Workflow,
     CONFIRM_WITHIN,
 };
-pub use front::{Front, CONNECTIONS_EACH, REQUESTS_EACH, TAKEN_WITHIN};
+pub use front::{Front, CONNECTIONS_EACH, REQUESTS_EACH, REQUESTS_UNKNOWN, TAKEN_WITHIN};
 pub use http::{
     largest_body, serve, Body, Server, BODY_WITHIN, CONNECTIONS, HEADERS_WITHIN, RECHECK,
 };
 pub use requests::{marks, Purpose, APPROVALS, DECIDED_KEPT, EXPIRY, ITEMS, OPEN, TEXT};
-pub use routes::{GRAPH_MOST, GRAPH_SCOPES, KNOWN, MANY, QUESTIONS, REINFORCEMENTS};
+pub use routes::{GRAPH_ASKED, GRAPH_MOST, GRAPH_SCOPES, KNOWN, MANY, QUESTIONS, REINFORCEMENTS};
 pub use stores::{Stores, DELETED_ACCOUNT};
 pub use stream::KEEPALIVE;
 pub use tokens::{Caller, Claims, Keys, Kind, LIFETIME, SKEW};
