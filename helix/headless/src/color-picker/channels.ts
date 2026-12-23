@@ -1,4 +1,12 @@
-import { type Color, type ColorFormat, clamp, toHsl, toOklch, toRgb } from '@fusion.dev/helix-core'
+import {
+  type Color,
+  type ColorFormat,
+  clamp,
+  decimals,
+  toHsl,
+  toOklch,
+  toRgb,
+} from '@fusion.dev/helix-core'
 
 /** One number a color is written with, in the syntax the picker writes. */
 export type ChannelName =
@@ -23,8 +31,7 @@ export interface ChannelField {
 
 /** A number on its step, written to the step's decimals. */
 const onStep = (value: number, step: number): number => {
-  const decimals = String(step).split('.')[1]?.length ?? 0
-  return Number((Math.round(value / step) * step).toFixed(decimals))
+  return Number((Math.round(value / step) * step).toFixed(decimals(step)))
 }
 
 /** The function names each format is written with. */
