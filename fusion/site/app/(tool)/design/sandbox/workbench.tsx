@@ -21,6 +21,7 @@ import { scrollItemIntoView } from '@fusion.dev/helix-core'
 import type { HelixSandboxEditor } from '@fusion.dev/helix-sandbox/editor'
 import { jsxToHtml } from '@fusion.dev/helix-workbench'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { LeaveEditor } from '@/components/leave-editor/leave-editor'
 import { PreferencesDrawer } from '@/components/preferences/preferences'
 import { type Findable, SiteFind } from '@/components/site-find/site-find'
 import { SiteMenu } from '@/components/site-nav/site-nav'
@@ -1503,6 +1504,8 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
                   value={css}
                 ></helix-sandbox-editor>
               </div>
+
+              <LeaveEditor />
             </div>
 
             {/* `color-mode` reaches the frame's own document, which inherits

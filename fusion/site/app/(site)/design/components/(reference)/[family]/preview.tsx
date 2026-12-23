@@ -7,6 +7,7 @@ import type {
   HelixSandboxPreview,
 } from '@fusion.dev/helix'
 import { useEffect, useRef, useState } from 'react'
+import { LeaveEditor } from '@/components/leave-editor/leave-editor'
 import { useAddressTier, withAddressTier } from '@/hooks/use-address-tier/use-address-tier'
 import { useSandboxEditor } from '@/hooks/use-sandbox-editor/use-sandbox-editor'
 import { PREVIEW_RELAY } from '@/preview/preview-relay'
@@ -394,6 +395,7 @@ export function ComponentPreview({
           name={file === 'styles.css' ? 'css' : 'html'}
           value={file === 'styles.css' ? styles : source}
         ></helix-sandbox-editor>
+        <LeaveEditor />
       </div>
     </helix-sandbox>
   )

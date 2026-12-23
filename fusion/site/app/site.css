@@ -1167,3 +1167,14 @@ helix-app-header {
     --table-rule-color: transparent;
   }
 }
+
+/* The skip link lends the content a place in the focus order for one press. A
+   ring around the whole page would say nothing a reader can use. */
+main[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+/* The bar stays over the page, so the content stops under it and not behind. */
+#main {
+  scroll-margin-block-start: var(--helix-size-header);
+}
