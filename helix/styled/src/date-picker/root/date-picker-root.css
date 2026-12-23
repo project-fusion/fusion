@@ -181,6 +181,12 @@
   background-color: var(--helix-color-surface-sunken);
 }
 
+/* A press steps past the hover, as a day's does. Not on the chosen one, whose
+   solid fill it would wash out. */
+[part~="period"]:active:not([aria-disabled], [part~="period-selected"]) {
+  background-color: var(--helix-color-press);
+}
+
 [part~="period-current"] {
   box-shadow: inset 0 0 0 var(--helix-border-thin) var(--helix-color-border);
 }

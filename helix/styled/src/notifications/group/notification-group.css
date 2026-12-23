@@ -72,6 +72,13 @@
   color: var(--helix-color-foreground);
 }
 
+/* A press washes the box, since on a phone no hover comes first. The spread
+   takes the wash a step past the words, and moves nothing. */
+[part="trigger"]:active {
+  background-color: var(--helix-color-press);
+  box-shadow: 0 0 0 var(--helix-space-2xs) var(--helix-color-press);
+}
+
 [part="actions"] {
   align-items: center;
   display: inline-flex;
