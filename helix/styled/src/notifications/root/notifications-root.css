@@ -174,6 +174,12 @@
   color: var(--helix-color-foreground);
 }
 
+/* The wash "mark all" takes under a press, across the row. */
+[part="more"]:active:not([aria-disabled="true"]) {
+  background-color: var(--helix-color-press);
+  color: var(--helix-color-foreground);
+}
+
 /* While the next page is on its way. It keeps its place and its focus, and
    reads as resting. */
 [part="more"][aria-disabled="true"],
