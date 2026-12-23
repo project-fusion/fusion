@@ -38,7 +38,9 @@
 //! read once, then reads again the answers asked for within [`RECENT`], at
 //! most [`REFRESH_MOST`]. Until it has, a reader finds nothing kept and
 //! reads afresh: a refresh only puts back what a change ended, and never
-//! serves what was there before.
+//! serves what was there before. Where the channel's name may have changed,
+//! the task lets the organization go before it reads, and the first answer
+//! kept starts another on the channel as it is now.
 //!
 //! **Nothing is kept longer than [`FRESH`]**, so a notification lost while
 //! the listening connection reconnects, or one sent before this instance
@@ -194,18 +196,22 @@ impl Answers {
         answer: Kept,
         unsure: u64,
     ) {
-        if answer.body.len() > LARGEST
-            || self.generation(organization) != under.generation
-            || !under.listening
-            || under.unsure != unsure
-        {
+        if answer.body.len() > LARGEST || !under.listening || under.unsure != unsure {
             return;
         }
-        let Under { wake, seen, .. } = under;
         let mut answers = self
             .held
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Checked under the lock `forget` takes to end the answers, after it
+        // raises the count: a write that comes after this check finds the
+        // answer and ends it, and one that came before is seen here. Checked
+        // before the lock, a write could do both in between, and the answer
+        // from before it would be kept.
+        if self.generation(organization) != under.generation {
+            return;
+        }
+        let Under { wake, seen, .. } = under;
         let wanted = (organization, key.to_owned());
         answers.remove(&wanted);
         while answers
@@ -568,7 +574,7 @@ mod tests {
             let mut spun = 0_u32;
             while count.load(SeqCst) < round {
                 spun = spun.wrapping_add(1);
-                if spun % 4096 == 0 {
+                if spun.is_multiple_of(4096) {
                     std::thread::yield_now();
                 } else {
                     std::hint::spin_loop();
