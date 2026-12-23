@@ -67,6 +67,11 @@ export default styles(
   },
   ({ hook, include, keyframes, on, rule }) => {
     const ring = [token('size-focus-ring'), 'solid', hook.invalidColor] as const
+    const wrong = {
+      borderRadius: token('radii-sm'),
+      outline: ring,
+      outlineOffset: token('size-focus-offset'),
+    }
     const frameless = {
       backgroundColor: 'transparent',
       border: 'none',
@@ -340,18 +345,15 @@ export default styles(
           ]),
         ],
       ),
+      on(['list', 'columns'], [rule({ invalid: true, part: { 'data-unset': true } }, wrong)]),
+      /* Written out: the attribute says it on the served page, before the state. */
       on(
-        ['list', 'columns'],
-        [
-          rule(
-            { invalid: true, part: { 'data-unset': true } },
-            {
-              borderRadius: token('radii-sm'),
-              outline: ring,
-              outlineOffset: token('size-focus-offset'),
-            },
-          ),
-        ],
+        {
+          part: 'list',
+          selector:
+            ':host([invalid]) [part="list"][data-unset], :host([invalid]) [part="columns"][data-unset]',
+        },
+        [web([rule(wrong)])],
       ),
       on('hint', [rule({ ...words, color: token('color-foreground-muted') })]),
       on('feedback', [rule({ ...words, color: hook.feedbackColor })]),

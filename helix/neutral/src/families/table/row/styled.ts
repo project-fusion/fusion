@@ -130,12 +130,13 @@ export default styles(
       ]),
       /* Written out: **the row a reader is on is filled across every cell**, as
          List fills its `current` row, with the color a selection in a list takes. A
-         row has no box of its own to fill. */
+         row has no box of its own to fill. A row that is selected too takes the
+         selection's wash, which is why this is before it. */
       on(
         {
           part: 'select',
           selector:
-            ':host(:state(current)) [part~="expand"], :host(:state(current)) [part~="grip"], :host(:state(current)) [part~="select"], :host(:state(current)) ::slotted(*)',
+            ':host(:where(:state(current))) [part~="expand"], :host(:where(:state(current))) [part~="grip"], :host(:where(:state(current))) [part~="select"], :host(:where(:state(current))) ::slotted(*)',
         },
         [web([rule({ backgroundColor: hook.rowCurrentBackgroundColor })])],
       ),
@@ -262,6 +263,9 @@ export default styles(
            takes the whole target. */
         web([rule({ '--checkbox-size': token('size-checkbox-tight') })]),
         native([rule({ alignSelf: 'center' })]),
+      ]),
+      on({ part: 'checkbox', selector: '[part~="checkbox"]::part(field)' }, [
+        web([rule({ alignItems: 'center' })]),
       ]),
       on('cell-box', [
         native([

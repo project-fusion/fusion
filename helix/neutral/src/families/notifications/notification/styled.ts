@@ -142,7 +142,10 @@ export default styles(
         /* `filled` is the fill alone. */
         rule(
           { separation: 'filled' },
-          { backgroundColor: hook.itemFill, borderColor: 'transparent' },
+          {
+            backgroundColor: hook.itemFill(token('color-surface-filled')),
+            borderColor: 'transparent',
+          },
         ),
         /* In a filled feed, the filled wash, which steps off whatever the feed is on. */
         rule(

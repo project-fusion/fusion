@@ -142,6 +142,7 @@ export default styles(
             collectionInsetInline: token('space-sm'),
           },
         }),
+        rule({ print: true }, { backgroundColor: 'transparent' }),
       ]),
       on(['toolbar', 'table', 'footer'], [web([rule({ gridColumn: '1 / -1' })])]),
       on('table', [
@@ -215,6 +216,9 @@ export default styles(
            share their `display: contents` rule. */
         web([rule({ '--checkbox-size': token('size-checkbox-tight') })]),
         native([rule({ alignSelf: 'center' })]),
+      ]),
+      on({ part: 'checkbox', selector: '[part~="checkbox"]::part(field)' }, [
+        web([rule({ alignItems: 'center' })]),
       ]),
       on({ part: 'cell', selector: '[part~="cell"]' }, [
         web([rule({ textAlign: hook.cellAlign })]),

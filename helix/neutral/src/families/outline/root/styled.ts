@@ -108,9 +108,6 @@ export default styles(
       ]),
       /* The mark that travels: it springs, and the height trails it. */
       on('indicator', [
-        web([
-          rule({ forcedColors: true }, { backgroundColor: 'Highlight', forcedColorAdjust: 'none' }),
-        ]),
         rule({
           own: { markWidth: token('border-thin') },
           backgroundColor: hook.indicatorColor,
@@ -153,6 +150,10 @@ export default styles(
             ),
           },
         ),
+        /* After the mark's own color, which it takes the place of. */
+        web([
+          rule({ forcedColors: true }, { backgroundColor: 'Highlight', forcedColorAdjust: 'none' }),
+        ]),
       ]),
       /* The links passed in on the web. */
       /* Written out: a rule on a link passed in reads no attribute and no interaction of the link. */

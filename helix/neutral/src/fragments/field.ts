@@ -54,6 +54,8 @@ export default fragment(
           lineHeight: token('leading-normal'),
           margin: token('space-none'),
           marginBlockStart: token('space-2xs'),
+          /* A path or an address in a hint breaks inside the field's own width. */
+          web: { overflowWrap: 'anywhere' },
         }),
       ],
     ),
@@ -72,9 +74,9 @@ export default fragment(
         },
       }),
     ]),
-    on(
-      ['label', 'hint'],
-      [rule({ disabled: true }, { opacity: own.fieldDisabledOpacity(token('opacity-disabled')) })],
-    ),
+    /* The label and never the hint, which often says why the field is disabled. */
+    on('label', [
+      rule({ disabled: true }, { opacity: own.fieldDisabledOpacity(token('opacity-disabled')) }),
+    ]),
   ],
 )

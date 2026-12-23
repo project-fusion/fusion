@@ -81,8 +81,9 @@ export default styles(
         ),
         /* A rule above every figure too, half a gap up, which the box clips on the first
            row, so a wrapped row is ruled off from the one above it. The border image
-           draws the line before the figure, and the rule above it on through the gap
-           to the next figure. */
+           draws the line before the figure, and the rule above it on past the
+           figure's end, where the next figure's line and the box's clip meet it, so
+           a row that is not full is ruled off for the group's whole width. */
         rule(
           { divided: true },
           {
@@ -97,7 +98,7 @@ export default styles(
               token('border-thin'),
               '/',
               0,
-              product(own.statGroupGap, 2),
+              '100vw',
               0,
               0,
             ],
@@ -120,7 +121,7 @@ export default styles(
               0,
               0,
               0,
-              product(own.statGroupGap, 2),
+              '100vw',
             ],
           },
         ),

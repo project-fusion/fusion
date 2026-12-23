@@ -406,6 +406,13 @@ export default styles(
           margin: 'auto',
           position: 'absolute',
         }),
+        /* Whole pixels, so the ring turns on its own center and does not wobble. */
+        web([
+          rule({
+            blockSize: hook.spinnerSize(fn('round', '1.15em', '1px')),
+            inlineSize: hook.spinnerSize(fn('round', '1.15em', '1px')),
+          }),
+        ]),
         /* Slowed to a fixed rate, as Loader does. The base layer sets every
          duration token to 0.01ms under the preference, so a rate scaled from one
          turned the ring about eight thousand times a second. */

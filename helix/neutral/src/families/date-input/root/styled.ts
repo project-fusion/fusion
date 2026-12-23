@@ -135,6 +135,11 @@ export default styles(
     ]),
     include(fieldFrame),
     include(fieldGhost),
+    /* A ghost with several values keeps the room its trigger stands in. Written
+       out: at the weight of the ghost's own padding, which it comes after. */
+    on({ part: 'field', selector: ':host([mode="multiple"]) [part="field"]' }, [
+      web([rule({ paddingInlineEnd: sum(token('space-field'), token('size-icon-tight')) })]),
+    ]),
     /* The dots under a `ghost` value at rest, in the color this family's hook
        gives, which a touch screen draws in the subtle foreground while the hook
        is unset, there being no hover there to say a field can be changed. The
@@ -359,6 +364,7 @@ export default styles(
           segmentPlaceholderColor: hook.segmentPlaceholderColor,
         },
       }),
+      web([rule({ formDisabled: true }, { cursor: 'not-allowed' })]),
       native([rule({ flexDirection: 'row' })]),
     ]),
     /* A phone's segment is a field of its own, in the row's words. */

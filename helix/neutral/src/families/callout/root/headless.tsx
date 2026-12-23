@@ -33,7 +33,7 @@ export default headless('callout', {
     dismissible: false,
     dismissLabel: 'Dismiss {label}',
     open: true,
-    tone: oneOf(['danger', 'info', 'neutral', 'success', 'warning']),
+    tone: oneOf(['danger', 'info', 'neutral', 'primary', 'success', 'warning']),
     toneLabel: '',
     toneLabels: object(),
   },

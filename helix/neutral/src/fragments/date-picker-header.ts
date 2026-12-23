@@ -134,10 +134,10 @@ export default fragment(
       /* The web says the end of the months with `aria-disabled`, and stays focusable. */
       on({ part: 'previous', selector: sel0 }, [
         web([
-          rule(
-            { canHover: true },
-            { backgroundColor: token('color-surface-sunken'), color: token('color-foreground') },
-          ),
+          rule({
+            backgroundColor: token('color-surface-sunken'),
+            color: token('color-foreground'),
+          }),
         ]),
       ]),
       /* A press, at the hover's weight and after it, which outranked it. */
@@ -185,7 +185,7 @@ export default fragment(
       ]),
       /* The web bars a month or a year with `aria-disabled`. */
       on({ part: 'period', selector: sel2 }, [
-        web([rule({ canHover: true }, { backgroundColor: token('color-surface-sunken') })]),
+        web([rule({ backgroundColor: token('color-surface-sunken') })]),
       ]),
       /* The chosen month or year keeps the chosen day's fill under the pointer. */
       on({ part: 'period', selector: '[part~="period-selected"]:hover:not([aria-disabled])' }, [

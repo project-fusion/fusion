@@ -235,6 +235,7 @@ export default styles(
             blockSize: 'auto',
             inlineSize: 'fit-content',
             maxInlineSize: '100%',
+            paddingBlock: 0,
             position: 'relative',
           }),
         ]),

@@ -48,7 +48,10 @@ export default styles(
     const edge = [token('border-thin'), 'solid', token('color-border')] as const
     const separator = [token('border-separator'), 'solid', token('color-border')] as const
     return [
-      on('live', [rule([visuallyHidden])]),
+      on('live', [
+        rule([visuallyHidden]),
+        web([rule({ insetBlockStart: 0, insetInlineStart: 0 })]),
+      ]),
       /* A fifth of the window down, and not less: at 12vh the panel hung off the
          browser's chrome on a laptop. */
       on('dialog-surface', [

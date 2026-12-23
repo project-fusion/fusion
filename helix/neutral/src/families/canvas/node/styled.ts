@@ -547,6 +547,7 @@ export default styles(
             position: 'absolute',
             transition: ['opacity', token('duration-fast'), token('easing-feedback')],
           }),
+          rule({ reducedMotion: true }, { transition: 'none' }),
         ]),
       ]),
       on({ after: 'move' }, [

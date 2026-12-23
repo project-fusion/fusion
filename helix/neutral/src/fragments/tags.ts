@@ -19,6 +19,21 @@ export default fragment('tags', { parts: ['tags', 'rest'] }, ({ on, rule }) => [
   on({ part: 'tags', selector: '[part="field"]:has([part="tags"])' }, [
     web([rule({ position: 'relative' })]),
   ]),
+  /* Written out: the tokens hold the field's width, so nothing stands in for the words. */
+  on(
+    {
+      part: 'tags',
+      selector: ':host [part="field"]:has(> [part="tags"]):has(> [part="control"])::after',
+    },
+    [web([rule({ content: 'none' })])],
+  ),
+  on(
+    {
+      part: 'tags',
+      selector: ':host [part="field"]:has(> [part="tags"]) > [part="control"]:not([type="file"])',
+    },
+    [web([rule({ contain: 'none' })])],
+  ),
   /* Written out: zeroed at the weight of the rule under it, so the order decides. */
   on({ part: 'rest', selector: ':where(button)[part="rest"]' }, [
     web([rule({ all: 'unset', boxSizing: 'border-box' })]),

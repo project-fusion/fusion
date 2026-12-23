@@ -374,6 +374,10 @@ export default styles(
           { borderRadius: token('radii-sm'), ...danger },
         ),
       ]),
+      /* Written out: the attribute says it on the served page, before the state. */
+      on({ part: 'grid', selector: ':host([invalid]) [part="grid"][data-unset]' }, [
+        web([rule({ borderRadius: token('radii-sm'), ...danger })]),
+      ]),
       on('feedback', [
         rule({
           color: hook.feedbackColor,

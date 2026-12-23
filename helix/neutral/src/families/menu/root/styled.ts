@@ -1,3 +1,4 @@
+import collectionLoading from '../../../fragments/collection-loading.js'
 import floatingEntrance from '../../../fragments/floating-entrance.js'
 import floatingPanel from '../../../fragments/floating-panel.js'
 import { oneOf } from '../../../render.js'
@@ -348,9 +349,9 @@ export default styles(
       ]),
       /* Each row's own wash goes while the highlight draws it. A flyout's rows
          take it back. **A press lies on the highlight, so the row draws only the
-         rest of it**, 1 - 0.84 / 0.92 in light and 1 - 0.81 / 0.88 in dark, and for
-         a destructive row the same against 16 and 20: stacked, the two drew 22.7%
-         and 29% against a List row's 16 and 19. A page's own hover hook moves it. */
+         rest of it**, 1 - 0.84 / 0.92 in light and 1 - 0.81 / 0.88 in dark, and for a
+         destructive row the same against 16 and 20: stacked, the two drew 22.7% and
+         29% against a List row's 16 and 19. A page's own hover hook moves it. */
       on({ part: 'host', selector: ':host(:state(gliding)) ::slotted(*)' }, [
         web([
           rule({
@@ -384,13 +385,13 @@ export default styles(
           }),
         ],
       ),
-      /* Rows that are already there dim, and hold still, while new ones load. */
+      include(collectionLoading),
       on('surface', [native([rule({ loading: true }, { opacity: token('opacity-busy') })])]),
-      /* Written out: the rows dim while new ones load, and the two lines keep full ink. */
       on(
         {
           part: 'surface',
-          selector: ':host([loading]) [part="surface"] > :not([part~="loading"], [part~="empty"])',
+          selector:
+            ':host([loading]) [part="surface"] > :not([part~="loading"], [part~="empty"]), :host([loading]) ::slotted(:not([slot]))',
         },
         [web([rule({ opacity: token('opacity-busy') })])],
       ),

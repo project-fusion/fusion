@@ -1,3 +1,4 @@
+import collectionLoading from '../../../fragments/collection-loading.js'
 import { list, native, product, token, web } from '../../../style.js'
 import { styles } from '../../../table.js'
 import root from './headless.js'
@@ -35,7 +36,7 @@ export default styles(
     own: { drilldownLeavingTop: null, drilldownSign: null },
     stylesheet: 'drilldown/root/drilldown-root.generated.css',
   },
-  ({ hook, keyframes, on, own, rule }) => {
+  ({ hook, include, keyframes, on, own, rule }) => {
     const ring = [token('size-focus-ring'), 'solid', token('color-focus-ring')] as const
     const travel = product(hook.travel, own.drilldownSign(1))
     const duration = hook.duration
@@ -192,6 +193,7 @@ export default styles(
           }),
         ],
       ),
+      include(collectionLoading),
       /* Rows that are already there dim, and hold still, while new ones load. */
       on('page', [native([rule({ loading: true }, { opacity: token('opacity-busy') })])]),
       /* Written out: the rows dim while new ones load, and the loading and empty lines keep
@@ -199,7 +201,8 @@ export default styles(
       on(
         {
           part: 'page',
-          selector: ':host([loading]) [part="page"] > :not([part~="loading"], [part~="empty"])',
+          selector:
+            ':host([loading]) [part="page"] > :not([part~="loading"], [part~="empty"]), :host([loading]) ::slotted(:not([slot]))',
         },
         [web([rule({ opacity: token('opacity-busy') })])],
       ),

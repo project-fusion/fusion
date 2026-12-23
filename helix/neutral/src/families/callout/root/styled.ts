@@ -135,6 +135,7 @@ export default styles(
         variants('tone', {
           danger: { own: { calloutTone: token('color-danger') } },
           neutral: { own: { calloutTone: token('color-foreground-muted') } },
+          primary: { own: { calloutTone: token('color-primary') } },
           success: { own: { calloutTone: token('color-success') } },
           warning: { own: { calloutTone: token('color-warning-mark') } },
         }),

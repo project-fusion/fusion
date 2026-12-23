@@ -270,11 +270,7 @@ export default styles(
           },
         ),
       ]),
-      on('find', [
-        rule({
-          gridRow: 'find',
-        }),
-      ]),
+      on('find', [rule({ gridRow: 'find' })]),
       on('viewport', [
         rule({
           gridRow: 'viewport',

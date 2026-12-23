@@ -110,7 +110,6 @@ export default styles(
           maxInlineSize: hook.maxInlineSize,
           paddingBlockEnd: hook.padding,
         }),
-        web([rule({ overflow: 'clip' })]),
         web([rule({ own: { colorPickerAlong: 'to right' } })]),
         web([rule({ dir: 'rtl' }, { own: { colorPickerAlong: 'to left' } })]),
       ]),
@@ -691,6 +690,10 @@ export default styles(
            and drops its well, flush with its ground, as every field that takes
            the shared frame does. */
         rule({ readonly: true }, { backgroundColor: 'transparent' }),
+      ]),
+      /* Written out: the attribute says it on the served page, before the state. */
+      on({ part: 'value', selector: ':host([invalid]) [part="value"]' }, [
+        web([rule({ borderColor: token('color-danger'), outlineColor: token('color-danger') })]),
       ]),
       on('fields', [
         rule({

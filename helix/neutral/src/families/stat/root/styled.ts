@@ -118,6 +118,10 @@ export default styles(
         { fontSize: quotient(product(hook.valueSize, token('text-xl')), token('text-3xl')) },
       ),
     ]),
+    /* Written out: a figure the element writes itself is a number, on the served page too. */
+    on({ part: 'value', selector: ':host [part="value"]:not(slot)' }, [
+      web([rule({ overflowWrap: 'normal' })]),
+    ]),
     /* **A slotted figure the stat cannot break is a box of its own**, so the
        rule below can hold it. Through the slot alone its text was a box
        nothing could style. **Words too**: WebKit gives text in a slot with no

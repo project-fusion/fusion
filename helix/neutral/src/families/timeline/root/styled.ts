@@ -205,7 +205,7 @@ export default styles(
        lays the timeline out at its own width and the entries share it. */
     on({ region: 'default', slotted: '*' }, [
       rule({ orientation: 'horizontal' }, { flex: '1 1 0' }),
-      web([rule({ orientation: 'horizontal' }, { minInlineSize: 'min-content' })]),
+      web([rule({ orientation: 'horizontal' }, { minInlineSize: 0 })]),
       native([rule({ orientation: 'horizontal' }, { minInlineSize: '6em' })]),
     ]),
     /* The entry that says more are on their way, in the time's ink. */

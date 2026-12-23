@@ -108,7 +108,6 @@ export default styles(
         web: { inlineSize: first(own.logLineSize, 'max-content') },
       }),
       native([rule({ flexDirection: 'row' })]),
-      rule({ hover: true }, { backgroundColor: token('color-hover') }),
       rule({ print: true }, { web: { printColorAdjust: 'exact' } }),
       /* A line in a step keeps a step from the end of the surface it stands on. */
       rule(
@@ -285,6 +284,8 @@ export default styles(
          draws behind the lines it marks. */
       rule({ also: { 'line-marked': true } }, { backgroundColor: hook.markBackgroundColor }),
       rule({ also: { 'line-selected': true } }, { backgroundColor: hook.selectedBackgroundColor }),
+      /* Under the pointer every line takes the one wash, a marked or a warning line too. */
+      rule({ hover: true }, { backgroundColor: token('color-hover') }),
     ]),
     on({ part: 'number', selector: '[part~="line-selected"] > [part="number"]' }, [
       web([rule({ color: token('color-foreground') })]),

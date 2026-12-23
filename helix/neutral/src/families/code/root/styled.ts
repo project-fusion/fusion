@@ -38,6 +38,8 @@ export default styles(
            sets it in the line of words. */
         display: web('inline-block'),
         maxInlineSize: web('100%'),
+        /* A character is a character: `=>` and `!=` are read as they are typed. */
+        web: { fontVariantLigatures: 'none' },
       }),
       native([rule({ display: 'inline' })]),
     ]),

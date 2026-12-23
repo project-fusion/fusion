@@ -1244,7 +1244,7 @@ export default styles(
       /* **The group a renderer has moved in on reads as current**: its edge in
          its own color and a wash of it, so the legend says which group the
          drawing shows. */
-      on({ part: 'legend-item', selector: '[part~="legend-item-focused"]' }, [
+      on({ part: 'legend-item', selector: ':host [part~="legend-item-focused"]' }, [
         web([
           rule(
             {},
@@ -1678,7 +1678,8 @@ export default styles(
       on(
         {
           part: 'note',
-          selector: '[part~="note-selected"], [part~="note-selected"] [part="note-relation"]',
+          selector:
+            ':host [part~="note-selected"], :host [part~="note-selected"] [part="note-relation"]',
         },
         [
           web([

@@ -669,9 +669,9 @@ export default styles(
       ],
     ),
     /* **The hover wash fades in and out**, over `feedback` on its curve, as
-       Menu Item and Button do; it snapped (round 17). Written out: every
-       link or button on the bar. */
-    on({ part: 'controls', selector: '[part="controls"] :where(a, button)' }, [
+       Menu Item and Button do; it snapped (round 17). Written out: every link or
+       button on the bar, at the weight of the rule that unsets them. */
+    on({ part: 'controls', selector: ':host [part="controls"] :where(a, button)' }, [
       web([
         rule({
           transition: ['background-color', token('duration-feedback'), token('easing-feedback')],

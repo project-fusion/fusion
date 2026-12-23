@@ -255,6 +255,9 @@ export default styles(
         web([rule({ '--checkbox-size': token('size-checkbox-tight') })]),
         native([rule({ alignSelf: 'center' })]),
       ]),
+      on({ part: 'checkbox', selector: '[part~="checkbox"]::part(field)' }, [
+        web([rule({ alignItems: 'center' })]),
+      ]),
       on('head-box', [
         native([
           rule({ flexDirection: 'row' }),
@@ -271,7 +274,10 @@ export default styles(
          500, and the host scrolled them both out of sight. With no width of
          its own the line takes the width the columns already have and wraps
          there, as List and Listbox do. */
-      on('error', [rule({ color: hook.errorColor }), web([rule({ contain: 'inline-size' })])]),
+      on('error', [
+        rule({ color: hook.errorColor }),
+        web([rule({ contain: 'inline-size', gridColumn: '1 / -1' })]),
+      ]),
       on({ region: 'error', slotted: '*' }, [rule({ marginInlineStart: token('space-sm') })]),
       on('loading', [
         native([rule(said)]),
@@ -282,6 +288,7 @@ export default styles(
         web([
           rule({
             boxSizing: 'border-box',
+            gridColumn: '1 / -1',
             minBlockSize: product(measured('_table-loading-rows', 0), hook.cellMinBlockSize),
           }),
         ]),

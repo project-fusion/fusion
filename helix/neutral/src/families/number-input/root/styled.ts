@@ -47,7 +47,7 @@ export default styles(
       /* Less the rule it draws, so the mark centers on a whole pixel. */
       stepperSize: difference(token('size-control'), token('border-thin')),
     },
-    own: { fieldGhostAlign: null, fieldGhostDots: null },
+    own: { fieldGap: null, fieldGhostAlign: null, fieldGhostDots: null },
     props: { emphasis: oneOf(['ghost']) },
     stylesheet: 'number-input/root/number-input-root.generated.css',
   },
@@ -69,6 +69,7 @@ export default styles(
       }),
     ]),
     include(fieldFrame),
+    on('host', [web([rule({ own: { fieldGap: '0px' } })])]),
     include(fieldGhost),
     /* The dots under a `ghost` value at rest, in the color this family's hook
        gives, which a touch screen draws in the subtle foreground while the hook

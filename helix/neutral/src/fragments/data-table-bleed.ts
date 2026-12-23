@@ -369,7 +369,7 @@ export default fragment(
         rule({
           own: {
             dataTableDepth: product(
-              difference(measured('data-table-level'), '1'),
+              difference(measured('data-table-level', 1), '1'),
               first(hook.indent, own.dataTableGutter),
             ),
             dataTableGutter: sum(

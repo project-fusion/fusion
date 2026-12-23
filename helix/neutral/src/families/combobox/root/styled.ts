@@ -56,6 +56,7 @@ export default styles(
       shadow: token('shadow-floating'),
     },
     own: {
+      fieldGap: null,
       comboboxRing: null,
       floatingBorderColor: null,
       floatingBorderWidth: null,
@@ -78,7 +79,10 @@ export default styles(
       transition: web(['scale', token('duration-normal'), token('easing-emphasized')]),
     } as const
     return [
-      on('live', [rule([visuallyHidden])]),
+      on('live', [
+        rule([visuallyHidden]),
+        web([rule({ insetBlockStart: 0, insetInlineStart: 0 })]),
+      ]),
       include(field),
       include(fieldStacked),
       include(tags),
@@ -114,6 +118,7 @@ export default styles(
         native([rule({ alignContent: 'center', flexDirection: 'row', flexWrap: 'wrap' })]),
       ]),
       include(fieldFrame),
+      on('host', [web([rule({ own: { fieldGap: token('space-xs') } })])]),
       on('field', [
         rule(
           { invalid: true },
@@ -121,6 +126,7 @@ export default styles(
         ),
         rule({ readonly: true }, { backgroundColor: 'transparent' }),
         rule({ forcedColors: true, invalid: true }, { borderWidth: token('border-thick') }),
+        web([rule({ reducedMotion: true }, { transition: 'none' })]),
       ]),
       /* With tags in it the field grows, and only then. */
       on({ part: 'field', selector: '[part="field"]:has([part="tags"])' }, [
@@ -302,6 +308,7 @@ export default styles(
         }),
         rule({ hover: true }, { backgroundColor: token('color-hover') }),
         rule({ also: { 'create-active': true } }, { backgroundColor: token('color-hover') }),
+        web([rule({ reducedMotion: true }, { transition: 'none' })]),
         /* Inside the panel's own edge, which clips an outline drawn outward. */
         rule(
           { focusVisible: true },

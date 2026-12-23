@@ -45,7 +45,7 @@ export default styles(
       }),
       /* Every panel in the one cell: an inactive panel that find in page can
          search keeps a box of its own, which the grid would place a row below. */
-      web([rule({ gridArea: '1 / 1' })]),
+      web([rule({ gridArea: '1 / 1', overflowWrap: 'break-word' })]),
       /* The ring inside the panel, so the strip above does not cover it. */
       web([
         rule(

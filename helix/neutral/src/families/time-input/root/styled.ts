@@ -319,6 +319,7 @@ export default styles(
           segmentPlaceholderColor: hook.segmentPlaceholderColor,
         },
       }),
+      web([rule({ formDisabled: true }, { cursor: 'not-allowed' })]),
       native([rule({ flexDirection: 'row' })]),
     ]),
     /* A phone's segment is a field of its own, in the row's words. */

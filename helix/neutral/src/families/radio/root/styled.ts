@@ -255,7 +255,7 @@ export default styles(
         ),
         web([
           rule(
-            { chip: false, separation: false },
+            { chip: false, separation: { not: ['filled', 'outlined'] } },
             {
               fontSize: token('text-control'),
               lineHeight: token('leading-normal'),
@@ -324,12 +324,12 @@ export default styles(
           lineHeight: token('leading-normal'),
           /* A long unbroken word breaks inside the column it was given. */
           minInlineSize: 0,
-          web: { overflowWrap: 'break-word' },
+          web: { overflowWrap: 'anywhere' },
         }),
         /* A bare radio's words and circle center on each other, whichever is taller. */
         web([
           rule(
-            { chip: false, separation: false },
+            { chip: false, separation: { not: ['filled', 'outlined'] } },
             {
               paddingBlockStart: fn(
                 'max',

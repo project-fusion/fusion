@@ -109,6 +109,8 @@ export default fragment(
           ),
           blockSize: own.videoRailSize,
           bottom: sum('100%', token('space-2xs')),
+          /* The bar's ink, which the level paints from. */
+          color: 'inherit',
           direction: 'rtl',
           inlineSize: own.videoLevelSize,
           left: '50%',

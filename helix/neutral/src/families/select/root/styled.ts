@@ -73,7 +73,10 @@ export default styles(
     const room = difference('100vw', product(token('space-xs'), 2))
     return [
       /* Before the rest, so a sheet below can still place its region. */
-      on('live', [rule([visuallyHidden])]),
+      on('live', [
+        rule([visuallyHidden]),
+        web([rule({ insetBlockStart: 0, insetInlineStart: 0 })]),
+      ]),
       include(field),
       include(fieldStacked),
       include(floatingPanel),

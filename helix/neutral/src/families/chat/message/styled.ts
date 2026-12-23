@@ -211,7 +211,7 @@ export default styles(
     ]),
     /* Written out: the attribute is `state`, a word the vocabulary keeps for states. */
     on({ part: 'content', selector: ':host([state="sending"]) [part="content"]' }, [
-      web([rule({ opacity: 0.6 })]),
+      web([rule({ opacity: token('opacity-quiet') })]),
     ]),
     on('meta', [
       rule({
@@ -249,6 +249,13 @@ export default styles(
         paddingBlock: token('space-2xs'),
         paddingInline: token('space-xs'),
       }),
+      /* The mark comes down with the words it sits beside. */
+      web([rule({ '--orb-size': token('size-icon-sm') })]),
+    ]),
+    /* **A chip is as wide as what it holds**, whatever element it is: a block
+       took the whole column on a `plain` turn. */
+    on({ part: 'content', selector: ':host slot[name="indicator"]::slotted(:not(helix-orb))' }, [
+      web([rule({ inlineSize: 'fit-content' })]),
     ]),
     /* Written out: an orb on its own is the wait, and takes no chip. */
     on({ part: 'content', selector: ':host slot[name="indicator"]::slotted(helix-orb)' }, [

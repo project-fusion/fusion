@@ -127,7 +127,7 @@ export default styles(
              step, so the words stay on the headings' column whichever it is. */
           marginInline: difference(token('space-field'), own.menuBleed(token('space-field'))),
           paddingInline: own.menuBleed(token('space-field')),
-          web: { overflowWrap: 'anywhere' },
+          web: { cursor: 'pointer' },
           transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
         }),
         native([rule({ hover: true }, { backgroundColor: lit })]),
@@ -140,6 +140,7 @@ export default styles(
             outlineOffset: product(token('size-focus-offset'), '-1'),
           },
         ),
+        web([rule({ focusVisible: true }, { backgroundColor: lit })]),
         /* Dimmed by the row's own `disabled`, which holds in a filtered
            menu too, where the web marks the host disabled for the filter. */
         rule(
@@ -167,6 +168,32 @@ export default styles(
       on({ part: 'item', selector: '[part="item"]:hover:focus' }, [
         web([rule({ backgroundColor: lit })]),
       ]),
+      /* **A destructive row under the pointer or the keys takes 12% in both
+         schemes**: at the resting wash's 8% in light the row read as unlit. */
+      on(
+        {
+          part: 'item',
+          selector:
+            ':host([tone="danger"]:not([disabled]):state(highlighted)) [part~="item"], :host([tone="danger"]:not([disabled])) [part~="item"]:hover:focus, :host([tone="danger"]:not([disabled])) [part~="item"]:focus-visible',
+        },
+        [
+          web([
+            rule({
+              backgroundColor: own.menuItemGlide(
+                hook.itemHoverBackgroundColor(mix(token('color-danger'), 12, 'transparent')),
+              ),
+            }),
+          ]),
+        ],
+      ),
+      on(
+        {
+          part: 'item',
+          selector:
+            ':host([tone="danger"]:not([disabled])) [part~="item"]:not([aria-disabled="true"]):active',
+        },
+        [web([rule({ backgroundColor: first(own.menuItemGlidePressDanger, own.menuItemPress) })])],
+      ),
       on('start', [
         rule({
           '--icon-size': token('size-icon'),
@@ -204,7 +231,14 @@ export default styles(
           }),
         ]),
       ]),
-      on({ region: 'default' }, [rule({ display: 'block', gridColumn: 2, minInlineSize: 0 })]),
+      on({ region: 'default' }, [
+        rule({
+          display: 'block',
+          gridColumn: 2,
+          minInlineSize: 0,
+          web: { overflowWrap: 'anywhere' },
+        }),
+      ]),
       on({ region: 'description' }, [
         rule({
           color: hook.itemDescriptionColor,

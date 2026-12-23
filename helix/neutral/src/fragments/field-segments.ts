@@ -54,7 +54,7 @@ export default fragment(
       }),
     ]),
     /* Written out: the vocabulary's focus is the host's, and this is the segment's own. */
-    on({ part: 'segment', selector: '[part~="segment"]:focus' }, [
+    on({ part: 'segment', selector: ':host [part~="segment"]:focus' }, [
       web([
         rule({
           backgroundColor: own.segmentFocusBackgroundColor(token('color-primary-surface')),

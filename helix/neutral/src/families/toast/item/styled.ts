@@ -319,7 +319,7 @@ export default styles(
         {
           part: 'item',
           selector:
-            '[part="item"][data-drags="x"] > *, [part="item"][data-drags="x"] [part="content"] > slot',
+            ':host [part="item"][data-drags="x"] > *, :host [part="item"][data-drags="x"] [part="content"] > slot',
         },
         [web([rule({ touchAction: 'pan-y' })])],
       ),
@@ -327,7 +327,7 @@ export default styles(
         {
           part: 'item',
           selector:
-            '[part="item"][data-drags="y"] > *, [part="item"][data-drags="y"] [part="content"] > slot',
+            ':host [part="item"][data-drags="y"] > *, :host [part="item"][data-drags="y"] [part="content"] > slot',
         },
         [web([rule({ touchAction: 'pan-x' })])],
       ),

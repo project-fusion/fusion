@@ -95,6 +95,9 @@ export default styles(
         },
       ),
     ]),
+    on({ part: 'field', selector: ':host(:where([readonly])) [part="field"]' }, [
+      web([rule({ backgroundColor: 'transparent' })]),
+    ]),
     include(fieldFrame),
     on('field', [
       rule({ focusWithin: false, within: { host: ['focusWithin'] } }, { outline: 'none' }),

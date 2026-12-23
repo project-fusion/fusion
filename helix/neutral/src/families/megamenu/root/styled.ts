@@ -382,7 +382,7 @@ export default styles(
         {
           part: 'surface',
           selector:
-            ':host(:is(:state(from-end), :state(from-start), :state(to-end), :state(to-start))) [part="surface"]',
+            ':host([layout="band"]:is(:state(from-end), :state(from-start), :state(to-end), :state(to-start))) [part="surface"], :host(:is(:state(from-end), :state(from-start), :state(to-end), :state(to-start))) [part="surface"]:not(:popover-open)',
         },
         [
           web([

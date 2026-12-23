@@ -126,7 +126,8 @@ export default styles(
     on(
       {
         part: 'tree',
-        selector: ':host([loading]) [part="tree"] > :not([part~="loading"], [part~="empty"])',
+        selector:
+          ':host([loading]) [part="tree"] > :not([part~="loading"], [part~="empty"]), :host([loading]) ::slotted(:not([slot]))',
       },
       [web([rule({ opacity: token('opacity-busy') })])],
     ),

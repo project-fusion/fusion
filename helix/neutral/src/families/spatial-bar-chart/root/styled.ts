@@ -126,8 +126,12 @@ export default styles(
         /* The ground, where a page asks for one: the one `filled` ground every family takes. */
         rule({ separation: 'filled' }, { backgroundColor: token('color-surface-filled') }),
       ]),
+      /* The chart's own drawing, inset from the box so the names along its
+         edges have room. A row's names and a toned bar's value are written at
+         this size whatever the scale. */
       on('fallback', [
         web([
+          rule({ fontSize: token('text-xs'), inset: token('space-md'), position: 'absolute' }),
           rule({ layout: 'diagonal' }, { columnGap: hook.barSize('normal') }),
           rule({ layout: 'row' }, { columnGap: hook.barSize('normal') }),
         ]),

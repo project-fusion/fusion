@@ -186,7 +186,6 @@ export default styles(
         web([
           rule(card, {
             border: [token('border-thin'), 'solid', 'transparent'],
-            position: 'static',
           }),
         ]),
         native([
@@ -201,6 +200,8 @@ export default styles(
          press from the row beside it. On a touch screen the row itself reaches the
          target, growing evenly above and below the box, as `touchRow` says. */
         rule({ position: 'relative' }),
+        /* A card's surface is measured from the host, so its hint is inside. */
+        web([rule(card, { position: 'static' })]),
         rule({ coarsePointer: true }, { minBlockSize: token('size-target') }),
         rule(
           { coarsePointer: true, separation: { not: ['filled', 'outlined'] } },

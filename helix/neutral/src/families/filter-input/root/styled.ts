@@ -1,3 +1,4 @@
+import collectionLoading from '../../../fragments/collection-loading.js'
 import collectionState from '../../../fragments/collection-state.js'
 import field from '../../../fragments/field.js'
 import fieldFrame from '../../../fragments/field-frame.js'
@@ -85,7 +86,10 @@ export default styles(
       '--button-padding-inline': hook.actionPaddingInline,
     } as const
     return [
-      on('live', [rule([visuallyHidden])]),
+      on('live', [
+        rule([visuallyHidden]),
+        web([rule({ insetBlockStart: 0, insetInlineStart: 0 })]),
+      ]),
       include(field),
       include(fieldStacked),
       include(tags),
@@ -167,7 +171,17 @@ export default styles(
         ),
         rule({ formDisabled: true }, { cursor: web('not-allowed') }),
       ]),
+      on({ part: 'field', selector: ':host(:where([readonly])) [part="field"]' }, [
+        web([rule({ backgroundColor: 'transparent' })]),
+      ]),
       include(fieldFrame),
+      /* Written out: Filter Input's own `invalid` is a condition it refused. */
+      on({ part: 'field', selector: ':host(:state(invalid)) [part="field"]' }, [
+        web([
+          rule({ borderColor: token('color-danger'), outlineColor: token('color-danger') }),
+          rule({ forcedColors: true }, { borderWidth: token('border-thick') }),
+        ]),
+      ]),
       on({ region: 'tags', slotted: '*' }, [rule({ flex: '0 0 auto', maxInlineSize: '100%' })]),
       /* The text keeps a usable width once tokens share its line, and wraps to a line of
          its own below them. Written out on the web, since the frame's own rule on the
@@ -287,6 +301,7 @@ export default styles(
           }),
         ],
       ),
+      include(collectionLoading),
       /* The list fills the panel, which is already the surface. */
       on('listbox', [native([rule({ '--listbox-background-color': 'transparent' })])]),
       on('listbox-items', [

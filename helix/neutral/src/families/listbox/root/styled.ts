@@ -1,4 +1,5 @@
 import collectionError from '../../../fragments/collection-error.js'
+import collectionLoading from '../../../fragments/collection-loading.js'
 import collectionState from '../../../fragments/collection-state.js'
 import field from '../../../fragments/field.js'
 import fieldStacked from '../../../fragments/field-stacked.js'
@@ -144,6 +145,7 @@ export default styles(
           }),
         ],
       ),
+      include(collectionLoading),
       /* Written out: the rows and what is passed in fade, and not the
          loading, empty or error words beside them. */
       on(

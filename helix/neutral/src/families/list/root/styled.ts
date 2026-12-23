@@ -189,6 +189,15 @@ export default styles(
       }),
       native([rule({ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' })]),
     ]),
+    /* A list whose rows act wraps the line in a cell, which keeps the ring and
+       the mark on the line they stand before. */
+    on(
+      {
+        part: 'loading',
+        selector: '[part="loading"] > [role="gridcell"], [part="error"] > [role="gridcell"]',
+      },
+      [web([rule({ display: 'inline' })])],
+    ),
     on({ region: 'error', slotted: '*' }, [rule({ marginInlineStart: token('space-sm') })]),
     /* The copy of a row a pointer drags, raised over the page while the row
        stays in place, faded. It has no transition, so it follows the pointer

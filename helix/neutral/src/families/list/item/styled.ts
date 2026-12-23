@@ -89,10 +89,7 @@ export default styles(
         position: 'relative',
         /* The hover wash fades, as Menu Item's and Button's do (round 17). */
         transition: ['background-color', token('duration-feedback'), token('easing-feedback')],
-        web: {
-          lineHeight: fn('round', 'up', product(token('text-sm'), token('leading-normal')), '1px'),
-          overflowWrap: 'break-word',
-        },
+        web: { overflowWrap: 'break-word' },
       }),
       /* A finger's target, and a step more, where the pointer is coarse. */
       rule(
@@ -176,7 +173,10 @@ export default styles(
         gridColumn: 1,
         gridRow: 1,
         letterSpacing: token('tracking-wide'),
-        lineHeight: product(token('text-sm'), token('leading-normal')),
+        /* The label's line, rounded as the label's is, so the ordinal stays on it. */
+        lineHeight: web(
+          fn('round', 'up', product(token('text-sm'), token('leading-normal')), '1px'),
+        ),
         inlineSize: inherited('list-rail-inline-size', token('space-3xl')),
       }),
     ]),

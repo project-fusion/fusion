@@ -353,7 +353,7 @@ export default styles(
         web([
           rule({ disabled: false, selectable: true }, { cursor: 'pointer' }),
           rule(
-            { disabled: false, hover: true, selectable: true },
+            { canHover: true, disabled: false, hover: true, selectable: true },
             { backgroundColor: token('color-hover') },
           ),
           rule(
