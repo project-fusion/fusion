@@ -936,6 +936,11 @@ main helix-outline:not(:defined) > a {
   padding-inline: var(--code-padding, calc(var(--helix-space-2xs) * 0.5));
 }
 
+/* A pair of buttons stands in one row, as it does once defined. */
+:where(main helix-button-group:not(:defined)) {
+  display: inline-flex;
+}
+
 /* ============================================================ motion ===== */
 
 /* Cross-route transitions. */
