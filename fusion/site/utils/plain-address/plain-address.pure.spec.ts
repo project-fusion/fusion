@@ -3,7 +3,7 @@ import { GET } from '@/app/maps/radar/[ago]/[z]/[x]/[y]/route'
 import { isPlainAddress } from './plain-address'
 
 const params = { ago: '0', x: '2', y: '3.png', z: '4' }
-const address = 'https://fusion.dev/maps/radar/0/4/2/3.png'
+const address = 'https://example.com/maps/radar/0/4/2/3.png'
 
 describe('an address with no query of its own', () => {
   test('is the path alone, or the path said twice by the host', () => {
