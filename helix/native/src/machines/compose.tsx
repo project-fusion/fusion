@@ -787,8 +787,8 @@ export const behaviorFor = (family: Family): UseBehavior => {
       .filter((use) => use.machine === 'notice')
       .map(
         (use): Binder =>
-          (_props, around) =>
-            useNotice(use, around.toggled),
+          (props, around) =>
+            useNotice(family, props, use, around.toggled),
       ),
     /* The machines a hook hosts on its own, each in the order the form binds it. */
     ...uses.flatMap((use): Binder[] => {

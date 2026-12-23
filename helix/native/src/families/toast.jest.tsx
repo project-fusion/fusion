@@ -282,43 +282,48 @@ describe('the generated Toast', () => {
     expect(heard).toHaveBeenCalledTimes(2)
   })
 
-  test('holds back the messages past max-visible until one before them goes', async () => {
+  test('shows the newest past max-visible, and one that must be read waits until it goes', async () => {
     const queued = (open: boolean) => (
       <HelixToast maxVisible={1}>
-        <HelixToastItem open={open}>Project saved.</HelixToastItem>
-        <HelixToastItem>Two files were uploaded.</HelixToastItem>
+        <HelixToastItem>Project saved.</HelixToastItem>
+        <HelixToastItem open={open}>Two files were uploaded.</HelixToastItem>
       </HelixToast>
     )
     await draw(queued(true))
-    expect(announced.said.map((one) => one.message)).toEqual(['Project saved.'])
-    const second = textOf('Two files were uploaded.')
-    expect(second === undefined || styleOf(second).display === 'none' || hidden(second)).toBe(true)
+    const first = textOf('Project saved.')
+    expect(first === undefined || styleOf(first).display === 'none' || hidden(first)).toBe(true)
     await redraw(queued(false))
     await wait(400)
     expect(announced.said.map((one) => one.message)).toEqual([
-      'Project saved.',
       'Two files were uploaded.',
+      'Project saved.',
     ])
   })
 
-  test("starts a waiting message's clock once the one before it goes", async () => {
+  test('dismisses a message with a duration that a newer one pushes out, and none that has an action', async () => {
     const heard: string[] = []
     await draw(
       <HelixToast maxVisible={1}>
         <HelixToastItem duration={1000} onDismiss={() => heard.push('saved')}>
           Project saved.
         </HelixToastItem>
+        <HelixToastItem
+          actions={<Text>Undo</Text>}
+          duration={1000}
+          onDismiss={() => heard.push('deleted')}
+        >
+          File deleted.
+        </HelixToastItem>
         <HelixToastItem duration={1000} onDismiss={() => heard.push('uploaded')}>
           Two files were uploaded.
         </HelixToastItem>
       </HelixToast>,
     )
+    expect(heard).toEqual(['saved'])
     await wait(1000)
-    expect(heard).toEqual(['saved'])
-    await wait(999)
-    expect(heard).toEqual(['saved'])
-    await wait(1)
     expect(heard).toEqual(['saved', 'uploaded'])
+    await wait(1000)
+    expect(heard).toEqual(['saved', 'uploaded', 'deleted'])
   })
 
   test('draws its messages in the scheme opposite the page, unless it names its own mode', async () => {

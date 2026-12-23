@@ -4,8 +4,8 @@ import { el, type PropValue, type Scenario } from '../format.js'
  * The scenarios of Toast, whose messages each close on their dismiss button
  * or their spent `duration`, sending `dismiss` with their words, which the
  * stack hears after each message and may refuse. Past the stack's
- * `max-visible`, a message waits, and its clock starts once a message before
- * it goes. Each message names itself by a `value` the harnesses know it by,
+ * `max-visible`, the newest message shows, and one that would leave by itself
+ * leaves for it. Each message names itself by a `value` the harnesses know it by,
  * which a message does not read. The clocks run on the fake clock each half
  * sets as the timers capability. A press hands focus on to the message
  * beside it, which the web's synthetic tap, which focuses nothing, does not
@@ -68,7 +68,7 @@ export const TOAST: readonly Scenario[] = [
       { kind: 'wait', ms: 999 },
       { kind: 'wait', ms: 1 },
     ],
-    name: 'a message past max-visible waits, and its clock starts once the one before it goes',
+    name: 'a message past max-visible takes the place of the one before it, which leaves',
     setup: stack(
       [
         message('saved', 'Project saved.', { duration: 1_000 }),
