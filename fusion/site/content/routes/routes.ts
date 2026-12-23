@@ -220,7 +220,7 @@ const PROSE: Route[] = [
     title: 'Acceptable Use',
   },
   {
-    description: 'A design system of web components, themed from your brand color.',
+    description: 'Web components, charts, maps, and graphs for the products you build.',
     kind: 'page',
     path: '/helix',
     priority: 0.9,
@@ -269,7 +269,7 @@ const PROSE: Route[] = [
     title: 'Aura',
   },
   {
-    description: 'Interactive maps in your brand’s colors, drawn by MapLibre or Leaflet.',
+    description: 'Interactive maps for your own product, drawn by MapLibre or Leaflet.',
     kind: 'page',
     path: '/maps',
     priority: 0.5,
@@ -277,8 +277,7 @@ const PROSE: Route[] = [
     title: 'Maps',
   },
   {
-    description:
-      'Interactive graphs in your brand’s colors, drawn by Sigma.js, cosmos.gl, or three.js.',
+    description: 'Interactive graphs in 2D and 3D, drawn by Sigma.js, cosmos.gl, or three.js.',
     kind: 'page',
     path: '/design/graph',
     priority: 0.5,

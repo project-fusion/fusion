@@ -35,7 +35,7 @@ export const LANDING: PageCopy = {
     {
       /* The page draws this as a diagram, and these are the words it reads out. */
       body: [
-        'Your brand, your code, and your decisions flow into Fusion. Out of it come Fusion Helix, which checks every screen, and Cortex, which keeps every decision with its reason.',
+        'Your code and your decisions go into Fusion. Helix checks every screen, and Cortex keeps every decision with its reason.',
       ],
       from: 'products',
       title: 'What Goes Into Fusion and What Comes Out',

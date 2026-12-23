@@ -16,7 +16,7 @@ export interface MapLayer {
  * The hero's headline, in the two tones every product page's headline has:
  * what it is, then, in the accent, what it is for.
  */
-export const MAPS_HERO = { accent: 'in your brand’s colors.', title: 'Interactive maps' }
+export const MAPS_HERO = { accent: 'for your own product.', title: 'Interactive maps' }
 
 /**
  * The parts of Helix Maps, from the elements you write to the map data, each

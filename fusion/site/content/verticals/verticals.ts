@@ -48,7 +48,7 @@ export interface Vertical {
  * Declared is committed direction with no work started. Nothing here softens
  * them.
  *
- * **Studio leads, because it is the only one that can be bought.** A reader
+ * **Services lead, because they are the only part that can be bought.** A reader
  * meeting this list wants to know what is for sale before what is being built,
  * and the practice is the one thing on the site belonging to no vertical at all.
  *
@@ -61,11 +61,11 @@ export interface Vertical {
  */
 export const VERTICALS: Vertical[] = [
   {
-    body: 'Our services team. We deliver interface and AI work into your repository under your license. Studio is the part of Fusion you can hire today, and we take on work that also improves Helix or Cortex.',
+    body: 'Our services team. We deliver interface and AI work into your repository under your license. You can hire us today, and we take on work that also improves Helix or Cortex.',
     href: '/company/services',
     icon: 'briefcase',
-    label: 'Studio',
-    name: 'Fusion Studio',
+    label: 'Services',
+    name: 'Fusion Services',
     stage: 'Active',
     summary: 'Three services, from a two-week audit to a full build.',
   },

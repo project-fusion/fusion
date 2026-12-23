@@ -218,7 +218,7 @@ const named = (href: string) => {
 /** The Folio section's heading, state and line. */
 export const FOLIO_PLANS = {
   ...named('/folio'),
-  lede: 'Each plan includes AI usage, which every Fusion product spends from.',
+  lede: 'Each plan includes AI usage, which every Fusion product spends from. Paid plans come later.',
 }
 
 /**
@@ -291,6 +291,7 @@ export const OFFERS: ProductOffer[] = [
 export const PRICING: PageCopy = {
   blocks: [
     {
+      body: [FOLIO_PLANS.lede],
       items: PLANS.map((plan) => ({
         body: `${plan.price}${plan.per ? ` ${plan.per}` : ''}. ${plan.about} ${[...plan.points, ...(plan.note ? [plan.note] : [])].join('. ')}.`,
         name: plan.name,
