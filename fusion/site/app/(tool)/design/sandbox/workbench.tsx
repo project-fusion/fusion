@@ -12,7 +12,6 @@ import type {
   HelixSandboxPreview,
   HelixSelectEvent,
   HelixSplitter,
-  HelixTabs,
   HelixToggleGroup,
   HelixTree,
   HelixTreeItem,
@@ -43,6 +42,7 @@ import shell from '../tool-shell.module.css'
 import { readHashState, writeHashState } from './hash-state'
 import { DEFAULTS, type Layout, readUrlState, type Section, writeUrlState } from './url-state'
 import styles from './workbench.module.css'
+import { WorkbenchPanel } from './workbench-panel'
 
 /**
  * The sandbox workbench: source files, a live preview, and the example tree.
@@ -149,7 +149,6 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
      tree is, gets the prop in both, and React binds whichever one it rendered,
      which no ref can do: a `RefObject` cannot say that its `.current` moved. */
   const sandbox = useRef<HelixSandbox>(null)
-  const panelTabs = useRef<HelixTabs>(null)
   const _settings = useRef<HelixMenu>(null)
   const [layout, setLayout] = useState<Layout>('padded')
   /* Whether the address named a layout, which is the one thing that outranks
@@ -1592,35 +1591,7 @@ export function SandboxWorkbench({ families, findable = [], floating = [] }: Pro
               </div>
             </div>
 
-            {/*
-             *  The panel's tabs are `helix-tabs`, not a second tab set built
-             *               into the sandbox: tabs are the only behavior the region has, and
-             *               that behavior already exists.
-             */}
-            {showPanel && (
-              <helix-tabs
-                class={styles.panelTabs}
-                data-density="sm"
-                defaultActive="console"
-                label="Panel"
-                ref={panelTabs}
-                slot="panel"
-              >
-                <helix-tab value="console">Console</helix-tab>
-                <helix-tab value="specs">Specs</helix-tab>
-                <helix-tab-panel slot="panels" value="console">
-                  <helix-sandbox-console ref={output}></helix-sandbox-console>
-                </helix-tab-panel>
-                <helix-tab-panel slot="panels" value="specs">
-                  {/* The family, not the example: specs belong to a component, and
-                  every example of it runs the same ones. */}
-                  <helix-sandbox-specs
-                    family={family.slug}
-                    src="/design/sandbox/specs"
-                  ></helix-sandbox-specs>
-                </helix-tab-panel>
-              </helix-tabs>
-            )}
+            {showPanel && <WorkbenchPanel family={family.slug} output={output} />}
 
             {/* Fed by the sandbox, not from here. `line` and `column` are never
               passed as props, so React leaves them alone and the element

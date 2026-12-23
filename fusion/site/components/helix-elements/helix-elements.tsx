@@ -85,7 +85,6 @@ export function HelixElements(): null {
       import('@fusion.dev/helix/tooltip'),
       import('@fusion.dev/helix/kbd'),
       import('@fusion.dev/helix'),
-      import('@fusion.dev/helix-workbench/specs'),
     ])
     /* **A mark on the document once the elements are in and drawn**, for an
        entrance that has to wait for them. The first frame after the
