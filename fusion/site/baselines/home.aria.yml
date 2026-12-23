@@ -317,8 +317,8 @@
   - paragraph: Changes
   - paragraph: Drafts, and a record of every change.
   - paragraph: Hartley
-  - heading "An Agent That Works With Any Model" [level=2]
-  - paragraph: Every step it takes is recorded in Cortex.
+  - heading "The Agent That Shows Its Work" [level=2]
+  - paragraph: Use any model. Search what it said and did.
   - link "Explore Hartley":
     - /url: /hartley
   - link "Join the Alpha":
@@ -327,8 +327,8 @@
     - img "A session in the Hartley desktop app. The person asks why the cart total is wrong when a discount code is applied twice. Hartley searches the code, reads src/cart/total.ts, edits it and its test, and replies with the cause and the fix."
   - paragraph: Any model
   - paragraph: An API key, a local model, or your subscription.
-  - paragraph: Every step recorded
-  - paragraph: Every step kept in Cortex, and searchable.
+  - paragraph: A record you can search
+  - paragraph: What it said and did, kept in Cortex and searchable.
   - paragraph: Voice and approvals
   - paragraph: Voice, approvals, and a sandbox.
   - paragraph: Services
