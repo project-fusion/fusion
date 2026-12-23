@@ -829,7 +829,10 @@ export class HelixHeadlessMegamenu extends MixinControllerOpen(HelixElement) {
    */
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed)
-    if (!changed.has('open')) {
+    /* **Nothing on a server.** There is no trigger to measure there, and the bar
+       is one record for the whole process: a menu one request served open was
+       still showing when the next request opened its own. */
+    if (!changed.has('open') || typeof document === 'undefined') {
       return
     }
     if (this.open) {

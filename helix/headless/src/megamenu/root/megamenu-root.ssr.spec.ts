@@ -45,4 +45,16 @@ describe('megamenu server output', () => {
     const shut = ssr(html`<helix-headless-megamenu label="Products"></helix-headless-megamenu>`)
     expect(partTag(shut, 'surface')).toMatch(/\shidden[\s=>]/)
   })
+
+  test('`open` serves the panel showing, in every request a server answers', () => {
+    /* Twice, because the second one threw where the first left itself in a
+       record both share. */
+    for (const label of ['Products', 'Company']) {
+      const open = ssr(
+        html`<helix-headless-megamenu label=${label} open></helix-headless-megamenu>`,
+      )
+      expect(partTag(open, 'surface')).not.toMatch(/\shidden[\s=>]/)
+      expect(partTag(open, 'trigger')).toContain('aria-expanded="true"')
+    }
+  })
 })

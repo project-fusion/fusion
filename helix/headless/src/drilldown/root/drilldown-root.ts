@@ -434,11 +434,18 @@ export class HelixHeadlessDrilldown extends MixinCollection(HelixElement) {
     this.removeEventListener('focusin', this.handleFocusIn)
   }
 
+  /** Whether `page` has been looked for among the rows yet, which a server never can. */
+  private pageRead = false
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed)
     /* A page set from outside. A reader's move has already moved the stack,
-       and finds it where `page` says. */
-    if (changed.has('page') && (this.drilldown.page?.value ?? '') !== this.page) {
+       and finds it where `page` says. A server has no rows to find it among,
+       and the render that hydrates has to be the server's, so the top page is
+       served and the update after hydration opens the one named. */
+    const read = this.childrenKnown && (changed.has('page') || !this.pageRead)
+    this.pageRead ||= this.childrenKnown
+    if (read && (this.drilldown.page?.value ?? '') !== this.page) {
       const leaving = this.drilldown.page
       const focused = this.contains(document.activeElement)
       this.showPage(this.page)
@@ -543,6 +550,7 @@ export class HelixHeadlessDrilldown extends MixinCollection(HelixElement) {
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed)
+    this.finishHydration()
     /* Development builds only. */
     auditName(
       this,
