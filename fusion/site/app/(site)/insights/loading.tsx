@@ -55,7 +55,14 @@ export default function Loading() {
               />
             ))}
           </helix-flex>
-          <helix-flex align-items="center" className={filterBar.filterSort} gap="sm">
+          {/* The order the page opens in, so a phone, where the page draws no
+              sort for that order, holds no row for one. */}
+          <helix-flex
+            align-items="center"
+            className={`${filterBar.filterSort} ${browser.sort}`}
+            data-order="newest"
+            gap="sm"
+          >
             <div className={`${filterBar.filterControl} ${loading.filterControl}`} data-skeleton />
           </helix-flex>
         </FilterBar>
