@@ -792,12 +792,19 @@ helix-drawer helix-tree {
 
 /* ============================================== before Helix arrives ===== */
 
+/* Out of the flow before its script runs, as it is after. In the flow it takes a
+   line, and the whole page moves up 21 pixels when it is defined. */
+helix-skip-link:not(:defined) {
+  position: absolute;
+}
+
 /* **A page's text, and the rows that hold it, show before their definition.** `helix.css`
    hides a tag until its definition loads, and on a slow connection that is four
    to seven seconds with no title, and on Pricing three prices with no plan
    names. Each takes the ramp its `as` or `scale` gives it, so the words stay where they
    are when the definition lands. The ramp is in `:where()`, so a page's own
-   size wins, as it does after.
+   size wins, as it does after, and each value reads Text's hook first, as Text
+   does: a policy's headings are 24 through one, and stood at 32 until then.
 
    Only text in the page itself: one inside an element that is still hidden,
    such as a dialog or a tab's panel, stays hidden with it. */
@@ -814,46 +821,88 @@ main :is(helix-text, helix-flex):not(:defined, :not(:defined, helix-flex, helix-
 }
 
 :where(helix-text:is([as="h1"], [as="h2"], [as="h3"], [as="h4"]):not(:defined, helix-text[scale])) {
-  font-weight: var(--helix-weight-semibold);
-  letter-spacing: var(--helix-tracking-tight);
-  line-height: var(--helix-leading-heading);
+  font-weight: var(--text-font-weight, var(--helix-weight-semibold));
+  letter-spacing: var(--text-letter-spacing, var(--helix-tracking-tight));
+  line-height: var(--text-line-height, var(--helix-leading-heading));
 }
 
 :where(helix-text[as="h1"]:not(:defined, helix-text[scale])) {
-  font-family: var(--helix-font-display);
-  font-size: var(--helix-text-3xl);
+  font-family: var(--text-font-family, var(--helix-font-display));
+  font-size: var(--text-font-size, var(--helix-text-3xl));
 }
 
 :where(helix-text[as="h2"]:not(:defined, helix-text[scale])) {
-  font-size: var(--helix-text-2xl);
+  font-size: var(--text-font-size, var(--helix-text-2xl));
 }
 
 :where(helix-text[as="h3"]:not(:defined, helix-text[scale])) {
-  font-size: var(--helix-text-xl);
+  font-size: var(--text-font-size, var(--helix-text-xl));
 }
 
 :where(helix-text[as="h4"]:not(:defined, helix-text[scale])) {
-  font-size: var(--helix-text-lg);
-  letter-spacing: var(--helix-tracking-normal);
+  font-size: var(--text-font-size, var(--helix-text-lg));
+  letter-spacing: var(--text-letter-spacing, var(--helix-tracking-normal));
 }
 
 :where(helix-text[as="p"]:not(:defined, helix-text[scale])) {
-  font-size: var(--helix-text-md);
-  line-height: var(--helix-leading-normal);
+  font-size: var(--text-font-size, var(--helix-text-md));
+  line-height: var(--text-line-height, var(--helix-leading-normal));
 }
 
 :where(helix-text[scale="caption"]:not(:defined)) {
-  font-size: var(--helix-text-sm);
+  font-size: var(--text-font-size, var(--helix-text-sm));
 }
 
 :where(helix-text[scale="label"]:not(:defined)) {
-  font-size: var(--helix-text-xs);
-  font-weight: var(--helix-weight-medium);
-  letter-spacing: var(--helix-tracking-wide);
+  font-size: var(--text-font-size, var(--helix-text-xs));
+  font-weight: var(--text-font-weight, var(--helix-weight-medium));
+  letter-spacing: var(--text-letter-spacing, var(--helix-tracking-wide));
 }
 
 :where(helix-text[emphasis="muted"]:not(:defined)) {
   color: var(--helix-color-foreground-muted);
+}
+
+/* **A list keeps its room before its definition**, a row to a line at List's own
+   insets. As plain inline tags the rows ran together as one paragraph, and a
+   policy grew by up to 1,000 pixels on a phone when they came apart. The words
+   stay hidden until the bullets are there to draw. */
+:where(main helix-list:not(:defined)) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--list-gap, var(--helix-space-none));
+}
+
+:where(main helix-list:is([kind="ordered"], [kind="unordered"]):not(:defined, [marker="rail"])) {
+  padding-inline-start: var(--list-marker-gutter, var(--helix-space-md));
+}
+
+:where(main helix-list-item:not(:defined)) {
+  align-content: center;
+  box-sizing: border-box;
+  display: block;
+  min-block-size: var(--helix-size-control);
+  padding: var(
+    --list-item-padding,
+    calc(var(--helix-space-control) * 0.5) calc(var(--helix-space-field) + var(--helix-space-2xs))
+  );
+}
+
+/* **And a page's contents**, a link to a line at Outline's own size and insets.
+   Run together, the ten links of a policy took three lines, and the text under
+   them dropped by 180 pixels on a phone. */
+:where(main helix-outline:not(:defined)) {
+  display: flex;
+  flex-direction: column;
+}
+
+main helix-outline:not(:defined) > a {
+  font-size: var(--helix-text-xs);
+  font-weight: var(--helix-weight-medium);
+  line-height: var(--helix-leading-normal);
+  margin-inline-start: var(--helix-space-2xs);
+  padding-block: var(--helix-space-2xs);
+  padding-inline: var(--helix-space-sm);
 }
 
 /* ============================================================ motion ===== */
