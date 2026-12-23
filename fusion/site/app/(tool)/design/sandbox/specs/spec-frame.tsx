@@ -99,7 +99,13 @@ const aside = async <T,>(work: () => Promise<T>): Promise<T> => {
 export function SpecFrame() {
   useEffect(() => {
     let parentOrigin = '*'
-    const post = (message: unknown) => window.parent?.postMessage(message, parentOrigin)
+    /* **In braces, so the call is not the last thing the function does.** Safari
+       leaves such a call without its caller, and then names the receiving page
+       as a message's `source`. The runner hears only its own frame, so in
+       Safari the specs never started (December 23, 2026). */
+    const post = (message: unknown): void => {
+      window.parent?.postMessage(message, parentOrigin)
+    }
 
     const onMessage = (event: MessageEvent<RunMessage>) => {
       if (event.data?.type !== 'helix-specs-run' || event.source !== window.parent) {
