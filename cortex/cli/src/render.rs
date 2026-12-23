@@ -87,11 +87,28 @@ fn fact(out: &mut String, depth: usize, fact: &FactView, paint: Paint) {
 }
 
 pub fn ingested(report: &Ingested, settings: &Settings, paint: Paint) -> String {
+    let scope = scope_text(&settings.scope);
+    if report.episodes.is_empty() {
+        return format!(
+            "Nothing new: {} recorded in {scope} memory already. To record a file again, \
+             forget it first.",
+            match report.repeated {
+                1 => "1 paragraph is".to_owned(),
+                many => format!("{many} paragraphs are"),
+            }
+        );
+    }
     let mut out = format!(
-        "Recorded {} in {} memory.\n",
+        "Recorded {} in {scope} memory.\n",
         plural(report.episodes.len(), "episode", "episodes"),
-        scope_text(&settings.scope)
     );
+    if report.repeated > 0 {
+        let _ = writeln!(
+            out,
+            "Left out {} recorded already.",
+            plural(report.repeated, "paragraph", "paragraphs")
+        );
+    }
     for recorded in &report.episodes {
         out.push('\n');
         episode(&mut out, 1, recorded, paint);

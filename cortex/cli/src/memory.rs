@@ -190,6 +190,8 @@ impl Held {
 #[derive(Debug, Serialize)]
 pub struct Ingested {
     pub episodes: Vec<EpisodeView>,
+    /// How many paragraphs of the files were left out, recorded already.
+    pub repeated: usize,
     pub trace: Id,
 }
 
@@ -838,6 +840,46 @@ impl Memory {
         Ok(Trust::after(&read))
     }
 
+    /// `notes` without the paragraphs of a file that memory already holds in
+    /// `scope`, from the same file at the same trust, and how many those are.
+    /// A paragraph that moved within its file is the same one. Text from
+    /// stdin is always new: its name says nothing of where it came from.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`] if the store cannot be read.
+    pub async fn unrecorded(&self, notes: Vec<Note>, scope: &Scope) -> Outcome<(Vec<Note>, usize)> {
+        if !notes.iter().any(|note| note.source.starts_with("file://")) {
+            return Ok((notes, 0));
+        }
+        let held = self
+            .engram
+            .episodes()
+            .await
+            .map_err(|error| storage("cannot read the episodes", &error))?;
+        let known: HashSet<(Option<&str>, &str, &str)> = held
+            .iter()
+            .filter(|episode| episode.scope == *scope)
+            .map(|episode| {
+                (
+                    episode.author.as_deref(),
+                    episode.content.as_str(),
+                    episode.trust.as_str(),
+                )
+            })
+            .collect();
+        let before = notes.len();
+        let new: Vec<Note> = notes
+            .into_iter()
+            .filter(|note| {
+                !note.source.starts_with("file://")
+                    || !known.contains(&(Some(&note.author), &note.text, note.trust.as_str()))
+            })
+            .collect();
+        let repeated = before - new.len();
+        Ok((new, repeated))
+    }
+
     /// Records each note as an episode in `scope`, with a source node, the
     /// note's trust, and its author.
     ///
@@ -885,7 +927,11 @@ impl Memory {
                 author: episode.author,
             });
         }
-        Ok(Ingested { episodes, trace })
+        Ok(Ingested {
+            episodes,
+            repeated: 0,
+            trace,
+        })
     }
 
     /// Distills the pending episodes into facts, embeds them where an

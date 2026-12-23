@@ -51,6 +51,9 @@ The transcripts below come from the `scripted` provider, which answers from
 ### Record Each Day and Consolidate It
 
 `ingest` records each paragraph of a file as an episode, and `--at` dates it.
+A paragraph recorded from the same file before is left out, so you can ingest a
+file again after you add to it. To record it again with another date, forget the
+file first.
 `consolidate` asks the model for the facts the new episodes state, and prints
 each fact with the episodes it rests on.
 

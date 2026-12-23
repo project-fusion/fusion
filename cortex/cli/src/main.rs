@@ -1215,7 +1215,9 @@ async fn run(cli: Cli, paint: Paint) -> Outcome<Code> {
                 Some(trust) => trusted(notes, trust, terminal::confirm)?,
                 None => notes,
             };
-            let report = memory.ingest(notes, &settings.scope, at).await?;
+            let (notes, repeated) = memory.unrecorded(notes, &settings.scope).await?;
+            let mut report = memory.ingest(notes, &settings.scope, at).await?;
+            report.repeated = repeated;
             emit(&report, json, |report| {
                 render::ingested(report, &settings, paint)
             });
