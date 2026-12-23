@@ -16,11 +16,8 @@
   - /url: https://app.fusion.dev
 - main:
   - navigation "Helix documentation":
-    - text: API reference
-    - radio "Headless"
-    - radio "Styled" [checked]
     - tree "Helix documentation":
-      - treeitem "Getting started" [level=1]
+      - treeitem "Getting Started" [level=1]
       - treeitem "Foundations" [level=1]
       - treeitem "Theming" [level=1]
       - treeitem "Essentials" [level=1]
