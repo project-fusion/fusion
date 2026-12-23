@@ -294,6 +294,13 @@ export class HelixHeadlessToastItem extends MixinDismissible(HelixElement) {
     this.countdown.start(this.duration)
   }
 
+  /**
+   * @internal Whether a dismissal is being asked for, so a region adding a
+   * message with the same words from a `helix-dismiss` handler makes a new
+   * one: new words in this one would close with it.
+   */
+  leaving = false
+
   /** Whether it is showing, whoever said so, and `undefined` until somebody has. */
   private openState: boolean | undefined = undefined
 
@@ -313,7 +320,8 @@ export class HelixHeadlessToastItem extends MixinDismissible(HelixElement) {
        gone would fire into nothing, and would hold the item alive until it
        did. */
     this.countdown.cancel()
-    return requestChange({
+    this.leaving = true
+    const gone = requestChange({
       apply: () => {
         const previous = this.open
         this.openState = false
@@ -329,6 +337,8 @@ export class HelixHeadlessToastItem extends MixinDismissible(HelixElement) {
       host: this,
       next: false,
     })
+    this.leaving = false
+    return gone
   }
 
   /** Pauses the dismiss timer and keeps the time that is left. */

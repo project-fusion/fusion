@@ -460,6 +460,7 @@ type Held = Item & { waiting: boolean }
 
 type Options = {
   action?: Element
+  dismissible?: boolean
   duration?: number
   heading?: string
   id?: string
@@ -654,6 +655,91 @@ describe('max-visible', () => {
     expect(shown(host)).toEqual(['Uploaded'])
   })
 
+  test('shows one at zero or less, and 3 where the number is not one', async () => {
+    for (const [value, most] of [
+      ['0', 1],
+      ['-2', 1],
+      ['many', 3],
+    ] as const) {
+      const host = await stackOf(`max-visible="${value}"`)
+      for (const word of ['One', 'Two', 'Three', 'Four']) {
+        host.add(word)
+      }
+      await settled(host)
+      expect(shown(host)).toHaveLength(most)
+      expect(shown(host).at(-1)).toBe('Four')
+    }
+  })
+
+  test('while every place is held, the newest waits, and one that must be read waits with it', async () => {
+    const host = await stackOf('max-visible="1"')
+    const first = host.add('Saved')
+    await settled(host)
+    host.dispatchEvent(new PointerEvent('pointerenter'))
+    first.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, composed: true }))
+    const failed = host.add('Offline', { duration: 5000, tone: 'danger' })
+    await settled(host)
+    const passing = host.add('Uploaded', { duration: 5000 })
+    await settled(host)
+    const last = host.add('Shared', { duration: 5000 })
+    await settled(host)
+    expect(shown(host)).toEqual(['Saved'])
+    expect([failed.waiting, last.waiting]).toEqual([true, true])
+    /* It would have left by itself, and a newer one is waiting. */
+    expect(passing.open).toBe(false)
+    host.dispatchEvent(new PointerEvent('pointerleave'))
+    await settled(host)
+    expect(shown(host)).toEqual(['Shared'])
+  })
+
+  test('keeps the message with focus as the window loses its own', async () => {
+    const host = await stackOf('max-visible="1"')
+    const undo = button('Undo')
+    host.add('Archived', { action: undo })
+    await settled(host)
+    undo.focus()
+    /* What a window switch sends: the element keeps the focus of its document. */
+    undo.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }))
+    host.add('Uploaded')
+    await settled(host)
+    expect(document.activeElement).toBe(undo)
+    expect(shown(host)).toEqual(['ArchivedUndo'])
+  })
+
+  test('moves focus to the message that comes back as the focused one is dismissed', async () => {
+    const host = await stackOf('max-visible="1"')
+    const undo = button('Undo')
+    const first = host.add('Offline', { action: button('Retry'), tone: 'danger' })
+    const second = host.add('Archived', { action: undo })
+    await settled(host)
+    expect(shown(host)).toEqual(['ArchivedUndo'])
+    undo.focus()
+    second.dismiss()
+    await settled(host)
+    await nextFrame()
+    expect(shown(host)).toEqual(['OfflineRetry'])
+    /* Its dismiss control, which is in its shadow root. */
+    expect(document.activeElement).toBe(first)
+  })
+
+  test('moved with a pointer in it, lets its messages run, and fits the ones added on the way', async () => {
+    const host = await stackOf('max-visible="1"')
+    const first = host.add('Saved', { action: button('Undo'), duration: 5000 })
+    await settled(host)
+    host.dispatchEvent(new PointerEvent('pointerenter'))
+    await settled(host)
+    expect(first.hasAttribute('data-paused')).toBe(true)
+    const parent = host.parentElement as HTMLElement
+    host.remove()
+    const second = host.add('Uploaded')
+    parent.append(host)
+    await settled(host)
+    expect([first.waiting, second.waiting]).toEqual([true, false])
+    second.dismiss()
+    await settled(host)
+    expect([first.waiting, first.hasAttribute('data-paused')]).toEqual([false, false])
+  })
+
   test('keeps the message focus is in', async () => {
     const host = await stackOf('max-visible="1"')
     const undo = button('Undo')
@@ -715,6 +801,55 @@ describe('a message said again', () => {
     host.add('Offline', { id: 'upload' })
     await settled(host)
     expect([second.hasAttribute('tone'), second.hasAttribute('duration')]).toEqual([false, false])
+  })
+
+  test('added again as it is dismissed, is a new message', async () => {
+    const host = await stackOf()
+    const first = host.add('Uploading', { id: 'upload' })
+    host.addEventListener('helix-dismiss', () => host.add('Paused', { id: 'upload' }), {
+      once: true,
+    })
+    await settled(host)
+    first.dismiss()
+    await settled(host)
+    expect(first.open).toBe(false)
+    expect(shown(host)).toEqual(['Paused'])
+  })
+
+  test('replaced with focus on its action, keeps focus in the message and the stack still', async () => {
+    const host = await stackOf('max-visible="2"')
+    const cancel = button('Cancel')
+    const upload = host.add('Uploading', { action: cancel, duration: 5000, id: 'upload' })
+    host.add('Shared')
+    await settled(host)
+    cancel.focus()
+    const open = button('Open')
+    host.add('Uploaded', { action: open, duration: 5000, id: 'upload' })
+    /* Nothing leaves or goes behind in the middle of the change. */
+    expect([upload.open, upload.waiting]).toEqual([true, false])
+    await settled(host)
+    await nextFrame()
+    expect(shown(host)).toEqual(['UploadedOpen', 'Shared'])
+    expect(document.activeElement).toBe(open)
+    expect(upload.hasAttribute('data-paused')).toBe(true)
+  })
+
+  test('replaced with nothing to focus, gives focus back, and its time runs', async () => {
+    const outside = document.createElement('button')
+    const host = await stackOf()
+    document.body.append(outside)
+    const cancel = button('Cancel')
+    const upload = host.add('Uploading', { action: cancel, id: 'upload' })
+    await settled(host)
+    outside.focus()
+    cancel.focus()
+    host.add('Uploaded', { dismissible: false, duration: 5000, id: 'upload' })
+    await settled(host)
+    await nextFrame()
+    await settled(host)
+    expect(document.activeElement).toBe(outside)
+    expect(upload.hasAttribute('data-paused')).toBe(false)
+    outside.remove()
   })
 
   test('leaves a message the page rendered alone', async () => {

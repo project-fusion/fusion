@@ -496,7 +496,6 @@ export class HelixHeadlessToast extends HelixElement {
               owner: item,
             })
       const finish = (how: 'kept' | 'undone'): void => {
-        settled = true
         unregister()
         button.removeEventListener('click', undo)
         item.removeEventListener('helix-dismiss', closed)
@@ -510,7 +509,16 @@ export class HelixHeadlessToast extends HelixElement {
         if (settled) {
           return
         }
-        options.undo()
+        /* Before it runs, since what it runs can take the region off the page,
+           which keeps every message not yet settled. One that throws undid
+           nothing, so the reader can try again. */
+        settled = true
+        try {
+          options.undo()
+        } catch (error) {
+          settled = false
+          throw error
+        }
         finish('undone')
         ;(item as Element & { dismiss?: () => boolean }).dismiss?.()
       }
@@ -518,8 +526,12 @@ export class HelixHeadlessToast extends HelixElement {
          was done stands. A canceled dismissal leaves the message showing. */
       const keep = (): void => {
         if (!settled) {
-          options.commit?.()
-          finish('kept')
+          settled = true
+          try {
+            options.commit?.()
+          } finally {
+            finish('kept')
+          }
         }
       }
       const closed = (event: Event): void => {
@@ -541,7 +553,12 @@ export class HelixHeadlessToast extends HelixElement {
   /** Keeps every undoable message, showing or waiting behind, as the region or the page goes. */
   private keepAll(): void {
     for (const one of [...this.undoables]) {
-      one.keep()
+      try {
+        one.keep()
+      } catch (error) {
+        /* The others are still to be kept, and the page is going. */
+        reportError(error)
+      }
     }
   }
 
@@ -626,9 +643,15 @@ export class HelixHeadlessToast extends HelixElement {
     const there =
       match === undefined
         ? undefined
-        : [...this.children].find((one) => isOpen(one) && this.made.get(one) === match)
+        : [...this.children].find(
+            (one) => isOpen(one) && !isLeaving(one) && this.made.get(one) === match,
+          )
     const item = (there ?? document.createElement(`${tier}toast-item`)) as HTMLElement
-    const focused = there !== undefined && deepContains(item, deepActiveElement())
+    /* Focus first, onto the stack itself: a browser does not say that a focused
+       element was removed the same way as another, and the stack would let go
+       of its timers, or fit itself, halfway through this change. */
+    const refocus = there !== undefined && this.holdFocus(item, options.dismissible ?? true)
+    this.changing = true
     item.replaceChildren()
     if (options.heading === undefined) {
       item.textContent = message
@@ -643,6 +666,7 @@ export class HelixHeadlessToast extends HelixElement {
     write(item, 'duration', options.duration?.toString())
     item.toggleAttribute('dismissible', options.dismissible ?? true)
     this.made.set(item, match)
+    this.changing = false
     if (there === undefined) {
       this.append(item)
       return item
@@ -654,10 +678,49 @@ export class HelixHeadlessToast extends HelixElement {
     this.asked.delete(item)
     this.told.delete(item)
     this.renewed.add(item)
-    if (focused && !deepContains(item, deepActiveElement())) {
-      focusTarget(item)?.focus()
+    if (refocus) {
+      void this.returnFocus(item, options.action)
     }
     return item
+  }
+
+  /** Whether `add()` is giving a message new words, which the stack is not fitted during. */
+  private changing = false
+
+  /**
+   * Moves focus from what a message is about to lose onto the stack, and
+   * returns whether it did.
+   */
+  private holdFocus(item: HTMLElement, dismissible: boolean): boolean {
+    const active = deepActiveElement()
+    const going =
+      [...item.children].some((one) => deepContains(one, active)) ||
+      (!dismissible && deepContains(item, active))
+    if (going) {
+      this.region?.focus({ preventScroll: true })
+    }
+    return going
+  }
+
+  /**
+   * Gives focus to what a changed message has now: its new action, or else its
+   * dismiss control. With neither, focus goes back to where it was before the
+   * stack.
+   */
+  private async returnFocus(item: HTMLElement, action: Element | undefined): Promise<void> {
+    await (item as Partial<{ updateComplete: Promise<unknown> }>).updateComplete
+    /* The reader has moved it since. */
+    const active = deepActiveElement()
+    if (active !== null && active !== document.body && active !== this.region) {
+      return
+    }
+    const target = action ? focusableElements(item)[0] : undefined
+    const next = target ?? focusTarget(item) ?? this.focusOrigin
+    if (next?.isConnected) {
+      next.focus()
+    } else {
+      this.region?.blur()
+    }
   }
 
   /** Removes a message `add()` made, once it has hidden and finished leaving. */
@@ -794,7 +857,9 @@ export class HelixHeadlessToast extends HelixElement {
     /* The last to arrive, while it is still here. Once it has gone, none of the
        others is news, and the one with an action is the first back. */
     const newest = line.find((one) => age(one) === this.arrived)
-    const active = this.focusIn ? deepActiveElement() : null
+    /* Read from the document: a window that loses its focus says `focusout`, and
+       the message still has the focus its reader comes back to. */
+    const active = deepActiveElement()
     const rank = (one: HTMLElement): number => {
       if (!this.held.has(one) && (one === this.pointed || deepContains(one, active))) {
         return 0
@@ -840,6 +905,9 @@ export class HelixHeadlessToast extends HelixElement {
    * stack and says them, once each has shown.
    */
   private restack(): void {
+    if (this.changing) {
+      return
+    }
     const released = this.queue()
     if (released.length === 0) {
       return
@@ -1107,7 +1175,8 @@ export class HelixHeadlessToast extends HelixElement {
    *
    * Read after the item's update, because the dismissal is a request a
    * listener after this one can still refuse. A refused one leaves the
-   * message, and focus with it.
+   * message, and focus with it. The stack is fitted first, so a message that
+   * was waiting for this one's place can take the focus too.
    */
   private readonly handleDismiss = (event: Event): void => {
     const item = event.target
@@ -1117,36 +1186,39 @@ export class HelixHeadlessToast extends HelixElement {
     if (!deepContains(item, deepActiveElement())) {
       return
     }
-    const before = this.showing
-    const at = before.indexOf(item)
+    void this.passFocus(item)
+  }
+
+  /** Moves focus from a dismissed message to the next, the one before, or where it came from. */
+  private async passFocus(item: HTMLElement): Promise<void> {
+    const line = [...this.children].filter((one) => one instanceof HTMLElement)
+    const at = line.indexOf(item)
+    const free = (): boolean => {
+      const active = deepActiveElement()
+      return !active || active === document.body || deepContains(item, active)
+    }
     /* A microtask first: the item applies the dismissal after this event has
        been dispatched, and only then is there an update to wait for. */
-    void Promise.resolve()
-      .then(() => (item as Partial<{ updateComplete: Promise<unknown> }>).updateComplete)
-      .then(() => {
-        if (!item.hidden) {
-          return
-        }
-        const active = deepActiveElement()
-        if (active && active !== document.body && !deepContains(item, active)) {
-          return
-        }
-        const after = before.slice(at + 1).filter((one) => !one.hidden)
-        const earlier = before
-          .slice(0, at)
-          .filter((one) => !one.hidden)
-          .reverse()
-        for (const next of [...after, ...earlier]) {
-          const target = focusTarget(next)
-          if (target) {
-            target.focus()
-            return
-          }
-        }
-        if (this.focusOrigin?.isConnected) {
-          this.focusOrigin.focus()
-        }
-      })
+    await Promise.resolve()
+    await (item as Partial<{ updateComplete: Promise<unknown> }>).updateComplete
+    if (!item.hidden || !free()) {
+      return
+    }
+    this.restack()
+    for (const next of [...line.slice(at + 1), ...line.slice(0, at).reverse()]) {
+      await (next as Partial<{ updateComplete: Promise<unknown> }>).updateComplete
+      if (!free()) {
+        return
+      }
+      const target = next.hidden || this.held.has(next) ? null : focusTarget(next)
+      if (target?.isConnected) {
+        target.focus()
+        return
+      }
+    }
+    if (this.focusOrigin?.isConnected) {
+      this.focusOrigin.focus()
+    }
   }
 
   override connectedCallback(): void {
@@ -1194,7 +1266,14 @@ export class HelixHeadlessToast extends HelixElement {
       subtree: true,
     })
     if (this.hasUpdated) {
-      this.place()
+      /* Moved. The pointer and the focus did not come with it, and nothing
+         watched the messages added on the way. */
+      const all = [...this.children]
+      this.renewed.clear()
+      this.restack()
+      this.inform()
+      this.place(all)
+      this.tell(all)
     }
   }
 
@@ -1319,6 +1398,9 @@ const isDanger = (item: HTMLElement): boolean =>
 
 /** Whether a message is still here, showing or waiting. */
 const isOpen = (item: Element): boolean => (item as { open?: boolean }).open !== false
+
+/** Whether a message is being dismissed, and not yet closed. */
+const isLeaving = (item: Element): boolean => (item as { leaving?: boolean }).leaving === true
 
 /** Whether a message holds something to do, such as Undo. */
 const hasAction = (item: Element): boolean =>
