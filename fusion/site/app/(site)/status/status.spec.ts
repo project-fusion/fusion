@@ -4,7 +4,7 @@ import {
   dayState,
   duration,
   headline,
-  lastThirtyDays,
+  lastDays,
   readStatus,
   recentIncidents,
   share,
@@ -23,22 +23,22 @@ describe('share', () => {
   })
 })
 
-describe('lastThirtyDays', () => {
-  test('gives 30 days ending today, oldest first, with gaps for days without probes', () => {
-    const days = lastThirtyDays(
+describe('lastDays', () => {
+  test('gives 90 days ending today, oldest first, with gaps for days without probes', () => {
+    const days = lastDays(
       [{ day: '2026-12-13', ok: 10, total: 10 }],
       Date.parse('2026-12-13T12:00:00Z'),
     )
-    expect(days).toHaveLength(30)
-    expect(days[0]).toEqual({ day: '2026-11-14' })
-    expect(days[29]).toEqual({ day: '2026-12-13', ok: 10, total: 10 })
+    expect(days).toHaveLength(90)
+    expect(days[0]).toEqual({ day: '2026-09-15' })
+    expect(days[89]).toEqual({ day: '2026-12-13', ok: 10, total: 10 })
   })
 })
 
 describe('uptime', () => {
   const now = Date.parse('2026-12-22T12:00:00Z')
 
-  test('names the day the checks began while they are younger than 30 days', () => {
+  test('names the day the checks began while they are younger than 90', () => {
     const days = [
       { day: '2026-12-08', ok: 0, total: 0 },
       { day: '2026-12-09', ok: 284, total: 284 },
@@ -47,13 +47,21 @@ describe('uptime', () => {
     expect(uptime(days, now)).toBe('100% uptime since December 9')
   })
 
-  test('names 30 days once the checks fill them, and counts no day before', () => {
+  test('names 90 days once the checks fill them, and counts no day before', () => {
     const days = [
-      { day: '2026-11-01', ok: 0, total: 288 },
+      { day: '2026-09-01', ok: 0, total: 288 },
       { day: '2026-12-22', ok: 288, total: 288 },
     ]
-    expect(uptime(days, now)).toBe('100% uptime over 30 days')
+    expect(uptime(days, now)).toBe('100% uptime over 90 days')
+    expect(uptime([{ day: '2026-09-24', ok: 1, total: 1 }], now)).toBe('100% uptime over 90 days')
+    expect(uptime([{ day: '2026-09-25', ok: 1, total: 1 }], now)).toBe(
+      '100% uptime since September 25',
+    )
+  })
+
+  test('an answer of 30 days says so, and names no day as the first', () => {
     expect(uptime([{ day: '2026-11-23', ok: 1, total: 1 }], now)).toBe('100% uptime over 30 days')
+    expect(uptime([{ day: '2026-11-22', ok: 1, total: 1 }], now)).toBe('100% uptime over 30 days')
     expect(uptime([{ day: '2026-11-24', ok: 1, total: 1 }], now)).toBe(
       '100% uptime since November 24',
     )

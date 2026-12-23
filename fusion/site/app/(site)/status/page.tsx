@@ -6,11 +6,12 @@ import {
   dayState,
   duration,
   headline,
-  lastThirtyDays,
+  lastDays,
   longDay,
   readStatus,
   recentIncidents,
   uptime,
+  WINDOW,
   when,
 } from './status'
 
@@ -68,8 +69,8 @@ export default async function Page() {
             {status ? ` Updated ${when(status.at)}.` : ' Try again in a few minutes.'}
           </helix-text>
           <helix-flex data-density="lg" gap="sm" wrap>
-            <a data-button="solid" data-button-tone="primary" href="/status/feed.xml">
-              Subscribe to Incident Updates
+            <a data-button="outlined" href="/status/feed.xml">
+              Subscribe in a Feed Reader
             </a>
           </helix-flex>
         </helix-flex>
@@ -80,7 +81,7 @@ export default async function Page() {
           <div data-shell>
             <div className={styles.list} data-material="glass" data-substrate>
               {status.components.map((component) => {
-                const days = lastThirtyDays(component.days, now)
+                const days = lastDays(component.days, now)
                 return (
                   <div className={styles.row} key={component.name}>
                     <div className={styles.head}>
@@ -92,10 +93,10 @@ export default async function Page() {
                         {STATE_LABEL[component.state]}
                       </span>
                     </div>
-                    <ol aria-label={`${component.name}, last 30 days`} className={styles.days}>
+                    <ol aria-label={`${component.name}, by day`} className={styles.days}>
                       {days.map((day) => {
                         const state = dayState(day)
-                        const label = `${day.day}: ${DAY_LABEL[state]}`
+                        const label = `${longDay(day.day)}: ${DAY_LABEL[state]}`
                         return (
                           <li
                             aria-label={label}
@@ -109,7 +110,8 @@ export default async function Page() {
                     </ol>
                     <div className={styles.foot}>
                       <helix-text emphasis="muted" scale="caption">
-                        30 days ago
+                        <span className={styles.wide}>{WINDOW} days ago</span>
+                        <span className={styles.phone}>30 days ago</span>
                       </helix-text>
                       <helix-text class={styles.uptime} scale="caption">
                         {uptime(component.days, now)}
