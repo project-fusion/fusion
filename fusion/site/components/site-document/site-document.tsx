@@ -1,4 +1,3 @@
-import Script from 'next/script'
 import type { ReactNode } from 'react'
 import { API_TIER_KEY } from '@/utils/api-tier/api-tier'
 import { COLOR_MODE_KEY } from '@/utils/color-mode/color-mode'
@@ -70,10 +69,14 @@ export function SiteDocument({ children }: { children: ReactNode }) {
          *
          * Four things: the color mode, whether the light behind a page may
          * move, the tier of the API the Helix documentation shows, and the
-         * theme they made in Preferences. One script,
-         * because they are one concern (appearance restored from storage), and because the second of two
-         * `beforeInteractive` scripts is not emitted, measured: only the first
-         * reached the document, so the palette silently never restored.
+         * theme they made in Preferences. One script, because they are one
+         * concern: appearance restored from storage.
+         *
+         * **A plain script tag, which the browser runs as it reads the head.**
+         * `next/script` with `beforeInteractive` puts the code in a queue that
+         * Next's own script empties once it has loaded. On December 22, 2026
+         * every page of the live site painted first and changed color 35 to 150
+         * milliseconds later, on a computer slowed six times.
          *
          * Restoring either in an effect is not early enough: an effect runs
          * after the document has painted, and until then the page follows
@@ -85,9 +88,13 @@ export function SiteDocument({ children }: { children: ReactNode }) {
          * palette has the same problem an order of magnitude wider: every color
          * on the page changing one frame in.
          */}
-        <Script id="site-appearance" strategy="beforeInteractive">
-          {`try{var d=document.documentElement;var m=localStorage.getItem(${JSON.stringify(COLOR_MODE_KEY)});if(m==='light'||m==='dark')d.dataset.colorMode=m;if(localStorage.getItem(${JSON.stringify(MOTION_KEY)})==='off')d.dataset.motion='off';var a=new URLSearchParams(location.search).get('tier');if(a!=='headless'&&a!=='styled')a=localStorage.getItem(${JSON.stringify(API_TIER_KEY)});if(a==='headless')d.dataset.apiTier='headless';var t=JSON.parse(localStorage.getItem(${JSON.stringify(SITE_THEME_KEY)})||'null');var s=t&&t.settings;if(s&&typeof t.css==='string'&&(t.version===${THEME_VERSION}||t.version===3)){var e=document.createElement('style');e.id=${JSON.stringify(THEME_STYLE_ID)};e.textContent=${UNPICKED}?':root:root{--helix-seed-radii:'+Number(s.radius)/100+'rem}':t.css;document.head.appendChild(e);if(s.brand&&!${UNPICKED})d.dataset.helixTheme=''}}catch(e){}`}
-        </Script>
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: the text is built here from constants, and holds nothing a reader wrote
+          dangerouslySetInnerHTML={{
+            __html: `try{var d=document.documentElement;var m=localStorage.getItem(${JSON.stringify(COLOR_MODE_KEY)});if(m==='light'||m==='dark')d.dataset.colorMode=m;if(localStorage.getItem(${JSON.stringify(MOTION_KEY)})==='off')d.dataset.motion='off';var a=new URLSearchParams(location.search).get('tier');if(a!=='headless'&&a!=='styled')a=localStorage.getItem(${JSON.stringify(API_TIER_KEY)});if(a==='headless')d.dataset.apiTier='headless';var t=JSON.parse(localStorage.getItem(${JSON.stringify(SITE_THEME_KEY)})||'null');var s=t&&t.settings;if(s&&typeof t.css==='string'&&(t.version===${THEME_VERSION}||t.version===3)){var e=document.createElement('style');e.id=${JSON.stringify(THEME_STYLE_ID)};e.textContent=${UNPICKED}?':root:root{--helix-seed-radii:'+Number(s.radius)/100+'rem}':t.css;document.head.appendChild(e);if(s.brand&&!${UNPICKED})d.dataset.helixTheme=''}}catch(e){}`,
+          }}
+          id="site-appearance"
+        />
       </head>
       <body>{children}</body>
     </html>
