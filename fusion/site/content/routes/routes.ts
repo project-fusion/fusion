@@ -217,7 +217,7 @@ const PROSE: Route[] = [
     path: '/legal/acceptable-use',
     priority: 0.3,
     section: 'Fusion',
-    title: 'Acceptable Use of the Sandbox and Theme Builder',
+    title: 'Acceptable Use',
   },
   {
     description: 'A design system of web components, themed from your brand color.',
