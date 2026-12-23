@@ -15,7 +15,10 @@
  * - Reset puts every token back and forgets the theme.
  * - A theme kept from before, with only its radius moved, comes back without
  *   the blue it was saved with.
+ * - The brand field shows Fusion's blue, and showing it is not a pick.
  * - A half-typed brand changes nothing, and a whole one does.
+ * - That same blue can be picked: typed, pasted over itself, or from its preset.
+ * - Emptied and left, the field shows the blue again, unpicked.
  * - A saved color mode, API tier, and theme apply before any script loads.
  *
  * Run after `next build`: `bun run preferences`, or `--origin` with the address
@@ -31,6 +34,8 @@ const PORT = 3419
 const { values } = parseArgs({ options: { origin: { type: 'string' } } })
 const origin = values.origin ?? `http://127.0.0.1:${PORT}`
 const KEY = 'fusion-site-theme'
+/** `SITE_BRAND`, which the brand field rests on. */
+const BLUE = '#3b82f6'
 
 const server = values.origin
   ? undefined
@@ -151,6 +156,24 @@ try {
       'The reader gave many tokens one color, so it would miss a change.',
     )
     await drawer()
+    const brand = () =>
+      page.evaluate((key) => {
+        const kept = JSON.parse(localStorage.getItem(key) ?? 'null')
+        return {
+          field: document.querySelector('helix-color-input').value,
+          hint: document.querySelector('helix-color-input').hint,
+          picked: kept?.settings.brand ?? '',
+        }
+      }, KEY)
+    const resting = async () => {
+      const now = await brand()
+      return now.field === BLUE && now.picked === '' && now.hint.startsWith('Fusion’s own color.')
+    }
+    check(
+      "the brand field shows Fusion's blue, unpicked, and the page keeps its colors",
+      (await resting()) && moved(shipped, await page.evaluate(tokens)).length === 0,
+      `It had ${JSON.stringify(await brand())}.`,
+    )
     const radius = page.locator('helix-slider[name="radius"] input')
     for (const key of ['End', 'Home']) {
       await radius.press(key)
@@ -171,6 +194,7 @@ try {
     check('Reset puts the site back', left.length === 0 && kept === null, `Left: ${left}, ${kept}.`)
 
     const field = page.locator('helix-color-input input').first()
+    await field.fill('')
     await field.pressSequentially('#0b6')
     await settle()
     check(
@@ -193,17 +217,57 @@ try {
     await reset.click()
     await settle()
     check(
-      'Reset clears the field and takes focus to it',
-      await page.evaluate(() => {
-        const input = document.querySelector('helix-color-input')
-        return input.value === '' && document.activeElement === input
-      }),
-      'The field kept its color, or focus went elsewhere.',
+      'Reset puts the blue back in the field, unpicked, and takes focus to it',
+      (await resting()) &&
+        (await page.evaluate(
+          () => document.activeElement === document.querySelector('helix-color-input'),
+        )),
+      `It had ${JSON.stringify(await brand())}, or focus went elsewhere.`,
     )
     check(
       'and leaves no color behind',
       moved(shipped, await page.evaluate(tokens)).length === 0,
       `Left: ${moved(shipped, await page.evaluate(tokens))}.`,
+    )
+
+    const picks = {
+      'from its preset': async () => {
+        await page.locator('helix-color-input [part~="trigger"]').click()
+        await settle()
+        await page.locator('helix-color-input [part~="swatch"]').first().click()
+        await page.keyboard.press('Escape')
+      },
+      'pasted over itself': async () => {
+        await field.fill(BLUE)
+      },
+      typed: async () => {
+        await field.fill('')
+        await field.pressSequentially(BLUE)
+      },
+    }
+    for (const [way, pick] of Object.entries(picks)) {
+      await pick()
+      await settle()
+      const now = await brand()
+      check(
+        `Fusion's own blue can be picked, ${way}`,
+        now.picked === BLUE &&
+          !now.hint.startsWith('Fusion’s') &&
+          moved(shipped, await page.evaluate(tokens)).includes('--helix-color-primary'),
+        `It had ${JSON.stringify(now)}.`,
+      )
+      if (way !== 'typed') {
+        await reset.click()
+        await settle()
+      }
+    }
+    await field.fill('')
+    await field.blur()
+    await settle()
+    check(
+      'emptied and left, the field shows the blue, unpicked, and the page is as it ships',
+      (await resting()) && moved(shipped, await page.evaluate(tokens)).length === 0,
+      `It had ${JSON.stringify(await brand())}.`,
     )
 
     await page.evaluate((key) => {

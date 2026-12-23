@@ -8,7 +8,7 @@ import { type ColorMode, COLOR_MODE_KEY as STORAGE_KEY } from '@/utils/color-mod
 
 import { MOTION_KEY, type Motion } from '@/utils/motion/motion'
 import { PREFERENCES_EVENT } from '@/utils/preferences-event/preferences-event'
-import { BOUNDS } from '@/utils/theme-defaults/theme-defaults'
+import { BOUNDS, SITE_BRAND } from '@/utils/theme-defaults/theme-defaults'
 import styles from './preferences.module.css'
 
 /**
@@ -102,7 +102,7 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
   const { change, report } = theme
   const brandField = useRef<HelixColorInput | null>(null)
   /* What the field holds may be no brand, as a gray or half a hex is, and Reset
-     clears that too. */
+     takes that out too. */
   const [entered, setEntered] = useState(false)
   const setBrand = useCallback((brand: string) => change({ brand }), [change])
 
@@ -158,6 +158,7 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
 
         <BrandField
           brand={theme.settings.brand}
+          entered={entered}
           field={brandField}
           inline={phone}
           key={phone ? 'inline' : 'popover'}
@@ -199,7 +200,7 @@ export function PreferencesDrawer({ onOpenChange, open }: Props) {
             onClick={() => {
               theme.reset()
               if (brandField.current) {
-                brandField.current.value = ''
+                brandField.current.value = SITE_BRAND
               }
               setEntered(false)
               brandField.current?.focus()
