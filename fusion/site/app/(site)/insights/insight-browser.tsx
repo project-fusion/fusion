@@ -202,7 +202,7 @@ export function InsightBrowser({
         <helix-flex
           align-items="center"
           className={`${filterBar.filterSort} ${styles.sort}`}
-          data-order={order}
+          data-order={sort}
           gap="sm"
         >
           {/* The count is announced and not shown. Filtering is a change
