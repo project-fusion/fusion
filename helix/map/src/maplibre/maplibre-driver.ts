@@ -498,6 +498,11 @@ export interface MapLibreMap {
         sources?: Record<string, unknown> | undefined
       }
     | undefined
+  /**
+   * MapLibre's own style object. Its `stylesheet` is the style as it was last
+   * set, without the layers added to the map since.
+   */
+  style?: { stylesheet?: { layers?: { id: string }[] | undefined } | null | undefined } | undefined
   /** Which way the view is turned, in degrees clockwise from north. */
   getBearing(): number
   /** The stretch of the world in view, which a contours layer traces the tiles of. */
@@ -642,6 +647,20 @@ const showLabels = (map: MapLibreMap, shown: boolean): void => {
       map.setLayoutProperty(layer.id, 'visibility', visibility)
     }
   }
+}
+
+/** The base style's layers, for a style that was set with a page's layers already in it. */
+const carriedBase = new WeakMap<object, ReadonlySet<string>>()
+
+/**
+ * The ids of the layers the map's style came with, without those a page or
+ * this driver added to the map since. `undefined` where the map does not say.
+ */
+const baseLayers = (map: MapLibreMap): ReadonlySet<string> | undefined => {
+  const sheet = map.style?.stylesheet
+  return sheet?.layers
+    ? (carriedBase.get(sheet) ?? new Set(sheet.layers.map((layer) => layer.id)))
+    : undefined
 }
 
 /** A small map drawn off the page and read back as a picture, which MapLibre's own class makes. */
@@ -876,7 +895,14 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
         movedTo(map).set(id, fallback)
         /* The source is replaced, and the tiles it had go with it. */
         arrived.delete(id)
+        /* The style is set as it stands, a page's added layers in it, so which
+           of them were the base style's is kept from before. */
+        const base = baseLayers(map)
         map.setStyle(keptMoved(map, style) as never, { diff: true })
+        const sheet = map.style?.stylesheet
+        if (base && sheet) {
+          carriedBase.set(sheet, base)
+        }
         return
       }
       const refused = turnedAway(status) && MOVED.get(map)?.has(id) === true
@@ -1271,15 +1297,24 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
        under the first line, name, or raised building after that. So a
        photograph of the ground takes the place of the land and the flat
        buildings, whose rooftops it shows, and keeps the streets and names
-       over it. */
+       over it.
+
+       **Only the base style's own fills are its land.** A page adds layers to
+       the map as well, and a fill of its own over the roads put imagery on
+       top of the roads, the names, and the page's other layers. Whatever a
+       page adds over the land stays over the imagery. */
     const underRoads = (): string | undefined => {
-      const layers = map.getStyle()?.layers ?? []
-      const lastFill = layers.findLastIndex(
-        (layer) => layer.type === 'fill' && !layer.id.startsWith('helix-'),
+      const base = baseLayers(map)
+      const layers = (map.getStyle()?.layers ?? []).filter(
+        (layer) => layer.type !== 'fill' || !layer.id.startsWith('helix-'),
       )
+      const added = (layer: { id: string }): boolean =>
+        base !== undefined && !base.has(layer.id) && !layer.id.startsWith('helix-')
+      const lastFill = layers.findLastIndex((layer) => layer.type === 'fill' && !added(layer))
       return layers
         .slice(lastFill + 1)
-        .find((layer) => ['fill-extrusion', 'line', 'symbol'].includes(layer.type))?.id
+        .find((layer) => ['fill-extrusion', 'line', 'symbol'].includes(layer.type) || added(layer))
+        ?.id
     }
     /* **Raised only while the map is tilted.** Looking straight down, the
        buildings are the style's own flat footprints and the ground is flat,
@@ -1856,7 +1891,12 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
     const zoom = map.getZoom?.()
     const style = map.getStyle() as
       | {
-          layers?: { id: string; layout?: Record<string, unknown>; type: string }[]
+          layers?: {
+            id: string
+            layout?: Record<string, unknown>
+            source?: string
+            type: string
+          }[]
           sources?: Record<string, unknown>
           terrain?: unknown
         }
@@ -1873,12 +1913,15 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
     const base = JSON.parse(JSON.stringify(style)) as NonNullable<typeof style>
     delete base.terrain
     /* **The base map alone**: the page's own routes, points, buildings,
-       imagery, and terrain are taken out, so each picture shows the map type
-       and not what is on it. */
-    const ours = (id: string): boolean => id.startsWith('helix-')
-    base.layers = (base.layers ?? []).filter((layer) => !ours(layer.id))
+       imagery, and terrain are taken out, and the layers it added to the map
+       itself, so each picture shows the map type and not what is on it. */
+    const own = baseLayers(map)
+    base.layers = (base.layers ?? []).filter(
+      (layer) => !layer.id.startsWith('helix-') && own?.has(layer.id) !== false,
+    )
+    const used = new Set(base.layers.map((layer) => layer.source))
     base.sources = Object.fromEntries(
-      Object.entries(base.sources ?? {}).filter(([id]) => !ours(id)),
+      Object.entries(base.sources ?? {}).filter(([id]) => used.has(id)),
     )
     const pictures: Partial<Record<MapType, string>> = {}
     try {
@@ -1895,9 +1938,7 @@ export const mapLibreDriver = (map: MapLibreMap): MapDriver => ({
             : layer,
         )
         if (type !== 'standard' && imagery) {
-          const lastFill = layers.findLastIndex(
-            (layer) => layer.type === 'fill' && !layer.id.startsWith('helix-'),
-          )
+          const lastFill = layers.findLastIndex((layer) => layer.type === 'fill')
           layers.splice(lastFill + 1, 0, {
             id: 'helix-picture-imagery',
             source: 'helix-picture-imagery',

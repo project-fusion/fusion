@@ -2,6 +2,7 @@ import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { registerDom } from '@fusion.dev/helix-testing/dom'
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
+import type { MapLayerSpec } from '../connect-map/connect-map.js'
 import type { MapMotion } from '../motion/motion.js'
 import type { MapLibreMap } from './maplibre-driver.js'
 
@@ -1289,6 +1290,178 @@ describe('mapLibreDriver', () => {
     const order = styleLayers.map((one) => one.id)
     expect(order.indexOf('helix-raster-p-0')).toBeGreaterThan(order.indexOf('building'))
     expect(order.indexOf('helix-raster-p-0')).toBeLessThan(order.indexOf('road'))
+  })
+
+  /* A page adds layers of its own to the map: a fill for its counties over
+     everything, or one under the roads. Each was taken for the last of the
+     style's land, and imagery was drawn over the page's own data. */
+  describe('on a map the page has added layers to', () => {
+    const LAND = [
+      { id: 'land', type: 'background' },
+      { id: 'landcover', source: 'openmaptiles', 'source-layer': 'landcover', type: 'fill' },
+      { id: 'building', type: 'fill' },
+    ]
+    const OVER = [
+      { id: 'road', type: 'line' },
+      { id: 'label-city', type: 'symbol' },
+    ]
+    type Layer = { id: string; type: string }
+    const layer = (kind: string, more: Record<string, unknown> = {}): MapLayerSpec =>
+      ({ color: 'rgb(120, 90, 60)', id: 'x', kind, label: kind, points: [], ...more }) as never
+    const IMAGERY = layer('raster', {
+      frame: 0,
+      frames: ['https://tiles.test/photo/{z}/{y}/{x}.jpg'],
+      ground: true,
+      id: 'p',
+    })
+    const DEM = 'https://tiles.test/dem/{z}/{x}/{y}.png'
+    /** Each layer placed over the land, by name, with the id the driver gives it. */
+    const GROUND: [string, MapLayerSpec, string][] = [
+      ['imagery', IMAGERY, 'helix-raster-p-0'],
+      ['land cover', layer('landcover'), 'helix-landcover-x'],
+      ['contour lines', layer('contours', { src: DEM }), 'helix-contours-x'],
+      ['contour labels', layer('contours', { src: DEM }), 'helix-contours-x-label'],
+      ['shaded terrain', layer('terrain', { src: DEM }), 'helix-terrain-x'],
+    ]
+    /** A map that keeps the style it was set with, as MapLibre does, whatever is added to it. */
+    const styled = () => {
+      const made = stand()
+      const restyle = (): void => {
+        made.styleLayers.splice(0, made.styleLayers.length, ...LAND, ...OVER)
+        for (const id of Object.keys(made.sources)) {
+          delete made.sources[id]
+        }
+        made.map.style = { stylesheet: { layers: [...LAND, ...OVER] } }
+      }
+      restyle()
+      const order = (): string[] => made.styleLayers.map((one) => one.id)
+      const addUnder = (one: Layer, before?: string): void => {
+        made.map.addLayer(one as never, before)
+      }
+      return { ...made, addUnder, order, restyle }
+    }
+
+    for (const [name, spec, id] of GROUND) {
+      test(`${name}: stays over the land and under the roads, with a fill of the page’s on top`, () => {
+        const { addUnder, map, order } = styled()
+        addUnder({ id: 'track', type: 'line' })
+        addUnder({ id: 'county', type: 'fill' })
+        maplibre.mapLibreDriver(map).layers?.(() => [spec])
+        expect(order()).toContain(id)
+        expect(order().indexOf(id)).toBeGreaterThan(order().indexOf('building'))
+        expect(order().indexOf(id)).toBeLessThan(order().indexOf('road'))
+      })
+
+      test(`${name}: stays under a fill the page put under the roads`, () => {
+        const { addUnder, map, order } = styled()
+        addUnder({ id: 'county', type: 'fill' }, 'road')
+        maplibre.mapLibreDriver(map).layers?.(() => [spec])
+        expect(order()).toContain(id)
+        expect(order().indexOf(id)).toBeGreaterThan(order().indexOf('building'))
+        expect(order().indexOf(id)).toBeLessThan(order().indexOf('county'))
+      })
+    }
+
+    test('imagery turned off and on goes back where it was', () => {
+      const { addUnder, map, order } = styled()
+      let shown = true
+      const drawn = maplibre.mapLibreDriver(map).layers?.(() => (shown ? [IMAGERY] : []))
+      addUnder({ id: 'county', type: 'fill' })
+      const before = order()
+      shown = false
+      drawn?.update()
+      expect(order()).not.toContain('helix-raster-p-0')
+      shown = true
+      drawn?.update()
+      expect(order()).toEqual(before)
+    })
+
+    test('imagery goes back over the land when the style is set again, before or after the page’s own', () => {
+      for (const first of ['the page', 'the frame']) {
+        const { addUnder, fire, map, order, restyle } = styled()
+        addUnder({ id: 'county', type: 'fill' })
+        maplibre.mapLibreDriver(map).layers?.(() => [IMAGERY])
+        restyle()
+        if (first === 'the page') {
+          addUnder({ id: 'county', type: 'fill' })
+          fire('styledata')
+        } else {
+          fire('styledata')
+          addUnder({ id: 'county', type: 'fill' })
+        }
+        expect(order().indexOf('helix-raster-p-0')).toBe(order().indexOf('building') + 1)
+        expect(order().indexOf('helix-raster-p-0')).toBeLessThan(order().indexOf('road'))
+      }
+    })
+
+    /* The move sets the style as it stands, the page's layers and all, so
+       MapLibre's own copy has them from then on. */
+    test('imagery goes over the land after the default tiles moved to their fallback', () => {
+      const { addUnder, fire, map, order } = styled()
+      const current = map.getStyle
+      map.getStyle = () => ({
+        ...current(),
+        metadata: { 'helix:fallbacks': { openmaptiles: 'https://tiles.openfreemap.org/planet' } },
+        sources: { openmaptiles: { url: 'https://tiles.fusion.dev/basemap/2026-11-22.json' } },
+      })
+      let moved = 0
+      map.setStyle = (next) => {
+        moved += 1
+        map.style = { stylesheet: structuredClone(next) }
+      }
+      const driver = maplibre.mapLibreDriver(map)
+      driver.failed?.(() => {})
+      addUnder({ id: 'county', type: 'fill' })
+      fire('error', { error: { status: 503 }, sourceId: 'openmaptiles' })
+      expect(moved).toBe(1)
+      driver.layers?.(() => [IMAGERY])
+      expect(order().indexOf('helix-raster-p-0')).toBe(order().indexOf('building') + 1)
+    })
+
+    test('a picture of a map type is drawn of the style alone, its imagery over the land', async () => {
+      const drawn: { layers: Layer[]; sources: Record<string, unknown> }[] = []
+      class Picture {
+        constructor(options?: { style: (typeof drawn)[number] }) {
+          if (options) {
+            drawn.push(options.style)
+          }
+        }
+        getCanvas(): unknown {
+          return { toDataURL: () => 'data:' }
+        }
+        getStyle(): undefined {
+          return undefined
+        }
+        on(): void {}
+        once(_: string, done: () => void): void {
+          done()
+        }
+        remove(): void {}
+      }
+      const { addUnder, map: plain } = styled()
+      addUnder({ id: 'track', type: 'line' })
+      addUnder({ id: 'county', source: 'counties', type: 'fill' } as Layer)
+      const map = Object.assign(new Picture() as unknown as MapLibreMap, plain, {
+        getCenter: () => ({ lat: 0, lng: 0 }),
+        getStyle: () => ({
+          layers: plain.getStyle()?.layers,
+          sources: { counties: { type: 'geojson' }, openmaptiles: { type: 'vector' } },
+        }),
+        getZoom: () => 12,
+      })
+      await maplibre.mapLibreDriver(map).previews?.({
+        imagery: { src: 'https://tiles.test/photo/{z}/{y}/{x}.jpg' },
+        types: ['standard', 'satellite'],
+      } as never)
+      expect(drawn.map(({ layers }) => layers.map((one) => one.id))).toEqual([
+        ['land', 'landcover', 'building', 'road', 'label-city'],
+        ['land', 'landcover', 'building', 'helix-picture-imagery', 'road', 'label-city'],
+      ])
+      expect(Object.keys(drawn[1]?.sources ?? {})).toEqual([
+        'openmaptiles',
+        'helix-picture-imagery',
+      ])
+    })
   })
 
   test('land cover is laid over the style’s own and its parks, under its water, and contour lines under the roads, empty while zoomed out', () => {
