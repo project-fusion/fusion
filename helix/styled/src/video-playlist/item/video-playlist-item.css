@@ -37,6 +37,12 @@
   background-color: var(--video-playlist-item-hover-background-color, var(--helix-color-hover));
 }
 
+/* **A press is a step past the hover**, as a tree row's and a tab's is, so a
+   tap answers on a screen with no pointer to hover. */
+:host(:not([disabled])) [part~="item"]:active {
+  background-color: var(--helix-color-press);
+}
+
 /*
  * *The ring draws inside, because the row reaches both edges of its scroller.**
  *
