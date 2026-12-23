@@ -837,8 +837,18 @@
   font-weight: var(--helix-weight-medium);
   gap: var(--helix-space-xs);
   justify-self: start;
+  position: relative;
   text-decoration: none;
   text-underline-offset: 0.2em;
+}
+
+/* The press reaches `--helix-size-target` in a transparent box round 21 pixels
+   of text, as the site's other onward links do. */
+.offerAction::after {
+  content: "";
+  inset-block: calc((var(--helix-size-target) - 100%) / -2);
+  inset-inline: 0;
+  position: absolute;
 }
 
 .offerAction helix-icon {
