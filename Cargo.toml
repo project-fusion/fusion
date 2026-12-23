@@ -45,7 +45,7 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 # **Typed extraction's validator.** No default features: they resolve a `$ref`
 # over HTTP and from files, and an extraction schema is one document that names
 # nothing outside itself.
-jsonschema = { version = "0.64", default-features = false }
+jsonschema = { version = "0.66", default-features = false }
 # **One dependency, not two.** `ratatui` re-exports the `crossterm` it was built
 # against, so depending on both would be two versions to keep in step and a
 # terminal backend that disagrees with the widgets drawing into it.
