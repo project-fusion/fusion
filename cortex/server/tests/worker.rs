@@ -1846,7 +1846,13 @@ async fn a_pass_prunes_source_requests_long_closed_and_keeps_an_open_one() {
              FROM (VALUES ('declined-long-ago', 401, 'declined'),
                           ('expired-long-ago', 401, 'expired'),
                           ('declined-lately', 399, 'declined'),
-                          ('open-all-along', 401, 'open')) AS named (name, days, state)",
+                          ('approved-then-removed', 401, 'approved'),
+                          ('approved-and-in-use', 401, 'approved'),
+                          ('open-all-along', 401, 'open')) AS named (name, days, state);
+             INSERT INTO source_grants (name, scopes, kinds, writer, hourly, daily,
+                 approved_by, approved_at)
+             VALUES ('approved-and-in-use', '{helix}', '{pr}', 'owner', 1, 1,
+                 'account:dana', now() - interval '401 days')",
         )
         .await;
         world
@@ -1861,7 +1867,10 @@ async fn a_pass_prunes_source_requests_long_closed_and_keeps_an_open_one() {
                 .fetch_all(&mut *transaction)
                 .await
                 .unwrap();
-        assert_eq!(names, ["declined-lately", "open-all-along"]);
+        assert_eq!(
+            names,
+            ["approved-and-in-use", "declined-lately", "open-all-along"]
+        );
     })
     .await;
 }
