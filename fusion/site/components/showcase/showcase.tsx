@@ -350,11 +350,11 @@ export function Showcase(): React.ReactElement {
             <helix-stat-group class={styles.showcaseStats} columns={2} divided>
               <helix-stat>
                 1,284
-                <span slot="label">Installs</span>
+                <span slot="label">Orders</span>
               </helix-stat>
               <helix-stat>
                 99.98
-                <span slot="label">Uptime</span>
+                <span slot="label">On time</span>
                 <span slot="unit">%</span>
               </helix-stat>
             </helix-stat-group>
@@ -363,10 +363,10 @@ export function Showcase(): React.ReactElement {
                 meter should do: a reading against a range belongs with the
                 readings. A card of its own would be a fifth in a view the panel
                 shows four of. */}
-            <helix-meter label="Bundle budget" max={100} value={78}></helix-meter>
+            <helix-meter label="Daily goal" max={100} value={78}></helix-meter>
             <helix-flex align-items="center" gap="sm" wrap>
-              <helix-tag tone="success">Passing</helix-tag>
-              <helix-tag tone="warning">Near budget</helix-tag>
+              <helix-tag tone="success">On track</helix-tag>
+              <helix-tag tone="warning">Low stock</helix-tag>
             </helix-flex>
             {/* **The chart is the card's media, which is why it is a direct
                 child and carries no width of its own.** `media` is the one
@@ -384,7 +384,7 @@ export function Showcase(): React.ReactElement {
                 gradient's own parts rather than an attribute anything can
                 set. */}
             <helix-sparkline
-              label="Installs rose from 1,240 to 1,284 over seven days"
+              label="Orders rose from 1,240 to 1,284 over seven days"
               plot="area"
               slot="media"
               values="1240 1318 1102 1291 1244 1180 1284"
@@ -417,16 +417,17 @@ export function Showcase(): React.ReactElement {
                   The component reads every column the table plots and draws one
                   column per series inside each category's slot, dividing the
                   slot's width by however many there are. Nothing here says
-                  "group": the shape of the table is the shape of the chart, and
-                  the two domains version independently, so a quarter really
-                  does have two numbers rather than one split in half. */}
-              <table data-hidden-visually id="showcase-releases">
-                <caption>Releases by quarter</caption>
+                  "group": the shape of the table is the shape of the chart.
+                  The numbers in this view are samples from no real shop, and
+                  carry none of our products' names, so nobody reads them as
+                  ours. */}
+              <table data-hidden-visually id="showcase-sales">
+                <caption>Sales by quarter</caption>
                 <thead>
                   <tr>
                     <th scope="col">Quarter</th>
-                    <th scope="col">Helix</th>
-                    <th scope="col">Cortex</th>
+                    <th scope="col">Online</th>
+                    <th scope="col">In Store</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -460,13 +461,13 @@ export function Showcase(): React.ReactElement {
               <helix-bar-chart
                 class={styles.showcaseBars}
                 emphasis="outlined"
-                for="showcase-releases"
+                for="showcase-sales"
                 wash="gradient"
               ></helix-bar-chart>
               {/* Two series need saying which is which, and the default
                   `entries` is the one that names columns, which is what these
                   are. */}
-              <helix-legend for="showcase-releases"></helix-legend>
+              <helix-legend for="showcase-sales"></helix-legend>
             </helix-flex>
           </helix-card>
 
@@ -476,29 +477,29 @@ export function Showcase(): React.ReactElement {
               drawn twice. */}
           <helix-card class="showcaseCard" data-card-edge separation="outlined">
             <helix-flex direction="column" gap="md">
-              <table data-hidden-visually id="showcase-sources">
-                <caption>Downloads by source</caption>
+              <table data-hidden-visually id="showcase-orders">
+                <caption>Orders by city</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Source</th>
-                    <th scope="col">Downloads</th>
+                    <th scope="col">City</th>
+                    <th scope="col">Orders</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <th scope="row">npm</th>
+                    <th scope="row">Austin</th>
                     <td data-value="4200">4,200</td>
                   </tr>
                   <tr>
-                    <th scope="row">jsDelivr</th>
+                    <th scope="row">Boston</th>
                     <td data-value="3100">3,100</td>
                   </tr>
                   <tr>
-                    <th scope="row">unpkg</th>
+                    <th scope="row">Denver</th>
                     <td data-value="1800">1,800</td>
                   </tr>
                   <tr>
-                    <th scope="row">Git</th>
+                    <th scope="row">Tampa</th>
                     <td data-value="900">900</td>
                   </tr>
                 </tbody>
@@ -511,14 +512,14 @@ export function Showcase(): React.ReactElement {
                   are called. `entries="categories"` is the donut shape: its
                   slices are the table's rows, where the default names the
                   columns, which is what a line or a bar chart draws. Left at
-                  the default it produced a single entry reading "Downloads",
+                  the default it produced a single entry reading "Orders",
                   the value column's own header. */}
               <helix-flex align-items="center" gap="lg">
                 <helix-donut-chart
                   class={styles.showcaseRing}
-                  for="showcase-sources"
+                  for="showcase-orders"
                 ></helix-donut-chart>
-                <helix-legend entries="categories" for="showcase-sources"></helix-legend>
+                <helix-legend entries="categories" for="showcase-orders"></helix-legend>
               </helix-flex>
             </helix-flex>
           </helix-card>
