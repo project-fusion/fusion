@@ -159,6 +159,13 @@
   --site-lattice-pitch: var(--helix-space-md);
 }
 
+/* The same ground under a brand a reader picked. A theme declares its own
+   `surface-overlay`, a rung lighter, and Preferences went from near black to
+   gray as the reader picked. */
+:root:root[data-helix-theme] {
+  --helix-color-surface-overlay: var(--site-floating-ground);
+}
+
 /**
  * **Above 1440, the whole site grows a little with the screen.** Type, the
  * column, the gaps and the header were all held at their 1440 sizes, so on a

@@ -75,6 +75,9 @@ const tokens = () => {
     }
   }
   const probe = document.createElement('i')
+  /* The page eases its color changes, and an eased probe answers every token
+     with the first one's color. */
+  probe.style.setProperty('transition', 'none', 'important')
   document.body.append(probe)
   const read = [...names].sort().map((name) => {
     if (name.startsWith('--helix-radii-')) {
@@ -139,6 +142,12 @@ try {
       `the page declares ${colors.length} color tokens`,
       colors.length > 60,
       'The reader found too few to compare.',
+    )
+    const distinct = new Set(colors.map((name) => shipped[name])).size
+    check(
+      `and they resolve to ${distinct} different colors`,
+      distinct > 30,
+      'The reader gave many tokens one color, so it would miss a change.',
     )
     await drawer()
     const radius = page.locator('helix-slider[name="radius"] input')

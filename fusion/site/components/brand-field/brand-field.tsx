@@ -2,7 +2,7 @@
 
 import type { HelixColorInput, HelixColorPicker } from '@fusion.dev/helix'
 import { parseColor } from '@fusion.dev/helix-core'
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { type RefObject, useEffect, useId, useRef, useState } from 'react'
 import styles from './brand-field.module.css'
 import { brandFrom } from './brand-from'
 
@@ -44,6 +44,7 @@ export function BrandField({
   const picker = useRef<HelixColorPicker | null>(null)
   const panel = useRef<HTMLDivElement | null>(null)
   const [open, setOpen] = useState(false)
+  const panelId = useId()
 
   /* The element owns its value once a reader is in it, so this writes only when
      the brand came from somewhere else: a kept theme, or a reset. */
@@ -78,11 +79,13 @@ export function BrandField({
     }
   }, [field, onBrand, onEntered])
 
-  /* The picker opens below what the sheet shows, so the sheet scrolls to it,
-     and no further, which keeps the field over it in view. */
+  /* The picker opens below what the sheet shows, so the sheet scrolls to it.
+     Its scroll margin keeps the field over it in view. */
   useEffect(() => {
     if (inline && open) {
-      panel.current?.scrollIntoView({ block: 'nearest' })
+      /* Into the picker, as opening the field's own panel moves it. */
+      picker.current?.focus({ preventScroll: true })
+      panel.current?.scrollIntoView({ block: 'start' })
     }
   }, [inline, open])
 
@@ -122,23 +125,60 @@ export function BrandField({
   return (
     <>
       <helix-color-input
+        class={inline ? styles.field : undefined}
         hint={inline && open ? undefined : 'Paste or type a color, or pick one.'}
         label="Brand color"
         no-format
         onhelix-before-open={(event) => {
           if (inline) {
             event.preventDefault()
-            setOpen((was) => !was)
+            setOpen(true)
           }
         }}
         ref={field}
         swatches={PRESETS}
-      ></helix-color-input>
+      >
+        {/* **The page's own button where the page's own picker opens.** The
+            element's says whether its floating panel is open, which here it
+            never is, so it is hidden and this one says it of the picker. */}
+        {inline ? (
+          <button
+            aria-controls={panelId}
+            aria-expanded={open}
+            aria-label="Choose a color"
+            className={styles.trigger}
+            onClick={() => setOpen((was) => !was)}
+            slot="end"
+            type="button"
+          >
+            <span
+              className={styles.chip}
+              data-empty={brand ? undefined : ''}
+              style={{ backgroundColor: brand || undefined }}
+            />
+          </button>
+        ) : null}
+      </helix-color-input>
       {inline ? (
-        <div className={styles.inline} hidden={!open} ref={panel}>
-          {/* Named and not labeled: the field above it says the name. */}
+        // biome-ignore lint/a11y/useSemanticElements: a fieldset takes a legend's layout, and this is a panel
+        <div
+          aria-label="Choose a color"
+          className={styles.inline}
+          hidden={!open}
+          id={panelId}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              /* The picker closes and the sheet around it stays. */
+              event.preventDefault()
+              event.stopPropagation()
+              setOpen(false)
+              field.current?.focus()
+            }
+          }}
+          ref={panel}
+          role="group"
+        >
           <helix-color-picker
-            aria-label="Brand color"
             no-eyedropper
             no-format
             no-value
