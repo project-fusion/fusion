@@ -295,9 +295,16 @@ under it, through jobs that ran and succeeded: only a status function in an
 `if:` stops that, which `warm` and its neighbors have and `types`, `tests`,
 `rust`, `packaging` and the browser matrix did not. Run 35039620254 passed this
 gate on a pull request having run `lint` and three builds, because skipped is
-neither a failure nor a cancellation. The gate now also refuses a run whose
-checks were skipped with no `proven` saying why, so the same hole is a red run
-rather than a green one.
+neither a failure nor a cancellation. `.github/scripts/refuse-skips.sh` now fails
+the gate on any skipped job that nothing explains, `site` included, so the same
+hole is a red run rather than a green one. `proven` naming a run explains every
+skip, and `plan` explains two: the browser matrix and the typings.
+
+**A green `main` whose jobs were skipped says what the pull request's run saw.**
+On December 22, 2026 `main` was green at `cbe3c45c` with `site` skipped, while
+the site's pictures failed elsewhere. The pull request's run had pictured the same
+tree and passed: the page's height changed while it was pictured, so the check
+passed or failed by chance, and running it again on `main` would have too.
 
 `release.yml` does not wait on `verify`, and nothing reads its jobs, so a
 skipped run takes nothing from it. What a skipped run would have left behind is
@@ -335,6 +342,6 @@ anyone touching the branch settings.
 **`needs` alone is not enough.** A needed job that fails skips the aggregator,
 and a skipped required check is not a failing one, so the rule would pass on a
 red run. `always()` makes it run regardless and the result expression is what
-fails it. `skipped` needs no clause of its own: a job `plan` scoped out could not
-have failed, and a job skipped because what it needed failed sits beside a
-`failure` the expression already reads.
+fails it. A skipped job is judged after that: `plan` or `proven` has to say why it
+was skipped, or the gate fails
+([A tree is verified once](#a-tree-is-verified-once)).

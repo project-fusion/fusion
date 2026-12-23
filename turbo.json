@@ -233,13 +233,18 @@
       "outputs": ["src/pages.generated.ts", "src/sources.generated.ts"]
     },
     // `bump.spec.mjs` reads the release scripts and `fusion.json` at the root,
-    // which belong to no package, so they are named here.
+    // and `refuse-skips.spec.mjs` reads the `verify` workflow. They belong to no
+    // package, so they are named here. This package keeps its sources and specs
+    // in no `src` or `tests`, so its `.mjs` files are named too: an edit to a
+    // spec alone was a cache hit.
     "@fusion.dev/scripts#test": {
       "dependsOn": ["^build", "analyze"],
       "inputs": [
         "src/**",
         "tests/**",
+        "**/*.mjs",
         "$TURBO_ROOT$/.github/scripts/*.sh",
+        "$TURBO_ROOT$/.github/workflows/verify.yml",
         "$TURBO_ROOT$/fusion.json"
       ],
       "outputs": []

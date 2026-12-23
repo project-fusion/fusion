@@ -1691,17 +1691,19 @@ jobs:
         run: |
           echo "::error::A job in this workflow did not pass."
           exit 1
-      # **A run where the checks were skipped and nothing said they could be.**
-      # Skipped is neither a failure nor a cancellation, which is what lets the
-      # browser matrix stay out of a diff it cannot fail and what let a run in
-      # which nothing ran at all report green. Two things may skip the work:
-      # `proven` finding a run that verified this tree, and nothing else. So the
-      # jobs every check hangs from have to have run, or `proven` has to say
-      # why they did not.
-      - name: Nothing verified this tree
-        if: needs.proven.outputs.proven != 'true' && (needs.warm.result != 'success' || needs.checks.result != 'success')  # dialect:quoted, GitHub's own job result spelled its way
-        run: |
-          echo "::error::No job verified this tree and no earlier run had."
-          exit 1
+      # **A job that was skipped, and nothing said it could be.** Skipped is
+      # neither a failure nor a cancellation, which is what lets the browser
+      # matrix stay out of a diff it cannot fail and what let a run in which
+      # nothing ran at all report green. `proven` naming a run that verified
+      # this tree explains every skip, and `plan` explains the browser matrix's
+      # and the typings'. Any other skip fails here.
+      - name: Check out the script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      - name: A job was skipped and nothing decided it
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: .github/scripts/refuse-skips.sh
       - name: All jobs passed
         run: echo "Every job in this workflow passed."
