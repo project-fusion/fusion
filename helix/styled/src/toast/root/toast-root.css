@@ -59,6 +59,7 @@
     --toast-background-color,
     light-dark(var(--helix-color-surface-raised), var(--helix-color-surface-sunken))
   );
+  border: var(--toast-border-width, 0) solid var(--toast-border-color, transparent);
   border-radius: var(--toast-radius, var(--helix-radii-floating));
   box-shadow: var(--toast-shadow, var(--helix-shadow-floating));
   color: var(--toast-description-color, var(--helix-color-foreground-muted));
@@ -88,6 +89,13 @@
 
   [part="more"] {
     animation: helix-toast-more var(--helix-duration-normal) var(--helix-easing-decelerate);
+  }
+}
+
+/* The count appears with no fade. */
+@media (prefers-reduced-motion: reduce) {
+  [part="more"] {
+    animation: none;
   }
 }
 
