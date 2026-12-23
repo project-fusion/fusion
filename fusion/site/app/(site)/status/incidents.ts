@@ -45,7 +45,8 @@ export async function fetchIncidents(fetcher: typeof fetch = fetch): Promise<Pos
 /* **Its last answer stays while the console is down.** A run that throws is
    not kept, and Next serves the one before it, so an open incident does not
    leave the page because the console failed with everything else. */
-const kept = unstable_cache(() => fetchIncidents(), ['status-incidents'], { revalidate: 60 })
+const kept = () =>
+  unstable_cache(() => fetchIncidents(), ['status-incidents'], { revalidate: 60 })()
 
 /** What the console posted, or null when it has never been read. */
 export async function readIncidents(): Promise<Posted | null> {
