@@ -726,7 +726,8 @@ describe('the preview states', () => {
     host.source = '<script>throw 3</script>'
     await settle()
     expect(hasState(host, 'failed')).toBe(true)
-  })
+    /* Longer than the wait for the frame above, which the usual two seconds are not. */
+  }, 6000)
 
   test('sends the material for the floating surfaces, and sends again when it changes', async () => {
     const host = (await preview()) as Preview & {

@@ -102,7 +102,8 @@ describe('a row taller than its text', () => {
       Math.abs(offset(capitals(notes?.querySelector('a') as Element), row)),
     ).toBeLessThanOrEqual(1)
     /* A quarter more for the tag: `vertical-align: middle` centers it on the
-       face's lowercase, and in Chrome on macOS that is 1.17 off the row. */
+       face's lowercase and the row on its capitals, 1.16 apart in Chromium and
+       1.17 in WebKit. */
     expect(Math.abs(offset(tag.getBoundingClientRect(), row))).toBeLessThanOrEqual(1.25)
   })
 
