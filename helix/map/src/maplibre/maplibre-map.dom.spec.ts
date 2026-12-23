@@ -1,6 +1,7 @@
 import '@fusion.dev/helix-testing/dom/register'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { hasLayout, hasState, mount, part, registerDom } from '@fusion.dev/helix-testing/dom'
+import type { MapLayerSpec } from '../connect-map/connect-map.js'
 import type { MapLibreMap } from './maplibre-driver.js'
 
 /* Imported after the DOM is registered, like the elements: the connector
@@ -207,6 +208,57 @@ describe('a frame on a MapLibre map', () => {
       depot.focus()
       key(button(depot), 'ArrowDown')
       expect(await until(() => document.activeElement === quay)).toBe(true)
+    }),
+  )
+
+  /* What tells the page's layers from the style's: MapLibre keeps the style it
+     was set with apart from what is added, and copies a style set again. Both
+     are held here on MapLibre itself, since the driver's specs stand in for it. */
+  drawn('puts imagery over the style’s land and under a fill the page added on top', () =>
+    onMap(async ({ map }) => {
+      expect(await until(() => map.getLayer('land') !== undefined)).toBe(true)
+      const area = { data: { features: [], type: 'FeatureCollection' }, type: 'geojson' }
+      const base = {
+        ...STYLE,
+        layers: [
+          ...STYLE.layers,
+          { id: 'building', source: 'base', type: 'fill' },
+          { id: 'road', source: 'base', type: 'line' },
+        ],
+        sources: { base: area },
+      }
+      const order = (): string[] => (map.getStyle()?.layers ?? []).map((layer) => layer.id)
+      const imagery: MapLayerSpec = {
+        color: 'red',
+        frame: 0,
+        frames: ['data:image/png;base64,{z}{x}{y}'],
+        ground: true,
+        id: 'p',
+        kind: 'raster',
+        label: 'Satellite imagery',
+        points: [],
+      }
+      const county = { id: 'county', source: 'base', type: 'fill' }
+      let shown: MapLayerSpec[] = []
+      const layers = mapLibreDriver(map).layers?.(() => shown)
+      /* Twice, since the second style takes the first one's added layers away. */
+      for (let time = 0; time < 2; time += 1) {
+        map.setStyle(base as never, { diff: true })
+        expect(map.getLayer('county')).toBeUndefined()
+        map.addLayer(county as never)
+        shown = [imagery]
+        layers?.update()
+        expect(order().filter((id) => !/^helix-(area|route)/.test(id))).toEqual([
+          'land',
+          'building',
+          'helix-raster-p-0',
+          'road',
+          'county',
+        ])
+        shown = []
+        layers?.update()
+      }
+      layers?.stop()
     }),
   )
 })
