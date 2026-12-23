@@ -14,6 +14,7 @@ import { SiteMenu } from '@/components/site-nav/site-nav'
 import { Wordmark } from '@/components/wordmark/wordmark'
 import { type FaceRow, GOOGLE_FACES } from '@/content/faces/faces.generated'
 import { FACE_SAMPLE, faceSheet } from '@/utils/faces/faces'
+import { isOwn, ownState } from '@/utils/shared-edit/shared-edit'
 import { useSiteScheme } from '@/utils/site-scheme/site-scheme'
 import {
   BAND,
@@ -422,6 +423,16 @@ export function ThemeBuilder({
   /* The stylesheet for the brand's own faces, and what its field holds. */
   const [fontCss, setFontCss] = useState(initialSettings.fontCss)
   const [fontCssText, setFontCssText] = useState(initialSettings.fontCss)
+  /* **A stylesheet a link names waits for a press**, unless this tab wrote the
+     link: loading it calls another server, and its rules restyle the preview.
+     Until then it is in the field, and in neither the preview nor the code. */
+  const [askFonts, setAskFonts] = useState(initialSettings.fontCss !== '')
+  useEffect(() => {
+    if (isOwn(window.history.state)) {
+      setAskFonts(false)
+    }
+  }, [])
+  const loadedFontCss = askFonts ? '' : fontCss
   const [displayFace, setDisplayFace] = useState(initialSettings.displayFace)
   const [monoFace, setMonoFace] = useState(initialSettings.monoFace)
   /* The face dropdowns a reader has reached for, each holding its whole
@@ -549,11 +560,15 @@ export function ThemeBuilder({
         context: context === contexts[0]?.value ? undefined : context,
         layout: layout === layouts[0]?.value ? undefined : layout,
       })
-      window.history.replaceState(null, '', query ? `?${query}` : window.location.pathname)
+      window.history.replaceState(
+        ownState(!askFonts),
+        '',
+        query ? `?${query}` : window.location.pathname,
+      )
     }, 250)
 
     return () => clearTimeout(timer)
-  }, [context, contexts, layout, layouts, settings])
+  }, [askFonts, context, contexts, layout, layouts, settings])
 
   /* Compared against the values the engine and the stylesheet ship with, so
      "pristine" means the reader has changed nothing rather than that they have
@@ -581,6 +596,7 @@ export function ThemeBuilder({
     setDensity(INITIAL.density)
     setDisplayFace(INITIAL.displayFace)
     setFloating(INITIAL.floating)
+    setAskFonts(false)
     setFontCss(INITIAL.fontCss)
     setFontCssText(INITIAL.fontCss)
     setHarmony(INITIAL.harmony)
@@ -705,8 +721,8 @@ export function ThemeBuilder({
   /* **What the reader copies, with their own font stylesheet at its head**,
      since the theme names a family that only that stylesheet declares. Never
      in `css`, which this page applies to itself. */
-  const artifact = fontCss
-    ? `/* Keep this first: an @import after any rule is ignored. */\n@import url("${fontCss}");\n\n${css}`
+  const artifact = loadedFontCss
+    ? `/* Keep this first: an @import after any rule is ignored. */\n@import url("${loadedFontCss}");\n\n${css}`
     : css
 
   /* **The artifact keeps its scope and the frame gets `:root`.** What the editor
@@ -792,7 +808,7 @@ export function ThemeBuilder({
       /* The brand's own faces, from the stylesheet the reader named: here, in
          the sandboxed frame, and never in this document, so a link cannot
          bring a stylesheet onto the site's own page. */
-      fontCss ? `@import url("${fontCss}");` : '',
+      loadedFontCss ? `@import url("${loadedFontCss}");` : '',
       THEMED_PAGE_STYLES,
       framed,
       /* The band on its own page color, and its block after the page's. */
@@ -805,7 +821,7 @@ export function ThemeBuilder({
          every label to it, the way the palette holds every text pair. */
       `:root { --themed-contrast-target: ${contrastTarget}; }`,
     ].join('\n')
-  }, [bandBlock, contrastTarget, faceSheets, fontCss, framed, source])
+  }, [bandBlock, contrastTarget, faceSheets, framed, loadedFontCss, source])
 
   /* **Lightness only, and in whichever direction reaches the target.** The
      solver moves one component: a brand keeps its hue and its chroma and gives
@@ -1301,6 +1317,7 @@ export function ThemeBuilder({
               name="font-css"
               onChange={(event) => {
                 const typed = event.currentTarget.value
+                setAskFonts(false)
                 setFontCssText(typed)
                 setFontCss(stylesheet(typed.trim()))
               }}
@@ -1656,15 +1673,24 @@ export function ThemeBuilder({
              *                 never moved. The drawer took the site's header clearance too, for
              *                 a header that is not above it.
              */}
-            <helix-sandbox-preview
-              color-mode={shown}
-              label="The themed page"
-              layout="fullscreen"
-              ref={preview}
-              relay={PREVIEW_RELAY}
-              slot="preview"
-              src="/sandbox/frame.html"
-            ></helix-sandbox-preview>
+            <div className="themePreview" slot="preview">
+              {askFonts ? (
+                <div className="themeFonts">
+                  <p>The link adds a font stylesheet from {new URL(fontCss).host}.</p>
+                  <helix-button data-density="sm" onClick={() => setAskFonts(false)}>
+                    Load Stylesheet
+                  </helix-button>
+                </div>
+              ) : null}
+              <helix-sandbox-preview
+                color-mode={shown}
+                label="The themed page"
+                layout="fullscreen"
+                ref={preview}
+                relay={PREVIEW_RELAY}
+                src="/sandbox/frame.html"
+              ></helix-sandbox-preview>
+            </div>
 
             {/*
              * *The editor, read-only, rather than a code block.** The

@@ -1,5 +1,9 @@
 import type { NextConfig } from 'next'
-import { CONTENT_POLICY } from './utils/content-policy/content-policy'
+import {
+  CONTENT_POLICY,
+  FRAME_POLICY,
+  RESTRICTED_FRAME_POLICY,
+} from './utils/content-policy/content-policy'
 import { SITE } from './utils/site/site'
 
 /** The browser features no page here uses, turned off. */
@@ -127,10 +131,19 @@ const config: NextConfig = {
       {
         headers: [
           { key: 'Cache-Control', value: 'no-store, must-revalidate' },
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'Content-Security-Policy', value: FRAME_POLICY },
           { key: 'Content-Security-Policy-Report-Only', value: CONTENT_POLICY },
         ],
         source: '/sandbox/frame.html',
+      },
+      /* The same document for an example that is not ours, under a
+         stricter policy (`RESTRICTED_FRAME_POLICY`). */
+      {
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, must-revalidate' },
+          { key: 'Content-Security-Policy', value: RESTRICTED_FRAME_POLICY },
+        ],
+        source: '/sandbox/restricted.html',
       },
       /**
        * The brand faces, fetchable by the sandbox frame.
@@ -181,6 +194,12 @@ const config: NextConfig = {
       },
     ]
   },
+
+  /**
+   * **The image service resizes the site's own pictures and nothing else.**
+   * Only `components/app-shot` uses it, from this folder.
+   */
+  images: { localPatterns: [{ pathname: '/media/**', search: '' }] },
 
   /* No `X-Powered-By: Next.js`. It told every visitor which framework, and so
      which advisories, to try, and told a reader nothing. */

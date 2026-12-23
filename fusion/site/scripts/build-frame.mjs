@@ -437,10 +437,11 @@ const boot = `(${bootstrap})(${JSON.stringify({
   script: `./frame.js?v=${stamp(script)}`,
   styles: `./frame.css?v=${stamp(styles)}`,
 })})`.replaceAll('</', '<\\/')
-await writeFile(
-  join(out, 'frame.html'),
-  `<!doctype html>
-<html lang="en">
+/* **Two documents, alike but for one attribute.** `restricted.html` is served
+   with a stricter policy, for an example that is not ours, and the attribute
+   is how the frame's script knows it. */
+const page = (attribute) => `<!doctype html>
+<html lang="en"${attribute}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -451,8 +452,9 @@ await writeFile(
     <script>${boot}</script>
   </body>
 </html>
-`,
-)
+`
+await writeFile(join(out, 'frame.html'), page(''))
+await writeFile(join(out, 'restricted.html'), page(' data-restricted'))
 
 const size = Math.round((script.length + css.join('').length) / 1024)
 const mapSize = Math.round((maplibre.length + mapScript.length) / 1024)
