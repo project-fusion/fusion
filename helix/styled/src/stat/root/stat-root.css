@@ -106,9 +106,12 @@ slot[name="label"]::slotted(*) {
 
 /* **A slotted figure the stat cannot break is a box of its own**, so the rule
    below can hold it. Through the slot alone its text was a box nothing could
-   style. Only while it is a number, the one case where the slot shows the
-   figure itself. */
-:host(:state(number)) slot[part="value"] {
+   style. **Words too**: WebKit gives text in a slot with no box the line height
+   of the stat around it, so "19 min" stood on a line 21 pixels tall where its
+   figure takes 50, and covered its label. A figure holding an element keeps
+   the slot without a box. */
+:host(:state(number)) slot[part="value"],
+:host(:state(words)) slot[part="value"] {
   display: block;
 }
 

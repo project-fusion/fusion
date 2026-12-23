@@ -18,6 +18,11 @@
     transparent
   );
   overflow-x: auto;
+  /* The box the hidden status line is placed in. Without it the line belonged
+     to the page, outside this scroller, and WebKit drew the whole page it was
+     on over whatever stood beside it: in the theme builder, a preview with a
+     table in it covered the CSS pane and the tabs. */
+  position: relative;
 }
 
 :host(:dir(rtl)) {

@@ -94,7 +94,7 @@ interface StepSharing {
  * @csspart label - The slot the label arrives through, drawing no box, as `value` does.
  * @csspart trend - The slot the trend arrives through, drawing no box, as `value` does.
  * @csspart unit - The slot the unit arrives through, drawing no box, as `value` does.
- * @csspart value - The slot the value is written in, or the figure the stat writes from `value` or from slotted text. A slot draws no box, so it takes the inherited properties, such as color and font, and passes them to the value.
+ * @csspart value - The slot the value is written in, or the figure the stat writes from `value` or from slotted text. Unless the figure is text alone, a slot draws no box, so it takes the inherited properties, such as color and font, and passes them to the value.
  *
  * @cssproperty --stat-count-duration - How long a new `value` takes to count from the one before. Unset, the figure changes at once.
  * @cssproperty --stat-count-easing - The curve a new `value` counts along.
@@ -105,6 +105,7 @@ interface StepSharing {
  * @cssstate number - The slotted figure is text that reads as a number, such as `1284392118` or `$8,402`, so it breaks only after a group separator and never between two digits.
  * @cssstate stepped - The figure is set a step smaller, because at full size it does not fit the stat's width on one line.
  * @cssstate stepped-twice - The figure is set two steps smaller, because one step smaller it still does not fit. `stepped` holds as well.
+ * @cssstate words - The slotted figure is text that does not read as a number, such as `19 min` or `Never`.
  */
 @customElement('helix-headless-stat')
 export class HelixHeadlessStat extends HelixElement {
@@ -503,7 +504,9 @@ export class HelixHeadlessStat extends HelixElement {
        separator, so "1284392118" in a 6rem column does not break as
        "12843921" over "18". Words that are not a number keep breaking where
        they must. */
-    this.toggleState('number', /\d/.test(text) && FIGURE.test(text))
+    const number = /\d/.test(text) && FIGURE.test(text)
+    this.toggleState('number', number)
+    this.toggleState('words', text !== '' && !number)
     const next = runs.length > 1 ? runs : []
     const same =
       next.length === this.slottedRuns.length &&

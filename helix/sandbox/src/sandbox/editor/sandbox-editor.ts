@@ -285,6 +285,14 @@ export class HelixSandboxEditor extends HelixElement {
   fieldLabel = 'Example source'
 
   /**
+   * The editable region's description, which a screen reader reads while the
+   * text can be changed.
+   */
+  @words
+  @property({ attribute: 'keys-description' })
+  keysDescription = 'Tab indents. To leave, press Escape and then Tab.'
+
+  /**
    * The language of the source, which decides how it is highlighted. A name
    * the editor does not read draws the source plain.
    */
@@ -318,7 +326,7 @@ export class HelixSandboxEditor extends HelixElement {
   private view: EditorView | undefined
   private readonly language$ = new Compartment()
 
-  /** The editable region's name, which follows `field-label` and the words registered for it. */
+  /** The editable region's name and description, which follow their properties and the words registered for them. */
   private readonly name$ = new Compartment()
 
   /** The source the editor was given: its first `value`, or the last one set from outside. */
@@ -369,6 +377,17 @@ export class HelixSandboxEditor extends HelixElement {
       })
     }
     return []
+  }
+
+  /**
+   * What the editable region is called, and how to leave it. Text nobody can
+   * change is not described, since Tab moves on from it as from any field.
+   */
+  private named(): Extension {
+    return EditorView.contentAttributes.of({
+      'aria-label': this.fieldLabel,
+      ...(this.readOnly || !this.keysDescription ? {} : { 'aria-describedby': 'keys' }),
+    })
   }
 
   /** Where the cursor is, counted from one, as an editor reports it. */
@@ -466,7 +485,7 @@ export class HelixSandboxEditor extends HelixElement {
               this.dispatchEvent(new HelixCaretEvent(this.caret))
             }
           }),
-          this.name$.of(EditorView.contentAttributes.of({ 'aria-label': this.fieldLabel })),
+          this.name$.of(this.named()),
         ],
       }),
     })
@@ -515,12 +534,8 @@ export class HelixSandboxEditor extends HelixElement {
       view.dispatch({ effects: this.language$.reconfigure(this.grammar()) })
     }
 
-    if (changed.has('fieldLabel')) {
-      view.dispatch({
-        effects: this.name$.reconfigure(
-          EditorView.contentAttributes.of({ 'aria-label': this.fieldLabel }),
-        ),
-      })
+    if (changed.has('fieldLabel') || changed.has('keysDescription') || changed.has('readOnly')) {
+      view.dispatch({ effects: this.name$.reconfigure(this.named()) })
     }
 
     if (changed.has('readOnly')) {
@@ -546,7 +561,7 @@ export class HelixSandboxEditor extends HelixElement {
   }
 
   protected override render(): TemplateResult {
-    return html`<div part="editor"></div>`
+    return html`<div part="editor"></div><span id="keys" hidden>${this.keysDescription}</span>`
   }
 
   static override styles: CSSResultGroup = [styles, unsafeCSS(syntaxRules)]
