@@ -896,8 +896,9 @@ export class HelixSandboxPreview extends HelixElement {
       },
       false,
     )
-    button.addEventListener('click', () => dictation.press())
-    frame.addEventListener('load', () => dictation.cancel())
+    button.onclick = () => dictation.press()
+    /* The tab's script keeps this one, and calls it as each document loads. */
+    frame.onload = () => dictation.cancel()
     tab.document.addEventListener('fullscreenchange', () => {
       if (tab.document.fullscreenElement) {
         dictation.cancel()
@@ -918,7 +919,11 @@ export class HelixSandboxPreview extends HelixElement {
     })
     const send = tab.document.createElement('script')
     send.textContent = `const frame = document.currentScript.previousElementSibling
-frame.onload = () => frame.contentWindow.postMessage(${JSON.stringify(this.message)}, '*')`
+const loaded = frame.onload
+frame.onload = () => {
+  loaded()
+  frame.contentWindow.postMessage(${JSON.stringify(this.message)}, '*')
+}`
     body.append(frame, send, button)
     return tab
   }
