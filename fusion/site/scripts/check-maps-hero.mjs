@@ -203,9 +203,9 @@ for (const [width, height] of SIZES) {
   /* On the screen, so a short window is photographed as far as it shows. */
   clip.height = Math.min(clip.height, height - clip.y)
   const picture = await page.evaluate(() => {
-    const svg = [...document.querySelectorAll('[data-helix-map-snapshot] svg')].find(
-      (one) => one.getBoundingClientRect().width > 0,
-    )
+    const svg = [
+      ...document.querySelectorAll('[class*="mapsHeroFrame"] [data-helix-map-snapshot] svg'),
+    ].find((one) => one.getBoundingClientRect().width > 0)
     const at = svg?.getBoundingClientRect()
     /* Its streets run from one of these to the other. */
     const edge = (name) =>
