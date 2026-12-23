@@ -1138,7 +1138,9 @@ export class HelixHeadlessVirtualList extends HelixElement {
       }
       if (event.key === ' ' && (!toggle || replacing)) {
         event.preventDefault()
-        this.press(at, event.shiftKey, toggle)
+        if (!event.repeat) {
+          this.press(at, event.shiftKey, toggle)
+        }
         return
       }
       /* As React Aria's lists do, and only where there is something to let

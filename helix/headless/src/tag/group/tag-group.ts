@@ -7,6 +7,7 @@ import {
   HelixElement,
   hostAria,
   internalsOf,
+  isHeldPress,
   KeyboardNavigationController,
   LayoutMotionController,
   type NavigableItem,
@@ -374,6 +375,10 @@ export class HelixHeadlessTagGroup extends HelixElement {
   private readonly handleKeydown = (event: KeyboardEvent): void => {
     const tag = this.tagOf(event)
     if (!tag || tag.disabled || event.altKey) {
+      return
+    }
+    if (isHeldPress(event)) {
+      event.preventDefault()
       return
     }
     const multiple = this.selectionMode === 'multiple'

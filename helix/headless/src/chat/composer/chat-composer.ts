@@ -1009,7 +1009,9 @@ export class HelixHeadlessChatComposer extends MixinVoice(HelixFormElement) {
       return
     }
     event.preventDefault()
-    this.send()
+    if (!event.repeat) {
+      this.send()
+    }
   }
 }
 

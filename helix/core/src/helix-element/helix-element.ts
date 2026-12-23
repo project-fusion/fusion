@@ -2,6 +2,7 @@ import { type CSSResultOrNative, LitElement, type PropertyValues, unsafeCSS } fr
 import type { StaticValue } from 'lit/static-html.js'
 import { auditClear, auditGlass } from '#audit-glass'
 import { auditSeed } from '#audit-seed'
+import { dropHeldPress } from '../utils/held-press/held-press.js'
 import { measuring, reportRender } from '../utils/report-render/report-render.js'
 import { noteVersion, reportUsage } from '../utils/report-usage/report-usage.js'
 import { exposeStateIfAsked } from '../utils/state/state.js'
@@ -332,7 +333,9 @@ export class HelixElement extends LitElement {
 
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
     this.fromServer = this.shadowRoot !== null
-    return super.createRenderRoot()
+    const root = super.createRenderRoot()
+    root.addEventListener('keydown', dropHeldPress, true)
+    return root
   }
 
   /**

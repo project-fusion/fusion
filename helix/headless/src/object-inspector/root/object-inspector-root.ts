@@ -932,7 +932,7 @@ export class HelixHeadlessObjectInspector extends HelixElement {
         break
       case 'Enter':
       case ' ':
-        if (row.branch) {
+        if (row.branch && !event.repeat) {
           this.toggle(row)
         }
         break

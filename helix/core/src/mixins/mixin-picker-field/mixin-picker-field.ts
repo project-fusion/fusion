@@ -499,7 +499,7 @@ export const MixinPickerField = <T extends Constructor<PickerBase>>(Base: T) => 
      * such as one that adds a date in `multiple`, submits nothing.
      */
     protected readonly handleKeypress = (event: KeyboardEvent): void => {
-      if (event.key === 'Enter' && !event.defaultPrevented) {
+      if (event.key === 'Enter' && !event.repeat && !event.defaultPrevented) {
         submitImplicitly(this.form)
       }
     }

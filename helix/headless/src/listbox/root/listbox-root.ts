@@ -992,6 +992,10 @@ export class HelixHeadlessListbox extends MixinVoice(
       return
     }
     if (event.key === 'Enter' || (event.key === ' ' && !typing && !this.typeahead.typing())) {
+      if (event.repeat) {
+        event.preventDefault()
+        return
+      }
       /* Only where there is something to choose, so an Enter over a list with
          no highlight is left to the page, which may submit a form with it. */
       const link = shown.find((option) => option.value === this.activeValue && Boolean(option.href))

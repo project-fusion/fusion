@@ -157,6 +157,10 @@ The form's first submit button is pressed, and a `helix-button type="submit"`
 counts as one, for a native field too. A form with no submit button is
 submitted when it has only one text field.
 
+A held Enter submits the form once from a Helix field, and from a native field
+when the form's first submit button is a `helix-button`. In a form whose field
+and button are both native, the browser submits again for each repeat.
+
 `Radio.Group` and `Toggle.Group` take part in the form for their members. Each
 group owns the `name`, the `value`, and the validity. A single radio is an
 answer, and the group is the control it answers. `Checkbox.Group` works the

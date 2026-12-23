@@ -419,11 +419,6 @@ export class HelixHeadlessButton extends HelixFormElementBase {
    * @internal Records what starts a press, a pointer's kind or Enter or Space,
    * for `helix-press`. Bound on the inner control by this render and by any
    * subclass that draws its own.
-   *
-   * **A repeated key presses nothing.** A native button clicks again for every
-   * repeat of a held Enter. Measured in Chromium and WebKit on December 22,
-   * 2026: one held Enter pressed a button six times, and where the first press
-   * moved focus, the next button took the other five.
    */
   protected readonly notePress = (event: Event): void => {
     if (event.type === 'pointerdown') {
@@ -431,12 +426,7 @@ export class HelixHeadlessButton extends HelixFormElementBase {
       return
     }
     const { key, repeat } = event as KeyboardEvent
-    if (key !== 'Enter' && key !== ' ') {
-      return
-    }
-    if (repeat) {
-      event.preventDefault()
-    } else {
+    if (!repeat && (key === 'Enter' || key === ' ')) {
       this.recent = { key: true }
     }
   }
@@ -702,7 +692,7 @@ export class HelixHeadlessButton extends HelixFormElementBase {
       return
     }
     event.preventDefault()
-    if (!this.isDisabled && !this.pending) {
+    if (!event.repeat && !this.isDisabled && !this.pending) {
       this.activate()
     }
   }

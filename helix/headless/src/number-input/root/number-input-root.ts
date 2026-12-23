@@ -1089,7 +1089,7 @@ export class HelixHeadlessNumberInput extends MixinControllerValue(MixinField(He
    * submitted, so a field showing `$2,500.50` submits 2500.5.
    */
   private readonly handleKeypress = (event: KeyboardEvent): void => {
-    if (event.key !== 'Enter' || event.defaultPrevented) {
+    if (event.key !== 'Enter' || event.repeat || event.defaultPrevented) {
       return
     }
     if (this.settle()) {

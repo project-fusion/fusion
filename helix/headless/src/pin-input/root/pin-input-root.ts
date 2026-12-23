@@ -645,7 +645,7 @@ export class HelixHeadlessPinInput extends MixinControllerValue(MixinField(Helix
    * consumer who prevents the `keydown` for Enter stops this too.
    */
   private readonly handleKeypress = (event: KeyboardEvent): void => {
-    if (event.key === 'Enter' && !event.defaultPrevented) {
+    if (event.key === 'Enter' && !event.repeat && !event.defaultPrevented) {
       submitImplicitly(this.form)
     }
   }

@@ -1103,6 +1103,11 @@ export class HelixHeadlessCombobox extends MixinControllerOpen(
     if (composing(event)) {
       return
     }
+    /* Prevented, so the hold that chose an option submits no form either. */
+    if (event.key === 'Enter' && event.repeat) {
+      event.preventDefault()
+      return
+    }
     /* A key that acts on the list acts on what was typed, so a narrowing still
        waiting out `filterDelay` happens first. */
     if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape', 'PageDown', 'PageUp'].includes(event.key)) {

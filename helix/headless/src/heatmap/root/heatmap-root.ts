@@ -694,7 +694,9 @@ export class HelixHeadlessHeatmap extends MixinChartStatus(MixinChartSource(Heli
     }
     if (event.key === ' ' || event.key === 'Enter') {
       event.preventDefault()
-      this.press(at)
+      if (!event.repeat) {
+        this.press(at)
+      }
       return
     }
     const moves = /^(Arrow|Page|Home$|End$)/.test(event.key)

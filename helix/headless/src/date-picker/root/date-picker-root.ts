@@ -876,7 +876,9 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
     const along = inlineStep(this, event.key)
 
     if (event.key === 'Enter' || event.key === ' ') {
-      this.select(from)
+      if (!event.repeat) {
+        this.select(from)
+      }
     } else if (along !== 0) {
       this.moveTo(addDays(from, along))
     } else if (event.key === 'ArrowUp') {
@@ -1056,7 +1058,9 @@ export class HelixHeadlessDatePicker extends MixinPickerFeedback(
     const stop = this.periodStop
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
-      this.choosePeriod(stop)
+      if (!event.repeat) {
+        this.choosePeriod(stop)
+      }
       return
     }
     const moved = periodKey(

@@ -5,6 +5,7 @@ import {
   type GridPlace,
   gridMove,
   inlineStep,
+  isHeldPress,
   pageRows,
   scrollingAncestor,
   scrollRoom,
@@ -429,6 +430,10 @@ export class TableGridController implements ReactiveController {
       if (this.options.selectRange(place.row, place.row)) {
         event.preventDefault()
       }
+      return
+    }
+    if (isHeldPress(event)) {
+      event.preventDefault()
       return
     }
     if (event.key === 'Enter' || event.key === ' ' || event.key === 'F2') {

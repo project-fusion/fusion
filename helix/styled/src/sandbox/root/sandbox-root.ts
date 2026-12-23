@@ -1004,6 +1004,7 @@ export class HelixSandbox extends HelixElement {
     const origin = event.composedPath()[0]
     if (
       event.key !== 'Enter' ||
+      event.repeat ||
       !(origin instanceof Element) ||
       origin.getAttribute('part') !== 'separator' ||
       origin.getRootNode() !== splitter.shadowRoot

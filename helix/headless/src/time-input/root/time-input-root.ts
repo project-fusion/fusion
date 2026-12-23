@@ -670,6 +670,9 @@ export class HelixHeadlessTimeInput extends MixinSegmentedField(
   private readonly handleWheelEnter = (event: KeyboardEvent): void => {
     if (event.key === 'Enter' && this.picker === 'wheels' && this.open) {
       event.preventDefault()
+      if (event.repeat) {
+        return
+      }
       this.requestOpen(false)
       this.returnFocus()
     }

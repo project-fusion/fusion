@@ -637,7 +637,8 @@ export class HelixHeadlessCommand extends MixinControllerOpen(HelixElement) {
     }
     event.preventDefault()
     event.stopImmediatePropagation()
-    if (this.choose({ alternate: true, value: alternate })) {
+    const held = event instanceof KeyboardEvent && event.repeat
+    if (!held && this.choose({ alternate: true, value: alternate })) {
       this.requestOpen(false)
     }
   }
