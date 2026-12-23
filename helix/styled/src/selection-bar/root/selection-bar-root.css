@@ -47,6 +47,16 @@
   }
 }
 
+/* Touch sets the words a step larger, and the same four stop fitting under
+   20.5rem: in that 318 pixel box Clear dropped to a line of its own. */
+@media (pointer: coarse) {
+  @container (width < 20.5rem) {
+    [part="count"] {
+      flex-basis: 100%;
+    }
+  }
+}
+
 [part="clear"] {
   all: unset;
   box-sizing: border-box;
