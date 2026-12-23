@@ -624,7 +624,7 @@ export {
 } from './utils/inherit-disabled/inherit-disabled.js'
 export { inlineStep } from './utils/inline-step/inline-step.js'
 export { isRtl } from './utils/is-rtl/is-rtl.js'
-export { keyClaimed } from './utils/key-claimed/key-claimed.js'
+export { keyClaimed, rowKeyClaimed } from './utils/key-claimed/key-claimed.js'
 export { labelsOf } from './utils/labels-of/labels-of.js'
 export {
   lazyRows,

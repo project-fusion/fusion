@@ -564,3 +564,37 @@ describe('what a sheet can read of a tag in a group', () => {
     expect(hasState(plum, 'focus-visible')).toBe(true)
   })
 })
+
+/* A row that types and a row that presses keep their own keys: every one of
+   these was taken by the row, so a field in it took no Space and no Enter. */
+describe('a control a page puts in a row', () => {
+  const press = (target: Element, key: string): boolean =>
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, cancelable: true, composed: true, key }),
+    )
+
+  test.each(['input', 'textarea', 'select'])('a %s keeps every key', async (name) => {
+    const { group: host, tags } = await group(
+      'selection-mode="multiple"',
+      `<helix-headless-tag value="a" dismissible>A <${name}></${name}></helix-headless-tag>`,
+    )
+    const field = tags[0]?.querySelector(name) as HTMLElement
+    for (const key of [' ', 'Enter', 'a', 'ArrowRight', 'Backspace', 'Delete', 'Escape']) {
+      expect([key, press(field, key)]).toEqual([key, true])
+    }
+    expect(host.value).toBe('')
+    expect(tags[0]?.isConnected).toBe(true)
+  })
+
+  test('a button keeps its press, and the tag keeps its own', async () => {
+    const { group: host, tags } = await group(
+      'selection-mode="multiple"',
+      '<helix-headless-tag value="a">A <button>More</button></helix-headless-tag>',
+    )
+    const button = tags[0]?.querySelector('button') as HTMLElement
+    expect([press(button, ' '), press(button, 'Enter')]).toEqual([true, true])
+    expect(host.value).toBe('')
+    expect(press(part(tags[0] as Tag, 'cell') as HTMLElement, ' ')).toBe(false)
+    expect(host.value).toBe('a')
+  })
+})
