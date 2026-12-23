@@ -347,7 +347,9 @@ const share = (text) => {
     return extreme[1] === 'max' ? Math.max(...parts) : Math.min(...parts)
   }
   const inner = value.startsWith('calc(') ? body(value, value.indexOf('(')) : value
-  return arithmetic(inner.replace(/(\d*\.?\d+)%/g, (_, number) => `(${number} / 100)`))
+  /* A `calc()` inside another is a pair of parentheses. */
+  const plain = inner.replaceAll('calc(', '(')
+  return arithmetic(plain.replace(/(\d*\.?\d+)%/g, (_, number) => `(${number} / 100)`))
 }
 
 /** Split on top-level whitespace, so `calc(h + 180)` stays one component. */

@@ -12,4 +12,5 @@ crate each one is for.
 | `oxc.txt` | `LICENSE` in [oxc-project/oxc](https://github.com/oxc-project/oxc) at `crates_v0.161.0` |
 | `oxc-index-vec.txt` | `LICENSE-MIT` in [oxc-project/oxc-index-vec](https://github.com/oxc-project/oxc-index-vec) |
 | `simd.txt` | `LICENSE` in [Nugine/simd](https://github.com/Nugine/simd) |
+| `ts-rs.txt` | `LICENSE` in [Aleph-Alpha/ts-rs](https://github.com/Aleph-Alpha/ts-rs) |
 | `wasmtime.txt` | `LICENSE` in [bytecodealliance/wasmtime](https://github.com/bytecodealliance/wasmtime) at `v51.0.1` |

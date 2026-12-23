@@ -167,7 +167,7 @@ fn colors_are_the_hex_paint_resolves() {
         ("color-series-3", "#00a08a", "#00fede"),
         ("color-warning-muted", "#735c3c", "#e8bc7f"),
         ("material-translucent", "#ffffff4d", "#121212b8"),
-        ("material-panel", "#ffffffb8", "#121212b8"),
+        ("material-panel", "#ffffff85", "#12121285"),
         ("color-press", "#00000029", "#ffffff30"),
         ("color-primary-wash", "#00000029", "#ffffff29"),
         ("color-warning-mark", "#b86d00", "#ffaf00"),
