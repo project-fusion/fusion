@@ -27,7 +27,6 @@
   cursor: pointer;
   display: grid;
   font: inherit;
-  gap: var(--helix-space-3xs);
   padding: 0;
   text-align: start;
 }
