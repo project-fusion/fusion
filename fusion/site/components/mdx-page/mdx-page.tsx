@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { Byline } from '@/components/byline/byline'
 import { DocumentPage } from '@/components/document-page/document-page'
+import { type NextPage, NextPages } from '@/components/next-rows/next-rows'
 import { PublishedOn } from '@/components/published-on/published-on'
 import { formatDate } from '@/content/insights'
 import { renderDocument } from '@/utils/mdx/mdx'
@@ -13,13 +14,15 @@ import { outlineOf } from '@/utils/outline/outline'
  * How one MDX page departs from the default, which is most of what a section
  * route has to say about its own pages.
  *
- * Anything needing more than these five is a route of its own rather than a
- * fifth field here.
+ * Anything needing more than these six is a route of its own rather than a
+ * seventh field here.
  */
 export interface PageShape {
   centered?: boolean
   hero?: boolean
   meta?: ReactNode
+  /** The pages it leads on to, for a document that belongs to no set. */
+  next?: readonly NextPage[]
   outline?: boolean
   reference?: boolean
 }
@@ -42,7 +45,12 @@ export async function MdxPage({ path, shape }: { path: string; shape: PageShape 
     <DocumentPage
       body={source ? await renderDocument(source) : null}
       centered={shape.centered}
-      footer={page.author ? <Byline author={page.author} /> : undefined}
+      footer={
+        <>
+          {page.author ? <Byline author={page.author} /> : null}
+          {shape.next ? <NextPages pages={shape.next} /> : null}
+        </>
+      }
       hero={shape.hero}
       kicker={shape.centered ? undefined : page.kicker}
       lede={page.lede}

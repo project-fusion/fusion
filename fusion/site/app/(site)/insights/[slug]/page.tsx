@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Byline } from '@/components/byline/byline'
 import { DocumentPage } from '@/components/document-page/document-page'
+import { NextRow } from '@/components/next-rows/next-rows'
 import { PublishedOn } from '@/components/published-on/published-on'
 import { pageMetadata } from '@/utils/metadata/metadata'
 import { findInsight, formatDate, INSIGHTS } from '../../../../content/insights'
@@ -100,32 +101,18 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
                 would make three lists of them. */}
           <helix-flex direction="column" gap="2xs">
             {others.map((other) => (
-              <Link
-                className={styles.insightNext}
-                href={`/insights/${other.slug}`}
-                key={other.slug}
-              >
-                <helix-flex
-                  align-items="center"
-                  class={styles.insightNextRow}
-                  gap="md"
-                  justify-content="between"
-                >
-                  <helix-flex direction="column" gap="2xs">
-                    <helix-flex align-items="center" data-density="sm" gap="xs">
-                      <helix-tag tone="accent">{other.topic}</helix-tag>
-                      <helix-text emphasis="muted" scale="caption">
-                        {other.minutes} min
-                      </helix-text>
-                    </helix-flex>
-                    <helix-text scale="title">{other.title}</helix-text>
-                    <helix-text data-measure emphasis="muted" scale="caption">
-                      {other.summary}
-                    </helix-text>
-                  </helix-flex>
-                  <helix-icon name="arrow-right"></helix-icon>
+              <NextRow href={`/insights/${other.slug}`} key={other.slug}>
+                <helix-flex align-items="center" data-density="sm" gap="xs">
+                  <helix-tag tone="accent">{other.topic}</helix-tag>
+                  <helix-text emphasis="muted" scale="caption">
+                    {other.minutes} min
+                  </helix-text>
                 </helix-flex>
-              </Link>
+                <helix-text scale="title">{other.title}</helix-text>
+                <helix-text data-measure emphasis="muted" scale="caption">
+                  {other.summary}
+                </helix-text>
+              </NextRow>
             ))}
           </helix-flex>
         </helix-flex>

@@ -7,6 +7,16 @@ import { MdxPage, mdxPageMetadata } from '@/components/mdx-page/mdx-page'
  * on the site. Centered over a left-aligned body, the head and the text had two
  * different axes.
  */
+const NEXT = [
+  { body: 'Components, themes, and documentation.', href: '/design', name: 'Helix' },
+  {
+    body: 'An audit, a design system sprint, or a build.',
+    href: '/company/services',
+    name: 'Services',
+  },
+  { body: 'The arguments behind what we build.', href: '/insights', name: 'Insights' },
+]
+
 export const dynamicParams = false
 
 export function generateMetadata() {
@@ -14,5 +24,5 @@ export function generateMetadata() {
 }
 
 export default function Page() {
-  return <MdxPage path="/announcements" shape={{}} />
+  return <MdxPage path="/announcements" shape={{ next: NEXT }} />
 }

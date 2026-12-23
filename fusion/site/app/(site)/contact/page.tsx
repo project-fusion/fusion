@@ -10,10 +10,30 @@ export const metadata = pageMetadata({
   title: 'Contact',
 })
 
+/** The address, as one control: write to it, or copy it. */
+function Address() {
+  return (
+    <helix-flex data-density="lg">
+      <helix-button-group label="Reach us">
+        <a data-button="solid" data-button-tone="primary" href={MAILTO}>
+          {EMAIL}
+        </a>
+        <helix-copy-button
+          copied-label="Address copied"
+          emphasis="solid"
+          label="Copy the address"
+          tone="primary"
+          value={EMAIL}
+        ></helix-copy-button>
+      </helix-button-group>
+    </helix-flex>
+  )
+}
+
 export default function Page() {
   return (
     <>
-      <section data-band>
+      <section className={styles.head} data-band>
         <helix-flex data-shell direction="column" gap="lg">
           <helix-text emphasis="muted" scale="label">
             Contact
@@ -32,20 +52,7 @@ export default function Page() {
            *               address is the wrong way to close it: the address appeared twice,
            *               and the sentence had to explain itself.
            */}
-          <helix-flex data-density="lg">
-            <helix-button-group label="Reach us">
-              <a data-button="solid" data-button-tone="primary" href={MAILTO}>
-                {EMAIL}
-              </a>
-              <helix-copy-button
-                copied-label="Address copied"
-                emphasis="solid"
-                label="Copy the address"
-                tone="primary"
-                value={EMAIL}
-              ></helix-copy-button>
-            </helix-button-group>
-          </helix-flex>
+          <Address />
         </helix-flex>
       </section>
 
@@ -124,6 +131,8 @@ export default function Page() {
               </helix-flex>
             ))}
           </helix-flex>
+          {/* The address again, since the first is at the top of a page that is long on a phone. */}
+          <Address />
         </helix-flex>
       </section>
     </>

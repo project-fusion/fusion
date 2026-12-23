@@ -28,6 +28,12 @@
   font-size: var(--helix-text-lg);
 }
 
+/* **The title starts where the Resources pages' other titles do**, 136 from the
+   top at 1440, where a band's own padding put it at 205. */
+.head {
+  padding-block-start: var(--helix-space-2xl);
+}
+
 /* **A section follows the one above it by one band's gap, not two.** Each
    section is a band, and two bands in a row put 216px of page between the
    last line of one section and the heading of the next at 1440, so the page

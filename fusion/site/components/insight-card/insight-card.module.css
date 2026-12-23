@@ -34,7 +34,7 @@
   row-gap: var(--helix-space-field);
 }
 
-/* The summary, held to two lines. **A card shows a preview and the page shows
+/* The summary, held to three lines. **A card shows a preview and the page shows
    the description.** `summary` is the essay's own `description`, which is also
    its meta description and its line in `llms.txt`, so it is written to be a
    complete sentence about the post rather than to fit a box. */
@@ -42,8 +42,8 @@
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 /* The generated plate, at the ratio the card's media region expects. */
