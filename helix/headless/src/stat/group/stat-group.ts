@@ -2,15 +2,18 @@ import { customElement, HelixElement, hostAria, internalsOf } from '@fusion.dev/
 import { html, type PropertyValues, type TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
 
-/** A stat, by what it offers a group: the step it needs and a way to set one. */
+/** A stat, by what it offers a group: the step it needs, and a way to set one and to measure again. */
 interface Stepping {
+  fit(): void
   showStep(step: number): void
   stepNeeded: number
 }
 
 /** The child as a stat that steps its figure, or nothing. */
 function steps(child: Element): Stepping | undefined {
-  return 'stepNeeded' in child && 'showStep' in child ? (child as unknown as Stepping) : undefined
+  return 'stepNeeded' in child && 'showStep' in child && 'fit' in child
+    ? (child as unknown as Stepping)
+    : undefined
 }
 
 /**
@@ -62,6 +65,66 @@ export class HelixHeadlessStatGroup extends HelixElement {
     super.attributeChangedCallback(name, old, value)
     if (name === 'aria-label' || name === 'aria-labelledby') {
       this.requestUpdate()
+    }
+  }
+
+  /** Watches the group's own width, which is the most room a stat that flows has. */
+  private widths: ResizeObserver | undefined
+
+  /** The width the stats were last measured at. */
+  private measuredAt: number | undefined
+
+  /** The frame that starts watching the width again. */
+  private watching = 0
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    if (typeof ResizeObserver === 'undefined' || this.widths) {
+      return
+    }
+    this.widths = new ResizeObserver(this.remeasure)
+    this.widths.observe(this)
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback()
+    this.widths?.disconnect()
+    this.widths = undefined
+    cancelAnimationFrame(this.watching)
+    this.measuredAt = undefined
+  }
+
+  /**
+   * Measures every stat again once the group's width changes, where they flow.
+   *
+   * A stat that flows is as wide as its figure, so a group that grows leaves
+   * its width alone, and a figure stepped down was never measured again. In
+   * columns a stat's own width follows the group's, and the stat hears it.
+   *
+   * **It settles in a parent that sizes to its content**, where a figure's step
+   * changes the group's width: a stat is measured at full size whatever step it
+   * shows, so the next pass finds the same steps and the width stops moving.
+   */
+  private readonly remeasure = (): void => {
+    const width = this.clientWidth
+    if (width === this.measuredAt || this.hasAttribute('columns')) {
+      return
+    }
+    for (const child of this.children) {
+      steps(child)?.fit()
+    }
+    this.measuredAt = this.clientWidth
+  }
+
+  /**
+   * Stops listening to the group's size until the next frame. A stat calls it
+   * as its figure takes another step, which changes the group's size too.
+   */
+  pauseWatching(): void {
+    if (this.widths) {
+      this.widths.unobserve(this)
+      cancelAnimationFrame(this.watching)
+      this.watching = requestAnimationFrame(() => this.widths?.observe(this))
     }
   }
 

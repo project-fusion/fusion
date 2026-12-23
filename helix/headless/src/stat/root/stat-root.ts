@@ -22,8 +22,9 @@ const SEPARATORS = new Set([',', '.', "'", '\u2019', ' ', '\u00a0', '\u2009', '\
 /** Text that reads as a figure: digits, the separators, signs, currency and percent. */
 const FIGURE = /^[\p{N}\p{Sc}\p{Zs}.,'\u2019+\-\u2212%\u2030]+$/u
 
-/** What a Stat asks of the group around it: the step its figure takes. */
+/** What a Stat asks of the group around it: the step its figure takes, and to let its size change. */
 interface StepSharing {
+  pauseWatching(): void
   stepFor(stat: HelixHeadlessStat): number
 }
 
@@ -255,7 +256,7 @@ export class HelixHeadlessStat extends HelixElement {
     if (typeof ResizeObserver === 'undefined' || this.widths) {
       return
     }
-    this.widths = new ResizeObserver(() => this.fit())
+    this.widths = new ResizeObserver(this.refit)
     this.widths.observe(this)
     if (typeof MutationObserver !== 'undefined') {
       this.edits = new MutationObserver(this.figureEdited)
@@ -272,6 +273,7 @@ export class HelixHeadlessStat extends HelixElement {
     super.disconnectedCallback()
     this.widths?.disconnect()
     this.widths = undefined
+    cancelAnimationFrame(this.watching)
     this.edits?.disconnect()
     this.edits = undefined
     this.ownerDocument.fonts?.removeEventListener('loadingdone', this.refit)
@@ -308,11 +310,21 @@ export class HelixHeadlessStat extends HelixElement {
    * Each size is measured on one line, with no wrapping, against the stat's own
    * width rather than the screen's, smallest step last. Measured afresh on every
    * resize, so the figure steps back up once the room is there.
+   *
+   * **In a group whose stats flow, the figure goes to full size before its room
+   * is read.** A stat there is as wide as its figure, so the room of a figure
+   * already stepped down was the smaller figure's width, and it never stepped
+   * back up. Measured December 22, 2026: "$1,284,567.89" resized from 900
+   * pixels to 120 and back stayed two steps down.
    */
-  private fit(): void {
+  fit(): void {
     const part = this.renderRoot?.querySelector<HTMLElement>('[part="value"]')
     if (!part) {
       return
+    }
+    const group = this.parentElement as (Partial<StepSharing> & HTMLElement) | null
+    if (group?.stepFor && !group.hasAttribute('columns')) {
+      this.drawStep(0)
     }
     /* **The stat's content box, less the unit's column and the gap before it.**
        The figure's own column is `auto`, sized by what it holds, so reading it
@@ -340,11 +352,11 @@ export class HelixHeadlessStat extends HelixElement {
       one.style.display = 'none'
     }
     const fits = (): boolean => this.widthOf(part) <= room + 0.5
-    this.showStep(0)
+    this.drawStep(0)
     let need = 0
     if (!fits()) {
       need = 1
-      this.showStep(1)
+      this.drawStep(1)
       if (!fits()) {
         need = 2
       }
@@ -357,7 +369,6 @@ export class HelixHeadlessStat extends HelixElement {
     /* **A group in columns sets every figure at one step**, the largest any of
        them needs. Each stat stepped on its own width, and one row of three in
        120 pixel columns read 42, 32 and 24. */
-    const group = this.parentElement as Partial<StepSharing> | null
     this.showStep(group?.stepFor ? group.stepFor(this) : need)
   }
 
@@ -368,8 +379,37 @@ export class HelixHeadlessStat extends HelixElement {
    */
   stepNeeded = 0
 
-  /** Sets the figure at a step, 0 for full size, without measuring it again. */
+  /** The step the figure was last set at. */
+  private shown = 0
+
+  /** The frame that starts watching the width again. */
+  private watching = 0
+
+  /**
+   * Sets the figure at a step, 0 for full size, without measuring it again.
+   *
+   * **The stat and its group stop listening to their sizes until the next
+   * frame.** Another step changes the height of both, and a size changed while
+   * it is being heard raises "ResizeObserver loop completed with undelivered
+   * notifications" on the page. The next frame measures once more, and finds
+   * the step the figure has.
+   */
   showStep(step: number): void {
+    if (step !== this.shown) {
+      this.shown = step
+      const group = this.parentElement as Partial<StepSharing> | null
+      group?.pauseWatching?.()
+      if (this.widths) {
+        this.widths.unobserve(this)
+        cancelAnimationFrame(this.watching)
+        this.watching = requestAnimationFrame(() => this.widths?.observe(this))
+      }
+    }
+    this.drawStep(step)
+  }
+
+  /** Draws the figure at a step, which measuring does too. */
+  private drawStep(step: number): void {
     this.toggleState('stepped', step >= 1)
     this.toggleState('stepped-twice', step >= 2)
   }
