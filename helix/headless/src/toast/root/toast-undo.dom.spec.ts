@@ -147,6 +147,57 @@ describe('an undoable message', () => {
     }
   })
 
+  test('settles once, where what it runs takes the region off the page', async () => {
+    const order: string[] = []
+    const host = await region()
+    const undone = host.undoable('Archived one', {
+      commit: () => order.push('commit'),
+      undo: () => {
+        order.push('undo')
+        host.remove()
+      },
+    })
+    pressUndo()
+    expect(await undone).toBe('undone')
+    expect(order).toEqual(['undo'])
+    const again = await region()
+    const kept = again.undoable('Archived two', {
+      commit: () => {
+        order.push('commit')
+        again.remove()
+      },
+      undo: () => {},
+    })
+    newest(again).dismiss()
+    expect(await kept).toBe('kept')
+    expect(order).toEqual(['undo', 'commit'])
+  })
+
+  test('commits every message as the page goes, though one commit throws', async () => {
+    const host = await region()
+    const committed: string[] = []
+    const reported: unknown[] = []
+    const real = globalThis.reportError
+    globalThis.reportError = (error: unknown) => reported.push(error)
+    try {
+      void host.undoable('Archived one', {
+        commit: () => {
+          throw new Error('offline')
+        },
+        undo: () => {},
+      })
+      void host.undoable('Archived two', {
+        commit: () => committed.push('two'),
+        undo: () => {},
+      })
+      window.dispatchEvent(new Event('pagehide'))
+    } finally {
+      globalThis.reportError = real
+    }
+    expect(committed).toEqual(['two'])
+    expect(reported).toHaveLength(1)
+  })
+
   test('undoes the newest one showing, not one waiting behind', async () => {
     const host = await region()
     host.setAttribute('max-visible', '1')
