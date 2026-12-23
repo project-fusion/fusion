@@ -86,6 +86,7 @@ const BREATH = 1000
  * opened while it showed. Position the `region` part, which is the box in the
  * top layer. While a modal is open, the browser makes everything outside it
  * inert, the stack included, so a press on a message reaches nothing under it.
+ * Render a second region inside the modal for a message with an action.
  * The stack moves off the modal's surface, above, below or beside it by its own inset,
  * and is hidden while the window has no room outside the surface. Where the
  * browser has `ariaNotify`, a message that arrives then is announced through
@@ -128,10 +129,8 @@ const BREATH = 1000
  * @anatomy region
  * @anatomy item
  * @practice {undo} Do an action that can be undone, then call `undoable()`. - The message holds an Undo button and shows for 8 seconds, which replaces a confirmation dialog.
- * @practice Call `add()` to show a message from a page with no framework state. - It appends a message and removes it once it is dismissed, and the messages you render stay yours.
  * @practice Say one message for one action, however many things it changed. - "12 pages published" is read at a glance, and twelve messages push each other out of a stack that shows 3.
- * @practice Give `add()` an `id` for a message that a later one replaces. - "Uploading" becomes "Uploaded" in its place, with the later message's words, action, and time.
- * @practice Render a second region inside a modal dialog for a message with an action. - While a modal is open, a message outside it stays visible, and its actions cannot be pressed.
+ * @practice Call `add()` from a page with no framework state, with an `id` for a message that a later one replaces. - "Uploading" becomes "Uploaded" in its place. A message is removed once it is dismissed, and the messages you render stay yours.
  * @documentation https://fusion.dev/design/components/toast
  *
  * @slot - The messages.

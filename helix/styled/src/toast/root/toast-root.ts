@@ -16,6 +16,8 @@ import { styles } from './toast-root.css.js'
  * Because the stack is in the top layer, an ancestor with `transform`,
  * `filter`, `contain`, or `overflow: hidden` does not move or clip it, and a
  * message that arrives while a modal dialog is open shows above the dialog.
+ * Its actions cannot be pressed until the dialog closes, so for a message with
+ * an action, render a second region inside the dialog.
  *
  * At most 3 messages show at once, the newest always among them, and
  * `max-visible` sets another number. An older message with a `duration` leaves
@@ -33,10 +35,8 @@ import { styles } from './toast-root.css.js'
  * @anatomy region
  * @anatomy item
  * @practice {undo} Do an action that can be undone, then call `undoable()`. - The message holds an Undo button and shows for 8 seconds, which replaces a confirmation dialog.
- * @practice Call `add()` to show a message from a page with no framework state. - It appends a message and removes it once it is dismissed, and the messages you render stay yours.
  * @practice Say one message for one action, however many things it changed. - "12 pages published" is read at a glance, and twelve messages push each other out of a stack that shows 3.
- * @practice Give `add()` an `id` for a message that a later one replaces. - "Uploading" becomes "Uploaded" in its place, with the later message's words, action, and time.
- * @practice Render a second region inside a modal dialog for a message with an action. - While a modal is open, a message outside it stays visible, and its actions cannot be pressed.
+ * @practice Call `add()` from a page with no framework state, with an `id` for a message that a later one replaces. - "Uploading" becomes "Uploaded" in its place. A message is removed once it is dismissed, and the messages you render stay yours.
  * @documentation https://fusion.dev/design/components/toast
  *
  * @cssproperty --toast-gap - Space between one message and the next.
