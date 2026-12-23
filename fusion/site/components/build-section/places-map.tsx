@@ -94,51 +94,48 @@ export function PlacesMap() {
   }, [])
 
   return (
-    <helix-map
-      class={styles.map}
-      data-site-near-map=""
-      gestures="cooperative"
-      label="Map of Austin"
-      ref={frame}
-    >
-      <div className={styles.canvas} ref={container} />
-      {failed ? (
-        <helix-text scale="caption" slot="footer">
-          {MAP_FAILED}
-        </helix-text>
-      ) : null}
-      {snapshot?.picture ? (
-        <div
-          className={styles.picture}
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: an SVG this site drew on its server from map tiles
-          dangerouslySetInnerHTML={{ __html: snapshot.picture }}
-          data-helix-map-snapshot=""
-        />
-      ) : null}
-      <MapCredit credit={snapshot?.credit ?? []} />
-      <helix-map-route
-        description="Past all seven places in order"
-        label="Walking route"
-        points={WALK.path.map(([lat, lng]) => ({ lat, lng }))}
-        progress={COVERED}
-        tone="accent"
-      />
-      {PLACES.map((place) => (
-        <helix-map-marker
-          key={place.label}
-          label={place.label}
-          lat={place.lat}
-          lng={place.lng}
+    /* The box the visual check masks: the map's own host draws none. */
+    <div data-site-near-map="">
+      <helix-map class={styles.map} gestures="cooperative" label="Map of Austin" ref={frame}>
+        <div className={styles.canvas} ref={container} />
+        {failed ? (
+          <helix-text scale="caption" slot="footer">
+            {MAP_FAILED}
+          </helix-text>
+        ) : null}
+        {snapshot?.picture ? (
+          <div
+            className={styles.picture}
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: an SVG this site drew on its server from map tiles
+            dangerouslySetInnerHTML={{ __html: snapshot.picture }}
+            data-helix-map-snapshot=""
+          />
+        ) : null}
+        <MapCredit credit={snapshot?.credit ?? []} />
+        <helix-map-route
+          description="Past all seven places in order"
+          label="Walking route"
+          points={WALK.path.map(([lat, lng]) => ({ lat, lng }))}
+          progress={COVERED}
           tone="accent"
         />
-      ))}
-      <helix-map-position
-        accuracy={25}
-        description="On the way to Rainey Street"
-        label="Walker"
-        lat={LAT}
-        lng={LNG}
-      />
-    </helix-map>
+        {PLACES.map((place) => (
+          <helix-map-marker
+            key={place.label}
+            label={place.label}
+            lat={place.lat}
+            lng={place.lng}
+            tone="accent"
+          />
+        ))}
+        <helix-map-position
+          accuracy={25}
+          description="On the way to Rainey Street"
+          label="Walker"
+          lat={LAT}
+          lng={LNG}
+        />
+      </helix-map>
+    </div>
   )
 }
