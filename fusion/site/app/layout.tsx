@@ -14,7 +14,7 @@ import { siteUrl } from '@/utils/metadata/metadata'
 import { SITE } from '@/utils/site/site'
 
 const DESCRIPTION =
-  'Fusion Development Group builds Helix, a design system built from your brand color, and Cortex, a memory and provenance layer for AI systems. We also build products with them for clients.'
+  'Fusion Development Group builds Helix and Cortex, two systems you build your own products on. Helix has the components, charts, maps, and graphs for your interface. Cortex records what your AI systems know and where each fact came from. We also build products with them for clients.'
 
 /**
  * The defaults every page inherits, and the base every relative URL resolves on.

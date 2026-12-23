@@ -129,7 +129,7 @@ export const GRAPH: PageCopy = {
         'Knowledge graphs, service maps, and live networks in 2D or 3D, styled with your theme.',
       ],
       kicker: 'Helix Graph',
-      title: 'Interactive Graphs in Your Brand’s Colors',
+      title: 'Interactive Graphs in 2D and 3D',
     },
     {
       items: GRAPH_PILLARS.map((pillar) => ({

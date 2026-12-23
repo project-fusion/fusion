@@ -236,7 +236,7 @@ export const PRODUCTS: Product[] = [
     summary: 'A CMS for your website.',
   },
   {
-    body: 'A design system of web components. Helix computes a full color palette from your brand color, and every component uses the same tokens, so your interface stays consistent.',
+    body: 'A design system of web components. Your team and your AI agents build with the same form fields, tables, charts, maps, and graphs, and Helix checks what each one writes.',
     destinations: [
       /* **The tiles: what Helix ships.** The catalog of components, and the
          two things built with it, Maps and Graph, each a picture in the band.
@@ -257,7 +257,7 @@ export const PRODUCTS: Product[] = [
       {
         href: '/maps',
         picture: 'map',
-        summary: 'Maps in your brand’s colors.',
+        summary: 'Maps you add with HTML elements.',
         title: 'Maps',
       },
       /* Beside Maps, for Maps' reason: its argument is Helix's, a graph in
@@ -332,7 +332,7 @@ export const PRODUCTS: Product[] = [
     name: 'Helix',
     role: 'The DNA',
     state: 'Released',
-    summary: 'Web components themed to your brand.',
+    summary: 'Web components, charts, maps, and graphs.',
   },
   {
     body: 'A memory and provenance layer for AI systems. Cortex records what a system knows, where each fact came from, and how far to trust it. The record stays when you replace the model.',
@@ -384,7 +384,7 @@ export const PRODUCTS: Product[] = [
      2026), in beta: its tiles at tiles.fusion.dev work today and are free,
      and its price comes later. It has no mark yet. */
   {
-    body: 'Maps in your brand’s colors, from Helix components, on tiles we host. Free during the beta.',
+    body: 'Maps you add with HTML elements, on tiles we host. Free during the beta.',
     destinations: [],
     /* **Developer Tools** (queue row 778, December 13, 2026): you add Maps to your
        own site with code, as you add Helix, so it sits beside Helix. */
@@ -394,7 +394,7 @@ export const PRODUCTS: Product[] = [
     name: 'Maps',
     role: 'The map',
     state: 'Beta',
-    summary: 'Maps in your brand’s colors.',
+    summary: 'Maps you add with HTML elements.',
   },
 ]
 

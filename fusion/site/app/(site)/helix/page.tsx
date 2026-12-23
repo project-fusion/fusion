@@ -59,7 +59,8 @@ export default function Page() {
             <ProductEyebrow mark="helix" name={product.name} state={product.state} />
 
             <h1 className={hero.tDisplay}>
-              Web components, <span className={hero.tDisplayAccent}>themed from your brand.</span>
+              Web components{' '}
+              <span className={hero.tDisplayAccent}>for the products you build.</span>
             </h1>
 
             <Lede balance>From form fields to 3D charts and live maps, in one system.</Lede>

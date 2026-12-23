@@ -22,9 +22,10 @@ export async function GET() {
   const lines = [
     '# Fusion Development Group',
     '',
-    '> Fusion Development Group builds Helix, a design system built from your',
-    '> brand color, and Cortex, a memory and provenance layer for AI systems.',
-    '> We also build products with them for clients.',
+    '> Fusion Development Group builds Helix and Cortex, two systems you build your',
+    '> own products on. Helix has the components, charts, maps, and graphs for your',
+    '> interface. Cortex records what your AI systems know and where each fact came',
+    '> from. We also build products with them for clients.',
     '',
     'Every page on this site has a sibling `.md` at the same path plus the',
     'extension. The component reference and the design-system documentation are',

@@ -60,8 +60,8 @@ export const PlatformDiagram = () => (
     >
       <title id="platform-title">What goes into Fusion and what comes out</title>
       <desc id="platform-desc">
-        Your brand, your code and your decisions flow into Fusion. Out of it come Helix, which
-        checks every screen, and Cortex, which keeps every decision with its reason.
+        Your code and your decisions go into Fusion. Helix checks every screen, and Cortex keeps
+        every decision with its reason.
       </desc>
 
       <defs>
@@ -204,8 +204,8 @@ export const PlatformDiagramStacked = () => (
     >
       <title id="platform-stacked-title">What goes into Fusion and what comes out</title>
       <desc id="platform-stacked-desc">
-        Your brand, your code and your decisions flow into Fusion. Out of it come Helix, which
-        checks every screen, and Cortex, which keeps every decision with its reason.
+        Your code and your decisions go into Fusion. Helix checks every screen, and Cortex keeps
+        every decision with its reason.
       </desc>
 
       <defs>

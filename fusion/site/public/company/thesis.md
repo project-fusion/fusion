@@ -39,10 +39,9 @@ We build the tools that check it.
 
 ## Intelligent Services
 
-[Fusion Studio](/company/services) is our services team. We deliver interface
-and AI work into your repository under your license, in three offers. We take on
-work that also improves Helix or Cortex, so each engagement adds to the
-foundation.
+[Our services team](/company/services) delivers interface and AI work into your
+repository under your license, in three offers. We take on work that also
+improves Helix or Cortex, so each engagement adds to the foundation.
 
 ## What Holds the Three Together
 
@@ -60,9 +59,11 @@ person wrote every line of code. It matters now that most lines are generated.
 
 ## Where the Work Stands
 
-- **Helix** is Active. Its packages are published, and you can use it today.
-- **Cortex** is Active. Its command line and documentation are published, and
-  you can use them today.
-- **Fusion Studio** is Active, and you can hire us today.
+- **Helix** is released, under the MIT license.
+- **Cortex** is released. Its hosted memory for teams is in beta, by invitation.
+- **Maps** is in beta, and free during it.
+- **Folio** is in beta. You can join the waitlist for a workspace.
+- **Hartley** is in alpha on macOS. It has no public download.
+- **Our services team** is open for work.
 
 We report each stage as it is.
